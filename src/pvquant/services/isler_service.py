@@ -22,7 +22,7 @@ ISIM_TR = {
     "gece_skill": "Gece karnesi", "gece_ufuk_sigma": "Ufuk belirsizliği",
     "gece_konformal": "Bant kalibrasyonu", "gunluk_beklenti": "Günlük beklenti",
     "rapor_alanlari": "Rapor alanları", "alarm": "Alarm taraması",
-    "aylik_kalibrasyon": "Aylık kalibrasyon", "aylik_iklim": "Aylık iklim beklentisi",
+    "aylik_kalibrasyon": "Aylık kalibrasyon", "kalibrasyon_yeniden_deneme": "Kalibrasyon yeniden denemesi", "aylik_iklim": "Aylık iklim beklentisi",
     "aylik_bankable": "Aylık üretim beklentisi",
     "acilis_yakalama": "Açılış yakalama turu",   # v2.336
     "gece_yedek": "Veritabanı yedeği",           # v2.337

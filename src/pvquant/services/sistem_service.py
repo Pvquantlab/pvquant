@@ -226,16 +226,20 @@ def kalibrasyon_durumu(mode, created_at, son_is_durum, son_is_zaman, simdi: dt.d
     return "HEALTHY", yas
 
 
+KALIBRASYON_YAS_UYARI_GUN = 90   # B3: STALE (>60 g) üstüne ikinci eşik — iki aylık iş art arda yenileyememiş; yalnız sinyal, bant/parametre değişmez
+
+
 def kalibrasyon_ozeti_kur(satirlar, simdi: dt.datetime) -> dict:
-    """ozet() alt sözlüğü: {esik_gun, santraller[{ad, mode, yas_gun, durum, son_is_durum}], sayim{durum: n}}."""
+    """ozet() alt sözlüğü: {esik_gun, uyari_gun, santraller[{ad, mode, yas_gun, durum, yas_uyari, son_is_durum}], sayim{durum: n}}."""
     from pvquant.services.calib_service import KALIBRASYON_TAZELIK_GUN
     out, sayim = [], {"NEVER_CALIBRATED": 0, "FAILED": 0, "STALE": 0, "HEALTHY": 0}
     for r in satirlar:
         d, yas = kalibrasyon_durumu(r["mode"], r["created_at"], r["son_is_durum"], r["son_is_zaman"], simdi, KALIBRASYON_TAZELIK_GUN)
         sayim[d] += 1
         out.append({"ad": r["name"], "mode": r["mode"], "yas_gun": yas, "durum": d, "son_is_durum": r["son_is_durum"],
+                    "yas_uyari": bool(yas is not None and yas > KALIBRASYON_YAS_UYARI_GUN),   # B3
                     "son_is_zaman": _iso(r["son_is_zaman"]) if r["son_is_zaman"] is not None and not isinstance(r["son_is_zaman"], str) else r["son_is_zaman"]})
-    return {"esik_gun": KALIBRASYON_TAZELIK_GUN, "santraller": out, "sayim": sayim}
+    return {"esik_gun": KALIBRASYON_TAZELIK_GUN, "uyari_gun": KALIBRASYON_YAS_UYARI_GUN, "santraller": out, "sayim": sayim}
 
 
 def _yeniden_kurma_ozet(son_kosular) -> dict:
@@ -490,7 +494,9 @@ def _kalibrasyon_sinifla(kb: dict, k, durum) -> dict:
                  esik_gun=esik, sayim=s, santraller=san)
     sorunlu = [x for x in san if x["durum"] in ("FAILED", "STALE")]
     if sorunlu:
-        parca = ", ".join(f"{x['ad']} ({'son aylık kalibrasyon HATA' if x['durum'] == 'FAILED' else 'bayat'}, {x['yas_gun']} g, Mod {x['mode']})" for x in sorunlu)
+        uy = kb.get("uyari_gun", KALIBRASYON_YAS_UYARI_GUN)
+        parca = ", ".join(f"{x['ad']} ({'son aylık kalibrasyon HATA' if x['durum'] == 'FAILED' else 'bayat'}, {x['yas_gun']} g"
+                          f"{f' > {uy} g UYARI' if x.get('yas_uyari') else ''}, Mod {x['mode']})" for x in sorunlu)   # B3: 90 g ikinci eşik
         return k(durum.DIKKAT, f"kalibrasyon sorunu: {parca}; parametreler {esik} günden eski ya da yenilenemedi — tahmin mevcut parametrelerle sürüyor",
                  esik_gun=esik, sayim=s, santraller=san)
     return k(durum.SAGLIKLI, f"{len(kalibreli)} kalibrasyonlu santralda parametreler taze (≤{esik} g); {s.get('NEVER_CALIBRATED', 0)} santral Mod A",

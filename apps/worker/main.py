@@ -843,6 +843,48 @@ def aylik_kalibrasyon(plant):
             "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti")), "eta_bos": r.get("eta_bos")}
 
 
+YENIDEN_DENEME_PENCERE_SAAT = 48   # B3: yalnız son 48 saatteki başarısız aylık kalibrasyon yeniden denenir (tek sefer)
+
+
+def yeniden_deneme_karari(son_aylik, son_deneme, simdi, pencere_saat: int = YENIDEN_DENEME_PENCERE_SAAT) -> tuple[bool, str]:
+    """B3 (SAF). Sınırlı yeniden deneme kararı: son aylık kalibrasyon işi 'error' ∧ son `pencere_saat` içinde ∧ o hatadan sonra yeniden
+    deneme yapılmamış → (True, neden). Hata yoksa, hata eskiyse ya da bir kez denenmişse → (False, neden). Sınır: başarısız koşu başına
+    EN FAZLA 1 deneme (iş ayda bir, kalibrasyon gününün ertesi günü koşar; ikinci başarısızlık jobs_log'da 'error' kalır → hizmet_uyari).
+    son_aylik: (status, started) ya da None; son_deneme: started ya da None."""
+    if not son_aylik or son_aylik[0] != "error":
+        return False, "son aylık kalibrasyon başarısız değil"
+    bas = son_aylik[1]
+    if bas is None:
+        return False, "son aylık kalibrasyonun zamanı yok"
+    bas = bas if getattr(bas, "tzinfo", None) else bas.replace(tzinfo=dt.timezone.utc)
+    if simdi - bas > dt.timedelta(hours=pencere_saat):
+        return False, f"son başarısız aylık kalibrasyon {pencere_saat} saatten eski"
+    if son_deneme is not None:
+        d = son_deneme if getattr(son_deneme, "tzinfo", None) else son_deneme.replace(tzinfo=dt.timezone.utc)
+        if d >= bas:
+            return False, "bu başarısızlık için yeniden deneme zaten yapıldı (sınır 1)"
+    return True, f"son aylık kalibrasyon başarısız ({bas.isoformat()}); tek yeniden deneme"
+
+
+def kalibrasyon_yeniden_deneme(plant, simdi=None):
+    """B3: aylık kalibrasyonun ertesi günü koşar; yalnız başarısız (status='error', ör. OpenMeteoError/NWP arşivi) santralda aylik_kalibrasyon'u
+    BİR kez daha dener. Başarı → yeni kalibrasyon kaydı (kalibrasyon yaşı sinyali HEALTHY'ye döner); yine hata → bu iş 'error' (hizmet_uyari
+    e-postası, Sistem sağlığı FAILED). Gerek yoksa yapılı 'atlandi' (boş ok yok)."""
+    simdi = simdi or dt.datetime.now(dt.timezone.utc)
+    with sistem_baglami() as s:
+        son = s.execute(text("SELECT status, started FROM jobs_log WHERE job = 'aylik_kalibrasyon' AND plant_id = :p ORDER BY started DESC LIMIT 1"),
+                        {"p": plant["id"]}).first()
+        den = s.execute(text("SELECT started FROM jobs_log WHERE job = 'kalibrasyon_yeniden_deneme' AND plant_id = :p AND status <> 'atlandi' "
+                             "ORDER BY started DESC LIMIT 1"), {"p": plant["id"]}).scalar()
+    gerekli, neden = yeniden_deneme_karari((son.status, son.started) if son else None, den, simdi)
+    if not gerekli:
+        return {"durum": "atlandi", "mesaj": f"yeniden deneme gerekmedi: {neden}", "neden": neden, "mode": None}
+    r = aylik_kalibrasyon(plant)   # istisna → 'error' (sınır: bu iş ayda bir koşar, ikinci deneme yok)
+    if isinstance(r, dict):
+        r = dict(r, yeniden_deneme=True, mesaj=f"yeniden deneme: {r.get('mesaj')}")
+    return r
+
+
 def aylik_bankable(plant):
     """v2.278 — ayda bir: PVGIS-SARAH3 19 yıl × fizik → bankable P50/P90 + belirsizlik bütçesi (params_json.bankable).
     v2.283: modül davranışı (güç matrisi) da aynı işte tazelenir."""
@@ -1139,6 +1181,8 @@ if __name__ == "__main__":
     sch.add_job(_logla("rapor_gonderimi", rapor_gonderimi), "cron", hour=5, minute=10)   # v2.525: 08:10 TSİ; ayın gönderim gününde önceki ayın raporu
     sch.add_job(_logla("aylik_kalibrasyon", aylik_kalibrasyon),
                 "cron", day=cfg.worker_day_calibration, hour=cfg.worker_hour_calibration, minute=0)
+    sch.add_job(_logla("kalibrasyon_yeniden_deneme", kalibrasyon_yeniden_deneme),   # B3: ertesi gün tek yeniden deneme (yalnız 'error' olan santral)
+                "cron", day=cfg.worker_day_calibration + 1, hour=cfg.worker_hour_calibration, minute=15)
     sch.add_job(_logla("aylik_iklim", aylik_iklim),                      # v2.77-C
                 "cron", day=cfg.worker_day_calibration, hour=cfg.worker_hour_calibration, minute=30)
     sch.add_job(_logla("aylik_bankable", aylik_bankable),                # v2.278
