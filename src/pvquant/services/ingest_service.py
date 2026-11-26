@@ -12,13 +12,28 @@ _KOLONLAR = {"power_kw":"power_kw","energy_kwh":"energy_kwh",
              "t_module":"t_module","wind_speed":"wind_ms"}
 
 
+OLCUM_SINIRLARI = ("inverter_ac", "plant_gross_ac", "pcc_net", "settlement")   # santral_kunye.olcum_siniri / scada_hourly.sinir sözlüğü (v2598/v2599)
+
+
+def _sinir_varsayilan(s, plant_id):
+    """G4-P5 (26.11.2026): yüklemede ölçüm sınırı verilmediyse santral künyesindeki (santral_kunye.olcum_siniri, bugün geçerli satır)
+    beyan kullanılır; o da yoksa NULL (= bilinmiyor; uydurulmaz)."""
+    return s.execute(text(
+        "SELECT olcum_siniri FROM santral_kunye WHERE plant_id = CAST(:p AS uuid) AND gecerli_bas <= current_date "
+        "AND (gecerli_bit IS NULL OR gecerli_bit > current_date) ORDER BY gecerli_bas DESC LIMIT 1"), {"p": str(plant_id)}).scalar()
+
+
 def yukle_ve_kaydet(tenant_id, plant_id, dosya_yolu, *, capacity_kwp,
                     latitude, longitude, source_timezone,
                     file_format=None, mapping=None,
-                    hazir_sonuc=None) -> dict:
+                    hazir_sonuc=None, sinir: str | None = None) -> dict:
     """hazir_sonuc verilirse ingest_file ATLANIR; Faz 1'de uretilip
     kullanicinin onayladigi sonuc aynen kalicilastirilir. None ise
-    eski atomik davranis (yukle+kaydet) aynen gecerli."""
+    eski atomik davranis (yukle+kaydet) aynen gecerli.
+    G4-P5: `sinir` = ölçüm sınırı (inverter_ac | plant_gross_ac | pcc_net | settlement); None → santral künyesi beyanı → NULL.
+    Pilot protokolü Aşama 2 §7 «sinir dolu» ön koşulu; eski yüklemelerin NULL sınırı yeni yüklemede boş gelirse korunur."""
+    if sinir is not None and sinir not in OLCUM_SINIRLARI:
+        raise ValueError(f"sinir {', '.join(OLCUM_SINIRLARI)} olmalı")
     res = hazir_sonuc if hazir_sonuc is not None else ingest_file(
         str(dosya_yolu), capacity_kwp=capacity_kwp,
         latitude=latitude, longitude=longitude,
@@ -27,6 +42,8 @@ def yukle_ve_kaydet(tenant_id, plant_id, dosya_yolu, *, capacity_kwp,
     clean = res.data if hasattr(res, "data") else res.to_clean_frame()
     df = clean.set_index("timestamp") if "timestamp" in clean.columns else clean
     with tenant_baglami(tenant_id) as s:
+        if sinir is None:
+            sinir = _sinir_varsayilan(s, plant_id)   # G4-P5
         batch_id = s.execute(text(
             "INSERT INTO ingestion_batches(tenant_id,plant_id,filename,"
             " format_json,mapping_json,transform_json,quality_json) "
@@ -41,7 +58,7 @@ def yukle_ve_kaydet(tenant_id, plant_id, dosya_yolu, *, capacity_kwp,
         for ts, row in df.iterrows():
             kayit = {"t": tenant_id, "p": plant_id, "ts": ts,
                      "flag": row.get("flag", "valid"), "b": batch_id,
-                     "aralik": (int(_aralik) if _aralik else None), "damga": _damga}
+                     "aralik": (int(_aralik) if _aralik else None), "damga": _damga, "sinir": sinir}
             for src, hedef in _KOLONLAR.items():
                 v = row.get(src)
                 kayit[hedef] = None if pd.isna(v) else float(v)
@@ -53,17 +70,18 @@ def yukle_ve_kaydet(tenant_id, plant_id, dosya_yolu, *, capacity_kwp,
         # kaynak/alinma_zamani/aralik_dk dolar.
         s.execute(text(
             "INSERT INTO scada_hourly(tenant_id,plant_id,ts_utc,power_kw,"
-            " energy_kwh,poa_wm2,t_air,t_module,wind_ms,flag,batch_id,kapsama_dk,kaynak,alinma_zamani,aralik_dk,kaynak_damga_tipi) "
+            " energy_kwh,poa_wm2,t_air,t_module,wind_ms,flag,batch_id,kapsama_dk,kaynak,alinma_zamani,aralik_dk,kaynak_damga_tipi,sinir) "
             "VALUES (:t,:p,:ts,:power_kw,:energy_kwh,:poa_wm2,:t_air,"
-            " :t_module,:wind_ms,:flag,:b,:kapsama_dk,'scada_dosya',now(),:aralik,:damga) "
+            " :t_module,:wind_ms,:flag,:b,:kapsama_dk,'scada_dosya',now(),:aralik,:damga,:sinir) "
             "ON CONFLICT (plant_id, ts_utc) DO UPDATE SET "
             " power_kw=EXCLUDED.power_kw, energy_kwh=EXCLUDED.energy_kwh,"
             " poa_wm2=EXCLUDED.poa_wm2, t_air=EXCLUDED.t_air,"
             " t_module=EXCLUDED.t_module, wind_ms=EXCLUDED.wind_ms,"
             " flag=(CASE WHEN scada_hourly.flag='kisinti' AND EXCLUDED.flag='valid' THEN 'kisinti' ELSE EXCLUDED.flag END),"
             " batch_id=EXCLUDED.batch_id, kapsama_dk=EXCLUDED.kapsama_dk,"
-            " kaynak='scada_dosya', alinma_zamani=now(), aralik_dk=EXCLUDED.aralik_dk, kaynak_damga_tipi=EXCLUDED.kaynak_damga_tipi"), satirlar)
-    return {"batch_id": str(batch_id), "n_satir": len(satirlar)}
+            " kaynak='scada_dosya', alinma_zamani=now(), aralik_dk=EXCLUDED.aralik_dk, kaynak_damga_tipi=EXCLUDED.kaynak_damga_tipi,"
+            " sinir=COALESCE(EXCLUDED.sinir, scada_hourly.sinir)"), satirlar)   # G4-P5: boş sınır eskisini silmez
+    return {"batch_id": str(batch_id), "n_satir": len(satirlar), "sinir": sinir}
 
 
 def _kaynakli(fmt):
