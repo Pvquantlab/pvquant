@@ -3,10 +3,14 @@
  *  DOM yok; node:test ile sınanır. Birim santral ölçeğine göre sabit seçilir (≥10 MW → MW/MWh, altı kW/kWh). */
 export const NBSP = " ", EKSI = "−", TIRE = "–", SAAT_MS = 3_600_000;
 
-export type Birim = { guc: "kW" | "MW"; enerji: "kWh" | "MWh"; bol: number };
+export type Birim = { guc: "kW" | "MW"; enerji: "kWh" | "MWh"; bol: number; /** varsayılan ondalık (eski olcek/birim.ts kuralı: MW 1 · <10 kW 2 · kW 0) */ hane: number };
 export function birimSec(olcekKw: number): Birim {
-  return olcekKw >= 10_000 ? { guc: "MW", enerji: "MWh", bol: 1000 } : { guc: "kW", enerji: "kWh", bol: 1 };
+  if (olcekKw >= 10_000) return { guc: "MW", enerji: "MWh", bol: 1000, hane: 1 };
+  if (olcekKw < 10) return { guc: "kW", enerji: "kWh", bol: 1, hane: 2 };
+  return { guc: "kW", enerji: "kWh", bol: 1, hane: 0 };
 }
+/** Eksen/adım hanesi: tam sayı adım → 0, kesirli ≥0,1 → 1 (2,5 MW adımı «2,5 / 5,0 / 7,5»), aksi 2. */
+export function adimHane(adim: number, b: Birim): number { const a = adim / b.bol; return Number.isInteger(a) ? 0 : a >= 0.1 ? 1 : 2; }
 
 const NF = new Map<string, Intl.NumberFormat>();
 function nf(min: number, max: number): Intl.NumberFormat {
@@ -16,25 +20,25 @@ function nf(min: number, max: number): Intl.NumberFormat {
 }
 export function sayi(v: number, hane = 0): string { return nf(hane, hane).format(v).replace("-", EKSI); }
 /** Güç (kW) → «150,0 MW» / «1.234 kW»; null → «–». */
-export function guc(kw: number | null | undefined, b: Birim, hane = 1): string {
+export function guc(kw: number | null | undefined, b: Birim, hane = b.hane): string {
   return gucSayi(kw, b, hane) + (kw == null || !Number.isFinite(kw) ? "" : NBSP + b.guc);
 }
-export function gucSayi(kw: number | null | undefined, b: Birim, hane = 1): string {
+export function gucSayi(kw: number | null | undefined, b: Birim, hane = b.hane): string {
   if (kw == null || !Number.isFinite(kw)) return TIRE;
-  return sayi(kw / b.bol, b.bol === 1 ? 0 : hane);
+  return sayi(kw / b.bol, hane);
 }
 /** Enerji (kWh) → «456,5 MWh» / «1.234 kWh»; null → «–». */
-export function enerji(kwh: number | null | undefined, b: Birim, hane = 1): string {
+export function enerji(kwh: number | null | undefined, b: Birim, hane = b.hane): string {
   if (kwh == null || !Number.isFinite(kwh)) return TIRE;
-  return sayi(kwh / b.bol, b.bol === 1 ? 0 : hane) + NBSP + b.enerji;
+  return sayi(kwh / b.bol, hane) + NBSP + b.enerji;
 }
 export function yuzde(x: number | null | undefined, hane = 0): string {
   return x == null || !Number.isFinite(x) ? TIRE : "%" + sayi(x * 100, hane);
 }
 /** İmli fark: «+12,3 MW» / «−4,0 MW» / «±0,0 MW». */
-export function fark(kw: number, b: Birim): string {
+export function fark(kw: number, b: Birim, hane = b.hane): string {
   const on = kw > 0 ? "+" : kw < 0 ? EKSI : "±";
-  return on + sayi(Math.abs(kw) / b.bol, b.bol === 1 ? 0 : 1) + NBSP + b.guc;
+  return on + sayi(Math.abs(kw) / b.bol, hane) + NBSP + b.guc;
 }
 
 const DTF = new Map<string, Intl.DateTimeFormat>();
@@ -47,7 +51,7 @@ export function saat(ms: number, tz: string): string {
   return dtf(tz, "saat", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
 }
 /** «13:00–14:00» (aralık başı + adım). */
-export function aralik(ms: number, tz: string, adimMs = SAAT_MS): string { return saat(ms, tz) + TIRE + saat(ms + adimMs, tz); }
+export function aralik(ms: number, tz: string, adimMs = SAAT_MS): string { const b = saat(ms + adimMs, tz); return saat(ms, tz) + TIRE + (b === "00:00" ? "24:00" : b); }
 /** Gün sonu sınırı «24:00» (bir sonraki günün 00:00'ı yerine). */
 export function bitSaat(ms: number, gunBitMs: number, tz: string): string { return ms === gunBitMs ? "24:00" : saat(ms, tz); }
 /** «Paz 8 Kas». */

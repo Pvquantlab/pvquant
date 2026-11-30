@@ -13,6 +13,8 @@ export type Gun = {
   bugun: boolean; kismi: boolean; tamamenGecmis: boolean; tamamenGelecek: boolean;
   gunesK: Gunes | null;
   eksikOlcum: number; veriBasSaat: number; veriBitSaat: number;
+  /** takvim gününde seride hiç olmayan saat sayısı (arşiv boşluğu; çizimde kopuk) */
+  eksikSaat: number;
   tepe: Satir | null; olcVar: boolean;
   /** Σ saatlik P50 (kWh); herhangi bir saatte P50 yoksa null */
   p50Kwh: number | null;
@@ -28,12 +30,14 @@ export function gunleriKur(v: Veri, p: Pencere, satirlar: Satir[] = v.satir): Gu
     const bas = ss[0].t, bit = ss[ss.length - 1].bit, takvimBas = bas - ss[0].saat * 3_600_000, takvimBit = takvimBas + 24 * 3_600_000;
     const bugun = bas <= v.simdi && v.simdi < bit;
     const olc = ss.filter((s) => s.olculen != null);
-    const p50Tam = ss.every((s) => s.p50 != null);
+    const eksikSaat = ss[ss.length - 1].saat + 1 - ss[0].saat - ss.length;   // seride hiç olmayan iç saat
+    const p50Tam = eksikSaat === 0 && ss.every((s) => s.p50 != null);   // eksik saatli günün Σ P50'si yazılmaz (toplam değil)
     return {
       k, gun, bas, bit, takvimBas, takvimBit, satirlar: ss, pen: ss.filter((s) => s.saat >= p.bas && s.saat < p.bit),
-      bugun, kismi: ss.length < 24, tamamenGecmis: bit <= v.simdi, tamamenGelecek: bas >= v.simdi,
+      bugun, kismi: ss[0].saat > 0 || ss[ss.length - 1].saat < 23, tamamenGecmis: bit <= v.simdi, tamamenGelecek: bas >= v.simdi,
       gunesK: v.gunesGun.get(gun) ?? null,
       eksikOlcum: ss.filter((s) => s.olcumBoslugu).length,
+      eksikSaat,
       veriBasSaat: ss[0].saat, veriBitSaat: ss[ss.length - 1].saat + 1,
       tepe: tepeBul(bugun ? ss.filter((s) => !s.gecmis) : ss),
       olcVar: olc.length > 0,

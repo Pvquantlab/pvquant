@@ -10,17 +10,19 @@ import { geceMi, type Satir, type Veri } from "./saf/veriHazirla";
 type Props = { v: Veri; gunler: Gun[]; G15: GunlukGun[] | null; b: Birim; tz: string; B: BugunAyrimi | null; yayinMs: number | null; aria: string };
 
 const sifirMi = (s: Satir) => [s.p10, s.p25, s.p50, s.p75, s.p90].every((x) => x == null || x === 0) && (s.olculen == null || s.olculen === 0);
+const olcumYok = (s: Satir) => s.olculen == null;
 
 export function TabloGorunumu({ v, gunler, G15, b, tz, B, yayinMs, aria }: Props) {
   const kap = useRef<HTMLDivElement>(null);
   const [kopya, setKopya] = useState("");
   const bugunGun = gunler.find((d) => d.bugun) ?? null;
   const yarinGun = bugunGun ? gunler.find((d) => d.k === bugunGun.k + 1) ?? null : null;
+  const yarinTam = !!yarinGun && !yarinGun.kismi && yarinGun.eksikSaat === 0;
   useEffect(() => {
     const k = kap.current; if (!k) return;
     const yr = k.querySelector<HTMLTableRowElement>("tr[data-yarin]"), th = k.querySelector("thead");
     if (yr) k.scrollTop = yr.offsetTop - (th ? th.clientHeight : 0);
-  }, [G15]);
+  }, [G15, gunler]);
   const mw = (kw: number | null) => (kw == null ? "–" : gucSayi(kw, b));
   const mwh = (kwh: number | null) => (kwh == null ? "–" : enerji(kwh, b, 0).replace(/ .*$/, ""));
   const yarinMetin = (ayr: string) => {
@@ -39,8 +41,8 @@ export function TabloGorunumu({ v, gunler, G15, b, tz, B, yayinMs, aria }: Props
   };
   const yayin = yayinMs != null ? `Güncel koşu ${saat(yayinMs, tz)}` : "Güncel koşu";
   return <div>
-    {yarinGun && <div className="k2-tablo-ust"><b>Yarın · 24 saat</b> ({gunKisa(yarinGun.bas, tz)}, güncel koşu)
-      <button type="button" className="k2-dug" onClick={kopyala}>Kopyala</button><button type="button" className="k2-dug" onClick={csv}>CSV</button><span aria-live="polite">{kopya}</span></div>}
+    {yarinGun && <div className="k2-tablo-ust"><b>{yarinTam ? "Yarın · 24 saat" : `Yarın · kısmi (${yarinGun.satirlar.length} sa; pencere yarının tamamını kapsamıyor)`}</b> ({gunKisa(yarinGun.bas, tz)}, güncel koşu)
+      {yarinTam && <><button type="button" className="k2-dug" onClick={kopyala}>Kopyala</button><button type="button" className="k2-dug" onClick={csv}>CSV</button><span aria-live="polite">{kopya}</span></>}</div>}
     <div className="k2-tablo-kap" ref={kap}>
       {G15 ? (
         <table><caption>{aria} Günlük enerji ({b.enerji}). Σ sütunları saatlik kantillerin toplamıdır (üst sınır yaklaşımı), günlük kantil değildir.</caption>
@@ -60,9 +62,9 @@ export function TabloGorunumu({ v, gunler, G15, b, tz, B, yayinMs, aria }: Props
               const s = ss[k], yarinIlk = k === 0 && d === yarinGun;
               if (geceMi(v, s) && sifirMi(s)) {
                 let j = k; while (j + 1 < ss.length && geceMi(v, ss[j + 1]) && sifirMi(ss[j + 1])) j++;
-                const n = j - k + 1, son = ss[j];
+                const n = j - k + 1, son = ss[j], grup = ss.slice(k, j + 1), olcVar = grup.some((x) => !olcumYok(x)), olcEksik = grup.some((x) => x.gecmis && olcumYok(x));
                 out.push(<tr key={s.i} className={"gece" + (yarinIlk ? " yarin-ilk" : "")} data-yarin={yarinIlk ? "1" : undefined}><td>{gunKisa(s.t, tz)}</td><td>{saat(s.t, tz)}–{bitSaat(son.bit, d.takvimBit, tz)}</td><td className="sol">gece ({n} sa)</td>
-                  <td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>{s.gecmis ? "0" : "–"}</td><td className="sol">tüm değerler 0</td></tr>);
+                  <td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>{olcVar ? "0" : "–"}</td><td className="sol">{olcVar ? (olcEksik ? "tahmin 0; ölçüm kısmen yok" : "tüm değerler 0") : s.gecmis ? "tahmin 0; ölçüm yok" : "tahmin 0"}</td></tr>);
                 k = j; continue;
               }
               const not = [s.olcumBoslugu ? "ölçüm yok" : "", s.p90AcAsimi ? "P90 > AC" : "", s.suruyor ? "şimdi" : "", s.bant === "bozuk" ? "kantil sırası bozuk" : s.bant === "yok" ? "aralık yok" : ""].filter(Boolean).join(", ");

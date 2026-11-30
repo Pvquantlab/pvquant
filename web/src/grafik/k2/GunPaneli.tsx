@@ -2,7 +2,7 @@
  *  (P50 güncel / geçmiş yayın, ölçülen), AC kesik, yatay ızgara, gece kenarı, Şimdi/yayın, işaretler, kısmi gün, doğrudan etiketler,
  *  doğrulama şeridi (isteğe bağlı), x etiketleri, imleç saat bandı. Renk YOK: yalnız CSS sınıfları. React.memo: hover yalnız ilgili paneli yeniler. */
 import { memo, useMemo } from "react";
-import { NBSP, aralik, bitSaat, enerji, guc, gucSayi, gunKisa, kesirSaat, saat, type Birim } from "./saf/bicim";
+import { NBSP, adimHane, aralik, bitSaat, enerji, guc, gucSayi, gunKisa, kesirSaat, saat, type Birim } from "./saf/bicim";
 import type { BugunAyrimi } from "./saf/bugunAyrimi";
 import type { Gun } from "./saf/gunModeli";
 import { xOlcek, yOlcek, type Olcek, type Yerlesim } from "./saf/olcek";
@@ -71,7 +71,7 @@ function satirVaryant(p: PanelProps): { s1: Parca[][]; s2: Parca[][] } {
   if (d.tamamenGecmis) {
     return { s1: [[gun, P("ölçüm yok", "f-olc", F.eksen, 8)]], s2: d.p50Kwh != null ? [[P(`tahmin Σ saatlik P50 ${enerji(d.p50Kwh, b, 0)}`, "", F.eksen, 0)], [P(`tahmin Σ P50 ${enerji(d.p50Kwh, b, 0)}`, "", F.eksen, 0)]] : [[]] };
   }
-  if (d.p50Kwh == null) return { s1: [[gun, P("Σ P50 hesaplanamadı (eksik saat)", "f-thm", F.eksen)], [gun]], s2: tp ? [[P(tepeKisa, "", F.eksen, 0)]] : [[]] };
+  if (d.p50Kwh == null || d.eksikSaat > 0) return { s1: [[gun, P(`Σ P50 hesaplanamadı (${d.eksikSaat || "eksik"} sa tahmin yok)`, "f-thm", F.eksen)], [gun, P("Σ P50 hesaplanamadı", "f-thm", F.eksen)], [gun]], s2: tp ? [[P(tepeKisa, "", F.eksen, 0)]] : [[]] };
   const deg = P(enerji(d.p50Kwh, b, 0), "t-deger f-thm", F.deger, 8);
   return { s1: [[gun, deg, P("Σ saatlik P50", "f-thm", F.eksen)], [gun, deg, P("Σ P50", "f-thm", F.eksen)], [gun, deg]],
            s2: tp ? [[P(tepeUzun, "", F.eksen, 0)], [P(tepeKisa, "", F.eksen, 0)]] : [[]] };
@@ -88,8 +88,10 @@ function dogrudanEtiketler(p: PanelProps, X: (h: number) => number, Y: (v: numbe
   });
   const engel: Seg[] = [];
   if (acKw != null) { segs.push([0, Y(acKw), L.plotW, Y(acKw) + 1]); engel.push([0, L.padT, 70, L.padT + 30]); }
-  for (const t of olcek.tik) if (t > 0 && t !== acKw) engel.push([L.plotW - 4 - gen("150 MW", F.eksen), Y(t) - 14, L.plotW, Y(t)]);
-  if (d.bugun) { const xs = X(kesirSaat(p.simdi, p.tz)); engel.push([xs - 90, L.padT, xs + 80, L.padT + 18]); segs.push([xs, L.padT, xs + 1, L.padT + L.plotH]); }
+  const tikH = adimHane(olcek.adim, p.b), tikW = Math.max(...olcek.tik.filter((t) => t > 0 && t !== acKw).map((t) => gen(gucSayi(t, p.b, tikH) + NBSP + p.b.guc, F.eksen)), 0);
+  for (const t of olcek.tik) if (t > 0 && t !== acKw) engel.push([L.plotW - 4 - tikW, Y(t) - 14, L.plotW, Y(t)]);
+  const hs = kesirSaat(p.simdi, p.tz);
+  if (d.bugun && hs >= p.pencere.bas && hs < p.pencere.bit) { const xs = X(hs); engel.push([xs - 90, L.padT, xs + 80, L.padT + 18]); segs.push([xs, L.padT, xs + 1, L.padT + L.plotH]); }
   const bos = (x0: number, y0: number, x1: number, y1: number) => !segs.some(([a, b2, c, e]) => a <= x1 + 2 && c >= x0 - 2 && b2 <= y1 + 2 && e >= y0 - 2) &&
     !engel.some(([a, b2, c, e]) => a < x1 && c > x0 && b2 < y1 && e > y0);
   const out: { t: string; cls: string; x: number; y: number }[] = [];
@@ -142,12 +144,19 @@ function GunPaneliIc(p: PanelProps) {
     return { s1, s2, dis, ic, p50, olc, etiket, xEtiket };
   }, [d, L, olcek, gen, X, Y, etiketler, pencere.bas, pencere.bit, fEks, acKw, simdi, yayinMs, tz, b, p.ufukSaat, F, p.B, p.sonGun]);   // eslint-disable-line react-hooks/exhaustive-deps -- secSaat bilerek dışarıda: hover yalnız imleci yeniler
   const tikler = olcek.tik.filter((t) => t > 0 && t !== acKw);
-  const tikHane = Number.isInteger(olcek.adim / b.bol) ? 0 : 1;
+  const tikHane = adimHane(olcek.adim, b);
   const tikEtiket = tikler.filter((t) => Y(t) - 14 >= L.padT - 2), ust = tikEtiket[tikEtiket.length - 1];
   const yAlt = artik ? yb + L.artGap + L.artH : yb;
-  const xs = d.bugun ? X(kesirSaat(simdi, tz)) + 0.5 : null;
-  const xy = d.bugun && yayinMs != null && yayinMs >= d.bas && yayinMs < d.bit ? X(kesirSaat(yayinMs, tz)) + 0.5 : null;
+  // Şimdi/yayın işaretleri yalnız pencere içindeyse çizilir (gece saatinde panel dışına taşmaz); hap sağ kenarı aşarsa çizginin soluna geçer
+  const hs = kesirSaat(simdi, tz), xs = d.bugun && hs >= pencere.bas && hs < pencere.bit ? X(hs) + 0.5 : null;
+  const hy = yayinMs != null ? kesirSaat(yayinMs, tz) : null;
+  const xy = d.bugun && hy != null && (yayinMs as number) >= d.takvimBas && (yayinMs as number) < d.takvimBit && hy >= pencere.bas && hy < pencere.bit ? X(hy) + 0.5 : null;
   const simdiMetin = `Şimdi ${saat(simdi, tz)}`, hw = Math.ceil(gen(simdiMetin, F.etiket)) + 10;
+  const hx = xs == null ? 0 : Math.round(xs) + hw > L.plotW - 2 ? Math.max(0, Math.round(xs) - hw) : Math.round(xs);
+  // yayın etiketi: AC çizgisi üst 2–17 px bandına düşerse yazı çizginin altına iner; AC etiketi tavana yapışıksa çizginin altına
+  const yAc = acKw != null ? Y(acKw) : -Infinity;
+  const yYayin = yAc >= L.padT + 2 && yAc < L.padT + 17 ? Math.round(yAc) + 13 : L.padT + 13;
+  const yAcEtiket = acKw != null && yAc - 14 < L.padT ? yAc + 12 : yAc - 4;
   return (
     <svg width={L.plotW} height={H} viewBox={`0 0 ${L.plotW} ${H}`} aria-hidden="true" data-gun={d.k} data-plot-h={L.plotH}>
       {govde.s1.map((e, i) => <text key={"a" + i} className={e.parca.cls} x={e.x} y={20}>{e.parca.t}</text>)}
@@ -169,14 +178,14 @@ function GunPaneliIc(p: PanelProps) {
       {d.gunesK && [d.gunesK.dogusSaat, d.gunesK.batisSaat].map((h, i) => { const x = X(h) + 0.5; return x >= 0 && x <= L.plotW ? <line key={"g" + i} className="g-tik" x1={x} x2={x} y1={yb + 1} y2={yb + 5} /> : null; })}
       {xy != null && (() => {   // yayın etiketi: solda yer yoksa (AC etiketi / panel kenarı) tikin sağına
         const t = `yayın ${saat(yayinMs as number, tz)}`, w = gen(t, F.eksen), solSinir = ilkSutun && acKw != null ? 72 : 2;
-        const sagda = xy - 5 - w < solSinir && (xs == null || xy + 5 + w < xs - 2);
-        return <><line className="l-yayin" x1={xy} x2={xy} y1={L.padT} y2={L.padT + 12} />
-          <text className="hale t-eks" x={sagda ? xy + 5 : xy - 5} y={L.padT + 13} textAnchor={sagda ? "start" : "end"}>{t}</text></>;
+        const sagda = xy - 5 - w < solSinir && (xs == null || xy + 5 + w < hx - 2);
+        return <><line className="l-yayin" x1={xy} x2={xy} y1={L.padT} y2={yYayin - 1} />
+          <text className="hale t-eks" x={sagda ? xy + 5 : xy - 5} y={yYayin} textAnchor={sagda ? "start" : "end"}>{t}</text></>;
       })()}
       {xs != null && <>
         <line className="l-simdi" x1={xs} x2={xs} y1={L.padT} y2={yb} />
-        <rect className="hap-r simdi" x={Math.round(xs)} y={L.padT + 1} width={hw} height={17} rx={3} />
-        <text className="hap-m hap-simdi" x={Math.round(xs) + 5} y={L.padT + 13}>{simdiMetin}</text>
+        <rect className="hap-r simdi" x={hx} y={L.padT + 1} width={hw} height={17} rx={3} />
+        <text className="hap-m hap-simdi" x={hx + 5} y={L.padT + 13}>{simdiMetin}</text>
       </>}
       {d.kismi && p.sonGun && !d.bugun && !d.tamamenGecmis && d.veriBitSaat < pencere.bit && (() => {
         const xe = X(d.veriBitSaat) + 0.5, xm = Math.round((X(d.veriBitSaat) + X(pencere.bit - 1.2)) / 2), ym = Math.round(L.padT + L.plotH * 0.42);
@@ -189,7 +198,7 @@ function GunPaneliIc(p: PanelProps) {
           <text className="t-eks" x={Math.round((X(pencere.bas) + X(d.veriBasSaat)) / 2)} y={Math.round(L.padT + L.plotH * 0.42)} textAnchor="middle">pencere başı</text>
           <text className="t-eks" x={Math.round((X(pencere.bas) + X(d.veriBasSaat)) / 2)} y={Math.round(L.padT + L.plotH * 0.42) + 15} textAnchor="middle">{saat(d.bas, tz)}</text></>;
       })()}
-      {ilkSutun && acKw != null && <text className="hale t-eks" x={5} y={Y(acKw) - 4}>AC {guc(acKw, b, 0)}</text>}
+      {ilkSutun && acKw != null && <text className="hale t-eks" x={5} y={yAcEtiket}>AC {guc(acKw, b, 0)}</text>}
       {ilkSutun && tikEtiket.map((t) => <text key={"y" + t} className="hale t-eks" x={L.plotW - 4} y={Y(t) - 3} textAnchor="end">{gucSayi(t, b, tikHane)}{t === ust ? NBSP + b.guc : ""}</text>)}
       {govde.etiket.map((e, i) => <text key={"e" + i} className={"t-guclu " + e.cls} x={e.x} y={e.y}>{e.t}</text>)}
       {kesik && <path className="g-tik" d={`M${-L.gap / 2 - 5},${yb + 3}l4,-8M${-L.gap / 2 + 1},${yb + 3}l4,-8`} />}

@@ -6,13 +6,14 @@ import type { Satir } from "./veriHazirla";
 export type Parca = { gecmis: boolean; satir: Satir[] };
 type Sec = (s: Satir) => number | null;
 
-/** Ardışık (i+1) ve aynı geçmiş/gelecek durumundaki, `ok` sağlayan saatleri gruplar. */
+/** Zamanda ardışık (bit = sonraki t) ve aynı geçmiş/gelecek durumundaki, `ok` sağlayan saatleri gruplar. */
 export function parcala(ss: Satir[], ok: (s: Satir) => boolean, gecmisAyir = true): Parca[] {
-  const out: Parca[] = []; let cur: Parca | null = null, sonI = -2;
+  const out: Parca[] = []; let cur: Parca | null = null, sonBit = NaN;
   for (const s of ss) {
     if (!ok(s)) { cur = null; continue; }
-    if (!cur || (gecmisAyir && cur.gecmis !== s.gecmis) || sonI !== s.i - 1) { cur = { gecmis: s.gecmis, satir: [] }; out.push(cur); }
-    cur.satir.push(s); sonI = s.i;
+    // ardışıklık ZAMANLA kurulur (dizi indeksiyle değil): seride hiç olmayan saat de kopukluktur — ara değer çizilmez (§0, §4.2)
+    if (!cur || (gecmisAyir && cur.gecmis !== s.gecmis) || sonBit !== s.t) { cur = { gecmis: s.gecmis, satir: [] }; out.push(cur); }
+    cur.satir.push(s); sonBit = s.bit;
   }
   return out;
 }

@@ -1,6 +1,6 @@
 /** K2 Teal — okuma rayı / yüzer okuma içerikleri (direktif §2.2–2.3, §5.1–5.2, §7). Saf: parçalar döner, DOM yok.
  *  Kantiller dikey sırayla (P90 → P10); eşit kantiller birleştirilir («P50 = P25 121,3»); okuma başlığı HER ZAMAN aralıktır. */
-import { EKSI, NBSP, aralik, bitSaat, enerji, fark, guc, gucSayi, gunKisa, saat, type Birim } from "./bicim";
+import { EKSI, NBSP, aralik, bitSaat, enerji, fark, guc, gucSayi, gunKisa, saat, tarihKisa, yerel, type Birim } from "./bicim";
 import type { BugunAyrimi } from "./bugunAyrimi";
 import type { Gun } from "./gunModeli";
 import type { GunlukGun } from "./gunluk";
@@ -29,7 +29,9 @@ export function kantilGrup(s: Satir): { ad: string; v: number; p50: boolean }[] 
 }
 
 const ay: Parca = { t: "·", f: "govde", ay: true };
-const yayinMetni = (c: Baglam): string => (c.yayinMs == null ? "güncel koşu" : `güncel koşu, yayın ${saat(c.yayinMs, c.tz)}`);
+/** yayın zamanı; koşu bugünden başka bir güne aitse tarihli («yayın 30 Kas 03:12») */
+export const yayinYaz = (c: Baglam): string => (c.yayinMs == null ? "" : (yerel(c.yayinMs, c.tz).gun === yerel(c.v.simdi, c.tz).gun ? "" : tarihKisa(c.yayinMs, c.tz) + " ") + saat(c.yayinMs, c.tz));
+const yayinMetni = (c: Baglam): string => (c.yayinMs == null ? "güncel koşu" : `güncel koşu, yayın ${yayinYaz(c)}`);
 
 /** Şimdi satırı varyantları (uzun → kısa). «Beklenen» sözcüğü kullanılmaz. */
 export function simdiVaryantlari(c: Baglam): Parca[][] {
@@ -43,7 +45,8 @@ export function simdiVaryantlari(c: Baglam): Parca[][] {
     : s.p25 != null && s.p75 != null ? [{ t: "P25–P75", f: "govde" }, { t: `${gucSayi(s.p25, c.b)}–${guc(s.p75, c.b)}`, f: "govde", b: true }, ay] : [{ t: "bu koşuda aralık yok", f: "govde" }, ay];
   const sonraki = sonr.length ? [{ t: `sonraki ${sonr.length} sa P50:`, f: "govde" as const }, { t: sonr.map((x) => gucSayi(x.p50, c.b, 0)).join(" · ") + NBSP + c.b.guc, f: "govde" as const, b: true }] : [];
   const sonrakiKisa = sonr.length ? [{ t: "sonraki:", f: "govde" as const }, { t: sonr.map((x) => gucSayi(x.p50, c.b, 0)).join(" · "), f: "govde" as const, b: true }] : [];
-  return [[hap, ...p, ...bant, ...sonraki, ay, { t: yayinMetni(c), f: "govde" }], [hap, ...p, ...bant, ...sonraki], [hap, ...p, ...bant, ...sonrakiKisa], [hap, ...p, ...sonrakiKisa]];
+  const taze: Parca[] = c.tazelik ? [ay, { t: c.tazelik.t, f: "eksen", cls: c.tazelik.bayat ? "bayat" : undefined }] : [];   // dar ekranda Bugün satırı gizli → tazelik (E12) kısa varyantlarda burada
+  return [[hap, ...p, ...bant, ...sonraki, ay, { t: yayinMetni(c), f: "govde" }], [hap, ...p, ...bant, ...sonraki], [hap, ...p, ...bant, ...sonrakiKisa, ...taze], [hap, ...p, ...sonrakiKisa, ...taze]];
 }
 /** Bugün satırı varyantları: ölçülen ve kalan AYRI; birleşik değer yalnız etiketli («gerçekleşen değil»); sonda ölçüm tazeliği (E12). */
 export function bugunVaryantlari(c: Baglam): Parca[][] {

@@ -28,7 +28,7 @@ function yukle(ad: string) {
     nowMs: Date.parse(h.meta.simdi_utc), tz: h.meta.tz, acKw: h.meta.ac_kw,
   };
 }
-const TZ = "Europe/Istanbul", MW = { guc: "MW" as const, enerji: "MWh" as const, bol: 1000 };
+const TZ = "Europe/Istanbul", MW = { guc: "MW" as const, enerji: "MWh" as const, bol: 1000, hane: 1 };
 const pilot = yukle("pilot-72s");
 const veri = veriHazirla(pilot);
 const pen = pencereKur(veri);
@@ -112,6 +112,26 @@ test("yollar: basamak H/V, [t, t+1) yatay, aralık sonunda kapanır; bant Z ile 
   assert.equal(kopuk.length, 2);
   assert.equal(L.cols, 3); assert.equal(L.plotH, 260); assert.equal(yerlesim(500, "paneller", 13).cols, 1); assert.equal(yerlesim(800, "paneller", 13).cols, 2);
   assert.equal(yerlesim(1160, "gunici", 13).plotH, 400);
+});
+test("§0/§4.2 seride OLMAYAN saat: basamak ve bant orada kopar (ara değer yok); gün kısmi sayılmaz, eksikSaat sayılır", () => {
+  const eksik = veriHazirla({ ...pilot, forecast: pilot.forecast.filter((p) => p.ts !== "2026-11-09T09:00:00Z") });   // Pzt 12:00 fiziksel olarak yok
+  const pe = pencereKur(eksik), g = gunleriKur(eksik, pe), pzt = g.find((d) => d.gun === "2026-11-09") as NonNullable<typeof g[0]>;
+  const parcalar = parcala(pzt.pen, (r) => r.p50 != null);
+  assert.equal(parcalar.length, 2);
+  const L = yerlesim(1160, "paneller", pe.n), o = eksenAdimlari(eksik.enBuyukKw), X = xOlcek(L, pe.bas), Y = yOlcek(L, o.tavan);
+  const d = parcalar.map((pc) => basamak(pc.satir, (r) => r.p50, X, Y)).join(" ");
+  assert.ok(d.includes(`H${X(12)} M${X(13)},`), "12:00–13:00 aralığı çizilmemeli; 13:00 yeni M ile başlar");
+  assert.equal(pzt.kismi, false); assert.equal(pzt.eksikSaat, 1); assert.equal(pzt.p50Kwh, null);
+  assert.equal(eksik.sorun.duzenli, false);
+});
+test("kW ölçeği (<10 kW): tik etiketleri ayrışır, ondalık korunur; 10 kW–10 MW: tam kW; MW: 1 ondalık", () => {
+  const kw2 = bicim.birimSec(2.4); assert.equal(kw2.hane, 2);
+  const o = eksenAdimlari(2.4); const hane = bicim.adimHane(o.adim, kw2);
+  const et = o.tik.map((t) => bicim.gucSayi(t, kw2, hane)); assert.equal(new Set(et).size, et.length, et.join(","));
+  assert.equal(bicim.guc(1.234, kw2), "1,23\u00A0kW"); assert.equal(bicim.fark(0.3, kw2), "+0,30\u00A0kW"); assert.equal(bicim.enerji(7.85, kw2), "7,85\u00A0kWh");
+  const kw = bicim.birimSec(2_400); assert.equal(bicim.guc(1234.6, kw), "1.235\u00A0kW"); assert.equal(bicim.gucSayi(2.5, kw, 1), "2,5");
+  assert.equal(bicim.adimHane(2_500, MW), 1); assert.equal(bicim.adimHane(50_000, MW), 0);
+  assert.equal(bicim.aralik(Date.parse("2026-11-08T20:00:00Z"), TZ), "23:00\u201324:00");
 });
 test("eksen merdiveni: 208 MW → tavan 225, tikler 0…200 (adım 50)", () => {
   const o = eksenAdimlari(208_400); assert.equal(o.adim, 50_000); assert.equal(o.tavan, 225_000); assert.deepEqual(o.tik, [0, 50_000, 100_000, 150_000, 200_000]);

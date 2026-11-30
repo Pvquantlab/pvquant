@@ -171,7 +171,7 @@ export function K2Grafik(props: TahminGrafigiProps) {
     const d = gunler[Number(ps.dataset.gun)], r = ps.getBoundingClientRect(), px = ev.clientX - r.left;
     if (!d || px < 0 || px > L.plotW) return null;
     const X = xOlcek(L, pencere.bas); let h = pencere.bas; while (h < pencere.bit - 1 && X(h + 1) <= px) h++;
-    const s = d.pen.find((x) => x.saat === h) ?? d.pen[d.pen.length - 1];
+    const s = d.pen.find((x) => x.saat === h);   // verisiz saatte (kısmi gün) okuma yok — son veri saatine kaymaz
     return s ? s.i : null;
   }, [tip, L15, G15, gunler, L, pencere]);
 
@@ -194,7 +194,7 @@ export function K2Grafik(props: TahminGrafigiProps) {
       case "Home": yeni = g[0]; break;
       case "End": yeni = g[g.length - 1]; break;
       case "Escape": kapat(); ev.preventDefault(); return;
-      case "Enter": case " ": setSabit((s) => !s); ev.preventDefault(); return;
+      case "Enter": case " ": if (i != null) setSabit((s) => !s); ev.preventDefault(); return;
       default: return;
     }
     ev.preventDefault(); vurgula(yeni);
@@ -327,18 +327,20 @@ export function K2Grafik(props: TahminGrafigiProps) {
       {tablo ? (
         <div id="k2-tablo"><TabloGorunumu v={v} gunler={gunler} G15={G15} b={b} tz={tz} B={B} yayinMs={yayinMs} aria={aria} /></div>
       ) : (
+        <>
+        {tip === "paneller" && L.dar && gc.length > 0 && (   /* role="img" kabının DIŞINDA: klavye ve ekran okuyucu erişir */
+          <button type="button" className="k2-katla" aria-expanded={gecmisAcik} onClick={() => setGecmisAcik((x) => !x)}>
+            <span>{katlaMetni}<span className="k-deg">{katlaDeger}{"\u00A0"}{b.enerji}</span> ölçülen</span><span className="k-eylem">{gecmisAcik ? "Gizle ▴" : "Göster ▾"}</span>
+          </button>)}
         <div ref={cizimRef} className="k2-cizim" tabIndex={0} role="img" aria-label={aria} style={{ minHeight: Math.min(height, 200) }}
           onKeyDown={klavye}
           onPointerMove={(ev) => { if (ev.pointerType === "mouse" && sabit) return; const i = isaretciIndeks(ev); if (i != null && i !== sec) vurgula(i); }}
-          onPointerDown={(ev) => { if ((ev.target as Element).closest?.(".k2-katla")) return; const i = isaretciIndeks(ev); if (ev.pointerType !== "mouse") { setSabit(i != null); vurgula(i); return; } setSabit(i != null && !(sabit && sec === i)); vurgula(i); }}
+          onPointerDown={(ev) => { const i = isaretciIndeks(ev); if (ev.pointerType !== "mouse") { setSabit(i != null); vurgula(i); return; } setSabit(i != null && !(sabit && sec === i)); vurgula(i); }}
           onPointerLeave={(ev) => { if (ev.pointerType === "mouse" && !sabit && document.activeElement !== cizimRef.current) vurgula(null); }}
           onFocus={() => { if (sec == null) vurgula(baslangic()); }}
           onBlur={(ev) => { if (!sabit && !(ev.relatedTarget && kokRef.current?.contains(ev.relatedTarget as Node))) vurgula(null); }}>
           {gunluk && G15 && L15 && olcek15 ? <GunlukSerit G={G15} L={L15} olcek={olcek15} b={b} tz={tz} sec={sec} /> : <>
-            {tip === "paneller" && L.dar && gc.length > 0 && (
-              <button type="button" className="k2-katla" aria-expanded={gecmisAcik} onClick={(e) => { e.stopPropagation(); setGecmisAcik((x) => !x); }}>
-                <span>{katlaMetni}<span className="k-deg">{katlaDeger}{" "}{b.enerji}</span> ölçülen</span><span className="k-eylem">{gecmisAcik ? "Gizle ▴" : "Göster ▾"}</span>
-              </button>)}
+            
             <div className={"k2-paneller" + (L.dar ? " dar" : "")}>
               {liste.map((d, k) => {
                 const secS = sec != null && satirGun.get(sec) === d ? (v.satir[sec]?.saat ?? null) : null;
@@ -350,6 +352,7 @@ export function K2Grafik(props: TahminGrafigiProps) {
             </div>
           </>}
         </div>
+        </>
       )}
       <Lejant ogeler={lejant} kisa={lejantSecim.kisa} kalib={lejantSecim.kalib} sar={lejantSecim.sar} onAyrinti={() => setNasil(true)} />
       {E11 && <p className="k2-not">

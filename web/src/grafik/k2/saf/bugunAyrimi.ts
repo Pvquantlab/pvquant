@@ -29,7 +29,7 @@ export function bugunAyrimi(d: Gun, simdi: number): BugunAyrimi | null {
   };
   return {
     olcBas, olcBit, kalanBas, kalanBit,
-    gecmisSaat: gec.length, olcSaat: olc.length, eksik: gec.length - olc.length, kalanSaat: kal.length,
+    gecmisSaat: gec.length, olcSaat: olc.length, eksik: gec.filter((s) => s.olcumBoslugu).length, kalanSaat: kal.length,   // eksik = gündüz ölçüm boşluğu (geçmiş gün başlığıyla aynı tanım)
     olculenKwh, kalanKwh, birlesikKwh: kalanKwh == null ? null : olculenKwh + kalanKwh,
     kontrol, tamam: Object.values(kontrol).every(Boolean),
   };

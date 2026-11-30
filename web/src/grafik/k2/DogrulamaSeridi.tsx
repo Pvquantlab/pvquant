@@ -1,6 +1,6 @@
 /** K2 Teal — doğrulama şeridi (direktif §4.1, §7): geçmiş panellerin altında ölçülen − P50 artık çizgisi, P10−P50…P90−P50 bandı içinde.
  *  Varsayılan KAPALI. Ölçek: kipteki geçmiş saatlerin en büyük artığı (dışarıdan). SVG parçası; panel SVG'si içinde kullanılır. */
-import { EKSI, NBSP, gucSayi, type Birim } from "./saf/bicim";
+import { EKSI, NBSP, adimHane, gucSayi, type Birim } from "./saf/bicim";
 import type { Gun } from "./saf/gunModeli";
 import type { Yerlesim } from "./saf/olcek";
 import { bantPath, basamak, parcala } from "./saf/yollar";
@@ -8,7 +8,7 @@ import { bantPath, basamak, parcala } from "./saf/yollar";
 export function DogrulamaSeridi({ d, X, y0, L, b, artikOlcek, ilkSutun }: { d: Gun; X: (h: number) => number; y0: number; L: Yerlesim; b: Birim; artikOlcek: number; ilkSutun: boolean }) {
   const h = L.artH, ym = y0 + Math.round(h / 2), k = (h / 2 - 2) / Math.max(1, artikOlcek);
   const Yr = (v: number) => Math.round(ym - v * k);
-  const ss = d.pen.filter((s) => s.gecmis), hane = Number.isInteger(artikOlcek / b.bol) ? 0 : 1;
+  const ss = d.pen.filter((s) => s.gecmis), hane = adimHane(artikOlcek, b);
   return (
     <>
       <rect className="g-gece" x={0} y={y0} width={L.plotW} height={h} />

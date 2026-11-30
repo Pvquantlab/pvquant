@@ -29,7 +29,7 @@ export function kalibrasyonVaryantlari(K: Kapsama | null, modEtiketi: string | n
   const kap = (x: { n: number; oran: number | null }, etiket: string) => (x.n ? `${etiket} ${yuzde(x.oran)}` : `${etiket} hesaplanamadı`);
   if (!K || (K.dis.n === 0 && K.ic.n === 0)) return [`${ad} · ${mod} · bu pencerede gözlenen kapsama hesaplanamadı (geçmiş gündüz ölçümü yok)`, `${ad} · ${mod} · kapsama hesaplanamadı`, `nominal bant · ${mod}`];
   const parcalar = [bantDurum.dis ? kap(K.dis, "P10–P90") : "", bantDurum.ic ? kap(K.ic, "P25–P75") : ""].filter(Boolean).join(", ");
-  const n = bantDurum.dis ? K.dis.n : K.ic.n;
+  const n = bantDurum.dis && bantDurum.ic && K.dis.n !== K.ic.n ? `${K.dis.n} / ${K.ic.n}` : String(bantDurum.dis ? K.dis.n : K.ic.n);
   return [`${ad} · ${mod} · bu pencerede gözlenen kapsama ${parcalar} (n${NBSP}=${NBSP}${n} gündüz saati)`,
           `nominal bant · ${mod} · bu pencerede gözlenen kapsama ${parcalar} (n${NBSP}=${NBSP}${n})`,
           `nominal bant · ${mod} · gözlenen kapsama ${parcalar} (n${NBSP}=${NBSP}${n})`];

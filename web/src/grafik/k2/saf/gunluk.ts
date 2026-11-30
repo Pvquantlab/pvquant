@@ -27,7 +27,7 @@ export function gunlukSerit(v: Veri): GunlukGun[] {
     const gec = ss.filter((s) => s.gecmis), kal = ss.filter((s) => !s.gecmis);
     const p10 = topla(ss, (s) => s.p10), p90 = topla(ss, (s) => s.p90), p25 = topla(ss, (s) => s.p25), p75 = topla(ss, (s) => s.p75);
     return {
-      k, gun, bas, bit, ms: takvimBas + 12 * 3_600_000, saatSayisi: ss.length, kismi: ss.length < 24, gecmis, bugun,
+      k, gun, bas, bit, ms: takvimBas + 12 * 3_600_000, saatSayisi: ss.length, kismi: ss[0].saat > 0 || ss[ss.length - 1].saat < 23 || ss.length < 24, gecmis, bugun,
       p10, p25, p50: topla(ss, (s) => s.p50), p75, p90,
       bantVar: p10 != null && p90 != null, icBantVar: p25 != null && p75 != null,
       olculen: gecmis && olc.length ? olc.reduce((a, s) => a + (s.olculen as number), 0) : null,
