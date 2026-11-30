@@ -1,0 +1,242 @@
+/** K2S «Sürekli» kap bileşeni — 01.12 görsel düzeltme PROTOTİPİ (?grafik=surekli / localStorage pvq_grafik=surekli). Ürün yolu (K2Grafik)
+ *  ve geri dönüşler değişmez. Aynı props (TahminGrafigiProps), aynı saf katman, aynı okuma rayı/lejant/tablo/nasıl okunur; fark: tek
+ *  tam genişlik sürekli çizim (SurekliCizim), isteğe bağlı «Basamak» görünümü. 15 gün (daily) → K2Grafik. */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import "./k2.css";
+import { GrafikIskeleti } from "../../features/sayfalar/parcalar";
+import type { TahminGrafigiProps } from "../bilesen/TahminGrafigi";
+import { yasTr } from "../../lib/bicim";
+import { SAAT_MS, birimSec, enerji, guc, gucSayi, gunKisa, saat, toMs } from "./saf/bicim";
+import { veriHazirla } from "./saf/veriHazirla";
+import { pencereKur } from "./saf/pencere";
+import { gunleriKur } from "./saf/gunModeli";
+import { bugunAyrimi } from "./saf/bugunAyrimi";
+import { kapsamaHesapla } from "./saf/kapsama";
+import { eksenAdimlari } from "./saf/olcek";
+import { bugunVaryantlari, saatIcerik, simdiVaryantlari, type Baglam, type Icerik } from "./saf/okuma";
+import { fontlarKur, genKur } from "./olcum";
+import { K2Grafik } from "./ProductionForecastChart";
+import { SurekliCizim, surekliYerlesim } from "./SurekliCizim";
+import { Lejant, kalibrasyonVaryantlari, type LejantOgesi } from "./Lejant";
+import { ParcaSatiri, SecimSatirlari, YuzerOkuma, varyantSec } from "./OkumaRayi";
+import { TabloGorunumu } from "./TabloGorunumu";
+import { NasilOkunur } from "./NasilOkunur";
+
+const DESEN_ANAHTARI = "pvq_grafik_desen", BASAMAK_ANAHTARI = "pvq_grafik_basamak";
+const oku = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
+function useKoyu(override?: boolean): boolean {
+  const bak = () => typeof document !== "undefined" && document.documentElement.dataset.tema === "koyu";
+  const [koyu, setKoyu] = useState(bak);
+  useEffect(() => { if (typeof document === "undefined") return; const g = new MutationObserver(() => setKoyu(bak())); g.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema"] }); return () => g.disconnect(); }, []);
+  return override ?? koyu;
+}
+
+export function K2SGrafik(props: TahminGrafigiProps) {
+  if (props.mode === "daily") return <K2Grafik {...props} />;
+  return <K2SSaatlik {...props} />;
+}
+
+function K2SSaatlik(props: TahminGrafigiProps) {
+  const { forecast, plant, nowMs, nowValue, actual, gunes, dark, features = {}, height = 360, kunye, yukleniyor, hata } = props;
+  const kokRef = useRef<HTMLDivElement>(null), cizimRef = useRef<HTMLDivElement>(null);
+  const koyu = useKoyu(dark);
+  const [W, setW] = useState(0);
+  const [aile, setAile] = useState("'Inter Variable', 'Inter', system-ui, sans-serif");
+  const [fontN, setFontN] = useState(0);
+  const [sec, setSec] = useState<number | null>(null);
+  const [sabit, setSabit] = useState(false);
+  const [tablo, setTablo] = useState(false);
+  const [desen, setDesen] = useState(() => oku(DESEN_ANAHTARI));
+  const [basamak, setBasamak] = useState(() => oku(BASAMAK_ANAHTARI));
+  const [dogrulama, setDogrulama] = useState(false);
+  const [nasil, setNasil] = useState(false);
+  const [hedef, setHedef] = useState<{ top: number; bottom: number } | null>(null);
+  const olc = useMemo(() => genKur(), []);
+  const F = useMemo(() => fontlarKur(aile), [aile]);
+  const gen = olc.gen;
+  useLayoutEffect(() => {
+    const k = kokRef.current; if (!k) return;
+    const a = getComputedStyle(k).fontFamily; if (a) setAile(a);
+    const olcW = () => { const w = Math.floor(k.clientWidth); if (w) setW((e) => (e === w ? e : w)); };
+    olcW(); const ro = new ResizeObserver(olcW); ro.observe(k); return () => ro.disconnect();
+  }, []);
+  useEffect(() => { olc.sifirla(); }, [aile, olc]);
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.fonts) return;
+    let acik = true; document.fonts.ready.then(() => { if (acik) { olc.sifirla(); setFontN((n) => n + 1); } }).catch(() => {});
+    return () => { acik = false; };
+  }, [olc]);
+
+  const tz = plant.timezone, yayinMs = kunye?.kosuZamani ? toMs(kunye.kosuZamani) : null;
+  const dar = W > 0 && W < 600, bos = forecast.length === 0;
+  const v = useMemo(() => veriHazirla({ forecast, actual, gunes, nowMs, tz, acKw: plant.acCapacityKw }), [forecast, actual, gunes, nowMs, tz, plant.acCapacityKw]);
+  const b = useMemo(() => birimSec(Math.max(plant.acCapacityKw ?? 0, v.enBuyukKw)), [plant.acCapacityKw, v.enBuyukKw]);
+  const pencere = useMemo(() => pencereKur(v), [v]);
+  const tumGun = useMemo(() => ({ bas: 0, bit: 24, n: 24, gizliSaat: 0, sifirDisi: 0 }), []);
+  const gunler = useMemo(() => gunleriKur(v, tumGun), [v, tumGun]);
+  const bugunGun = useMemo(() => gunler.find((d) => d.bugun) ?? null, [gunler]);
+  const B = useMemo(() => (bugunGun ? bugunAyrimi(bugunGun, v.simdi) : null), [bugunGun, v.simdi]);
+  const K = useMemo(() => kapsamaHesapla(v), [v]);
+  const simdiSatir = useMemo(() => v.satir.find((s) => s.suruyor) ?? null, [v]);
+  const olcek = useMemo(() => eksenAdimlari(Math.max(plant.acCapacityKw ?? 0, v.enBuyukKw, 1)), [plant.acCapacityKw, v.enBuyukKw]);
+  const plotH = dar ? 240 : kunye?.ufukSaat == null ? Math.max(300, height - 60) : Math.max(300, height - 40);
+  const L = useMemo(() => surekliYerlesim(W || 1160, plotH, v.satir.length, gen, F, olcek, b, dar), [W, plotH, v.satir.length, gen, F, olcek, b, dar, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const artikOlcek = useMemo(() => {
+    const gec = v.satir.filter((s) => s.gecmis && s.p50 != null);
+    const am = Math.max(1, ...gec.map((s) => Math.max(Math.abs((s.p90 ?? s.p50 as number) - (s.p50 as number)), Math.abs((s.p50 as number) - (s.p10 ?? s.p50 as number)), s.olculen != null ? Math.abs(s.olculen - (s.p50 as number)) : 0)));
+    return Math.ceil(am / olcek.adim) * olcek.adim;
+  }, [v, olcek.adim]);
+  const gorunur = useMemo(() => v.satir.map((s) => s.i), [v]);
+  const tazelik = useMemo(() => {
+    if (bos) return null;
+    if (v.sonOlcumMs === null) return { t: "ölçüm yok", bayat: false };
+    const yas = Math.max(0, (nowMs - (v.sonOlcumMs + SAAT_MS)) / SAAT_MS);
+    if (yas > 48) return { t: "son ölçüm " + yasTr(new Date(v.sonOlcumMs).toISOString(), nowMs) + " (bayat)", bayat: true };
+    return { t: yas < 1.5 ? "ölçüm güncel" : `son ölçüm ${Math.round(yas)} sa önce`, bayat: false };
+  }, [bos, v.sonOlcumMs, nowMs]);
+  const ctx: Baglam = useMemo(() => ({ v, b, tz, yayinMs, simdiSatir, nowValue, bugunGun, B, modEtiketi: kunye?.mod ?? null, tazelik, pencere: tumGun }), [v, b, tz, yayinMs, simdiSatir, nowValue, bugunGun, B, kunye?.mod, tazelik, tumGun]);
+  const secIcerik: Icerik | null = useMemo(() => (sec == null ? null : v.satir[sec] ? saatIcerik(ctx, v.satir[sec]) : null), [sec, v, ctx]);
+
+  const vurgula = useCallback((i: number | null) => {
+    setSec(i); if (i == null) { setHedef(null); return; }
+    const svg = cizimRef.current?.querySelector("svg[data-surekli]"); const s = v.satir[i]; if (!svg || !s) return;
+    const r = svg.getBoundingClientRect(), vs = [s.p90, s.p75, s.p50, s.p25, s.p10, s.olculen].filter((x): x is number => x != null);
+    const Yv = (x: number) => L.padT + L.plotH - (x / olcek.tavan) * L.plotH;
+    setHedef(vs.length ? { top: r.top + Yv(Math.max(...vs)) - 4, bottom: r.top + Yv(Math.min(...vs)) + 4 } : { top: r.top, bottom: r.bottom });
+  }, [v, L, olcek]);
+  const kapat = useCallback(() => { setSabit(false); vurgula(null); }, [vurgula]);
+  const baslangic = useCallback(() => (simdiSatir ? simdiSatir.i : gorunur[0] ?? null), [simdiSatir, gorunur]);
+  const simdiyeDon = useCallback(() => { setSabit(true); vurgula(baslangic()); }, [baslangic, vurgula]);
+  const isaretciIndeks = useCallback((ev: React.PointerEvent): number | null => {
+    const svg = cizimRef.current?.querySelector("svg[data-surekli]"); if (!svg || !v.satir.length) return null;
+    const r = svg.getBoundingClientRect(), px = ev.clientX - r.left, bas = v.satir[0].t, bit = v.satir[v.satir.length - 1].bit;
+    if (px < L.padL || px > L.padL + L.plotW) return null;
+    const ms = bas + ((px - L.padL) / L.plotW) * (bit - bas);
+    const s = v.satir.find((x) => x.t <= ms && ms < x.bit);   // seride olmayan saatte okuma yok
+    return s ? s.i : null;
+  }, [v, L]);
+  useEffect(() => { const dis = (ev: PointerEvent) => { const k = kokRef.current; if (k && !k.contains(ev.target as Node)) { setSabit(false); setSec((e) => (e == null ? e : null)); setHedef(null); } }; document.addEventListener("pointerdown", dis); return () => document.removeEventListener("pointerdown", dis); }, []);
+  useEffect(() => { setSec(null); setSabit(false); setHedef(null); }, [forecast]);
+  const klavye = (ev: React.KeyboardEvent) => {
+    const g = gorunur; if (!g.length) return;
+    const i = sec, konum = i == null ? -1 : g.indexOf(i);
+    const sonraki = (yon: number) => (konum >= 0 ? g[Math.min(g.length - 1, Math.max(0, konum + yon))] : baslangic());
+    let yeni: number | null = null;
+    switch (ev.key) {
+      case "ArrowRight": yeni = ev.shiftKey && i != null ? (g.includes(i + 24) ? i + 24 : g[g.length - 1]) : sonraki(+1); break;
+      case "ArrowLeft": yeni = ev.shiftKey && i != null ? (g.includes(i - 24) ? i - 24 : g[0]) : sonraki(-1); break;
+      case "Home": yeni = g[0]; break;
+      case "End": yeni = g[g.length - 1]; break;
+      case "Escape": kapat(); ev.preventDefault(); return;
+      case "Enter": case " ": if (i != null) setSabit((s) => !s); ev.preventDefault(); return;
+      default: return;
+    }
+    ev.preventDefault(); vurgula(yeni);
+  };
+  const exportCsv = () => {
+    const head = ["ts_utc", "p10_kw", "p25_kw", "p50_kw", "p75_kw", "p90_kw", "gerceklesen_kw"], aBy = new Map((actual ?? []).map((a) => [a.ts, a.kw]));
+    const satirlar = forecast.map((p) => [p.ts, p.p10 ?? "", p.p25 ?? "", p.p50, p.p75 ?? "", p.p90 ?? "", aBy.get(p.ts) ?? ""].join(","));
+    const blob = new Blob([[head.join(","), ...satirlar].join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "pvquant_tahmin.csv"; a.click(); URL.revokeObjectURL(url);
+  };
+  const exportPng = async () => {
+    const svg = cizimRef.current?.querySelector<SVGSVGElement>("svg[data-surekli]"); if (!svg) return;
+    const DPR = 2, r = svg.getBoundingClientRect(), tuval = document.createElement("canvas"); tuval.width = Math.ceil(r.width * DPR); tuval.height = Math.ceil(r.height * DPR);
+    const c = tuval.getContext("2d"); if (!c) return; c.scale(DPR, DPR);
+    const yuzey = getComputedStyle(svg).getPropertyValue("--c-yuzey").trim(); if (yuzey) { c.fillStyle = yuzey; c.fillRect(0, 0, r.width, r.height); }
+    const OZ = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "stroke-linejoin", "stroke-linecap", "font-family", "font-size", "font-weight", "text-anchor", "paint-order", "opacity", "shape-rendering"];
+    const kopya = svg.cloneNode(true) as SVGSVGElement, kay = svg.querySelectorAll<SVGElement>("*"), kop = kopya.querySelectorAll<SVGElement>("*");
+    kay.forEach((e, i) => { const cs = getComputedStyle(e); let st = ""; for (const o of OZ) st += `${o}:${cs.getPropertyValue(o)};`; kop[i].setAttribute("style", st); kop[i].removeAttribute("class"); });
+    const defs = kokRef.current?.querySelector("svg > defs"); if (defs) { const dk = defs.cloneNode(true) as Element; const dKay = defs.querySelectorAll<SVGElement>("*"), dKop = dk.querySelectorAll<SVGElement>("*"); dKay.forEach((e, i) => { const cs = getComputedStyle(e); let st = ""; for (const o of OZ) st += `${o}:${cs.getPropertyValue(o)};`; dKop[i].setAttribute("style", st); dKop[i].removeAttribute("class"); }); kopya.prepend(dk); }
+    kopya.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const img = new Image(), url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(kopya)], { type: "image/svg+xml;charset=utf-8" }));
+    await new Promise<void>((res) => { img.onload = () => res(); img.onerror = () => res(); img.src = url; });
+    c.drawImage(img, 0, 0, r.width, r.height); URL.revokeObjectURL(url);
+    const a = document.createElement("a"); a.href = tuval.toDataURL("image/png"); a.download = "pvquant_tahmin.png"; a.click();
+  };
+  const anahtar = (k: string, setter: (f: (d: boolean) => boolean) => void) => () => setter((d) => { try { localStorage.setItem(k, d ? "0" : "1"); } catch { /* özel pencere */ } return !d; });
+
+  const rayW = Math.max(120, W - (sec != null ? 180 : 0) - 8);
+  const simdiSatirP = useMemo(() => varyantSec(simdiVaryantlari(ctx), gen, F, rayW), [ctx, gen, F, rayW, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const bugunSatirP = useMemo(() => varyantSec(bugunVaryantlari(ctx), gen, F, rayW), [ctx, gen, F, rayW, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const bantDurum = useMemo(() => ({ dis: v.satir.some((s) => s.p10 != null && s.p90 != null), ic: v.satir.some((s) => s.p25 != null && s.p75 != null) }), [v]);
+  const lejant: LejantOgesi[] = useMemo(() => {
+    const o: LejantOgesi[] = [];
+    if (v.satir.some((s) => !s.gecmis && s.p50 != null)) o.push({ k: basamak ? "p50" : "p50s", uzun: "P50 güncel koşu", kisa: "P50" });
+    if (v.satir.some((s) => s.gecmis && s.p50 != null)) o.push({ k: basamak ? "p50g" : "p50gs", uzun: "P50 geçmiş yayın", kisa: "P50 geçmiş" });
+    if (v.satir.some((s) => s.olculen != null)) o.push({ k: basamak ? "olc" : "olcs", uzun: "Ölçülen", kisa: "Ölçülen" });
+    if (bantDurum.dis && bantDurum.ic) o.push({ k: "bant", uzun: "P25–P75 / P10–P90 (nominal)", kisa: "P25–P75 / P10–P90" });
+    else if (bantDurum.dis) o.push({ k: "bantDis", uzun: "P10–P90 (nominal) · P25–P75 yok", kisa: "P10–P90" });
+    else if (bantDurum.ic) o.push({ k: "bantIc", uzun: "P25–P75 (nominal) · P10–P90 yok", kisa: "P25–P75" });
+    if (!basamak) o.push({ k: "nokta", uzun: "saatlik ortalama (aralık ortası); çizgi görsel kılavuz", kisa: "saatlik ortalama" });
+    if (v.satir.some((s) => s.olcumBoslugu)) o.push({ k: "bos", uzun: "Ölçüm yok", kisa: "Ölçüm yok" });
+    if (dogrulama) o.push({ k: "art", uzun: "ölçülen − P50 (bant P10−P50…P90−P50)", kisa: "ölçülen − P50" });
+    return o;
+  }, [v, bantDurum, dogrulama, basamak]);
+  const kalibV = useMemo(() => kalibrasyonVaryantlari(K, kunye?.mod ?? null, false, bantDurum), [K, kunye?.mod, bantDurum]);
+  const lejantSecim = useMemo(() => {
+    const lw = (kisa: boolean) => lejant.reduce((a, o) => a + 32 + gen(kisa ? o.kisa : o.uzun, F.eksen), 0), kw = (t: string) => gen(t + " · ayrıntı", F.eksen) + 16;
+    if (lw(true) + kw(kalibV[kalibV.length - 1]) > W) return { kisa: true, kalib: kalibV[0], sar: true };
+    for (const t of kalibV) for (const kisa of [false, true]) if (lw(kisa) + kw(t) <= W) return { kisa, kalib: t, sar: false };
+    return { kisa: true, kalib: kalibV[0], sar: true };
+  }, [lejant, kalibV, gen, F, W, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const aria = useMemo(() => {
+    if (bos) return "Tahmin verisi yok.";
+    const s = simdiSatir, ilk = v.satir[0], son = v.satir[v.satir.length - 1];
+    return `Saatlik üretim tahmini, ${gunKisa(ilk.t, tz)} – ${gunKisa(son.t, tz)}, tek sürekli zaman serisi; değerler saatlik ortalama.${s ? ` Şimdi ${saat(s.t, tz)}–${saat(s.bit, tz)}: P50 ${guc(nowValue ?? s.p50, b)}${s.p10 != null && s.p90 != null ? `, P10–P90 ${gucSayi(s.p10, b)}–${guc(s.p90, b)}` : ""}.` : ""}` +
+      (B ? ` Bugün ölçülen ${enerji(B.olculenKwh, b)}, kalan tahmin Σ P50 ${enerji(B.kalanKwh, b)}.` : "") + ` Ok tuşlarıyla saat saat gezilebilir; ayrıntı için Tablo düğmesi.`;
+  }, [bos, v, tz, simdiSatir, nowValue, b, B]);
+  const canli = secIcerik ? `${secIcerik.baslik}: ` + secIcerik.degerler.map((d) => `${d.ad} ${d.v}`).join(", ") + ". " + secIcerik.not.map((n) => n.t).join(". ") : "";
+  const E11 = v.sorun.bozukSira > 0 || v.sorun.bantsiz > 0 || !v.sorun.duzenli;
+
+  if (yukleniyor) return <div className="k2" data-k2-tema={koyu ? "koyu" : "acik"}><GrafikIskeleti yukseklik={height} /></div>;
+  if (hata) return <div className="k2" data-k2-tema={koyu ? "koyu" : "acik"}><div className="bos-durum" style={{ minHeight: height }} role="status"><div className="bos-bas">Tahmin gösterilemiyor</div><p>{hata}</p></div></div>;
+  if (bos) return <div className="k2" data-k2-tema={koyu ? "koyu" : "acik"}><div className="bos-durum" style={{ minHeight: Math.min(height, 140) }} role="status"><div className="bos-bas">Bu aralıkta tahmin verisi yok</div><p>Seçili ufukta kayıtlı tahmin saati bulunmadı; başka bir ufuk seçin ya da yeni tahmini bekleyin.</p></div></div>;
+  return (
+    <div ref={kokRef} className={"k2 k2s" + (dar ? " k2-dar" : "") + (desen ? " desen" : "")} data-k2-tema={koyu ? "koyu" : "acik"}>
+      <svg width={0} height={0} aria-hidden="true" style={{ position: "absolute" }}><defs>
+        <pattern id="k2-desen-dis" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect className="d-zemin-dis" width={6} height={6} /><line className="d-dis" x1={0} y1={0} x2={0} y2={6} strokeWidth={2} /></pattern>
+        <pattern id="k2-desen-ic" width={5} height={5} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect className="d-zemin-ic" width={5} height={5} /><line className="d-ic" x1={0} y1={0} x2={0} y2={5} strokeWidth={2} /></pattern>
+      </defs></svg>
+      <header className="k2-bas">
+        <div className="k2-araclar">
+          <button type="button" className="k2-dug k2-anahtar" aria-pressed={basamak} onClick={anahtar(BASAMAK_ANAHTARI, setBasamak)} title="Analitik görünüm: aralık sınırlarında basamak">Basamak</button>
+          <button type="button" className="k2-dug k2-anahtar" aria-pressed={dogrulama} onClick={() => setDogrulama((x) => !x)} title="Çizimin altında ölçülen − P50 şeridi">Doğrulama</button>
+          <button type="button" className="k2-dug" aria-pressed={tablo} aria-controls="k2-tablo" onClick={() => { setTablo((t) => !t); kapat(); }} title="Aynı veriyi tablo olarak göster">{tablo ? "Grafik" : "Tablo"}</button>
+          <button type="button" className="k2-dug" onClick={anahtar(DESEN_ANAHTARI, setDesen)} aria-pressed={desen} title="Renk körlüğü için bant dolgularına desen">Desen</button>
+          {features.exportButtons && <>
+            <button type="button" className="k2-dug" onClick={() => { void exportPng(); }} title="Grafiği PNG olarak indir" disabled={tablo}>PNG</button>
+            <button type="button" className="k2-dug" onClick={exportCsv} title="Seriyi CSV olarak indir">CSV</button>
+          </>}
+          <button type="button" className="k2-dug" aria-expanded={nasil} aria-controls="k2-nasil" onClick={() => setNasil((n) => !n)}>Nasıl okunur</button>
+        </div>
+      </header>
+      <div className="k2-ray">
+        <div style={{ minWidth: 0 }}>
+          {secIcerik && !dar ? <SecimSatirlari ic={secIcerik} gunluk={false} /> : <><div className="r-sat r1"><ParcaSatiri v={simdiSatirP} /></div><div className="r-sat r2"><ParcaSatiri v={bugunSatirP} /></div></>}
+        </div>
+        {secIcerik && !dar && <div className="k2-ray-eylem"><button type="button" onClick={simdiyeDon}>Şimdi'ye dön</button><button type="button" aria-label="Okumayı kapat" onClick={kapat}>×</button></div>}
+      </div>
+      {tablo ? <div id="k2-tablo"><TabloGorunumu v={v} gunler={gunler} G15={null} b={b} tz={tz} B={B} yayinMs={yayinMs} aria={aria} /></div> : (
+        <div ref={cizimRef} className="k2-cizim k2-s-cizim" tabIndex={0} role="img" aria-label={aria}
+          onKeyDown={klavye}
+          onPointerMove={(ev) => { if (ev.pointerType === "mouse" && sabit) return; const i = isaretciIndeks(ev); if (i != null && i !== sec) vurgula(i); }}
+          onPointerDown={(ev) => { const i = isaretciIndeks(ev); if (ev.pointerType !== "mouse") { setSabit(i != null); vurgula(i); return; } setSabit(i != null && !(sabit && sec === i)); vurgula(i); }}
+          onPointerLeave={(ev) => { if (ev.pointerType === "mouse" && !sabit && document.activeElement !== cizimRef.current) vurgula(null); }}
+          onFocus={() => { if (sec == null) vurgula(baslangic()); }}
+          onBlur={(ev) => { if (!sabit && !(ev.relatedTarget && kokRef.current?.contains(ev.relatedTarget as Node))) vurgula(null); }}>
+          <SurekliCizim v={v} gunler={gunler} L={L} olcek={olcek} b={b} tz={tz} acKw={plant.acCapacityKw} simdi={v.simdi} yayinMs={yayinMs} gen={gen} F={F} basamak={basamak} dogrulama={dogrulama} artikOlcek={artikOlcek} secI={sec} />
+        </div>)}
+      <Lejant ogeler={lejant} kisa={lejantSecim.kisa} kalib={lejantSecim.kalib} sar={lejantSecim.sar} onAyrinti={() => setNasil(true)} />
+      {!basamak && <p className="k2-s-not">Çizgi, saatlik ortalamaları aralık ortasında birleştiren görsel kılavuzdur; anlık güç değildir. Değerler, aralık sınırları ve ölçüm boşlukları okumada, tabloda ve dışa aktarmada aynen korunur.</p>}
+      {E11 && <p className="k2-not">
+        {v.sorun.bozukSira > 0 ? `${v.sorun.bozukSira} saatte aralık değerleri tutarsız (P10 ≤ P25 ≤ P50 ≤ P75 ≤ P90 sağlanmıyor); o saatlerde bant çizilmedi. ` : ""}
+        {v.sorun.bantsiz > 0 ? `${v.sorun.bantsiz} saatin tahmininde aralık yok; o saatlerde yalnız P50 çizildi. ` : ""}
+        {!v.sorun.duzenli ? "Seride olmayan saatler var; çizgi ve bant orada kopar (ara değer yok). " : ""}
+      </p>}
+      {nasil && <NasilOkunur v={v} pencere={pencere} B={B} K={K} b={b} tz={tz} yayinMs={yayinMs} modEtiketi={kunye?.mod ?? null} gunluk={false} />}
+      {secIcerik && dar && !tablo && <YuzerOkuma ic={secIcerik} gunluk={false} hedef={hedef} onSimdi={simdiyeDon} onKapat={kapat} />}
+      <span className="sr" aria-live="polite">{canli}</span>
+    </div>
+  );
+}

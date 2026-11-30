@@ -181,3 +181,13 @@
 .k2.k2-dar .k2-lejant { gap: 2px var(--s3); flex: 1 1 100%; }
 .k2.k2-dar .k2-kalib { white-space: normal; margin-left: 0; }
 .k2.k2-dar .k2-araclar { margin-left: 0; }
+
+/* K2S «Sürekli» (01.12 görsel düzeltme prototipi, ?grafik=surekli): tek zaman serisi; kılavuz çizgi yuvarlak birleşim, saatlik ortalama noktaları */
+.k2 .s-kilavuz { stroke-linejoin: round; stroke-linecap: round; shape-rendering: auto; }
+.k2 .n-p50 { fill: var(--c-p50); }
+.k2 .n-p50g { fill: var(--c-p50-gecmis); fill-opacity: var(--a-p50-gecmis); }
+.k2 .n-olc { fill: var(--c-olculen); }
+.k2 .n-bant { fill: var(--c-yuzey); stroke: var(--c-bant); stroke-width: 1.5px; }
+.k2 circle.n-p50, .k2 circle.n-olc, .k2 circle.n-p50g { stroke: var(--c-yuzey); stroke-width: 1px; }
+.k2-s-cizim svg { display: block; overflow: visible; touch-action: pan-y; }
+.k2-s-not { font: var(--t2-eksen); color: var(--c-eksen); margin: 4px 0 0; }

@@ -3,7 +3,7 @@
 import { NBSP, yuzde } from "./saf/bicim";
 import type { Kapsama } from "./saf/kapsama";
 
-export type LejantOgesi = { k: "p50" | "p50g" | "olc" | "bant" | "bantDis" | "bantIc" | "bos" | "art" | "p50k" | "nok" | "bantK"; uzun: string; kisa: string };
+export type LejantOgesi = { k: "p50" | "p50g" | "olc" | "bant" | "bantDis" | "bantIc" | "bos" | "art" | "p50k" | "nok" | "bantK" | "p50s" | "olcs" | "nokta" | "p50gs"; uzun: string; kisa: string };
 
 const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
   switch (k) {
@@ -17,6 +17,10 @@ const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
     case "art": return <svg width={22} height={12}><rect className="a-bant" x={0} y={1} width={22} height={10} /><path className="a-cizgi" d="M0,8H10V4H22" /></svg>;
     case "p50k": return <svg width={18} height={10}><line className="k-p50" x1={0} x2={18} y1={5} y2={5} /></svg>;
     case "nok": return <svg width={10} height={10}><circle className="k-olc" cx={5} cy={5} r={3.5} /></svg>;
+    case "p50s": return <svg width={24} height={10}><path className="l-p50 s-kilavuz" d="M1,8L8,3L16,6L23,2" /><circle className="n-p50" cx={8} cy={3} r={1.7} /><circle className="n-p50" cx={16} cy={6} r={1.7} /></svg>;
+    case "p50gs": return <svg width={24} height={10}><path className="l-p50g s-kilavuz" d="M1,8L8,3L16,6L23,2" /></svg>;
+    case "olcs": return <svg width={24} height={10}><path className="l-olc s-kilavuz" d="M1,3L8,7L16,4L23,8" /><circle className="n-olc" cx={8} cy={7} r={1.7} /><circle className="n-olc" cx={16} cy={4} r={1.7} /></svg>;
+    case "nokta": return <svg width={12} height={10}><circle className="n-p50" cx={6} cy={5} r={2.2} /></svg>;
     case "bantK": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /><rect className="b-ic" x={0} y={3} width={22} height={6} /></svg>;
   }
 };
