@@ -78,8 +78,8 @@ function K2SSaatlik(props: TahminGrafigiProps) {
   const B = useMemo(() => (bugunGun ? bugunAyrimi(bugunGun, v.simdi) : null), [bugunGun, v.simdi]);
   const K = useMemo(() => kapsamaHesapla(v), [v]);
   const simdiSatir = useMemo(() => v.satir.find((s) => s.suruyor) ?? null, [v]);
-  const olcek = useMemo(() => eksenAdimlari(Math.max(plant.acCapacityKw ?? 0, v.enBuyukKw, 1)), [plant.acCapacityKw, v.enBuyukKw]);
-  const plotH = dar ? 240 : kunye?.ufukSaat == null ? Math.max(300, height - 60) : Math.max(300, height - 40);
+  const olcek = useMemo(() => eksenAdimlari(Math.max(plant.acCapacityKw ?? 0, v.enBuyukKw, 1) * 1.08, 6), [plant.acCapacityKw, v.enBuyukKw]);   // AC sınırı üstünde ~%6–10 pay, 5–6 ızgara
+  const plotH = dar ? 240 : 340;   // masaüstü 320–360 px
   const L = useMemo(() => surekliYerlesim(W || 1160, plotH, v.satir.length, gen, F, olcek, b, dar), [W, plotH, v.satir.length, gen, F, olcek, b, dar, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
   const artikOlcek = useMemo(() => {
     const gec = v.satir.filter((s) => s.gecmis && s.p50 != null);
@@ -208,7 +208,6 @@ function K2SSaatlik(props: TahminGrafigiProps) {
             <button type="button" className="k2-dug" onClick={() => { void exportPng(); }} title="Grafiği PNG olarak indir" disabled={tablo}>PNG</button>
             <button type="button" className="k2-dug" onClick={exportCsv} title="Seriyi CSV olarak indir">CSV</button>
           </>}
-          <button type="button" className="k2-dug" aria-expanded={nasil} aria-controls="k2-nasil" onClick={() => setNasil((n) => !n)}>Nasıl okunur</button>
         </div>
       </header>
       <div className="k2-ray">
@@ -227,7 +226,7 @@ function K2SSaatlik(props: TahminGrafigiProps) {
           onBlur={(ev) => { if (!sabit && !(ev.relatedTarget && kokRef.current?.contains(ev.relatedTarget as Node))) vurgula(null); }}>
           <SurekliCizim v={v} gunler={gunler} L={L} olcek={olcek} b={b} tz={tz} acKw={plant.acCapacityKw} simdi={v.simdi} yayinMs={yayinMs} gen={gen} F={F} basamak={basamak} dogrulama={dogrulama} artikOlcek={artikOlcek} secI={sec} />
         </div>)}
-      <Lejant ogeler={lejant} kisa={lejantSecim.kisa} kalib={lejantSecim.kalib} sar={lejantSecim.sar} onAyrinti={() => setNasil(true)} />
+      <Lejant ogeler={lejant} kisa={lejantSecim.kisa} kalib={lejantSecim.kalib} sar={lejantSecim.sar} onAyrinti={() => setNasil((n) => !n)} />
       {!basamak && <p className="k2-s-not">Çizgi, saatlik ortalamaları aralık ortasında birleştiren görsel kılavuzdur; anlık güç değildir. Değerler, aralık sınırları ve ölçüm boşlukları okumada, tabloda ve dışa aktarmada aynen korunur.</p>}
       {E11 && <p className="k2-not">
         {v.sorun.bozukSira > 0 ? `${v.sorun.bozukSira} saatte aralık değerleri tutarsız (P10 ≤ P25 ≤ P50 ≤ P75 ≤ P90 sağlanmıyor); o saatlerde bant çizilmedi. ` : ""}

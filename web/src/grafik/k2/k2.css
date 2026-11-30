@@ -188,6 +188,39 @@
 .k2 .n-p50g { fill: var(--c-p50-gecmis); fill-opacity: var(--a-p50-gecmis); }
 .k2 .n-olc { fill: var(--c-olculen); }
 .k2 .n-bant { fill: var(--c-yuzey); stroke: var(--c-bant); stroke-width: 1.5px; }
-.k2 circle.n-p50, .k2 circle.n-olc, .k2 circle.n-p50g { stroke: var(--c-yuzey); stroke-width: 1px; }
+.k2 circle.n-p50, .k2 circle.n-olc, .k2 circle.n-p50g { stroke: var(--c-yuzey); stroke-width: 0.8px; }
 .k2-s-cizim svg { display: block; overflow: visible; touch-action: pan-y; }
 .k2-s-not { font: var(--t2-eksen); color: var(--c-eksen); margin: 4px 0 0; }
+
+/* K2S analitik MAVİ kimlik (01.12 görsel düzeltme 2; yalnız .k2s — K2 teal'i etkilemez). Ölçüm: olc.mjs açık 27/0, koyu 27/0
+   (09_NIHAI_KARAR/fable_uygulama/perf/mavi-{acik,koyu}-olcum.md). Bantlar OPAK (alfa yok): dış #DBEAFE, iç #BFDBFE. */
+.k2.k2s {
+  --c-yuzey: #FFFFFF; --c-zemin: #F8FAFC; --c-kenar: #E2E8F0;
+  --c-metin: #0F172A; --c-metin-2: #475569; --c-eksen: #475569; --c-taban: #64748B;
+  --c-izgara: #E5E7EB; --c-gun: #CBD5E1; --c-gece: transparent; --c-uyari: #9A3412;
+  --c-p50: #1D4ED8; --c-p50-gecmis: #64748B; --a-p50-gecmis: 1;
+  --c-bant: #DBEAFE; --c-bant-dis: #DBEAFE; --c-bant-ic: #BFDBFE; --a-bant-dis: 1; --a-bant-ic: 1;
+  --c-olculen: #C2410C; --c-artik-bant: #DBEAFE; --a-artik-bant: 1;
+  --c-vurgu-metin: #FFFFFF; --c-simdi: #0F172A; --c-imlec: #0F172A; --a-imlec: 0.06;
+  --w-p50: 2.75px; --w-p50-gecmis: 2px; --w-olculen: 2.5px;
+  --t2-gun: 600 13px/18px var(--k2-f);
+}
+[data-tema="koyu"] .k2.k2s, .k2.k2s[data-k2-tema="koyu"] {
+  --c-yuzey: #181B23; --c-zemin: #10131B; --c-kenar: rgba(255, 255, 255, 0.14);
+  --c-metin: #FFFFFF; --c-metin-2: #D2D5DC; --c-eksen: #A3A9B4; --c-taban: #7F8893;
+  --c-izgara: rgba(255, 255, 255, 0.10); --c-gun: rgba(255, 255, 255, 0.26); --c-gece: transparent; --c-uyari: #ECB35C;
+  --c-p50: #60A5FA; --c-p50-gecmis: #94A3B8;
+  --c-bant: #1E3A5F; --c-bant-dis: #1F2E48; --c-bant-ic: #27406B;
+  --c-olculen: #FB923C; --c-artik-bant: #1F2E48;
+  --c-vurgu-metin: #0F172A; --c-simdi: #FFFFFF; --c-imlec: #FFFFFF; --a-imlec: 0.08;
+}
+.k2.k2s[data-k2-tema="acik"] { --c-yuzey: #FFFFFF; --c-metin: #0F172A; --c-metin-2: #475569; --c-eksen: #475569; --c-taban: #64748B; --c-izgara: #E5E7EB; --c-gun: #CBD5E1;
+  --c-p50: #1D4ED8; --c-p50-gecmis: #64748B; --c-bant: #DBEAFE; --c-bant-dis: #DBEAFE; --c-bant-ic: #BFDBFE; --c-olculen: #C2410C; --c-artik-bant: #DBEAFE; --c-vurgu-metin: #FFFFFF; --c-simdi: #0F172A; --c-imlec: #0F172A; }
+.k2s svg text.t-gun { font: var(--t2-gun); fill: var(--c-metin); }
+.k2s svg text.t-metrik { font: var(--t2-etiket); }
+.k2s .k2-ray .r-sat.r2 { color: var(--c-metin-2); }
+.k2s .k2-ray .r-sat.r2 b { font: var(--t2-ipucu); }
+.k2s .k2-ray .r1 .p50 b { font: 600 16px/20px var(--k2-f); }
+.k2s .l-p50, .k2s .l-olc, .k2s .l-p50g { shape-rendering: geometricPrecision; }
+.k2s .g-ac { stroke-dasharray: 5 4; }
+.k2s .k2-kalib button { color: var(--c-p50); }

@@ -2,9 +2,9 @@
  *  Punto jetonları §6: etiket 600 12 · değer 600 20 · ipucu 600 14 · eksen 400 12 (dar 11) · gövde 400 13. */
 import type { Gen } from "./saf/sigdir";
 
-export type Fontlar = { etiket: string; deger: string; ipucu: string; eksen: string; eksenDar: string; govde: string; baslik: string };
+export type Fontlar = { etiket: string; deger: string; ipucu: string; eksen: string; eksenDar: string; govde: string; baslik: string; gun: string };
 export function fontlarKur(aile: string): Fontlar {
-  return { etiket: `600 12px ${aile}`, deger: `600 20px ${aile}`, ipucu: `600 14px ${aile}`, eksen: `400 12px ${aile}`, eksenDar: `400 11px ${aile}`, govde: `400 13px ${aile}`, baslik: `600 16px ${aile}` };
+  return { etiket: `600 12px ${aile}`, deger: `600 20px ${aile}`, ipucu: `600 14px ${aile}`, eksen: `400 12px ${aile}`, eksenDar: `400 11px ${aile}`, govde: `400 13px ${aile}`, baslik: `600 16px ${aile}`, gun: `600 13px ${aile}` };
 }
 export function genKur(): { gen: Gen; sifirla: () => void } {
   let ctx: CanvasRenderingContext2D | null = null;

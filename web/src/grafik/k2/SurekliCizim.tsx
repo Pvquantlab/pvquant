@@ -15,8 +15,8 @@ import type { Fontlar } from "./olcum";
 export type SurekliYerlesim = { W: number; plotW: number; plotH: number; padL: number; padR: number; padT: number; padB: number; artGap: number; artH: number; dar: boolean; hp: number };
 export function surekliYerlesim(W: number, plotH: number, nSaat: number, gen: Gen, F: Fontlar, olcek: Olcek, b: Birim, dar: boolean): SurekliYerlesim {
   const son = olcek.tik[olcek.tik.length - 1], hane = adimHane(olcek.adim, b);
-  const padR = Math.ceil(gen(gucSayi(son, b, hane) + NBSP + b.guc, dar ? F.eksenDar : F.eksen)) + 10;
-  const padL = 2, padT = dar ? 38 : 44, padB = dar ? 20 : 22, plotW = Math.max(60, W - padL - padR);
+  const padL = Math.ceil(gen(gucSayi(son, b, hane) + NBSP + b.guc, dar ? F.eksenDar : F.eksen)) + 10;   // sola hizalı güç ekseni
+  const padR = 8, padT = dar ? 40 : 46, padB = dar ? 20 : 22, plotW = Math.max(60, W - padL - padR);
   return { W, plotW, plotH, padL, padR, padT, padB, artGap: 8, artH: dar ? 40 : 48, dar, hp: plotW / Math.max(1, nSaat) };
 }
 
@@ -40,7 +40,7 @@ function SurekliCizimIc(p: SurekliProps) {
     const ic = parcala(ss, icBantVar, false).map((pc) => Bant(pc, (r) => r.p25, (r) => r.p75, X, Y));
     const p50 = parcala(ss, (r) => r.p50 != null).map((pc) => ({ gecmis: pc.gecmis, d: Yol(pc, (r) => r.p50, X, Y) }));
     const olc = parcala(ss, (r) => r.olculen != null, false).map((pc) => Yol(pc, (r) => r.olculen, X, Y));
-    const noktaVar = !basamak && L.hp >= 9;
+    const noktaVar = !basamak && L.hp >= 14;   // saatlik ortalama noktaları yalnız seyrek görünümde (24 sa); 72 sa+ yalnız hover
     const nokta = noktaVar ? parcala(ss, (r) => r.p50 != null).flatMap((pc) => ortaNoktalar(pc, (r) => r.p50, X, Y).map((n) => ({ ...n, gecmis: pc.gecmis }))) : [];
     const noktaOlc = noktaVar ? parcala(ss, (r) => r.olculen != null, false).flatMap((pc) => ortaNoktalar(pc, (r) => r.olculen, X, Y)) : [];
     // gece: batış → ertesi doğuş
@@ -55,8 +55,8 @@ function SurekliCizimIc(p: SurekliProps) {
       const e0 = (kwh: number) => enerji(kwh, b, b.bol === 1000 ? 0 : b.hane);
       const metrik = d.bugun ? "bugün" : d.tamamenGecmis ? (d.olculenKwh != null ? `${d.kismi || d.eksikOlcum ? "≥" : ""}${e0(d.olculenKwh)} ölçülen${d.kismi ? " (kısmi)" : ""}` : "ölçüm yok") : d.kismi || d.p50Kwh == null ? `kısmi gün (${d.satirlar.length} sa)` : `Σ P50 ${e0(d.p50Kwh)}`;
       const cls = d.bugun ? "f-vurgu" : d.tamamenGecmis ? "f-olc" : "f-thm";
-      const adGoster = w >= gen(ad, F.etiket) + 8 ? ad : w >= gen(kisaAd, F.etiket) + 6 ? kisaAd : "";
-      const mGoster = !L.dar && w >= gen(metrik, F.eksen) + 8 ? metrik : "";
+      const adGoster = w >= gen(ad, F.gun) + 8 ? ad : w >= gen(kisaAd, F.gun) + 6 ? kisaAd : "";
+      const mGoster = !L.dar && w >= gen(metrik, F.etiket) + 8 ? metrik : "";
       return { x0, x1, cx: Math.round((x0 + x1) / 2), ad: adGoster, metrik: mGoster, cls, sinir: d.takvimBas > bas };
     });
     // saat etiketleri
@@ -75,21 +75,20 @@ function SurekliCizimIc(p: SurekliProps) {
   const xr = L.padL + L.plotW;
   return (
     <svg width={L.W} height={H} viewBox={`0 0 ${L.W} ${H}`} aria-hidden="true" data-surekli="1" data-plot-h={L.plotH} data-pad-t={L.padT}>
-      {govde.gece.map((g, i) => <rect key={"g" + i} className="g-gece" x={g.x0} y={L.padT} width={Math.max(0, g.x1 - g.x0)} height={L.plotH} />)}
       {tikler.map((t) => <line key={"iz" + t} className="g-izgara" x1={L.padL} x2={xr} y1={Y(t) + 0.5} y2={Y(t) + 0.5} />)}
-      {govde.gunSerit.filter((g) => g.sinir).map((g, i) => <line key={"gs" + i} className="g-gun" x1={Math.round(g.x0) + 0.5} x2={Math.round(g.x0) + 0.5} y1={L.padT - 6} y2={yb} />)}
+      {govde.gunSerit.filter((g) => g.sinir).map((g, i) => <line key={"gs" + i} className="g-gun" x1={Math.round(g.x0) + 0.5} x2={Math.round(g.x0) + 0.5} y1={L.padT - 8} y2={yb} />)}
       {yAc != null && <line className="g-ac" x1={L.padL} x2={xr} y1={yAc + 0.5} y2={yAc + 0.5} />}
       {sec && <rect className="imlec" x={X(sec.t)} y={L.padT} width={Math.max(1, X(sec.bit) - X(sec.t))} height={L.plotH} />}
       {govde.dis.map((d, i) => <path key={"d" + i} className="b-dis" d={d} />)}
       {govde.ic.map((d, i) => <path key={"i" + i} className="b-ic" d={d} />)}
       {govde.p50.map((pc, i) => <path key={"p" + i} className={(pc.gecmis ? "l-p50g" : "l-p50") + " s-kilavuz"} data-seri={pc.gecmis ? "p50-gecmis" : "p50"} d={pc.d} />)}
       {govde.olc.map((d, i) => <path key={"o" + i} className="l-olc s-kilavuz" data-seri="olculen" d={d} />)}
-      {govde.nokta.map((n) => <circle key={"n" + n.i} className={n.gecmis ? "n-p50g" : "n-p50"} cx={n.x} cy={n.y} r={1.7} />)}
+      {govde.nokta.map((n) => <circle key={"n" + n.i} className={n.gecmis ? "n-p50g" : "n-p50"} cx={n.x} cy={n.y} r={1.6} />)}
       {govde.noktaOlc.map((n) => <circle key={"no" + n.i} className="n-olc" cx={n.x} cy={n.y} r={1.7} />)}
       {ss.filter((r) => r.olcumBoslugu).map((r) => <rect key={"bo" + r.i} className="i-isaret" x={X(r.t) + 1} y={yb + 1} width={Math.max(1, X(r.bit) - X(r.t) - 2)} height={3} />)}
       <line className="g-taban" x1={L.padL} x2={xr} y1={yb + 0.5} y2={yb + 0.5} />
       {v.gunes.flatMap((g) => [g.dogus, g.batis]).filter((ms) => ms >= bas && ms <= bit).map((ms, i) => <line key={"gt" + i} className="g-tik" x1={Math.round(X(ms)) + 0.5} x2={Math.round(X(ms)) + 0.5} y1={yb + 1} y2={yb + 5} />)}
-      {xy != null && (() => { const t = `yayın ${saat(yayinMs as number, tz)}`, w = gen(t, F.eksen), sagda = xy - 4 - w < L.padL + (acKw != null ? 70 : 2) && (hs == null || xy + 4 + w < hx - 2);
+      {xy != null && (() => { const t = `yayın ${saat(yayinMs as number, tz)}`, w = gen(t, F.eksen), sagda = xy - 4 - w < L.padL + 2 && (hs == null || xy + 4 + w < hx - 2);
         return <><line className="l-yayin" x1={Math.round(xy) + 0.5} x2={Math.round(xy) + 0.5} y1={L.padT} y2={L.padT + 10} />
         <text className="hale t-eks" x={sagda ? xy + 4 : xy - 4} y={L.padT + 11} textAnchor={sagda ? "start" : "end"}>{t}</text></>; })()}
       {hs != null && <>
@@ -99,10 +98,11 @@ function SurekliCizimIc(p: SurekliProps) {
       </>}
       {sec && [["n-bant", sec.p90], ["n-bant", sec.p75], [sec.gecmis ? "n-p50g" : "n-p50", sec.p50], ["n-bant", sec.p25], ["n-bant", sec.p10], ["n-olc", sec.olculen]].map(([cls, val], i) =>
         val == null ? null : <circle key={"s" + i} className={cls as string} cx={(X(sec.t) + X(sec.bit)) / 2} cy={Y(val as number)} r={3.5} />)}
-      {govde.gunSerit.map((g, i) => g.ad ? <text key={"ga" + i} className="t-guclu" x={g.cx} y={14} textAnchor="middle">{g.ad}</text> : null)}
-      {govde.gunSerit.map((g, i) => g.metrik ? <text key={"gm" + i} className={"t-eks " + g.cls} x={g.cx} y={29} textAnchor="middle">{g.metrik}</text> : null)}
-      {yAc != null && acKw != null && <text className="hale t-eks" x={L.padL + 5} y={yAc - 14 < L.padT ? yAc + 12 : yAc - 4}>AC {guc(acKw, b, 0)}</text>}
-      {tikEtiket.map((t) => <text key={"y" + t} className="t-eks" x={xr + 6} y={Y(t) + 4}>{gucSayi(t, b, tikHane)}{t === ust ? NBSP + b.guc : ""}</text>)}
+      {govde.gunSerit.map((g, i) => g.ad ? <text key={"ga" + i} className="t-gun" x={g.cx} y={15} textAnchor="middle">{g.ad}</text> : null)}
+      {govde.gunSerit.map((g, i) => g.metrik ? <text key={"gm" + i} className={"t-metrik " + g.cls} x={g.cx} y={31} textAnchor="middle">{g.metrik}</text> : null)}
+      {yAc != null && acKw != null && <text className="hale t-eks" x={xr - 4} y={yAc - 14 < L.padT ? yAc + 13 : yAc - 5} textAnchor="end">AC sınırı {guc(acKw, b, 0)}</text>}
+      {tikEtiket.map((t) => <text key={"y" + t} className="t-eks" x={L.padL - 8} y={Y(t) + 4} textAnchor="end">{gucSayi(t, b, tikHane)}{t === ust ? NBSP + b.guc : ""}</text>)}
+      <text className="t-eks" x={L.padL - 8} y={yb + 4} textAnchor="end">0</text>
       {govde.xEtiket.map((e) => <text key={e.t + e.x} className="t-eks" x={e.x} y={(artik ? yb + L.artGap + L.artH : yb) + 15} textAnchor="middle">{e.t}</text>)}
       {artik && <ArtikSerit ss={ss} X={X} y0={yb + L.artGap} L={L} b={b} artikOlcek={artikOlcek} basamak={basamak} />}
     </svg>
@@ -119,9 +119,9 @@ function ArtikSerit({ ss, X, y0, L, b, artikOlcek, basamak }: { ss: Satir[]; X: 
     {bantP.map((pc, i) => <path key={"ab" + i} className="a-bant" d={Bant(pc, (r) => (r.p10 as number) - (r.p50 as number), (r) => (r.p90 as number) - (r.p50 as number), X, Yr)} />)}
     <line className="a-sifir" x1={L.padL} x2={L.padL + L.plotW} y1={ym + 0.5} y2={ym + 0.5} />
     {parcala(gec, (r) => r.olculen != null && r.p50 != null, false).map((pc, i) => <path key={"ac" + i} className="a-cizgi" d={Yol(pc, (r) => (r.olculen as number) - (r.p50 as number), X, Yr)} />)}
-    <text className="hale t-eks" x={L.padL + 4} y={y0 + 11}>ölçülen − P50</text>
-    <text className="t-eks" x={L.padL + L.plotW + 6} y={y0 + 11}>+{gucSayi(artikOlcek, b, hane)}</text>
-    <text className="t-eks" x={L.padL + L.plotW + 6} y={y0 + h - 2}>−{gucSayi(artikOlcek, b, hane)}</text>
+    <text className="hale t-eks" x={L.padL + 6} y={y0 + 11}>ölçülen − P50</text>
+    <text className="t-eks" x={L.padL - 8} y={y0 + 11} textAnchor="end">+{gucSayi(artikOlcek, b, hane)}</text>
+    <text className="t-eks" x={L.padL - 8} y={y0 + h - 2} textAnchor="end">−{gucSayi(artikOlcek, b, hane)}</text>
   </>;
 }
 export const SurekliCizim = memo(SurekliCizimIc);
