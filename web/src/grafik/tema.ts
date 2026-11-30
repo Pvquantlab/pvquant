@@ -35,7 +35,7 @@ export function temaKur(oku: (ad: string) => string, koyu: boolean): GrafikTema 
   return {
     renk, font: oku("--font") || "system-ui, sans-serif", koyu,
     punto: { eksen: 13, eksenDar: 11, tooltip: 13, eksenAdi: 12.5, not: 12.5 },
-    kalinlik: { p50Gelecek: 3, p50Gecmis: 2, gerceklesen: 2.2, bantKenar: 1, sinir: 1.5, simdi: 1.5, asim: 4 },
+    kalinlik: { p50Gelecek: 3, p50Gecmis: 2, gerceklesen: 2.6, bantKenar: 1.2, sinir: 1.5, simdi: 1.5, asim: 4 },   // 30.11: gerçekleşen 2,2→2,6, bant kenarı 1→1,2 (soluk bulgusu)
     z: { kurallar: 0, tint: 1, bantGecmis: 2, bantGelecek: 3, ac: 4, p50Gecmis: 5, p50Gelecek: 6, asim: 7, simdiNoktasi: 8 },
   };
 }

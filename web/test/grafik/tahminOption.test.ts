@@ -16,11 +16,15 @@ const girdi = (ek: Record<string, unknown> = {}) => ({ forecast: seri(72), plant
   gunes: [0, 1, 2].map((g) => ({ dogus: new Date(BAS + g * 24 * H + 7.9 * H).toISOString(), batis: new Date(BAS + g * 24 * H + 17.6 * H).toISOString() })),
   dar: false, cizimYuksekligiPx: 278, dataZoom: true, ...ek });
 
-test("seri sırası ve adları sabit (snapshot pini)", () => {
+test("seri sırası ve adları sabit (snapshot pini); «şimdi» etiketi", () => {
   const { option } = tahminOption(girdi(), tema);
+  const simdi = (option.series as { name: string; markLine?: { label?: { formatter?: string } } }[]).find((s) => s.name === "__simdi")!;
+  assert.equal(simdi.markLine!.label!.formatter, "şimdi");
   const adlar = (option.series as { name: string }[]).map((s) => s.name);
   assert.deepEqual(adlar, ["bantDisGecmis", "bantDisGecmis", "bantDisGelecek", "bantDisGelecek", "bantIcGecmis", "bantIcGecmis", "bantIcGelecek", "bantIcGelecek",
-    "gerceklesen", "__gunes", "p50Gecmis", "p50Gelecek", "__kurallar", "__simdi", "__simdiNoktasi"]);
+    "gerceklesen", "p50Gecmis", "p50Gelecek", "__kurallar", "__simdi", "__simdiNoktasi"]);   // 72 sa: doğuş/batış işaretleri yok (gece şeridi yeter)
+  const kisa = tahminOption(girdi({ forecast: seri(30), nowMs: BAS + 12 * H }), tema);
+  assert.ok((kisa.option.series as { name: string }[]).some((s) => s.name === "__gunes"));   // ≤48 sa: etiketli işaretler
 });
 test("hiçbir renk literal değil: option içindeki her color/fill jeton(…) biçiminde; transparent dışında ham değer yok", () => {
   const { option } = tahminOption(girdi(), tema);
@@ -103,18 +107,44 @@ test("aria: enabled + decal kipi; cümle sayı uydurmaz, eksikleri söyler; boş
   assert.deepEqual(option.aria, { enabled: true, label: { enabled: false }, decal: { show: true } });
   const c = ariaCumlesi(ozet, TZ, "hourly");
   assert.match(c, /^Saatlik üretim tahmini 29 Kas 00:00 – 2 Ara 00:00; beklenen toplam .* MWh; tepe 12,00 MW \(/);
+  const g = tahminOption(girdi({ forecast: seri(360), mode: "daily" as const, actual: [] }), tema);
+  assert.match(ariaCumlesi(g.ozet, TZ, "daily"), /^Günlük üretim tahmini .*15 gün; beklenen toplam .*; en yüksek gün /);
   assert.match(c, /gerçekleşen 21 saatte/); assert.match(c, /3 saat ölçüm yok/); assert.match(c, /P10–P90 aralığı çizili/); assert.match(c, /kırpık/);
   const bos = tahminOption(girdi({ forecast: [], actual: [], gunes: [] }), tema);
   assert.equal(ariaCumlesi(bos.ozet, TZ, "hourly"), "Tahmin grafiği: gösterilecek veri yok.");
   assert.ok((bos.option.series as { data?: unknown[] }[]).every((x) => !x.data || x.data.length === 0));   // veri yok; çökmez
 });
-test("günlük kip: zarf serileri, kısmî gün notu, birim etiketi", () => {
-  const { option, ozet } = tahminOption(girdi({ forecast: seri(360), mode: "daily" as const }), tema);
-  assert.equal(ozet.gunlukSatir, 15);
+test("günlük kip (15g): günlük ENERJİ çubukları + P10–P90 bıyığı; toplam = tablo kuralı; kısmî gün notu; AC yok; eksen MWh", () => {
+  const f = seri(360);
+  const { option, ozet } = tahminOption(girdi({ forecast: f, mode: "daily" as const, actual: [] }), tema);
+  assert.equal(ozet.gunlukSatir, 15); assert.equal(ozet.enerjiKip, true); assert.equal(ozet.birim.ad, "MWh");
   const adlar = (option.series as { name: string }[]).map((s) => s.name);
-  assert.deepEqual(adlar.slice(0, 4), ["bantDisGecmis", "bantDisGecmis", "bantDisGelecek", "bantDisGelecek"]);
+  assert.deepEqual(adlar, ["gunlukGecmis", "gunlukGelecek", "gunlukAralik", "__kurallar", "__simdi"]);
+  const s = option.series as { name: string; type: string; data: unknown[] }[];
+  assert.equal(s[0].type, "bar"); assert.equal(s[2].type, "custom");
+  // toplam eşitliği: çubuklar (geçmiş+gelecek) = girdi Σ p50 (kuyruk sıfır günü düşmediyse)
+  const cubukToplam = [...s[0].data, ...s[1].data].reduce<number>((a, v) => a + (v === null ? 0 : typeof v === "number" ? v : (v as { value: number }).value), 0);
+  assert.ok(Math.abs(cubukToplam - ozet.p50ToplamKwh) < 1e-6);
+  assert.equal((option.yAxis as { name?: string }).name, "Enerji [MWh]");
+  assert.equal((option.graphic as unknown[]).length, 0);   // AC etiketi enerji kipinde yok
   const fmt = (option.tooltip as { formatter: (p: unknown) => string }).formatter;
-  assert.match(fmt([{ axisValue: "29 Kas" }]), /günlük tepe/);
+  const h = fmt([{ axisValue: "29 Kas" }]);
+  assert.match(h, /29 Kas · günlük toplam/); assert.match(h, /Tahmin P50/); assert.match(h, /P10–P90/); assert.doesNotMatch(h, /kısmî gün/);   // 29 Kas tam gün
+  assert.match(fmt([{ axisValue: "29 Kas" }]), /günlük toplam/);
+  const kismi = tahminOption(girdi({ forecast: f.slice(3), mode: "daily" as const, actual: [] }), tema);
+  assert.match((kismi.option.tooltip as { formatter: (p: unknown) => string }).formatter([{ axisValue: "29 Kas" }]), /Günün 21 saati pencerede; kısmî gün/);
+  assert.doesNotMatch(h, /Gerçekleşen<\/td><td[^>]*>[0-9]/);   // ölçüm yok → toplam uydurulmaz
+});
+test("günlük enerji: gerçekleşen yalnız 24 saati ölçülmüş günde; eksik günde null; kuyruk sıfır kısmî gün düşer", async () => {
+  const { gunlukEnerji } = await import("../../src/grafik/veri/gunluk.ts");
+  const f = seri(72).slice(3);   // 29 Kas 03:00'dan başlar → 21 sa kısmî gün + 2 tam gün
+  const tam = f.slice(21, 45).map((p) => ({ ts: p.ts, kw: p.p50 })), eksik = f.slice(45, 58).map((p) => ({ ts: p.ts, kw: p.p50 }));
+  const g = gunlukEnerji(f, [...tam, ...eksik], TZ);
+  assert.equal(g.length, 3); assert.equal(g[0].saat, 21); assert.equal(g[0].kismi, true); assert.equal(g[0].gercekKwh, null);
+  assert.equal(g[1].saat, 24); assert.equal(g[1].gercekKwh, g[1].p50Kwh); assert.equal(g[2].gercekKwh, null); assert.equal(g[2].gercekSaat, 13);
+  assert.equal(g[1].p10Kwh, f.slice(21, 45).reduce((a, p) => a + (p.p10 as number), 0));
+  const sifir = gunlukEnerji([...f.slice(0, 45), { ts: f[45].ts, p50: 0, p10: 0, p90: 0 }], [], TZ);
+  assert.equal(sifir.length, 2);   // 1 Ara 00:00 tek saat 0 → kuyruk düşer
 });
 test("bantsız eski koşu (Mod A/B): bant serisi yok, lejant iddiası yok, P50 çizilir", () => {
   const f = seri(48).map((p) => ({ ts: p.ts, p50: p.p50, p10: null, p90: null }));

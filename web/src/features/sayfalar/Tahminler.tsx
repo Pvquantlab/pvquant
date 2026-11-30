@@ -143,7 +143,7 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
           <Kart
             baslik={
               GUNLUK_MOD[ufuk]
-                ? "Günlük tepe ve P10–P90 aralığı"
+                ? "Günlük üretim ve P10–P90 aralığı"   /* 30.11 grafik-p0: 15g artık günlük ENERJİ çubukları (tepe değil) */
                 : "Saatlik tahmin ve P10–P90 aralığı"
             }
           >

@@ -1,14 +1,14 @@
-/** İnce React sargısı (grafik-p0-tahmin, 29.11.2026): tek şerit (şimdi hapı · lejant · yayın künyesi · desen/tablo/dışa aktarma) + ECharts
- *  kabı + yükleme/boş/hata durumları + tablo görünümü (klavye/ekran okuyucu alternatifi). Option saf kurucudan (kurucu/tahminOption);
- *  renkler temadan; sayfa sözleşmesi ProductionForecastChart prop'larıyla birebir (ek prop'lar isteğe bağlı). */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+/** İnce React sargısı (grafik-p0-tahmin; 30.11 görsel parti): KPI şeridi (şimdi · dönem toplamı · tepe · gerçekleşen · yayın) + araç
+ *  çubuğu (Grafik|Tablo segmenti, Desen, PNG, CSV) + sade lejant (≤6 öğe; şerit açıklaması not satırında) + ECharts kabı + durumlar
+ *  (iskelet/boş/hata) + tablo görünümü. Option saf kurucudan; renk/punto jetonlardan (CSS sınıfları index.css «tahmin-grafigi»). */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as echarts from "../../lib/echarts";
 import { echartsHazir, echartsYukle } from "../../lib/echartsYukle";
 import { useTema } from "../../lib/useTema";
 import { GrafikIskeleti } from "../../features/sayfalar/parcalar";
 import { temaKur, type GrafikTema } from "../tema";
 import { ariaCumlesi, tahminOption, type TahminGirdi } from "../kurucu/tahminOption";
-import { gucYaz, enerjiYaz } from "../olcek/birim";
+import { enerjiYaz, gucYaz } from "../olcek/birim";
 import { aralikBasligi, tamZamanYaz, toMs } from "../olcek/zaman";
 import type { GercekNoktasi, GrafikKipi, GunesCifti, Santral, TahminNoktasi } from "../tipler";
 
@@ -17,9 +17,8 @@ export type TahminGrafigiProps = {
   actual?: GercekNoktasi[]; gunes?: GunesCifti[]; dark?: boolean;
   features?: { rangeSelector?: boolean; dataZoom?: boolean; exportButtons?: boolean };
   height?: number;
-  /** yayın künyesi: tahminin üretildiği an (UTC ISO) ve nominal ufuk — grafik üstünde «yayın 28 Kas 20:00 · ufuk 168 sa» */
+  /** yayın künyesi: tahminin üretildiği an (UTC ISO) ve nominal ufuk */
   kunye?: { kosuZamani?: string | null; ufukSaat?: number | null; mod?: string | null };
-  /** sayfa veri beklerken iskelet; hata metni verilirse dürüst hata durumu */
   yukleniyor?: boolean; hata?: string | null;
 };
 
@@ -46,8 +45,11 @@ function BantOrnek({ gecmis, gelecek, kenarGecmis, kenarGelecek }: { gecmis: str
     background: `linear-gradient(90deg, ${gecmis} 0 50%, ${gelecek} 50% 100%)`,
     borderTop: `1px solid ${kenarGelecek ?? "transparent"}`, borderBottom: `1px solid ${kenarGecmis ?? "transparent"}`, borderRadius: 2 }} />;
 }
-function SeritOrnek({ renk }: { renk: string }) {
-  return <span aria-hidden="true" style={{ display: "inline-block", width: 18, height: 10, verticalAlign: "middle", background: renk, borderRadius: 2 }} />;
+function CubukOrnek({ renk }: { renk: string }) {
+  return <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 12, verticalAlign: "middle", background: renk, borderRadius: "2px 2px 0 0" }} />;
+}
+function BiyikOrnek({ renk }: { renk: string }) {
+  return <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 12, verticalAlign: "middle", borderLeft: `1.5px solid ${renk}`, borderTop: `1.5px solid ${renk}`, borderBottom: `1.5px solid ${renk}`, marginLeft: 4, marginRight: 4 }} />;
 }
 
 export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, gunes, dark, features = {}, height = 360, kunye, yukleniyor, hata }: TahminGrafigiProps) {
@@ -59,7 +61,6 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
   const [desen, setDesen] = useState(desenOku);
   const koyu = useKoyu(dark);
   const { n: temaN, oku } = useTema();
-  // tema nesnesi: jetonlar yalnız tema sayacı ya da koyu/açık değişince yeniden okunur
   const tema: GrafikTema = useMemo(() => temaKur(oku, koyu), [koyu, temaN]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -78,7 +79,7 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
   const bos = forecast.length === 0;
 
   useEffect(() => {
-    if (!kapRef.current || !kut || bos || yukleniyor || hata) return;
+    if (!kapRef.current || !kut || bos || yukleniyor || hata || tablo) return;
     const g = kut.init(kapRef.current, undefined, { devicePixelRatio: Math.max(2, window.devicePixelRatio || 1) });
     grafikRef.current = g;
     const kap = kapRef.current;
@@ -86,15 +87,13 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
     olc();
     const ro = new ResizeObserver(olc);
     ro.observe(kap);
-    // çift tıkla yakınlaştırmayı sıfırla (etkileşim sözleşmesi)
     g.on("dblclick", () => g.dispatchAction({ type: "dataZoom", start: 0, end: 100 }));
     return () => { ro.disconnect(); g.dispose(); grafikRef.current = null; };
-  }, [kut, bos, yukleniyor, hata, tablo]);   // tablo: kap yeniden bağlanınca grafik yeniden kurulur
+  }, [kut, bos, yukleniyor, hata, tablo]);
 
   useEffect(() => {
-    // seriler yer değiştirir (replaceMerge), diğer bileşenler birleşir; tam yeniden kurulum (notMerge) yok
     grafikRef.current?.setOption(option, { replaceMerge: ["series", "graphic"], lazyUpdate: true });
-  }, [option, kut, tablo]);   // tablo: yeni kurulan örnek option'ı yeniden alır
+  }, [option, kut, tablo]);
 
   const desenDegistir = useCallback(() => { setDesen((d) => { try { localStorage.setItem(DESEN_ANAHTARI, d ? "0" : "1"); } catch { /* özel pencere */ } return !d; }); }, []);
 
@@ -110,45 +109,66 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
     const a = document.createElement("a"); a.href = g.getDataURL({ pixelRatio: 2, backgroundColor: tema.renk.yuzey }); a.download = "pvquant_tahmin.png"; a.click();
   };
 
-  const dugme: CSSProperties = { font: `500 13px ${tema.font}`, padding: "5px 12px", minHeight: 32, border: `1px solid ${tema.renk.kenarKontrol}`, borderRadius: 999, background: "transparent", color: "inherit", cursor: "pointer" };
-  const hap: CSSProperties = { font: `500 12.5px ${tema.font}`, background: tema.renk.yuzey, border: `1px solid ${tema.renk.kenar}`, borderRadius: 999, padding: "4px 10px", whiteSpace: "nowrap", color: tema.renk.metin };
   const gunluk = mode === "daily";
   const tz = plant.timezone;
   const b = ozet.birim;
+  const pencereSaat = ozet.gecmisSaat + ozet.gelecekSaat;
 
   return (
     <div className="tahmin-grafigi">
-      <div className="grafik-serit">
-        <span style={hap} aria-label="şu anki beklenen üretim"><span style={{ color: tema.renk.soluk, marginRight: 6 }}>şimdi</span>{nowValue !== null ? gucYaz(nowValue, b) : "—"}</span>
-        {kunye && (kunye.kosuZamani || kunye.ufukSaat) && (
-          <span style={{ ...hap, background: "transparent", color: tema.renk.soluk }} title="Tahminin üretildiği an (santral yerel saati) ve nominal ufuk">
-            {kunye.kosuZamani ? `yayın ${tamZamanYaz(toMs(kunye.kosuZamani), tz)}` : ""}{kunye.kosuZamani && kunye.ufukSaat ? " · " : ""}{kunye.ufukSaat ? `ufuk ${kunye.ufukSaat} sa` : ""}{kunye.mod ? ` · Mod ${kunye.mod}` : ""}
-          </span>)}
-        <div className="lejant" role="list" aria-label="grafik açıklaması" style={{ gap: dar ? "6px 12px" : "6px 16px" }}>
-          <span role="listitem"><CizgiOrnek renk={tema.renk.p50Gecmis} kalinlik={tema.kalinlik.p50Gecmis} />{gunluk ? "Geçmiş tepe" : "Geçmiş P50"}</span>
-          <span role="listitem"><CizgiOrnek renk={tema.renk.p50Gelecek} kalinlik={gunluk ? tema.kalinlik.p50Gecmis : tema.kalinlik.p50Gelecek} />{gunluk ? "Tahmin tepe" : "Tahmin P50"}</span>
-          {ozet.icBant && <span role="listitem"><BantOrnek gecmis={tema.renk.bant2Gecmis} gelecek={tema.renk.bant2Gelecek} />P25–P75</span>}
-          {ozet.disBant && <span role="listitem"><BantOrnek gecmis={tema.renk.bantGecmis} gelecek={tema.renk.bantGelecek} kenarGecmis={tema.renk.bantGecmisKenar} kenarGelecek={tema.renk.bantGelecekKenar} />{gunluk ? "Tepe P10–P90" : "P10–P90"}</span>}
-          {plant.acCapacityKw !== null && <span role="listitem"><CizgiOrnek renk={tema.renk.sinir} kesik kalinlik={tema.kalinlik.sinir} />AC sınırı</span>}
-          {ozet.gercekSaat > 0 && <span role="listitem"><CizgiOrnek renk={tema.renk.gerceklesen} kalinlik={tema.kalinlik.gerceklesen} />Gerçekleşen</span>}
-          {ozet.boslukSaat > 0 && <span role="listitem"><SeritOrnek renk={tema.renk.eksik} />ölçüm yok</span>}
-          {ozet.geceSerit > 0 && <span role="listitem"><SeritOrnek renk={tema.renk.gece} />gece</span>}
-        </div>
-        {(dar || gunluk) && <span style={{ font: `12.5px ${tema.font}`, color: tema.renk.soluk, whiteSpace: "nowrap" }}>{gunluk ? "günlük tepe ve aralık, " : ""}{b.ad}</span>}
-        <span style={{ display: "inline-flex", gap: 6, marginLeft: "auto" }}>
-          <button type="button" style={dugme} onClick={() => setTablo((t) => !t)} aria-pressed={tablo} title="Grafiği tablo olarak göster (ekran okuyucu ve klavye)">{tablo ? "Grafik" : "Tablo"}</button>
-          <button type="button" style={dugme} onClick={desenDegistir} aria-pressed={desen} title="Renk körlüğü için seri desenleri">Desen</button>
-          {features.exportButtons && <>
-            <button type="button" style={dugme} onClick={exportPng} title="Grafiği PNG olarak indir" disabled={bos || tablo}>PNG</button>
-            <button type="button" style={dugme} onClick={exportCsv} title="Seriyi CSV olarak indir" disabled={bos}>CSV</button>
-          </>}
-        </span>
+      <div className="tg-ust">
+        <dl className="tg-kpi">
+          <div><dt>Şimdi</dt><dd><span className="tg-deger">{nowValue !== null ? gucYaz(nowValue, gunluk ? { ad: "kW", bol: 1, eksenHane: 0, degerHane: 0 } : b) : "—"}</span>{nowValue !== null && <small>beklenen</small>}</dd></div>
+          {!bos && <div><dt>{gunluk ? `Dönem toplamı (P50)` : `Beklenen toplam (P50)`}</dt><dd><span className="tg-deger">{enerjiYaz(ozet.p50ToplamKwh)}</span><small>{gunluk ? `${ozet.gunlukSatir} gün` : `${pencereSaat} sa`}</small></dd></div>}
+          {!bos && !gunluk && ozet.tepeKw !== null && ozet.tepeMs !== null && <div><dt>Tepe güç</dt><dd><span className="tg-deger">{gucYaz(ozet.tepeKw, b)}</span><small>{tamZamanYaz(ozet.tepeMs, tz)}</small></dd></div>}
+          {!bos && gunluk && ozet.tepeGunKwh !== null && <div><dt>En yüksek gün</dt><dd><span className="tg-deger">{enerjiYaz(ozet.tepeGunKwh)}</span><small>{ozet.tepeGunEtiket}</small></dd></div>}
+          {!bos && !gunluk && ozet.gercekSaat > 0 && <div><dt>Gerçekleşen</dt><dd><span className="tg-deger">{enerjiYaz(ozet.gercekToplamKwh)}</span><small>{ozet.gercekSaat} sa ölçüm{ozet.boslukSaat > 0 ? ` · ${ozet.boslukSaat} sa yok` : ""}</small></dd></div>}
+          {!bos && gunluk && ozet.tamGunGercek > 0 && <div><dt>Gerçekleşen</dt><dd><span className="tg-deger">{enerjiYaz(ozet.gercekToplamKwh)}</span><small>{ozet.tamGunGercek} tam gün</small></dd></div>}
+          {kunye && (kunye.kosuZamani || kunye.ufukSaat) && (
+            <div className="tg-yayin"><dt>Yayın</dt><dd className="tg-meta" title="Tahminin üretildiği an (santral yerel saati), nominal ufuk ve mod">
+              {kunye.kosuZamani ? tamZamanYaz(toMs(kunye.kosuZamani), tz) : "—"}{kunye.ufukSaat ? ` · ufuk ${kunye.ufukSaat} sa` : ""}{kunye.mod ? ` · Mod ${kunye.mod}` : ""}
+            </dd></div>)}
+        </dl>
       </div>
+      {!bos && (
+        <div className="tg-lejant">
+          <div className="lejant" role="list" aria-label="grafik açıklaması">
+            {gunluk ? <>
+              <span role="listitem"><CubukOrnek renk={tema.renk.p50Gecmis} />Geçmiş günler (P50)</span>
+              <span role="listitem"><CubukOrnek renk={tema.renk.p50Gelecek} />Tahmin (P50)</span>
+              {ozet.disBant && <span role="listitem"><BiyikOrnek renk={tema.renk.bantGelecekKenar} />P10–P90 aralığı</span>}
+              {ozet.tamGunGercek > 0 && <span role="listitem"><CubukOrnek renk={tema.renk.gerceklesen} />Gerçekleşen (tam gün)</span>}
+            </> : <>
+              <span role="listitem"><CizgiOrnek renk={tema.renk.p50Gecmis} kalinlik={tema.kalinlik.p50Gecmis} />Geçmiş P50</span>
+              <span role="listitem"><CizgiOrnek renk={tema.renk.p50Gelecek} kalinlik={tema.kalinlik.p50Gelecek} />Tahmin P50</span>
+              {ozet.icBant && <span role="listitem"><BantOrnek gecmis={tema.renk.bant2Gecmis} gelecek={tema.renk.bant2Gelecek} />P25–P75</span>}
+              {ozet.disBant && <span role="listitem"><BantOrnek gecmis={tema.renk.bantGecmis} gelecek={tema.renk.bantGelecek} kenarGecmis={tema.renk.bantGecmisKenar} kenarGelecek={tema.renk.bantGelecekKenar} />P10–P90</span>}
+              {ozet.gercekSaat > 0 && <span role="listitem"><CizgiOrnek renk={tema.renk.gerceklesen} kalinlik={tema.kalinlik.gerceklesen} />Gerçekleşen</span>}
+              {plant.acCapacityKw !== null && <span role="listitem"><CizgiOrnek renk={tema.renk.sinir} kesik kalinlik={tema.kalinlik.sinir} />AC sınırı</span>}
+            </>}
+          </div>
+          <div className="tg-arac">
+          <div className="sekme" role="group" aria-label="görünüm">
+            <button type="button" aria-pressed={!tablo} onClick={() => setTablo(false)}>Grafik</button>
+            <button type="button" aria-pressed={tablo} onClick={() => setTablo(true)} title="Aynı veriyi tablo olarak göster (ekran okuyucu ve klavye)">Tablo</button>
+          </div>
+          <button type="button" className="dugme" onClick={desenDegistir} aria-pressed={desen} title="Renk körlüğü için seri desenleri">Desen</button>
+          {features.exportButtons && <>
+            <button type="button" className="dugme" onClick={exportPng} title="Grafiği PNG olarak indir" disabled={bos || tablo}>PNG</button>
+            <button type="button" className="dugme" onClick={exportCsv} title="Seriyi CSV olarak indir" disabled={bos}>CSV</button>
+          </>}
+          </div>
+        </div>)}
+      {!bos && (
+        <span className="tg-not">
+            {gunluk ? `${ozet.gunlukSatir} gün · soluk çubuk kısmî gün · ${b.ad}` : [ozet.geceSerit > 0 ? "gri şerit gece" : "", ozet.boslukSaat > 0 ? "koyu şerit ölçüm yok" : "", `saat etiketi aralık başı · ${b.ad}`].filter(Boolean).join(" · ")}
+          </span>
+      )}
       {yukleniyor ? <GrafikIskeleti yukseklik={height} />
         : hata ? <div className="bos-durum" style={{ minHeight: height }} role="status"><div className="bos-bas">Tahmin gösterilemiyor</div><p>{hata}</p></div>
         : bos ? <div className="bos-durum" style={{ minHeight: Math.min(height, 140) }} role="status"><div className="bos-bas">Bu aralıkta tahmin verisi yok</div><p>Seçili ufukta kayıtlı tahmin saati bulunmadı; başka bir ufuk seçin ya da yeni tahmini bekleyin.</p></div>
         : tablo ? (
-          <div key="tablo" className="grafik-kaydir" style={{ maxHeight: height, overflow: "auto" }}>   {/* key: aynı konumdaki tuval div'i ile KARIŞMASIN (ECharts tuvali React dışıdır) */}
+          <div key="tablo" className="grafik-kaydir tg-kap" style={{ maxHeight: height, overflow: "auto" }}>
             <table className="veri sayisal">
               <caption className="gorsel-gizli">{aria}</caption>
               <thead><tr><th scope="col">{gunluk ? "Gün" : "Saat (yerel, aralık başı)"}</th><th scope="col">Tahmin P50</th>{ozet.disBant && <th scope="col">P10–P90</th>}{ozet.gercekSaat > 0 && <th scope="col">Gerçekleşen</th>}</tr></thead>
@@ -161,9 +181,9 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
               </tbody>
             </table>
           </div>)
-        : <div key="grafik" ref={kapRef} role="img" aria-label={aria} tabIndex={0} style={{ width: "100%", height, outline: "none" }} />}
+        : <div key="grafik" ref={kapRef} className="tg-kap" role="img" aria-label={aria} tabIndex={0} style={{ width: "100%", height, outline: "none" }} />}
       {!bos && !yukleniyor && !hata && (ozet.tutarsizSaat > 0 || ozet.bantsizSaat > 0 || !ozet.duzenli) && (
-        <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>
+        <p className="soluk t-ikincil" style={{ margin: 0 }}>
           {ozet.tutarsizSaat > 0 ? `${ozet.tutarsizSaat} saatte aralık değerleri tutarsız (P10 ≤ P50 ≤ P90 sağlanmıyor); o saatlerde bant çizilmedi. ` : ""}
           {ozet.bantsizSaat > 0 ? `${ozet.bantsizSaat} saatin tahmininde aralık yok; o saatlerde yalnız P50 çizildi. ` : ""}
           {!ozet.duzenli ? "Zaman damgaları düzenli saatlik ızgaraya oturmuyor; eksen ham sırayla çizildi." : ""}

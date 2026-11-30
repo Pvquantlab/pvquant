@@ -6,12 +6,12 @@ import type { EChartsOption, SeriesOption } from "echarts";
 import type { GercekNoktasi, GrafikKipi, GunesCifti, Santral, TahminNoktasi } from "../tipler";
 import { eksenAdi, eksenYazisi, izgaraCizgisi, tabanCizgisi, tooltipKutusu, type GrafikTema } from "../tema";
 import { aralikBasligi, eksenEtiketi, etiketGoster, gunSiniriIndeksleri, saatYaz, tamZamanYaz, toMs, tzSaat } from "../olcek/zaman";
-import { eksenDegeriYaz, eksenMerdiveni, gucBirimi, gucYaz, yuzdeYaz, type GucBirimi } from "../olcek/birim";
+import { eksenDegeriYaz, eksenMerdiveni, enerjiYaz, gucBirimi, gucYaz, yuzdeYaz, type GucBirimi } from "../olcek/birim";
 import { gercekHizala, izgaraKur } from "../veri/saatlikSeri";
 import { bantHazirla, bantSature } from "../veri/bant";
 import { ardisik, boslukAraliklari } from "../veri/eksik";
 import { gecmisGelecek, sinirIndeksi } from "../veri/simdi";
-import { gunlukZarf } from "../veri/gunluk";
+import { gunlukEnerji } from "../veri/gunluk";
 import { geceAraliklari } from "../veri/gece";
 import { tooltipHtml, type TooltipSatiri } from "../etkilesim/tooltip";
 
@@ -32,6 +32,8 @@ export type TahminOzeti = {
   tepeKw: number | null; tepeMs: number | null; p50ToplamKwh: number; gercekSaat: number; gercekToplamKwh: number; boslukSaat: number;
   disBant: boolean; icBant: boolean; tutarsizSaat: number; bantsizSaat: number; kirpikSaat: number; asimSaat: number; geceSerit: number;
   gunlukSatir: number; basMs: number | null; bitMs: number | null;
+  /** günlük enerji kipi (15g): tepe gün ve tam ölçülmüş gün sayısı */
+  enerjiKip: boolean; tepeGunKwh: number | null; tepeGunEtiket: string | null; tamGunGercek: number;
 };
 
 export type TahminKurulum = { option: EChartsOption; ozet: TahminOzeti };
@@ -46,8 +48,11 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
   const tz = g.plant.timezone;
   const acKw = g.plant.acCapacityKw ?? null;
   const gunluk = g.mode === "daily";
-  const enBuyukKw = Math.max(acKw ?? 0, ...g.forecast.map((p) => Math.max(p.p50, p.p90 ?? p.p50)), 0);
-  const birim = gucBirimi(Math.max(acKw ?? 0, enBuyukKw));
+  const enBuyukKw = gunluk
+    ? Math.max(0, ...gunlukEnerji(g.forecast, g.actual ?? [], tz).map((d) => Math.max(d.p50Kwh, d.p90Kwh ?? 0, d.gercekKwh ?? 0)))
+    : Math.max(acKw ?? 0, ...g.forecast.map((p) => Math.max(p.p50, p.p90 ?? p.p50)), 0);
+  // günlük kipte eksen ENERJİ (kWh/MWh): aynı 10 MW(h) eşiği; GucBirimi yapısı yeniden kullanılır (ad farklı)
+  const birim: GucBirimi = gunluk ? { ...gucBirimi(enBuyukKw), ad: (enBuyukKw >= 10_000 ? "MWh" : "kWh") as never } : gucBirimi(Math.max(acKw ?? 0, enBuyukKw));
   const { tavan, aralik } = eksenMerdiveni(enBuyukKw / birim.bol);
   const tavanKw = tavan * birim.bol, aralikKw = aralik * birim.bol;
   const kwPx = tavanKw / Math.max(g.cizimYuksekligiPx, 1);
@@ -71,7 +76,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
   const ozet: TahminOzeti = {
     birim, tavanKw, n: 0, gecmisSaat: 0, gelecekSaat: 0, eksikSaat: 0, duzenli: true, tepeKw: null, tepeMs: null, p50ToplamKwh: 0,
     gercekSaat: 0, gercekToplamKwh: 0, boslukSaat: 0, disBant: false, icBant: false, tutarsizSaat: 0, bantsizSaat: 0, kirpikSaat: 0, asimSaat: 0,
-    geceSerit: 0, gunlukSatir: 0, basMs: null, bitMs: null,
+    geceSerit: 0, gunlukSatir: 0, basMs: null, bitMs: null, enerjiKip: false, tepeGunKwh: null, tepeGunEtiket: null, tamGunGercek: 0,
   };
   const altBaslik = (gecmis: boolean) => (gecmis ? "geçmiş" : "tahmin");
 
@@ -115,15 +120,18 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     }
     if (g.gunes && g.gunes.length > 0 && cats.length > 1) {
       const tMin = zamanMs[0], tMax = zamanMs[zamanMs.length - 1];
-      const isaretler: { cat: string; text: string }[] = [];
+      const isaretler: { cat: string; text: string; i: number }[] = [];
       for (const s of g.gunes) for (const [ms, ad] of [[toMs(s.dogus), "doğuş"], [toMs(s.batis), "batış"]] as [number, string][])
-        if (Number.isFinite(ms) && ms >= tMin && ms <= tMax) isaretler.push({ cat: cats[enYakinIdx(zamanMs, ms)], text: `${ad} ${saatYaz(ms, tz)}` });
-      if (isaretler.length) {
-        const etiketli = cats.length <= 48 && !g.dar;
+        if (Number.isFinite(ms) && ms >= tMin && ms <= tMax) { const i = enYakinIdx(zamanMs, ms); isaretler.push({ cat: cats[i], text: `${ad} ${saatYaz(ms, tz)}`, i }); }
+      // 30.11: çok günlü (>48 sa) ya da dar görünümde tikler eksen etiketlerinin üstüne biniyordu (7g karesi) → gece şeridi yeter, işaret yok
+      const etiketli = cats.length <= 48 && !g.dar;
+      if (isaretler.length && etiketli) {
+        // 30.11: kenara yakın etiket (ilk/son 3 hücre) çizim alanının dışına taşmasın → sağa/sola hizalı
+        const hiza = (i: number) => (i <= 2 ? "left" : i >= cats.length - 3 ? "right" : "center");
         series.push({ name: "__gunes", type: "scatter", data: [], silent: true, z: t.z.kurallar,
           markPoint: { symbol: "rect", symbolSize: [2.4, 10], symbolOffset: [0, 5], itemStyle: { color: t.renk.soluk }, silent: true,
             label: { show: etiketli, position: "top", distance: 8, color: t.renk.soluk, fontFamily: t.font, fontSize: t.punto.not },
-            data: isaretler.map((m) => ({ coord: [m.cat, 0], label: { formatter: m.text } })) } } as unknown as SeriesOption);
+            data: isaretler.map((m) => ({ coord: [m.cat, 0], label: { formatter: m.text, align: hiza(m.i) } })) } } as unknown as SeriesOption);
       }
     }
     const P = gecmisGelecek(p50, sinir);
@@ -159,43 +167,66 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
       return tooltipHtml(t, { baslik: aralikBasligi(zamanMs[i], adimMs, tz), altBaslik: altBaslik(gecmis), satirlar, notlar });
     };
   } else {
-    // ---------- günlük zarf (>7 g) ----------
-    const gunler = gunlukZarf(g.forecast, tz);
+    // ---------- günlük ENERJİ (15g; 30.11 görsel parti): P50 çubuk (geçmiş/gelecek ton), P10–P90 bıyık, tam ölçülmüş günde gerçekleşen çubuğu.
+    // Değerler sayfadaki «Günlük toplamlar» tablosuyla aynı kural (saatlik kW × 1 sa); kısmî gün soluk çubuk + tooltip notu. Sayı uydurulmaz.
+    const gunler = gunlukEnerji(g.forecast, g.actual ?? [], tz);
     cats = gunler.map((d) => d.etiket); zamanMs = gunler.map((d) => d.ilkMs);
-    ozet.n = cats.length; ozet.gunlukSatir = cats.length; ozet.basMs = gunler[0]?.ilkMs ?? null; ozet.bitMs = gunler.length ? gunler[gunler.length - 1].sonMs + 3_600_000 : null;
-    let s = -1; for (let i = 0; i < gunler.length; i++) if (gunler[i].ilkMs <= g.nowMs) s = i; sinir = s;
+    ozet.n = cats.length; ozet.gunlukSatir = cats.length; ozet.enerjiKip = true;
+    ozet.basMs = gunler[0]?.ilkMs ?? null; ozet.bitMs = gunler.length ? gunler[gunler.length - 1].sonMs + 3_600_000 : null;
+    let s = -1; for (let i = 0; i < gunler.length; i++) if (gunler[i].sonMs <= g.nowMs) s = i; sinir = s;
     etiketFn = () => true; etiketBicim = (v) => v;
-    const tepe = gunler.map((d) => d.tepeP50);
-    for (let i = 0; i < tepe.length; i++) { if (ozet.tepeKw === null || tepe[i] > ozet.tepeKw) { ozet.tepeKw = tepe[i]; ozet.tepeMs = gunler[i].ilkMs; } if (i <= sinir) ozet.gecmisSaat += gunler[i].saat; else ozet.gelecekSaat += gunler[i].saat; }
-    for (const p of g.forecast) ozet.p50ToplamKwh += p.p50;
-    const qVar = gunler.length > 0 && gunler.every((d) => d.tepeP10 !== null && d.tepeP90 !== null);
+    const qVar = gunler.length > 0 && gunler.some((d) => d.p10Kwh !== null && d.p90Kwh !== null);
     ozet.disBant = qVar;
-    if (qVar) {
-      const alt = gunler.map((d) => ((d.tepeP90 as number) - (d.tepeP10 as number) < minKw ? Math.max(0, d.tepeP50 - minKw / 2) : (d.tepeP10 as number)));
-      const ust = gunler.map((d) => ((d.tepeP90 as number) - (d.tepeP10 as number) < minKw ? Math.min(tavanKw, d.tepeP50 + minKw / 2) : (d.tepeP90 as number)));
-      const A = gecmisGelecek(alt, sinir), U = gecmisGelecek(ust, sinir);
-      series.push(...bantSerisi("bantDisGecmis", A.gecmis, U.gecmis, "r_gecmis", t.renk.bantGecmis, t.renk.bantGecmisKenar, 0.4, t.kalinlik.bantKenar, t.z.bantGecmis),
-                  ...bantSerisi("bantDisGelecek", A.gelecek, U.gelecek, "r_gelecek", t.renk.bantGelecek, t.renk.bantGelecekKenar, 0.5, t.kalinlik.bantKenar, t.z.bantGelecek));
+    for (let i = 0; i < gunler.length; i++) {
+      const d = gunler[i]; ozet.p50ToplamKwh += d.p50Kwh;
+      if (ozet.tepeGunKwh === null || d.p50Kwh > ozet.tepeGunKwh) { ozet.tepeGunKwh = d.p50Kwh; ozet.tepeGunEtiket = d.etiket; }
+      if (i <= sinir) ozet.gecmisSaat += d.saat; else ozet.gelecekSaat += d.saat;
+      if (d.gercekKwh !== null) { ozet.tamGunGercek += 1; ozet.gercekToplamKwh += d.gercekKwh; ozet.gercekSaat += d.gercekSaat; }
     }
-    const P = gecmisGelecek(tepe, sinir);
+    const cubuk = (ad: string, renk: string, sec: (d: (typeof gunler)[number], i: number) => number | null, genislik: string, z: number): SeriesOption => ({
+      name: ad, type: "bar", barWidth: genislik, barGap: "-100%", barCategoryGap: "32%", z, silent: false,
+      itemStyle: { color: renk, borderRadius: [2, 2, 0, 0] },
+      data: gunler.map((d, i) => { const v = sec(d, i); return v === null ? null : d.kismi ? { value: v, itemStyle: { opacity: 0.55 } } : v; }) as never,
+    });
     series.push(
-      { name: "p50Gecmis", type: "line", data: P.gecmis, lineStyle: { color: t.renk.p50Gecmis, width: t.kalinlik.p50Gecmis, cap: "round" }, symbol: "none", z: t.z.p50Gecmis },
-      { name: "p50Gelecek", type: "line", data: P.gelecek, lineStyle: { color: t.renk.p50Gelecek, width: t.kalinlik.p50Gecmis, cap: "round" }, symbol: "none", z: t.z.p50Gelecek },
+      cubuk("gunlukGecmis", t.renk.p50Gecmis, (d, i) => (i <= sinir ? d.p50Kwh : null), "58%", t.z.p50Gecmis),
+      cubuk("gunlukGelecek", t.renk.p50Gelecek, (d, i) => (i > sinir ? d.p50Kwh : null), "58%", t.z.p50Gelecek),
     );
-    if (acKw !== null) {
-      asimIdx = gunler.map((d) => d.tepeP50 > acKw); ozet.asimSaat = asimIdx.filter(Boolean).length;
-      const ustu = gunler.map((d) => (d.tepeP50 > acKw ? d.tepeP50 : null));
-      if (ustu.some((v) => v !== null)) series.push({ name: "asim", type: "line", data: ustu, lineStyle: { color: t.renk.p50Gelecek, width: t.kalinlik.asim, cap: "round" }, symbol: "none", silent: true, z: t.z.asim });
+    if (ozet.tamGunGercek > 0) series.push(cubuk("gerceklesenGun", t.renk.gerceklesen, (d) => d.gercekKwh, "26%", t.z.asim));
+    if (qVar) {
+      // P10–P90 bıyığı: custom seri — dikey çizgi + kısa kapaklar; renk bant kenarı jetonu (geçmiş/gelecek)
+      series.push({
+        name: "gunlukAralik", type: "custom", z: t.z.simdiNoktasi, silent: true,
+        renderItem: ((params: { dataIndex: number }, api: { value: (i: number) => number; coord: (v: number[]) => number[]; size: (v: number[]) => number[] }) => {
+          const i = params.dataIndex, lo = api.value(1), hi = api.value(2), gecmis = api.value(3) === 1;
+          if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+          const [x, yUst] = api.coord([i, hi]); const [, yAlt] = api.coord([i, lo]);
+          const kap = Math.max(4, api.size([1, 0])[0] * 0.16);
+          const stil = { stroke: gecmis ? t.renk.bantGecmisKenar : t.renk.bantGelecekKenar, lineWidth: 1.5 };
+          return { type: "group", children: [
+            { type: "line", shape: { x1: x, y1: yUst, x2: x, y2: yAlt }, style: stil },
+            { type: "line", shape: { x1: x - kap, y1: yUst, x2: x + kap, y2: yUst }, style: stil },
+            { type: "line", shape: { x1: x - kap, y1: yAlt, x2: x + kap, y2: yAlt }, style: stil },
+          ] };
+        }) as never,
+        encode: { x: 0, y: [1, 2] },
+        data: gunler.map((d, i) => [i, d.p10Kwh ?? NaN, d.p90Kwh ?? NaN, i <= sinir ? 1 : 0]) as never,
+      } as unknown as SeriesOption);
     }
     const byEtiket = new Map(gunler.map((d, i) => [d.etiket, i]));
     tooltipFmt = (c: string) => {
       const i = byEtiket.get(c); if (i === undefined) return "";
-      const d = gunler[i], gecmis = d.sonMs <= g.nowMs;
-      const satirlar: TooltipSatiri[] = [{ etiket: "Tepe P50", deger: gucYaz(d.tepeP50, birim), im: gecmis ? t.renk.p50Gecmis : t.renk.p50Gelecek }];
-      if (d.tepeP10 !== null && d.tepeP90 !== null) satirlar.push({ etiket: "Tepe P10–P90", deger: `${gucYaz(d.tepeP10, birim, false)} – ${gucYaz(d.tepeP90, birim)}`, im: gecmis ? t.renk.bantGecmis : t.renk.bantGelecek, imTuru: "dolgu" });
-      if (acKw !== null) satirlar.push({ etiket: "AC payı", deger: gucYaz(acKw - d.tepeP50, birim), im: t.renk.sinir, imTuru: "kesik" });
-      const notlar = d.saat < 24 ? [`Günün ${d.saat} saati pencerede; kısmî gün.`] : [];
-      return tooltipHtml(t, { baslik: `${d.etiket} · günlük tepe`, altBaslik: altBaslik(gecmis), satirlar, notlar });
+      const d = gunler[i], gecmis = i <= sinir;
+      const satirlar: TooltipSatiri[] = [{ etiket: "Tahmin P50", deger: enerjiYaz(d.p50Kwh), im: gecmis ? t.renk.p50Gecmis : t.renk.p50Gelecek, imTuru: "dolgu" }];
+      const notlar: string[] = [];
+      if (gecmis) {
+        satirlar.push({ etiket: "Gerçekleşen", deger: enerjiYaz(d.gercekKwh), im: t.renk.gerceklesen, imTuru: "dolgu" });
+        if (d.gercekKwh !== null) { const fark = d.gercekKwh - d.p50Kwh; satirlar.push({ etiket: "Fark (gerçek − tahmin)", deger: `${fark >= 0 ? "+" : ""}${enerjiYaz(fark)}${d.p50Kwh > 0 ? ` · ${yuzdeYaz((fark / d.p50Kwh) * 100)}` : ""}` }); }
+        else if (d.gercekSaat > 0) notlar.push(`Günün ${d.gercekSaat} saati ölçülü; eksik günün toplamı yazılmaz.`);
+      }
+      if (d.p10Kwh !== null && d.p90Kwh !== null) satirlar.push({ etiket: "P10–P90", deger: `${enerjiYaz(d.p10Kwh).replace(/ (kWh|MWh)$/, "")} – ${enerjiYaz(d.p90Kwh)}`, im: gecmis ? t.renk.bantGecmisKenar : t.renk.bantGelecekKenar, imTuru: "cizgi" });
+      if (d.kismi) notlar.push(`Günün ${d.saat} saati pencerede; kısmî gün.`);
+      return tooltipHtml(t, { baslik: `${d.etiket} · günlük toplam`, altBaslik: altBaslik(gecmis), satirlar, notlar });
     };
   }
 
@@ -209,7 +240,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     }
     for (const [a, c] of boslukSeritleri) markArea.push([{ xAxis: cats[Math.max(0, a - 1)], yAxis: 0, itemStyle: { color: t.renk.eksik } }, { xAxis: cats[Math.min(cats.length - 1, c + 1)], yAxis: tavanKw }]);
   }
-  if (acKw !== null) {
+  if (acKw !== null && !gunluk) {
     for (const [a, c] of ardisik(asimIdx)) markArea.push([{ xAxis: cats[a], yAxis: acKw, itemStyle: { color: t.renk.sinirTint } }, { xAxis: cats[c], yAxis: tavanKw }]);
     for (const [a, c] of ardisik(kirpikIdx)) markArea.push([{ xAxis: cats[a], yAxis: acKw, itemStyle: { color: t.renk.satureTint } }, { xAxis: cats[c], yAxis: Math.max(0, acKw - 3 * kwPx) }]);
   }
@@ -217,7 +248,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     name: "__kurallar", type: "line", data: [], silent: true, z: t.z.kurallar,
     markLine: { silent: true, symbol: ["none", "none"], data: [
       ...gunCizgileri.map((c) => ({ xAxis: c, lineStyle: { type: [2, 4], color: t.renk.gunSiniri, width: 1 }, label: { show: false } })),
-      ...(acKw !== null ? [{ yAxis: acKw, lineStyle: { color: t.renk.sinir, type: [6, 4], width: t.kalinlik.sinir }, label: { show: false } }] : []),
+      ...(acKw !== null && !gunluk ? [{ yAxis: acKw, lineStyle: { color: t.renk.sinir, type: [6, 4], width: t.kalinlik.sinir }, label: { show: false } }] : []),
     ] as never },
     ...(markArea.length ? { markArea: { silent: true, data: markArea as never } } : {}),
   });
@@ -225,7 +256,8 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
   if (simdiCat !== undefined) {
     series.push({ name: "__simdi", type: "line", data: [], silent: true, z: t.z.kurallar,
       markLine: { silent: true, symbol: ["none", "triangle"], symbolSize: 8, symbolRotate: 180,
-        data: [{ xAxis: simdiCat, lineStyle: { type: [6, 3], color: t.renk.simdi, width: t.kalinlik.simdi }, label: { show: false } }] as never } });
+        label: { show: true, formatter: "şimdi", position: "insideEndTop", rotate: 0, color: t.renk.simdi, fontFamily: t.font, fontSize: t.punto.eksenDar, distance: 6 },
+        data: [{ xAxis: simdiCat, lineStyle: { type: [6, 3], color: t.renk.simdi, width: t.kalinlik.simdi } }] as never } });
     if (g.nowValue !== null && !gunluk)
       series.push({ name: "__simdiNoktasi", type: "scatter", data: [[simdiCat, g.nowValue]] as never, symbolSize: 8,
         itemStyle: { color: t.renk.simdi, borderColor: t.renk.yuzey, borderWidth: 1.5 }, silent: true, z: t.z.simdiNoktasi });
@@ -240,7 +272,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     aria: { enabled: true, label: { enabled: false }, decal: { show: !!g.desen } },
     legend: { show: false },   // lejant grafiğin DIŞINDA React bileşeni (grafik-tema.md §3)
     grid: { left: g.dar ? 52 : 76, right: g.dar ? 12 : 16, top: 34, bottom: g.dataZoom && !g.dar ? 58 : g.dar ? 32 : 48 },
-    graphic: acKw !== null ? [{
+    graphic: acKw !== null && !gunluk ? [{
       type: "text", right: (g.dar ? 12 : 16) + 6, top: 34 + g.cizimYuksekligiPx * (1 - acKw / tavanKw) - (g.dar ? 14 : 16),
       style: { text: `AC ${gucYaz(acKw, birim)}`, fill: t.renk.sinir, font: `${g.dar ? t.punto.eksenDar : 12}px ${t.font}` }, silent: true, z: 50,
     }] : [],
@@ -255,7 +287,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
       type: "value", min: 0, max: tavanKw, interval: aralikKw,
       axisLabel: { ...eksenX, formatter: (v: number) => eksenDegeriYaz(v / birim.bol, birim, aralik) },
       splitLine: izgaraCizgisi(t),
-      ...(g.dar ? {} : eksenAdi(t, `Güç [${birim.ad}]`, "y")),
+      ...(g.dar ? {} : eksenAdi(t, `${gunluk ? "Enerji" : "Güç"} [${birim.ad}]`, "y")),
     },
     ...(g.dataZoom ? { dataZoom: [
       { type: "inside" as const, zoomOnMouseWheel: "ctrl" as const, moveOnMouseWheel: false, moveOnMouseMove: true, filterMode: "none" as const },
@@ -275,10 +307,12 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
 export function ariaCumlesi(o: TahminOzeti, tz: string, kip: GrafikKipi): string {
   if (o.n === 0) return "Tahmin grafiği: gösterilecek veri yok.";
   const donem = o.basMs !== null && o.bitMs !== null ? `${tamZamanYaz(o.basMs, tz)} – ${tamZamanYaz(o.bitMs, tz)}` : "";
-  const parcalar = [kip === "daily" ? `Günlük tepe üretim tahmini ${donem}` : `Saatlik üretim tahmini ${donem}`];
+  const parcalar = [kip === "daily" ? `Günlük üretim tahmini ${donem}, ${o.gunlukSatir} gün` : `Saatlik üretim tahmini ${donem}`];
   parcalar.push(`beklenen toplam ${enerjiYazKisa(o.p50ToplamKwh)}`);
-  if (o.tepeKw !== null && o.tepeMs !== null) parcalar.push(`tepe ${gucYaz(o.tepeKw, o.birim)} (${kip === "daily" ? tamZamanYaz(o.tepeMs, tz).split(" ")[0] : `${tamZamanYaz(o.tepeMs, tz)}, saat ${tzSaat(o.tepeMs, tz)}`})`);
-  if (o.gercekSaat > 0) parcalar.push(`gerçekleşen ${o.gercekSaat} saatte ${enerjiYazKisa(o.gercekToplamKwh)}`);
+  if (o.enerjiKip) { if (o.tepeGunKwh !== null) parcalar.push(`en yüksek gün ${o.tepeGunEtiket} ${enerjiYazKisa(o.tepeGunKwh)}`); }
+  else if (o.tepeKw !== null && o.tepeMs !== null) parcalar.push(`tepe ${gucYaz(o.tepeKw, o.birim)} (${tamZamanYaz(o.tepeMs, tz)}, saat ${tzSaat(o.tepeMs, tz)})`);
+  if (o.enerjiKip && o.tamGunGercek > 0) parcalar.push(`gerçekleşen ${o.tamGunGercek} tam günde ${enerjiYazKisa(o.gercekToplamKwh)}`);
+  else if (!o.enerjiKip && o.gercekSaat > 0) parcalar.push(`gerçekleşen ${o.gercekSaat} saatte ${enerjiYazKisa(o.gercekToplamKwh)}`);
   if (o.boslukSaat > 0) parcalar.push(`${o.boslukSaat} saat ölçüm yok`);
   if (o.disBant) parcalar.push("P10–P90 aralığı çizili");
   if (o.tutarsizSaat > 0) parcalar.push(`${o.tutarsizSaat} saatte aralık tutarsız`);
