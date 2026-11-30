@@ -176,10 +176,9 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
             <details className="aciklama">
               <summary>Ne gösterir</summary>
               <p>
-                En son tahminin saatlik üretimi. Mavi çizgi beklenen üretim (P50), mavi aralık
-                P10–P90 (saatlerin %80'inin içinde kalması beklenen koridor); soluk mavi bölüm geçmişte kalan
-                saatlerin tahminidir; amber çizgi varsa gerçekleşen üretimdir. Tahminler güncellenmez; her yeni tahmin
-                ayrıca kaydedilir.
+                En son tahminin saatlik üretimi. P50 çizgisi beklenen üretim; iç bant P25–P75, dış bant P10–P90 (nominal
+                aralıklar; saatlerin %50 / %80'inin içinde kalması beklenir). Geçmiş saatlerdeki çizgi o saat için yayımlanmış tahmindir;
+                ölçülen üretim ayrı renkte çizilir. Değerler saatlik ortalamadır; tahminler güncellenmez, her yeni tahmin ayrıca kaydedilir.
               </p>
             </details>
           </Kart>

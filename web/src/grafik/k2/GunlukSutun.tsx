@@ -1,0 +1,74 @@
+/** K2S — 15 gün günlük enerji SÜTUN grafiği (01.12 tur 4): aynı mavi kimlik. Gün başına bir sütun: geçmiş gün = ölçülen enerji (kızıl) +
+ *  o gün için yayımlanmış Σ P50 çizgisi (gri); bugün = ölçülen şimdiye kadar (kızıl) üstüne kalan Σ P50 (açık mavi); gelecek = Σ saatlik P50
+ *  (mavi) + Σ saatlik P10–P90 bıyığı ve Σ P25–P75 kalın parçası («üst sınır yaklaşımı» — günlük kantil DEĞİL). Kısmi gün kesikli
+ *  çerçeve + «*», veri yok = sütun yok + «veri yok». Değerler okumada (hover/odak); sütun üstüne sayı basılmaz. Renk yok: k2.css sınıfları. */
+import { memo } from "react";
+import { NBSP, adimHane, enerji, gunKisa, type Birim } from "./saf/bicim";
+import type { GunlukGun } from "./saf/gunluk";
+import type { Olcek } from "./saf/olcek";
+import type { Gen } from "./saf/sigdir";
+import type { Fontlar } from "./olcum";
+
+export type SutunYerlesim = { W: number; plotW: number; plotH: number; padL: number; padR: number; padT: number; padB: number; dar: boolean; cw: number; bw: number };
+export function sutunYerlesim(W: number, plotH: number, n: number, gen: Gen, F: Fontlar, olcek: Olcek, b: Birim, dar: boolean): SutunYerlesim {
+  const son = olcek.tik[olcek.tik.length - 1], hane = adimHane(olcek.adim, b);
+  const padL = Math.ceil(gen(enerji(son, b, hane), dar ? F.eksenDar : F.eksen)) + 10, padR = dar ? 10 : 24, padT = dar ? 28 : 34, padB = dar ? 34 : 40;
+  const plotW = Math.max(60, W - padL - padR), cw = plotW / Math.max(1, n);
+  return { W, plotW, plotH, padL, padR, padT, padB, dar, cw, bw: Math.max(6, Math.min(36, Math.round(cw * 0.56))) };
+}
+
+type Props = { G: GunlukGun[]; L: SutunYerlesim; olcek: Olcek; b: Birim; tz: string; gen: Gen; F: Fontlar; sec: number | null };
+
+function GunlukSutunIc({ G, L, olcek, b, tz, gen, F, sec }: Props) {
+  const Y = (v: number) => Math.round(L.padT + L.plotH - (v / olcek.tavan) * L.plotH);
+  const yb = L.padT + L.plotH, xr = L.padL + L.plotW, H = yb + L.padB;
+  const tikler = olcek.tik.filter((t) => t > 0), hane = adimHane(olcek.adim, b), ust = tikler.filter((t) => Y(t) - 8 >= L.padT).slice(-1)[0];
+  const fEks = L.dar ? F.eksenDar : F.eksen;
+  const etiket = (g: GunlukGun, w: number): string[] => {
+    const tam = gunKisa(g.ms, tz).split(" ");   // «Paz 8 Kas»
+    const ad = tam[0], tarih = tam.slice(1).join(" ");
+    if (w >= gen(tarih, fEks) + 6) return [ad, tarih];
+    return w >= gen(ad, fEks) + 4 ? [ad] : [];
+  };
+  return (
+    <svg width={L.W} height={H} viewBox={`0 0 ${L.W} ${H}`} aria-hidden="true" data-surekli="1" data-sutun="1" data-plot-h={L.plotH} data-pad-t={L.padT}>
+      {tikler.map((t) => <line key={"iz" + t} className="g-izgara" x1={L.padL} x2={xr} y1={Y(t) + 0.5} y2={Y(t) + 0.5} />)}
+      {sec != null && G[sec] && <rect className="imlec" x={L.padL + sec * L.cw} y={L.padT} width={L.cw} height={L.plotH} />}
+      {G.map((g, i) => {
+        const cx = Math.round(L.padL + (i + 0.5) * L.cw), x0 = cx - L.bw / 2;
+        const el: React.ReactNode[] = [];
+        if (g.gecmis) {
+          if (g.olculen != null) el.push(<rect key="o" className={"s-sutun-olc" + (g.kismi || g.eksikOlcum ? " s-kismi" : "")} x={x0} y={Y(g.olculen)} width={L.bw} height={Math.max(1, yb - Y(g.olculen))} />);
+          else el.push(<text key="oy" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">ölçüm yok</text>);
+          if (g.p50 != null) el.push(<line key="p" className="s-gecmis-p50" x1={x0 - 3} x2={x0 + L.bw + 3} y1={Y(g.p50) + 0.5} y2={Y(g.p50) + 0.5} />);
+        } else if (g.bugun) {
+          const olc = g.olculenSimdiyeKadar ?? 0, kal = g.kalanP50;
+          if (olc > 0) el.push(<rect key="o" className="s-sutun-olc" x={x0} y={Y(olc)} width={L.bw} height={Math.max(1, yb - Y(olc))} />);
+          if (kal != null) el.push(<rect key="k" className="s-sutun-kalan" x={x0} y={Y(olc + kal)} width={L.bw} height={Math.max(1, Y(olc) - Y(olc + kal))} />);
+          if (kal == null && olc === 0) el.push(<text key="y" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">veri yok</text>);
+        } else if (g.p50 != null) {
+          el.push(<rect key="p" className={"s-sutun-p50" + (g.kismi ? " s-kismi" : "")} x={x0} y={Y(g.p50)} width={L.bw} height={Math.max(1, yb - Y(g.p50))} />);
+          if (g.bantVar) {
+            const bx = cx + 0.5;
+            el.push(<line key="b" className="s-biyik" x1={bx} x2={bx} y1={Y(g.p90 as number)} y2={Y(g.p10 as number)} />,
+              <line key="bu" className="s-biyik" x1={bx - 4} x2={bx + 4} y1={Y(g.p90 as number) + 0.5} y2={Y(g.p90 as number) + 0.5} />,
+              <line key="ba" className="s-biyik" x1={bx - 4} x2={bx + 4} y1={Y(g.p10 as number) + 0.5} y2={Y(g.p10 as number) + 0.5} />);
+            if (g.icBantVar) el.push(<line key="bi" className="s-biyik-ic" x1={bx} x2={bx} y1={Y(g.p75 as number)} y2={Y(g.p25 as number)} />);
+          }
+        } else el.push(<text key="y" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">veri yok</text>);
+        const et = etiket(g, L.cw - 4);
+        return <g key={g.gun}>
+          {g.bugun && <text className="t-bugun" x={cx} y={L.padT - 8} textAnchor="middle">BUGÜN</text>}
+          {el}
+          {et[0] && <text className={"t-gun-k" + (g.bugun ? " f-vurgu" : "")} x={cx} y={yb + 16} textAnchor="middle">{et[0]}{g.kismi ? " *" : ""}</text>}
+          {et[1] && <text className="t-eks" x={cx} y={yb + 31} textAnchor="middle">{et[1]}</text>}
+          <rect className="vurgu-hedef" data-i={i} x={L.padL + i * L.cw} y={0} width={L.cw} height={H} />
+        </g>;
+      })}
+      <line className="g-taban" x1={L.padL} x2={xr} y1={yb + 0.5} y2={yb + 0.5} />
+      {tikler.filter((t) => Y(t) - 8 >= L.padT).map((t) => <text key={"y" + t} className="t-eks" x={L.padL - 8} y={Y(t) + 4} textAnchor="end">{enerji(t, b, hane).replace(NBSP + b.enerji, t === ust ? NBSP + b.enerji : "")}</text>)}
+      <text className="t-eks" x={L.padL - 8} y={yb + 4} textAnchor="end">0</text>
+    </svg>
+  );
+}
+export const GunlukSutun = memo(GunlukSutunIc);

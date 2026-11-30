@@ -40,7 +40,7 @@ function SurekliCizimIc(p: SurekliProps) {
     const ic = parcala(ss, icBantVar, false).map((pc) => Bant(pc, (r) => r.p25, (r) => r.p75, X, Y));
     const p50 = parcala(ss, (r) => r.p50 != null).map((pc) => ({ gecmis: pc.gecmis, d: Yol(pc, (r) => r.p50, X, Y) }));
     const olc = parcala(ss, (r) => r.olculen != null, false).map((pc) => Yol(pc, (r) => r.olculen, X, Y));
-    const noktaVar = !basamak && L.hp >= 14;   // saatlik ortalama noktaları yalnız seyrek görünümde (24 sa); 72 sa+ yalnız hover
+    const noktaVar = false;   // tur 4: kalıcı nokta işareti yok — saatlik değerler hover/odakta
     const nokta = noktaVar ? parcala(ss, (r) => r.p50 != null).flatMap((pc) => ortaNoktalar(pc, (r) => r.p50, X, Y).map((n) => ({ ...n, gecmis: pc.gecmis }))) : [];
     const noktaOlc = noktaVar ? parcala(ss, (r) => r.olculen != null, false).flatMap((pc) => ortaNoktalar(pc, (r) => r.olculen, X, Y)) : [];
     // gece: batış → ertesi doğuş
@@ -51,12 +51,13 @@ function SurekliCizimIc(p: SurekliProps) {
     // gün şeridi
     const gunSerit = gunler.map((d) => {
       const x0 = Math.max(L.padL, X(d.takvimBas)), x1 = Math.min(L.padL + L.plotW, X(d.takvimBit)), w = x1 - x0;
-      const ad = gunKisa(d.takvimBas + 12 * 3_600_000, tz), kisaAd = ad.split(" ")[0];
+      const ad = gunKisa(d.takvimBas + 12 * 3_600_000, tz), parcalar = ad.split(" "), kisaAd = parcalar[0], tarih = parcalar.slice(1).join(" ");
       const metrik = d.bugun ? "BUGÜN" : "";   // tur 3: gün başlığı sade — günlük metrikler tablo/okumada
       const cls = "t-bugun";
-      const adGoster = w >= gen(ad, F.gun) + 8 ? ad : w >= gen(kisaAd, F.gun) + 6 ? kisaAd : "";
+      const adGoster = w >= gen(ad, F.gun) + 8 ? ad : w >= gen(tarih, F.gun) + 6 ? tarih : w >= gen(kisaAd, F.gun) + 6 ? kisaAd : "";   // kırpılmaz: tam → tarih → gün adı → yok
+      const yarim = gen(adGoster, F.gun) / 2, cxS = Math.max(L.padL + yarim, Math.min(L.padL + L.plotW - yarim, (x0 + x1) / 2));
       const mGoster = metrik && w >= gen(metrik, F.etiket) + 8 ? metrik : "";
-      return { x0, x1, cx: Math.round((x0 + x1) / 2), ad: adGoster, metrik: mGoster, cls, sinir: d.takvimBas > bas };
+      return { x0, x1, cx: Math.round(cxS), ad: adGoster, metrik: mGoster, cls, sinir: d.takvimBas > bas };
     });
     // saat etiketleri
     const adim = saatAdimi(L.hp, L.dar ? 30 : 96), xEtiket: { x: number; t: string }[] = [];   // tur 3: seyrek etiket (72 sa → 12:00, 24 sa → 3 sa)

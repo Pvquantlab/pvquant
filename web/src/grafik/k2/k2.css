@@ -200,8 +200,8 @@
   --c-metin: #0F172A; --c-metin-2: #475569; --c-eksen: #475569; --c-taban: #64748B;
   --c-izgara: #E2E8F0; --c-gun: #CBD5E1; --c-gece: transparent; --c-uyari: #9A3412;
   --c-p50: #1E40AF; --c-p50-gecmis: #64748B; --a-p50-gecmis: 1;
-  --c-bant: #DBEAFE; --c-bant-dis: #DBEAFE; --c-bant-ic: #93C5FD; --a-bant-dis: 1; --a-bant-ic: 1;
-  --c-olculen: #B4380A; --c-artik-bant: #DBEAFE; --a-artik-bant: 1;
+  --c-bant: #E1EBFA; --c-bant-dis: #E1EBFA; --c-bant-ic: #B4CFF5; --a-bant-dis: 1; --a-bant-ic: 1;   /* tur 4: olc.mjs 26/1 (AC bilinçli); ölçülen #C2410C iç bantta 3,25:1 */
+  --c-olculen: #C2410C; --c-artik-bant: #E1EBFA; --a-artik-bant: 1;
   --c-vurgu-metin: #FFFFFF; --c-simdi: #64748B; --c-ac: #94A3B8; --c-imlec: #0F172A; --a-imlec: 0.05;
   --w-p50: 2.5px; --w-p50-gecmis: 1.75px; --w-olculen: 2.25px; --w-simdi: 1px;
   --t2-gun: 600 13px/18px var(--k2-f);
@@ -212,12 +212,12 @@
   --c-metin: #FFFFFF; --c-metin-2: #D2D5DC; --c-eksen: #A3A9B4; --c-taban: #7F8893;
   --c-izgara: rgba(255, 255, 255, 0.10); --c-gun: rgba(255, 255, 255, 0.22); --c-gece: transparent; --c-uyari: #ECB35C;
   --c-p50: #7DB1FA; --c-p50-gecmis: #94A3B8;
-  --c-bant: #1E2C45; --c-bant-dis: #1E2C45; --c-bant-ic: #2B4A7E;
-  --c-olculen: #FB923C; --c-artik-bant: #1E2C45;
+  --c-bant: #1F2A3F; --c-bant-dis: #1F2A3F; --c-bant-ic: #2E4A78;
+  --c-olculen: #FB923C; --c-artik-bant: #1F2A3F;
   --c-vurgu-metin: #0F172A; --c-simdi: #94A3B8; --c-ac: #64748B; --c-imlec: #FFFFFF; --a-imlec: 0.08;
 }
 .k2.k2s[data-k2-tema="acik"] { --c-yuzey: #FFFFFF; --c-metin: #0F172A; --c-metin-2: #475569; --c-eksen: #475569; --c-taban: #64748B; --c-izgara: #E2E8F0; --c-gun: #CBD5E1;
-  --c-p50: #1E40AF; --c-p50-gecmis: #64748B; --c-bant: #DBEAFE; --c-bant-dis: #DBEAFE; --c-bant-ic: #93C5FD; --c-olculen: #B4380A; --c-artik-bant: #DBEAFE; --c-vurgu-metin: #FFFFFF; --c-simdi: #64748B; --c-ac: #94A3B8; --c-imlec: #0F172A; }
+  --c-p50: #1E40AF; --c-p50-gecmis: #64748B; --c-bant: #E1EBFA; --c-bant-dis: #E1EBFA; --c-bant-ic: #B4CFF5; --c-olculen: #C2410C; --c-artik-bant: #E1EBFA; --c-vurgu-metin: #FFFFFF; --c-simdi: #64748B; --c-ac: #94A3B8; --c-imlec: #0F172A; }
 /* bölgeler: kontrol satırı · durum satırı · çizim · lejant · dipnot */
 .k2s .k2-bas { margin: 2px 0 14px; }
 .k2s .k2-araclar { margin-left: 0; width: 100%; justify-content: space-between; align-items: center; }
@@ -259,3 +259,13 @@
 .k2s.k2-dar .k2-durum { display: block; min-height: 0; }
 .k2s.k2-dar .k2-durum .d-sat { white-space: normal; overflow: visible; }
 .k2s.k2-dar .k2-durum .d-sat.d2 { display: none; }
+/* tur 4: günlük sütunlar (15 gün) + gün etiketleri */
+.k2s .s-sutun-p50 { fill: var(--c-p50); fill-opacity: .82; }
+.k2s .s-sutun-kalan { fill: var(--c-bant-ic); }
+.k2s .s-sutun-olc { fill: var(--c-olculen); fill-opacity: .85; }
+.k2s .s-kismi { stroke: var(--c-metin-2); stroke-width: 1px; stroke-dasharray: 3 2; fill-opacity: .35; }
+.k2s .s-gecmis-p50 { stroke: var(--c-p50-gecmis); stroke-width: 2px; shape-rendering: crispEdges; }
+.k2s .s-biyik { stroke: var(--c-metin-2); stroke-width: 1px; shape-rendering: crispEdges; }
+.k2s .s-biyik-ic { stroke: var(--c-metin-2); stroke-width: 3px; stroke-opacity: .55; shape-rendering: crispEdges; }
+.k2s svg text.t-gun-k { font: var(--t2-etiket); fill: var(--c-metin); }
+.k2s svg text.t-gun-k.f-vurgu { fill: var(--c-p50); }
