@@ -5,8 +5,12 @@ import { TahminGrafigi, type TahminGrafigiProps } from "./TahminGrafigi";
 
 export const GRAFIK_V2 = true;
 
+/** Eski bileşen: localStorage.pvq_grafik = "eski" (kalıcı) ya da URL'de ?grafik=eski (sekme bazlı A/B karşılaştırma için). */
 function eskiIstendi(): boolean {
-  try { return localStorage.getItem("pvq_grafik") === "eski"; } catch { return false; }
+  try {
+    if (typeof location !== "undefined" && /[?&]grafik=eski\b/.test(location.search)) return true;
+    return localStorage.getItem("pvq_grafik") === "eski";
+  } catch { return false; }
 }
 
 export function TahminGrafigiSecici(p: TahminGrafigiProps) {
