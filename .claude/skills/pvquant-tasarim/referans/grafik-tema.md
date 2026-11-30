@@ -5,7 +5,7 @@ ham veri gezgini ekranları için **uPlot** (lazy-load). visx/D3 yeniden yazım�
 Plotly, AG Charts, Vega-Lite, Lightweight Charts REDDEDİLDİ (gerekçeler:
 `~/Desktop/ges-tasarim-zekasi/03-grafik-kutuphaneleri.md`).
 
-## Sözleşme (Mühür B'de `web/src/lib/grafikTema.ts` olarak gerçekleşir)
+## Sözleşme (30.11.2026'dan beri `web/src/grafik/tema.ts` — pilot grafik-p0-tahmin; Mühür B'nin `lib/grafikTema.ts` adı tarihsel)
 
 1. **Tek kayıtlı tema:** koyu + açık iki tema `registerTheme` ile, değerler CSS
    `--chart-*` jetonlarından okunarak üretilir; geçiş dispose'suz `setTheme`.

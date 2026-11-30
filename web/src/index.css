@@ -71,7 +71,7 @@
   --chart-band-past-edge: #5F8BC0;
   --chart-band2-future: rgba(45,111,181,.28);  /* v2.204: ic bant P25-P75 */
   --chart-band2-past: rgba(45,111,181,.20);
-  --chart-actual: #E8940A;
+  --chart-actual: #C27803;   /* 29.11 grafik-p0: beyaz kartta #E8940A 2,42:1 ÖLÇÜLDÜ (grafik nesnesi eşiği 3:1) → vitrinin beyaz-yüz amberi (jetonlar.md iki-amber kararı); koyu yüz #E8940A */
   --chart-limit: #5C6880;
   --chart-limit-tint: rgba(92,104,128,.10);
   --chart-sature-tint: rgba(92,104,128,.24);
@@ -83,6 +83,7 @@
   --chart-unit: #5B6270;
   --chart-surface: #FFFFFF;
   --chart-muted: #5B6270;
+  --chart-gece: rgba(11,14,21,.045);   /* 29.11 grafik-p0: gece şeridi (batış→doğuş arka planı); ızgaradan soluk, veri rengi değil */
   /* ECharts (Cubuklar, gunes yolu) murekkepleri */
   --ch-cubuk: #4C9A6E; --ch-dusuk: #7F8B9A;   /* 22.10: «en düşük ay» çubuğu beyazda 2,47 → 3,46 (grafik nesnesi ≥3) */
   --ch-eksik: rgba(100,116,139,.18);  /* v2.315: eksik-kapsam dolgusu — gri iki anlama gelmesin */
@@ -136,6 +137,8 @@
   --chart-unit: #A3A9B4;
   --chart-surface: #181B23;
   --chart-muted: #A3A9B4;
+  --chart-gece: rgba(255,255,255,.05);
+  --chart-actual: #E8940A;   /* koyu kart #181B23 üstünde amber (anlam aynı: YALNIZ gerçekleşen) */
   --ch-cubuk: #34A06A; --ch-dusuk: #5E6C7E;
   --ch-eksik: rgba(124,139,161,.18);
   --ch-gy-yaz: #22C55E; --ch-gy-eki: #A3A9B4; --ch-gy-kis: #8290A3;

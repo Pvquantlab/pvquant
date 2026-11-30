@@ -23,9 +23,9 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
 
 | Kalıp | Dosya | Kritik kural |
 |---|---|---|
-| Hero tahmin grafiği (utility-grade) | `sayfalar/ProductionForecastChart.tsx` | D2 tek-kaynak pencere; D3 now-noktası; V1 dar bant (sıfıra demirli dağ YASAK); V2 AC limiti düz kesik |
+| Hero tahmin grafiği (utility-grade) | `sayfalar/ProductionForecastChart.tsx` (ESKİ, A/B) → **`grafik/bilesen/TahminGrafigi.tsx` + `grafik/kurucu/tahminOption.ts`** (29–30.11.2026 pilot) | D2 tek-kaynak pencere; D3 now-noktası; V1 dar bant (sıfıra demirli dağ YASAK); V2 AC limiti düz kesik; YENİ: renk yalnız jeton (bekçi testi), tek tooltip şablonu (aralık başlığı, Δ/%), gece + ölçüm-boşluğu şeritleri, saat bazında bant maskesi + sıra doğrulama, yayın künyesi, aria cümlesi + decal + Tablo görünümü, MW/kW sabit birim, ince eksen merdiveni; geri dönüş `grafik/bilesen/secici.tsx` GRAFIK_V2 |
 | İmza bant motifi | `lib/BandImza.tsx` + `pdf.py _imza_bandi` | AYNI kontrol noktaları iki ortamda; renkler var(--chart-*) |
-| İnce EChart sarmalayıcı | `lib/EChart.tsx` | sözleşme grafik-tema.md'de; tema fabrikaları Mühür B'de |
+| İnce EChart sarmalayıcı | `lib/EChart.tsx` | sözleşme grafik-tema.md'de; tema fabrikaları `grafik/tema.ts`'te (30.11.2026: `temaKur`, `eksenYazisi`, `eksenAdi`, `izgaraCizgisi`, `tabanCizgisi`, `tooltipKutusu`) |
 | KPI/çip dili | `santralim/*`, Kpi bileşeni | uyari tonu amber DEĞİL; değer nowrap; tire disiplini (`?? 0` yasak) |
 | Ayar/form dili | `index.css .ayar/.girdi` | etikette uppercase yok (birim bozulur) |
 | Tablo oluğu | `table.veri` | `th+th/td+td{padding-left}` — oluk ilk sütun dolgusuyla OLMAZ (v2.309) |

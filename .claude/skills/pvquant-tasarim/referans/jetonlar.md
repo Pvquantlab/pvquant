@@ -21,6 +21,7 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
   koyu/lacivert panel zemininde #E8940A kontrast için, beyaz vitrin zemininde #C27803
   (daha koyu, AA metin-komşuluğu) kullanılır. Kural: «amber tek ANLAM, zemine göre iki ton»;
   üçüncü bir amber tonu icat edilmez, iki ton birbirinin zeminine taşınmaz.
+- **Grafik katmanı jetonları (29–30.11.2026, grafik-p0-tahmin):** `--chart-gece` (gece şeridi; açık rgba(11,14,21,.045) / koyu rgba(255,255,255,.05) — ızgaradan soluk, veri rengi değil). `--chart-actual` ÖLÇÜLDÜ: #E8940A beyaz kartta 2,42:1 (<3:1) → açık yüz #C27803 (3,51:1), koyu yüz #E8940A (7,11:1) — iki-amber kararının panel uygulaması, anlam aynı. Grafik katmanında (`web/src/grafik/`) hex/rgb literal YASAK; bekçi `web/test/grafik/jeton.test.ts` (jeton varlığı + kontrast).
 - **Eylem #B11F47 (vitrin):** yalnız düğme/bağlantı/odak; dekor ve grafikte yasak
   (tek istisna: R24 h1 vurgusu — emsaller.md).
 

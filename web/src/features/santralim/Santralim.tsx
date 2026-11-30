@@ -15,7 +15,8 @@ import type { SantralOzeti, TahminSerisi, GunesYolu, SaatAyMatrisi } from "../..
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, YerTutucu, VeriDurumu, Katla } from "../sayfalar/parcalar";
-import ProductionForecastChart, { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
+import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
+import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
 
 /** 29.10 dil turu — alarm kuralı adları ve açıklamaları (arka uç KURAL_ETIKET ile aynı; sunucu etiket göndermese de kod görünmez).
@@ -772,7 +773,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
       <Kart baslik="Bugün" alt="Saatlik üretim"
         sag={<span className="cip">saatlik çözünürlük</span>}>
         {seri && dilim && grafikSantral && (
-          <ProductionForecastChart
+          <TahminGrafigiSecici
             forecast={grafikTahmin}
             actual={grafikGercek}
             nowMs={t0}
@@ -782,6 +783,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
             plant={grafikSantral}
             features={GRAFIK_OZELLIKLERI}
             height={340}
+            kunye={{ kosuZamani: seri.kosu_zamani || null, mod: seri.mod }}
           />
         )}
         {/* G4-C1 (UAT G4-3): gerçekleşen seri artık API'den (geçmiş tamamlanmış saatler) — amber yalnız gerçekleşen. Sentetik/arşiv santralde

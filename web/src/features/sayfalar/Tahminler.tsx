@@ -6,7 +6,8 @@ import { Kart, Sayfa, sayiTr, SayfaIskeleti, YerTutucu } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { TAHMIN_ETIKETI } from "../../lib/durum";
 import { Meta } from "../../lib/Meta";
-import ProductionForecastChart, { type ActualPoint, type ForecastPoint, type Plant } from "./ProductionForecastChart";
+import { type ActualPoint, type ForecastPoint, type Plant } from "./ProductionForecastChart";
+import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import {
   GUNLUK_MOD,
   dilimle,
@@ -146,7 +147,7 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
                 : "Saatlik tahmin ve P10–P90 aralığı"
             }
           >
-            <ProductionForecastChart
+            <TahminGrafigiSecici
               forecast={grafikTahmin}
               actual={grafikGercek}
               nowMs={t0}
@@ -156,6 +157,7 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
               plant={grafikSantral}
               features={GRAFIK_OZELLIKLERI}
               height={360}
+              kunye={{ kosuZamani: seri.kosu_zamani || null, ufukSaat: dilim.nominalSaat, mod: seri.mod }}
             />
             {/* G4-C1 (QA Ö-2): sentetik/arşiv santralde amber seri «ölçüm» diye okunmasın */}
             {grafikGercek.length > 0 && seri.gercek_veri_turu && seri.gercek_veri_turu !== "canli" && (
