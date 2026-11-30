@@ -269,3 +269,20 @@
 .k2s .s-biyik-ic { stroke: var(--c-metin-2); stroke-width: 3px; stroke-opacity: .55; shape-rendering: crispEdges; }
 .k2s svg text.t-gun-k { font: var(--t2-etiket); fill: var(--c-metin); }
 .k2s svg text.t-gun-k.f-vurgu { fill: var(--c-p50); }
+/* tur 5: kalan Σ P50 taramalı (renk dışı ayrım), SCADA boşluğu gölgesi, metrik grupları */
+.k2s .s-sutun-kalan { fill: url(#k2s-kalan-desen); }
+.k2s .s-kalan-zemin { fill: var(--c-bant-ic); }
+.k2s .s-kalan-cizgi { stroke: var(--c-p50); stroke-opacity: .55; }
+.k2s .g-bosluk { fill: var(--c-metin); fill-opacity: .045; shape-rendering: crispEdges; }
+.k2s svg text.t-bosluk { font: var(--t2-etiket); fill: var(--c-metin-2); }
+.k2s .k2-metrik { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0 0 14px; padding: 0; min-height: 44px; align-items: flex-start; }
+.k2s .k2-metrik > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.k2s .k2-metrik dt { font: 500 11.5px/14px var(--k2-f); color: var(--c-eksen); letter-spacing: .01em; white-space: nowrap; }
+.k2s .k2-metrik dd { margin: 0; font: 600 15px/20px var(--k2-f); color: var(--c-metin); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.k2s .k2-metrik dd small { font: 400 12px/16px var(--k2-f); color: var(--c-metin-2); margin-left: 5px; }
+.k2s .k2-metrik dd.p50 { color: var(--c-p50); }
+.k2s .k2-metrik dd.olc { color: var(--c-olculen); }
+.k2s .k2-metrik dd.u { color: var(--c-uyari); }
+.k2s.k2-dar .k2-metrik { gap: 4px 18px; min-height: 0; }
+.k2s.k2-dar .k2-metrik dd { font-size: 14px; }
+.k2s.k2-dar .k2-metrik > div.ikincil { display: none; }

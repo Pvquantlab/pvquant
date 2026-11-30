@@ -13,6 +13,8 @@ export type GunlukGun = {
   olculenSimdiyeKadar: number | null; kalanP50: number | null;
   /** program/geçmiş tahmin mi: günün tüm saatleri geçmişteyse */
   gecmisTahmin: boolean;
+  /** dilim sınırı artefaktı: kısmi uç gün ve pencerede sıfırdan büyük hiçbir değer yok (gece kırpığı) — GERÇEK sıfır tahmin günü değildir (tam gün) */
+  sinirArtefakti: boolean;
 };
 
 const topla = (ss: Satir[], f: (s: Satir) => number | null): number | null => (ss.length && ss.every((s) => f(s) != null) ? ss.reduce((a, s) => a + (f(s) as number), 0) : null);
@@ -35,6 +37,7 @@ export function gunlukSerit(v: Veri): GunlukGun[] {
       olculenSimdiyeKadar: bugun ? gec.filter((s) => s.olculen != null).reduce((a, s) => a + (s.olculen as number), 0) : null,
       kalanP50: bugun ? topla(kal, (s) => s.p50) : null,
       gecmisTahmin: gecmis,
+      sinirArtefakti: ss.length < 24 && !ss.some((s) => [s.p10, s.p25, s.p50, s.p75, s.p90, s.olculen].some((x) => x != null && x > 0)),
     };
   });
 }

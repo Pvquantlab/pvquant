@@ -23,11 +23,13 @@ export function surekliYerlesim(W: number, plotH: number, nSaat: number, gen: Ge
 export type SurekliProps = {
   v: Veri; gunler: Gun[]; L: SurekliYerlesim; olcek: Olcek; b: Birim; tz: string; acKw: number | null; simdi: number; yayinMs: number | null;
   gen: Gen; F: Fontlar; basamak: boolean; dogrulama: boolean; artikOlcek: number; secI: number | null;
+  /** isteğe bağlı zaman alanı (ms): Santralim «Bugün» = takvim günü; verilmezse dilimin tamamı */
+  alan?: { bas: number; bit: number } | null;
 };
 
 function SurekliCizimIc(p: SurekliProps) {
-  const { v, gunler, L, olcek, b, tz, acKw, simdi, yayinMs, gen, F, basamak, dogrulama, artikOlcek, secI } = p;
-  const ss = v.satir; const bas = ss[0]?.t ?? simdi, bit = ss[ss.length - 1]?.bit ?? simdi + 1;
+  const { v, gunler, L, olcek, b, tz, acKw, simdi, yayinMs, gen, F, basamak, dogrulama, artikOlcek, secI, alan } = p;
+  const ss = v.satir; const bas = alan?.bas ?? ss[0]?.t ?? simdi, bit = alan?.bit ?? ss[ss.length - 1]?.bit ?? simdi + 1;
   const X: Xms = useMemo(() => (ms) => L.padL + ((ms - bas) / (bit - bas)) * L.plotW, [L.padL, L.plotW, bas, bit]);
   const Y = useMemo(() => (val: number) => Math.round(L.padT + L.plotH - (val / olcek.tavan) * L.plotH), [L.padT, L.plotH, olcek.tavan]);
   const yb = L.padT + L.plotH;
@@ -36,6 +38,7 @@ function SurekliCizimIc(p: SurekliProps) {
   const fEks = L.dar ? F.eksenDar : F.eksen;
   const govde = useMemo(() => {
     const Yol = basamak ? basamakYolu : kilavuzYolu, Bant = basamak ? basamakBant : kilavuzBant;
+    const ss = v.satir.filter((s) => s.t >= bas && s.bit <= bit);
     const dis = parcala(ss, disBantVar, false).map((pc) => Bant(pc, (r) => r.p10, (r) => r.p90, X, Y));
     const ic = parcala(ss, icBantVar, false).map((pc) => Bant(pc, (r) => r.p25, (r) => r.p75, X, Y));
     const p50 = parcala(ss, (r) => r.p50 != null).map((pc) => ({ gecmis: pc.gecmis, d: Yol(pc, (r) => r.p50, X, Y) }));
@@ -49,7 +52,7 @@ function SurekliCizimIc(p: SurekliProps) {
     if (gs.length && gs[0].dogus > bas) gece.push({ x0: X(bas), x1: X(Math.min(gs[0].dogus, bit)) });
     for (let i = 0; i < gs.length; i++) { const s0 = Math.max(gs[i].batis, bas), s1 = Math.min(i + 1 < gs.length ? gs[i + 1].dogus : bit, bit); if (s1 > s0) gece.push({ x0: X(s0), x1: X(s1) }); }
     // gün şeridi
-    const gunSerit = gunler.map((d) => {
+    const gunSerit = gunler.filter((d) => d.takvimBit > bas && d.takvimBas < bit).map((d) => {
       const x0 = Math.max(L.padL, X(d.takvimBas)), x1 = Math.min(L.padL + L.plotW, X(d.takvimBit)), w = x1 - x0;
       const ad = gunKisa(d.takvimBas + 12 * 3_600_000, tz), parcalar = ad.split(" "), kisaAd = parcalar[0], tarih = parcalar.slice(1).join(" ");
       const metrik = d.bugun ? "BUGÜN" : "";   // tur 3: gün başlığı sade — günlük metrikler tablo/okumada
@@ -85,7 +88,13 @@ function SurekliCizimIc(p: SurekliProps) {
       {govde.olc.map((d, i) => <path key={"o" + i} className="l-olc s-kilavuz" data-seri="olculen" d={d} />)}
       {govde.nokta.map((n) => <circle key={"n" + n.i} className={n.gecmis ? "n-p50g" : "n-p50"} cx={n.x} cy={n.y} r={1.6} />)}
       {govde.noktaOlc.map((n) => <circle key={"no" + n.i} className="n-olc" cx={n.x} cy={n.y} r={1.7} />)}
-      {ss.filter((r) => r.olcumBoslugu).map((r) => <rect key={"bo" + r.i} className="i-isaret" x={X(r.t) + 1} y={yb + 1} width={Math.max(1, X(r.bit) - X(r.t) - 2)} height={3} />)}
+      {v.bosluk.map((bo, i) => { const x0 = Math.max(L.padL, X(bo.bas)), x1 = Math.min(xr, X(bo.bit)), w = x1 - x0; if (w <= 0) return null;
+        const t = `ölçüm yok (${bo.n} sa)`, sigar = w >= gen(t, F.etiket) + 8;
+        return <g key={"bo" + i}>
+          <rect className="g-bosluk" x={x0} y={L.padT} width={w} height={L.plotH} />
+          <rect className="i-isaret" x={x0 + 1} y={yb + 1} width={Math.max(1, w - 2)} height={3} />
+          {sigar && <text className="t-bosluk hale" x={(x0 + x1) / 2} y={L.padT + L.plotH * 0.5} textAnchor="middle">{t}</text>}
+        </g>; })}
       <line className="g-taban" x1={L.padL} x2={xr} y1={yb + 0.5} y2={yb + 0.5} />
       {v.gunes.flatMap((g) => [g.dogus, g.batis]).filter((ms) => ms >= bas && ms <= bit).map((ms, i) => <line key={"gt" + i} className="g-tik" x1={Math.round(X(ms)) + 0.5} x2={Math.round(X(ms)) + 0.5} y1={yb + 1} y2={yb + 5} />)}
       {xy != null && <line className="l-yayin" x1={Math.round(xy) + 0.5} x2={Math.round(xy) + 0.5} y1={yb - 6} y2={yb + 5} />}
@@ -98,7 +107,7 @@ function SurekliCizimIc(p: SurekliProps) {
         val == null ? null : <circle key={"s" + i} className={cls as string} cx={(X(sec.t) + X(sec.bit)) / 2} cy={Y(val as number)} r={3.5} />)}
       {govde.gunSerit.map((g, i) => g.ad ? <text key={"ga" + i} className="t-gun" x={g.cx} y={14} textAnchor="middle">{g.ad}</text> : null)}
       {govde.gunSerit.map((g, i) => g.metrik ? <text key={"gm" + i} className={g.cls} x={g.cx} y={28} textAnchor="middle">{g.metrik}</text> : null)}
-      {yAc != null && acKw != null && <text className="hale t-eks t-ac" x={xr - 6} y={yAc - 14 < L.padT ? yAc + 13 : yAc - 6} textAnchor="end">AC sınırı {guc(acKw, b, 0)}</text>}
+      {yAc != null && acKw != null && <text className="hale t-eks t-ac" x={L.padL + 6} y={yAc - 14 < L.padT ? yAc + 13 : yAc - 6}>AC sınırı {guc(acKw, b, 0)}</text>}
       {tikEtiket.map((t) => <text key={"y" + t} className="t-eks" x={L.padL - 8} y={Y(t) + 4} textAnchor="end">{gucSayi(t, b, tikHane)}{t === ust ? NBSP + b.guc : ""}</text>)}
       <text className="t-eks" x={L.padL - 8} y={yb + 4} textAnchor="end">0</text>
       {govde.xEtiket.map((e) => <text key={e.t + e.x} className="t-eks" x={e.x} y={(artik ? yb + L.artGap + L.artH : yb) + 15} textAnchor="middle">{e.t}</text>)}

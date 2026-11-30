@@ -15,11 +15,11 @@ import { kapsamaHesapla } from "./saf/kapsama";
 import { eksenAdimlari } from "./saf/olcek";
 import { gunIcerik, saatIcerik, type Baglam, type Icerik } from "./saf/okuma";
 import { gunlukSerit } from "./saf/gunluk";
-import { GunlukSutun, sutunYerlesim } from "./GunlukSutun";
+import { GunlukSutun, cizilecekGunler, sutunYerlesim } from "./GunlukSutun";
 import { fontlarKur, genKur } from "./olcum";
 import { SurekliCizim, surekliYerlesim } from "./SurekliCizim";
 import { Lejant, kalibrasyonVaryantlari, type LejantOgesi } from "./Lejant";
-import { ParcaSatiri, SecimSatirlari, YuzerOkuma, varyantSec } from "./OkumaRayi";
+import { SecimSatirlari, YuzerOkuma } from "./OkumaRayi";
 import { TabloGorunumu } from "./TabloGorunumu";
 import { NasilOkunur } from "./NasilOkunur";
 
@@ -35,6 +35,7 @@ function useKoyu(override?: boolean): boolean {
 export function K2SGrafik(props: TahminGrafigiProps) {
   const { forecast, plant, nowMs, nowValue, mode, actual, gunes, dark, features = {}, height = 360, kunye, yukleniyor, hata } = props;
   const gunluk = mode === "daily";   // tur 4: 15 gün = günlük enerji sütunları (aynı kimlik)
+  const gunici = !gunluk && kunye?.ufukSaat == null;   // tur 5: Santralim «Bugün» kartı → odaklı takvim günü (dilimde var olan kısmı)
   const kokRef = useRef<HTMLDivElement>(null), cizimRef = useRef<HTMLDivElement>(null);
   const koyu = useKoyu(dark);
   const [W, setW] = useState(0);
@@ -75,10 +76,12 @@ export function K2SGrafik(props: TahminGrafigiProps) {
   const B = useMemo(() => (bugunGun ? bugunAyrimi(bugunGun, v.simdi) : null), [bugunGun, v.simdi]);
   const K = useMemo(() => kapsamaHesapla(v), [v]);
   const simdiSatir = useMemo(() => v.satir.find((s) => s.suruyor) ?? null, [v]);
+  const alan = useMemo(() => (gunici && bugunGun ? { bas: Math.max(bugunGun.takvimBas, v.satir[0].t), bit: Math.min(bugunGun.takvimBit, v.satir[v.satir.length - 1].bit) } : null), [gunici, bugunGun, v]);
+  const alanSatir = useMemo(() => (alan ? v.satir.filter((s) => s.t >= alan.bas && s.bit <= alan.bit) : v.satir), [alan, v]);
   const olcek = useMemo(() => eksenAdimlari(Math.max(plant.acCapacityKw ?? 0, v.enBuyukKw, 1) * 1.08, 6), [plant.acCapacityKw, v.enBuyukKw]);   // AC sınırı üstünde ~%6–10 pay
   const plotH = dar ? 240 : 360;   // masaüstü 320–360 px
-  const L = useMemo(() => surekliYerlesim(W || 1160, plotH, v.satir.length, gen, F, olcek, b, dar), [W, plotH, v.satir.length, gen, F, olcek, b, dar, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const G15 = useMemo(() => (gunluk ? gunlukSerit(v) : null), [gunluk, v]);
+  const L = useMemo(() => surekliYerlesim(W || 1160, plotH, alanSatir.length, gen, F, olcek, b, dar), [W, plotH, alanSatir.length, gen, F, olcek, b, dar, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const G15 = useMemo(() => (gunluk ? cizilecekGunler(gunlukSerit(v)) : null), [gunluk, v]);
   const olcek15 = useMemo(() => (G15 ? eksenAdimlari(Math.max(1, ...G15.map((g) => Math.max(g.p90 ?? 0, g.p50 ?? 0, g.olculen ?? 0, (g.olculenSimdiyeKadar ?? 0) + (g.kalanP50 ?? 0)))) * 1.08, 6) : null), [G15]);
   const L15 = useMemo(() => (G15 && olcek15 ? sutunYerlesim(W || 1160, plotH, G15.length, gen, F, olcek15, b, dar) : null), [G15, olcek15, W, plotH, gen, F, b, dar, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
   const artikOlcek = useMemo(() => {
@@ -86,7 +89,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
     const am = Math.max(1, ...gec.map((s) => Math.max(Math.abs((s.p90 ?? s.p50 as number) - (s.p50 as number)), Math.abs((s.p50 as number) - (s.p10 ?? s.p50 as number)), s.olculen != null ? Math.abs(s.olculen - (s.p50 as number)) : 0)));
     return Math.ceil(am / olcek.adim) * olcek.adim;
   }, [v, olcek.adim]);
-  const gorunur = useMemo(() => (gunluk ? (G15 ?? []).map((_, i) => i) : v.satir.map((s) => s.i)), [gunluk, G15, v]);
+  const gorunur = useMemo(() => (gunluk ? (G15 ?? []).map((_, i) => i) : alanSatir.map((s) => s.i)), [gunluk, G15, alanSatir]);
   const tazelik = useMemo(() => {
     if (bos) return null;
     if (v.sonOlcumMs === null) return { t: "ölçüm yok", bayat: false };
@@ -95,6 +98,16 @@ export function K2SGrafik(props: TahminGrafigiProps) {
     return { t: yas < 1.5 ? "ölçüm güncel" : `son ölçüm ${Math.round(yas)} sa önce`, bayat: false };
   }, [bos, v.sonOlcumMs, nowMs]);
   const ctx: Baglam = useMemo(() => ({ v, b, tz, yayinMs, simdiSatir, nowValue, bugunGun, B, modEtiketi: kunye?.mod ?? null, tazelik, pencere: tumGun }), [v, b, tz, yayinMs, simdiSatir, nowValue, bugunGun, B, kunye?.mod, tazelik, tumGun]);
+  // tur 5: ufka özgü MWh metrikleri (15 gün): tahmin toplamı (tam gelecek günler), günlük ortalama, en yüksek / en düşük kıyaslanabilir gün
+  const gunlukMetrik = useMemo(() => {
+    if (!G15) return null;
+    const tam = G15.filter((g) => !g.gecmis && !g.bugun && !g.kismi && g.p50 != null);
+    const toplam = tam.reduce((a, g) => a + (g.p50 as number), 0);
+    const enY = tam.reduce<typeof tam[0] | null>((a, g) => (!a || (g.p50 as number) > (a.p50 as number) ? g : a), null);
+    const enD = tam.reduce<typeof tam[0] | null>((a, g) => (!a || (g.p50 as number) < (a.p50 as number) ? g : a), null);
+    const kismi = G15.filter((g) => !g.gecmis && !g.bugun && g.kismi).length;
+    return { n: tam.length, toplam, ort: tam.length ? toplam / tam.length : null, enY, enD, kismi };
+  }, [G15]);
   const secIcerik: Icerik | null = useMemo(() => (sec == null ? null : gunluk ? (G15?.[sec] ? gunIcerik(ctx, G15[sec]) : null) : v.satir[sec] ? saatIcerik(ctx, v.satir[sec]) : null), [sec, v, ctx, gunluk, G15]);
 
   const vurgula = useCallback((i: number | null) => {
@@ -113,12 +126,12 @@ export function K2SGrafik(props: TahminGrafigiProps) {
     const svg = cizimRef.current?.querySelector("svg[data-surekli]"); if (!svg || !v.satir.length) return null;
     const r = svg.getBoundingClientRect(), px = ev.clientX - r.left;
     if (gunluk) { if (!L15 || !G15) return null; const i = Math.floor((px - L15.padL) / L15.cw); return i >= 0 && i < G15.length ? i : null; }
-    const bas = v.satir[0].t, bit = v.satir[v.satir.length - 1].bit;
+    const bas = alan?.bas ?? v.satir[0].t, bit = alan?.bit ?? v.satir[v.satir.length - 1].bit;
     if (px < L.padL || px > L.padL + L.plotW) return null;
     const ms = bas + ((px - L.padL) / L.plotW) * (bit - bas);
     const s = v.satir.find((x) => x.t <= ms && ms < x.bit);   // seride olmayan saatte okuma yok
     return s ? s.i : null;
-  }, [v, L, gunluk, L15, G15]);
+  }, [v, L, gunluk, L15, G15, alan]);
   useEffect(() => { const dis = (ev: PointerEvent) => { const k = kokRef.current; if (k && !k.contains(ev.target as Node)) { setSabit(false); setSec((e) => (e == null ? e : null)); setHedef(null); } }; document.addEventListener("pointerdown", dis); return () => document.removeEventListener("pointerdown", dis); }, []);
   useEffect(() => { setSec(null); setSabit(false); setHedef(null); }, [forecast]);
   const klavye = (ev: React.KeyboardEvent) => {
@@ -161,33 +174,15 @@ export function K2SGrafik(props: TahminGrafigiProps) {
   };
   const anahtar = (k: string, setter: (f: (d: boolean) => boolean) => void) => () => setter((d) => { try { localStorage.setItem(k, d ? "0" : "1"); } catch { /* özel pencere */ } return !d; });
 
-  const rayW = Math.max(120, W - (sec != null ? 180 : 0) - 8);
   // tur 3: kompakt durum satırı — 1. satır Şimdi (hap · P50 · P10–P90), 2. satır Bugün (ölçülen · kalan Σ P50 · tahmini toplam); uzun açıklamalar dipnotta
-  const simdiSatirP = useMemo(() => {
-    const s = simdiSatir; if (!s) return [{ t: "Şimdi", f: "etiket" as const, hap: true }, { t: "bu saat için tahmin yok", f: "govde" as const }];
-    const p50 = nowValue ?? s.p50, ay = { t: "·", f: "govde" as const, ay: true };
-    const bant = s.p10 != null && s.p90 != null ? [ay, { t: "P10–P90", f: "govde" as const }, { t: `${gucSayi(s.p10, b)}–${guc(s.p90, b)}`, f: "govde" as const, b: true }] : s.p25 != null && s.p75 != null ? [ay, { t: "P25–P75", f: "govde" as const }, { t: `${gucSayi(s.p25, b)}–${guc(s.p75, b)}`, f: "govde" as const, b: true }] : [];
-    return [{ t: `Şimdi ${saat(s.t, tz)}–${saat(s.bit, tz)}`, f: "etiket" as const, hap: true }, { t: "P50", cls: "p50", f: "govde" as const }, { t: guc(p50, b), cls: "p50", f: "ipucu" as const, b: true }, ...bant];
-  }, [simdiSatir, nowValue, b, tz]);
-  const bugunSatirP = useMemo(() => {
-    if (!B || !bugunGun) return [{ t: "Bugün", f: "etiket" as const }, { t: "bugün için saatlik veri yok", f: "eksen" as const }];
-    const ay = { t: "·", f: "govde" as const, ay: true }, ek = B.eksik ? "≥" : "";
-    const uzun = [{ t: "Bugün", f: "etiket" as const }, { t: "Ölçülen", cls: "olc", f: "eksen" as const }, { t: ek + enerji(B.olculenKwh, b), cls: "olc", f: "ipucu" as const, b: true }, { t: `${saat(B.olcBas, tz)}–${saat(B.olcBit, tz)}`, cls: "olc", f: "eksen" as const }, ay,
-      { t: "Kalan tahmin Σ P50", cls: "p50", f: "eksen" as const }, { t: enerji(B.kalanKwh, b), cls: "p50", f: "ipucu" as const, b: true }, { t: `${saat(B.kalanBas, tz)}–${bitSaat(B.kalanBit, bugunGun.takvimBit, tz)}`, cls: "p50", f: "eksen" as const }, ay,
-      { t: "Tahmini gün toplamı", f: "eksen" as const }, { t: enerji(B.birlesikKwh, b), f: "ipucu" as const, b: true }, { t: "(ölçülen + kalan, gerçekleşen değil)", f: "eksen" as const }];
-    const orta = uzun.filter((x) => !/^\(/.test(x.t));
-    const kisa = [uzun[0], uzun[1], uzun[2], ay, { t: "Kalan Σ P50", cls: "p50", f: "eksen" as const }, uzun[6], ay, { t: "Tahmini toplam", f: "eksen" as const }, uzun[10]];
-    return varyantSec([uzun, orta, kisa], gen, F, rayW);
-  }, [B, bugunGun, b, tz, gen, F, rayW, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
   const bantDurum = useMemo(() => ({ dis: v.satir.some((s) => s.p10 != null && s.p90 != null), ic: v.satir.some((s) => s.p25 != null && s.p75 != null) }), [v]);
   const lejant: LejantOgesi[] = useMemo(() => {
     const o: LejantOgesi[] = [];
     if (gunluk && G15) {
-      if (G15.some((g) => !g.gecmis && !g.bugun && g.p50 != null)) o.push({ k: "sutunP50", uzun: "Σ saatlik P50 (gelecek gün)", kisa: "Σ P50" });
+      if (G15.some((g) => !g.gecmis && !g.bugun && g.p50 != null)) o.push({ k: "sutunP50", uzun: "Σ saatlik P50 (gelecek gün; günlük medyan değil)", kisa: "Σ saatlik P50" });
       if (G15.some((g) => (g.gecmis && g.olculen != null) || (g.bugun && (g.olculenSimdiyeKadar ?? 0) > 0))) o.push({ k: "sutunOlc", uzun: "Ölçülen enerji", kisa: "Ölçülen" });
-      if (G15.some((g) => g.bugun && g.kalanP50 != null)) o.push({ k: "sutunKalan", uzun: "Kalan Σ P50 (bugün)", kisa: "Kalan Σ P50" });
+      if (G15.some((g) => g.bugun && g.kalanP50 != null)) o.push({ k: "sutunKalan", uzun: "Kalan Σ P50 (bugün, taramalı)", kisa: "Kalan Σ P50" });
       if (G15.some((g) => g.gecmis && g.p50 != null)) o.push({ k: "gecmisP50", uzun: "Σ P50 (o gün için yayımlanmış tahmin)", kisa: "Σ P50 geçmiş" });
-      if (G15.some((g) => g.bantVar)) o.push({ k: "biyik", uzun: "Σ saatlik P10–P90 ve P25–P75 (üst sınır yaklaşımı; günlük kantil değil)", kisa: "Σ saatlik bant" });
       return o;
     }
     if (v.satir.some((s) => !s.gecmis && s.p50 != null)) o.push({ k: basamak ? "p50" : "p50s", uzun: "P50 güncel koşu", kisa: "P50" });
@@ -243,7 +238,22 @@ export function K2SGrafik(props: TahminGrafigiProps) {
       </header>
       <div className="k2-ray k2-durum">
         <div style={{ minWidth: 0 }}>
-          {secIcerik && !dar ? <SecimSatirlari ic={secIcerik} gunluk={gunluk} /> : <><div className="r-sat r1 d-sat"><ParcaSatiri v={simdiSatirP} /></div><div className="r-sat r2 d-sat d2"><ParcaSatiri v={bugunSatirP} /></div></>}
+          {secIcerik && !dar ? <SecimSatirlari ic={secIcerik} gunluk={gunluk} /> : gunluk && gunlukMetrik ? (
+            <dl className="k2-metrik">
+              <div><dt>Tahmin toplamı · {gunlukMetrik.n} tam gün{gunlukMetrik.kismi ? ` (+${gunlukMetrik.kismi} kısmi hariç)` : ""}</dt><dd className="p50">{enerji(gunlukMetrik.toplam, b, 0)}<small>Σ saatlik P50</small></dd></div>
+              <div><dt>Günlük ortalama</dt><dd>{enerji(gunlukMetrik.ort, b, 0)}</dd></div>
+              {gunlukMetrik.enY && <div><dt>En yüksek gün</dt><dd>{enerji(gunlukMetrik.enY.p50, b, 0)}<small>{gunKisa(gunlukMetrik.enY.ms, tz)}</small></dd></div>}
+              {gunlukMetrik.enD && <div className="ikincil"><dt>En düşük gün</dt><dd>{enerji(gunlukMetrik.enD.p50, b, 0)}<small>{gunKisa(gunlukMetrik.enD.ms, tz)}</small></dd></div>}
+              {B && <div className="ikincil"><dt>Bugün</dt><dd className="olc">{enerji(B.olculenKwh, b)}<small>ölçülen · kalan Σ P50 {enerji(B.kalanKwh, b)}</small></dd></div>}
+            </dl>
+          ) : (
+            <dl className="k2-metrik">
+              <div><dt>Şimdi{simdiSatir ? ` · ${saat(simdiSatir.t, tz)}–${saat(simdiSatir.bit, tz)}` : ""}</dt><dd className="p50">{simdiSatir ? guc(nowValue ?? simdiSatir.p50, b) : "—"}<small>P50{simdiSatir && simdiSatir.p10 != null && simdiSatir.p90 != null ? ` · P10–P90 ${gucSayi(simdiSatir.p10, b)}–${guc(simdiSatir.p90, b)}` : ""}</small></dd></div>
+              {B && <div><dt>Bugün ölçülen · {saat(B.olcBas, tz)}–{saat(B.olcBit, tz)}</dt><dd className="olc">{(B.eksik ? "≥" : "") + enerji(B.olculenKwh, b)}{B.eksik ? <small>{B.eksik} sa ölçüm yok</small> : null}</dd></div>}
+              {B && bugunGun && <div><dt>Kalan tahmin Σ P50 · {saat(B.kalanBas, tz)}–{bitSaat(B.kalanBit, bugunGun.takvimBit, tz)}</dt><dd className="p50">{enerji(B.kalanKwh, b)}</dd></div>}
+              {B && <div className="ikincil"><dt>Tahmini gün toplamı</dt><dd>{enerji(B.birlesikKwh, b)}<small>ölçülen + kalan; gerçekleşen değil</small></dd></div>}
+            </dl>
+          )}
         </div>
         {secIcerik && !dar && <div className="k2-ray-eylem"><button type="button" onClick={simdiyeDon}>Şimdi'ye dön</button><button type="button" aria-label="Okumayı kapat" onClick={kapat}>×</button></div>}
       </div>
@@ -256,10 +266,10 @@ export function K2SGrafik(props: TahminGrafigiProps) {
           onFocus={() => { if (sec == null) vurgula(baslangic()); }}
           onBlur={(ev) => { if (!sabit && !(ev.relatedTarget && kokRef.current?.contains(ev.relatedTarget as Node))) vurgula(null); }}>
           {gunluk && G15 && L15 && olcek15 ? <GunlukSutun G={G15} L={L15} olcek={olcek15} b={b} tz={tz} gen={gen} F={F} sec={sec} />
-            : <SurekliCizim v={v} gunler={gunler} L={L} olcek={olcek} b={b} tz={tz} acKw={plant.acCapacityKw} simdi={v.simdi} yayinMs={yayinMs} gen={gen} F={F} basamak={basamak} dogrulama={dogrulama} artikOlcek={artikOlcek} secI={sec} />}
+            : <SurekliCizim v={v} gunler={gunler} L={L} olcek={olcek} b={b} tz={tz} acKw={plant.acCapacityKw} simdi={v.simdi} yayinMs={yayinMs} gen={gen} F={F} basamak={basamak} dogrulama={dogrulama} artikOlcek={artikOlcek} secI={sec} alan={alan} />}
         </div>)}
       <Lejant ogeler={lejant} kisa={lejantSecim.kisa} kalib={lejantSecim.kalib} sar={lejantSecim.sar} onAyrinti={() => setNasil((n) => !n)} />
-      <p className="k2-dipnot">{gunluk ? "Günlük enerji · * kısmi gün" : basamak ? "Basamak: değer aralık boyunca sabit" : "Değerler saatlik ortalama (aralık başı damgası)"} · {yayinMs != null ? `yayın ${saat(yayinMs, tz)}` : "yayın zamanı yok"}{tazelik ? <> · <span className={tazelik.bayat ? "bayat" : undefined}>{tazelik.t}</span></> : null} · {lejantSecim.kalib} · <button type="button" onClick={() => setNasil((n) => !n)} aria-expanded={nasil} aria-controls="k2-nasil">nasıl okunur</button></p>
+      <p className="k2-dipnot">{gunluk ? "Sütunlar saatlik P50 tahminlerinin günlük toplamıdır (günlük medyan/beklenen değer değil) · * kısmi gün · Σ saatlik kantiller tabloda" : basamak ? "Basamak: değer aralık boyunca sabit" : "Değerler saatlik ortalama; çizgi aralık ortalarını birleştirir, anlık güç değildir"} · {yayinMs != null ? `yayın ${saat(yayinMs, tz)}` : "yayın zamanı yok"}{tazelik ? <> · <span className={tazelik.bayat ? "bayat" : undefined}>{tazelik.t}</span></> : null}{gunluk ? "" : ` · ${lejantSecim.kalib.replace(/ · Mod [^·]+ · /, " · ").replace(/ · Mod [^·]+$/, "")}`} · <button type="button" onClick={() => setNasil((n) => !n)} aria-expanded={nasil} aria-controls="k2-nasil">nasıl okunur</button></p>
       {E11 && <p className="k2-not">
         {v.sorun.bozukSira > 0 ? `${v.sorun.bozukSira} saatte aralık değerleri tutarsız (P10 ≤ P25 ≤ P50 ≤ P75 ≤ P90 sağlanmıyor); o saatlerde bant çizilmedi. ` : ""}
         {v.sorun.bantsiz > 0 ? `${v.sorun.bantsiz} saatin tahmininde aralık yok; o saatlerde yalnız P50 çizildi. ` : ""}
