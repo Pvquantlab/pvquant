@@ -193,3 +193,8 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   («bu hesapta çekiş başarılı; birim doğrulaması bekliyor»); birim ayrı bekleyen adımdır, «veri» rozeti birim doğrulanana kadar nötr kalır.
   Müşteri metninde «gölge görünüm» denmez: görünümün adı kartın adıdır, «kaynak kıyası».
 - **Sayısal tipografi, tek aile (16.11.2026)** → `index.css` `--display`/`.mono`/`body tabular-nums`, `fontlar.test.ts`, `hiz.test.ts` → panelde rakam her bağlamda Inter Variable tabular; mono yalnız kod/anahtar; KPI 500 −.02em soluk birim; «%» önek, U+2212, birim boşluklu. Karar kaynağı: `~/Desktop/PVQuant_Sayisal_Tipografi_Raporu_2026-11-16/RAPOR.md` (§0a, §7). Üç aileye dönüş = `--display` + `.mono` iki satır.
+- **K2 Teal «Güneş günleri» tahmin grafiği (01.12.2026)** → `web/src/grafik/k2/` (React + SVG, ECharts yok) → gün başına panel, ortak gündüz
+  penceresi (gece gizli, `//` kesik), basamak H/V (damga aralık başı, aralık sonunda kapanır), kenarsız iç içe bant (saat saat durum: tam / iç
+  bantsız / yalnız iç / bantsız / bozuk), geçmişte «P50 geçmiş yayın» soluk çizgi, bugün ayrımı (ölçülen | kalan Σ P50; birleşik yalnız küçük
+  etiketli), okuma rayı (Şimdi + Bugün satırı → seçimde P90→P10), gözlenen kapsama HESAPLANIR, Tablo yarına kayar, doğrulama şeridi (varsayılan
+  kapalı), desen kipi yalnız dolgular. Seçici: `grafik/bilesen/secici.tsx` (`?grafik=eski` geri dönüş). Başvuru: Opus K2R prototipi + 9 kare.

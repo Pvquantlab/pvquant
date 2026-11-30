@@ -6,6 +6,7 @@ import { Kart, Sayfa, sayiTr, SayfaIskeleti, YerTutucu } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { TAHMIN_ETIKETI } from "../../lib/durum";
 import { Meta } from "../../lib/Meta";
+import { useT0 } from "../../lib/useT0";
 import { type ActualPoint, type ForecastPoint, type Plant } from "./ProductionForecastChart";
 import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import {
@@ -13,7 +14,6 @@ import {
   dilimle,
   gunlukToplamlar,
   simdiDegeri,
-  t0Hesapla,
   type Ufuk,
 } from "./tahminPencere";
 
@@ -69,7 +69,7 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
   const hazir = (seri !== undefined || cekD.seri !== "bekliyor") && (ozet !== undefined || cekD.ozet !== "bekliyor");
   const tazeleniyor = hazir && (cekD.seri === "bekliyor" || cekD.ozet === "bekliyor");
 
-  const t0 = useMemo(() => t0Hesapla(Date.now()), []);
+  const t0 = useT0();   // E10 (K2 Teal): dakikalık/görünürlükte yenilenen çıpa (eskiden useMemo(..., []) ile bir kez)
   const nowVal = useMemo(
     () => (seri ? simdiDegeri(seri.saatlik, t0) : null),
     [seri, t0],

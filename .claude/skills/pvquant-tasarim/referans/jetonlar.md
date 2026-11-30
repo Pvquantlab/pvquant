@@ -114,3 +114,11 @@ gövde renk/boyut ALMAZ (içinde form ve tablo var). Kart düzeyi `.ayar-gelismi
 | `--t-kucuk` | 12 px | küçük rozet, meta |
 
 Kural: bileşenlerde satır içi sayısal `fontSize` yazılmaz; jeton kullanılır (16.11'de 364 satır içi punto bu jetonlara çevrildi: 254 ikincil, 52 tablo, 18 düğme, kalanı etiket/küçük/kod). ECharts seçenek nesneleri (sayı ister) kural dışı. Ağırlık merdiveni 400 / 500 / 600; 700 kullanılmaz.
+
+## K2 Teal grafik jetonları (01.12.2026, `web/src/grafik/k2/k2.css`, YALNIZ `.k2` kapsamı)
+Direktif: `~/Desktop/PVQuant-Grafik-Arastirma-Opus/09_NIHAI_KARAR/FABLE_UYGULAMA_DIREKTIFI.md` §3 (ölçülmüş, değiştirilmez). Genel `--chart-*` jetonları
+DEĞİŞMEDİ; K2 kendi `--c-*` rollerini `.k2` kökünde tanımlar: tahmin ailesi petrol teal (`--c-p50` #0B5260, `--c-bant` #2A8B96 @ .225/.225 OCF),
+ölçülen koyu bakır (`--c-olculen` #9A3D12), nötr merdiven (#0E1A1D … #E7ECED). Koyu yüz: rol eşlemesi (`[data-tema="koyu"] .k2`: yüzey #181B23,
+P50 #8FD3DE, bant #3FA3AF, ölçülen #F0905B) — ölçüm `web/test/grafik/k2/koyu-olcum.md` (27 GEÇ / 0 KAL). Punto: 16/20/13/12(11)/14, tek aile
+`--font`. Yeni K2 jetonu `olc.mjs` ile ölçülmeden eklenmez. Mavi=tahmin/amber=gerçekleşen sözleşmesi K2'de teal=tahmin/bakır=ölçülen olarak sürer
+(ölçülen hâlâ sıcak ton, tahmin hâlâ soğuk; eylem rengi grafikte yok).

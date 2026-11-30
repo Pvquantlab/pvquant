@@ -1,0 +1,45 @@
+/** K2 Teal — lejant + kalibrasyon satırı (direktif §2.5, §5.2a, §5.5): yalnız GÖRÜNÜR öğeler; gözlenen kapsama çalışma anında hesaplanır
+ *  («10 saatin 8'inde» gibi nominal iddia YOK); sığmazsa kısa varyant, o da sığmazsa sarar. Örnekler SVG sınıflarıyla (renk literali yok). */
+import { NBSP, yuzde } from "./saf/bicim";
+import type { Kapsama } from "./saf/kapsama";
+
+export type LejantOgesi = { k: "p50" | "p50g" | "olc" | "bant" | "bantDis" | "bantIc" | "bos" | "art" | "p50k" | "nok" | "bantK"; uzun: string; kisa: string };
+
+const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
+  switch (k) {
+    case "p50": return <svg width={22} height={10}><path className="l-p50" d="M0,7H8V3H22" /></svg>;
+    case "p50g": return <svg width={22} height={10}><path className="l-p50g" d="M0,7H8V3H22" /></svg>;
+    case "olc": return <svg width={22} height={10}><path className="l-olc" d="M0,3H10V7H22" /></svg>;
+    case "bant": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /><rect className="b-ic" x={0} y={3} width={22} height={6} /></svg>;
+    case "bantDis": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /></svg>;
+    case "bantIc": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /><rect className="b-ic" x={0} y={0} width={22} height={12} /></svg>;
+    case "bos": return <svg width={16} height={10}><rect className="i-isaret" x={0} y={4} width={16} height={3} /></svg>;
+    case "art": return <svg width={22} height={12}><rect className="a-bant" x={0} y={1} width={22} height={10} /><path className="a-cizgi" d="M0,8H10V4H22" /></svg>;
+    case "p50k": return <svg width={18} height={10}><line className="k-p50" x1={0} x2={18} y1={5} y2={5} /></svg>;
+    case "nok": return <svg width={10} height={10}><circle className="k-olc" cx={5} cy={5} r={3.5} /></svg>;
+    case "bantK": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /><rect className="b-ic" x={0} y={3} width={22} height={6} /></svg>;
+  }
+};
+
+export function kalibrasyonVaryantlari(K: Kapsama | null, modEtiketi: string | null, gunluk: boolean, bantDurum: { dis: boolean; ic: boolean }): string[] {
+  const mod = modEtiketi ? `Mod ${modEtiketi}` : "tahmin modu bilinmiyor";
+  if (gunluk) return [`${mod} · Σ saatlik bant günlük kantil değildir`, mod];
+  if (!bantDurum.dis && !bantDurum.ic) return [`bu koşuda aralık yok · ${mod}`, "aralık yok"];
+  const ad = bantDurum.dis && bantDurum.ic ? "nominal P10–P90 / P25–P75" : bantDurum.dis ? "nominal P10–P90 · P25–P75 yok" : "nominal P25–P75 · P10–P90 yok";
+  const kap = (x: { n: number; oran: number | null }, etiket: string) => (x.n ? `${etiket} ${yuzde(x.oran)}` : `${etiket} hesaplanamadı`);
+  if (!K || (K.dis.n === 0 && K.ic.n === 0)) return [`${ad} · ${mod} · bu pencerede gözlenen kapsama hesaplanamadı (geçmiş gündüz ölçümü yok)`, `${ad} · ${mod} · kapsama hesaplanamadı`, `nominal bant · ${mod}`];
+  const parcalar = [bantDurum.dis ? kap(K.dis, "P10–P90") : "", bantDurum.ic ? kap(K.ic, "P25–P75") : ""].filter(Boolean).join(", ");
+  const n = bantDurum.dis ? K.dis.n : K.ic.n;
+  return [`${ad} · ${mod} · bu pencerede gözlenen kapsama ${parcalar} (n${NBSP}=${NBSP}${n} gündüz saati)`,
+          `nominal bant · ${mod} · bu pencerede gözlenen kapsama ${parcalar} (n${NBSP}=${NBSP}${n})`,
+          `nominal bant · ${mod} · gözlenen kapsama ${parcalar} (n${NBSP}=${NBSP}${n})`];
+}
+
+export function Lejant({ ogeler, kisa, kalib, sar, onAyrinti }: { ogeler: LejantOgesi[]; kisa: boolean; kalib: string; sar: boolean; onAyrinti: () => void }) {
+  return <footer className="k2-alt">
+    <ul className="k2-lejant" aria-label="grafik açıklaması">
+      {ogeler.map((o) => <li key={o.k}><Ornek k={o.k} /><span>{kisa ? o.kisa : o.uzun}</span></li>)}
+    </ul>
+    <span className={"k2-kalib" + (sar ? " sar" : "")}>{kalib} · <button type="button" onClick={onAyrinti}>ayrıntı</button></span>
+  </footer>;
+}
