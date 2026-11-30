@@ -716,6 +716,18 @@ table.veri td .dugme-sira { flex-wrap: nowrap; }                        /* işle
 .grafik-serit .lejant { flex: 1 1 auto; justify-content: center; }
 /* ---------- 30.11.2026 Tahminler grafiği görsel partisi (grafik-p0-tahmin): KPI şeridi + sade lejant + araç çubuğu ---------- */
 .tahmin-grafigi { display: grid; gap: 10px; }
+/* 30.11 Yön C «Yalın kahraman»: sıra = künye çipleri → ÇİZİM → lejant+araç çubuğu → özet satırı (KPI) → not. Çizim kart başlığından hemen sonra gelir. */
+.tahmin-grafigi.tg-yalin { gap: 8px; }
+.tahmin-grafigi.tg-yalin .tg-ust { order: 1; gap: 6px; }
+.tahmin-grafigi.tg-yalin .tg-kap { order: 2; border-top: 0; padding-top: 0; }
+.tahmin-grafigi.tg-yalin .tg-lejant { order: 3; border-top: 1px solid var(--kenar); padding-top: 8px; }
+.tahmin-grafigi.tg-yalin .tg-not { order: 5; margin-top: 0; }
+.tahmin-grafigi.tg-yalin .tg-kpi { order: 4; display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 6px 0 0; }
+.tahmin-grafigi.tg-yalin .tg-kpi > div { display: flex; align-items: baseline; gap: 6px; }
+.tahmin-grafigi.tg-yalin .tg-kpi dt { font-size: var(--t-etiket); color: var(--soluk); font-weight: 500; }
+.tahmin-grafigi.tg-yalin .tg-kpi dd { font-size: var(--t-kart); font-weight: 600; letter-spacing: -.01em; }
+.tahmin-grafigi.tg-yalin .tg-kpi dd small { font-size: var(--t-kucuk); font-weight: 400; margin-left: 3px; }
+.tahmin-grafigi.tg-yalin > p.soluk { order: 6; }
 .tahmin-grafigi .tg-ust { display: grid; gap: 10px; }
 .tahmin-grafigi .tg-cipler { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tahmin-grafigi .tg-cipler .cip { white-space: nowrap; }

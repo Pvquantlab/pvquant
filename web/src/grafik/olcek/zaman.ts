@@ -38,7 +38,7 @@ export function gunSiniriIndeksleri(zamanMs: number[], tz: string): number[] {
 /** Eksen etiketi seyreltme: ≤96 örnek → her 6 saat, üstü → yalnız gün başı; dar ekranda 48+ örnekte gün başı. */
 export function etiketGoster(ms: number, tz: string, n: number, dar: boolean): boolean {
   const h = tzSaat(ms, tz);
-  if (n > 96 || (dar && n > 48)) return h === 0;
+  if (n > 100 || (dar && n > 50)) return h === 0;   // 72 sa (97 örnek) hâlâ saat etiketli; 7g (169+) yalnız gün başı
   return dar ? h % 12 === 0 : h % 6 === 0;
 }
 /** «Çar 2 Ara» — ikinci eksen gün etiketi (OCF/Amperon gün adı dili). */

@@ -27,10 +27,11 @@ const DESEN_ANAHTARI = "pvq_grafik_desen";
 /** 30.11 yeniden tasarım: görsel yön — URL ?yon=B ya da localStorage.pvq_grafik_yon (karşılaştırma önizlemesi); varsayılan A */
 function yonOku(): Yon {
   try {
-    if (typeof location !== "undefined" && /[?&]yon=B\b/i.test(location.search)) return "B";
-    if (typeof location !== "undefined" && /[?&]yon=A\b/i.test(location.search)) return "A";
-    return localStorage.getItem("pvq_grafik_yon") === "B" ? "B" : "A";
-  } catch { return "A"; }
+    const m = typeof location !== "undefined" ? /[?&]yon=([ABC])\b/i.exec(location.search) : null;
+    if (m) return m[1].toUpperCase() as Yon;
+    const k = localStorage.getItem("pvq_grafik_yon");
+    return k === "A" || k === "B" ? k : "C";
+  } catch { return "C"; }
 }
 function desenOku(): boolean { try { return localStorage.getItem(DESEN_ANAHTARI) === "1"; } catch { return false; } }
 
@@ -80,8 +81,9 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
     return () => { acik = false; };
   }, [kut]);
 
-  const ustSerit = 34, altSerit = features.dataZoom && !dar ? 58 : dar ? 32 : 48;
-  const cizimYuksekligiPx = height - ustSerit - altSerit;
+  const yukseklik = yon === "C" ? height + 80 : height;   // C: çizim kahraman (+80 px; güneş günü şeridi payı dahil)
+  const ustSerit = 34, altSerit = (features.dataZoom && !dar ? 58 : dar ? 32 : 40) + (dar ? 14 : 18) + (yon === "C" ? (dar ? 10 : 26) : 0);
+  const cizimYuksekligiPx = yukseklik - ustSerit - altSerit;
   const girdi: TahminGirdi = useMemo(() => ({ forecast, plant, nowMs, nowValue, mode, actual, gunes, dar, cizimYuksekligiPx, dataZoom: !!features.dataZoom, desen, yon }),
     [forecast, plant, nowMs, nowValue, mode, actual, gunes, dar, cizimYuksekligiPx, features.dataZoom, desen, yon]);
   const { option, ozet } = useMemo(() => tahminOption(girdi, tema), [girdi, tema]);
@@ -129,7 +131,7 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
   const bayat = olcumYasSaat !== null && olcumYasSaat > 48;
 
   return (
-    <div className="tahmin-grafigi">
+    <div className={"tahmin-grafigi" + (yon === "C" ? " tg-yalin" : "")}>
       <div className="tg-ust">
         <div className="tg-cipler" aria-label="tahmin künyesi">
           {kunye?.mod && <span className="cip">Mod {kunye.mod}</span>}
@@ -140,15 +142,15 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
             : <span className={"cip" + (bayat ? " tg-bayat" : "")} title="Penceredeki son tamamlanmış ölçüm saati">{bayat ? "son ölçüm " + yasTr(new Date(sonOlcumMs as number).toISOString(), nowMs) : olcumYasSaat < 1.5 ? "ölçüm güncel" : `son ölçüm ${Math.round(olcumYasSaat)} sa önce`}</span>)}
           <span className="tg-yon" title="Görsel yön (önizleme karşılaştırması): URL ?yon=A ya da ?yon=B">yön {yon}</span>
         </div>
-        <dl className="tg-kpi">
+      </div>
+      <dl className="tg-kpi">
           <div><dt>Şimdi</dt><dd><span className="tg-deger">{nowValue !== null ? gucYaz(nowValue, gunluk ? { ad: "kW", bol: 1, eksenHane: 0, degerHane: 0 } : b) : "—"}</span>{nowValue !== null && <small>beklenen</small>}</dd></div>
           {!bos && <div><dt>{gunluk ? `Dönem toplamı (P50)` : `Beklenen toplam (P50)`}</dt><dd><span className="tg-deger">{enerjiYaz(ozet.p50ToplamKwh)}</span><small>{gunluk ? `${ozet.gunlukSatir} gün` : `${pencereSaat} sa`}</small></dd></div>}
           {!bos && !gunluk && ozet.tepeKw !== null && ozet.tepeMs !== null && <div><dt>Tepe güç</dt><dd><span className="tg-deger">{gucYaz(ozet.tepeKw, b)}</span><small>{tamZamanYaz(ozet.tepeMs, tz)}</small></dd></div>}
           {!bos && gunluk && ozet.tepeGunKwh !== null && <div><dt>En yüksek gün</dt><dd><span className="tg-deger">{enerjiYaz(ozet.tepeGunKwh)}</span><small>{ozet.tepeGunEtiket}</small></dd></div>}
           {!bos && !gunluk && ozet.gercekSaat > 0 && <div><dt>Gerçekleşen</dt><dd><span className="tg-deger">{enerjiYaz(ozet.gercekToplamKwh)}</span><small>{ozet.gercekSaat} sa ölçüm{ozet.boslukSaat > 0 ? ` · ${ozet.boslukSaat} sa yok` : ""}</small></dd></div>}
           {!bos && gunluk && ozet.tamGunGercek > 0 && <div><dt>Gerçekleşen</dt><dd><span className="tg-deger">{enerjiYaz(ozet.gercekToplamKwh)}</span><small>{ozet.tamGunGercek} tam gün</small></dd></div>}
-        </dl>
-      </div>
+      </dl>
       {!bos && (
         <div className="tg-lejant">
           <div className="lejant" role="list" aria-label="grafik açıklaması">
@@ -180,10 +182,12 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
         </div>)}
       {!bos && (
         <span className="tg-not">
-            {gunluk ? `${ozet.gunlukSatir} gün · soluk çubuk kısmî gün · ${b.ad}` : [ozet.geceSerit > 0 ? "gri şerit gece" : "", ozet.boslukSaat > 0 ? "koyu şerit ölçüm yok" : "", `saat etiketi aralık başı · ${b.ad}`].filter(Boolean).join(" · ")}
+            {gunluk ? `${ozet.gunlukSatir} gün · soluk çubuk kısmî gün · ${b.ad}`
+              : yon === "C" ? [ozet.geceSerit > 0 ? "alt şerit: koyu gece, açık gündüz (doğuş–batış)" : "", ozet.boslukSaat > 0 ? "amber çizgideki boşluk ölçüm yok" : "", `saat etiketi aralık başı · ${b.ad}`].filter(Boolean).join(" · ")
+              : [ozet.geceSerit > 0 ? "gri şerit gece" : "", ozet.boslukSaat > 0 ? "koyu şerit ölçüm yok" : "", `saat etiketi aralık başı · ${b.ad}`].filter(Boolean).join(" · ")}
           </span>
       )}
-      {yukleniyor ? <GrafikIskeleti yukseklik={height} />
+      {yukleniyor ? <GrafikIskeleti yukseklik={yukseklik} />
         : hata ? <div className="bos-durum" style={{ minHeight: height }} role="status"><div className="bos-bas">Tahmin gösterilemiyor</div><p>{hata}</p></div>
         : bos ? <div className="bos-durum" style={{ minHeight: Math.min(height, 140) }} role="status"><div className="bos-bas">Bu aralıkta tahmin verisi yok</div><p>Seçili ufukta kayıtlı tahmin saati bulunmadı; başka bir ufuk seçin ya da yeni tahmini bekleyin.</p></div>
         : tablo ? (
@@ -200,7 +204,7 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
               </tbody>
             </table>
           </div>)
-        : <div key="grafik" ref={kapRef} className="tg-kap" role="img" aria-label={aria} tabIndex={0} style={{ width: "100%", height, outline: "none" }} />}
+        : <div key="grafik" ref={kapRef} className="tg-kap" role="img" aria-label={aria} tabIndex={0} style={{ width: "100%", height: yukseklik, outline: "none" }} />}
       {!bos && !yukleniyor && !hata && (ozet.tutarsizSaat > 0 || ozet.bantsizSaat > 0 || !ozet.duzenli) && (
         <p className="soluk t-ikincil" style={{ margin: 0 }}>
           {ozet.tutarsizSaat > 0 ? `${ozet.tutarsizSaat} saatte aralık değerleri tutarsız (P10 ≤ P50 ≤ P90 sağlanmıyor); o saatlerde bant çizilmedi. ` : ""}

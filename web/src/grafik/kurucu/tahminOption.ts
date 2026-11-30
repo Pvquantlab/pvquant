@@ -98,7 +98,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     ozet.basMs = zamanMs[0] ?? null; ozet.bitMs = zamanMs.length ? zamanMs[zamanMs.length - 1] + adimMs : null;
     gunCizgileri = gunSiniriIndeksleri(zamanMs, tz).map((i) => cats[i]);
     // 30.11: gün adı ikinci eksende olduğundan birinci eksen YALNIZ saat yazar (00:00 yazılmaz; gün sınırı çizgi + tik); 7g'de etiket yok
-    etiketFn = (i, _v) => cats.length > 96 ? false : etiketGoster(zamanMs[i], tz, cats.length, g.dar) && tzSaat(zamanMs[i], tz) !== 0;
+    etiketFn = (i, _v) => cats.length > 100 ? false : etiketGoster(zamanMs[i], tz, cats.length, g.dar) && tzSaat(zamanMs[i], tz) !== 0;
     etiketBicim = (v) => (tzSaat(toMs(v), tz) === 0 ? "" : eksenEtiketi(toMs(v), tz));
     const b = bantHazirla(iz.noktalar, acKw);
     ozet.disBant = b.disVar; ozet.icBant = b.icVar; ozet.tutarsizSaat = b.tutarsiz; ozet.bantsizSaat = b.bantsiz;
@@ -126,6 +126,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     if (ozet.gercekSaat > 0) {
       series.push({ name: "gerceklesen", type: "line", data: gercek, lineStyle: { color: t.renk.gerceklesen, width: t.kalinlik.gerceklesen },
                     symbol: st.olcumNokta ? "circle" : "none", symbolSize: 5, showSymbol: st.olcumNokta, itemStyle: { color: t.renk.gerceklesen, borderColor: t.renk.yuzey, borderWidth: 1 },
+                    ...(st.gerceklesenDolgu ? { areaStyle: { color: t.renk.gerceklesen, opacity: 0.10 } } : {}),   // C: gerçekleşen ENERJİ dolgusu (SMA/FusionSolar üretim alanı dili; yalnız ölçülü saatler)
                     connectNulls: false, z: t.z.p50Gecmis + 0.6, ...puruzsuz });
     }
     if (g.gunes && g.gunes.length > 0 && cats.length > 1) {
@@ -134,7 +135,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
       for (const s of g.gunes) for (const [ms, ad] of [[toMs(s.dogus), "doğuş"], [toMs(s.batis), "batış"]] as [number, string][])
         if (Number.isFinite(ms) && ms >= tMin && ms <= tMax) { const i = enYakinIdx(zamanMs, ms); isaretler.push({ cat: cats[i], text: `${ad} ${saatYaz(ms, tz)}`, i }); }
       // 30.11: çok günlü (>48 sa) ya da dar görünümde tikler eksen etiketlerinin üstüne biniyordu (7g karesi) → gece şeridi yeter, işaret yok
-      const etiketli = cats.length <= 48 && !g.dar;
+      const etiketli = cats.length <= 48 && !g.dar && !st.gunesSeridi;   // C: güneş günü şeridi doğuş/batışı taşır; çizim içinde tekrar yok
       if (isaretler.length && etiketli) {
         // 30.11: kenara yakın etiket (ilk/son 3 hücre) çizim alanının dışına taşmasın → sağa/sola hizalı
         const hiza = (i: number) => (i <= 2 ? "left" : i >= cats.length - 3 ? "right" : "center");
@@ -146,7 +147,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     }
     const P = gecmisGelecek(p50, sinir);
     series.push(
-      { name: "p50Gecmis", type: "line", data: P.gecmis, lineStyle: { color: t.renk.p50Gecmis, width: t.kalinlik.p50Gecmis, cap: "round", join: "round" }, symbol: "none", connectNulls: false, z: t.z.p50Gecmis, ...puruzsuz },
+      { name: "p50Gecmis", type: "line", data: P.gecmis, lineStyle: { color: st.gecmisAyniTon ? t.renk.p50Guclu : t.renk.p50Gecmis, opacity: st.gecmisAyniTon ? 0.55 : 1, width: t.kalinlik.p50Gecmis, cap: "round", join: "round" }, symbol: "none", connectNulls: false, z: t.z.p50Gecmis, ...puruzsuz },
       { name: "p50Gelecek", type: "line", data: P.gelecek, lineStyle: { color: t.renk.p50Guclu, width: t.kalinlik.p50Gelecek, cap: "round", join: "round", type: st.gelecekKesikli ? [7, 5] : "solid" }, symbol: "none", connectNulls: false, z: t.z.p50Gelecek, ...puruzsuz },
     );
     if (acKw !== null) {
@@ -281,7 +282,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
         bas = i;
       }
     }
-    for (const [a, c] of boslukSeritleri) markArea.push([{ xAxis: cats[Math.max(0, a - 1)], yAxis: 0, itemStyle: { color: t.renk.eksik } }, { xAxis: cats[Math.min(cats.length - 1, c + 1)], yAxis: tavanKw }]);
+    if (!st.gunesSeridi) for (const [a, c] of boslukSeritleri) markArea.push([{ xAxis: cats[Math.max(0, a - 1)], yAxis: 0, itemStyle: { color: t.renk.eksik } }, { xAxis: cats[Math.min(cats.length - 1, c + 1)], yAxis: tavanKw }]);
   }
   if (acKw !== null && !gunluk) {
     for (const [a, c] of ardisik(asimIdx)) markArea.push([{ xAxis: cats[a], yAxis: acKw, itemStyle: { color: t.renk.sinirTint } }, { xAxis: cats[c], yAxis: tavanKw }]);
@@ -295,6 +296,45 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     ] as never },
     ...(markArea.length ? { markArea: { silent: true, data: markArea as never } } : {}),
   });
+  if (!gunluk && st.gunesSeridi && zamanMs.length > 1 && ozet.basMs !== null && ozet.bitMs !== null) {
+    // Güneş günü şeridi (PVQuant imzası): eksenin altında ince şerit — gece koyu, gündüz açık; doğuş/batış saatleri şeridin üstünde küçük etiket.
+    // Veri: yalnız API doğuş/batış çiftleri; yoksa şerit çizilmez (uydurma yok). Piksel konumu grafiğin taban çizgisinden türetilir.
+    const geceler = geceAraliklari(g.gunes, ozet.basMs, ozet.bitMs);
+    if (geceler.length) {
+      const son = zamanMs.length - 1;
+      const parcalar: { a: number; c: number; gece: boolean }[] = [];
+      let imlec = 0;
+      for (const ge of geceler.sort((x, y) => x.basMs - y.basMs)) {
+        const a = Math.max(0, enYakinIdx(zamanMs, ge.basMs)), c = Math.min(son, enYakinIdx(zamanMs, ge.bitMs));
+        if (a > imlec) parcalar.push({ a: imlec, c: a, gece: false });
+        if (c > a) parcalar.push({ a, c, gece: true });
+        imlec = Math.max(imlec, c);
+      }
+      if (imlec < son) parcalar.push({ a: imlec, c: son, gece: false });
+      const etiketler: { i: number; metin: string }[] = [];
+      for (const sg of g.gunes ?? []) for (const [ms, ad] of [[toMs(sg.dogus), "↑"], [toMs(sg.batis), "↓"]] as [number, string][])
+        if (Number.isFinite(ms) && ms >= zamanMs[0] && ms <= zamanMs[son]) etiketler.push({ i: enYakinIdx(zamanMs, ms), metin: `${ad} ${saatYaz(ms, tz)}` });
+      const dar = g.dar, seritY = dar ? 20 : 24, seritH = dar ? 5 : 6;
+      series.push({
+        name: "__gunesSeridi", type: "custom", silent: true, clip: false, z: t.z.simdiNoktasi + 1,
+        renderItem: ((params: { dataIndex: number }, api: { value: (i: number) => number; coord: (v: number[]) => number[] }) => {
+          const k = params.dataIndex; const pc = parcalar[k]; if (!pc) return null;
+          const [x1, y0] = api.coord([pc.a, 0]); const [x2] = api.coord([pc.c, 0]);
+          const cocuklar: unknown[] = [{ type: "rect", shape: { x: x1, y: y0 + seritY, width: Math.max(1, x2 - x1), height: seritH }, style: { fill: pc.gece ? t.renk.geceRaf : t.renk.gunCift } }];
+          if (!pc.gece) cocuklar.push({ type: "rect", shape: { x: x1, y: y0 + seritY, width: Math.max(1, x2 - x1), height: seritH }, style: { fill: t.renk.gerceklesen, opacity: 0.35 } });   // gündüz: amber tint (güneş)
+          // gündüz parçasının altında TEK ortalanmış etiket «07:52–17:36» (doğuş–batış); parça 96 px'ten darsa yazılmaz (çakışma yok)
+          if (!dar && !pc.gece && x2 - x1 >= 96) {
+            const dogus = etiketler.find((e) => e.i === pc.a && e.metin.startsWith("↑")), batis = etiketler.find((e) => e.i === pc.c && e.metin.startsWith("↓"));
+            const metin = [dogus?.metin.slice(2), batis?.metin.slice(2)].filter(Boolean).join("–");
+            if (metin) cocuklar.push({ type: "text", style: { text: metin, x: (x1 + x2) / 2, y: y0 + seritY + seritH + 3, textAlign: "center", textVerticalAlign: "top", fill: t.renk.soluk, font: `${t.punto.eksenDar}px ${t.font}` } });
+          }
+          return { type: "group", children: cocuklar };
+        }) as never,
+        data: parcalar.map((_pc, i) => [i]) as never,
+      } as unknown as SeriesOption);
+      ozet.geceSerit = parcalar.filter((pc) => pc.gece).length;
+    }
+  }
   const simdiCat = sinir >= 0 ? cats[sinir] : cats[0];
   if (simdiCat !== undefined) {
     series.push({ name: "__simdi", type: "line", data: [], silent: true, z: t.z.kurallar,
@@ -314,7 +354,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     backgroundColor: "transparent",
     aria: { enabled: true, label: { enabled: false }, decal: { show: !!g.desen } },
     legend: { show: false },   // lejant grafiğin DIŞINDA React bileşeni (grafik-tema.md §3)
-    grid: { left: g.dar ? 52 : 76, right: g.dar ? 12 : 16, top: 34, bottom: (g.dataZoom && !g.dar ? 58 : g.dar ? 32 : 40) + (gunluk ? 0 : g.dar ? 14 : 18) },
+    grid: { left: g.dar ? 52 : 76, right: g.dar ? 12 : 16, top: 34, bottom: (g.dataZoom && !g.dar ? 58 : g.dar ? 32 : 40) + (gunluk ? 0 : g.dar ? 14 : 18) + (st.gunesSeridi && !gunluk ? (g.dar ? 10 : 26) : 0) },
     graphic: acKw !== null && !gunluk ? [{
       type: "text", right: (g.dar ? 12 : 16) + 6, top: 34 + g.cizimYuksekligiPx * (1 - acKw / tavanKw) - (g.dar ? 20 : 24),
       style: { text: `AC sınırı ${gucYaz(acKw, birim)}`, fill: t.renk.sinir, font: `500 ${g.dar ? t.punto.eksenDar : 12}px ${t.font}`,
@@ -327,14 +367,14 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
       splitLine: { show: false },
     }, ...(gunluk ? [] : [{
       // 30.11: gün adı GÜNÜN ORTASINDA (öğlen örneği) ikinci eksen — saat etiketleri ilk eksende; iki eksen aynı kategorileri paylaşır
-      type: "category" as const, data: cats, boundaryGap: false, position: "bottom" as const, offset: g.dar ? 14 : 18,
+      type: "category" as const, data: cats, boundaryGap: false, position: "bottom" as const, offset: (g.dar ? 14 : 18) + (st.gunesSeridi ? (g.dar ? 10 : 26) : 0),
       axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false },
       axisLabel: { color: t.renk.metin, fontFamily: t.font, fontSize: g.dar ? t.punto.eksenDar : t.punto.gunEtiketi, fontWeight: 500 as const,
         interval: ((i: number) => tzSaat(zamanMs[i], tz) === 12) as never, formatter: (v: string) => gunHaftaYaz(toMs(v), tz), hideOverlap: true },
     }])],
     yAxis: {
       type: "value", min: 0, max: tavanKw, interval: aralikKw,
-      axisLabel: { ...eksenX, formatter: (v: number) => eksenDegeriYaz(v / birim.bol, birim, aralik) },
+      axisLabel: { ...eksenX, ...(st.gunesSeridi ? { color: t.renk.metin } : {}), formatter: (v: number) => eksenDegeriYaz(v / birim.bol, birim, aralik) },
       splitLine: { lineStyle: { color: t.renk.izgara, width: 1, type: st.izgaraTur } },
       ...(g.dar ? {} : eksenAdi(t, `${gunluk ? "Enerji" : "Güç"} [${birim.ad}]`, "y")),
     },

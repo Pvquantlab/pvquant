@@ -33,7 +33,8 @@ test("gün sınırı indeksleri ve etiket seyreltme", () => {
   assert.equal(z.etiketGoster(zamanlar[6], TZ, 48, false), true);     // 06:00 geniş
   assert.equal(z.etiketGoster(zamanlar[6], TZ, 48, true), false);     // dar: 12'de bir
   assert.equal(z.etiketGoster(zamanlar[12], TZ, 48, true), true);
-  assert.equal(z.etiketGoster(zamanlar[6], TZ, 168, false), false);   // >96 örnek: yalnız gün başı
+  assert.equal(z.etiketGoster(zamanlar[6], TZ, 168, false), false);   // >100 örnek: yalnız gün başı
+  assert.equal(z.etiketGoster(zamanlar[6], TZ, 97, false), true);     // 72 sa (97 örnek) saat etiketli
 });
 test("birim santral ölçeğine göre SABİT: 15 MW → MW, 1 MW → kW, 2,4 kW → ondalıklı kW", () => {
   assert.equal(b.gucBirimi(12_000).ad, "MW");

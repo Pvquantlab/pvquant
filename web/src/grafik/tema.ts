@@ -63,14 +63,19 @@ export function tooltipKutusu(t: GrafikTema, dar: boolean) {
   };
 }
 
-/** 30.11 yeniden tasarım — iki görsel yön (canlı A/B; URL ?yon=B). Her ikisi de jeton tabanlı; farkları:
+/** 30.11 yeniden tasarım — görsel yönler (URL ?yon=A|B|C; varsayılan C). Hepsi jeton tabanlı.
+ *  C «Yalın kahraman + güneş günü şeridi» (referans sentezi: Solargis/meteocontrol/SAM — çizim kahraman, krom az, lejant altta, bant geniş ve
+ *     KENARSIZ, gerçekleşen en doygun öğe; gece dolgusu YOK, seri sıfıra iner): tek mavi aile (geçmiş P50 aynı ton %55 opak), amber gerçekleşen
+ *     + hafif dolgu (gerçekleşen enerji), eksen ALTINDA güneş günü şeridi (gece koyu / gündüz açık, doğuş-batış saatleri, gün adı), AC kutulu etiket.
+ *  Önceki iki yön (karşılaştırma için tutulur; REDDEDİLDİ 30.11):
  *  A «Operasyon»: koyu-güçlü P50 (--chart-p50-strong), iki kademeli DOLGU bant + kesikli P10/P90 kenarları, gece ŞERİDİ, amber ölçüm NOKTALI,
  *     gün adları merkezde (ikinci eksen), yatay kesikli ızgara.
  *  B «Editoryal»: aynı P50 mürekkebi, bant yalnız ÇİZGİSEL yelpaze (P25/P75 düz ince, P10/P90 noktalı) + çok hafif dolgu, çift günler ZEBRA,
  *     gece eksen üstünde ince koyu RAF, amber ölçüm düz, gün adları merkezde. */
-export type Yon = "A" | "B";
+export type Yon = "A" | "B" | "C";
 export function yonStili(y: Yon) {
+  if (y === "C") return { bantDolguDis: 0.8, bantDolguIc: 0.85, bantKenarDis: "solid" as const, bantKenarIc: "solid" as const, bantKenarOpak: 0, geceSerit: false, geceRaf: false, zebra: false, olcumNokta: false, izgaraTur: "solid" as const, gelecekKesikli: false, dogrusal: false, gunlukAralikCubugu: true, gunesSeridi: true, gerceklesenDolgu: true, gecmisAyniTon: true };
   return y === "B"
-    ? { bantDolguDis: 0.35, bantDolguIc: 0.0, bantKenarDis: "dotted" as const, bantKenarIc: "solid" as const, bantKenarOpak: 0.9, geceSerit: false, geceRaf: true, zebra: true, olcumNokta: false, izgaraTur: "solid" as const, gelecekKesikli: true, dogrusal: true, gunlukAralikCubugu: true }
-    : { bantDolguDis: 1.0, bantDolguIc: 1.0, bantKenarDis: "dashed" as const, bantKenarIc: "solid" as const, bantKenarOpak: 0.75, geceSerit: true, geceRaf: false, zebra: false, olcumNokta: true, izgaraTur: "dashed" as const, gelecekKesikli: false, dogrusal: false, gunlukAralikCubugu: false };
+    ? { bantDolguDis: 0.35, bantDolguIc: 0.0, bantKenarDis: "dotted" as const, bantKenarIc: "solid" as const, bantKenarOpak: 0.9, geceSerit: false, geceRaf: true, zebra: true, olcumNokta: false, izgaraTur: "solid" as const, gelecekKesikli: true, dogrusal: true, gunlukAralikCubugu: true, gunesSeridi: false, gerceklesenDolgu: false, gecmisAyniTon: false }
+    : { bantDolguDis: 1.0, bantDolguIc: 1.0, bantKenarDis: "dashed" as const, bantKenarIc: "solid" as const, bantKenarOpak: 0.75, geceSerit: true, geceRaf: false, zebra: false, olcumNokta: true, izgaraTur: "dashed" as const, gelecekKesikli: false, dogrusal: false, gunlukAralikCubugu: false, gunesSeridi: false, gerceklesenDolgu: false, gecmisAyniTon: false };
 }
