@@ -10,7 +10,7 @@ export const JETON = {
   sinir: "--chart-limit", sinirTint: "--chart-limit-tint", satureTint: "--chart-sature-tint",
   simdi: "--chart-now", gunSiniri: "--chart-daybreak", izgara: "--chart-grid", taban: "--chart-baseline",
   eksenMetin: "--chart-axis-text", birim: "--chart-unit", yuzey: "--chart-surface", soluk: "--chart-muted",
-  gece: "--chart-gece", eksik: "--ch-eksik",
+  gece: "--chart-gece", eksik: "--ch-eksik", p50Guclu: "--chart-p50-strong", gunCift: "--chart-gun-cift", geceRaf: "--chart-gece-raf",
   metin: "--metin", kenar: "--kenar", kenarKontrol: "--kenar-kontrol",
 } as const;
 export type JetonAdi = keyof typeof JETON;
@@ -21,7 +21,7 @@ export type GrafikTema = {
   font: string;
   koyu: boolean;
   /** punto: eksen 13/11, tooltip 13, eksen adı 12,5 (jetonlar.md «grafik eksen/lejant 12–13,5 px») */
-  punto: { eksen: number; eksenDar: number; tooltip: number; eksenAdi: number; not: number };
+  punto: { eksen: number; eksenDar: number; tooltip: number; eksenAdi: number; not: number; gunEtiketi: number };
   /** çizgi kalınlıkları — lejant örneği çizimle AYNI (23.10 altıncı tur) */
   kalinlik: { p50Gelecek: number; p50Gecmis: number; gerceklesen: number; bantKenar: number; sinir: number; simdi: number; asim: number };
   /** z sırası: kurallar < aşım tintı < bantlar < AC < P50 < aşım < şimdi noktası */
@@ -34,8 +34,8 @@ export function temaKur(oku: (ad: string) => string, koyu: boolean): GrafikTema 
   for (const [k, ad] of Object.entries(JETON) as [JetonAdi, string][]) renk[k] = oku(ad);
   return {
     renk, font: oku("--font") || "system-ui, sans-serif", koyu,
-    punto: { eksen: 13, eksenDar: 11, tooltip: 13, eksenAdi: 12.5, not: 12.5 },
-    kalinlik: { p50Gelecek: 3, p50Gecmis: 2, gerceklesen: 2.6, bantKenar: 1.2, sinir: 1.5, simdi: 1.5, asim: 4 },   // 30.11: gerçekleşen 2,2→2,6, bant kenarı 1→1,2 (soluk bulgusu)
+    punto: { eksen: 13.5, eksenDar: 11.5, tooltip: 13, eksenAdi: 12.5, not: 12.5, gunEtiketi: 13 },
+    kalinlik: { p50Gelecek: 3.4, p50Gecmis: 2.4, gerceklesen: 2.8, bantKenar: 1.2, sinir: 1.6, simdi: 1.5, asim: 4 },   // 30.11 yeniden tasarım: seri ağırlıkları (Solargis/Grafana koyu seri dili)
     z: { kurallar: 0, tint: 1, bantGecmis: 2, bantGelecek: 3, ac: 4, p50Gecmis: 5, p50Gelecek: 6, asim: 7, simdiNoktasi: 8 },
   };
 }
@@ -61,4 +61,16 @@ export function tooltipKutusu(t: GrafikTema, dar: boolean) {
     textStyle: { color: t.renk.metin, fontFamily: t.font, fontSize: t.punto.tooltip },
     ...(dar ? { triggerOn: "click" as const, confine: true } : { confine: true }),
   };
+}
+
+/** 30.11 yeniden tasarım — iki görsel yön (canlı A/B; URL ?yon=B). Her ikisi de jeton tabanlı; farkları:
+ *  A «Operasyon»: koyu-güçlü P50 (--chart-p50-strong), iki kademeli DOLGU bant + kesikli P10/P90 kenarları, gece ŞERİDİ, amber ölçüm NOKTALI,
+ *     gün adları merkezde (ikinci eksen), yatay kesikli ızgara.
+ *  B «Editoryal»: aynı P50 mürekkebi, bant yalnız ÇİZGİSEL yelpaze (P25/P75 düz ince, P10/P90 noktalı) + çok hafif dolgu, çift günler ZEBRA,
+ *     gece eksen üstünde ince koyu RAF, amber ölçüm düz, gün adları merkezde. */
+export type Yon = "A" | "B";
+export function yonStili(y: Yon) {
+  return y === "B"
+    ? { bantDolguDis: 0.35, bantDolguIc: 0.0, bantKenarDis: "dotted" as const, bantKenarIc: "solid" as const, bantKenarOpak: 0.9, geceSerit: false, geceRaf: true, zebra: true, olcumNokta: false, izgaraTur: "solid" as const, gelecekKesikli: true, dogrusal: true, gunlukAralikCubugu: true }
+    : { bantDolguDis: 1.0, bantDolguIc: 1.0, bantKenarDis: "dashed" as const, bantKenarIc: "solid" as const, bantKenarOpak: 0.75, geceSerit: true, geceRaf: false, zebra: false, olcumNokta: true, izgaraTur: "dashed" as const, gelecekKesikli: false, dogrusal: false, gunlukAralikCubugu: false };
 }

@@ -84,6 +84,12 @@
   --chart-surface: #FFFFFF;
   --chart-muted: #5B6270;
   --chart-gece: rgba(11,14,21,.07);   /* 29.11 grafik-p0: gece şeridi (batış→doğuş arka planı); 30.11 .045→.07 görünür ama veri rengi değil */
+  /* 30.11 yeniden tasarım (Yön A/B): güçlü P50 mürekkebi (Solargis/Grafana koyu seri dili; beyaz kartta 7,0:1), çift gün zebra dolgusu,
+     gece raf şeridi (eksen üstü ince koyu), KPI puntosu */
+  --chart-p50-strong: #1B4F8F;
+  --chart-gun-cift: rgba(11,14,21,.035);
+  --chart-gece-raf: rgba(11,14,21,.55);
+  --t-kpi-grafik: 24px;
   /* ECharts (Cubuklar, gunes yolu) murekkepleri */
   --ch-cubuk: #4C9A6E; --ch-dusuk: #7F8B9A;   /* 22.10: «en düşük ay» çubuğu beyazda 2,47 → 3,46 (grafik nesnesi ≥3) */
   --ch-eksik: rgba(100,116,139,.18);  /* v2.315: eksik-kapsam dolgusu — gri iki anlama gelmesin */
@@ -138,6 +144,9 @@
   --chart-surface: #181B23;
   --chart-muted: #A3A9B4;
   --chart-gece: rgba(255,255,255,.09);
+  --chart-p50-strong: #9CC7F2;
+  --chart-gun-cift: rgba(255,255,255,.045);
+  --chart-gece-raf: rgba(255,255,255,.55);
   --chart-actual: #E8940A;   /* koyu kart #181B23 üstünde amber (anlam aynı: YALNIZ gerçekleşen) */
   --ch-cubuk: #34A06A; --ch-dusuk: #5E6C7E;
   --ch-eksik: rgba(124,139,161,.18);
@@ -707,14 +716,18 @@ table.veri td .dugme-sira { flex-wrap: nowrap; }                        /* işle
 .grafik-serit .lejant { flex: 1 1 auto; justify-content: center; }
 /* ---------- 30.11.2026 Tahminler grafiği görsel partisi (grafik-p0-tahmin): KPI şeridi + sade lejant + araç çubuğu ---------- */
 .tahmin-grafigi { display: grid; gap: 10px; }
-.tahmin-grafigi .tg-ust { display: grid; }
+.tahmin-grafigi .tg-ust { display: grid; gap: 10px; }
+.tahmin-grafigi .tg-cipler { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tahmin-grafigi .tg-cipler .cip { white-space: nowrap; }
+.tahmin-grafigi .tg-cipler .cip.tg-bayat { color: var(--uyari-metin); border-color: var(--uyari-metin); }
+.tahmin-grafigi .tg-cipler .tg-yon { margin-left: auto; font-size: var(--t-kucuk); color: var(--soluk); }
 /* KPI şeridi: auto-fit ızgara — dar kartta hücreler alt satıra iner, taşma yapmaz (flex + nowrap 375'te 885 px taşıyordu, ÖLÇÜLDÜ) */
 .tahmin-grafigi .tg-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 24px; margin: 0; }
 .tahmin-grafigi .tg-kpi .tg-deger { white-space: nowrap; }
 .tahmin-grafigi .tg-kpi .tg-yayin { grid-column: 1 / -1; }
 .tahmin-grafigi .tg-kpi > div { display: grid; gap: 1px; min-width: 0; }
 .tahmin-grafigi .tg-kpi dt { font-size: var(--t-etiket); color: var(--soluk); font-weight: 500; letter-spacing: .01em; }
-.tahmin-grafigi .tg-kpi dd { margin: 0; font-size: var(--t-bolum); font-weight: 500; letter-spacing: -.015em; color: var(--metin); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tahmin-grafigi .tg-kpi dd { margin: 0; font-size: var(--t-kpi-grafik); font-weight: 500; letter-spacing: -.015em; color: var(--metin); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .tahmin-grafigi .tg-kpi dd small { font-size: var(--t-ikincil); font-weight: 400; color: var(--soluk); letter-spacing: 0; margin-left: 4px; white-space: nowrap; }
 .tahmin-grafigi .tg-kpi dd.tg-meta { font-size: var(--t-ikincil); font-weight: 400; color: var(--ikincil); letter-spacing: 0; white-space: normal; }
 .tahmin-grafigi .tg-arac { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }

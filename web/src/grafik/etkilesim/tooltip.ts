@@ -17,7 +17,7 @@ export function tooltipHtml(t: GrafikTema, i: TooltipIcerigi): string {
   };
   const satir = (s: TooltipSatiri) =>
     `<tr><td style="padding:1px 14px 1px 0;color:${t.renk.soluk};white-space:nowrap">${im(s.im, s.imTuru)}${kacis(s.etiket)}</td>` +
-    `<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:${t.renk.metin}">${kacis(s.deger)}</td></tr>`;
+    `<td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:${t.renk.metin};font-weight:600">${kacis(s.deger)}</td></tr>`;
   const notlar = (i.notlar ?? []).map((n) => `<div style="margin-top:4px;color:${t.renk.soluk};font-size:${t.punto.not}px;max-width:260px;white-space:normal">${kacis(n)}</div>`).join("");
   return `<b>${kacis(i.baslik)}</b>${i.altBaslik ? ` <span style="color:${t.renk.soluk}">${kacis(i.altBaslik)}</span>` : ""}` +
     `<table style="border-collapse:collapse;margin-top:4px">${i.satirlar.map(satir).join("")}</table>${notlar}`;

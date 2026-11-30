@@ -41,3 +41,7 @@ export function etiketGoster(ms: number, tz: string, n: number, dar: boolean): b
   if (n > 96 || (dar && n > 48)) return h === 0;
   return dar ? h % 12 === 0 : h % 6 === 0;
 }
+/** «Çar 2 Ara» — ikinci eksen gün etiketi (OCF/Amperon gün adı dili). */
+export function gunHaftaYaz(ms: number, tz: string): string {
+  return tarihBicimi("tr-TR", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(new Date(ms)).replace(",", "");
+}

@@ -77,6 +77,20 @@ test("toplam eşitliği: P50 serileri girdinin toplamına eşit (±0,5 %); eksen
   const fmt = (option.yAxis as { axisLabel: { formatter: (v: number) => string } }).axisLabel.formatter;
   assert.equal(fmt(15_000), "15"); assert.equal(fmt(5_000), "5"); assert.equal(fmt(0), "0");
 });
+test("yön B: gelecek P50 kesikli + doğrusal, dış bant noktalı kenar, zebra/raf, 15g aralık kutusu; yön A: düz + yumuşatılmış + gece şeridi", () => {
+  const A = tahminOption(girdi(), tema).option.series as Record<string, any>[];
+  const B = tahminOption(girdi({ yon: "B" as const }), tema).option.series as Record<string, any>[];
+  const g = (s: Record<string, any>[], ad: string) => s.find((x) => x.name === ad)!;
+  assert.equal(g(A, "p50Gelecek").lineStyle.type, "solid"); assert.deepEqual(g(B, "p50Gelecek").lineStyle.type, [7, 5]);
+  assert.equal(g(A, "p50Gelecek").smooth, 0.3); assert.equal(g(B, "p50Gelecek").smooth, 0);
+  assert.equal(g(A, "bantDisGelecek").lineStyle.type, "dashed"); assert.equal(g(B, "bantDisGelecek").lineStyle.type, "dotted");
+  assert.equal(g(A, "gerceklesen").showSymbol, true); assert.equal(g(B, "gerceklesen").showSymbol, false);
+  assert.equal(g(A, "p50Gelecek").lineStyle.color, "jeton(--chart-p50-strong)");
+  const kA = g(A, "__kurallar").markArea.data.length, kB = g(B, "__kurallar").markArea.data.length;
+  assert.ok(kA > 0 && kB > 0);
+  const gunB = tahminOption(girdi({ forecast: seri(360), mode: "daily" as const, actual: [], yon: "B" as const }), tema).option.series as { name: string }[];
+  assert.deepEqual(gunB.map((s) => s.name), ["gunlukAralikKutu", "__kurallar", "__simdi"]);
+});
 test("tutarsız bant saati çizilmez ve sayılır; p10>p90 sessizce düzeltilmez", () => {
   const f = seri(48); f[30] = { ...f[30], p10: f[30].p90, p90: f[30].p10 };
   const { option, ozet } = tahminOption(girdi({ forecast: f }), tema);
@@ -92,13 +106,17 @@ test("kırpma: tavana dayalı bant → kırpık şerit ve tooltip notu; AC etike
   const fmt = (option.tooltip as { formatter: (p: unknown) => string }).formatter;
   const kirpikTs = girdi().forecast.find((p) => p.p90 === 12_000)!.ts;
   assert.match(fmt([{ axisValue: kirpikTs }]), /AC sınırına dayalı/);
-  assert.equal((option.graphic as { style: { text: string } }[])[0].style.text, "AC 12,00 MW");
+  assert.equal((option.graphic as { style: { text: string } }[])[0].style.text, "AC sınırı 12,00 MW");
 });
 test("dar ekran: punto 11, dokunmada tooltip, slider yok, eksen adı yok; geniş: slider + eksen adı", () => {
   const dar = tahminOption(girdi({ dar: true }), tema).option as Record<string, any>;
-  assert.equal(dar.xAxis.axisLabel.fontSize, 11); assert.equal(dar.tooltip.triggerOn, "click"); assert.equal(dar.dataZoom.length, 1); assert.equal(dar.xAxis.name, undefined);
+  assert.equal(dar.xAxis[0].axisLabel.fontSize, 11.5); assert.equal(dar.tooltip.triggerOn, "click"); assert.equal(dar.dataZoom.length, 1); assert.equal(dar.yAxis.name, undefined);
   const genis = tahminOption(girdi(), tema).option as Record<string, any>;
-  assert.equal(genis.dataZoom.length, 2); assert.equal(genis.yAxis.name, "Güç [MW]"); assert.equal(genis.xAxis.name, "[yerel saat, aralık başı]");
+  assert.equal(genis.dataZoom.length, 2); assert.equal(genis.yAxis.name, "Güç [MW]");
+  assert.equal(genis.xAxis.length, 2);   // 30.11: ikinci eksen gün adı (öğlen örneğinde «Çar 2 Ara»)
+  assert.equal(genis.xAxis[1].axisLabel.formatter(new Date(BAS + 36 * H).toISOString()), "30 Kas Pzt");   // Intl tr-TR sırası: gün ay haftagünü
+  assert.equal(genis.xAxis[1].axisLabel.interval(36, ""), true); assert.equal(genis.xAxis[1].axisLabel.interval(35, ""), false);
+  assert.deepEqual(genis.dataZoom[0].xAxisIndex, [0, 1]);
   assert.equal(genis.dataZoom[0].zoomOnMouseWheel, "ctrl");
   assert.equal(tahminOption(girdi({ dataZoom: false }), tema).option.dataZoom, undefined);
 });

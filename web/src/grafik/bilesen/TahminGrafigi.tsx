@@ -6,10 +6,11 @@ import type * as echarts from "../../lib/echarts";
 import { echartsHazir, echartsYukle } from "../../lib/echartsYukle";
 import { useTema } from "../../lib/useTema";
 import { GrafikIskeleti } from "../../features/sayfalar/parcalar";
-import { temaKur, type GrafikTema } from "../tema";
+import { temaKur, type GrafikTema, type Yon } from "../tema";
 import { ariaCumlesi, tahminOption, type TahminGirdi } from "../kurucu/tahminOption";
 import { enerjiYaz, gucYaz } from "../olcek/birim";
 import { aralikBasligi, tamZamanYaz, toMs } from "../olcek/zaman";
+import { yasTr } from "../../lib/bicim";
 import type { GercekNoktasi, GrafikKipi, GunesCifti, Santral, TahminNoktasi } from "../tipler";
 
 export type TahminGrafigiProps = {
@@ -23,6 +24,14 @@ export type TahminGrafigiProps = {
 };
 
 const DESEN_ANAHTARI = "pvq_grafik_desen";
+/** 30.11 yeniden tasarım: görsel yön — URL ?yon=B ya da localStorage.pvq_grafik_yon (karşılaştırma önizlemesi); varsayılan A */
+function yonOku(): Yon {
+  try {
+    if (typeof location !== "undefined" && /[?&]yon=B\b/i.test(location.search)) return "B";
+    if (typeof location !== "undefined" && /[?&]yon=A\b/i.test(location.search)) return "A";
+    return localStorage.getItem("pvq_grafik_yon") === "B" ? "B" : "A";
+  } catch { return "A"; }
+}
 function desenOku(): boolean { try { return localStorage.getItem(DESEN_ANAHTARI) === "1"; } catch { return false; } }
 
 function useKoyu(override?: boolean): boolean {
@@ -59,6 +68,7 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
   const [dar, setDar] = useState(false);
   const [tablo, setTablo] = useState(false);
   const [desen, setDesen] = useState(desenOku);
+  const [yon] = useState<Yon>(yonOku);
   const koyu = useKoyu(dark);
   const { n: temaN, oku } = useTema();
   const tema: GrafikTema = useMemo(() => temaKur(oku, koyu), [koyu, temaN]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -72,8 +82,8 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
 
   const ustSerit = 34, altSerit = features.dataZoom && !dar ? 58 : dar ? 32 : 48;
   const cizimYuksekligiPx = height - ustSerit - altSerit;
-  const girdi: TahminGirdi = useMemo(() => ({ forecast, plant, nowMs, nowValue, mode, actual, gunes, dar, cizimYuksekligiPx, dataZoom: !!features.dataZoom, desen }),
-    [forecast, plant, nowMs, nowValue, mode, actual, gunes, dar, cizimYuksekligiPx, features.dataZoom, desen]);
+  const girdi: TahminGirdi = useMemo(() => ({ forecast, plant, nowMs, nowValue, mode, actual, gunes, dar, cizimYuksekligiPx, dataZoom: !!features.dataZoom, desen, yon }),
+    [forecast, plant, nowMs, nowValue, mode, actual, gunes, dar, cizimYuksekligiPx, features.dataZoom, desen, yon]);
   const { option, ozet } = useMemo(() => tahminOption(girdi, tema), [girdi, tema]);
   const aria = useMemo(() => ariaCumlesi(ozet, plant.timezone, mode), [ozet, plant.timezone, mode]);
   const bos = forecast.length === 0;
@@ -113,10 +123,23 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
   const tz = plant.timezone;
   const b = ozet.birim;
   const pencereSaat = ozet.gecmisSaat + ozet.gelecekSaat;
+  // veri tazeliği: pencere içindeki son ölçüm damgası (aralık sonu = ts + 1 sa) ile «şimdi» farkı; ölçüm yoksa dürüst çip
+  const sonOlcumMs = useMemo(() => (actual ?? []).reduce<number | null>((en, a) => { const ms = toMs(a.ts); return Number.isFinite(ms) && (en === null || ms > en) ? ms : en; }, null), [actual]);
+  const olcumYasSaat = sonOlcumMs === null ? null : Math.max(0, (nowMs - (sonOlcumMs + 3_600_000)) / 3_600_000);
+  const bayat = olcumYasSaat !== null && olcumYasSaat > 48;
 
   return (
     <div className="tahmin-grafigi">
       <div className="tg-ust">
+        <div className="tg-cipler" aria-label="tahmin künyesi">
+          {kunye?.mod && <span className="cip">Mod {kunye.mod}</span>}
+          {kunye?.kosuZamani && <span className="cip" title="Tahminin üretildiği an (santral yerel saati)">yayın {tamZamanYaz(toMs(kunye.kosuZamani), tz)}</span>}
+          {kunye?.ufukSaat ? <span className="cip">ufuk {kunye.ufukSaat} sa</span> : null}
+          {!bos && (olcumYasSaat === null
+            ? <span className="cip">ölçüm yok</span>
+            : <span className={"cip" + (bayat ? " tg-bayat" : "")} title="Penceredeki son tamamlanmış ölçüm saati">{bayat ? "son ölçüm " + yasTr(new Date(sonOlcumMs as number).toISOString(), nowMs) : olcumYasSaat < 1.5 ? "ölçüm güncel" : `son ölçüm ${Math.round(olcumYasSaat)} sa önce`}</span>)}
+          <span className="tg-yon" title="Görsel yön (önizleme karşılaştırması): URL ?yon=A ya da ?yon=B">yön {yon}</span>
+        </div>
         <dl className="tg-kpi">
           <div><dt>Şimdi</dt><dd><span className="tg-deger">{nowValue !== null ? gucYaz(nowValue, gunluk ? { ad: "kW", bol: 1, eksenHane: 0, degerHane: 0 } : b) : "—"}</span>{nowValue !== null && <small>beklenen</small>}</dd></div>
           {!bos && <div><dt>{gunluk ? `Dönem toplamı (P50)` : `Beklenen toplam (P50)`}</dt><dd><span className="tg-deger">{enerjiYaz(ozet.p50ToplamKwh)}</span><small>{gunluk ? `${ozet.gunlukSatir} gün` : `${pencereSaat} sa`}</small></dd></div>}
@@ -124,10 +147,6 @@ export function TahminGrafigi({ forecast, plant, nowMs, nowValue, mode, actual, 
           {!bos && gunluk && ozet.tepeGunKwh !== null && <div><dt>En yüksek gün</dt><dd><span className="tg-deger">{enerjiYaz(ozet.tepeGunKwh)}</span><small>{ozet.tepeGunEtiket}</small></dd></div>}
           {!bos && !gunluk && ozet.gercekSaat > 0 && <div><dt>Gerçekleşen</dt><dd><span className="tg-deger">{enerjiYaz(ozet.gercekToplamKwh)}</span><small>{ozet.gercekSaat} sa ölçüm{ozet.boslukSaat > 0 ? ` · ${ozet.boslukSaat} sa yok` : ""}</small></dd></div>}
           {!bos && gunluk && ozet.tamGunGercek > 0 && <div><dt>Gerçekleşen</dt><dd><span className="tg-deger">{enerjiYaz(ozet.gercekToplamKwh)}</span><small>{ozet.tamGunGercek} tam gün</small></dd></div>}
-          {kunye && (kunye.kosuZamani || kunye.ufukSaat) && (
-            <div className="tg-yayin"><dt>Yayın</dt><dd className="tg-meta" title="Tahminin üretildiği an (santral yerel saati), nominal ufuk ve mod">
-              {kunye.kosuZamani ? tamZamanYaz(toMs(kunye.kosuZamani), tz) : "—"}{kunye.ufukSaat ? ` · ufuk ${kunye.ufukSaat} sa` : ""}{kunye.mod ? ` · Mod ${kunye.mod}` : ""}
-            </dd></div>)}
         </dl>
       </div>
       {!bos && (
