@@ -243,7 +243,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
         <div style={{ minWidth: 0 }}>
           {secIcerik && !dar ? <SecimSatirlari ic={secIcerik} gunluk={gunluk} /> : gunluk && gunlukMetrik ? (
             <dl className="k2-metrik">
-              <div><dt>Tahmin toplamı · {gunlukMetrik.ilk && gunlukMetrik.son ? `${tarihKisa(gunlukMetrik.ilk.ms, tz)} – ${tarihKisa(gunlukMetrik.son.ms, tz)} · ` : ""}{gunlukMetrik.n} tam gün{gunlukMetrik.kismi ? ` (${gunlukMetrik.kismi} kısmi hariç)` : ""}</dt><dd className="p50">{enerji(gunlukMetrik.toplam, b, 0)}<small>Σ saatlik P50</small></dd></div>
+              <div><dt>Tahmin toplamı · {gunlukMetrik.ilk && gunlukMetrik.son ? `${tarihKisa(gunlukMetrik.ilk.ms, tz)} – ${tarihKisa(gunlukMetrik.son.ms, tz)} · ` : ""}{gunlukMetrik.n} tam gün{gunlukMetrik.kismi ? ` (${gunlukMetrik.kismi} kısmi hariç)` : ""}</dt><dd className="p50">{gunlukMetrik.n ? enerji(gunlukMetrik.toplam, b, 0) : "–"}<small>{gunlukMetrik.n ? "Σ saatlik P50" : "tam gün yok"}</small></dd></div>
               <div><dt>Günlük ortalama</dt><dd>{enerji(gunlukMetrik.ort, b, 0)}</dd></div>
               {gunlukMetrik.enY && <div><dt>En yüksek gün</dt><dd>{enerji(gunlukMetrik.enY.p50, b, 0)}<small>{gunKisa(gunlukMetrik.enY.ms, tz)}</small></dd></div>}
               {gunlukMetrik.enD && <div className="ikincil"><dt>En düşük gün</dt><dd>{enerji(gunlukMetrik.enD.p50, b, 0)}<small>{gunKisa(gunlukMetrik.enD.ms, tz)}</small></dd></div>}
