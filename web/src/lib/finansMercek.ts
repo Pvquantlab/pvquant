@@ -1,3 +1,4 @@
+import { KALIB_METNI, SERVIS_METNI, TAZE_SAAT, type ServisBilgisi } from "./modEtiketi.ts";
 /** F1 (02.12.2026) — Finansal Etki Merkezi saf yardımcıları (DB/ağ yok; testlenir).
  *  Mercek seçimi (F0 K1: nakit C1 / performans C2; eski kayıtlarda tek liste), şelale (kümülatif adımlar), rejim/sorumlu metinleri,
  *  portföy santral-saat kapsaması özeti, model sekmesi metni (rakamlı iddia yok). Formül yok: sayılar API'den gelir, burada yalnız dizilir. */
@@ -61,6 +62,35 @@ export const MODEL_SEKMESI = {
   baslik: "Model katkısı ve başabaş",
   durum: "Kanıt yok, ölçüm sürüyor",
   metin: "Tahmin modelinin finansal katkısı yalnız aynı santral-saatlerde, aynı fiyat ve yön serisiyle, yayın anındaki tahminlerle kıyaslanabilir. Bu kıyas için gölge koşusu kapalı ve kabul penceresi devam ediyor; sonuç açıklanmadan sayı basılmaz.",
-  madde: ["Servis edilen mod ve kalibrasyon durumu üst şeritte görünür.", "Gölge kıyası açıldığında bu sekme mod başına uzlaştırma farkını kapsam ve saat sayısıyla raporlar.", "Başabaş hesabı abonelik bedeli ve santralın kendi geçmiş kayıp oranıyla, «senaryo» etiketiyle gelecek."],
+  madde: ["Servis edilen tahmin modu ve kalibrasyon durumu aşağıdaki durum panelinde ve üst şeritte görünür.", "Gölge kıyası açıldığında bu sekme mod başına uzlaştırma farkını kapsam ve saat sayısıyla raporlar; bu sürümde gölge sonucu raporlanmaz.", "Başabaş hesabı abonelik bedeli ve santralın kendi dönem kaybıyla, «senaryo» etiketiyle; vaat değildir."],
 } as const;
+
+/** F4a: kabul penceresi (Aralık protokolü) — tarih olarak çizilir, metin iddiası değildir; sonuç bekleniyor. */
+export const KABUL_PENCERESI = { bas: "2026-12-01", bit: "2026-12-31", durum: "sonuç bekleniyor" } as const;
+export const GOLGE_DURUMU = "raporlanmıyor (bu sürümde gölge kıyası ucu yok)";
+export const AB_KANIT = "Kanıt yok";
+
+/** Durum paneli metinleri (saf): servis edilen tahmin, kalibrasyon ve yaşı. Eksik/bayat/başka santral → iddia yok. */
+export function modelDurumu(servis: ServisBilgisi, kalib: { mode?: string | null; tarih?: string | null } | null | undefined, plantId: string, simdiMs: number) {
+  const sm = servis && servis.plant_id === plantId && (servis.mod === "A" || servis.mod === "B" || servis.mod === "C") ? servis.mod : null;
+  const t = servis && servis.plant_id === plantId ? Date.parse(servis.kosu_zamani) : NaN;
+  const yasSaat = Number.isFinite(t) ? (simdiMs - t) / 3_600_000 : null;
+  const km = kalib?.mode === "A" || kalib?.mode === "B" || kalib?.mode === "C" ? kalib.mode : null;
+  const kt = kalib?.tarih ? Date.parse(kalib.tarih) : NaN;
+  const kalibYasGun = Number.isFinite(kt) && simdiMs >= kt ? Math.floor((simdiMs - kt) / 86_400_000) : null;
+  return {
+    servis: sm ? `Mod ${sm} · ${SERVIS_METNI[sm]}` : "tahmin yanıtı yok, mod bilinmiyor",
+    servisEski: yasSaat != null && yasSaat > TAZE_SAAT,
+    kalibrasyon: km ? KALIB_METNI[km] : kalib === null ? "kalibrasyon kaydı yok" : "kalibrasyon bilgisi alınamadı",
+    kalibYasGun,
+    golge: GOLGE_DURUMU, pencere: KABUL_PENCERESI, ab: AB_KANIT,
+  };
+}
+
+/** Başabaş (F4a talimatı): gerekli kayıp azalması (TL) = abonelik bedeli; MWh karşılığı YAKLAŞIK = bedel / birim maliyet. Girdi yoksa null. */
+export function basabasHesap(abonelikTl: number | null | undefined, birimTlMwh: number | null | undefined) {
+  const bedel = abonelikTl != null && Number.isFinite(abonelikTl) && abonelikTl > 0 ? abonelikTl : null;
+  const birim = birimTlMwh != null && Number.isFinite(birimTlMwh) && birimTlMwh > 0 ? birimTlMwh : null;
+  return { gerekli_tl: bedel, yaklasik_mwh: bedel != null && birim != null ? bedel / birim : null };
+}
 export const rakamIceriyor = (s: string): boolean => /\d/.test(s);

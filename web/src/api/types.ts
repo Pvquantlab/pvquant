@@ -851,6 +851,8 @@ export type FinansMercekAd = "nakit" | "performans";
 export interface FinansMercek { bilesenler: FinansBilesen[]; toplam: FinansToplam; etiket: string }
 export interface FinansMercekler { nakit: FinansMercek; performans: FinansMercek; varsayilan: FinansMercekAd; rejim: string; dengesizlik_sorumlusu: FinansSorumlu; notlar: string[] }
 export interface FinansSorumlu { sorumlu: "santral" | "karsi_taraf" | "beyan_yok"; kaynak: string; dogrulandi: boolean }
+/** F4a (02.12.2026): başabaş birim maliyet varsayılanı — bu dönemde referansa göre kayıp / gerçekleşen MWh; senaryo; yoksa null (0 değil) */
+export interface FinansBasabas { kayip_mwh_basina_tl: number | null; kayip_tl: number | null; gerceklesen_mwh: number | null; kapsam_saat: number | null; beklenen_saat: number | null; nitelik: FinansNitelik; kaynak: string; not: string }
 export interface FinansUyari { kod: string; seviye: "uyari" | "bilgi"; metin: string }
 /** v2.600 (F4-F): mevzuat kural sicili — /v1/kurallar/sicil */
 export interface KuralSicilKaydi { kural_id: string; surum: string; parametre: string; yururluk_bas: string; yururluk_bit: string | null; deger: unknown; kunye_ad: string; madde: string;
@@ -894,7 +896,8 @@ export interface FinansMeta { hesap_zamani: string; sozluk_surumu: string; yazil
 export interface FinansalEtki { donem: FinansDonem; kayitli: boolean; id?: string; hesap_zamani?: string; uretim: FinansUretim;
   gelir: { bilesenler: FinansBilesen[]; toplam: FinansToplam; tarife: { tip: string | null; etiket: string; ortalama_fiyat_tl_mwh: number | null }; uretim_mwh: number | null; fiyat: { epias_saat: number; senaryo_saat: number }; resmi: FinansBilesen | null; fark_tl: number | null; fark_etiket: string | null; notlar: string[] };
   uzlastirma: FinansUzlastirma; dusukluk: FinansDusukluk; maruziyet: FinansMaruziyet; bilesenler: FinansBilesen[]; toplam: FinansToplam; toplam_etiket: string; oneriler: FinansOneri[]; meta: FinansMeta;
-  /** F0 (02.12.2026): K1 mercekleri ve K7 uyarıları — eski kayıtlarda yok (cikti_surumu 1.1) */ mercekler?: FinansMercekler | null; uyarilar?: FinansUyari[] | null }
+  /** F0 (02.12.2026): K1 mercekleri ve K7 uyarıları — eski kayıtlarda yok (cikti_surumu 1.1) */ mercekler?: FinansMercekler | null; uyarilar?: FinansUyari[] | null;
+  /** F4a (02.12.2026): birim maliyet varsayılanı — eski kayıtta yok */ basabas?: FinansBasabas | null }
 export interface FinansalEtkiGecmis { donem_kodu: string; surumler: { id: string; hesap_zamani: string; donem_kodu: string; donem_bit: string; uretim_girdisi: string; sozluk_surumu: string; toplam: FinansToplam;
   varsayimlar: Record<string, unknown> }[] }
 export interface PortfoyFinansalEtki { donem_kodu: string | null; santraller: { plant_id: string; ad: string | null; hata?: string; segment?: string | null; santral_tasir?: boolean | null; planlanan_mwh?: number | null;

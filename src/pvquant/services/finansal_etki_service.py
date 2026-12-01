@@ -394,6 +394,22 @@ def mercekler_saf(pv: pd.DataFrame | None, gelir_uevm: fn.Bilesen, edt: fn.Biles
             "gelir_nakit": (gelir_poz if rej == "ptf" else gelir_uevm), "kayip": kayip, "gelir_uevm": ref}
 
 
+def basabas_saf(kayip: fn.Bilesen, gerceklesen: dict) -> dict:
+    """F4a (02.12.2026): başabaş girdisi — santralın bu dönemdeki referansa göre kaybının gerçekleşen MWh başına değeri, «senaryo» niteliğiyle.
+    Yeni formül değil: kayıp satırı (C2) ve gerçekleşen üretim zaten hesaplanmış; yalnız oran. Kayıp ya da üretim yoksa None (0 değil).
+    Abonelik bedeli sunucuda tutulmaz; başabaş hesabı (gerekli kayıp azalması = bedel; MWh karşılığı yaklaşık = bedel / birim) arayüzde, girdiyle yapılır."""
+    mwh = gerceklesen.get("mwh") if isinstance(gerceklesen, dict) else None
+    k = kayip.tutar_tl if kayip is not None and kayip.nitelik != fn.Nitelik.EKSIK else None
+    birim = None
+    if k is not None and mwh is not None and float(mwh) > 0 and not (isinstance(k, float) and np.isnan(k)):
+        birim = round(abs(float(k)) / float(mwh), 2)
+    return {"kayip_mwh_basina_tl": birim, "kayip_tl": None if k is None else round(float(k), 2), "gerceklesen_mwh": mwh,
+            "kapsam_saat": getattr(kayip, "kapsam_saat", None), "beklenen_saat": getattr(kayip, "beklenen_saat", None), "nitelik": fn.Nitelik.SENARYO.value,
+            "kaynak": "dengesizlik.saatlik kayıp (C2) / gerçekleşen üretim",
+            "not": ("Birim maliyet varsayılanı: bu dönemde referansa göre dengesizlik kaybının gerçekleşen MWh başına değeri; senaryodur, "
+                    "model katkısı kanıtı değildir." if birim is not None else "Bu dönemde kayıp ya da gerçekleşen üretim olmadığından birim maliyet varsayılanı yok.")}
+
+
 def uyarilar_saf(segment: str | None, sorumlu: dict, rej: str, tasir) -> list[dict]:
     """SAF (F0, K7/AT-18). Kullanıcıya açık uyarılar: segment beyan edilmemiş; dengesizlik sorumlusu beyan edilmemiş (tarife rejimleri)."""
     out = []
@@ -1067,6 +1083,7 @@ def ozet(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | None = No
            "mercekler": {k: {"bilesenler": [b.sozluk() for b in mk[k]["bilesenler"]], "toplam": mk[k]["toplam"], "etiket": mk[k]["etiket"]} for k in ("nakit", "performans")}
                         | {"varsayilan": mk["varsayilan"], "rejim": rej, "dengesizlik_sorumlusu": sorumlu, "notlar": mk["notlar"]},   # F0 (K1)
            "uyarilar": uyarilar,   # F0 (K7)
+           "basabas": basabas_saf(mk["kayip"], u["gerceklesen"]),   # F4a: birim maliyet varsayılanı (senaryo)
            "meta": meta, "kayitli": False, "surum": SURUM, "sozluk_surumu": fn.SOZLUK_SURUMU}
     out["oneriler"] = oneriler(out)   # F2-F (Stage 5): veriye dayalı karar desteği; rapor (F2-G) aynı listeyi kullanır
     return out

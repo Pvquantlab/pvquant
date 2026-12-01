@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, bellekten, ornekKip } from "../../api/client";
-import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansBilesen, FinansDonemTur, FinansMercekAd, FinansNitelik, FinansUyari, KuralSicil, PortfoyFinansalEtki, DengesizlikSaatlik } from "../../api/types";
-import { MERCEK_ACIKLAMA, MERCEK_AD, MODEL_SEKMESI, REJIM_AD, UYARI_SINIF, kapsamaOzeti, mercekSec, selaleVerisi, sorumluMetni } from "../../lib/finansMercek";   // F1 (02.12.2026): saf yardımcılar
+import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansBilesen, FinansDonemTur, FinansMercekAd, FinansNitelik, FinansUyari, KalibrasyonOzeti, KuralSicil, PortfoyFinansalEtki, DengesizlikSaatlik } from "../../api/types";
+import { MERCEK_ACIKLAMA, MERCEK_AD, MODEL_SEKMESI, REJIM_AD, UYARI_SINIF, basabasHesap, kapsamaOzeti, mercekSec, modelDurumu, selaleVerisi, sorumluMetni } from "../../lib/finansMercek";   // F1 (02.12.2026): saf yardımcılar
 import { FINANS_NITELIK as NITELIK } from "../../lib/durum";
 import { donemEtiket, donemSecenekleri, TUR_AD } from "../../lib/donem";   // v2.595: ortak dönem seçenekleri
 import { Cipler, HesapDurumu, IskeletHucre, IskeletSatir, type IskeletSutun, Kart, Katla, Kpi, KpiIskeleti, KunyeIskeleti, ListeIskeleti, MetinIskeleti, SatirlarIskeleti, Sayfa, sayiTr, YerTutucu } from "./parcalar";
@@ -141,7 +141,7 @@ export function FinansalEtki({ plantId }: { plantId: string }) {
       {sekmeBar}
       {senaryo ? <p className="form-not t-ikincil" style={{ margin: "12px 0 0", color: "var(--uyari-metin)" }}><b>Senaryo görünümü:</b> {senaryo.etiket}. {senaryo.not}</p> : null}
       <div className="sekme-panel" role="tabpanel" aria-label={SEKMELER.find((t) => t.kod === sekme)?.ad}>
-        {sekme === "model" ? <ModelSekmesi /> : o === undefined ? cerceve(kod, gecmisDetay, sekme) : o === null ? <FinansalEtkiHata kodu={hataKodu} /> : icerik(o, ctx, sekme)}
+        {sekme === "model" ? <ModelSekmesi plantId={plantId} o={o} /> : o === undefined ? cerceve(kod, gecmisDetay, sekme) : o === null ? <FinansalEtkiHata kodu={hataKodu} /> : icerik(o, ctx, sekme)}
       </div>
     </Sayfa>
   );
@@ -365,7 +365,7 @@ function bolumMutabakat(o: FinansalEtkiT, ctx: Baglam) {
       </section>
       <section className="bolum">
       <div className="ozet-bas">Mevzuat parametreleri<span className="sag">kural sicili</span></div>
-      <KuralSicilPaneli kuralSurumu={m.kural_surumu_tam ?? uz.kural_surumu} sicilSha={m.kural_sicili_sha ?? null} />
+      <KuralSicilPaneli kuralSurumu={m.kural_surumu_tam ?? uz.kural_surumu} sicilSha={m.kural_sicili_sha ?? null} donemBas={o.donem.bas} donemBit={o.donem.bit} />
       </section>
       <section className="bolum">
       <div className="ozet-bas">Hesap<span className="sag">varsayımlar ve sürümler</span></div>
@@ -599,24 +599,39 @@ function SaatlikMaliyet({ plantId, pencereGun }: { plantId: string; pencereGun: 
 const DOGRULAMA_SINIF: Record<string, string> = { dogrulandi: "rozet-ok", cikarim: "rozet-notr", yorum: "rozet-notr", varsayim: "rozet-notr", belirsiz: "rozet-uyari", dogrulanamadi: "rozet-uyari" };
 const DOGRULAMA_AD: Record<string, string> = { dogrulandi: "doğrulandı", cikarim: "çıkarım", yorum: "yorum", varsayim: "varsayım", belirsiz: "belirsiz", dogrulanamadi: "doğrulanamadı" };
 /** Mevzuat parametre paneli: /v1/kurallar/sicil (kod içi, sürümlü); doğrulama durumu satır başında; değer uydurulmaz (sicilde ne varsa). */
-function KuralSicilPaneli({ kuralSurumu, sicilSha }: { kuralSurumu: string | null; sicilSha: string | null }) {
+/** Kabul düzeltmesi (02.12, canlı: 71 kayıt): seçili döneme yürürlükte olan kayıtlar ana tabloda; geçmiş/gelecek kayıtlar katlanır. Değer değişmez. */
+const yururlukte = (k: { yururluk_bas: string; yururluk_bit?: string | null }, bas: string, bit: string) => k.yururluk_bas <= bit && (!k.yururluk_bit || k.yururluk_bit >= bas);
+function KuralSicilPaneli({ kuralSurumu, sicilSha, donemBas, donemBit }: { kuralSurumu: string | null; sicilSha: string | null; donemBas?: string | null; donemBit?: string | null }) {
   const [v, setV] = useState<KuralSicil | null | undefined>(undefined);
   useEffect(() => { let canli = true; api.kuralSicil().then((r) => { if (canli) setV(r); }, () => { if (canli) setV(null); }); return () => { canli = false; }; }, []);
-  const deger = (d: unknown) => d == null ? "—" : typeof d === "number" ? sayiTr(d, Number.isInteger(d) ? 0 : 3) : typeof d === "object" ? Object.entries(d as Record<string, unknown>).map(([k, x]) => `${k}: ${typeof x === "number" ? sayiTr(x, Number.isInteger(x) ? 0 : 3) : String(x)}`).join(" · ") : String(d);
+  // kabul düzeltmesi (02.12, canlı sicil): iç içe nesne/dizi değerler «[object Object]» basıyordu → özyinelemeli yazım
+  const deger = (d: unknown, derin = 0): string => d == null ? "—" : typeof d === "number" ? sayiTr(d, Number.isInteger(d) ? 0 : 3) : typeof d === "boolean" ? (d ? "evet" : "hayır")
+    : Array.isArray(d) ? (derin > 1 ? "[…]" : d.map((x) => deger(x, derin + 1)).join(", "))
+    : typeof d === "object" ? (derin > 1 ? "{…}" : Object.entries(d as Record<string, unknown>).map(([k, x]) => `${k}: ${typeof x === "object" && x !== null ? `(${deger(x, derin + 1)})` : deger(x, derin + 1)}`).join(" · ")) : String(d);
   return (
     <Kart baslik={KART.sicil.baslik} alt={KART.sicil.alt}
       sag={<Cipler items={[kuralSurumu ? `kural: ${kuralSurumu}` : null, sicilSha ? `sicil ${sicilSha}` : null, v?.surum ? `sicil sürümü ${v.surum}` : null]} />}>
       {v === undefined ? <SatirlarIskeleti satir={6} /> : v === null ? <div className="bos-durum"><div className="bos-bas">Kural sicili alınamadı</div><p>{ornekKip ? "Örnek kipte kural sicili yok; canlıda /v1/kurallar/sicil ucundan okunur." : "Sicil ucuna ulaşılamadı."}</p></div> : (
         <>
-          <div className="grafik-kaydir"><table className="veri dar">
-            <thead><tr><th style={sol}>Durum</th><th style={sol}>Parametre</th><th style={sol}>Değer</th><th style={sol}>Yürürlük</th><th style={sol}>Dayanak</th></tr></thead>
-            <tbody>{v.kayitlar.map((k) => <tr key={`${k.kural_id}-${k.surum}-${k.yururluk_bas}`}>
+          {(() => {
+            const bas = donemBas ?? "", bit = donemBit ?? "9999-12-31";
+            const guncel = donemBas ? v.kayitlar.filter((k) => yururlukte(k, bas, bit)) : v.kayitlar;
+            const diger = donemBas ? v.kayitlar.filter((k) => !yururlukte(k, bas, bit)) : [];
+            const tablo = (liste: KuralSicil["kayitlar"]) => (
+              <div className="grafik-kaydir"><table className="veri dar">
+                <thead><tr><th style={sol}>Durum</th><th style={sol}>Parametre</th><th style={sol}>Değer</th><th style={sol}>Yürürlük</th><th style={sol}>Dayanak</th></tr></thead>
+                <tbody>{liste.map((k) => <tr key={`${k.kural_id}-${k.surum}-${k.yururluk_bas}`}>
               <td style={sol}><span className={`rozet rozet-kucuk ${DOGRULAMA_SINIF[k.dogrulama] ?? "rozet-notr"}`}>{DOGRULAMA_AD[k.dogrulama] ?? k.dogrulama}</span></td>
               <td style={{ ...sol, whiteSpace: "normal" }}>{k.parametre}{k.segmentler?.length ? <div className="hucre-alt soluk">{k.segmentler.join(", ")}{k.kosul ? ` · ${k.kosul}` : ""}</div> : null}</td>
               <td style={{ ...sol, whiteSpace: "normal" }} className="mono">{deger(k.deger)}</td>
               <td style={sol} className="mono">{k.yururluk_bas}{k.yururluk_bit ? ` – ${k.yururluk_bit}` : " –"}</td>
               <td style={{ ...sol, whiteSpace: "normal" }} className="soluk">{k.madde}{k.yayim_rg ? ` (RG ${k.yayim_rg})` : ""}</td></tr>)}</tbody>
-          </table></div>
+              </table></div>);
+            return (<>
+              {guncel.length === 0 ? <div className="bos-durum"><div className="bos-bas">Döneme yürürlükte kayıt yok</div><p>Sicilde bu dönemi kapsayan kayıt bulunmadı.</p></div> : tablo(guncel)}
+              {diger.length > 0 && <Katla ozet={`Dönem dışı kayıtlar (${sayiTr(diger.length)})`} not="geçmiş ve gelecek yürürlük; hesaba girmez" className="fem-katla">{tablo(diger)}</Katla>}
+            </>);
+          })()}
           {v.anlik.length > 0 && <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>Anlık görüntüler: {v.anlik.slice(0, 3).map((a) => `${a.sha16} (${a.kayit_sayisi} kayıt${a.olusturma ? `, ${saatYaz(a.olusturma)}` : ""})`).join("; ")}.</p>}
         </>)}
     </Kart>);
@@ -656,14 +671,56 @@ function PortfoyPaneli({ kod }: { kod: string }) {
     </section>);
 }
 
-/** Sekme 4 — F4a bekliyor: rakamlı iddia yok (snapshot testi finansMercek.MODEL_SEKMESI üzerinde). */
-function ModelSekmesi() {
+/** Sekme 4 — F4a (02.12.2026): durum paneli (servis edilen tahmin, kalibrasyon yaşı, gölge, kabul penceresi; MAE / TL/MWh / yüzde basılmaz; finansal A/B/C «Kanıt yok»)
+ *  + başabaş (girdiler: abonelik bedeli ve birim maliyet; birim varsayılanı santralın dönem kaybı/MWh «senaryo»; çıktı gerekli kayıp azalması, MWh yaklaşık). */
+const ABONELIK_ANAHTAR = (p: string) => `pvq_fem_abonelik_${p}`;
+function ModelSekmesi({ plantId, o }: { plantId: string; o: FinansalEtkiT | null | undefined }) {
+  const [servis, setServis] = useState(() => bellekten.servisModu(plantId));
+  const [kalib, setKalib] = useState<KalibrasyonOzeti | null | undefined>(() => bellekten.kalibrasyon(plantId));
+  const [bedelMetin, setBedelMetin] = useState<string>(() => { try { return localStorage.getItem(ABONELIK_ANAHTAR(plantId)) ?? ""; } catch { return ""; } });
+  const [birimMetin, setBirimMetin] = useState<string>("");
+  useEffect(() => {
+    let canli = true;
+    if (!servis || servis.plant_id !== plantId) api.tahmin(plantId, "24h").then(() => { if (canli) setServis(bellekten.servisModu(plantId)); }, () => { /* iddia yok */ });
+    if (kalib === undefined) api.kalibrasyon(plantId).then((k) => { if (canli) setKalib(k); }, () => { if (canli) setKalib(null); });
+    return () => { canli = false; };
+  }, [plantId, servis, kalib]);
+  const d = modelDurumu(servis, kalib, plantId, Date.now());
+  const varsayilanBirim = o?.basabas?.kayip_mwh_basina_tl ?? null;
+  const bedel = bedelMetin.trim() === "" ? null : Number(bedelMetin.replace(",", "."));
+  const birim = birimMetin.trim() === "" ? varsayilanBirim : Number(birimMetin.replace(",", "."));
+  const bb = basabasHesap(bedel, birim);
+  const bedelYaz = (v: string) => { setBedelMetin(v); try { if (v.trim() === "") localStorage.removeItem(ABONELIK_ANAHTAR(plantId)); else localStorage.setItem(ABONELIK_ANAHTAR(plantId), v); } catch { /* özel pencere */ } };
+  const donem = o?.donem?.etiket ?? "seçili dönem";
   return (
     <div className="akis"><section className="bolum">
       <div className="ozet-bas">{MODEL_SEKMESI.baslik}<span className="sag">{MODEL_SEKMESI.durum}</span></div>
-      <Kart baslik={MODEL_SEKMESI.durum} alt={MODEL_SEKMESI.metin}>
-        <ul className="not-listesi">{MODEL_SEKMESI.madde.map((m) => <li key={m}>{m}</li>)}</ul>
-        <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>Bu sekme model katkısını ve başabaş hesabını kanıt oluştuğunda gösterecek; o güne kadar referansa göre fark, hata ya da birim maliyet sayısı basılmaz.</p>
-      </Kart>
+      <div className="sira-2">
+        <Kart baslik="Durum" alt={MODEL_SEKMESI.metin}>
+          <dl className="kunye">
+            <div><dt>Servis edilen tahmin</dt><dd>{d.servis}{d.servisEski ? <span className="kunye-not">tahmin yanıtı eski; güncel yayın için Tahminler sayfası</span> : null}</dd></div>
+            <div><dt>Kalibrasyon</dt><dd>{d.kalibrasyon}{d.kalibYasGun != null ? <span className="kunye-not">{sayiTr(d.kalibYasGun)} gün önce{kalib?.tarih ? ` (${gunYaz(kalib.tarih)})` : ""}</span> : null}</dd></div>
+            <div><dt>Gölge kıyası</dt><dd>{d.golge}</dd></div>
+            <div><dt>Kabul penceresi</dt><dd>{gunYaz(d.pencere.bas)} – {gunYaz(d.pencere.bit)}<span className="kunye-not">{d.pencere.durum}; Aralık protokolü boyunca tahmin, kalibrasyon ve gölge ayarı değişmez</span></dd></div>
+            <div><dt>Finansal A/B/C kıyası</dt><dd><span className="kunye-durum eksik">{d.ab}</span><span className="kunye-not">aynı santral-saat, aynı fiyat ve yön serisiyle mod başına uzlaştırma farkı ölçülmeden sayı basılmaz</span></dd></div>
+          </dl>
+          <ul className="not-listesi" style={{ marginTop: 10 }}>{MODEL_SEKMESI.madde.map((m) => <li key={m}>{m}</li>)}</ul>
+        </Kart>
+        <Kart baslik="Başabaş (senaryo)" alt="Aboneliğin kendini karşılaması için dönemde azalması gereken kayıp. Girdiler sizindir; birim maliyet varsayılanı santralın bu dönemdeki kaybından gelir. Senaryodur, vaat değildir."
+          sag={<Cipler items={[donem, "senaryo"]} />}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+            <label className="girdi-etiket"><span>Abonelik bedeli (TL, dönem başına)</span>
+              <input className="girdi mono" type="number" inputMode="decimal" min={0} step="any" value={bedelMetin} onChange={(e) => bedelYaz(e.target.value)} placeholder="sözleşmenizdeki tutar" aria-describedby="fem-bb-bedel-not" /></label>
+            <label className="girdi-etiket"><span>Birim maliyet (TL/MWh)</span>
+              <input className="girdi mono" type="number" inputMode="decimal" min={0} step="any" value={birimMetin} onChange={(e) => setBirimMetin(e.target.value)}
+                placeholder={varsayilanBirim != null ? `${sayiTr(varsayilanBirim, 2)} (varsayılan)` : "varsayılan yok"} aria-describedby="fem-bb-birim-not" /></label>
+          </div>
+          <p id="fem-bb-birim-not" className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>{o?.basabas ? <>{o.basabas.not} <Rozet n={o.basabas.nitelik} />{o.basabas.kapsam_saat != null && o.basabas.beklenen_saat ? ` kapsam ${sayiTr(o.basabas.kapsam_saat)} / ${sayiTr(o.basabas.beklenen_saat)} saat` : ""}</> : o === undefined ? "Dönem hesabı yükleniyor; birim maliyet varsayılanı bekleniyor." : "Bu kayıtta birim maliyet varsayılanı yok (eski hesap ya da kayıp satırı eksik); değeri siz girin."}</p>
+          <dl className="kunye" style={{ marginTop: 12 }}>
+            <div><dt>Gerekli kayıp azalması</dt><dd>{bb.gerekli_tl == null ? <span className="kunye-durum eksik">bedel girilmedi</span> : <span className="kunye-sayi">{yaz(bb.gerekli_tl)} TL</span>}<span className="kunye-not" id="fem-bb-bedel-not">abonelik bedeline eşit; dönemde bu kadar kayıp azalmazsa abonelik kendini karşılamaz</span></dd></div>
+            <div><dt>MWh karşılığı (yaklaşık)</dt><dd>{bb.yaklasik_mwh == null ? <span className="kunye-durum eksik">{bb.gerekli_tl == null ? "—" : "birim maliyet yok"}</span> : <span className="kunye-sayi">≈ {sayiTr(bb.yaklasik_mwh, 1)} MWh</span>}<span className="kunye-not">bedel / birim maliyet; birim maliyet senaryo olduğundan yaklaşıktır</span></dd></div>
+          </dl>
+        </Kart>
+      </div>
     </section></div>);
 }
