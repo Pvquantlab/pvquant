@@ -341,6 +341,20 @@ def bildirim(tenant_id, plant_id, donem: date, surum: str | None = None) -> dict
             "kalemler": [{"kod": r.kalem, "kalem_ad": r.kalem_ad, "yon": r.yon, "tutar_tl": float(r.tutar_tl)} for r in rows]}
 
 
+def edta_edtb_kalemi(ozet, ay: str, saatlik_alacak: float, saatlik_borc: float) -> tuple[float, float, str]:
+    """SAF (F0, K3). Dönemin EDTA/EDTB'si dengesizlik dökümü aylık karnesinden (m.110(1) toplama kuralı); yoksa saatlik toplam (eski davranış).
+    Net korunur: alacak − borç saatlik netle (1 TL toleransla) uyuşmazsa saatlik değere düşülür (uydurma yok)."""
+    saatlik_net = float(saatlik_alacak) - float(saatlik_borc)
+    aylar = (ozet or {}).get("aylar") if isinstance(ozet, dict) else None
+    satir = next((a for a in (aylar or []) if str(a.get("ay")) == ay), None)
+    if satir and satir.get("edta_tl") is not None and satir.get("edtb_tl") is not None:
+        edta, edtb = float(satir["edta_tl"]), float(satir["edtb_tl"])
+        if abs((edta - edtb) - saatlik_net) <= max(1.0, 0.001 * abs(saatlik_net)):
+            return edta, edtb, "EDTA/EDTB: DUY m.110(1) dönem toplama kuralı (aylık karne; alacak: EDTA, borç: EDTB) — net saatlik toplamla aynı"
+        return float(saatlik_alacak), float(saatlik_borc), "saatlik EDT toplamı (aylık karne neti saatlik netle uyuşmadı; brüt dağılım resmî kalemle farklı olabilir)"
+    return float(saatlik_alacak), float(saatlik_borc), "saatlik EDT toplamı (alacak: fazla üretim; borç: eksik üretim) — aylık karne satırı yok, m.110(1) brüt dağılımı uygulanmadı"
+
+
 def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = None, uretim: str | None = None) -> dict:
     """Dönem için PVQuant yeniden hesabı (dengesizlik_service.dokum ile aynı girdiler): EDT alacak/borç, KÜPST, YEK alacağı (lisanslı YEKDEM, kaba).
     v2.526 (P4a-2): uretim scada | sayac (verilmezse santral ayarı uzlastirma_girdi); sayaçla hesapta SCADA'lı hesapla fark da verilir (kiyas)."""
@@ -378,8 +392,11 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
     if hes_yok:
         durum = durum if durum == "senaryo" else "kismi"; nedenler.append(f"{hes_yok} saat hesaplanamadı (sistem yönü ya da katsayı eksik)")
     edt_borc = float(pd.to_numeric(x["edt_borc_tl"], errors="coerce").fillna(0).sum()); edt_alacak = float(pd.to_numeric(x["edt_alacak_tl"], errors="coerce").fillna(0).sum())
+    # F0 (K3 / F9-D03): alacak/borç ayrımı DUY m.110(1) EDTA/EDTB toplama kuralından (aylik_karne; edta_ayrik / edta_net / tek net) — net tutar aynıdır,
+    # yalnız brüt dağılım resmî kalemle karşılaştırılabilir hâle gelir. Aylık karne satırı yoksa (eski döküm) saatlik toplama düşülür ve not yazılır.
+    edt_alacak, edt_borc, edt_not = edta_edtb_kalemi(ozet, ay, edt_alacak, edt_borc)
     kupst_s = pd.to_numeric(x["kupst_tl"], errors="coerce")
-    out = {"imbalance": {"alacak_tl": round(edt_alacak, 2), "borc_tl": round(edt_borc, 2), "not": "saatlik EDT toplamı (alacak: fazla üretim; borç: eksik üretim)"},
+    out = {"imbalance": {"alacak_tl": round(edt_alacak, 2), "borc_tl": round(edt_borc, 2), "not": edt_not},
            "kupst": {"alacak_tl": 0.0, "borc_tl": (round(float(kupst_s.sum()), 2) if kupst_s.notna().any() and not kupst_s.isna().all() else None),
                      "not": "KÜPSM × max(taban; PTF; SMF) × n" if kupst_s.notna().any() else "KÜPST hesaplanamadı (segment/katsayı yok)",
                      "dayanak": "KÜPST yalnız borç kalemidir: DUY m.110(4) ve m.113(2) (RG 19.10.2026-33405); katsayılar Karar 14907 (RG 19.10.2026-33405)",

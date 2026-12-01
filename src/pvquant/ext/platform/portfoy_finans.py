@@ -109,16 +109,16 @@ def birlestir(ozetler: dict[str, dict | None], dsg: dict | None = None, kapasite
     sat = satirlar(ozetler, kapasiteler)
     ana = [_topla(ozetler, k, a, True) for k, a in TOPLANAN]
     bilgi = [x for x in (_toplanmayan(ozetler, k, a) for k, a in TOPLANAN) if x is not None] + [_topla(ozetler, k, a, False) for k, a in BILGI]
-    # resmî fark: resmî − hesaplanan (yalnız ikisi de olan santrallarda)
+    # F0 (K2 / F9-D04): TEK fark sözleşmesi (C4) — fark = hesaplanan − resmî (santral FEM resmi_kiyas_saf ile aynı işaret); artı = PVQuant hesabı daha lehte
     fark_var, fark = [], 0.0
     for ad, o in ozetler.items():
         kod = {b["kod"]: b for b in (o or {}).get("bilesenler", [])}
         for h, r in ((KOD_EDT, "dengesizlik_resmi"), (KOD_KUPST, "kupst_resmi")):
             if h in kod and r in kod and kod[h].get("tutar_tl") is not None and kod[r].get("tutar_tl") is not None:
-                fark += float(kod[r]["tutar_tl"]) - float(kod[h]["tutar_tl"]); fark_var.append(ad)
-    bilgi.append(fn.Bilesen("resmi_fark", "Resmî bildirim − hesaplanan (fark)", tutar_tl=round(fark, 2), nitelik=fn.Nitelik.RESMI, kaynak=f"{len(set(fark_var))} santral", toplanir=False,
-                            notlar=["Yalnız resmî bildirimi yüklenmiş santrallarda; artı = bildirim PVQuant hesabından lehte."]) if fark_var
-                 else fn.Bilesen.eksik("resmi_fark", "Resmî bildirim − hesaplanan (fark)", "Resmî bildirim yüklü santral yok.", toplanir=False))
+                fark += float(kod[h]["tutar_tl"]) - float(kod[r]["tutar_tl"]); fark_var.append(ad)
+    bilgi.append(fn.Bilesen("resmi_fark", "Hesaplanan − resmî bildirim (fark)", tutar_tl=round(fark, 2), nitelik=fn.Nitelik.RESMI, kaynak=f"{len(set(fark_var))} santral", toplanir=False,
+                            notlar=["Yalnız resmî bildirimi yüklenmiş santrallarda; fark = hesaplanan − resmî, artı = PVQuant hesabı bildirimden lehte (santral FEM ile aynı işaret)."]) if fark_var
+                 else fn.Bilesen.eksik("resmi_fark", "Hesaplanan − resmî bildirim (fark)", "Resmî bildirim yüklü santral yok.", toplanir=False))
     toplam = fn.toplam(ana)
     toplam_dsg = None; dsg_satirlar = []; dsg_ozet = None
     if dsg and dsg.get("durum") == "ok":

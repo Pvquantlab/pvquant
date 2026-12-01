@@ -68,8 +68,10 @@ def hizala(tahminler: dict[str, pd.DataFrame]) -> dict:
             s = s[~s.index.duplicated(keep="last")]
             cols[ad] = s.reindex(idx)
         out[kol] = pd.DataFrame(cols, index=idx)
-    for ad in adlar:
-        out["eksik_saat"][ad] = int(len(pd.DatetimeIndex(tahminler[ad].index)) - len(idx))
+    for ad in adlar:   # F0 (K4): kesişim dışı saat = santralın (tekil, UTC) saatleri − ortak küme; eski sayım yinelenen damgaları da sayıyordu
+        i = pd.DatetimeIndex(tahminler[ad].index)
+        i = (i.tz_localize("UTC") if i.tz is None else i.tz_convert("UTC")).unique()
+        out["eksik_saat"][ad] = int(len(i) - len(idx))
     return out
 
 
