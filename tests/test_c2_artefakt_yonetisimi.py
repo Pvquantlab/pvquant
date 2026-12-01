@@ -98,7 +98,7 @@ def santral_c2():
              "params_json": {}}
     yield tid, plant
     with bakim_baglami() as s:
-        for t in ("mod_c_aktivasyon", "forecast_values", "forecast_runs", "ml_models", "calibrations", "scada_hourly", "jobs_log"):
+        for t in ("mod_c_aktivasyon", "skill_daily", "forecast_values", "forecast_runs", "ml_models", "calibrations", "scada_hourly", "jobs_log"):
             s.execute(text(f"DELETE FROM {t} WHERE plant_id=:p"), {"p": pid})
         s.execute(text("DELETE FROM plants WHERE id=:p"), {"p": pid})
         s.execute(text("DELETE FROM tenants WHERE id=:t"), {"t": tid})

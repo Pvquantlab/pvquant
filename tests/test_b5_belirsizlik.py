@@ -138,6 +138,7 @@ def test_goc_zinciri_tek_bas():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
     sd = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert sd.get_heads() == ["v2675_picp50"]
+    assert sd.get_heads() == ["v2676_mod_c_artefakt_yonetisimi"]   # C2 (v2676) tek baş; zincir v2674 → v2675 → v2676
+    assert sd.get_revision("v2676_mod_c_artefakt_yonetisimi").down_revision == "v2675_picp50"
     r = sd.get_revision("v2675_picp50")
     assert r.down_revision == "v2674_ham_fizik_mod_kirilimi"
