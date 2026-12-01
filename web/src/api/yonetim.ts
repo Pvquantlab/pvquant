@@ -101,7 +101,9 @@ export interface SistemSagligi {
     veritabani: SagDurum & { baglanti: SagDurum & { boyut_bayt: number }; yedek: SagDurum & { son_basarili: string | null; son_deneme: { zaman: string | null; tamam: boolean; ayrinti: string | null } | null; esik_saat: number }; yedek_dogrulama: SagDurum; hiz_sayaci?: SagDurum & { hata_sayisi: number; son_hata: string | null; son_basari: string | null };
       kunye?: SagDurum & { kosu: number; eksik: Record<string, number> };   // G5-P2 (25.11): koşu künyesi doluluğu (izlenebilirlik)
       yeniden_kurma?: SagDurum & { kosu: number; kurulabilir: number; kismi: number; kurulamaz: number };   // G5-P4 (26.11): son yayın koşusu yeniden kurulabilirliği
-      kalibrasyon?: SagDurum & { esik_gun: number; uyari_gun?: number; sayim: Record<string, number>; santraller: { ad: string; mode: string | null; yas_gun: number | null; durum: string; yas_uyari?: boolean }[] } };   // Tasarım A (26.11): kalibrasyon yaşı (danışma)
+      kalibrasyon?: SagDurum & { esik_gun: number; uyari_gun?: number; sayim: Record<string, number>; santraller: { ad: string; mode: string | null; yas_gun: number | null; durum: string; yas_uyari?: boolean }[] };
+      golge?: SagDurum & { etkin?: boolean; santral_sayisi?: number; kosu_7g?: number };   // C3: gölge pilotu görünürlüğü
+      mod_c?: SagDurum & { uyari_sayisi?: number; kritik?: number; dikkat?: number; uyarilar?: { imza: string | null; seviye: string | null; metin: string | null }[] } };   // C4: Mod C izleme   // Tasarım A (26.11): kalibrasyon yaşı (danışma)
     sunucu: SagDurum & { api: SagDurum; hata_gunlugu: SagDurum; is_hatalari: SagDurum };
   };
   sureler: { is: string; kod: string; n: number; hata: number; ort_sn: number | null; en_uzun_sn: number | null; son: string | null }[];

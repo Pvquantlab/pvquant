@@ -81,7 +81,8 @@ def santral_onayi_gecerli(santral_onay: dict | None, sha: str) -> tuple[bool, st
     return True, None
 
 
-def ml_artefakti_sec(girdi, artefakt_yolu: str | None, aktivasyon: dict | None = None, *, yukle, sha16, santral_onay: dict | None = None) -> None:
+def ml_artefakti_sec(girdi, artefakt_yolu: str | None, aktivasyon: dict | None = None, *, yukle, sha16, santral_onay: dict | None = None,
+                     santral_onay_gerekli: bool = True) -> None:
     """`girdi` (TahminGirdisi, mode 'C' adayı) üzerinde YERİNDE karar verir; DB/ağ yok. `yukle(yol)`/`sha16(yol)` enjekte edilir
     (forecast_service._model_yukle / _artefakt_sha16). Çıkış: girdi.mode ∈ {C, B}; B'de model/ml_model_id/artefakt_sha16 None, geri_dusus dolu.
     C2: karar zinciri = küresel kesici (`mod_c_musteri`) → dosya sha16 → SANTRAL onay kaydı (`santral_onay`: en yeni mod_c_aktivasyon satırı;
@@ -98,11 +99,14 @@ def ml_artefakti_sec(girdi, artefakt_yolu: str | None, aktivasyon: dict | None =
     sha = sha16(artefakt_yolu)
     if sha is None:
         return _b(GERI_DUSUS_YOK)                 # dosya yok/okunamaz (eski davranış)
-    ok, neden = santral_onayi_gecerli(santral_onay, sha)   # C2: santral kapsamlı, tam artefakta bağlı onay
-    if not ok:
-        return _b(neden)
     if a["onayli"] and sha.lower() not in a["onayli"]:
-        return _b(GERI_DUSUS_ONAYSIZ)             # ortam sha listesi doluysa ek kısıt (geriye uyum); pickle yüklenmez
+        return _b(GERI_DUSUS_ONAYSIZ)         # ortam sha listesi doluysa ilk kısıt (eski kural); pickle yüklenmez
+    if santral_onay_gerekli:                  # müşteri servisi (C2): santral kapsamlı, tam artefakta bağlı onay kaydı
+        ok, neden = santral_onayi_gecerli(santral_onay, sha)
+        if not ok:
+            return _b(neden)
+    elif not a["onayli"]:                     # gölge (müşteriye çıkmaz): boş onaylı liste = hiçbir artefakt → B
+        return _b(GERI_DUSUS_ONAYSIZ)
     model = yukle(artefakt_yolu)
     if model is None:
         return _b(GERI_DUSUS_YOK)

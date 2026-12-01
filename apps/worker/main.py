@@ -17,6 +17,7 @@ from pvquant.services import (
     forecast_service,
     golge_service,  # Faz 1 gölge motoru (28.11.2026; varsayılan kapalı)
     hizmet_uyari_service,  # v2.670 adayı: servis hatası uyarısı
+    mod_c_izleme_service,  # C4: Mod C / gölge izleme
     plant_service,
 )
 from pvquant.services import kalite_sozlugu as _ks  # v2.598 (F4-C): flag süzgeci tek sözlükten
@@ -899,6 +900,21 @@ def kalibrasyon_yeniden_deneme(plant, simdi=None):
     return r
 
 
+def haftalik_golge_raporu(plant):
+    """C3: haftada bir santral başına gölge kanıt özeti — son 7 günde gölge koşusu yoksa yapılı 'atlandi' (boş ok yok); varsa
+    golge_degerlendir (aynı gerçekleşen, aynı maske) → haftalik_golge_ozeti → jobs_log.sonuc_json. Kabul kararı vermez; müşteri yüzeyine çıkmaz."""
+    bit = dt.datetime.now(dt.timezone.utc)
+    bas = bit - dt.timedelta(days=7)
+    with tenant_baglami(plant["tenant_id"]) as s:
+        n = s.execute(text("SELECT count(*) FROM forecast_runs WHERE plant_id = :p AND etiket = 'golge' AND run_at >= :a"), {"p": plant["id"], "a": bas}).scalar()
+    if not n:
+        return {"durum": "atlandi", "mesaj": "gölge koşusu yok (pilot kapalı ya da santral listede değil)", "bas": bas.isoformat(), "bit": bit.isoformat()}
+    satirlar = golge_service.golge_degerlendir(plant["tenant_id"], plant, bas, bit)
+    r = golge_service.haftalik_golge_ozeti(satirlar, bas.isoformat(), bit.isoformat())
+    r["mesaj"] = f"gölge haftalık kanıt: {len(satirlar)} satır, kova {r.get('kova')}"
+    return r
+
+
 def aylik_bankable(plant):
     """v2.278 — ayda bir: PVGIS-SARAH3 19 yıl × fizik → bankable P50/P90 + belirsizlik bütçesi (params_json.bankable).
     v2.283: modül davranışı (güç matrisi) da aynı işte tazelenir."""
@@ -1197,6 +1213,8 @@ if __name__ == "__main__":
                 "cron", day=cfg.worker_day_calibration, hour=cfg.worker_hour_calibration, minute=0)
     sch.add_job(_logla("kalibrasyon_yeniden_deneme", kalibrasyon_yeniden_deneme),   # B3: ertesi gün tek yeniden deneme (yalnız 'error' olan santral)
                 "cron", day=cfg.worker_day_calibration + 1, hour=cfg.worker_hour_calibration, minute=15)
+    sch.add_job(_logla_tek("mod_c_izleme", mod_c_izleme_service.calistir), "cron", hour=6, minute=45)   # C4: günlük Mod C/gölge izleme (uyarılar → hizmet_uyari)
+    sch.add_job(_logla("haftalik_golge_raporu", haftalik_golge_raporu), "cron", day_of_week="mon", hour=6, minute=20)   # C3: haftalık gölge kanıt özeti
     sch.add_job(_logla("aylik_iklim", aylik_iklim),                      # v2.77-C
                 "cron", day=cfg.worker_day_calibration, hour=cfg.worker_hour_calibration, minute=30)
     sch.add_job(_logla("aylik_bankable", aylik_bankable),                # v2.278
