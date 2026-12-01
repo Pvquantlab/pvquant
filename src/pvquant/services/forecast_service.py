@@ -106,6 +106,7 @@ class TahminSonucu:
     simdi: pd.Timestamp
     spec: object = None                          # v2.597 künye: kullanılan PlantSpec (spec_json)
     ham_fizik_ayri: bool = False                 # B1 (v2674): ham fizik kalibre fizikten ayrı hesaplandı mı (kalibrasyon varsa)
+    konformal_kaynak: dict | None = None         # C1: hangi konformal katman uygulandı (model | gece | None) ve neden
 
 
 def girdileri_topla(tenant_id, plant: dict, days: int) -> TahminGirdisi:
@@ -180,13 +181,43 @@ def tavan_bekcisi(h: pd.DataFrame, tavan_kw: float | None) -> pd.DataFrame:
     return h
 
 
-def bant_kunyesi(mode, ufuk_ayar, konformal_ayar, bant) -> dict:
+def konformal_katman_sec(mode, model, gece_ayar) -> tuple[dict | None, dict]:
+    """C1 (SAF, 01.12.2026). Mod C bandında TEK konformal düzeltme: hibrit artefakt, eğitimde doğrulama diliminden öğrenilen konformal
+    ofseti (K3, `conformal_offset_kw`) kendi kantillerine zaten uyguluyorsa gece CQR q̂'sı (`konformal_ayar`) UYGULANMAZ; artefaktta
+    ofset yok/0 ise (eski artefakt) gece q̂ eski davranışla uygulanır. A/B'de gece q̂ zaten okunmaz (None). models_v2 sözleşmesi
+    değişmez: ofset artefaktın `conformal_offset_kw` alanından YALNIZ OKUNUR (save_ml_layer payload'ındaki adla aynı; ModelMetadata'da
+    bu alan yok); okunamazsa None = «bilinmiyor» → eski davranış.
+    Döner (uygulanacak gece ayarı | None, kaynak künyesi)."""
+    k = {"katman": None, "model_ofset_kw": None, "gece_qhat_mevcut": bool(gece_ayar and gece_ayar.get("q_hat")), "neden": None}
+    if mode != "C" or model is None:
+        k["neden"] = "mod C değil" if mode != "C" else "model yok"
+        return None, k
+    try:
+        ofs2 = getattr(model, "_conformal_offset_kw", None)
+        ofs = None if ofs2 is None else float(ofs2)
+    except (TypeError, ValueError):
+        ofs = None
+    k["model_ofset_kw"] = ofs
+    if ofs is not None and ofs != 0.0:
+        k["katman"], k["neden"] = "model", "artefakt ofseti (K3, doğrulama dilimi) uygulanmış; gece q̂ atlandı (çift düzeltme yok)"
+        return None, k
+    if k["gece_qhat_mevcut"]:
+        k["katman"], k["neden"] = "gece", "artefakt ofseti yok/0; gece CQR q̂ uygulanır"
+        return gece_ayar, k
+    k["neden"] = "ne artefakt ofseti ne gece q̂ — ham kantil (nominal)"
+    return None, k
+
+
+def bant_kunyesi(mode, ufuk_ayar, konformal_ayar, bant, konformal_kaynak: dict | None = None) -> dict:
     """B5 (SAF). Bant etiketi: Mod C + konformal ayar → «konformal» (ampirik kapsama düzeltmesi var); GEFS üye bandı → «ensemble_nominal»;
     σ(kova) katmanı uygulandı → «nominal_sigma_kova» (yalnız genişletir, ampirik kapsama hedefi yok); aksi «nominal» (model bandı).
     ufuk_sigma_havuz: σ ayarının öğrenildiği mod/kalibrasyon künyesi (B5 öncesi ayarda yok → None); ufuk_sigma_uyumlu: havuz modu = servis modu
     (bilinmiyorsa None). Mod B bandı ampirik olarak KALİBRE DEĞİLDİR; bu alan müşteri yüzeyinde «nominal» diye okunur."""
-    if mode == "C" and konformal_ayar:
-        et = "konformal"
+    kk = konformal_kaynak or {}
+    if mode == "C" and kk.get("katman") == "model":
+        et = "konformal_model"          # C1: artefakt ofseti (K3); gece q̂ uygulanmadı
+    elif mode == "C" and (kk.get("katman") == "gece" or (konformal_ayar and not kk)):
+        et = "konformal_gece"           # C1: gece CQR q̂ (eski «konformal»)
     elif (bant or {}).get("kaynak") == "gefs":
         et = "ensemble_nominal"
     elif ufuk_ayar:
@@ -195,7 +226,11 @@ def bant_kunyesi(mode, ufuk_ayar, konformal_ayar, bant) -> dict:
         et = "nominal"
     hv = (ufuk_ayar or {}).get("havuz") if isinstance(ufuk_ayar, dict) else None
     uyum = None if not hv or hv.get("havuz") != "tek_mod" else (hv.get("mode") == mode)
-    return {"bant_etiketi": et, "ufuk_sigma_havuz": hv, "ufuk_sigma_uyumlu": uyum}
+    # C1: iç bant (P25–P75) yalnız GEFS üye kantillerinden gelir; A/B fizik bandı ve C hibrit kantilleri (0,1/0,5/0,9) iç kantil taşımaz —
+    # uydurulmaz, künyede açıkça «yok» yazar (PICP50 bu koşularda ölçülemez).
+    ic = "gefs" if (bant or {}).get("kaynak") == "gefs" else "yok"
+    return {"bant_etiketi": et, "ufuk_sigma_havuz": hv, "ufuk_sigma_uyumlu": uyum, "ic_bant_kaynagi": ic,
+            "konformal_kaynak": (konformal_kaynak if konformal_kaynak else None)}
 
 
 def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | None = None) -> TahminSonucu:
@@ -260,12 +295,14 @@ def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | 
     h = _sp.uygula_df(h, _sapma, plant.get("tz") or "UTC")
     h = tavan_bekcisi(h, ac_tavani(plant))   # G2-A1: sapma sonrası fiziksel tavan — hiçbir kantil AC sınırını aşamaz; AC sınırı yoksa dokunmaz
     # v2.252 (Dalga 2.7, ★ onaylı): konformal bant kalibrasyonu — ham kantiller saklanır, servis edilen bant q̂ ile düzeltilir.
+    # C1 (01.12.2026): TEK konformal katman — artefakt ofseti (K3) uygulanmışsa gece q̂ atlanır (çift düzeltme yok); künyeye yazılır.
+    konformal_ayar, _konf = konformal_katman_sec(mode, (girdi.model if mode == "C" else None), konformal_ayar)
     h = _kf.uygula_df(h, konformal_ayar, tavan, run_at=simdi)   # v2.296: kova = koşu anına göre ufuk
     h, _n_eksik = eksik_saatleri_kirp(h)   # v2.378: NaN ufuk kuyruğu koşuyu öldürmez
     kosu_cercevesi_denetle(h)   # v2.176: run açılmadan önce
     return TahminSonucu(h=h, mode=mode, model_adi=("hybrid_residual" if mode == "C" else "barhdadi_bennis"), ml_model_id=ml_id,
                         bant=_bant, sapma=_sapma, ufuk=girdi.ufuk_ayar, konformal_ayar=konformal_ayar, n_eksik=_n_eksik,
-                        geri_dusus=geri_dusus, simdi=simdi, spec=spec, ham_fizik_ayri=_ham_ayri)
+                        geri_dusus=geri_dusus, simdi=simdi, spec=spec, ham_fizik_ayri=_ham_ayri, konformal_kaynak=_konf)
 
 
 def _yas_saat(simdi, zaman) -> float | None:
@@ -335,7 +372,7 @@ def arsive_yaz(tenant_id, plant: dict, meteo, sonuc: TahminSonucu, kalibrasyon_i
             "eksik_saat": int(sonuc.n_eksik or 0), "bant_kaynagi": sonuc.bant.get("kaynak"), "sapma_aktif": bool(sonuc.sapma.get("aktif")),
             "geri_dusus": sonuc.geri_dusus,
             "ham_fizik": ("ayri" if sonuc.ham_fizik_ayri else "esit"),   # B1 (v2674): ham_fizik_kw kalibre fizikten ayrı mı
-            **bant_kunyesi(sonuc.mode, sonuc.ufuk, _ayar, sonuc.bant),      # B5: bant etiketi dürüst («nominal» = ampirik düzeltme yok) + σ havuz uyumu
+            **bant_kunyesi(sonuc.mode, sonuc.ufuk, _ayar, sonuc.bant, getattr(sonuc, "konformal_kaynak", None)),   # B5+C1: bant etiketi, σ havuz, konformal katman
         }
         run_id = s.execute(text(
             "INSERT INTO forecast_runs(tenant_id,plant_id,run_at,mode,model,"
