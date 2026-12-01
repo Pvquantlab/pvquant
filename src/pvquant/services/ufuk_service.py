@@ -123,20 +123,42 @@ def uygula_df(h: pd.DataFrame, ayar: dict | None, run_at: pd.Timestamp, tavan_kw
     return h
 
 
+def havuz_sec(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """B5 (SAF). σ(kova) artık havuzu tek servis moduna ayrılır: en yeni koşunun (run_at) mode ve kalibrasyon_id'si «geçerli ayar»dır;
+    yalnız aynı mode ∧ aynı kalibrasyon_id (geçerli kayıtta kalibrasyon_id yoksa yalnız mode) satırları havuzda kalır. Mode kolonu yok ya da
+    hepsi NULL → havuz değişmez (eski davranış, künye «karisik»). Döner (süzülmüş df, künye)."""
+    if df is None or df.empty or "mode" not in df.columns or df["mode"].isna().all():
+        return df, {"havuz": "karisik", "mode": None, "kalibrasyon_id": None, "n_toplam": int(0 if df is None else len(df)), "n_havuz": int(0 if df is None else len(df))}
+    x = df.copy()
+    x["_ra"] = pd.to_datetime(x["run_at"], utc=True)
+    son = x.loc[x["_ra"].idxmax()]
+    mod = son["mode"]
+    kid = son["kalibrasyon_id"] if "kalibrasyon_id" in x.columns else None
+    kid = None if kid is None or (isinstance(kid, float) and np.isnan(kid)) else str(kid)
+    m = x["mode"].astype(str) == str(mod)
+    if kid is not None:
+        m &= x["kalibrasyon_id"].astype(str) == kid
+    y = x[m].drop(columns=["_ra"])
+    return y, {"havuz": "tek_mod", "mode": str(mod), "kalibrasyon_id": kid, "n_toplam": int(len(df)), "n_havuz": int(len(y))}
+
+
 def gece_ufuk_sigma(tenant_id, plant: dict, gun: int = PENCERE_GUN) -> dict | None:
     from sqlalchemy import text
     from pvquant.db import tenant_baglami
     from pvquant.services import plant_service
     with tenant_baglami(tenant_id) as s:
         df = pd.read_sql(text(
-            "SELECT f.ts_utc, r.run_at, f.p50_kw, s.power_kw FROM forecast_values f JOIN forecast_runs r ON r.id=f.run_id "
+            "SELECT f.ts_utc, r.run_at, f.p50_kw, s.power_kw, r.mode, r.kalibrasyon_id FROM forecast_values f JOIN forecast_runs r ON r.id=f.run_id "   # B5: mod/kalibrasyon havuzu
             f"JOIN scada_hourly s ON s.plant_id=f.plant_id AND s.ts_utc=f.ts_utc AND {_ks.sql_kosulu('karne', 's')} "
             f"WHERE f.plant_id=:p AND f.ts_utc >= (SELECT max(ts_utc) FROM scada_hourly WHERE plant_id=:p AND {_ks.sql_kosulu('karne')}) - (:g * INTERVAL '1 day') "
             f"AND {_yayin_sql('r')}"),
             s.connection(), params={"p": plant["id"], "g": gun}, parse_dates=["ts_utc", "run_at"])
+    df, havuz = havuz_sec(df)   # B5: A ve B artıkları karışmaz; mevcut ayar yetersiz havuzda korunur (None → params_birlestir çağrılmaz)
     ayar = sigma_hesapla_df(df, float(plant["capacity_kwp"]))
     if ayar is None:
+        print("gece_ufuk_sigma: havuz yetersiz —", plant.get("name"), havuz)
         return None
+    ayar["havuz"] = havuz
     plant_service.params_birlestir(tenant_id, plant["id"], ufuk_sigma=ayar)
     return ayar
 

@@ -30,7 +30,7 @@ def santral_karne_ozeti(s, plant_id, gun: int = PENCERE_GUN) -> dict | None:
     k = s.execute(text(
         "SELECT count(*) AS gun, max(date) AS son,"
         " avg(mape) AS wmape, avg(naive_wmape) AS naif,"
-        " avg(nmae) AS nmae, avg(picp80) AS picp "
+        " avg(nmae) AS nmae, avg(picp80) AS picp, avg(picp50) AS picp50 "
         "FROM skill_daily WHERE plant_id=:p AND horizon_bucket='0-24' "
         "AND date >= current_date - :g"), {"p": plant_id, "g": gun}
     ).mappings().first()
@@ -45,6 +45,8 @@ def santral_karne_ozeti(s, plant_id, gun: int = PENCERE_GUN) -> dict | None:
         "bant_kapsama_pct": (_yuvarla(float(k["picp"]) * 100)
                              if k["picp"] is not None else None),
         "bant_hedef_pct": 80.0,
+        "ic_bant_kapsama_pct": (_yuvarla(float(k["picp50"]) * 100) if k.get("picp50") is not None else None),   # B5: iç bant yoksa None (A/B)
+        "ic_bant_hedef_pct": 50.0,
     }
 
 
@@ -62,7 +64,7 @@ def ozet() -> dict:
         k = s.execute(text(
             "SELECT count(*) AS gun, max(date) AS son,"
             " avg(mape) AS wmape, avg(naive_wmape) AS naif, avg(cliper_wmape) AS siki,"
-            " avg(nmae) AS nmae, avg(picp80) AS picp "
+            " avg(nmae) AS nmae, avg(picp80) AS picp, avg(picp50) AS picp50 "
             "FROM skill_daily WHERE plant_id=:p AND horizon_bucket='0-24' "
             "AND date >= current_date - :g"), {"p": st.id, "g": PENCERE_GUN}).mappings().first()
         aylar = s.execute(text(
