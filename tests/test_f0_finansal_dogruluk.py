@@ -195,3 +195,15 @@ def test_k4_naif_sinir_ve_eksik_saat():
     h = pb.hizala({"A": a2, "B": b, "C": c})
     assert len(h["idx"]) == 20                                                        # kesişim = B'nin 20 saati
     assert h["eksik_saat"] == {"A": 4, "B": 0, "C": 7}                                # kesişim dışı saat; yinelenenler sayılmaz
+
+
+def test_at17_basabas_birim_maliyet_senaryo_ve_eksikte_none():
+    """F4a: birim maliyet = |kayıp| / gerçekleşen MWh, nitelik senaryo; kayıp eksikse ya da üretim yoksa None (0 uydurulmaz)."""
+    k = fn.Bilesen("dengesizlik_kaybi", "Dengesizlik kaybı (referansa göre)", tutar_tl=-47900.0, nitelik=fn.Nitelik.HESAPLANAN, kaynak="x", kapsam_saat=712, beklenen_saat=744, toplanir=False)
+    b = fe.basabas_saf(k, {"mwh": 1198.2})
+    assert b["kayip_mwh_basina_tl"] == pytest.approx(39.98, abs=0.01) and b["nitelik"] == "senaryo" and b["kapsam_saat"] == 712
+    assert fe.basabas_saf(k, {"mwh": None})["kayip_mwh_basina_tl"] is None
+    assert fe.basabas_saf(k, {"mwh": 0.0})["kayip_mwh_basina_tl"] is None
+    e = fn.Bilesen.eksik("dengesizlik_kaybi", "Dengesizlik kaybı (referansa göre)", "yok", toplanir=False)
+    assert fe.basabas_saf(e, {"mwh": 1198.2})["kayip_mwh_basina_tl"] is None
+    assert "senaryo" in fe.basabas_saf(k, {"mwh": 1198.2})["not"]

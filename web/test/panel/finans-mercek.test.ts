@@ -2,7 +2,7 @@
 // portföy santral-saat kapsaması, model sekmesi metninde rakam yok (kanıtsız iddia yasağı).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MODEL_SEKMESI, kapsamaOzeti, mercekSec, rakamIceriyor, selaleVerisi, sorumluMetni } from "../../src/lib/finansMercek.ts";
+import { AB_KANIT, GOLGE_DURUMU, MODEL_SEKMESI, basabasHesap, kapsamaOzeti, mercekSec, modelDurumu, rakamIceriyor, selaleVerisi, sorumluMetni } from "../../src/lib/finansMercek.ts";
 
 const b = (kod: string, tutar: number | null, toplanir = true, taban: string | null = null) => ({ kod, ad: kod, tutar_tl: tutar, alacak_tl: tutar == null ? null : Math.max(tutar, 0), borc_tl: tutar == null ? null : Math.max(-tutar, 0),
   nitelik: "hesaplanan" as const, nitelik_ad: "hesaplanan", kaynak: "", kapsam_saat: 10, beklenen_saat: 10, kapsam_orani: 1, kural_surumu: null, dayanak: null, toplanir, notlar: [] as string[], taban });
@@ -38,4 +38,25 @@ test("sorumluMetni ve model sekmesi: beyan yok dürüstçe «doğrulanmadı»; F
   assert.match(sorumluMetni({ sorumlu: "santral", kaynak: "x", dogrulandi: true }, "ptf"), /piyasa katılımcısı/);
   assert.match(sorumluMetni(null, "ptf"), /yok/);
   for (const m of [MODEL_SEKMESI.baslik, MODEL_SEKMESI.durum, MODEL_SEKMESI.metin, ...MODEL_SEKMESI.madde]) assert.equal(rakamIceriyor(m), false, m);
+});
+
+test("F4a / AT-17: durum paneli metinlerinde rakamlı iddia yok; eksik tahmin ve kalibrasyonda iddia yok; başka santralın yanıtı sayılmaz", () => {
+  const simdi = Date.parse("2026-12-02T12:00:00+03:00");
+  const bos = modelDurumu(undefined, undefined, "p1", simdi);
+  for (const m of [bos.servis, bos.kalibrasyon, bos.golge, bos.ab, GOLGE_DURUMU, AB_KANIT, MODEL_SEKMESI.metin, ...MODEL_SEKMESI.madde]) assert.equal(rakamIceriyor(m), false, m);
+  assert.equal(bos.kalibYasGun, null); assert.equal(bos.servisEski, false);
+  const d = modelDurumu({ plant_id: "p1", mod: "B", kosu_zamani: "2026-12-02T06:00:00+03:00" }, { mode: "C", tarih: "2026-07-29" }, "p1", simdi);
+  assert.match(d.servis, /Mod B · kalibre fizik/); assert.match(d.kalibrasyon, /kalibrasyon C/); assert.equal(d.kalibYasGun, 126); assert.equal(d.servisEski, false);
+  const baska = modelDurumu({ plant_id: "p2", mod: "B", kosu_zamani: "2026-12-02T06:00:00+03:00" }, null, "p1", simdi);
+  assert.match(baska.servis, /mod bilinmiyor/); assert.match(baska.kalibrasyon, /kaydı yok/);
+  const eski = modelDurumu({ plant_id: "p1", mod: "C", kosu_zamani: "2026-11-20T06:00:00+03:00" }, undefined, "p1", simdi);
+  assert.equal(eski.servisEski, true);
+});
+
+test("F4a: başabaş — gerekli kayıp azalması = bedel; MWh yaklaşık = bedel / birim; girdi yok ya da sıfır → null (0 uydurulmaz)", () => {
+  assert.deepEqual(basabasHesap(12000, 39.98), { gerekli_tl: 12000, yaklasik_mwh: 12000 / 39.98 });
+  assert.deepEqual(basabasHesap(12000, null), { gerekli_tl: 12000, yaklasik_mwh: null });
+  assert.deepEqual(basabasHesap(null, 39.98), { gerekli_tl: null, yaklasik_mwh: null });
+  assert.deepEqual(basabasHesap(0, 39.98), { gerekli_tl: null, yaklasik_mwh: null });
+  assert.deepEqual(basabasHesap(12000, 0), { gerekli_tl: 12000, yaklasik_mwh: null });
 });

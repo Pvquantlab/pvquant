@@ -239,7 +239,7 @@ test("Finansal etki: bayat-önce (program ve senaryo yolu), .akis dört bölüm,
   // 18.11 yükleme düzeltmesi: tek <Sayfa> kökü — çerçeve / hata / içerik aynı konumda (seçiciler ve kartlar yeniden takılmaz; odak düşmez)
   // F1 (02.12.2026): sayfa «Finansal Etki Merkezi», dört sekme; model sekmesi veri beklemez, diğer üçü aynı kökte çerçeve / hata / içerik
   assert.equal((s.match(/<Sayfa baslik="Finansal Etki Merkezi"/g) ?? []).length, 1, "tek Sayfa kökü");
-  assert.match(s, /\{sekme === "model" \? <ModelSekmesi \/> : o === undefined \? cerceve\(kod, gecmisDetay, sekme\) : o === null \? <FinansalEtkiHata kodu=\{hataKodu\} \/> : icerik\(o, ctx, sekme\)\}/);
+  assert.match(s, /\{sekme === "model" \? <ModelSekmesi plantId=\{plantId\} o=\{o\} \/> : o === undefined \? cerceve\(kod, gecmisDetay, sekme\) : o === null \? <FinansalEtkiHata kodu=\{hataKodu\} \/> : icerik\(o, ctx, sekme\)\}/);
   assert.doesNotMatch(s, /FinansalEtkiCerceve|SayfaIskeleti|ızgara-cift|iskelet-kpi|iskelet-kart/);
   assert.match(s, /^function icerik\(o: FinansalEtkiT, ctx: Baglam, sekme: Sekme\) \{/m, "içerik düz işlev (bileşen değil): öğe türleri çerçeveyle aynı");
   assert.match(s, /^function cerceve\(kod: string, gecmisDetay: React\.ReactNode, sekme: Sekme = "ozet"\) \{/m);

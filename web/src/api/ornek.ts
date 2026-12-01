@@ -151,7 +151,9 @@ export const ornekFinansalEtki = (kod = "2026-10") => {
         toplam: { ...toplam, tutar_tl: 2458400, alacak_tl: 2458400, borc_tl: 0, nitelik: "senaryo", nitelik_ad: "senaryo", giren: ["satis_geliri_uevm", "dengesizlik_kaybi", "kupst"] }, etiket: "performans (C2): referans gelir (UEVM × PTF) − dengesizlik kaybı − KÜPST" },
       varsayilan: "nakit", rejim: "sabit", dengesizlik_sorumlusu: { sorumlu: "beyan_yok", kaynak: "beyan yok — santral varsayımıyla senaryo", dogrulandi: false },
       notlar: ["sabit rejimi: nakit = UEVM×tarife + EDT (sorumlu: beyan_yok) − KÜPST; performans merceği PTF referanslı bilgi görünümüdür."] },
-    uyarilar: [{ kod: "dengesizlik_sorumlusu_beyan_yok", seviye: "uyari", metin: "sabit rejiminde dengesizlik tutarını kimin taşıdığı beyan edilmedi; santral varsayımıyla senaryo hesaplandı (NOT VERIFIED). Santral ayarlarında dengesizlik_sorumlusu (santral | karsi_taraf) beyan edin." }],
+    basabas: { kayip_mwh_basina_tl: 39.98, kayip_tl: -47900, gerceklesen_mwh: 1198.2, kapsam_saat: 712, beklenen_saat: 744, nitelik: "senaryo", kaynak: "dengesizlik.saatlik kayıp (C2) / gerçekleşen üretim",
+    not: "Birim maliyet varsayılanı: bu dönemde referansa göre dengesizlik kaybının gerçekleşen MWh başına değeri; senaryodur, model katkısı kanıtı değildir." },   // F4a: 47.900 / 1.198,2
+  uyarilar: [{ kod: "dengesizlik_sorumlusu_beyan_yok", seviye: "uyari", metin: "sabit rejiminde dengesizlik tutarını kimin taşıdığı beyan edilmedi; santral varsayımıyla senaryo hesaplandı (NOT VERIFIED). Santral ayarlarında dengesizlik_sorumlusu (santral | karsi_taraf) beyan edin." }],
     oneriler: [
       { kod: "bildirim_yok", tur: "eylem", tur_ad: "eylem", metin: "Resmî uzlaştırma bildirimi yüklendiğinde hesaplanan tutar ile bildirilen tutar karşılaştırılabilir; EPYS'den indirdiğiniz dosyayı Mutabakat sayfasına yükleyin.", sayfa: "mutabakat", dayanak: null },
       { kod: "sozlesme_esigi", tur: "bilgi", tur_ad: "bilgi", metin: "Kullanılabilirlik sözleşme eşiği girilmediğinden sözleşme açığı hesaplanmadı; O&M sözleşmenizdeki eşiği Santral ayarlarına girebilirsiniz.", sayfa: "santralim", dayanak: null },
