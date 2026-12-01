@@ -2350,3 +2350,15 @@ pilot bitişleri 21–23.11, aylık iklim/kalibrasyon işlerinin 1.11 hataları)
 **Geri dönüş:** `pvquant-web:v2668` (= dağıtım öncesi koşan imaj) → `docker tag pvquant-web:v2668 pvquant-web:latest && docker compose up -d --no-build web` (< 1 dk; `:onceki` etiketi koşan imajı DEĞİL 28.11 derlemesini gösterir). oxlint uyarı 16 → 26 (geliştirme-içi fast-refresh) kabul edilen sapma.
 
 **Durum: CANLI web v2.671 (ba894d1), api/worker v2.669 (ee126c5).** main'deki Mod C gölge Python commit'leri (PR #48–#51, kapalı-varsayılan) sunucu checkout'unda ama çalışan imajlarda değil; ileride «api worker» dağıtımı ayrı karar. Aralık protokolü yeniden yürürlükte.
+
+## v2.672 (01.12.2026): K2S durum satırı bindirmesi hotfix + ölçümsüz santralde «ölçüm yok» + şeritsiz doğrulama lejantı — CANLI yalnız web
+
+**Ne:** PR #54 (`b86d106`, `hotfix-v2672-grafik d1d8706`) → `dagitim.yml` run 46565045229 (`onayli_sha`, `imajlar=web`) 01.12 05:58–06:00 TSİ. `k2.css`: `.k2s .k2-durum { height: auto }` — K2 panel rayından devralınan `.k2-ray { height: 40px }` sabit yüksekliği kaldırıldı; metrikler iki satıra sarınca (kart ≈700–1100 px) durum satırı büyür, SVG gün başlıkları binmez. P2-a: bugün ölçüm saati 0 ise metrik/okuma/aria «ölçüm yok · SCADA verisi yok» (0 kWh yazılmaz). P2-b: Doğrulama lejant öğesi yalnız ölçülen seri varsa. Diff 4 dosya (19+/9−). Yalnız web konteyneri yeniden yaratıldı (3841f0e4027b → 359f3f3c010f); api/worker ee126c5 imajları değişmedi.
+
+**Neden:** v2.671 yayın sonrası denetimi canlıda 755 px görünümde bindirme ve ölçümsüz santralde yanıltıcı «0 kWh»/şeritsiz lejant saptadı. Ürün sahibi tek seferlik Aralık istisnasıyla yetkilendirdi.
+
+**Kanıt:** Önce 700/755/768/790/1024/1100 px bindirme +17–18 px; sonra 10 genişlik × 5 görünüm × 2 tema (100 kare) bindirme/taşma 0; QA «olcumsuz» senaryosu PASS; tsc ✓, web 235/235 (+1 test), build ✓, oxlint 26 (değişmedi), perf ilk çizim en uzun görev medyan 74–84 ms (p95 aykırılığı = soğuk ilk koşu); CSV/PNG içerik doğrulandı. CI PR #54 (run 46562769857) ve main b86d106 (run 46563901110) yeşil. Canlı doğrulama 06:00–06:08: Format Lab, kart 740 px (viewport 1083) ve 1009 px (1352), açık/koyu, Tahminler 72s + Santralim → bindirme −28 px, «Bugün ölçülen: ölçüm yok · SCADA verisi yok», Doğrulama açıkken lejant öğesi ve şerit yok; yeni paket `index-BFv7zOIi.js`; konsol temiz. `~/Desktop/PVQuant-P0-Gorsel-Denetim/03_Fable_Denetim_Raporu/HOTFIX_v2672_2026-12-01.md` + `08_Canli_v2672/`.
+
+**Geri dönüş:** dağıtım öncesi koşan v2.671 web imajı `pvquant-web:v2671` (3841f0e4027b) etiketiyle sabitlendi → `docker tag pvquant-web:v2671 pvquant-web:latest && docker compose up -d --no-build web`.
+
+**Durum: CANLI web v2.672 (b86d106), api/worker v2.669 (ee126c5).** Mod C servis edilmedi (forecast_runs mode C = 0). Gözlem (web dışı, ayrı inceleme): 01.12 03:00 UTC aylık kalibrasyon Karapınar RT-2579 için `calibrations.mode = C` kaydı üretti (worker: «Hibrit eğitim başarısız — fiziğe düşülüyor»); servis edilen koşular A, bekçi fail-closed. Aralık protokolü yeniden yürürlükte.
