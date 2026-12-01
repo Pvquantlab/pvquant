@@ -15,6 +15,7 @@ const { eksenAdimlari, yerlesim, xOlcek, yOlcek } = await import("../../../src/g
 const { parcala, basamak, bantPath } = await import("../../../src/grafik/k2/saf/yollar.ts");
 const { gunlukSerit } = await import("../../../src/grafik/k2/saf/gunluk.ts");
 const { secVaryant, P } = await import("../../../src/grafik/k2/saf/sigdir.ts");
+const { bugunVaryantlari } = await import("../../../src/grafik/k2/saf/okuma.ts");
 
 type Ham = { meta: { simdi_utc: string; yayin_utc: string; ac_kw: number; tz: string }; gunes: { gun: string; dogus_utc: string; batis_utc: string }[];
   seri: { t: string; olculen: number | null; p10: number; p25: number; p50: number; p75: number; p90: number }[] };
@@ -161,6 +162,13 @@ test("denetim 01.12: fark işareti yuvarlanmış değerden — −0,04 MW «±0,
   assert.ok((eksik.p50Eslesen as number) < (eksik.p50 as number), "eksik ölçümlü günde eşleşen Σ P50 tam gün Σ P50'den küçük");
   assert.equal(eksik.p50Eslesen, vb.satir.filter((s) => s.gun === eksik.gun && s.olculen != null).reduce((a, s) => a + (s.p50 as number), 0));
   assert.equal(tam.p50Eslesen, tam.p50);
+});
+test("v2.672 P2: SCADA ölçümü hiç yoksa bugün «ölçüm yok» yazılır, «0 kWh» değil (olcSaat = 0)", () => {
+  const vo = veriHazirla({ ...pilot, actual: [] }), po = pencereKur(vo), go = gunleriKur(vo, po), bg = go.find((d) => d.bugun); assert.ok(bg);
+  const Bo = bugunAyrimi(bg, vo.simdi); assert.ok(Bo); assert.equal(Bo.olcSaat, 0); assert.equal(Bo.olculenKwh, 0);
+  const metin = bugunVaryantlari({ v: vo, b: MW, tz: TZ, yayinMs: null, simdiSatir: null, nowValue: null, bugunGun: bg, B: Bo, modEtiketi: null, tazelik: null, pencere: po }).map((v) => v.map((p) => p.t).join(" ")).join("\n");
+  assert.match(metin, /ölçüm yok/); assert.doesNotMatch(metin, /Ölçülen 0,0/);
+  const B1 = bugunAyrimi(gunler.find((d) => d.bugun)!, veri.simdi); assert.ok(B1 && B1.olcSaat > 0);   // ölçümlü fikstürde eski davranış korunur
 });
 test("sığdırma: sığan ilk varyant seçilir, hiçbiri sığmazsa boş", () => {
   const gen = (t: string) => t.length * 7;
