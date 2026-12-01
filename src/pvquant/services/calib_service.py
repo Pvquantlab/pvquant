@@ -57,6 +57,12 @@ def _kalibrasyon_izgarasi(df: pd.DataFrame, plant: dict) -> pd.DataFrame:
 #: düşürüyor, kalibrasyon hiç geçmiyordu. Ölçüm silinmez; yalnız bu uydurmanın penceresi kesilir (karne/uzlaştırma dokunulmaz).
 MOD_B_ASGARI_SAAT = 100          # G2-C1 (C2-8): temizlenmiş GÜNDÜZ saat sayısı (motorun 100 saat eşiğiyle aynı; gece 0'ları saymaz)
 MOD_B_SAPMA_TAVAN_PCT = 30.0     # G2-C1 (C2-8): uydurma sonrası |toplam sapma| bunu aşarsa «kör B» — kayıt yazılmaz
+# B2 (v2.674 adayı, 01.12.2026) — kabul kapısı genişletmesi; gerekçe: Mod B denetimi (34/100) kapıda holdout tavanı ve champion/challenger yoktu.
+MOD_B_HOLDOUT_WMAPE_TAVAN_PCT = 35.0   # = config.gate_mape_ceiling (mevcut mutlak tavan); Kıvanç 01.12 holdout 34,2 sınırda, Kasım işletme 24–26
+MOD_B_CHALLENGER_TOLERANS_PT = 3.0     # yeni holdout ≤ önceki aktif holdout + 3 pt (= gate_min_improvement_pct simetriği); önceki yoksa serbest
+MOD_B_HOLDOUT_ASGARI_SAAT = 72         # holdout en az 72 saat (calib_service HOLDOUT asgarisiyle aynı)
+MOD_B_HOLDOUT_ASGARI_GUN = 10          # holdout en az 10 takvim günü (tek iki günlük hava rejimine kalibre olmasın)
+ETA_BOS_KELEPCE = (0.70, 0.99)         # calibration.py fit kelepçesi; η kelepçeye dayanırsa parametre kimliklenmemiştir → ret
 
 
 def kalibrasyon_penceresi(df: pd.DataFrame, kesim: pd.Timestamp | None = None) -> pd.DataFrame:
@@ -73,10 +79,13 @@ def kalibrasyon_penceresi(df: pd.DataFrame, kesim: pd.Timestamp | None = None) -
     return df.loc[idx >= kesim]
 
 
-def mod_b_kapisi(n_valid_hours, holdout_wmape_pct, deviation_pct) -> tuple[bool, str]:
-    """SAF (G2-C1, C2-8). Mod B kalite kapısı: (1) temizlenmiş gündüz saati ≥ MOD_B_ASGARI_SAAT, (2) örneklem dışı holdout metriği
-    hesaplanabilmiş (yoksa iddia kanıtsız), (3) uydurma sonrası |toplam sapma| ≤ MOD_B_SAPMA_TAVAN_PCT. Format Lab vakası (8 saat,
-    sapma −%98,6 ile Mod B yazıldı) üçünde de düşer. Döner (geçti, neden)."""
+def mod_b_kapisi(n_valid_hours, holdout_wmape_pct, deviation_pct, onceki_holdout_wmape_pct=None, eta_bos=None,
+                 holdout_saat=None, holdout_gun=None) -> tuple[bool, str]:
+    """SAF (G2-C1, C2-8 + B2). Mod B kalite kapısı: (1) temizlenmiş gündüz saati ≥ MOD_B_ASGARI_SAAT, (2) örneklem dışı holdout metriği
+    hesaplanabilmiş (yoksa iddia kanıtsız), (3) uydurma sonrası |toplam sapma| ≤ MOD_B_SAPMA_TAVAN_PCT,
+    B2: (4) holdout WMAPE ≤ MOD_B_HOLDOUT_WMAPE_TAVAN_PCT, (5) holdout süresi ≥ 72 sa ∧ ≥ 10 gün (verildiyse), (6) η_BoS kelepçeye
+    dayanmaz (verildiyse), (7) champion/challenger: yeni holdout ≤ önceki aktif holdout + MOD_B_CHALLENGER_TOLERANS_PT (önceki verildiyse).
+    Format Lab vakası (8 saat, sapma −%98,6 ile Mod B yazıldı) ilk üçünde de düşer. Döner (geçti, neden)."""
     try:
         n = int(n_valid_hours or 0)
     except (TypeError, ValueError):
@@ -91,7 +100,46 @@ def mod_b_kapisi(n_valid_hours, holdout_wmape_pct, deviation_pct) -> tuple[bool,
         return False, "uydurma sonrası sapma hesaplanamadı"
     if sap > MOD_B_SAPMA_TAVAN_PCT:
         return False, f"uydurma sonrası sapma %{sap:.1f} > %{MOD_B_SAPMA_TAVAN_PCT:.0f}"
+    hw = float(holdout_wmape_pct)
+    if hw > MOD_B_HOLDOUT_WMAPE_TAVAN_PCT:
+        return False, f"holdout WMAPE %{hw:.1f} > %{MOD_B_HOLDOUT_WMAPE_TAVAN_PCT:.0f} tavanı"
+    if holdout_saat is not None and int(holdout_saat) < MOD_B_HOLDOUT_ASGARI_SAAT:
+        return False, f"holdout {int(holdout_saat)} sa < {MOD_B_HOLDOUT_ASGARI_SAAT} sa"
+    if holdout_gun is not None and float(holdout_gun) < MOD_B_HOLDOUT_ASGARI_GUN:
+        return False, f"holdout {float(holdout_gun):.1f} gün < {MOD_B_HOLDOUT_ASGARI_GUN} gün"
+    if eta_bos is not None:
+        e = float(eta_bos)
+        lo, hi = ETA_BOS_KELEPCE
+        if e <= lo + 1e-6 or e >= hi - 1e-6:
+            return False, f"η_BoS {e:.3f} kelepçeye dayanıyor ({lo:.2f}–{hi:.2f}); parametre kimliklenmedi"
+    if onceki_holdout_wmape_pct is not None and onceki_holdout_wmape_pct == onceki_holdout_wmape_pct:
+        o = float(onceki_holdout_wmape_pct)
+        if hw > o + MOD_B_CHALLENGER_TOLERANS_PT:
+            return False, f"challenger holdout %{hw:.1f} > önceki aktif %{o:.1f} + {MOD_B_CHALLENGER_TOLERANS_PT:g} pt"
     return True, "kapı geçti"
+
+
+def onceki_aktif_holdout(tenant_id, plant_id) -> float | None:
+    """B2: santralın aktif kalibrasyon kaydının örneklem dışı holdout WMAPE'si (champion); yoksa/eski kayıtta yoksa None (serbest geçiş)."""
+    try:
+        with tenant_baglami(tenant_id) as s:
+            r = s.execute(text("SELECT quality_json FROM calibrations WHERE plant_id=:p AND active LIMIT 1"), {"p": plant_id}).first()
+        q = (r.quality_json if r is not None else None) or {}
+        v = q.get("wmape_holdout_pct") if isinstance(q, dict) else None
+        return float(v) if v is not None else None
+    except Exception:   # champion okunamazsa kapı serbest kalır (eski davranış)
+        return None
+
+
+def holdout_gun_sayisi(holdout: dict | None) -> float | None:
+    """B2 (saf): holdout_bas/holdout_bit ISO → takvim günü (kesirli); alan yoksa None."""
+    try:
+        a, b = holdout.get("holdout_bas"), holdout.get("holdout_bit")   # type: ignore[union-attr]
+        if not a or not b:
+            return None
+        return float((pd.Timestamp(b) - pd.Timestamp(a)).total_seconds() / 86400.0)
+    except Exception:
+        return None
 
 
 _PANEL_TEKNOLOJISI = {"monofacial": "mono", "mono": "mono", "bifacial": "bifacial", "thin_film": "thin_film", "thinfilm": "thin_film"}
@@ -347,9 +395,14 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
                                     if _iyi_etkin is not None
                                     else "iyilesme hesaplanamadi"))),            }
     # G2-C1 (C2-8): Mod B kalite kapısı — düşerse HİÇBİR kayıt yazılmaz (mevcut aktif kalibrasyon korunur), sebep döner/günlüğe.
-    kapi_ok, kapi_neden = mod_b_kapisi(cr.n_valid_hours, holdout.get("wmape_holdout_pct"), getattr(cr.validation_after, "total_deviation_pct", None))
+    _onceki = onceki_aktif_holdout(tenant_id, plant["id"])   # B2: champion
+    kapi_ok, kapi_neden = mod_b_kapisi(cr.n_valid_hours, holdout.get("wmape_holdout_pct"), getattr(cr.validation_after, "total_deviation_pct", None),
+                                       onceki_holdout_wmape_pct=_onceki, eta_bos=cr.eta_bos, holdout_saat=holdout.get("holdout_saat"),
+                                       holdout_gun=holdout_gun_sayisi(holdout))
+    kapi_kaydi = {"gecti": kapi_ok, "sebep": kapi_neden, "onceki_aktif_holdout_wmape_pct": _onceki,
+                  "tavan_pct": MOD_B_HOLDOUT_WMAPE_TAVAN_PCT, "challenger_tolerans_pt": MOD_B_CHALLENGER_TOLERANS_PT}
     if not kapi_ok:
-        return {"mode": "atlandi", "kapi": kapi_neden, "calibration_id": None, "gate": gate, "eta_bos": cr.eta_bos, "bg": cr.bg,
+        return {"mode": "atlandi", "kapi": kapi_neden, "kapi_kaydi": kapi_kaydi, "calibration_id": None, "gate": gate, "eta_bos": cr.eta_bos, "bg": cr.bg,
                 "n_valid_hours": cr.n_valid_hours, "warnings": list(cr.warnings or []), "holdout": holdout}
     from pvquant.surum import yazilim_surumu as _ys   # Faz 0 P0-04 (20.11): kalite kaydına sürüm ve değerlendirme sınıfı damgası
     with tenant_baglami(tenant_id) as s:
@@ -363,6 +416,7 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
             {"t": tenant_id, "p": plant["id"], "m": sonuc["mode"],
              "pa": json.dumps({"eta_bos": cr.eta_bos, "bg": cr.bg}),
              "q": json.dumps({
+                 "kapi":                kapi_kaydi,   # B2: kabul kapısı kaydı (champion/challenger, tavan)
                  "meteo_kaynak":        getattr(meteo, "kaynak", "open-meteo"),   # v2.269: künye gerçek kullanımı okur
                  "degerlendirme":       ("orneklem_ici+holdout" if holdout.get("mape_holdout_pct") is not None else "orneklem_ici"),   # Faz 0 P0-04: mape/wmape uydurma dönemiyle AYNI saatlerde; *_holdout_* son %20 örneklem dışı (C4-1)
                  "yazilim_surumu":      _ys(),

@@ -56,6 +56,36 @@ def test_mod_b_kapisi(n, holdout, sapma, gecer, imza):
 
 def test_kapi_sabitleri_pinli():
     assert cs.MOD_B_ASGARI_SAAT == 100 and cs.MOD_B_SAPMA_TAVAN_PCT == 30.0
+    # B2: tavan = config.gate_mape_ceiling (35), challenger toleransı = gate_min_improvement_pct (3) simetriği
+    from pvquant.config import get_settings
+    assert cs.MOD_B_HOLDOUT_WMAPE_TAVAN_PCT == get_settings().gate_mape_ceiling == 35.0
+    assert cs.MOD_B_CHALLENGER_TOLERANS_PT == get_settings().gate_min_improvement_pct == 3.0
+    assert cs.MOD_B_HOLDOUT_ASGARI_SAAT == 72 and cs.MOD_B_HOLDOUT_ASGARI_GUN == 10 and cs.ETA_BOS_KELEPCE == (0.70, 0.99)
+
+
+# ── B2 kabul kapısı genişletmesi ───────────────────────────────────────────────
+@pytest.mark.parametrize("holdout,onceki,eta,saat,gun,gecer,imza", [
+    (34.2, None, 0.85, 120, 12.0, True, "geçti"),          # Kıvanç 01.12 vakası: tavan altı, champion yok
+    (35.1, None, 0.85, 120, 12.0, False, "tavanı"),        # tavan üstü
+    (24.0, 20.0, 0.85, 120, 12.0, False, "challenger"),    # önceki aktif 20 → 24 > 23
+    (22.9, 20.0, 0.85, 120, 12.0, True, "geçti"),          # tolerans içi
+    (24.0, float("nan"), 0.85, 120, 12.0, True, "geçti"),  # önceki bilinmiyor → serbest
+    (24.0, None, 0.70, 120, 12.0, False, "kelepçe"),       # η alt kelepçede
+    (24.0, None, 0.99, 120, 12.0, False, "kelepçe"),       # η üst kelepçede
+    (24.0, None, 0.85, 60, 12.0, False, "72 sa"),          # holdout kısa
+    (24.0, None, 0.85, 120, 9.5, False, "10 gün"),         # holdout az gün
+    (24.0, None, None, None, None, True, "geçti"),         # eski çağrı biçimi (ek bilgi yok) → yalnız tavan
+])
+def test_mod_b_kapisi_b2(holdout, onceki, eta, saat, gun, gecer, imza):
+    ok, neden = cs.mod_b_kapisi(450, holdout, 5.0, onceki_holdout_wmape_pct=onceki, eta_bos=eta, holdout_saat=saat, holdout_gun=gun)
+    assert ok is gecer and imza in neden
+
+
+def test_holdout_gun_sayisi_ve_onceki_sirasi():
+    assert cs.holdout_gun_sayisi({"holdout_bas": "2026-11-18T23:00:00+00:00", "holdout_bit": "2026-11-30T20:00:00+00:00"}) == pytest.approx(11.875)
+    assert cs.holdout_gun_sayisi({"holdout_bas": None, "holdout_bit": None}) is None and cs.holdout_gun_sayisi(None) is None
+    # tavan, kelepçeden önce; challenger en son (sebep sırası sabit)
+    assert "tavanı" in cs.mod_b_kapisi(450, 40.0, 5.0, onceki_holdout_wmape_pct=10.0, eta_bos=0.70)[1]
 
 
 # ── C2-2 panel teknolojisi ─────────────────────────────────────────────────────
