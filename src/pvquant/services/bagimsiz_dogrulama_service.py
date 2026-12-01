@@ -113,9 +113,9 @@ def eslestir(secim: pd.DataFrame, saatler: pd.DataFrame, tz: str) -> pd.DataFram
     t = secim.copy() if secim is not None and not secim.empty else pd.DataFrame(columns=["ts_utc", "run_at", "run_id", "p50_kw", "p10_kw", "p90_kw", "physics_kw", "ufuk_s", "kova"])
     if not t.empty:
         t["ts_utc"] = pd.to_datetime(t["ts_utc"], utc=True)
-    d = s.merge(t[[c for c in ("ts_utc", "run_at", "run_id", "p50_kw", "p10_kw", "p90_kw", "physics_kw", "ufuk_s", "kova", "etiket") if c in t.columns]], on="ts_utc", how="left")
+    d = s.merge(t[[c for c in ("ts_utc", "run_at", "run_id", "p50_kw", "p10_kw", "p90_kw", "physics_kw", "ham_fizik_kw", "ufuk_s", "kova", "etiket") if c in t.columns]], on="ts_utc", how="left")
     d["y"] = d["kwh"].where(d["durum"] == "olculdu")
-    for c in ("p50_kw", "p10_kw", "p90_kw", "physics_kw"):
+    for c in ("p50_kw", "p10_kw", "p90_kw", "physics_kw", "ham_fizik_kw"):   # B1 (v2674): ham fizik (eski koşularda NaN)
         if c not in d:
             d[c] = np.nan
         d[c] = pd.to_numeric(d[c], errors="coerce")
@@ -294,7 +294,20 @@ def referanslar(e: pd.DataFrame, kapasite: float, gecmis: pd.Series | None, done
         beceri = _r((1 - mm["wmape"] / m["wmape"]) * 100, 1) if (m.get("wmape") not in (None, 0) and mm.get("wmape") is not None) else None
         out[ad] = {"n_saat": m["n_saat"], "wmape": m.get("wmape"), "mae_kw": m.get("mae_kw"), "nmbe": m.get("nmbe"), "model_wmape_ayni_saatler": mm.get("wmape"),
                    "beceri_pct": beceri, "sonuc": (None if beceri is None else ("model daha iyi" if beceri > 0 else ("referans daha iyi" if beceri < 0 else "eşit"))), **(ek or {})}
-    _kayit("fizik", e["physics_kw"], {"tanim": "aynı koşunun saf fizik modeli P50'si"})
+    _kayit("fizik", e["physics_kw"], {"tanim": "aynı koşunun kalibre fizik P50'si (katman öncesi); Mod A koşusunda kalibrasyonsuz fiziktir"})
+    # B1 (v2674): kalibrasyonsuz fizik = Mod A eşdeğeri, aynı koşu/aynı saatler → adil A/B kıyası; ufuk kovasına göre ayrıca
+    if "ham_fizik_kw" in e.columns and e["ham_fizik_kw"].notna().any():
+        _kayit("ham_fizik", e["ham_fizik_kw"], {"tanim": "aynı koşunun KALİBRASYONSUZ fizik P50'si (Mod A eşdeğeri) — Mod B/C katkısının ölçüsü"})
+        if "kova" in e.columns:
+            kovalar = []
+            for kova, g in e[e["ham_fizik_kw"].notna()].groupby("kova", sort=True):
+                if len(g) < ASGARI_SAAT:
+                    continue
+                mm, mh = metrikler(g, kapasite), metrikler(g, kapasite, "ham_fizik_kw")
+                b = _r((1 - mm["wmape"] / mh["wmape"]) * 100, 1) if (mh.get("wmape") not in (None, 0) and mm.get("wmape") is not None) else None
+                kovalar.append({"kova": str(kova), "n_saat": int(len(g)), "wmape_servis": mm.get("wmape"), "wmape_ham_fizik": mh.get("wmape"),
+                                "nmbe_servis": mm.get("nmbe"), "nmbe_ham_fizik": mh.get("nmbe"), "beceri_pct": b})
+            out["ham_fizik"]["kova"] = kovalar
     if gecmis is not None and len(gecmis):
         _kayit("persistans", persistans(e, gecmis, lat, lon), {"tanim": "yayın anından önce ölçülmüş son aynı saat × açık gök oranı (bilgi kümesi tutarlı)"})
         c, cinfo = cliper(e, gecmis, donem_bas, lat, lon)
@@ -305,6 +318,27 @@ def referanslar(e: pd.DataFrame, kapasite: float, gecmis: pd.Series | None, done
     else:
         out["persistans"] = {"n_saat": 0, "wmape": None, "beceri_pct": None, "sonuc": None, "tanim": "hesaplanamadı: geçmiş ölçüm yok"}
         out["cliper"] = {"n_saat": 0, "wmape": None, "beceri_pct": None, "sonuc": None, "tanim": "hesaplanamadı: geçmiş ölçüm yok"}
+    return out
+
+
+def mod_kesiti(e: pd.DataFrame, kapasite: float, kosular: pd.DataFrame | None) -> list[dict]:
+    """B1 (v2674, 01.12): değerlendirilen saatler koşu künyesiyle (run_id → mode, kalibrasyon_id) eşlenir; mod başına metrik.
+    Aynı dönemde A ve B servis edilmişse iki ayrı satır; kosular yoksa/mode yoksa boş liste (uydurma yok). Not: farklı modlar farklı
+    saatlerdedir — bu kesit «aynı saatte A vs B» değildir; o kıyas referans «ham_fizik» ile yapılır."""
+    if kosular is None or kosular.empty or "mode" not in kosular.columns or "run_id" not in e.columns or len(e) < ASGARI_SAAT:
+        return []
+    k = kosular[["run_id", "mode"] + (["kalibrasyon_id"] if "kalibrasyon_id" in kosular.columns else [])].copy()
+    k["run_id"] = k["run_id"].astype(str)
+    ee = e.copy(); ee["run_id"] = ee["run_id"].astype(str)
+    ee = ee.merge(k, on="run_id", how="left")
+    out = []
+    for mod, g in ee.groupby(ee["mode"].fillna("bilinmiyor"), sort=True):
+        if len(g) < ASGARI_SAAT:
+            continue
+        mm = metrikler(g, kapasite)
+        kids = sorted({str(x) for x in g["kalibrasyon_id"].dropna().unique()}) if "kalibrasyon_id" in g.columns else []
+        out.append({"kesit": str(mod), "n_saat": mm["n_saat"], "n_gun": mm["n_gun"], "wmape": mm["wmape"], "mae_kw": mm["mae_kw"], "nmbe": mm["nmbe"],
+                    "picp80": mm["picp80"], "kalibrasyon_id": kids})
     return out
 
 
@@ -381,6 +415,7 @@ def hesapla_saf(tahmin: pd.DataFrame, saatler: pd.DataFrame, dokum: dict, plant:
         e = e_tum
     m = metrikler(e, kap)
     kes = kesitler(e, kap) if len(e) >= ASGARI_SAAT else {"gun": [], "en_zayif_gunler": []}
+    kes["mod"] = mod_kesiti(e, kap, kosular)   # B1 (v2674): servis modu / kalibrasyon kaydı kırılımı (eşleşen saatler)
     if kural == "ufuk" and len(e_tum) >= ASGARI_SAAT:
         kes["ufuk"] = kesitler(e_tum, kap).get("ufuk", [])
     return {"metrik": m, "kesit": kes,
@@ -396,7 +431,7 @@ def tahmin_oku(tenant_id, plant_id, bas: datetime, bit: datetime) -> tuple[pd.Da
     from pvquant.db import tenant_baglami
     with tenant_baglami(tenant_id) as s:
         df = pd.read_sql(text(
-            "SELECT f.ts_utc, f.run_id, r.run_at, f.p50_kw, f.p10_kw, f.p90_kw, f.physics_kw, r.model, r.meteo_source, "
+            "SELECT f.ts_utc, f.run_id, r.run_at, f.p50_kw, f.p10_kw, f.p90_kw, f.physics_kw, f.ham_fizik_kw, r.model, r.meteo_source, "   # B1 (v2674)
             "COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket FROM forecast_values f JOIN forecast_runs r ON r.id = f.run_id "
             "WHERE f.plant_id = CAST(:p AS uuid) AND f.ts_utc >= :a AND f.ts_utc < :b ORDER BY f.ts_utc, r.run_at"),
             s.connection(), params={"p": plant_id, "a": bas, "b": bit}, parse_dates=["ts_utc", "run_at"])

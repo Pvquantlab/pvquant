@@ -170,6 +170,22 @@ def kova_skorlari(df: "pd.DataFrame", capacity_kwp: float, tid, pid) -> list[dic
 _OL_BOS = {"q10": None, "q50": None, "q90": None, "cr": None, "pc": None, "k10": None, "k90": None, "bn": None}
 
 
+def mod_kunyesi_ekle(satirlar: list[dict], df: "pd.DataFrame") -> list[dict]:
+    """B1 (v2674, 01.12): her gün×kova skoruna o saatleri üreten koşuların servis modu ve kalibrasyon kaydı eklenir (SAF, DB'siz).
+    Tek mod → `md` o harf, `kid` tek kalibrasyon kaydı (yoksa None); birden çok mod/kalibrasyon → `mk=True`, `md`/`kid` None
+    (karışım gizlenmez, baskın mod uydurulmaz). df'te `mode` kolonu yoksa hepsi None (eski kayıt anlamı: bilinmiyor)."""
+    if "mode" not in df.columns:
+        return [{**r, "md": None, "kid": None, "mk": False} for r in satirlar]
+    g = df.groupby(["gun", "kova"], observed=True)
+    harita = {}
+    for (gun, kova), x in g:
+        modlar = sorted({str(m) for m in x["mode"].dropna().unique()})
+        kids = sorted({str(k) for k in x["kalibrasyon_id"].dropna().unique()}) if "kalibrasyon_id" in x.columns else []
+        karisik = len(modlar) > 1 or len(kids) > 1
+        harita[(gun, str(kova))] = {"md": (modlar[0] if len(modlar) == 1 else None), "kid": (kids[0] if (len(kids) == 1 and not karisik) else None), "mk": bool(karisik)}
+    return [{**r, **harita.get((r["g"], r["k"]), {"md": None, "kid": None, "mk": False})} for r in satirlar]
+
+
 def olasiliksal_skorlar(g: "pd.DataFrame", capacity_kwp: float) -> dict:
     """v2.248 — gun+kova icin kantil sinavi (pvquant.ext.tahmin.dogrulama):
     pinball P10/P50/P90 (kW), CRPS (kW, kantillerden), PICP80 (P10<=y<=P90 orani),
@@ -263,7 +279,7 @@ def gece_skill(plant, pencere_gun: int = 10):
     with tenant_baglami(tid) as s:
         df = pd.read_sql(text(
             "SELECT f.ts_utc, f.p50_kw, f.p10_kw, f.p90_kw, r.run_at, s.power_kw, "
-            " r.model, r.meteo_source, COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket "
+            " r.model, r.meteo_source, COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket, r.mode, r.kalibrasyon_id "   # B1 (v2674): mod kırılımı
             "FROM forecast_values f "
             "JOIN forecast_runs r ON r.id=f.run_id "
             "JOIN scada_hourly s ON s.plant_id=f.plant_id AND s.ts_utc=f.ts_utc"
@@ -329,12 +345,14 @@ def gece_skill(plant, pencere_gun: int = 10):
     satirlar = kova_skorlari(df, float(plant["capacity_kwp"]), tid, pid)  # v2.247
     if not satirlar:
         return
+    satirlar = mod_kunyesi_ekle(satirlar, df)   # B1 (v2674): skor satırına servis modu / kalibrasyon kaydı (karışıksa işaretli)
     with tenant_baglami(tid) as s:
         s.execute(text(
             "INSERT INTO skill_daily(tenant_id,plant_id,date,horizon_bucket,"
             " mape,rmse,skill_vs_naive,naive_wmape,nmae,nrmse,nmbe,"
-            " pinball_p10,pinball_p50,pinball_p90,crps,picp80,kapsama_p10,kapsama_p90,bant_n,cliper_wmape,skill_vs_cliper,hesap_zamani)"
-            " VALUES(:t,:p,:g,:k,:m,:r,:s,:n,:na,:nr,:nb,:q10,:q50,:q90,:cr,:pc,:k10,:k90,:bn,:cw,:sc,now()) "
+            " pinball_p10,pinball_p50,pinball_p90,crps,picp80,kapsama_p10,kapsama_p90,bant_n,cliper_wmape,skill_vs_cliper,hesap_zamani,"
+            " mode,kalibrasyon_id,mod_karisik)"
+            " VALUES(:t,:p,:g,:k,:m,:r,:s,:n,:na,:nr,:nb,:q10,:q50,:q90,:cr,:pc,:k10,:k90,:bn,:cw,:sc,now(),:md,CAST(:kid AS uuid),:mk) "
             "ON CONFLICT (plant_id,date,horizon_bucket) DO UPDATE SET "
             " hesap_zamani=now(), yeniden_hesap_sayisi=skill_daily.yeniden_hesap_sayisi+1,"   # v2.597 (F4-B): «yeniden hesaplandı» bayrağı
             " mape=EXCLUDED.mape, rmse=EXCLUDED.rmse,"
@@ -344,7 +362,8 @@ def gece_skill(plant, pencere_gun: int = 10):
             " pinball_p10=EXCLUDED.pinball_p10, pinball_p50=EXCLUDED.pinball_p50,"
             " pinball_p90=EXCLUDED.pinball_p90, crps=EXCLUDED.crps, picp80=EXCLUDED.picp80,"
             " kapsama_p10=EXCLUDED.kapsama_p10, kapsama_p90=EXCLUDED.kapsama_p90,"
-            " bant_n=EXCLUDED.bant_n, cliper_wmape=EXCLUDED.cliper_wmape, skill_vs_cliper=EXCLUDED.skill_vs_cliper"), satirlar)
+            " bant_n=EXCLUDED.bant_n, cliper_wmape=EXCLUDED.cliper_wmape, skill_vs_cliper=EXCLUDED.skill_vs_cliper,"
+            " mode=EXCLUDED.mode, kalibrasyon_id=EXCLUDED.kalibrasyon_id, mod_karisik=EXCLUDED.mod_karisik"), satirlar)   # B1 (v2674)
 
 
 def gece_ufuk_sigma(plant, pencere_gun: int = 60):
