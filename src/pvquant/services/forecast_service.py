@@ -180,6 +180,24 @@ def tavan_bekcisi(h: pd.DataFrame, tavan_kw: float | None) -> pd.DataFrame:
     return h
 
 
+def bant_kunyesi(mode, ufuk_ayar, konformal_ayar, bant) -> dict:
+    """B5 (SAF). Bant etiketi: Mod C + konformal ayar → «konformal» (ampirik kapsama düzeltmesi var); GEFS üye bandı → «ensemble_nominal»;
+    σ(kova) katmanı uygulandı → «nominal_sigma_kova» (yalnız genişletir, ampirik kapsama hedefi yok); aksi «nominal» (model bandı).
+    ufuk_sigma_havuz: σ ayarının öğrenildiği mod/kalibrasyon künyesi (B5 öncesi ayarda yok → None); ufuk_sigma_uyumlu: havuz modu = servis modu
+    (bilinmiyorsa None). Mod B bandı ampirik olarak KALİBRE DEĞİLDİR; bu alan müşteri yüzeyinde «nominal» diye okunur."""
+    if mode == "C" and konformal_ayar:
+        et = "konformal"
+    elif (bant or {}).get("kaynak") == "gefs":
+        et = "ensemble_nominal"
+    elif ufuk_ayar:
+        et = "nominal_sigma_kova"
+    else:
+        et = "nominal"
+    hv = (ufuk_ayar or {}).get("havuz") if isinstance(ufuk_ayar, dict) else None
+    uyum = None if not hv or hv.get("havuz") != "tek_mod" else (hv.get("mode") == mode)
+    return {"bant_etiketi": et, "ufuk_sigma_havuz": hv, "ufuk_sigma_uyumlu": uyum}
+
+
 def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | None = None) -> TahminSonucu:
     """SAF (v2.597): fizik → (hibrit) → ensemble bandı → ufuk → sapma → konformal → kırpma → bekçi. DB yok, ağ yok, saat yok
     (`simdi` dışarıdan; verilmezse koşu anı). Zincir sırası ve her katmanın koşulu v2.252–v2.378 ile birebir.
@@ -317,6 +335,7 @@ def arsive_yaz(tenant_id, plant: dict, meteo, sonuc: TahminSonucu, kalibrasyon_i
             "eksik_saat": int(sonuc.n_eksik or 0), "bant_kaynagi": sonuc.bant.get("kaynak"), "sapma_aktif": bool(sonuc.sapma.get("aktif")),
             "geri_dusus": sonuc.geri_dusus,
             "ham_fizik": ("ayri" if sonuc.ham_fizik_ayri else "esit"),   # B1 (v2674): ham_fizik_kw kalibre fizikten ayrı mı
+            **bant_kunyesi(sonuc.mode, sonuc.ufuk, _ayar, sonuc.bant),      # B5: bant etiketi dürüst («nominal» = ampirik düzeltme yok) + σ havuz uyumu
         }
         run_id = s.execute(text(
             "INSERT INTO forecast_runs(tenant_id,plant_id,run_at,mode,model,"

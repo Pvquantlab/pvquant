@@ -167,7 +167,19 @@ def kova_skorlari(df: "pd.DataFrame", capacity_kwp: float, tid, pid) -> list[dic
     return satirlar
 
 
-_OL_BOS = {"q10": None, "q50": None, "q90": None, "cr": None, "pc": None, "k10": None, "k90": None, "bn": None}
+_OL_BOS = {"q10": None, "q50": None, "q90": None, "cr": None, "pc": None, "k10": None, "k90": None, "bn": None, "pc50": None, "icn": None}
+
+
+def ic_bant_skoru(g: "pd.DataFrame") -> dict:
+    """B5 (SAF): PICP50 = P(y ∈ [p25, p75]) ve giren saat sayısı; p25/p75 kolonu yok ya da <3 dolu saat → None (iç bant yok; Mod A/B model
+    bandında NULL'dur, uydurulmaz)."""
+    if "p25_kw" not in g or "p75_kw" not in g:
+        return {"pc50": None, "icn": None}
+    d = g.dropna(subset=["p25_kw", "p75_kw", "power_kw"])
+    if len(d) < 3:
+        return {"pc50": None, "icn": int(len(d))}
+    from pvquant.ext.tahmin import dogrulama as _dg
+    return {"pc50": _dg.picp(d.power_kw.astype(float), d.p25_kw.astype(float), d.p75_kw.astype(float)), "icn": int(len(d))}
 
 
 def mod_kunyesi_ekle(satirlar: list[dict], df: "pd.DataFrame") -> list[dict]:
@@ -191,18 +203,19 @@ def olasiliksal_skorlar(g: "pd.DataFrame", capacity_kwp: float) -> dict:
     pinball P10/P50/P90 (kW), CRPS (kW, kantillerden), PICP80 (P10<=y<=P90 orani),
     kapsama_p10/p90 (P(y<=q) — reliability uclari), bant_n (ort. genislik/kapasite).
     p10/p90 kolonu yok ya da <3 dolu saat ise hepsi None."""
+    ic = ic_bant_skoru(g)   # B5: iç bant bağımsız (dış bant yokken de hesaplanabilir; pratikte ikisi birlikte)
     if "p10_kw" not in g or "p90_kw" not in g:
-        return dict(_OL_BOS)
+        return dict(_OL_BOS, **ic)
     d = g.dropna(subset=["p10_kw", "p90_kw"])
     if len(d) < 3:
-        return dict(_OL_BOS)
+        return dict(_OL_BOS, **ic)
     from pvquant.ext.tahmin import dogrulama as _dg
     y = d.power_kw.astype(float); q = pd.DataFrame({"p10": d.p10_kw, "p50": d.p50_kw, "p90": d.p90_kw}, index=d.index).astype(float)
     kaps = _dg.reliability(y, q).set_index("tau")["gozlenen"]
     return {"q10": _dg.pinball(y, q.p10, 0.1), "q50": _dg.pinball(y, q.p50, 0.5), "q90": _dg.pinball(y, q.p90, 0.9),
             "cr": _dg.crps_kantillerden(y, q), "pc": _dg.picp(y, q.p10, q.p90),
             "k10": float(kaps.loc[0.1]), "k90": float(kaps.loc[0.9]),
-            "bn": (_dg.bant_genisligi(q.p10, q.p90, capacity_kwp) if capacity_kwp and capacity_kwp > 0 else None)}
+            "bn": (_dg.bant_genisligi(q.p10, q.p90, capacity_kwp) if capacity_kwp and capacity_kwp > 0 else None), **ic}
 
 
 PERSISTANS_AZAMI_GUN = 16   # G2-B3: naif kaynagi en cok 15 gun geriden (ufuk 15 gun) + 1 gun pay
@@ -278,7 +291,7 @@ def gece_skill(plant, pencere_gun: int = 10):
     tid, pid = plant["tenant_id"], plant["id"]
     with tenant_baglami(tid) as s:
         df = pd.read_sql(text(
-            "SELECT f.ts_utc, f.p50_kw, f.p10_kw, f.p90_kw, r.run_at, s.power_kw, "
+            "SELECT f.ts_utc, f.p50_kw, f.p10_kw, f.p90_kw, f.p25_kw, f.p75_kw, r.run_at, s.power_kw, "   # B5 (v2675): iç bant → PICP50
             " r.model, r.meteo_source, COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket, r.mode, r.kalibrasyon_id "   # B1 (v2674): mod kırılımı
             "FROM forecast_values f "
             "JOIN forecast_runs r ON r.id=f.run_id "
@@ -351,8 +364,8 @@ def gece_skill(plant, pencere_gun: int = 10):
             "INSERT INTO skill_daily(tenant_id,plant_id,date,horizon_bucket,"
             " mape,rmse,skill_vs_naive,naive_wmape,nmae,nrmse,nmbe,"
             " pinball_p10,pinball_p50,pinball_p90,crps,picp80,kapsama_p10,kapsama_p90,bant_n,cliper_wmape,skill_vs_cliper,hesap_zamani,"
-            " mode,kalibrasyon_id,mod_karisik)"
-            " VALUES(:t,:p,:g,:k,:m,:r,:s,:n,:na,:nr,:nb,:q10,:q50,:q90,:cr,:pc,:k10,:k90,:bn,:cw,:sc,now(),:md,CAST(:kid AS uuid),:mk) "
+            " mode,kalibrasyon_id,mod_karisik,picp50,ic_bant_n)"
+            " VALUES(:t,:p,:g,:k,:m,:r,:s,:n,:na,:nr,:nb,:q10,:q50,:q90,:cr,:pc,:k10,:k90,:bn,:cw,:sc,now(),:md,CAST(:kid AS uuid),:mk,:pc50,:icn) "
             "ON CONFLICT (plant_id,date,horizon_bucket) DO UPDATE SET "
             " hesap_zamani=now(), yeniden_hesap_sayisi=skill_daily.yeniden_hesap_sayisi+1,"   # v2.597 (F4-B): «yeniden hesaplandı» bayrağı
             " mape=EXCLUDED.mape, rmse=EXCLUDED.rmse,"
@@ -363,7 +376,8 @@ def gece_skill(plant, pencere_gun: int = 10):
             " pinball_p90=EXCLUDED.pinball_p90, crps=EXCLUDED.crps, picp80=EXCLUDED.picp80,"
             " kapsama_p10=EXCLUDED.kapsama_p10, kapsama_p90=EXCLUDED.kapsama_p90,"
             " bant_n=EXCLUDED.bant_n, cliper_wmape=EXCLUDED.cliper_wmape, skill_vs_cliper=EXCLUDED.skill_vs_cliper,"
-            " mode=EXCLUDED.mode, kalibrasyon_id=EXCLUDED.kalibrasyon_id, mod_karisik=EXCLUDED.mod_karisik"), satirlar)   # B1 (v2674)
+            " mode=EXCLUDED.mode, kalibrasyon_id=EXCLUDED.kalibrasyon_id, mod_karisik=EXCLUDED.mod_karisik,"   # B1 (v2674)
+            " picp50=EXCLUDED.picp50, ic_bant_n=EXCLUDED.ic_bant_n"), satirlar)   # B5 (v2675)
 
 
 def gece_ufuk_sigma(plant, pencere_gun: int = 60):

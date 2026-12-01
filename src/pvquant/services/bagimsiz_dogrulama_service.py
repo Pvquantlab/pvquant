@@ -113,9 +113,9 @@ def eslestir(secim: pd.DataFrame, saatler: pd.DataFrame, tz: str) -> pd.DataFram
     t = secim.copy() if secim is not None and not secim.empty else pd.DataFrame(columns=["ts_utc", "run_at", "run_id", "p50_kw", "p10_kw", "p90_kw", "physics_kw", "ufuk_s", "kova"])
     if not t.empty:
         t["ts_utc"] = pd.to_datetime(t["ts_utc"], utc=True)
-    d = s.merge(t[[c for c in ("ts_utc", "run_at", "run_id", "p50_kw", "p10_kw", "p90_kw", "physics_kw", "ham_fizik_kw", "ufuk_s", "kova", "etiket") if c in t.columns]], on="ts_utc", how="left")
+    d = s.merge(t[[c for c in ("ts_utc", "run_at", "run_id", "p50_kw", "p10_kw", "p90_kw", "p25_kw", "p75_kw", "physics_kw", "ham_fizik_kw", "ufuk_s", "kova", "etiket") if c in t.columns]], on="ts_utc", how="left")
     d["y"] = d["kwh"].where(d["durum"] == "olculdu")
-    for c in ("p50_kw", "p10_kw", "p90_kw", "physics_kw", "ham_fizik_kw"):   # B1 (v2674): ham fizik (eski koşularda NaN)
+    for c in ("p50_kw", "p10_kw", "p90_kw", "p25_kw", "p75_kw", "physics_kw", "ham_fizik_kw"):   # B1 (v2674): ham fizik; B5: iç bant (A/B'de NaN)
         if c not in d:
             d[c] = np.nan
         d[c] = pd.to_numeric(d[c], errors="coerce")
@@ -148,6 +148,7 @@ def metrikler(e: pd.DataFrame, kapasite: float, tahmin_kolonu: str = "p50_kw") -
     if n < ASGARI_SAAT:
         out.update({"wmape": None, "wmape_gunluk_ort": None, "mae_kw": None, "rmse_kw": None, "nmae": None, "nrmse": None, "mbe_kw": None, "nmbe": None,
                     "enerji_sapma_kwh_gun": None, "picp80": None, "p10_alti": None, "p90_ustu": None, "bant_genisligi_oran": None, "winkler_kw": None, "bant_n": 0,
+                    "picp50": None, "ic_bant_n": 0, "kapsama": kapsama_hukmu(None, None),
                     "not": f"en az {ASGARI_SAAT} gündüz saati gerekir"})
         return out
     y = e["y"].astype(float).values; f = e[tahmin_kolonu].astype(float).values
@@ -177,7 +178,33 @@ def metrikler(e: pd.DataFrame, kapasite: float, tahmin_kolonu: str = "p50_kw") -
         out["winkler_kw"] = _r(w.mean(), 1)
     else:
         out.update({"picp80": None, "p10_alti": None, "p90_ustu": None, "bant_genisligi_oran": None, "winkler_kw": None})
+    # B5 (v2675): iç bant kapsaması — yalnız p25/p75 dolu saatlerde (Mod C hibrit / GEFS); Mod A/B model bandında yok → None + açık not
+    ic = e[e["p25_kw"].notna() & e["p75_kw"].notna()] if "p25_kw" in e and "p75_kw" in e else e.iloc[0:0]
+    out["ic_bant_n"] = int(len(ic))
+    if len(ic) >= ASGARI_SAAT:
+        yi, li, hi2 = ic["y"].astype(float).values, ic["p25_kw"].astype(float).values, ic["p75_kw"].astype(float).values
+        out["picp50"] = _r(((yi >= li) & (yi <= hi2)).mean() * 100, 1)
+    else:
+        out["picp50"] = None
+        out["picp50_not"] = "iç bant (P25–P75) yok ya da yetersiz — Mod A/B model bandı iç kantil taşımaz" if len(ic) < ASGARI_SAAT else None
+    out["kapsama"] = kapsama_hukmu(out["picp80"], out["picp50"])
     return out
+
+
+PICP80_HEDEF = (75.0, 85.0)   # Aralık protokolü / pilot §4 (golge_service GOLGE_ESIKLER ile aynı; değiştirilmez)
+PICP50_HEDEF = (40.0, 60.0)   # B5: nominal 50 ± 10 (G2 C2 iç bant ölçümü 0,51)
+
+
+def kapsama_hukmu(picp80, picp50) -> dict:
+    """B5 (SAF). Kapsama hedefinden sapma: her bant için hedefte/dar/geniş/ölçülemedi; bant etiketi dürüst («nominal»: ampirik düzeltme yok)."""
+    def _h(v, hedef):
+        if v is None:
+            return "olculemedi"
+        return "hedefte" if hedef[0] <= v <= hedef[1] else ("dar" if v < hedef[0] else "genis")
+    h80, h50 = _h(picp80, PICP80_HEDEF), _h(picp50, PICP50_HEDEF)
+    return {"picp80_hedef": list(PICP80_HEDEF), "picp50_hedef": list(PICP50_HEDEF), "picp80_durum": h80, "picp50_durum": h50,
+            "uyari": [f"PICP80 {h80} (hedef {PICP80_HEDEF[0]:.0f}–{PICP80_HEDEF[1]:.0f})" for _ in [0] if h80 in ("dar", "genis")]
+                     + [f"PICP50 {h50} (hedef {PICP50_HEDEF[0]:.0f}–{PICP50_HEDEF[1]:.0f})" for _ in [0] if h50 in ("dar", "genis")]}
 
 
 def gece_davranisi(d: pd.DataFrame, kapasite: float) -> dict:
@@ -338,7 +365,7 @@ def mod_kesiti(e: pd.DataFrame, kapasite: float, kosular: pd.DataFrame | None) -
         mm = metrikler(g, kapasite)
         kids = sorted({str(x) for x in g["kalibrasyon_id"].dropna().unique()}) if "kalibrasyon_id" in g.columns else []
         out.append({"kesit": str(mod), "n_saat": mm["n_saat"], "n_gun": mm["n_gun"], "wmape": mm["wmape"], "mae_kw": mm["mae_kw"], "nmbe": mm["nmbe"],
-                    "picp80": mm["picp80"], "kalibrasyon_id": kids})
+                    "picp80": mm["picp80"], "picp50": mm.get("picp50"), "kapsama": mm.get("kapsama"), "kalibrasyon_id": kids})   # B5
     return out
 
 
@@ -431,7 +458,7 @@ def tahmin_oku(tenant_id, plant_id, bas: datetime, bit: datetime) -> tuple[pd.Da
     from pvquant.db import tenant_baglami
     with tenant_baglami(tenant_id) as s:
         df = pd.read_sql(text(
-            "SELECT f.ts_utc, f.run_id, r.run_at, f.p50_kw, f.p10_kw, f.p90_kw, f.physics_kw, f.ham_fizik_kw, r.model, r.meteo_source, "   # B1 (v2674)
+            "SELECT f.ts_utc, f.run_id, r.run_at, f.p50_kw, f.p10_kw, f.p90_kw, f.p25_kw, f.p75_kw, f.physics_kw, f.ham_fizik_kw, r.model, r.meteo_source, "   # B1 (v2674) + B5 iç bant
             "COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket FROM forecast_values f JOIN forecast_runs r ON r.id = f.run_id "
             "WHERE f.plant_id = CAST(:p AS uuid) AND f.ts_utc >= :a AND f.ts_utc < :b ORDER BY f.ts_utc, r.run_at"),
             s.connection(), params={"p": plant_id, "a": bas, "b": bit}, parse_dates=["ts_utc", "run_at"])
