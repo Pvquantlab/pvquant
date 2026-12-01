@@ -82,7 +82,8 @@ def test_golge_c_bekcisi_fail_closed_ve_musteri_bayragindan_bagimsiz(tmp_path):
     assert a["etkin"] is False
     acildi = []
     g = TahminGirdisi(mode="C")
-    bek.ml_artefakti_sec(g, "/x/model.pkl", bek.golge_aktivasyon(_ayar(mod_c_golge="acik")), yukle=lambda y: acildi.append(y), sha16=lambda y: "deadbeefdeadbeef")
+    bek.ml_artefakti_sec(g, "/x/model.pkl", bek.golge_aktivasyon(_ayar(mod_c_golge="acik")), yukle=lambda y: acildi.append(y), sha16=lambda y: "deadbeefdeadbeef",
+                         santral_onay_gerekli=False)   # C2: gölge yolu (müşteriye çıkmaz) — santral onay kaydı yerine onaylı sha listesi şart
     assert g.mode == "B" and g.geri_dusus == bek.GERI_DUSUS_ONAYSIZ and acildi == [], "onaysız sha → pickle açılmaz"
 
 

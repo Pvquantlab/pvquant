@@ -38,8 +38,28 @@ def imza(satir: dict) -> str:
     return f"{satir['job']}|{pid}|{tur}"
 
 
+def izleme_sinyalleri(s, simdi: dt.datetime, pencere_saat: int = 26) -> list[dict]:
+    """C4: son `mod_c_izleme` koşusunun (pencere içinde) yapılı uyarıları → aynı sinyal biçimi (imza hazır: mod_c_izleme|santral8|kod).
+    Sonuç okunamaz / alan yoksa boş (sessiz değil: izleme işi kendi satırını yazar). Tekilleme `karar` içinde (TEKRAR_SAAT) — çift uyarı yok."""
+    try:
+        r = s.execute(text("SELECT sonuc_json FROM jobs_log WHERE job = 'mod_c_izleme' AND started >= :s - (:h * interval '1 hour') "
+                           "ORDER BY started DESC LIMIT 1"), {"s": simdi, "h": pencere_saat}).scalar()
+    except Exception:
+        return []
+    if not r:
+        return []
+    d = r if isinstance(r, dict) else (json.loads(r) if isinstance(r, str) else {})
+    out = []
+    for u in (d.get("uyarilar") or []) if isinstance(d, dict) else []:
+        if not isinstance(u, dict) or not u.get("imza") or u.get("seviye") == "bilgi":   # bilgi düzeyi e-posta üretmez (günlükte kalır)
+            continue
+        out.append({"imza": str(u["imza"]), "job": "mod_c_izleme", "plant": str(u.get("plant") or "-")[:8], "zaman": u.get("zaman"),
+                    "metin": _suz(f"[{u.get('seviye')}] {u.get('metin')}")})
+    return out
+
+
 def sinyaller(s, simdi: dt.datetime, pencere_saat: int = PENCERE_SAAT) -> list[dict]:
-    """Son pencere içindeki başarısız işler (kendisi hariç); imza başına tek satır (en yeni)."""
+    """Son pencere içindeki başarısız işler (kendisi hariç); imza başına tek satır (en yeni). C4: + mod_c_izleme uyarıları (aynı tekilleme)."""
     rows = s.execute(text(
         "SELECT job, plant_id, started, detail FROM jobs_log WHERE status = 'error' AND job <> :kendi "
         "AND started >= :s - (:h * interval '1 hour') ORDER BY started DESC"), {"kendi": JOB_ADI, "s": simdi, "h": pencere_saat}).mappings().all()
@@ -49,6 +69,8 @@ def sinyaller(s, simdi: dt.datetime, pencere_saat: int = PENCERE_SAAT) -> list[d
         if k not in out:
             out[k] = {"imza": k, "job": r["job"], "plant": str(r["plant_id"] or "-")[:8], "zaman": r["started"].isoformat() if r["started"] else None,
                       "metin": _suz(r["detail"])}
+    for g in izleme_sinyalleri(s, simdi):
+        out.setdefault(g["imza"], g)
     return list(out.values())
 
 

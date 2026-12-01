@@ -69,6 +69,10 @@ def test_db_fiyat_surumu_yalniz_ekleme_ve_itibariyle():
         ps.kaydet(pd.DataFrame({"ptf": [1000.0, 1150.0, 1200.0], "smf": [900.0, 950.0, 1000.0], "yon": ["acik", "fazla", "dengede"], "kaynak": "epias"}, index=idx))
         with sistem_baglami() as s:
             assert s.execute(text("SELECT count(*) FROM piyasa_fiyat_surum WHERE ts_utc >= :a"), {"a": bas}).scalar() == 6
+            # C6 tanı (01.12.2026): tam koşuda 1× guncel['ptf'] senaryo (2651,81) döndü = piyasa_fiyat satırları okuma anında yoktu; izole/4 sıra
+            # koşuda yeniden üretilemedi. Bu assert hatayı KAYNAĞINDA yakalar (güncel tablo mu, sürüm tablosu mu, okuma mu) — skip/retry YOK.
+            guncel_n = s.execute(text("SELECT count(*), string_agg(DISTINCT kaynak, ',') FROM piyasa_fiyat WHERE ts_utc >= :a"), {"a": bas}).first()
+            assert guncel_n[0] == 3, f"piyasa_fiyat güncel satırları kaydet sonrası yok/eksik: {tuple(guncel_n)} (eşzamanlı silme/temizlik şüphesi)"
         guncel = ps.fiyatlar(idx)
         eski = ps.fiyatlar(idx, itibariyle=t1)
         assert list(guncel["ptf"]) == [1000.0, 1150.0, 1200.0] and list(guncel["kaynak"]) == ["epias"] * 3
