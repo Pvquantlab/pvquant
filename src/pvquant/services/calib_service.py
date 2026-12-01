@@ -2,6 +2,7 @@
 Zeyilname v1.6: quality_json 4 alanli sozlesme (mape_pct/mape_before_pct/
 deviation_pct/deviation_before_pct + warnings)."""
 from __future__ import annotations
+import hashlib
 import json, pickle, pathlib
 import pandas as pd
 from sqlalchemy import text
@@ -117,6 +118,60 @@ def mod_b_kapisi(n_valid_hours, holdout_wmape_pct, deviation_pct, onceki_holdout
         if hw > o + MOD_B_CHALLENGER_TOLERANS_PT:
             return False, f"challenger holdout %{hw:.1f} > önceki aktif %{o:.1f} + {MOD_B_CHALLENGER_TOLERANS_PT:g} pt"
     return True, "kapı geçti"
+
+
+SAMPIYON_TOLERANS_PT = 3.0   # C2: aday holdout WMAPE ≤ şampiyon + 3 pt (B2 challenger toleransıyla aynı; eşik değil, kıyas payı)
+
+
+def sampiyon_karari(aday_wmape, sampiyon_wmape, *, sampiyon_var: bool, tolerans_pt: float = SAMPIYON_TOLERANS_PT) -> tuple[str, str]:
+    """C2 (SAF). Champion/challenger: şampiyon yoksa aday şampiyon; aday skorlanamadıysa reddedilir (kanıtsız artefakt servis edilmez);
+    şampiyon skorlanamadıysa (artefakt yüklenemez ∧ kayıtlı metrik yok) aday şampiyon olur (şampiyon zaten servis edemez);
+    aday ≤ şampiyon + tolerans → şampiyon; aksi reddedildi (şampiyon korunur). Döner (karar, neden)."""
+    if not sampiyon_var:
+        return "sampiyon", "ilk artefakt (şampiyon yok)"
+    if aday_wmape is None or aday_wmape != aday_wmape:
+        return "reddedildi", "aday holdout skoru hesaplanamadı"
+    if sampiyon_wmape is None or sampiyon_wmape != sampiyon_wmape:
+        return "sampiyon", "şampiyon skorlanamadı (artefakt yüklenemez, kayıtlı metrik yok) — aday devralır"
+    if float(aday_wmape) <= float(sampiyon_wmape) + tolerans_pt:
+        return "sampiyon", f"aday %{float(aday_wmape):.2f} ≤ şampiyon %{float(sampiyon_wmape):.2f} + {tolerans_pt:g} pt"
+    return "reddedildi", f"aday %{float(aday_wmape):.2f} > şampiyon %{float(sampiyon_wmape):.2f} + {tolerans_pt:g} pt — şampiyon korunur"
+
+
+def sampiyon_holdout_wmape(model, meteo, scada, kesim_holdout, threshold_kw: float = 1.0) -> float | None:
+    """C2: bir hibrit artefaktı adayın HOLDOUT diliminde (kesim_holdout'tan sonra) ölçümle skorlar — aday ve şampiyon için AYNI fonksiyon,
+    aynı saatler, aynı eşik = eşdeğer doğrulama verisi. Model/meteo/ölçüm yoksa ya da ortak gündüz saati < 24 → None (uydurma yok)."""
+    if model is None or kesim_holdout is None:
+        return None
+    try:
+        from pvquant.pipeline.hybrid_ui import hybrid_forecast_hourly
+        hh = hybrid_forecast_hourly(model, meteo)
+        if hh is None or "p50_kw" not in hh:
+            return None
+        pred = pd.to_numeric(hh["p50_kw"], errors="coerce")
+        y = pd.Series(scada.power_kw).dropna()
+        kesim = pd.Timestamp(kesim_holdout)
+        kesim = kesim.tz_localize("UTC") if kesim.tzinfo is None else kesim.tz_convert("UTC")
+        y = y[y.index >= kesim]
+        ortak = pred.index.intersection(y.index)
+        if len(ortak) == 0:
+            return None
+        yy, pp = y.loc[ortak].astype(float), pred.loc[ortak].astype(float)
+        m = (yy > threshold_kw) & pp.notna()
+        if int(m.sum()) < 24 or float(yy[m].sum()) <= 0:
+            return None
+        return float((pp[m] - yy[m]).abs().sum() / yy[m].sum() * 100.0)
+    except Exception:   # skorlama yardımcı; kalibrasyonu düşürmez → None = «bilinmiyor»
+        return None
+
+
+def _artefakt_yukle(yol):
+    """C2: şampiyon artefaktını kıyas için yükler (yalnız kalibrasyon işi; servis yolu bekçi üzerinden ayrı). Yoksa/bozuksa None."""
+    try:
+        with open(yol, "rb") as f:
+            return pickle.load(f)
+    except Exception:
+        return None
 
 
 def onceki_aktif_holdout(tenant_id, plant_id) -> float | None:
@@ -522,17 +577,46 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
              "g": json.dumps(gate) if gate else None,
              "n": cr.n_valid_hours}).scalar()
         if hyb is not None:
+            # C2 (01.12.2026): artefakt yaşam döngüsü — değişmez kayıt (yol + sha256 + holdout), santral başına sürüm, champion/challenger.
+            # Aday ve mevcut şampiyon AYNI holdout diliminde (adayın kronolojik holdout kesimi) aynı fonksiyonla skorlanır (eşdeğer veri);
+            # aday ≤ şampiyon + tolerans ise şampiyon olur, aksi «reddedildi» olarak kaydedilir ve şampiyon korunur. Müşteri aktivasyonu
+            # ayrı (mod_c_aktivasyon); yeni şampiyon için onay satırı gerekir (sha eşleşmezse bekçi B'ye düşer).
             yol = ARTIFACT_DIR / f"hyb_{plant['id']}_{cal_id}.pkl"
+            _bayt = pickle.dumps(hyb.model)
             with open(yol, "wb") as f:
-                pickle.dump(hyb.model, f)
+                f.write(_bayt)
+            _sha256 = hashlib.sha256(_bayt).hexdigest()
+            _kesim = ((getattr(hyb.model, "_bolme", None) or {}).get("kesim_holdout"))
+            _samp = s.execute(text("SELECT id, artifact_path, holdout_json, artefakt_sha16, surum FROM ml_models WHERE plant_id=:p AND active "
+                                   "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).mappings().first()
+            _aday_skor = sampiyon_holdout_wmape(hyb.model, meteo, scada, _kesim)
+            _samp_skor, _samp_kaynak = None, None
+            if _samp is not None:
+                _samp_model = _artefakt_yukle(_samp["artifact_path"])
+                _samp_skor = sampiyon_holdout_wmape(_samp_model, meteo, scada, _kesim) if _samp_model is not None else None
+                _samp_kaynak = "esdeger_dilim" if _samp_skor is not None else None
+                if _samp_skor is None and isinstance(_samp["holdout_json"], dict):
+                    _samp_skor, _samp_kaynak = _samp["holdout_json"].get("holdout_wmape_pct"), "kayitli_metrik"
+            karar, k_neden = sampiyon_karari(_aday_skor if _aday_skor is not None else getattr(res, "holdout_wmape_pct", None), _samp_skor,
+                                             sampiyon_var=_samp is not None)
+            _surum = int(s.execute(text("SELECT COALESCE(max(surum), 0) + 1 FROM ml_models WHERE plant_id=:p"), {"p": plant["id"]}).scalar() or 1)
+            _holdout = {**session_ozeti(hyb), "kesim_holdout": _kesim, "bolme": (getattr(hyb.model, "_bolme", None) or None),
+                        "aday_esdeger_wmape_pct": _aday_skor}
+            _kiyas = {"karar": karar, "neden": k_neden, "aday_wmape_pct": _aday_skor, "sampiyon_wmape_pct": _samp_skor,
+                      "sampiyon_kaynak": _samp_kaynak, "sampiyon_id": (str(_samp["id"]) if _samp is not None else None),
+                      "tolerans_pt": SAMPIYON_TOLERANS_PT}
+            if karar == "sampiyon":
+                s.execute(text("UPDATE ml_models SET active=false, onay_durumu = CASE WHEN onay_durumu IN ('sampiyon','eski') THEN 'emekli' ELSE onay_durumu END "
+                               "WHERE plant_id=:p AND active"), {"p": plant["id"]})
             s.execute(text(
-                "UPDATE ml_models SET active=false WHERE plant_id=:p"),
-                {"p": plant["id"]})
-            s.execute(text(
-                "INSERT INTO ml_models(tenant_id,plant_id,artifact_path,"
-                " training_report_json,active) VALUES(:t,:p,:y,:r,true)"),
-                {"t": tenant_id, "p": plant["id"], "y": str(yol),
-                 "r": json.dumps(session_ozeti(hyb), default=str)})
+                "INSERT INTO ml_models(tenant_id,plant_id,artifact_path,training_report_json,active,artefakt_sha16,artefakt_sha256,surum,"
+                " onay_durumu,holdout_json,kiyas_json,red_neden) VALUES(:t,:p,:y,CAST(:r AS jsonb),:a,:s16,:s256,:su,:od,CAST(:h AS jsonb),"
+                " CAST(:k AS jsonb),:rn)"),
+                {"t": tenant_id, "p": plant["id"], "y": str(yol), "r": json.dumps(session_ozeti(hyb), default=str), "a": karar == "sampiyon",
+                 "s16": _sha256[:16], "s256": _sha256, "su": _surum, "od": karar, "h": json.dumps(_holdout, default=str),
+                 "k": json.dumps(_kiyas, default=str), "rn": (k_neden if karar == "reddedildi" else None)})
+            if gate is not None:
+                gate["sampiyon"] = _kiyas
     sonuc["calibration_id"] = str(cal_id)
     sonuc["gate"] = gate
     # Faz 1 Mod C bekçisi (27.11.2026): ml_models(active=true) «en son artefakt» demektir, MÜŞTERİ aktivasyonu DEĞİL —

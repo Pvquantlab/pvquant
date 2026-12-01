@@ -122,7 +122,7 @@ def girdileri_topla(tenant_id, plant: dict, days: int) -> TahminGirdisi:
             "WHERE plant_id=:p AND active "
             "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).first()
         ml = s.execute(text(
-            "SELECT id, artifact_path FROM ml_models "
+            "SELECT id, artifact_path, artefakt_sha16 FROM ml_models "
             "WHERE plant_id=:p AND active "
             "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).first()
     g = TahminGirdisi(mode=(cal.mode if cal else "A"), kalibrasyon_id=(cal.id if cal else None),
@@ -131,8 +131,13 @@ def girdileri_topla(tenant_id, plant: dict, days: int) -> TahminGirdisi:
         # Faz 1 Mod C bekçisi (27.11.2026): aktivasyon = ayar `mod_c_musteri=acik` ∧ artefakt sha16 onay listesinde ∧ kodla uyumlu;
         # aksi B + geri_dusus (mod_c_kapali | hibrit_artefakt_yok [v2.80 vakası] | hibrit_artefakt_onaysiz | hibrit_artefakt_uyumsuz).
         # Onaysız dosya için pickle yüklenmez. Kalibrasyon kaydı/kapı değişmez; yalnız servis kararı.
+        from pvquant.services.mod_c_aktivasyon_service import son_onay
         from pvquant.services.mod_c_bekcisi import ml_artefakti_sec
-        ml_artefakti_sec(g, (ml.artifact_path if ml else None), yukle=_model_yukle, sha16=_artefakt_sha16)
+        try:
+            _onay = son_onay(tenant_id, plant["id"])   # C2: santral kapsamlı, tam artefakta bağlı onay kaydı (yoksa None → B)
+        except Exception:   # tablo/okuma hatası → fail-closed (B); hata yutulmaz, künye santral_onaysiz der
+            _onay = None
+        ml_artefakti_sec(g, (ml.artifact_path if ml else None), yukle=_model_yukle, sha16=_artefakt_sha16, santral_onay=_onay)
         if g.mode == "C":
             g.ml_model_id = ml.id
     g.uyeler, g.ensemble_kosu_zamani = _es.uyeler_getir(plant, days)
