@@ -97,6 +97,7 @@ function getir<T>(yol: string): Promise<T> {
     }
     const veri = (await y.json()) as T;
     bellekte.set(yol, { veri, zaman: Date.now() });
+    if (TAHMIN_YOLU.test(yol)) tahminKanal.yay();   // v2.673: üst şerit servis edilen modu aynı yanıttan okur (yeni istek yok)
     bayatIsle(yol, y.headers.get("x-bayat") === "1"); surumIsle(y.headers.get("x-pvq-yazilim"));
     return veri;
   })();
@@ -115,6 +116,10 @@ const bayatZamanlayici = new Map<string, number>();   // yol → planlı yeniden
 /** inceleme (19.11): dinleyici kanalı — bayat ve sürüm sinyalleri aynı kalıbı paylaşır (kayıt → çıkarıcı; yay). */
 function kanal() { const d = new Set<() => void>(); return { dinle: (f: () => void) => { d.add(f); return () => { d.delete(f); }; }, yay: () => { for (const f of d) f(); } }; }
 const bayatKanal = kanal();
+/** v2.673 (01.12): tahmin yanıtı önbelleğe girdiğinde yayılır — Kabuk üst şeridi santralın SERVİS EDİLEN modunu buradan izler. */
+const TAHMIN_YOLU = /^\/v1\/plants\/[^/]+\/forecast\?hours=\d+$/;
+const tahminKanal = kanal();
+export const tahminDinle = tahminKanal.dinle;
 // 19.11 (canlı özellik testi, Bulgu 7 — sürüm kayması): api her yanıta X-PVQ-Yazilim yazar (X-PVQ-Surum KGÜP arşiv sürümüdür); sayfa ömründe ilk görülen değer saklanır, değişince
 // «yeni sürüm» bayrağı kalkar (Kabuk çipi) ve sonraki sayfa geçişi App.sayfaSec'te bir kez yeniden yükler. Hemen yenileme yok: formdaki girdi kaybolmasın.
 // Neden: v2.637 dağıtımında açık sekme eski paketle yeni api gövdesini (200 {yok:true}) alıp Kalibrasyon'da çöktü; paket kimliği derlemeye gerekmez, ilk görülenle kıyas yeter.
@@ -202,6 +207,16 @@ function saatlikKiyasYolu(p: string, donem?: string | null, uretim?: string | nu
 export const bellekten = {
   ozet: (p: string): SantralOzeti | undefined => { const g = bellektenOku<OzetYanit>(`/v1/plants/${p}/summary`); return g ? uyarlaOzet(g) : undefined; },
   tahmin: (p: string, u: Ufuk): TahminSerisi | undefined => { const g = bellektenOku<ForecastYanit>(`/v1/plants/${p}/forecast?hours=${UFUK_SAAT[u]}`); return g ? uyarla(g) : undefined; },
+  /** v2.673: santralın bellekteki EN YENİ tahmin yanıtından servis edilen mod (ufuklar arasında run_at en büyük); yanıt yoksa undefined — iddia yok.
+   *  plant_id yanıtın kendi alanıdır (istek yolundan türetilmez): santral geçişinde eski santralın yanıtı eşleşmez. */
+  servisModu: (p: string): { plant_id: string | null; mod: "A" | "B" | "C" | null; kosu_zamani: string } | undefined => {
+    let en: ForecastYanit | undefined;
+    for (const u of Object.keys(UFUK_SAAT) as Ufuk[]) {
+      const g = bellektenOku<ForecastYanit>(`/v1/plants/${p}/forecast?hours=${UFUK_SAAT[u]}`);
+      if (g && (!en || Date.parse(g.run_at ?? "") > Date.parse(en.run_at ?? ""))) en = g;
+    }
+    return en ? { plant_id: en.plant_id ?? null, mod: en.mode ?? null, kosu_zamani: en.run_at ?? "" } : undefined;
+  },
   karne: (p: string, gun = 60): Karne | undefined => {
     const k0 = bellektenOku<Karne>(`/v1/plants/${p}/skill?bucket=0-24&gun=${gun}`), k1 = bellektenOku<Karne>(`/v1/plants/${p}/skill?bucket=24-72&gun=${gun}`);
     return k0 && k1 ? { ...k0, gunluk: [...k0.gunluk, ...k1.gunluk] } : undefined;
