@@ -412,7 +412,7 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
                 from pvquant.services import secim_dogrulama as _sdm
                 _m_b, _m_c = _sdm.uretim_degerlendiriciler(scada, meteo, _plant_spec(plant), plant_ctx={
                     "capacity_kwp": plant["capacity_kwp"], "latitude": plant["lat"], "longitude": plant["lon"], "timezone": plant["tz"],
-                    "tilt": plant.get("tilt") or 20, "azimuth": plant.get("azimuth") or 180,
+                    "tilt": egim_azimut(plant)[0], "azimuth": egim_azimut(plant)[1],   # sıfır değer tuzağı: tek yardımcı (test_plant_spec_sifir_degerler)
                     "panel_technology": panel_teknolojisi(plant.get("panel_tech")), "ac_limit_kw": plant.get("ac_limit_kw")},
                     plant_name=plant["name"], threshold_kw=1.0)
                 _sd = _sdm.degerlendir(scada.power_kw.index, scada.power_kw, _m_b, _m_c, esik_kw=1.0)

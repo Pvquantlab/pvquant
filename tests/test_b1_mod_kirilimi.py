@@ -60,14 +60,16 @@ def _sentetik(gun: int = 30):
         ra = pd.Timestamp(g, tz="UTC") + pd.Timedelta(hours=3)
         mod = "A" if g.day < 16 else "B"
         for t in pd.date_range(ra.floor("h") + pd.Timedelta(hours=1), ra.floor("h") + pd.Timedelta(hours=48), freq="h"):
-            yt = float(y.get(t, 0.0)); p50 = max(0.0, yt * (1.05 + rng.normal(0, 0.05)))
+            yt = float(y.get(t, 0.0))
+            p50 = max(0.0, yt * (1.05 + rng.normal(0, 0.05)))
             rows.append({"ts_utc": t, "run_at": ra, "run_id": f"r{g.date()}", "p50_kw": p50, "p10_kw": p50 * 0.8, "p90_kw": p50 * 1.25,
                          "physics_kw": p50, "ham_fizik_kw": (max(0.0, yt * 1.30) if mod == "B" else p50), "model": "barhdadi_bennis", "meteo_source": "acik-nwp", "etiket": "yayin"})
     tahmin = pd.DataFrame(rows)
     kosular = tahmin.drop_duplicates("run_id")[["run_id", "run_at", "model", "meteo_source", "etiket"]].copy()
     kosular["mode"] = ["A" if pd.Timestamp(r).day < 16 else "B" for r in kosular["run_at"]]
     kosular["kalibrasyon_id"] = [None if m == "A" else "k1" for m in kosular["mode"]]
-    kosular["yazilim_surumu"] = "v-test"; kosular["nwp_kosu_zamani"] = pd.NaT
+    kosular["yazilim_surumu"] = "v-test"
+    kosular["nwp_kosu_zamani"] = pd.NaT
     return tahmin, saatler, y, kosular, bas_g, bit_g
 
 
