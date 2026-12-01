@@ -3,7 +3,7 @@
 import { NBSP, yuzde } from "./saf/bicim";
 import type { Kapsama } from "./saf/kapsama";
 
-export type LejantOgesi = { k: "p50" | "p50g" | "olc" | "bant" | "bantDis" | "bantIc" | "bos" | "art" | "p50k" | "nok" | "bantK" | "p50s" | "olcs" | "nokta" | "p50gs" | "icTek" | "sutunP50" | "sutunOlc" | "sutunKalan" | "biyik" | "gecmisP50"; uzun: string; kisa: string };
+export type LejantOgesi = { k: "p50" | "p50g" | "olc" | "bant" | "bantDis" | "bantIc" | "bos" | "art" | "p50k" | "nok" | "bantK" | "p50s" | "olcs" | "nokta" | "p50gs" | "icTek" | "sutunP50" | "sutunOlc" | "sutunKalan" | "biyik" | "gecmisP50" | "kismiOlc" | "sifir"; uzun: string; kisa: string };
 
 const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
   switch (k) {
@@ -13,7 +13,7 @@ const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
     case "bant": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /><rect className="b-ic" x={0} y={3} width={22} height={6} /></svg>;
     case "bantDis": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /></svg>;
     case "bantIc": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /><rect className="b-ic" x={0} y={0} width={22} height={12} /></svg>;
-    case "bos": return <svg width={16} height={10}><rect className="i-isaret" x={0} y={4} width={16} height={3} /></svg>;
+    case "bos": return <svg width={16} height={12}><rect className="g-bosluk-zemin" x={0} y={0} width={16} height={8} /><line className="g-bosluk-desen" x1={2} y1={8} x2={8} y2={0} /><line className="g-bosluk-desen" x1={8} y1={8} x2={14} y2={0} /><rect className="i-isaret" x={0} y={9} width={16} height={3} /></svg>;
     case "art": return <svg width={22} height={12}><rect className="a-bant" x={0} y={1} width={22} height={10} /><path className="a-cizgi" d="M0,8H10V4H22" /></svg>;
     case "p50k": return <svg width={18} height={10}><line className="k-p50" x1={0} x2={18} y1={5} y2={5} /></svg>;
     case "nok": return <svg width={10} height={10}><circle className="k-olc" cx={5} cy={5} r={3.5} /></svg>;
@@ -27,6 +27,8 @@ const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
     case "sutunKalan": return <svg width={12} height={12}><rect className="s-sutun-kalan" x={1.5} y={0.5} width={9} height={11} /></svg>;
     case "biyik": return <svg width={12} height={12}><line className="s-biyik" x1={6.5} x2={6.5} y1={0} y2={12} /><line className="s-biyik" x1={2} x2={11} y1={0.5} y2={0.5} /><line className="s-biyik" x1={2} x2={11} y1={11.5} y2={11.5} /><line className="s-biyik-ic" x1={6.5} x2={6.5} y1={3} y2={9} /></svg>;
     case "gecmisP50": return <svg width={16} height={10}><line className="s-gecmis-p50" x1={0} x2={16} y1={5.5} y2={5.5} /></svg>;
+    case "kismiOlc": return <svg width={14} height={12}><defs><pattern id="k2s-kismi-desen-l" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect className="s-kismi-zemin" width={6} height={6} /><line className="s-kismi-cizgi" x1={0} y1={0} x2={0} y2={6} strokeWidth={1.2} /></pattern></defs><rect className="s-kismi-olc" style={{ fill: "url(#k2s-kismi-desen-l)" }} x={1.5} y={0.5} width={11} height={11} /></svg>;
+    case "sifir": return <svg width={14} height={10}><line className="s-sifir" x1={1} x2={13} y1={8} y2={8} /></svg>;
     case "bantK": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /><rect className="b-ic" x={0} y={3} width={22} height={6} /></svg>;
   }
 };

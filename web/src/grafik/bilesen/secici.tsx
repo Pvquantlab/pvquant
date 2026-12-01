@@ -8,7 +8,7 @@ import { K2SGrafik } from "../k2/SurekliGrafik";   // 01.12 görsel düzeltme PR
 export const GRAFIK_V2 = true;
 
 /** Eski bileşen: localStorage.pvq_grafik = "eski" (kalıcı) ya da URL'de ?grafik=eski (sekme bazlı A/B karşılaştırma için). */
-function surekliIstendi(): boolean {
+export function surekliIstendi(): boolean {
   try {
     if (typeof location !== "undefined" && /[?&]grafik=surekli\b/.test(location.search)) return true;
     return localStorage.getItem("pvq_grafik") === "surekli";

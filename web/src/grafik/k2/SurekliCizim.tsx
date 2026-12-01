@@ -52,13 +52,17 @@ function SurekliCizimIc(p: SurekliProps) {
     if (gs.length && gs[0].dogus > bas) gece.push({ x0: X(bas), x1: X(Math.min(gs[0].dogus, bit)) });
     for (let i = 0; i < gs.length; i++) { const s0 = Math.max(gs[i].batis, bas), s1 = Math.min(i + 1 < gs.length ? gs[i + 1].dogus : bit, bit); if (s1 > s0) gece.push({ x0: X(s0), x1: X(s1) }); }
     // gün şeridi
+    let sonSag = -Infinity;
     const gunSerit = gunler.filter((d) => d.takvimBit > bas && d.takvimBas < bit).map((d) => {
       const x0 = Math.max(L.padL, X(d.takvimBas)), x1 = Math.min(L.padL + L.plotW, X(d.takvimBit)), w = x1 - x0;
       const ad = gunKisa(d.takvimBas + 12 * 3_600_000, tz), parcalar = ad.split(" "), kisaAd = parcalar[0], tarih = parcalar.slice(1).join(" ");
       const metrik = d.bugun ? "BUGÜN" : "";   // tur 3: gün başlığı sade — günlük metrikler tablo/okumada
       const cls = "t-bugun";
-      const adGoster = w >= gen(ad, F.gun) + 8 ? ad : w >= gen(tarih, F.gun) + 6 ? tarih : w >= gen(kisaAd, F.gun) + 6 ? kisaAd : "";   // kırpılmaz: tam → tarih → gün adı → yok
-      const yarim = gen(adGoster, F.gun) / 2, cxS = Math.max(L.padL + yarim, Math.min(L.padL + L.plotW - yarim, (x0 + x1) / 2));
+      // tur 7: uçtaki kısa günler de TAM etiket alır — etiket çizim alanı dışına (SVG içinde) taşabilir, komşu etiketle çakışmaz
+      const adaylar = [ad, tarih, kisaAd];
+      let adGoster = "", cxS = (x0 + x1) / 2;
+      for (const a of adaylar) { const yarim = gen(a, F.gun) / 2, c = Math.max(yarim + 1, Math.min(L.W - yarim - 1, (x0 + x1) / 2)); if (c - yarim >= sonSag + 6) { adGoster = a; cxS = c; break; } }
+      if (adGoster) sonSag = cxS + gen(adGoster, F.gun) / 2;
       const mGoster = metrik && w >= gen(metrik, F.etiket) + 8 ? metrik : "";
       return { x0, x1, cx: Math.round(cxS), ad: adGoster, metrik: mGoster, cls, sinir: d.takvimBas > bas };
     });
@@ -68,7 +72,7 @@ function SurekliCizimIc(p: SurekliProps) {
     return { dis, ic, p50, olc, nokta, noktaOlc, gece, gunSerit, xEtiket };
   }, [ss, basamak, X, Y, L, v.gunes, bas, bit, gunler, tz, b, gen, F, fEks]);
   const tikler = olcek.tik.filter((t) => t > 0 && t !== acKw), tikHane = adimHane(olcek.adim, b);
-  const tikEtiket = tikler.filter((t) => Y(t) - 8 >= L.padT), ust = tikEtiket[tikEtiket.length - 1];
+  const tikEtiket = tikler.filter((t) => Y(t) >= L.padT), ust = tikEtiket[tikEtiket.length - 1];   // tur 7: üst tik (tavan) etiketli
   const sec = secI != null ? ss[secI] : null;
   const hs = simdi >= bas && simdi < bit ? X(simdi) : null;
   const simdiMetin = `Şimdi ${saat(simdi, tz)}`, hw = Math.ceil(gen(simdiMetin, F.etiket)) + 12;
@@ -78,6 +82,7 @@ function SurekliCizimIc(p: SurekliProps) {
   const xr = L.padL + L.plotW;
   return (
     <svg width={L.W} height={H} viewBox={`0 0 ${L.W} ${H}`} aria-hidden="true" data-surekli="1" data-plot-h={L.plotH} data-pad-t={L.padT}>
+      <defs><pattern id="k2s-bosluk-desen" width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect className="g-bosluk-zemin" width={7} height={7} /><line className="g-bosluk-desen" x1={0} y1={0} x2={0} y2={7} strokeWidth={1} /></pattern></defs>
       {tikler.map((t) => <line key={"iz" + t} className="g-izgara" x1={L.padL} x2={xr} y1={Y(t) + 0.5} y2={Y(t) + 0.5} />)}
       {govde.gunSerit.filter((g) => g.sinir).map((g, i) => <line key={"gs" + i} className="g-gun" x1={Math.round(g.x0) + 0.5} x2={Math.round(g.x0) + 0.5} y1={L.padT - 4} y2={yb} />)}
       {yAc != null && <line className="g-ac" x1={L.padL} x2={xr} y1={yAc + 0.5} y2={yAc + 0.5} />}

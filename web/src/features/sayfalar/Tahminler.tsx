@@ -8,7 +8,7 @@ import { TAHMIN_ETIKETI } from "../../lib/durum";
 import { Meta } from "../../lib/Meta";
 import { useT0 } from "../../lib/useT0";
 import { type ActualPoint, type ForecastPoint, type Plant } from "./ProductionForecastChart";
-import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
+import { TahminGrafigiSecici, surekliIstendi } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici); 01.12: sürekli prototipte yardım tekil («nasıl okunur»)
 import {
   GUNLUK_MOD,
   dilimle,
@@ -173,14 +173,14 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
                 <> Hava tahmini kaynakları: {Object.entries(seri.nwp_bilesenler).map(([k, v]) => `${k} ${new Date(v).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`).join(" · ")}.</>
               )}
             </p>
-            <details className="aciklama">
+            {!surekliIstendi() && <details className="aciklama">
               <summary>Ne gösterir</summary>
               <p>
                 En son tahminin saatlik üretimi. P50 çizgisi beklenen üretim; iç bant P25–P75, dış bant P10–P90 (nominal
                 aralıklar; saatlerin %50 / %80'inin içinde kalması beklenir). Geçmiş saatlerdeki çizgi o saat için yayımlanmış tahmindir;
                 ölçülen üretim ayrı renkte çizilir. Değerler saatlik ortalamadır; tahminler güncellenmez, her yeni tahmin ayrıca kaydedilir.
               </p>
-            </details>
+            </details>}
           </Kart>
           <Kart baslik="Günlük toplamlar">
             {/* 23.10 altıncı tur: grafikle aynı dil — gövde ailesi + tabular (.veri.sayisal), mono kalktı */}

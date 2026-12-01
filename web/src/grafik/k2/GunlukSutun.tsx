@@ -26,7 +26,7 @@ function GunlukSutunIc({ G, L, olcek, b, tz, gen, F, sec }: Props) {
   const Y = (v: number) => Math.round(L.padT + L.plotH - (v / olcek.tavan) * L.plotH);
   const yb = L.padT + L.plotH, xr = L.padL + L.plotW, H = yb + L.padB;
   const tikler = olcek.tik.filter((t) => t > 0), hane = adimHane(olcek.adim, b);
-  const tikEtiket = tikler.filter((t) => Y(t) - 8 >= L.padT), ust = tikEtiket[tikEtiket.length - 1];
+  const tikEtiket = tikler.filter((t) => Y(t) >= L.padT), ust = tikEtiket[tikEtiket.length - 1];   // tur 7: üst tik etiketli
   const fEks = L.dar ? F.eksenDar : F.eksen;
   const etiket = (g: GunlukGun, w: number): string[] => {
     const tam = gunKisa(g.ms, tz).split(" "), ad = tam[0], tarih = tam.slice(1).join(" ");
@@ -35,6 +35,7 @@ function GunlukSutunIc({ G, L, olcek, b, tz, gen, F, sec }: Props) {
   };
   return (
     <svg width={L.W} height={H} viewBox={`0 0 ${L.W} ${H}`} aria-hidden="true" data-surekli="1" data-sutun="1" data-plot-h={L.plotH} data-pad-t={L.padT}>
+      <defs><pattern id="k2s-kismi-desen" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect className="s-kismi-zemin" width={6} height={6} /><line className="s-kismi-cizgi" x1={0} y1={0} x2={0} y2={6} strokeWidth={1.2} /></pattern></defs>
       <text className="t-eks" x={L.padL - 8} y={L.padT - 32} textAnchor="start">Günlük enerji (Σ saatlik P50), {b.enerji}</text>
       {tikler.map((t) => <line key={"iz" + t} className="g-izgara" x1={L.padL} x2={xr} y1={Y(t) + 0.5} y2={Y(t) + 0.5} />)}
       {sec != null && G[sec] && <rect className="imlec" x={L.padL + sec * L.cw} y={L.padT} width={L.cw} height={L.plotH} />}
@@ -42,14 +43,16 @@ function GunlukSutunIc({ G, L, olcek, b, tz, gen, F, sec }: Props) {
         const cx = Math.round(L.padL + (i + 0.5) * L.cw), x0 = cx - L.bw / 2;
         const el: React.ReactNode[] = [];
         if (g.gecmis) {
-          if (g.olculen != null) el.push(<rect key="o" className={"s-sutun-olc" + (g.kismi || g.eksikOlcum ? " s-kismi" : "")} x={x0} y={Y(g.olculen)} width={L.bw} height={Math.max(1, yb - Y(g.olculen))} />);
+          if (g.olculen != null) el.push(<rect key="o" className={g.kismi || g.eksikOlcum ? "s-kismi-olc" : "s-sutun-olc"} x={x0 + 0.5} y={Y(g.olculen) + 0.5} width={L.bw - 1} height={Math.max(1, yb - Y(g.olculen) - 1)} />);
           else el.push(<text key="oy" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">ölçüm yok</text>);
           if (g.p50 != null) el.push(<line key="p" className="s-gecmis-p50" x1={x0 - 3} x2={x0 + L.bw + 3} y1={Y(g.p50) + 0.5} y2={Y(g.p50) + 0.5} />);
         } else if (g.bugun) {
           const olc = g.olculenSimdiyeKadar ?? 0, kal = g.kalanP50;
           if (olc > 0) el.push(<rect key="o" className="s-sutun-olc" x={x0} y={Y(olc)} width={L.bw} height={Math.max(1, yb - Y(olc))} />);
-          if (kal != null) el.push(<rect key="k" className="s-sutun-kalan" x={x0} y={Y(olc + kal)} width={L.bw} height={Math.max(1, Y(olc) - Y(olc + kal))} />);
+          if (kal != null) el.push(<rect key="k" className="s-sutun-kalan" x={x0 + 0.5} y={Y(olc + kal) + 0.5} width={L.bw - 1} height={Math.max(1, Y(olc) - Y(olc + kal) - 1)} />, <line key="ku" className="s-kalan-ust" x1={x0} x2={x0 + L.bw} y1={Y(olc + kal) + 1} y2={Y(olc + kal) + 1} />);
           if (kal == null && olc === 0) el.push(<text key="y" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">veri yok</text>);
+        } else if (g.p50 != null && g.p50 === 0 && !g.kismi) {   // gerçek sıfır tahmin günü (tam gün): tabanda kobalt tik + «0»
+          el.push(<line key="s" className="s-sifir" x1={x0} x2={x0 + L.bw} y1={yb - 1} y2={yb - 1} />, <text key="st" className="t-eks f-thm" x={cx} y={yb - 6} textAnchor="middle">0</text>);
         } else if (g.p50 != null) {
           el.push(<rect key="p" className={"s-sutun-p50" + (g.kismi ? " s-kismi" : "")} x={x0} y={Y(g.p50)} width={L.bw} height={Math.max(1, yb - Y(g.p50))} />);
         } else el.push(<text key="y" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">veri yok</text>);

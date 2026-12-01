@@ -2,10 +2,10 @@
  *  Eksen merdiveni 1/2/2,5/5 × 10ⁿ, tavan yarım adıma yuvarlanır (boş üst bant ≤ %10). Değerler aynı birimde; veri değişmez. */
 
 export type Olcek = { adim: number; tavan: number; tik: number[] };
-export function eksenAdimlari(maks: number, hedef = 5): Olcek {
+export function eksenAdimlari(maks: number, hedef = 5, tamTik = false): Olcek {
   const m = Math.max(maks, 1e-9), ham = m / hedef, us = Math.pow(10, Math.floor(Math.log10(ham)));
   const adim = [1, 2, 2.5, 5, 10].map((k) => k * us).find((a) => a >= ham) ?? 10 * us;
-  const tavan = +(Math.ceil(m / (adim / 2)) * (adim / 2)).toPrecision(12);
+  const tavan = +(Math.ceil(m / (tamTik ? adim : adim / 2)) * (tamTik ? adim : adim / 2)).toPrecision(12);   // tamTik: üst ızgara çizgisi etiketli tik
   const tik: number[] = []; for (let v = 0; v <= tavan + 1e-9; v += adim) tik.push(+v.toPrecision(12));
   return { adim, tavan, tik };
 }
