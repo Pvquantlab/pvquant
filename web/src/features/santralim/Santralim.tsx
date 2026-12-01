@@ -15,7 +15,8 @@ import type { SantralOzeti, TahminSerisi, GunesYolu, SaatAyMatrisi } from "../..
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, YerTutucu, VeriDurumu, Katla } from "../sayfalar/parcalar";
-import ProductionForecastChart, { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
+import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
+import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
 
 /** 29.10 dil turu — alarm kuralı adları ve açıklamaları (arka uç KURAL_ETIKET ile aynı; sunucu etiket göndermese de kod görünmez).
@@ -108,7 +109,8 @@ const ESIK_ALANLARI: { k: string; etiket: string; yuzde?: boolean; aralik: strin
 ];
 import { sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr } from "../../lib/bicim";   // v2.641: dosyadaki yerel tarife sayiOku ile çakışmasın
 import { rolum } from "../../api/client";   // v2.641: izleyici rolünde yazma kontrolleri pasif
-import { t0Hesapla, simdiDegeri, simdiGercekSon, dilimle } from "../sayfalar/tahminPencere";   // G4-C1: kadran son tamamlanmış saatin ölçümü
+import { simdiDegeri, simdiGercekSon, dilimle } from "../sayfalar/tahminPencere";
+import { useT0 } from "../../lib/useT0";   // G4-C1: kadran son tamamlanmış saatin ölçümü
 /** G4-C1 (QA İ-2): kadran ve not — veri türüne göre ad; sentetik/arşiv «SCADA ölçümü» denmez. */
 const OLCUM_ADI: Record<string, string> = { canli: "SCADA ölçümü", sentetik: "sentetik veri", tarihsel_arsiv: "arşiv verisi", yok: "ölçüm" };
 /** D-9 (UAT 22.11): santral değişince ayar yanıtı gelene dek yazma yok — önceki santralın segmenti/UEVÇB'si yeni santrala gitmesin. */
@@ -527,7 +529,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   };
   const akKirli = !!ak && (akSecili.length !== ak.secili.length || akSecili.some((k) => !ak.secili.includes(k)));
   const akDeneme = () => { setAkMesaj(null); api.alarmDeneme(plantId).then((r) => setAkMesaj(r.gonderildi.length ? `Deneme gönderildi: ${r.gonderildi.join(", ")}${r.basarisiz.length ? ` · gönderilemedi: ${r.basarisiz.join(", ")}` : ""}` : `Deneme gönderilemedi: ${r.basarisiz.join(", ")}`)).catch((e) => setAkMesaj(`Deneme gönderilemedi: ${String((e as Error).message ?? e)}`)); };   // v2.641 (02C-B6)
-  const t0 = useMemo(() => t0Hesapla(Date.now()), []);
+  const t0 = useT0();   // E10 (K2 Teal): dakikalık/görünürlükte yenilenen çıpa (eskiden useMemo(..., []) ile bir kez)
   const nowVal = useMemo(
     () => (seri ? simdiDegeri(seri.saatlik, t0) : null), [seri, t0]);
   // v2.318 (K7): SCADA taze ise kadran GERÇEK ölçümü gösterir — o zaman yay amber
@@ -772,7 +774,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
       <Kart baslik="Bugün" alt="Saatlik üretim"
         sag={<span className="cip">saatlik çözünürlük</span>}>
         {seri && dilim && grafikSantral && (
-          <ProductionForecastChart
+          <TahminGrafigiSecici
             forecast={grafikTahmin}
             actual={grafikGercek}
             nowMs={t0}
@@ -782,6 +784,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
             plant={grafikSantral}
             features={GRAFIK_OZELLIKLERI}
             height={340}
+            kunye={{ kosuZamani: seri.kosu_zamani || null, mod: seri.mod }}
           />
         )}
         {/* G4-C1 (UAT G4-3): gerçekleşen seri artık API'den (geçmiş tamamlanmış saatler) — amber yalnız gerçekleşen. Sentetik/arşiv santralde

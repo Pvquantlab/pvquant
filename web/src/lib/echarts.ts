@@ -7,16 +7,16 @@
 import { use as parcalariKaydet } from "echarts/core";   // adı «use» — React kancası sanılmasın
 import { BarChart, CustomChart, LineChart, ScatterChart } from "echarts/charts";
 import {
-  AxisPointerComponent, DataZoomComponent, GraphicComponent, GridComponent, LegendComponent,
+  AriaComponent, AxisPointerComponent, DataZoomComponent, GraphicComponent, GridComponent, LegendComponent,
   MarkAreaComponent, MarkLineComponent, MarkPointComponent, TooltipComponent,
-} from "echarts/components";
+} from "echarts/components";   // 29.11 grafik-p0: AriaComponent (aria.enabled + decal desenleri; erişilebilirlik)
 import { LabelLayout } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 
 parcalariKaydet([
   LineChart, BarChart, ScatterChart, CustomChart,
   GridComponent, TooltipComponent, AxisPointerComponent, LegendComponent, DataZoomComponent,
-  MarkLineComponent, MarkAreaComponent, MarkPointComponent, GraphicComponent,
+  MarkLineComponent, MarkAreaComponent, MarkPointComponent, GraphicComponent, AriaComponent,
   LabelLayout, CanvasRenderer,
 ]);
 

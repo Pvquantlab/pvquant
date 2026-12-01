@@ -21,6 +21,7 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
   koyu/lacivert panel zemininde #E8940A kontrast için, beyaz vitrin zemininde #C27803
   (daha koyu, AA metin-komşuluğu) kullanılır. Kural: «amber tek ANLAM, zemine göre iki ton»;
   üçüncü bir amber tonu icat edilmez, iki ton birbirinin zeminine taşınmaz.
+- **Grafik katmanı jetonları (29–30.11.2026, grafik-p0-tahmin):** `--chart-gece` (gece şeridi; açık rgba(11,14,21,.045) / koyu rgba(255,255,255,.05) — ızgaradan soluk, veri rengi değil). `--chart-actual` ÖLÇÜLDÜ: #E8940A beyaz kartta 2,42:1 (<3:1) → açık yüz #C27803 (3,51:1), koyu yüz #E8940A (7,11:1) — iki-amber kararının panel uygulaması, anlam aynı. Grafik katmanında (`web/src/grafik/`) hex/rgb literal YASAK; bekçi `web/test/grafik/jeton.test.ts` (jeton varlığı + kontrast). **30.11 görsel partisi:** bant alfaları yükseltildi (açık dış .14→.20, iç .28→.42; koyu .18→.26, .34→.48), gün sınırı .16→.26, gece .045→.07 / .09 — «soluk/çamur» bulgusu; 15g görünümü günlük ENERJİ çubuğu (kWh/MWh) + P10–P90 bıyığı; grafik kromu `.tahmin-grafigi .tg-*` sınıfları (KPI şeridi, lejant+araç çubuğu, not). **30.11 yeniden tasarım (referans temelli, A/B):** `--chart-p50-strong` (gelecek P50 güçlü mürekkep; açık #1B4F8F 7,0:1, koyu #9CC7F2), `--chart-gun-cift` (çift gün zebra, Yön B), `--chart-gece-raf` (eksen üstü gece rafı, Yön B), `--t-kpi-grafik` 24 px; gün adı ikinci eksende («30 Kas Pzt»), saat ekseni 00:00 yazmaz; AC etiketi kutulu; yön seçimi `?yon=A|B` / `localStorage.pvq_grafik_yon` (karar sonrası tek yön kalır, diğeri silinir).
 - **Eylem #B11F47 (vitrin):** yalnız düğme/bağlantı/odak; dekor ve grafikte yasak
   (tek istisna: R24 h1 vurgusu — emsaller.md).
 
@@ -113,3 +114,11 @@ gövde renk/boyut ALMAZ (içinde form ve tablo var). Kart düzeyi `.ayar-gelismi
 | `--t-kucuk` | 12 px | küçük rozet, meta |
 
 Kural: bileşenlerde satır içi sayısal `fontSize` yazılmaz; jeton kullanılır (16.11'de 364 satır içi punto bu jetonlara çevrildi: 254 ikincil, 52 tablo, 18 düğme, kalanı etiket/küçük/kod). ECharts seçenek nesneleri (sayı ister) kural dışı. Ağırlık merdiveni 400 / 500 / 600; 700 kullanılmaz.
+
+## K2 Teal grafik jetonları (01.12.2026, `web/src/grafik/k2/k2.css`, YALNIZ `.k2` kapsamı)
+Direktif: `~/Desktop/PVQuant-Grafik-Arastirma-Opus/09_NIHAI_KARAR/FABLE_UYGULAMA_DIREKTIFI.md` §3 (ölçülmüş, değiştirilmez). Genel `--chart-*` jetonları
+DEĞİŞMEDİ; K2 kendi `--c-*` rollerini `.k2` kökünde tanımlar: tahmin ailesi petrol teal (`--c-p50` #0B5260, `--c-bant` #2A8B96 @ .225/.225 OCF),
+ölçülen koyu bakır (`--c-olculen` #9A3D12), nötr merdiven (#0E1A1D … #E7ECED). Koyu yüz: rol eşlemesi (`[data-tema="koyu"] .k2`: yüzey #181B23,
+P50 #8FD3DE, bant #3FA3AF, ölçülen #F0905B) — ölçüm `web/test/grafik/k2/koyu-olcum.md` (27 GEÇ / 0 KAL). Punto: 16/20/13/12(11)/14, tek aile
+`--font`. Yeni K2 jetonu `olc.mjs` ile ölçülmeden eklenmez. Mavi=tahmin/amber=gerçekleşen sözleşmesi K2'de teal=tahmin/bakır=ölçülen olarak sürer
+(ölçülen hâlâ sıcak ton, tahmin hâlâ soğuk; eylem rengi grafikte yok).

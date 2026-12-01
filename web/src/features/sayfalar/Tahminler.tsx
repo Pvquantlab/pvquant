@@ -6,13 +6,14 @@ import { Kart, Sayfa, sayiTr, SayfaIskeleti, YerTutucu } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { TAHMIN_ETIKETI } from "../../lib/durum";
 import { Meta } from "../../lib/Meta";
-import ProductionForecastChart, { type ActualPoint, type ForecastPoint, type Plant } from "./ProductionForecastChart";
+import { useT0 } from "../../lib/useT0";
+import { type ActualPoint, type ForecastPoint, type Plant } from "./ProductionForecastChart";
+import { TahminGrafigiSecici, surekliIstendi } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici); 01.12: sürekli prototipte yardım tekil («nasıl okunur»)
 import {
   GUNLUK_MOD,
   dilimle,
   gunlukToplamlar,
   simdiDegeri,
-  t0Hesapla,
   type Ufuk,
 } from "./tahminPencere";
 
@@ -68,7 +69,7 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
   const hazir = (seri !== undefined || cekD.seri !== "bekliyor") && (ozet !== undefined || cekD.ozet !== "bekliyor");
   const tazeleniyor = hazir && (cekD.seri === "bekliyor" || cekD.ozet === "bekliyor");
 
-  const t0 = useMemo(() => t0Hesapla(Date.now()), []);
+  const t0 = useT0();   // E10 (K2 Teal): dakikalık/görünürlükte yenilenen çıpa (eskiden useMemo(..., []) ile bir kez)
   const nowVal = useMemo(
     () => (seri ? simdiDegeri(seri.saatlik, t0) : null),
     [seri, t0],
@@ -142,11 +143,11 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
           <Kart
             baslik={
               GUNLUK_MOD[ufuk]
-                ? "Günlük tepe ve P10–P90 aralığı"
+                ? "15 günlük üretim tahmini"   /* 01.12 K2S tur 5: günlük enerji sütunları (Σ saatlik P50; günlük medyan değil) */
                 : "Saatlik tahmin ve P10–P90 aralığı"
             }
           >
-            <ProductionForecastChart
+            <TahminGrafigiSecici
               forecast={grafikTahmin}
               actual={grafikGercek}
               nowMs={t0}
@@ -156,6 +157,7 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
               plant={grafikSantral}
               features={GRAFIK_OZELLIKLERI}
               height={360}
+              kunye={{ kosuZamani: seri.kosu_zamani || null, ufukSaat: dilim.nominalSaat, mod: seri.mod }}
             />
             {/* G4-C1 (QA Ö-2): sentetik/arşiv santralde amber seri «ölçüm» diye okunmasın */}
             {grafikGercek.length > 0 && seri.gercek_veri_turu && seri.gercek_veri_turu !== "canli" && (
@@ -171,15 +173,14 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
                 <> Hava tahmini kaynakları: {Object.entries(seri.nwp_bilesenler).map(([k, v]) => `${k} ${new Date(v).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`).join(" · ")}.</>
               )}
             </p>
-            <details className="aciklama">
+            {!surekliIstendi() && <details className="aciklama">
               <summary>Ne gösterir</summary>
               <p>
-                En son tahminin saatlik üretimi. Mavi çizgi beklenen üretim (P50), mavi aralık
-                P10–P90 (saatlerin %80'inin içinde kalması beklenen koridor); soluk mavi bölüm geçmişte kalan
-                saatlerin tahminidir; amber çizgi varsa gerçekleşen üretimdir. Tahminler güncellenmez; her yeni tahmin
-                ayrıca kaydedilir.
+                En son tahminin saatlik üretimi. P50 çizgisi beklenen üretim; iç bant P25–P75, dış bant P10–P90 (nominal
+                aralıklar; saatlerin %50 / %80'inin içinde kalması beklenir). Geçmiş saatlerdeki çizgi o saat için yayımlanmış tahmindir;
+                ölçülen üretim ayrı renkte çizilir. Değerler saatlik ortalamadır; tahminler güncellenmez, her yeni tahmin ayrıca kaydedilir.
               </p>
-            </details>
+            </details>}
           </Kart>
           <Kart baslik="Günlük toplamlar">
             {/* 23.10 altıncı tur: grafikle aynı dil — gövde ailesi + tabular (.veri.sayisal), mono kalktı */}
