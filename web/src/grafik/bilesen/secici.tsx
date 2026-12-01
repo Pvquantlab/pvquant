@@ -1,29 +1,29 @@
-/** A/B seçici (grafik-p0-tahmin): yeni TahminGrafigi varsayılan; geri dönüş TEK satır — GRAFIK_V2 = false ya da tarayıcıda
- *  localStorage.pvq_grafik = "eski" (karşılaştırma için). Eski bileşen onaydan sonra ayrı commit'le kaldırılır. */
+/** Grafik seçici (v2.671, 01.12): VARSAYILAN = K2S «Sürekli» (Nordic Grid, React+SVG). Geri dönüşler tek anahtarla:
+ *  ?grafik=panel / localStorage.pvq_grafik="panel" → K2 gün panelleri; ?grafik=eski / "eski" → eski ECharts bileşeni (fallback, silinmez).
+ *  GRAFIK_V2 = false → eski bileşen. Yön C (TahminGrafigi) yalnız tip kaynağı. */
 import ProductionForecastChart from "../../features/sayfalar/ProductionForecastChart";
 import type { TahminGrafigiProps } from "./TahminGrafigi";
 import { K2Grafik } from "../k2/ProductionForecastChart";
-import { K2SGrafik } from "../k2/SurekliGrafik";   // 01.12 görsel düzeltme PROTOTİPİ: yalnız ?grafik=surekli / localStorage pvq_grafik=surekli ile   // 01.12 K2 Teal (React + SVG): GRAFIK_V2 dalı; Yön C (TahminGrafigi) ve eski bileşen onaydan sonra ayrı committe kaldırılır
+import { K2SGrafik } from "../k2/SurekliGrafik";
 
 export const GRAFIK_V2 = true;
+export type GrafikKipi = "surekli" | "panel" | "eski";
 
-/** Eski bileşen: localStorage.pvq_grafik = "eski" (kalıcı) ya da URL'de ?grafik=eski (sekme bazlı A/B karşılaştırma için). */
-export function surekliIstendi(): boolean {
+/** Kip: URL ?grafik= (sekme bazlı) > localStorage pvq_grafik (kalıcı) > varsayılan «surekli». Bilinmeyen değer varsayılana düşer. */
+export function grafikKipi(): GrafikKipi {
+  if (!GRAFIK_V2) return "eski";
   try {
-    if (typeof location !== "undefined" && /[?&]grafik=surekli\b/.test(location.search)) return true;
-    return localStorage.getItem("pvq_grafik") === "surekli";
-  } catch { return false; }
+    const m = typeof location !== "undefined" ? /[?&]grafik=(surekli|panel|eski)\b/.exec(location.search) : null;
+    const k = m ? m[1] : localStorage.getItem("pvq_grafik");
+    return k === "panel" || k === "eski" ? k : "surekli";
+  } catch { return "surekli"; }
 }
-function eskiIstendi(): boolean {
-  try {
-    if (typeof location !== "undefined" && /[?&]grafik=eski\b/.test(location.search)) return true;
-    return localStorage.getItem("pvq_grafik") === "eski";
-  } catch { return false; }
-}
+export const surekliIstendi = (): boolean => grafikKipi() === "surekli";
 
 export function TahminGrafigiSecici(p: TahminGrafigiProps) {
-  if (GRAFIK_V2 && surekliIstendi()) return <K2SGrafik {...p} />;
-  if (GRAFIK_V2 && !eskiIstendi()) return <K2Grafik {...p} />;
+  const kip = grafikKipi();
+  if (kip === "surekli") return <K2SGrafik {...p} />;
+  if (kip === "panel") return <K2Grafik {...p} />;
   const { kunye: _k, yukleniyor: _y, hata: _h, ...eski } = p;
   return <ProductionForecastChart {...eski} />;
 }

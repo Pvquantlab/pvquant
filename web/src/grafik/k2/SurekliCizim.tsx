@@ -70,7 +70,7 @@ function SurekliCizimIc(p: SurekliProps) {
     const adim = saatAdimi(L.hp, L.dar ? 30 : 96), xEtiket: { x: number; t: string }[] = [];   // tur 3: seyrek etiket (72 sa → 12:00, 24 sa → 3 sa)
     for (const s of ss) if (adim >= 24 ? s.saat === 12 : (s.saat % adim === 0 && s.saat !== 0)) { const x = X(s.t), t = `${String(s.saat).padStart(2, "0")}:00`, yar = gen(t, fEks) / 2; if (x - yar >= L.padL && x + yar <= L.padL + L.plotW) xEtiket.push({ x, t }); }
     return { dis, ic, p50, olc, nokta, noktaOlc, gece, gunSerit, xEtiket };
-  }, [ss, basamak, X, Y, L, v.gunes, bas, bit, gunler, tz, b, gen, F, fEks]);
+  }, [ss, basamak, X, Y, L, v.gunes, bas, bit, gunler, tz, gen, F, fEks]);
   const tikler = olcek.tik.filter((t) => t > 0 && t !== acKw), tikHane = adimHane(olcek.adim, b);
   const tikEtiket = tikler.filter((t) => Y(t) >= L.padT), ust = tikEtiket[tikEtiket.length - 1];   // tur 7: üst tik (tavan) etiketli
   const sec = secI != null ? ss[secI] : null;
