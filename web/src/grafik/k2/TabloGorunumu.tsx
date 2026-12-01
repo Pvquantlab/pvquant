@@ -7,13 +7,16 @@ import type { Gun } from "./saf/gunModeli";
 import type { GunlukGun } from "./saf/gunluk";
 import { geceMi, type Satir, type Veri } from "./saf/veriHazirla";
 
-type Props = { v: Veri; gunler: Gun[]; G15: GunlukGun[] | null; b: Birim; tz: string; B: BugunAyrimi | null; yayinMs: number | null; aria: string };
+type Props = { v: Veri; gunler: Gun[]; G15: GunlukGun[] | null; b: Birim; tz: string; B: BugunAyrimi | null; yayinMs: number | null; aria: string;
+  /** çizim alanı (Santralim «Bugün» = takvim günü): tablo da aynı alanı gösterir (denetim 01.12: grafik dışı satır ve «Yarın» notu yok) */
+  alan?: { bas: number; bit: number } | null };
 
 const sifirMi = (s: Satir) => [s.p10, s.p25, s.p50, s.p75, s.p90].every((x) => x == null || x === 0) && (s.olculen == null || s.olculen === 0);
 const olcumYok = (s: Satir) => s.olculen == null;
 
-export function TabloGorunumu({ v, gunler, G15, b, tz, B, yayinMs, aria }: Props) {
+export function TabloGorunumu({ v, gunler: gunlerTum, G15, b, tz, B, yayinMs, aria, alan }: Props) {
   const kap = useRef<HTMLDivElement>(null);
+  const gunler = alan ? gunlerTum.map((d) => ({ ...d, satirlar: d.satirlar.filter((s) => s.t >= alan.bas && s.bit <= alan.bit) })).filter((d) => d.satirlar.length) : gunlerTum;
   const [kopya, setKopya] = useState("");
   const bugunGun = gunler.find((d) => d.bugun) ?? null;
   const yarinGun = bugunGun ? gunler.find((d) => d.k === bugunGun.k + 1) ?? null : null;
@@ -43,9 +46,10 @@ export function TabloGorunumu({ v, gunler, G15, b, tz, B, yayinMs, aria }: Props
   return <div>
     {yarinGun && <div className="k2-tablo-ust"><b>{yarinTam ? "Yarın · 24 saat" : `Yarın · kısmi (${yarinGun.satirlar.length} sa; pencere yarının tamamını kapsamıyor)`}</b> ({gunKisa(yarinGun.bas, tz)}, güncel koşu)
       {yarinTam && <><button type="button" className="k2-dug" onClick={kopyala}>Kopyala</button><button type="button" className="k2-dug" onClick={csv}>CSV</button><span aria-live="polite">{kopya}</span></>}</div>}
+    <p className="k2-tablo-not">{G15 ? `Günlük enerji (${b.enerji}). Σ sütunları saatlik kantillerin toplamıdır (üst sınır yaklaşımı), günlük kantil değildir.` : `Saatlik ortalama güç (${b.guc}). Saat = aralık başı [t, t+1 sa). Ardışık gece saatleri (tüm değerler 0) tek satırda.`}</p>
     <div className="k2-tablo-kap" ref={kap}>
       {G15 ? (
-        <table><caption>{aria} Günlük enerji ({b.enerji}). Σ sütunları saatlik kantillerin toplamıdır (üst sınır yaklaşımı), günlük kantil değildir.</caption>
+        <table><caption className="k2-gizli">{aria} · günlük enerji tablosu</caption>
           <thead><tr><th>Gün</th><th className="sol">Tahmin</th><th>Σ P10</th><th>Σ P25</th><th>Σ P50</th><th>Σ P75</th><th>Σ P90</th><th>Ölçülen</th><th className="sol">Not</th></tr></thead>
           <tbody>{(() => { let isaret = false; return G15.map((g) => {
             const yarin = !isaret && !g.gecmis && !g.bugun; if (yarin) isaret = true;
@@ -54,7 +58,7 @@ export function TabloGorunumu({ v, gunler, G15, b, tz, B, yayinMs, aria }: Props
               <td>{mwh(g.p10)}</td><td>{mwh(g.p25)}</td><td>{mwh(g.p50)}</td><td>{mwh(g.p75)}</td><td>{mwh(g.p90)}</td><td>{mwh(g.gecmis ? g.olculen : null)}</td><td className="sol">{not}</td></tr>; }); })()}</tbody>
         </table>
       ) : (
-        <table><caption>{aria} Saatlik ortalama güç ({b.guc}). Saat = aralık başı [t, t+1 sa). Ardışık gece saatleri (tüm değerler 0) tek satırda.</caption>
+        <table><caption className="k2-gizli">{aria} · saatlik tablo</caption>
           <thead><tr><th>Gün</th><th>Saat</th><th className="sol">Tahmin</th><th>P10</th><th>P25</th><th>P50</th><th>P75</th><th>P90</th><th>Ölçülen</th><th className="sol">Not</th></tr></thead>
           <tbody>{gunler.flatMap((d) => {
             const ss = d.satirlar, out: React.ReactNode[] = [];

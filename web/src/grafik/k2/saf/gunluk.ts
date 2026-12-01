@@ -9,6 +9,8 @@ export type GunlukGun = {
   p10: number | null; p25: number | null; p50: number | null; p75: number | null; p90: number | null;
   bantVar: boolean; icBantVar: boolean;
   olculen: number | null; olcumSaat: number; eksikOlcum: number;
+  /** ölçümü olan saatlerde Σ P50 (kWh): kısmi ölçümle fark bununla alınır, tam gün Σ P50 ile değil (denetim 01.12) */
+  p50Eslesen: number | null;
   /** bugün: ölçülen şimdiye kadar (kWh) ve kalan Σ P50 (kWh) */
   olculenSimdiyeKadar: number | null; kalanP50: number | null;
   /** program/geçmiş tahmin mi: günün tüm saatleri geçmişteyse */
@@ -34,6 +36,7 @@ export function gunlukSerit(v: Veri): GunlukGun[] {
       bantVar: p10 != null && p90 != null, icBantVar: p25 != null && p75 != null,
       olculen: gecmis && olc.length ? olc.reduce((a, s) => a + (s.olculen as number), 0) : null,
       olcumSaat: olc.length, eksikOlcum: ss.filter((s) => s.olcumBoslugu).length,
+      p50Eslesen: gecmis && olc.length ? topla(olc, (s) => s.p50) : null,
       olculenSimdiyeKadar: bugun ? gec.filter((s) => s.olculen != null).reduce((a, s) => a + (s.olculen as number), 0) : null,
       kalanP50: bugun ? topla(kal, (s) => s.p50) : null,
       gecmisTahmin: gecmis,

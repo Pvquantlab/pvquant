@@ -153,6 +153,15 @@ test("biçim tr-TR: NBSP + birim, eksi U+2212, gün «Paz 8 Kas», aralık en ç
   assert.equal(bicim.birimSec(10_000).guc, "MW");
   assert.equal(bicim.kesirSaat(Date.parse("2026-11-08T04:18:00Z"), TZ), 7.3);
 });
+test("denetim 01.12: fark işareti yuvarlanmış değerden — −0,04 MW «±0,0 MW», −0,06 MW «−0,1 MW»; eşleşen saat Σ P50", () => {
+  assert.equal(bicim.fark(-40, MW), "±0,0\u00A0MW"); assert.equal(bicim.fark(-60, MW), "−0,1\u00A0MW"); assert.equal(bicim.fark(40, MW), "±0,0\u00A0MW"); assert.equal(bicim.fark(60, MW), "+0,1\u00A0MW");
+  const vb = veriHazirla(yukle("pilot-72s-bosluklu")), g = gunlukSerit(vb), eksik = g.find((x) => x.gun === "2026-11-07"), tam = gunlukSerit(veri).find((x) => x.gecmis && x.eksikOlcum === 0 && x.olculen != null);
+  assert.ok(eksik && tam, "fikstürde eksik ölçümlü (7 Kas, 3 sa boşluk) ve tam ölçümlü geçmiş gün var");
+  assert.equal(eksik.eksikOlcum, 3);
+  assert.ok((eksik.p50Eslesen as number) < (eksik.p50 as number), "eksik ölçümlü günde eşleşen Σ P50 tam gün Σ P50'den küçük");
+  assert.equal(eksik.p50Eslesen, vb.satir.filter((s) => s.gun === eksik.gun && s.olculen != null).reduce((a, s) => a + (s.p50 as number), 0));
+  assert.equal(tam.p50Eslesen, tam.p50);
+});
 test("sığdırma: sığan ilk varyant seçilir, hiçbiri sığmazsa boş", () => {
   const gen = (t: string) => t.length * 7;
   const v = [[P("uzun uzun metin", "", "f"), P("ek", "", "f")], [P("kısa", "", "f", 0)]];

@@ -116,7 +116,7 @@ function SurekliCizimIc(p: SurekliProps) {
       {tikEtiket.map((t) => <text key={"y" + t} className="t-eks" x={L.padL - 8} y={Y(t) + 4} textAnchor="end">{gucSayi(t, b, tikHane)}{t === ust ? NBSP + b.guc : ""}</text>)}
       <text className="t-eks" x={L.padL - 8} y={yb + 4} textAnchor="end">0</text>
       {govde.xEtiket.map((e) => <text key={e.t + e.x} className="t-eks" x={e.x} y={(artik ? yb + L.artGap + L.artH : yb) + 15} textAnchor="middle">{e.t}</text>)}
-      {artik && <ArtikSerit ss={ss} X={X} y0={yb + L.artGap} L={L} b={b} artikOlcek={artikOlcek} basamak={basamak} />}
+      {artik && <ArtikSerit ss={ss.filter((s) => s.t >= bas && s.bit <= bit)} X={X} y0={yb + L.artGap} L={L} b={b} artikOlcek={artikOlcek} basamak={basamak} />}
     </svg>
   );
 }

@@ -83,7 +83,8 @@ export function saatIcerik(c: Baglam, s: Satir): Icerik {
   else if (s.bant === "ic-yok") not.push({ t: "P25–P75 yok" });
   else if (s.bant === "dis-yok") not.push({ t: "P10–P90 yok" });
   else if (s.bant === "yok") not.push({ t: "Bu koşuda aralık yok" });
-  if (kg.some((g) => g.ad.includes("="))) not.push({ t: "Eşit kantiller birleşik yazılır (iç bant tek taraflı)" });
+  if (kg.length === 1 && kg[0].ad.includes("=")) not.push({ t: "Tüm kantiller eşit: aralık sıfır genişlikte" });
+  else if (kg.some((g) => g.ad.includes("="))) not.push({ t: "Eşit kantiller birleşik yazılır (bant o tarafta sıfır genişlikte)" });
   return { baslik: `${gunKisa(s.t, c.tz)} · ${aralik(s.t, c.tz)}`, degerler, not };
 }
 
@@ -96,7 +97,10 @@ export function gunIcerik(c: Baglam, g: GunlukGun): Icerik {
   if (g.bantVar) degerler.push({ ad: "Σ saatlik P10", v: enerji(g.p10, c.b, 0), k: true });
   if (g.gecmis) {
     degerler.push({ ad: "Ölçülen", v: (g.eksikOlcum ? "≥" : "") + enerji(g.olculen, c.b, 0), cls: "olc" });
-    if (g.olculen != null && g.p50 != null) { const f = g.olculen - g.p50; degerler.push({ ad: "Fark", v: (f > 0 ? "+" : f < 0 ? EKSI : "±") + enerji(Math.abs(f), c.b, 0) }); }
+    if (g.olculen != null && g.p50Eslesen != null) {   // denetim 01.12: fark yalnız ölçümü olan saatlerde (≥ ölçülen ile tam gün Σ P50 kıyaslanmaz)
+      const f = g.olculen - g.p50Eslesen, m = enerji(Math.abs(f), c.b, 0), sifir = Number(m.replace(/[^\d,]/g, "").replace(",", ".")) === 0;
+      degerler.push({ ad: g.eksikOlcum ? `Fark (eşleşen ${g.olcumSaat} sa)` : "Fark", v: (sifir ? "±" : f > 0 ? "+" : EKSI) + m });
+    }
   }
   const not: Icerik["not"] = [{ t: g.gecmis ? "Geçmiş gün: o saatler için yayımlanmış tahminler" : yayinMetni(c).replace(/^g/, "G") + " (tüm gün)" }];
   if (g.bugun && c.B) not.push({ t: `Ölçülen ${enerji(c.B.olculenKwh, c.b)} (${saat(c.B.olcBas, c.tz)}–${saat(c.B.olcBit, c.tz)}) + kalan Σ P50 ${enerji(c.B.kalanKwh, c.b)} = tahmini ${enerji(c.B.birlesikKwh, c.b)}, gerçekleşen değil` });

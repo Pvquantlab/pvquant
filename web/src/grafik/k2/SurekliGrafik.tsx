@@ -260,7 +260,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
         </div>
         {secIcerik && !dar && <div className="k2-ray-eylem"><button type="button" onClick={simdiyeDon}>Şimdi'ye dön</button><button type="button" aria-label="Okumayı kapat" onClick={kapat}>×</button></div>}
       </div>
-      {tablo ? <div id="k2-tablo"><TabloGorunumu v={v} gunler={gunler} G15={gunluk ? G15 : null} b={b} tz={tz} B={B} yayinMs={yayinMs} aria={aria} /></div> : (
+      {tablo ? <div id="k2-tablo"><TabloGorunumu v={v} gunler={gunler} G15={gunluk ? G15 : null} b={b} tz={tz} B={B} yayinMs={yayinMs} aria={aria} alan={alan} /></div> : (
         <div ref={cizimRef} className="k2-cizim k2-s-cizim" tabIndex={0} role="img" aria-label={aria}
           onKeyDown={klavye}
           onPointerMove={(ev) => { if (ev.pointerType === "mouse" && sabit) return; const i = isaretciIndeks(ev); if (i != null && i !== sec) vurgula(i); }}

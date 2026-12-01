@@ -37,8 +37,9 @@ export function yuzde(x: number | null | undefined, hane = 0): string {
 }
 /** İmli fark: «+12,3 MW» / «−4,0 MW» / «±0,0 MW». */
 export function fark(kw: number, b: Birim, hane = b.hane): string {
-  const on = kw > 0 ? "+" : kw < 0 ? EKSI : "±";
-  return on + sayi(Math.abs(kw) / b.bol, hane) + NBSP + b.guc;
+  const m = sayi(Math.abs(kw) / b.bol, hane), sifir = Number(m.replace(",", ".")) === 0;   // denetim 01.12: işaret YUVARLANMIŞ değerden («−0,0» yazılmaz)
+  const on = sifir ? "±" : kw > 0 ? "+" : EKSI;
+  return on + m + NBSP + b.guc;
 }
 
 const DTF = new Map<string, Intl.DateTimeFormat>();

@@ -163,7 +163,8 @@
 .k2-tablo-ust b { font: var(--t2-etiket); color: var(--c-metin); }
 .k2-tablo-kap { max-height: 520px; overflow: auto; border: 1px solid var(--c-kenar); border-radius: 6px; }
 .k2-tablo-kap table { border-collapse: collapse; width: 100%; font: var(--t2-eksen); color: var(--c-metin); }
-.k2-tablo-kap caption { text-align: left; padding: 8px; font: var(--t2-govde); color: var(--c-metin-2); }
+.k2-tablo-not { margin: 0 0 var(--s2); font: var(--t2-govde); color: var(--c-metin-2); }   /* denetim 01.12: açıklama kaydırma kabının dışında (caption kesiliyordu) */
+.k2-tablo-kap caption.k2-gizli { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .k2-tablo-kap th, .k2-tablo-kap td { padding: 4px 8px; border-bottom: 1px solid var(--c-izgara); text-align: right; white-space: nowrap; }
 .k2-tablo-kap th:first-child, .k2-tablo-kap td:first-child, .k2-tablo-kap th:nth-child(2), .k2-tablo-kap td:nth-child(2), .k2-tablo-kap td.sol, .k2-tablo-kap th.sol { text-align: left; }
 .k2-tablo-kap thead th { position: sticky; top: 0; background: var(--c-zemin); font: var(--t2-etiket); }
