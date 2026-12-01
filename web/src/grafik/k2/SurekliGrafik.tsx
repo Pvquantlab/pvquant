@@ -6,7 +6,7 @@ import "./k2.css";
 import { GrafikIskeleti } from "../../features/sayfalar/parcalar";
 import type { TahminGrafigiProps } from "../bilesen/TahminGrafigi";
 import { yasTr } from "../../lib/bicim";
-import { SAAT_MS, birimSec, bitSaat, enerji, guc, gucSayi, gunKisa, saat, toMs } from "./saf/bicim";
+import { SAAT_MS, birimSec, bitSaat, enerji, guc, gucSayi, gunKisa, saat, tarihKisa, toMs } from "./saf/bicim";
 import { veriHazirla } from "./saf/veriHazirla";
 import { pencereKur } from "./saf/pencere";
 import { gunleriKur } from "./saf/gunModeli";
@@ -106,7 +106,8 @@ export function K2SGrafik(props: TahminGrafigiProps) {
     const enY = tam.reduce<typeof tam[0] | null>((a, g) => (!a || (g.p50 as number) > (a.p50 as number) ? g : a), null);
     const enD = tam.reduce<typeof tam[0] | null>((a, g) => (!a || (g.p50 as number) < (a.p50 as number) ? g : a), null);
     const kismi = G15.filter((g) => !g.gecmis && !g.bugun && g.kismi).length;
-    return { n: tam.length, toplam, ort: tam.length ? toplam / tam.length : null, enY, enD, kismi };
+    const ilk = tam[0] ?? null, son = tam[tam.length - 1] ?? null;
+    return { n: tam.length, toplam, ort: tam.length ? toplam / tam.length : null, enY, enD, kismi, ilk, son };
   }, [G15]);
   const secIcerik: Icerik | null = useMemo(() => (sec == null ? null : gunluk ? (G15?.[sec] ? gunIcerik(ctx, G15[sec]) : null) : v.satir[sec] ? saatIcerik(ctx, v.satir[sec]) : null), [sec, v, ctx, gunluk, G15]);
 
@@ -181,12 +182,12 @@ export function K2SGrafik(props: TahminGrafigiProps) {
     if (gunluk && G15) {
       if (G15.some((g) => !g.gecmis && !g.bugun && g.p50 != null)) o.push({ k: "sutunP50", uzun: "Σ saatlik P50 (gelecek gün; günlük medyan değil)", kisa: "Σ saatlik P50" });
       if (G15.some((g) => (g.gecmis && g.olculen != null) || (g.bugun && (g.olculenSimdiyeKadar ?? 0) > 0))) o.push({ k: "sutunOlc", uzun: "Ölçülen enerji", kisa: "Ölçülen" });
-      if (G15.some((g) => g.bugun && g.kalanP50 != null)) o.push({ k: "sutunKalan", uzun: "Kalan Σ P50 (bugün, taramalı)", kisa: "Kalan Σ P50" });
-      if (G15.some((g) => g.gecmis && g.p50 != null)) o.push({ k: "gecmisP50", uzun: "Σ P50 (o gün için yayımlanmış tahmin)", kisa: "Σ P50 geçmiş" });
+      if (G15.some((g) => g.bugun && g.kalanP50 != null)) o.push({ k: "sutunKalan", uzun: "Kalan Σ P50 (bugün, çerçeveli)", kisa: "Kalan Σ P50" });
+      if (G15.some((g) => g.gecmis && g.p50 != null)) o.push({ k: "gecmisP50", uzun: "Σ P50 (o gün için yayımlanmış tahmin, kesikli)", kisa: "Σ P50 geçmiş" });
       return o;
     }
     if (v.satir.some((s) => !s.gecmis && s.p50 != null)) o.push({ k: basamak ? "p50" : "p50s", uzun: "P50 güncel koşu", kisa: "P50" });
-    if (v.satir.some((s) => s.gecmis && s.p50 != null)) o.push({ k: basamak ? "p50g" : "p50gs", uzun: "P50 geçmiş yayın", kisa: "P50 geçmiş" });
+    if (v.satir.some((s) => s.gecmis && s.p50 != null)) o.push({ k: basamak ? "p50g" : "p50gs", uzun: "P50 geçmiş yayın (kesikli)", kisa: "P50 geçmiş" });
     if (v.satir.some((s) => s.olculen != null)) o.push({ k: basamak ? "olc" : "olcs", uzun: "Ölçülen", kisa: "Ölçülen" });
     if (bantDurum.ic) o.push({ k: "icTek", uzun: "P25–P75", kisa: "P25–P75" });
     if (bantDurum.dis) o.push({ k: "bantDis", uzun: "P10–P90", kisa: "P10–P90" });
@@ -240,7 +241,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
         <div style={{ minWidth: 0 }}>
           {secIcerik && !dar ? <SecimSatirlari ic={secIcerik} gunluk={gunluk} /> : gunluk && gunlukMetrik ? (
             <dl className="k2-metrik">
-              <div><dt>Tahmin toplamı · {gunlukMetrik.n} tam gün{gunlukMetrik.kismi ? ` (+${gunlukMetrik.kismi} kısmi hariç)` : ""}</dt><dd className="p50">{enerji(gunlukMetrik.toplam, b, 0)}<small>Σ saatlik P50</small></dd></div>
+              <div><dt>Tahmin toplamı · {gunlukMetrik.ilk && gunlukMetrik.son ? `${tarihKisa(gunlukMetrik.ilk.ms, tz)} – ${tarihKisa(gunlukMetrik.son.ms, tz)} · ` : ""}{gunlukMetrik.n} tam gün{gunlukMetrik.kismi ? ` (${gunlukMetrik.kismi} kısmi hariç)` : ""}</dt><dd className="p50">{enerji(gunlukMetrik.toplam, b, 0)}<small>Σ saatlik P50</small></dd></div>
               <div><dt>Günlük ortalama</dt><dd>{enerji(gunlukMetrik.ort, b, 0)}</dd></div>
               {gunlukMetrik.enY && <div><dt>En yüksek gün</dt><dd>{enerji(gunlukMetrik.enY.p50, b, 0)}<small>{gunKisa(gunlukMetrik.enY.ms, tz)}</small></dd></div>}
               {gunlukMetrik.enD && <div className="ikincil"><dt>En düşük gün</dt><dd>{enerji(gunlukMetrik.enD.p50, b, 0)}<small>{gunKisa(gunlukMetrik.enD.ms, tz)}</small></dd></div>}

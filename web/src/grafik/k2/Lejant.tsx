@@ -24,7 +24,7 @@ const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
     case "icTek": return <svg width={22} height={12}><rect className="b-ic" x={0} y={0} width={22} height={12} /></svg>;
     case "sutunP50": return <svg width={12} height={12}><rect className="s-sutun-p50" x={1} y={0} width={10} height={12} /></svg>;
     case "sutunOlc": return <svg width={12} height={12}><rect className="s-sutun-olc" x={1} y={0} width={10} height={12} /></svg>;
-    case "sutunKalan": return <svg width={12} height={12}><rect className="s-sutun-kalan" x={1} y={0} width={10} height={12} /></svg>;
+    case "sutunKalan": return <svg width={12} height={12}><rect className="s-sutun-kalan" x={1.5} y={0.5} width={9} height={11} /></svg>;
     case "biyik": return <svg width={12} height={12}><line className="s-biyik" x1={6.5} x2={6.5} y1={0} y2={12} /><line className="s-biyik" x1={2} x2={11} y1={0.5} y2={0.5} /><line className="s-biyik" x1={2} x2={11} y1={11.5} y2={11.5} /><line className="s-biyik-ic" x1={6.5} x2={6.5} y1={3} y2={9} /></svg>;
     case "gecmisP50": return <svg width={16} height={10}><line className="s-gecmis-p50" x1={0} x2={16} y1={5.5} y2={5.5} /></svg>;
     case "bantK": return <svg width={22} height={12}><rect className="b-dis" x={0} y={0} width={22} height={12} /><rect className="b-ic" x={0} y={3} width={22} height={6} /></svg>;

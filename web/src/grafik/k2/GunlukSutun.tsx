@@ -1,6 +1,6 @@
 /** K2S — 15 gün günlük enerji SÜTUN grafiği (01.12 tur 5): aynı mavi kimlik, renk dışı ayrım. Gün başına bir sütun:
  *  geçmiş gün = ölçülen enerji (kızıl, düz) + o gün için yayımlanmış Σ saatlik P50 gri çizgi; bugün = ölçülen şimdiye kadar (kızıl) üstüne
- *  kalan Σ P50 (açık mavi, TARAMALI); gelecek = Σ saatlik P50 (mavi, düz). Kısmi gün kesikli çerçeve + «*»; veri yok = metin. Varsayılan çizimde
+ *  kalan Σ P50 (açık dolgu + kobalt çerçeve); gelecek = Σ saatlik P50 (mavi, düz). Kısmi gün kesikli çerçeve + «*»; veri yok = metin. Varsayılan çizimde
  *  Σ saatlik kantil bıyığı YOK (gerçek günlük kantil değil; tablo/okumada «üst sınır yaklaşımı» notuyla). Değerler sütun üstüne basılmaz.
  *  Eksen başlığı «Günlük enerji (Σ saatlik P50), MWh»; sınır artefaktı günler (yalnız gece kırpığı) çizilmez. Renk yok: k2.css sınıfları. */
 import { memo } from "react";
@@ -35,7 +35,6 @@ function GunlukSutunIc({ G, L, olcek, b, tz, gen, F, sec }: Props) {
   };
   return (
     <svg width={L.W} height={H} viewBox={`0 0 ${L.W} ${H}`} aria-hidden="true" data-surekli="1" data-sutun="1" data-plot-h={L.plotH} data-pad-t={L.padT}>
-      <defs><pattern id="k2s-kalan-desen" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect className="s-kalan-zemin" width={6} height={6} /><line className="s-kalan-cizgi" x1={0} y1={0} x2={0} y2={6} strokeWidth={2} /></pattern></defs>
       <text className="t-eks" x={L.padL - 8} y={L.padT - 32} textAnchor="start">Günlük enerji (Σ saatlik P50), {b.enerji}</text>
       {tikler.map((t) => <line key={"iz" + t} className="g-izgara" x1={L.padL} x2={xr} y1={Y(t) + 0.5} y2={Y(t) + 0.5} />)}
       {sec != null && G[sec] && <rect className="imlec" x={L.padL + sec * L.cw} y={L.padT} width={L.cw} height={L.plotH} />}
