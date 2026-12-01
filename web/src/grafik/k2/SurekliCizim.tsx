@@ -68,7 +68,7 @@ function SurekliCizimIc(p: SurekliProps) {
     });
     // saat etiketleri
     const adim = saatAdimi(L.hp, L.dar ? 30 : 96), xEtiket: { x: number; t: string }[] = [];   // tur 3: seyrek etiket (72 sa → 12:00, 24 sa → 3 sa)
-    for (const s of ss) if (adim >= 24 ? s.saat === 12 : (s.saat % adim === 0 && s.saat !== 0)) { const x = X(s.t), t = `${String(s.saat).padStart(2, "0")}:00`, yar = gen(t, fEks) / 2; if (x - yar >= L.padL && x + yar <= L.padL + L.plotW) xEtiket.push({ x, t }); }
+    for (const s of ss) if (adim >= 24 ? s.saat === 12 : (s.saat % adim === 0 && s.saat !== 0)) { const x = X(s.t), t = `${String(s.saat).padStart(2, "0")}:00`, yar = gen(t, fEks) / 2; const son = xEtiket[xEtiket.length - 1]; if (x - yar >= L.padL && x + yar <= L.padL + L.plotW && (!son || x - yar >= son.x + gen(son.t, fEks) / 2 + 6)) xEtiket.push({ x, t }); }   // v2.671: dar ekranda (7 g × 375 px) komşu saat etiketi çakışırsa atlanır
     return { dis, ic, p50, olc, nokta, noktaOlc, gece, gunSerit, xEtiket };
   }, [ss, basamak, X, Y, L, v.gunes, bas, bit, gunler, tz, gen, F, fEks]);
   const tikler = olcek.tik.filter((t) => t > 0 && t !== acKw), tikHane = adimHane(olcek.adim, b);
