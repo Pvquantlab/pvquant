@@ -231,7 +231,7 @@
 .k2s .k2-dug.k2-anahtar[aria-pressed="true"] { color: var(--c-p50); border-color: var(--c-p50); box-shadow: none; }
 .k2s .k2-dug.k2-anahtar[aria-pressed="true"]::before { background: var(--c-p50); box-shadow: none; }
 .k2s .k2-dug[aria-pressed="true"]:not(.k2-anahtar) { color: var(--c-p50); border-color: var(--c-p50); box-shadow: none; }
-.k2s .k2-durum { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); align-items: center; margin: 0 0 14px; min-height: 44px; }
+.k2s .k2-durum { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); align-items: center; margin: 0 0 14px; min-height: 44px; height: auto; }   /* v2.672: .k2-ray'in 40 px sabit yüksekliği devralınmaz; metrikler sarınca satır büyür (700–1100 px kart bindirmesi) */
 .k2s .k2-durum .d-sat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: var(--t2-govde); color: var(--c-metin-2); line-height: 22px; }
 .k2s .k2-durum .d-sat b { font-weight: 600; color: var(--c-metin); }
 .k2s .k2-durum .d-sat .p50 b { color: var(--c-p50); font: 600 15px/22px var(--k2-f); }

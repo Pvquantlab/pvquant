@@ -194,7 +194,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
     if (bantDurum.ic) o.push({ k: "icTek", uzun: "P25–P75", kisa: "P25–P75" });
     if (bantDurum.dis) o.push({ k: "bantDis", uzun: "P10–P90", kisa: "P10–P90" });
     if (v.satir.some((s) => s.olcumBoslugu)) o.push({ k: "bos", uzun: "Ölçüm yok", kisa: "Ölçüm yok" });
-    if (dogrulama) o.push({ k: "art", uzun: "ölçülen − P50 (bant P10−P50…P90−P50)", kisa: "ölçülen − P50" });
+    if (dogrulama && v.satir.some((s) => s.gecmis && s.olculen != null)) o.push({ k: "art", uzun: "ölçülen − P50 (bant P10−P50…P90−P50)", kisa: "ölçülen − P50" });   // v2.672: ölçüm yoksa şerit çizilmez, lejant örneği de eklenmez
     return o;
   }, [v, bantDurum, dogrulama, basamak, gunluk, G15]);
   const kalibV = useMemo(() => kalibrasyonVaryantlari(K, kunye?.mod ?? null, gunluk, bantDurum), [K, kunye?.mod, gunluk, bantDurum]);
@@ -209,7 +209,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
     if (gunluk && G15) return `Günlük üretim tahmini, ${gunKisa(G15[0].ms, tz)} – ${gunKisa(G15[G15.length - 1].ms, tz)}; sütunlar Σ saatlik P50 ya da ölçülen enerji. Ayrıntı için Tablo düğmesi.`;
     const s = simdiSatir, ilk = v.satir[0], son = v.satir[v.satir.length - 1];
     return `Saatlik üretim tahmini, ${gunKisa(ilk.t, tz)} – ${gunKisa(son.t, tz)}, tek sürekli zaman serisi; değerler saatlik ortalama.${s ? ` Şimdi ${saat(s.t, tz)}–${saat(s.bit, tz)}: P50 ${guc(nowValue ?? s.p50, b)}${s.p10 != null && s.p90 != null ? `, P10–P90 ${gucSayi(s.p10, b)}–${guc(s.p90, b)}` : ""}.` : ""}` +
-      (B ? ` Bugün ölçülen ${enerji(B.olculenKwh, b)}, kalan tahmin Σ P50 ${enerji(B.kalanKwh, b)}.` : "") + ` Ok tuşlarıyla saat saat gezilebilir; ayrıntı için Tablo düğmesi.`;
+      (B ? ` Bugün ölçülen ${B.olcSaat === 0 ? "ölçüm yok" : enerji(B.olculenKwh, b)}, kalan tahmin Σ P50 ${enerji(B.kalanKwh, b)}.` : "") + ` Ok tuşlarıyla saat saat gezilebilir; ayrıntı için Tablo düğmesi.`;
   }, [bos, v, tz, simdiSatir, nowValue, b, B, gunluk, G15]);
   const canli = secIcerik ? `${secIcerik.baslik}: ` + secIcerik.degerler.map((d) => `${d.ad} ${d.v}`).join(", ") + ". " + secIcerik.not.map((n) => n.t).join(". ") : "";
   const E11 = v.sorun.bozukSira > 0 || v.sorun.bantsiz > 0 || !v.sorun.duzenli;
@@ -247,12 +247,13 @@ export function K2SGrafik(props: TahminGrafigiProps) {
               <div><dt>Günlük ortalama</dt><dd>{enerji(gunlukMetrik.ort, b, 0)}</dd></div>
               {gunlukMetrik.enY && <div><dt>En yüksek gün</dt><dd>{enerji(gunlukMetrik.enY.p50, b, 0)}<small>{gunKisa(gunlukMetrik.enY.ms, tz)}</small></dd></div>}
               {gunlukMetrik.enD && <div className="ikincil"><dt>En düşük gün</dt><dd>{enerji(gunlukMetrik.enD.p50, b, 0)}<small>{gunKisa(gunlukMetrik.enD.ms, tz)}</small></dd></div>}
-              {B && <div className="ikincil"><dt>Bugün</dt><dd className="olc">{enerji(B.olculenKwh, b)}<small>ölçülen · kalan Σ P50 {enerji(B.kalanKwh, b)}</small></dd></div>}
+              {B && <div className="ikincil"><dt>Bugün</dt><dd className="olc">{B.olcSaat === 0 ? "ölçüm yok" : enerji(B.olculenKwh, b)}<small>{B.olcSaat === 0 ? "" : "ölçülen · "}kalan Σ P50 {enerji(B.kalanKwh, b)}</small></dd></div>}
             </dl>
           ) : (
             <dl className="k2-metrik">
               <div><dt>Şimdi{simdiSatir ? ` · ${saat(simdiSatir.t, tz)}–${saat(simdiSatir.bit, tz)}` : ""}</dt><dd className="p50">{simdiSatir ? guc(nowValue ?? simdiSatir.p50, b) : "—"}<small>P50{simdiSatir && simdiSatir.p10 != null && simdiSatir.p90 != null ? ` · P10–P90 ${gucSayi(simdiSatir.p10, b)}–${guc(simdiSatir.p90, b)}` : ""}</small></dd></div>
-              {B && <div><dt>Bugün ölçülen · {saat(B.olcBas, tz)}–{saat(B.olcBit, tz)}</dt><dd className="olc">{(B.eksik ? "≥" : "") + enerji(B.olculenKwh, b)}{B.eksik ? <small>{B.eksik} sa ölçüm yok</small> : null}</dd></div>}
+              {B && (B.olcSaat === 0 ? <div><dt>Bugün ölçülen</dt><dd className="olc">ölçüm yok<small>SCADA verisi yok</small></dd></div>   /* v2.672: ölçümsüz santralde 0 kWh yazılmaz */
+                : <div><dt>Bugün ölçülen · {saat(B.olcBas, tz)}–{saat(B.olcBit, tz)}</dt><dd className="olc">{(B.eksik ? "≥" : "") + enerji(B.olculenKwh, b)}{B.eksik ? <small>{B.eksik} sa ölçüm yok</small> : null}</dd></div>)}
               {B && bugunGun && <div><dt>Kalan tahmin Σ P50 · {saat(B.kalanBas, tz)}–{bitSaat(B.kalanBit, bugunGun.takvimBit, tz)}</dt><dd className="p50">{enerji(B.kalanKwh, b)}</dd></div>}
               {B && <div className="ikincil"><dt>Tahmini gün toplamı</dt><dd>{enerji(B.birlesikKwh, b)}<small>ölçülen + kalan; gerçekleşen değil</small></dd></div>}
             </dl>

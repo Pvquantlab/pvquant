@@ -54,9 +54,10 @@ export function bugunVaryantlari(c: Baglam): Parca[][] {
   const taze: Parca[] = c.tazelik ? [ay, { t: c.tazelik.t, f: "eksen", cls: c.tazelik.bayat ? "bayat" : undefined }] : [];
   if (!B || !d) return [[{ t: "Bugün:", f: "eksen" }, { t: "bugün için saatlik veri yok", f: "eksen" }, ...taze]];
   const ek = B.eksik ? "≥" : "";
-  const olcUzun: Parca[] = [{ t: "Ölçülen", cls: "olc", f: "eksen" }, { t: ek + enerji(B.olculenKwh, c.b), cls: "olc", f: "etiket", b: true },
-    { t: `${saat(B.olcBas, c.tz)}–${saat(B.olcBit, c.tz)} (${B.olcSaat} sa${B.eksik ? `, ${B.eksik} sa ölçüm yok` : ""})`, cls: "olc", f: "eksen" }];
-  const olcOrta: Parca[] = olcUzun.slice(0, 2).concat([{ t: `${saat(B.olcBas, c.tz)}–${saat(B.olcBit, c.tz)}`, cls: "olc", f: "eksen" }]);
+  const olcYok = B.olcSaat === 0;   // v2.672: SCADA ölçümü hiç yoksa 0 kWh yazılmaz
+  const olcUzun: Parca[] = [{ t: "Ölçülen", cls: "olc", f: "eksen" }, { t: olcYok ? "ölçüm yok" : ek + enerji(B.olculenKwh, c.b), cls: "olc", f: "etiket", b: true },
+    { t: olcYok ? "SCADA verisi yok" : `${saat(B.olcBas, c.tz)}–${saat(B.olcBit, c.tz)} (${B.olcSaat} sa${B.eksik ? `, ${B.eksik} sa ölçüm yok` : ""})`, cls: "olc", f: "eksen" }];
+  const olcOrta: Parca[] = olcUzun.slice(0, 2).concat(olcYok ? [] : [{ t: `${saat(B.olcBas, c.tz)}–${saat(B.olcBit, c.tz)}`, cls: "olc", f: "eksen" }]);
   const olcKisa: Parca[] = olcUzun.slice(0, 2);
   const kal: Parca[] = [{ t: "Kalan tahmin Σ P50", cls: "p50", f: "eksen" }, { t: enerji(B.kalanKwh, c.b), cls: "p50", f: "etiket", b: true }, { t: `${saat(B.kalanBas, c.tz)}–${bitSaat(B.kalanBit, d.takvimBit, c.tz)}`, cls: "p50", f: "eksen" }];
   const kalKisa: Parca[] = [{ t: "Kalan Σ P50", cls: "p50", f: "eksen" }, kal[1]];
@@ -103,7 +104,7 @@ export function gunIcerik(c: Baglam, g: GunlukGun): Icerik {
     }
   }
   const not: Icerik["not"] = [{ t: g.gecmis ? "Geçmiş gün: o saatler için yayımlanmış tahminler" : yayinMetni(c).replace(/^g/, "G") + " (tüm gün)" }];
-  if (g.bugun && c.B) not.push({ t: `Ölçülen ${enerji(c.B.olculenKwh, c.b)} (${saat(c.B.olcBas, c.tz)}–${saat(c.B.olcBit, c.tz)}) + kalan Σ P50 ${enerji(c.B.kalanKwh, c.b)} = tahmini ${enerji(c.B.birlesikKwh, c.b)}, gerçekleşen değil` });
+  if (g.bugun && c.B) not.push({ t: `${c.B.olcSaat === 0 ? "Ölçüm yok" : `Ölçülen ${enerji(c.B.olculenKwh, c.b)} (${saat(c.B.olcBas, c.tz)}–${saat(c.B.olcBit, c.tz)})`} + kalan Σ P50 ${enerji(c.B.kalanKwh, c.b)} = tahmini ${enerji(c.B.birlesikKwh, c.b)}, gerçekleşen değil` });
   if (g.bantVar) not.push({ t: "Σ saatlik bant (üst sınır yaklaşımı), günlük P10–P90 değildir" });
   else if (g.p50 != null) not.push({ t: "Bu gün için P10–P90 saklanmamış, yalnız P50" });
   if (g.kismi) not.push({ t: `kısmi gün (${g.saatSayisi} sa pencerede)`, u: true });
