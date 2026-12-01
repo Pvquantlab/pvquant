@@ -13,7 +13,7 @@ def _cr():
 def _hazirla(monkeypatch, res):
     scada = SimpleNamespace(power_kw=__import__("pandas").Series([1.0, 2.0], index=__import__("pandas").date_range("2026-01-01", periods=2, freq="1h", tz="UTC")),
                             poa_irradiance=None, temp_module=None, temp_ambient=None, wind_speed=None, energy_kwh=None)
-    monkeypatch.setattr(cs, "_scada_data", lambda t, p: scada)
+    monkeypatch.setattr(cs, "_scada_data", lambda t, p, **k: scada)
     monkeypatch.setattr(cs, "_meteo", lambda p, i: SimpleNamespace(kaynak="test"))
     monkeypatch.setattr(cs, "calibrate_from_scada", lambda **kw: _cr())
     monkeypatch.setattr(cs, "_kronolojik_holdout", lambda *a, **k: {"wmape_holdout_pct": None, "holdout_not": "yetersiz"})   # Mod B kapısı düşer → DB'ye yazılmaz

@@ -162,22 +162,26 @@ def panel_teknolojisi(panel_tech) -> str:
     return panel_teknolojisi_bilgi(panel_tech)[0]
 
 
-def _scada_data(tenant_id, plant) -> SCADAData:
+def _scada_data(tenant_id, plant, *, kirpma_dondur: bool = False):
     df = kalibrasyon_penceresi(scada_oku(tenant_id, plant["id"]))   # G2-C1: pencere arşiv kesiminden başlar
     # v2.254 (Dalga 3.9): AC tavanında kırpılmış saatler kalibrasyona GİRMEZ — tavanlı güç DC fiziğini
     # yansıtmaz, eta_bos/BG uydurmasını aşağı çeker. Ölçüm silinmez; yalnız bu uydurmada NaN (gündüz NaN
     # → motor düşer). Karne bu saatleri saymaya devam eder (tahmin de tavanı modellemeli).
+    kirpma_pw = None
     if "kirpma" in df.columns:
-        df.loc[df["kirpma"].fillna(False).astype(bool), "power_kw"] = float("nan")
+        m = df["kirpma"].fillna(False).astype(bool)
+        kirpma_pw = df.loc[m, "power_kw"].dropna().copy()   # B4: kırpılmış saatlerin ölçümü holdout KIYASI için saklanır (uydurmaya girmez)
+        df.loc[m, "power_kw"] = float("nan")
     df = _kalibrasyon_izgarasi(df, plant)
     def _o(k):
         return df[k] if k in df.columns and df[k].notna().any() else None
-    return SCADAData(
+    scada = SCADAData(
         power_kw=df["power_kw"], energy_kwh=_o("energy_kwh"),
         poa_irradiance=_o("poa_wm2"), temp_ambient=_o("t_air"),
         temp_module=_o("t_module"), wind_speed=_o("wind_ms"),
         plant_name=plant["name"], timestep_minutes=60,
     )
+    return (scada, kirpma_pw) if kirpma_dondur else scada
 
 
 def _meteo(plant, df_index):
@@ -255,7 +259,7 @@ HOLDOUT_ASGARI_SAAT = 72     # holdout diliminde bundan az geçerli saat varsa m
 
 
 def _kronolojik_holdout(scada, meteo, plant_spec, *, threshold_kw: float = 1.0, pay: float = HOLDOUT_PAY, asgari_saat: int = HOLDOUT_ASGARI_SAAT,
-                        temizle: bool = True) -> dict:
+                        temizle: bool = True, kirpma_pw=None) -> dict:
     """Faz 0 P0-04 (karar C4-1, 21.11.2026). ÜRETİM PARAMETRELERİNE DOKUNMAZ: pencere zaman sırasıyla (1−pay)/pay bölünür, ilk dilimle
     İKİNCİ (atılacak) bir uydurma yapılır, son dilimde `validate` koşulur. Dönen MAPE/WMAPE örneklem dışıdır; `kalibre_et`'in tüm
     pencereyle uydurduğu η_BoS/BG değişmez (bu fonksiyon girdilerini değiştirmez, çıktısı yalnız quality_json'a yazılır).
@@ -294,14 +298,68 @@ def _kronolojik_holdout(scada, meteo, plant_spec, *, threshold_kw: float = 1.0, 
         return {**bos, "holdout_not": f"holdout diliminde geçerli saat yetersiz ({int(rep.n_samples)} < {asgari_saat})"}
     wm = getattr(rep, "wmape_pct", None)
     wm = None if wm is None or wm != wm else float(wm)   # NaN → None
-    return {"mape_holdout_pct": float(rep.mape_pct), "wmape_holdout_pct": wm, "holdout_saat": int(rep.n_samples), "holdout_egitim_saat": int(cr_e.n_valid_hours),
-            "holdout_bas": kesim.isoformat(), "holdout_bit": gercek.index.max().isoformat(), "holdout_pay": pay,
-            "holdout_sure_sn": round(time.perf_counter() - t0, 2), "holdout_not": None}
+    out = {"mape_holdout_pct": float(rep.mape_pct), "wmape_holdout_pct": wm, "holdout_saat": int(rep.n_samples), "holdout_egitim_saat": int(cr_e.n_valid_hours),
+           "holdout_bas": kesim.isoformat(), "holdout_bit": gercek.index.max().isoformat(), "holdout_pay": pay,
+           "holdout_sure_sn": round(time.perf_counter() - t0, 2), "holdout_not": None}
+    # B4 (POA tutarlılığı): eğitim/holdout ÖLÇÜLEN POA ile, servis NWP (Perez) POA ile koşar. Aynı holdout diliminde servis yolunun
+    # metriği de ölçülür (uydurma değişmez; yalnız ikinci tahmin). POA ölçümü yoksa iki yol aynıdır.
+    poa_var = scada.poa_irradiance is not None and bool(pd.Series(scada.poa_irradiance).notna().any())
+    out["poa_kaynagi"] = "olculen" if poa_var else "nwp_perez"
+    if poa_var:
+        try:
+            pred_s = forecast_7day(meteo, cr_e.plant).hourly["p_ac_kw"]
+            rep_s = validate(pred_s.loc[ortak], gercek.loc[ortak], threshold=threshold_kw)
+            ws = getattr(rep_s, "wmape_pct", None)
+            out["wmape_holdout_nwp_poa_pct"] = None if ws is None or ws != ws else float(ws)
+        except Exception as e:   # ölçüm yardımcı
+            out["wmape_holdout_nwp_poa_pct"] = None
+            out["poa_not"] = f"servis POA holdout hesaplanamadı: {type(e).__name__}"
+    else:
+        out["wmape_holdout_nwp_poa_pct"] = wm
+    # B4 (kırpma): AC tavanında kırpılmış saatler uydurmaya girmez; holdout'ta tavanla KIYAS için geri eklenir (tahmin tavanı modelliyorsa
+    # metrik yakın kalır; ac_limit_kw tanımsızsa tahmin tavanı bilemez → uyarı).
+    out["holdout_kirpma_saat"] = 0
+    out["wmape_holdout_kirpma_dahil_pct"] = None
+    if kirpma_pw is not None and len(kirpma_pw):
+        kp = pd.Series(kirpma_pw).dropna()
+        kp = kp[kp.index >= kesim]
+        kp = kp[~kp.index.isin(gercek.index)]
+        ortak_k = pred.index.intersection(kp.index)
+        out["holdout_kirpma_saat"] = len(ortak_k)
+        if len(ortak_k):
+            g2 = pd.concat([gercek.loc[ortak], kp.loc[ortak_k]]).sort_index()
+            rep_k = validate(pred.loc[g2.index], g2, threshold=threshold_kw)
+            wk = getattr(rep_k, "wmape_pct", None)
+            out["wmape_holdout_kirpma_dahil_pct"] = None if wk is None or wk != wk else float(wk)
+            if getattr(plant_spec, "p_ac_clip_kw", None) is None:
+                out["kirpma_uyari"] = (f"AC tavanı (ac_limit_kw) tanımsız; holdout'ta {len(ortak_k)} kırpılmış saat var — tahmin tavanı modelleyemez, "
+                                       "tavan saatlerinde fazla tahmin beklenir")
+    return out
+
+
+def kimliklenebilirlik_kunyesi(plant_spec, poa_kaynagi: str, kirpma_saat: int, ac_limit_kw) -> tuple[dict, list[str]]:
+    """B4 (SAF). Parametre kimliklenebilirliği ve POA tutarlılığı KÜNYESİ (uydurma davranışı değişmez; çekirdek sınırı: η/BG ardışık uydurma
+    kapsamı yalnız ayrı onayla değişir). Döner (kunye, uyarılar)."""
+    bif = bool(getattr(plant_spec, "is_bifacial", False))
+    k = {"eta_bos_uyduruldu": True, "bg_uyduruldu": bif, "bg_sabit": not bif,
+         "not": ("η_BoS ve BG ardışık uyduruldu; arka yüz ışınım ölçümü olmadan BG, η ile tam ayrışmaz (kimliklenebilirlik sınırlı)" if bif
+                 else "monofacial: yalnız η_BoS uyduruldu (tek parametre, kimliklenebilir)"),
+         "poa_kaynagi": poa_kaynagi, "servis_poa": "nwp_perez", "poa_uyumsuz": poa_kaynagi == "olculen",
+         "ac_limit_kw": ac_limit_kw, "kirpma_saat_holdout": kirpma_saat or 0}
+    uy = []
+    if k["poa_uyumsuz"]:
+        uy.append("POA: kalibrasyon ölçülen POA ile, servis NWP (Perez) POA ile koşar — holdout'ta iki yol ayrı ölçüldü (wmape_holdout_nwp_poa_pct)")
+    if bif:
+        uy.append("bifacial: BG ve η_BoS birlikte uyduruldu; BG'nin ayrı kimliklenmesi için arka yüz ölçümü yok")
+    if ac_limit_kw is None and (kirpma_saat or 0) > 0:
+        uy.append("ac_limit_kw tanımsız ama kırpılmış saat var — AC tavanı santral kaydına girilmeli")
+    return k, uy
 
 
 def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
     import time as _time
-    scada = _scada_data(tenant_id, plant)
+    _r = _scada_data(tenant_id, plant, kirpma_dondur=True)   # B4: kırpılmış saatler holdout kıyası için ayrı (eski/mock dönüş: yalnız SCADAData)
+    scada, kirpma_pw = _r if isinstance(_r, tuple) else (_r, None)
     pencere_gun = _pencere_gun(scada.power_kw.index)   # v2.175: ölçülü pencere
     meteo = _meteo(plant, scada.power_kw.index)
     _t0 = _time.perf_counter()
@@ -311,13 +369,15 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
     )
     _uretim_sure = round(_time.perf_counter() - _t0, 2)
     try:   # Faz 0 P0-04 (C4-1): örneklem dışı ölçüm — üretim uydurması (cr) yukarıda tamamlandı, buradan etkilenmez
-        holdout = _kronolojik_holdout(scada, meteo, _plant_spec(plant))
+        holdout = _kronolojik_holdout(scada, meteo, _plant_spec(plant), kirpma_pw=kirpma_pw)
     except Exception as e:   # ölçüm yardımcı; kalibrasyonu düşürmez
         holdout = {"mape_holdout_pct": None, "wmape_holdout_pct": None, "holdout_saat": None, "holdout_egitim_saat": None, "holdout_bas": None,
                    "holdout_bit": None, "holdout_pay": HOLDOUT_PAY, "holdout_sure_sn": None, "holdout_not": f"hesaplanamadı: {type(e).__name__}"}
+    kimlik, kimlik_uyari = kimliklenebilirlik_kunyesi(_plant_spec(plant), holdout.get("poa_kaynagi", "nwp_perez"),
+                                                      holdout.get("holdout_kirpma_saat", 0), plant.get("ac_limit_kw"))   # B4
     sonuc = {
         "mode": "B", "eta_bos": cr.eta_bos, "bg": cr.bg,
-        "warnings": list(cr.warnings or []),
+        "warnings": list(cr.warnings or []) + kimlik_uyari + ([holdout["kirpma_uyari"]] if holdout.get("kirpma_uyari") else []),
         "n_valid_hours": cr.n_valid_hours,
     }
     gate = None
@@ -442,6 +502,7 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
              "pa": json.dumps({"eta_bos": cr.eta_bos, "bg": cr.bg}),
              "q": json.dumps({
                  "kapi":                kapi_kaydi,   # B2: kabul kapısı kaydı (champion/challenger, tavan)
+                 "kimliklenebilirlik":  kimlik,       # B4: η/BG uydurma kapsamı, POA kaynağı/uyumu, kırpma
                  "meteo_kaynak":        getattr(meteo, "kaynak", "open-meteo"),   # v2.269: künye gerçek kullanımı okur
                  "degerlendirme":       ("orneklem_ici+holdout" if holdout.get("mape_holdout_pct") is not None else "orneklem_ici"),   # Faz 0 P0-04: mape/wmape uydurma dönemiyle AYNI saatlerde; *_holdout_* son %20 örneklem dışı (C4-1)
                  "yazilim_surumu":      _ys(),

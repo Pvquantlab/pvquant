@@ -134,7 +134,7 @@ def test_kalibre_et_kapi_dusunce_db_yazmaz(monkeypatch):
     cr = SimpleNamespace(eta_bos=0.9, bg=0.1, warnings=[], n_valid_hours=8, plant=None,
                          validation_after=SimpleNamespace(total_deviation_pct=-98.6, mape_pct=99.0, wmape_pct=99.0),
                          validation_before=SimpleNamespace(total_deviation_pct=-99.0, mape_pct=99.0, wmape_pct=99.0))
-    monkeypatch.setattr(cs, "_scada_data", lambda t, p: scada)
+    monkeypatch.setattr(cs, "_scada_data", lambda t, p, **k: scada)
     monkeypatch.setattr(cs, "_meteo", lambda p, i: SimpleNamespace(kaynak="test"))
     monkeypatch.setattr(cs, "calibrate_from_scada", lambda **kw: cr)
     monkeypatch.setattr(cs, "_kronolojik_holdout", lambda *a, **k: {"wmape_holdout_pct": None, "holdout_not": "yetersiz"})
