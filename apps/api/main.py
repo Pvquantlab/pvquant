@@ -1,6 +1,7 @@
 """PVQuant API — ince katman: HTTP -> services -> HTTP."""
 import os as _os
 import time as _time
+import uuid
 
 import pandas as pd
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
@@ -13,14 +14,25 @@ from pydantic import BaseModel, Field
 # KeyError('pvquant.pipeline') yarışı doğuyordu (25 Eyl canlı: dağıtım sonrası
 # /forecast ve /fizik-terimleri aralıklı 500 — panel "gelip gidiyor"). Zincir
 # burada, açılışta tek iş parçacığıyla bir kez yüklenir; istekler hazır bulur.
-import pvquant.pipeline.calibration  # noqa: F401,E402  (forecast+utils+validation zincirini kökten yükler)
-from apps.api.deps import api_anahtari, gecerli_kullanici, kota_kontrol, modul_gerekli, yazma_yetkisi, yonetici_yetkisi   # v2.609 (F6-E): abonelik kapıları
-from pvquant.services import auth_service, plant_service, yanit_onbellegi   # 16.11: ağır GET uçları damga anahtarlı yanıt önbelleği
+import pvquant.pipeline.calibration  # noqa: F401  (forecast+utils+validation zincirini kökten yükler)
+from apps.api.deps import (  # v2.609 (F6-E): abonelik kapıları
+    api_anahtari,
+    gecerli_kullanici,
+    kota_kontrol,
+    modul_gerekli,
+    yazma_yetkisi,
+    yonetici_yetkisi,
+)
+from pvquant import surum as _surum  # 19.11 Bulgu 7: X-PVQ-Yazilim başlığı
+from pvquant.gozlem import sentry_baslat as _sentry_baslat
+from pvquant.services import (  # 16.11: ağır GET uçları damga anahtarlı yanıt önbelleği
+    auth_service,
+    plant_service,
+    yanit_onbellegi,
+)
 from pvquant.services.karne_kurali import (
     yayin_kosu_sql as _yayin_sql,  # v2.597 (F4-B): yayımlanmış koşu süzgeci
 )
-from pvquant import surum as _surum   # 19.11 Bulgu 7: X-PVQ-Yazilim başlığı
-from pvquant.gozlem import sentry_baslat as _sentry_baslat
 from pvquant.zaman import PIYASA_TZ
 
 _sentry_baslat()   # G1 (22.11): sır sızdırmaz tek Sentry başlatıcısı; DSN boşsa/sdk yoksa sessiz geçer
@@ -58,8 +70,8 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # 24.10 Faz 1: platform yönetimi (/v1/yonetim/*) — ayrı kapsam, ayrı yönlendirici
-from apps.api.yonetim import yonetim as _yonetim  # noqa: E402
-from pvquant.services import denetim_service as _denetim  # noqa: E402
+from apps.api.yonetim import yonetim as _yonetim
+from pvquant.services import denetim_service as _denetim
 
 
 def _ayar_izi(eylem: str, claims: dict, plant_id, eski_pj, yeni_pj, ek: dict | None = None, ip: str | None = None) -> None:
@@ -69,7 +81,7 @@ def _ayar_izi(eylem: str, claims: dict, plant_id, eski_pj, yeni_pj, ek: dict | N
     if not eposta and claims.get("sub"):   # QA G4-A İ-1: müşteri jetonu «email» taşımaz (yalnız sub/tenant_id/role/sv) → kullanıcı tablosundan; iz, kapı değildir
         try:
             eposta = auth_service.eposta_getir(claims["sub"])
-        except Exception:   # noqa: BLE001 — iz yazımı ayar kaydını düşürmez
+        except Exception:
             eposta = None
     _denetim.ayar_degisikligi_kaydet(eylem, aktor_id=claims.get("sub"), aktor_eposta=eposta or None, tenant_id=claims["tenant_id"], plant_id=str(plant_id),
                                      eski_pj=eski_pj or {}, yeni_pj=yeni_pj or {}, ek=ek, ip=ip)
@@ -97,12 +109,12 @@ def _dis_santral(anahtar: dict, plant_id: str) -> dict:
     return row
 
 
-from fastapi.exception_handlers import http_exception_handler as _varsayilan_http_hata  # noqa: E402
-from fastapi.exception_handlers import request_validation_exception_handler as _varsayilan_dogrulama_hata  # noqa: E402
-from fastapi.exceptions import RequestValidationError as _DogrulamaHatasi  # noqa: E402
-from starlette.exceptions import HTTPException as _StarletteHTTP  # noqa: E402
-
-
+from fastapi.exception_handlers import http_exception_handler as _varsayilan_http_hata
+from fastapi.exception_handlers import (
+    request_validation_exception_handler as _varsayilan_dogrulama_hata,
+)
+from fastapi.exceptions import RequestValidationError as _DogrulamaHatasi
+from starlette.exceptions import HTTPException as _StarletteHTTP
 
 # 16.11 yönetim grubu ölçümü: işçi başına İLK çağrı ağır modül yüklemesi ödüyordu (iki-adim 0,8 s: pyotp/qrcode/passlib;
 # hakkinda 0,76 s: acik_nwp + tarama). İşleyiciler servisleri tembel içe aktarır; burada işçi açılışında bir kez yüklenir —
@@ -558,7 +570,7 @@ def _forecast_uret(plant_id: str, hours: int = 168,
     try:
         gercek = _gercek_saatlik(claims["tenant_id"], plant_id, df.index.min(), df.index.max()) if len(df) else {}
         veri_turu = _santral_veri_turu(claims["tenant_id"], plant_id)
-    except Exception:  # noqa: BLE001 — QA Ö-3: sessiz sönmesin; iz bırakır
+    except Exception:
         import logging as _logging
         _logging.getLogger("pvquant.api").warning("forecast gerçekleşen okunamadı: plant=%s", plant_id, exc_info=True)
         gercek, veri_turu = {}, None
@@ -572,7 +584,7 @@ def _forecast_uret(plant_id: str, hours: int = 168,
         "etiket": (getattr(kosu[0], "etiket", None) if kosu else None),
         "nwp_kosu_zamani": (kosu[0].nwp_kosu_zamani.isoformat() if kosu and getattr(kosu[0], "nwp_kosu_zamani", None) else None),
         "nwp_bilesenler": (getattr(kosu[0], "nwp_bilesenler", None) if kosu else None),
-        "hours": int(len(df)),
+        "hours": len(df),
         "gunes": gunes,
         "series": [
             {"ts_utc": ts.isoformat(), "p10_kw": _kw(r.p10_kw),
@@ -716,8 +728,8 @@ def _summary_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     -> gunun_ozeti -> aylik_uretim. Alan adlari GununOzeti + kunye ile
     birebir; olmayan/dolmayan alan null (icat yok, sahte deger yok).
     """
-    from pvquant.services import kalite_sozlugu as _kalite   # v2.605 (F4-K)
     from pvquant.services import forecast_service, ingest_service, ozet_service, plant_service
+    from pvquant.services import kalite_sozlugu as _kalite  # v2.605 (F4-K)
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
@@ -784,7 +796,7 @@ def _ds_sinif(params_json):
     try:
         from pvquant.services import durum_sozlugu as _ds
         return _ds.santral_sinifi(params_json)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -2002,7 +2014,8 @@ def santral_sinifi_ayarla(plant_id: str, p: SantralSinifiIstek, request: Request
     """Faz 0 P0-01 (21.11.2026, karar C1): santral TÜRÜ (operasyonel | sanal test) ve VERİ TÜRÜ (canlı | tarihsel arşiv | sentetik | yok) beyanı.
     Sanal test santralında ölçüm tazeliği izlenmez ve veri gecikmesi alarmı üretilmez; veri türü yalnız etiket. Tahmin, karne, uzlaştırma ve kota DEĞİŞMEZ.
     Kısmi istek: yalnız verilen alan yazılır."""
-    from pvquant.services import durum_sozlugu as _ds, plant_service
+    from pvquant.services import durum_sozlugu as _ds
+    from pvquant.services import plant_service
     if p.santral_turu is None and p.veri_turu is None:
         raise HTTPException(422, "santral_turu ya da veri_turu gerekir")
     if p.santral_turu is not None and p.santral_turu not in _ds.SANTRAL_TURLERI:
@@ -2431,16 +2444,21 @@ def _kurallar_tablosu_uret(tarih: str | None = None, segment: str | None = "lisa
 
 
 @app.get("/v1/kurallar/sicil")
-def kurallar_sicili(claims=Depends(gecerli_kullanici)):
+def kurallar_sicili(bas: str | None = None, bit: str | None = None, claims=Depends(gecerli_kullanici)):
     """v2.600 (F4-F): mevzuat kural sicilinin tamamı (kod içi, sürümlü) + son anlık görüntüler (kural_sicili_anlik)."""
     from pvquant.ext.turkiye import kural_sicili as _ks
     from pvquant.services import kural_sicili_service as _kss
     anlik, hata = [], None
     try:
         anlik = _kss.anlik_listesi(10)
-    except Exception as e:   # noqa: BLE001 — tablo yoksa/okunamazsa sicil yine döner
+    except Exception as e:
         hata = type(e).__name__
-    return {"surum": _ks.SURUM, "sha16": _ks.sicil_sha16(), "kayitlar": _ks.tablo(), "dogrulama_durumlari": list(_ks.DOGRULAMA), "anlik": anlik, "anlik_hata": hata}
+    kayitlar = _ks.tablo()
+    if bas or bit:   # F3 kabul düzeltmesi (02.12.2026): döneme yürürlükte olan kayıtlar (yururluk_bas ≤ bit ve (yururluk_bit yok ya da ≥ bas)); süzgeç isteğe bağlı, varsayılan tam sicil
+        b1 = bas or "0001-01-01"; b2 = bit or "9999-12-31"
+        kayitlar = [k for k in kayitlar if str(k.get("yururluk_bas") or "") <= b2 and (not k.get("yururluk_bit") or str(k["yururluk_bit"]) >= b1)]
+    return {"surum": _ks.SURUM, "sha16": _ks.sicil_sha16(), "kayitlar": kayitlar, "dogrulama_durumlari": list(_ks.DOGRULAMA), "anlik": anlik, "anlik_hata": hata,
+            "suzgec": ({"bas": bas, "bit": bit, "toplam": len(_ks.tablo())} if (bas or bit) else None)}
 
 
 @app.get("/v1/plants/{plant_id}/dengesizlik/geri-test")
@@ -2499,7 +2517,7 @@ def dengesizlik_saatlik(plant_id: str, gun: int = 90, fmt: str = "json", n: int 
         return Response(b, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": _indirme_basligi(f"{ad}.xlsx")})
     son = df.tail(max(1, min(int(n), 2000)))
-    return {"satir": int(len(df)), "kolonlar": list(df.columns), "not": dengesizlik_service.dokum_notu(df),   # v2.520: YEKDEM'de 25 sütun
+    return {"satir": len(df), "kolonlar": list(df.columns), "not": dengesizlik_service.dokum_notu(df),   # v2.520: YEKDEM'de 25 sütun
             "program": ozet.get("program"), "toplam": ozet.get("toplam"), "uretim_kaynak": ozet.get("uretim_kaynak"),   # v2.526 (P4a-2)
             "talimat_saat": ozet.get("talimat_saat", 0), "talimat_notu": ozet.get("talimat_notu"),   # v2.539 (DK-056)
             "satirlar": [{k: (None if (isinstance(v, float) and v != v) else (float(v) if hasattr(v, "item") and not isinstance(v, str) else v)) for k, v in r.items()}
@@ -2785,7 +2803,7 @@ def epias_uevcb_ara(kurulus: str, claims=Depends(gecerli_kullanici)):
         raise HTTPException(422, "kurulus en az 3 karakter")
     try:
         r = piyasa_service.uevcb_ara(kurulus.strip())
-    except Exception as e:   # noqa: BLE001 — EPİAŞ erişim hatası panele düz metin
+    except Exception as e:
         raise HTTPException(502, f"EPİAŞ erişilemedi: {str(e)[:120]}")
     if r["durum"] == "kimlik_yok":
         raise HTTPException(503, "EPİAŞ kimliği tanımlı değil")
@@ -2929,7 +2947,7 @@ def _pr_uret(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     if (k or {}).get("durum") == "ok":   # yalnız PR hesaplandıysa sensör beyanına bakılır; santral okunamazsa uyarı atlanır (kart düşmez)
         try:
             row = plant_service.getir(claims["tenant_id"], plant_id)
-        except Exception:   # noqa: BLE001 — ör. test santral kimliği UUID değil
+        except Exception:
             row = None
         uy = ps.isinim_uyarisi(ps.isinim_kaynagi(ps.sensorler_oku((row or {}).get("params_json"))), k.get("durum")) if row else None
         if uy:
@@ -3399,7 +3417,7 @@ def bulut_oauth_geri_donus(saglayici: str, request: Request):
                 vy = {**vy, "saglayici": vy.get("saglayici") or saglayici, "bulut_kimlik": bk.params_ozeti(kay),
                       "son_sinama": {"zaman": sonuc.get("zaman"), "durum": "ok", "ozet": {"santral_sayisi": len(sonuc.get("santraller") or []) or 1, "uc": "oauth"}, "aciklama": None, "saglayici": saglayici}}
                 plant_service.params_birlestir(tenant_id, plant_id, veri_yolu=vy)
-            except Exception:   # noqa: BLE001 — ayna yazımı dönüşü engellemez; kayıt zaten kasada
+            except Exception:
                 pass
         _denetim.kaydet("musteri", "bulut_oauth_donus", aktor_id=sonuc.get("aktor_id"), tenant_id=tenant_id, nesne_tur="plant", nesne_id=plant_id,
                         ayrinti={"durum": sonuc.get("durum"), "saglayici": saglayici, "etiket": sonuc.get("etiket_hesap"), "dis_kimlik": sonuc.get("dis_kimlik")})
@@ -3549,7 +3567,10 @@ def veri_yolu_nokta_tablosu(plant_id: str, dosya: UploadFile = File(...), claims
         tablo = iec104_nokta_service.csv_den(metin)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    from datetime import datetime, timezone   # Faz 9 F9-E09: ad tanımsızdı → başarılı yolda NameError/500
+    from datetime import (  # Faz 9 F9-E09: ad tanımsızdı → başarılı yolda NameError/500
+        datetime,
+        timezone,
+    )
     plant_service.params_birlestir(claims["tenant_id"], plant_id, veri_yolu={**vy, "nokta_tablosu": tablo, "nokta_tablosu_kaynak": {"dosya": dosya.filename, "zaman": datetime.now(timezone.utc).isoformat(timespec="seconds"), "n": len(tablo)}})
     _denetim.kaydet("musteri", "veri_yolu_nokta_tablosu", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="plant", nesne_id=row["id"], ayrinti={"n": len(tablo), "dosya": dosya.filename})
     return {"n": len(tablo), "alanlar": sorted({t["alan"] for t in tablo}), "tablo": tablo[:50]}
@@ -4334,6 +4355,47 @@ def _zaman_cozumle(metin: str):
         raise HTTPException(422, "itibariyle ISO zaman olmalı")
     t = t.tz_localize(PIYASA_TZ) if t.tzinfo is None else t
     return t.tz_convert("UTC").to_pydatetime()
+
+
+@app.get("/v1/plants/{plant_id}/finans/risk")
+def finans_risk(plant_id: str, gun: int = 3, taze: int = 0, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):
+    """F2 (02.12.2026): gelecek günler için senaryo tabanlı beklenen EDT + KÜPST (gün/dönem kantilleri, saatlik ilk gün, KGÜP kantil senaryoları,
+    15:30 kesimi). PICP kapısı geçilmemişse beklenen maliyet dönmez (kalibre değil). Kaydedilmez; nitelik senaryo. Önbellek: damga + 30 dk."""
+    from pvquant.services import finansal_risk_service as fr
+    if not (1 <= gun <= 7):
+        raise HTTPException(422, "gun 1-7")
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    uret = lambda: fr.risk(claims["tenant_id"], row, gun_ileri=gun)
+    if taze:
+        return uret()
+    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"finans/risk?gun={gun}", uret, ttl_sn=1800)
+
+
+@app.get("/v1/plants/{plant_id}/finansal-etki/{sonuc_id}/yeniden-uretim")
+def finansal_etki_yeniden_uretim(plant_id: str, sonuc_id: str, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):
+    """F3 (02.12.2026): kayıtlı sonucu girdi paketinden yeniden kurar ve karşılaştırır (uyusuyor | farkli | yeniden_uretilemez). Yazmaz."""
+    from pvquant.services import finansal_etki_service as fe
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    try:
+        uuid.UUID(str(sonuc_id))
+    except ValueError:
+        raise HTTPException(422, "sonuc_id uuid olmalı") from None
+    return fe.replay(claims["tenant_id"], row, sonuc_id)
+
+
+@app.get("/v1/plants/{plant_id}/sayac/revizyonlar")
+def sayac_revizyonlar(plant_id: str, n: int = 50, claims=Depends(gecerli_kullanici)):
+    """F3 (02.12.2026): sayaç revizyon günlüğü özeti (yalnız ekleme; yükleme başına satır ve aralık, çok sürümlü saatler)."""
+    from pvquant.services import plant_service as _ps
+    from pvquant.services import sayac_service
+    row = _ps.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    return sayac_service.revizyonlar(claims["tenant_id"], plant_id, n=max(1, min(200, n)))
 
 
 @app.get("/v1/plants/{plant_id}/finansal-etki/gecmis")

@@ -122,3 +122,4 @@ DEĞİŞMEDİ; K2 kendi `--c-*` rollerini `.k2` kökünde tanımlar: tahmin aile
 P50 #8FD3DE, bant #3FA3AF, ölçülen #F0905B) — ölçüm `web/test/grafik/k2/koyu-olcum.md` (27 GEÇ / 0 KAL). Punto: 16/20/13/12(11)/14, tek aile
 `--font`. Yeni K2 jetonu `olc.mjs` ile ölçülmeden eklenmez. Mavi=tahmin/amber=gerçekleşen sözleşmesi K2'de teal=tahmin/bakır=ölçülen olarak sürer
 (ölçülen hâlâ sıcak ton, tahmin hâlâ soğuk; eylem rengi grafikte yok).
+- **F2/F3 Finansal Etki Merkezi (02.12.2026):** `--t-kpi-birincil` 40 px — sayfanın tek karar KPI'sı (`.kpi.birincil`, ızgarada iki sütun; ≤700 px tek sütun ve `--t-buyuk`). Risk çubukları ve şelale yalnız mürekkep jetonları (`--metin` alfa, bıyık `--uyari`); veri rengi değildir (mavi = tahmin, amber = gerçekleşen korunur).

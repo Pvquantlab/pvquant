@@ -37,7 +37,7 @@ def test_toplamlar_cift_sayim_dsg_yerine_koyma_ve_siniflar():
     assert r["toplam"]["tutar_tl"] == pytest.approx(14000.0 - 700.0 - 150.0) and r["toplam"]["giren"] == ["satis_geliri", "dengesizlik", "kupst"] and r["toplam"]["nitelik"] == "sozlesme_tahmini"
     assert r["toplam_dsg"]["tutar_tl"] == pytest.approx(14000.0 - 500.0 - 150.0) and "dengesizlik" not in r["toplam_dsg"]["giren"] and "dengesizlik_dsg" in r["toplam_dsg"]["giren"] and r["toplam_dsg"]["nitelik"] == "senaryo"
     assert kod["dengesizlik_dsg"]["toplanir"] is False and kod["netlesme_farki"]["tutar_tl"] == 200.0 and kod["sozlesmesel_dagilim"]["ad"].endswith("Varsayımsal maliyet dağılımı")
-    assert kod["resmi_fark"]["tutar_tl"] == pytest.approx(-1100.0 - (-1200.0)) and kod["resmi_fark"]["nitelik"] == "resmi" and kod["dengesizlik_resmi"]["tutar_tl"] == -1100.0
+    assert kod["resmi_fark"]["tutar_tl"] == pytest.approx(-1200.0 - (-1100.0)) and kod["resmi_fark"]["nitelik"] == "resmi" and kod["dengesizlik_resmi"]["tutar_tl"] == -1100.0   # F0 (K2): fark = hesaplanan − resmî (tek sözleşme)
     assert kod["dengesizlik_resmi"]["nitelik"] == "senaryo" and "B" in kod["dengesizlik_resmi"]["notlar"][0]   # B'de resmî yok → eksik 0 sayılmaz, nitelik düşer
     s = r["siniflar"]
     assert "resmi_fark" in s["gerceklesen_resmi"]["kodlar"] and "dengesizlik" in s["hesaplanan"]["kodlar"] and {"satis_geliri", "dengesizlik_dsg", "ileri_maruziyet"} <= set(s["varsayimsal"]["kodlar"])

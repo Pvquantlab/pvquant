@@ -90,6 +90,7 @@
   --chart-gun-cift: rgba(11,14,21,.035);
   --chart-gece-raf: rgba(11,14,21,.55);
   --t-kpi-grafik: 24px;
+  --t-kpi-birincil: 40px;   /* F1/F2 kabul (02.12.2026): sayfanın karar KPI'sı (Finansal Etki Merkezi) */
   /* ECharts (Cubuklar, gunes yolu) murekkepleri */
   --ch-cubuk: #4C9A6E; --ch-dusuk: #7F8B9A;   /* 22.10: «en düşük ay» çubuğu beyazda 2,47 → 3,46 (grafik nesnesi ≥3) */
   --ch-eksik: rgba(100,116,139,.18);  /* v2.315: eksik-kapsam dolgusu — gri iki anlama gelmesin */
@@ -1369,3 +1370,39 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .iskelet-liste .iskelet-govde { flex: 1; gap: 6px; }
 .kpi-ikinci .iskelet-cubuk, .kpi-br .iskelet-cubuk { display: block; }
 .kpi-br .iskelet-cubuk + .iskelet-cubuk { margin-top: 6px; }
+
+/* ---------- F1 (02.12.2026) Finansal Etki Merkezi: sekmeler, şelale, uyarılar — yalnız jetonlar ---------- */
+.fem-sekme { margin: 4px 0 12px; flex-wrap: wrap; }
+.sekme-panel { min-width: 0; }
+.fem-uyarilar { margin: 0 0 12px; }
+.fem-selale-satir { align-items: start; margin-bottom: 12px; }
+.fem-kunye-dar > div { grid-template-columns: minmax(min(150px, 100%), 30%) 1fr; }
+.fem-selale { margin: 0; }
+.fem-selale svg { font-family: var(--font); }
+.fem-selale-sifir { stroke: var(--kenar-kontrol); stroke-width: 1; }
+.fem-selale-etiket { font-size: 13px; fill: var(--ikincil); }
+.fem-selale-deger { font-size: 13px; fill: var(--metin); font-variant-numeric: tabular-nums; }
+.fem-selale-adim rect { fill: var(--ikincil); opacity: .55; }
+.fem-selale-adim.artis rect { fill: var(--metin); opacity: .35; }
+.fem-selale-adim.azalis rect { fill: var(--uyari); opacity: .55; }
+.fem-selale-adim.toplam rect { fill: var(--metin); opacity: .9; }
+.fem-selale-adim.toplam text { font-weight: 600; }
+.fem-selale figcaption { margin-top: 6px; }
+@media (max-width: 700px) { .fem-selale-satir { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- F2/F3 (02.12.2026): karar KPI'sı, risk çubukları, kesim sayacı, şelale bağlayıcısı — yalnız jetonlar ---------- */
+.kpi.birincil { grid-column: span 2; }
+.kpi.birincil .kpi-dg { font-size: var(--t-kpi-birincil); }
+@media (max-width: 700px) { .kpi.birincil { grid-column: span 1; } .kpi.birincil .kpi-dg { font-size: var(--t-buyuk); } }
+.fem-kesim { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 2px 0 6px; }
+.fem-kesim b { font-size: var(--t-kart); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fem-risk { margin: 12px 0 0; }
+.fem-risk svg { font-family: var(--font); }
+.fem-risk-eksen { stroke: var(--kenar-kontrol); stroke-width: 1; }
+.fem-risk-izgara { stroke: var(--kenar); stroke-width: 1; stroke-dasharray: 2 4; }
+.fem-risk-etiket { font-size: 11.5px; fill: var(--soluk); font-variant-numeric: tabular-nums; }
+.fem-risk-saat rect { fill: var(--metin); opacity: .45; }
+.fem-risk-saat:hover rect { opacity: .8; }
+.fem-risk-biyik { stroke: var(--uyari); stroke-width: 1.5; opacity: .7; }
+.fem-selale-bag { stroke: var(--kenar-kontrol); stroke-width: 1; }
+.fem-selale-kum { fill: var(--soluk); font-size: 11.5px; }

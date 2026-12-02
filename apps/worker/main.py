@@ -501,13 +501,14 @@ def gece_finansal_etki(plant):
     bugun = dt.datetime.now(ZoneInfo(tz)).date()
     out = []
     for kod in ((bugun - dt.timedelta(days=1)).isoformat(), fn.donem_kodu(bugun, "ay")):
-        o = fe.ozet(plant["tenant_id"], plant, kod, bugun=bugun)
+        gc: dict = {}   # F3 (02.12.2026): hesabın girdi paketi (yeniden üretim için kayıtla birlikte saklanır)
+        o = fe.ozet(plant["tenant_id"], plant, kod, bugun=bugun, girdi_cikisi=gc)
         if not o["uretim"]["gerceklesen"]["saat"]:
             out.append(f"{kod}: ölçüm yok, atlandı"); continue
         ayni = fe.ayni_girdili_kayit(plant["tenant_id"], plant, o)   # v2.601 (F4-G): aynı girdi → aynı sonuç; yeni satır yazılmaz
         if ayni:
             out.append(f"{kod}: girdi değişmedi, kayıt {ayni[:8]} geçerli"); continue
-        fe.kaydet(plant["tenant_id"], o, plant["id"])
+        fe.kaydet(plant["tenant_id"], o, plant["id"], girdi=gc.get("g"))
         out.append(f"{kod}: toplam={o['toplam']['tutar_tl']} ({o['toplam']['nitelik']}; {o['meta']['hesap_durumu']})")
     return "; ".join(out)
 
