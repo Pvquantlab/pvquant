@@ -25,7 +25,7 @@ def test_yalniz_elle_ve_yalniz_main():
     assert list(on.keys()) == ["workflow_dispatch"]                       # otomatik tetikleme yok
     # bağımsız yayın (02.12.2026, yalnız yayın dalında): iş yalnız main'den ya da «dal» girdisiyle aynı daldan koşar; başka ref yok
     assert y["jobs"]["deploy"]["if"] == "github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', inputs.dal)"
-    dal = y["on"]["workflow_dispatch"]["inputs"]["dal"]
+    dal = on["workflow_dispatch"]["inputs"]["dal"]
     assert dal["type"] == "choice" and dal["default"] == "main" and dal["options"] == ["main", "faz2-bagimsiz-yayin"]   # beyaz liste
     assert "concurrency" in y and y["concurrency"]["cancel-in-progress"] is False
 
