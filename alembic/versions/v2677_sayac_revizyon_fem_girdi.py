@@ -8,15 +8,15 @@ ON CONFLICT DO UPDATE davranışı değişmez). `finansal_etki_girdi` — kayıt
 NEDEN: 02_FINANSAL_DOGRULUK C10 (anlık görüntü yeniden üretilebilir olmalı) ve 01 §«Bit bit yeniden üretim PARTIAL» (sayaç üzerine
 yazılıyor, SCADA sürümsüz). SCADA'nın tamamı sürümlenmez; hesapta kullanılan seri paketle saklanır (uygulanabilir ve yeterli).
 
-GERİ DÖNÜŞ: downgrade iki tabloyu düşürür; başka tablo değişmez. Mod C göçü (v2676, PR #59) bu dalda yok: iki baş oluşursa alembic merge göçü gerekir.
+GERİ DÖNÜŞ: downgrade iki tabloyu düşürür; başka tablo değişmez. Main ile birleşmede (v2674/v2675/v2676) bu revizyon v2667 dalı olarak kalır; v2678 birleşme göçü eklenir (iki baş → tek baş).
 
 Revision ID: v2677_sayac_revizyon_fem_girdi
-Revises: v2675_picp50
+Revises: v2667_golge_etiket (bağımsız yayın; Mod B göçleri v2674/v2675 bu dalda yok)
 """
 from alembic import op
 
 revision = "v2677_sayac_revizyon_fem_girdi"
-down_revision = "v2675_picp50"
+down_revision = "v2667_golge_etiket"
 branch_labels = None
 depends_on = None
 
