@@ -14,6 +14,12 @@ const DOSYALAR = [
   "features/genel/GenelBakis.tsx",   // v2.608 (Faz 5 F5-B)
   "features/sayfalar/Kgup.tsx", "features/sayfalar/Paylasim.tsx",   // v2.608 (Faz 5 F5-A)
   "features/sayfalar/Abonelik.tsx",   // v2.609 (Faz 6 F6-D)
+  // Faz 2 UX (02.12.2026): Finansal etki bölümleri ve sözlükleri
+  "features/sayfalar/finans/FemUst.tsx", "features/sayfalar/finans/DonemSonucu.tsx", "features/sayfalar/finans/PortfoySonucu.tsx", "features/sayfalar/finans/YarininRiski.tsx",
+  "features/sayfalar/finans/MutabakatSekmesi.tsx", "features/sayfalar/finans/AbonelikDegeri.tsx", "features/sayfalar/finans/cerceve.tsx", "features/sayfalar/finans/ortak.tsx",
+  "features/sayfalar/finans/grafik/KopruCubugu.tsx", "features/sayfalar/finans/grafik/UretimKiyas.tsx", "features/sayfalar/finans/grafik/NedenCubuklari.tsx",
+  "features/sayfalar/finans/grafik/AralikCizgisi.tsx", "features/sayfalar/finans/grafik/SaatlikRisk.tsx", "features/sayfalar/finans/grafik/ProgramSecenekleri.tsx",
+  "lib/finansMetin.ts", "lib/finansMercek.ts", "lib/finansRisk.ts",
 ];
 
 // iç terim → müşteri dili (karşılık yalnız hata mesajı için)

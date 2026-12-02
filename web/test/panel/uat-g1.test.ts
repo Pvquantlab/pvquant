@@ -103,7 +103,7 @@ test("G2: SCADA metni koşullu, Portföy «tahmin hazır», dar sütun tablolar�
 });
 
 test("G2: iskelet yükseklikleri gerçek içerikle, kaydırma yeni içerikle aynı karede, 404/409/422 olumsuz bellek", () => {
-  assert.match(oku("../../src/features/sayfalar/FinansalEtki.tsx"), /\{\[0, 1, 2, 3, 4\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}/, "O-1: 5 «toplama girmeyen» iskelet satırı (QA: gerçek 4–6)");
+  assert.match(oku("../../src/features/sayfalar/finans/cerceve.tsx"), /\{\[0, 1, 2, 3, 4\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}/, "O-1: 5 «toplama girmeyen» iskelet satırı (QA: gerçek 4–6; Faz 2 UX: finans/cerceve.tsx)");
   assert.match(oku("../../src/features/sayfalar/Tahminler.tsx"), /nc === undefined \? <YerTutucu yukseklik=\{70\} \/>/, "O-1: 6 saat kartı iskeleti 70 px");
   assert.match(oku("../../src/features/sayfalar/Digerleri.tsx"), /<Kart baslik="Zamanlanmış gönderim"><YerTutucu yukseklik=\{250\} \/><\/Kart>/, "O-1: zamanlanmış gönderim iskeleti 250 px");
   const a = oku("../../src/App.tsx");
@@ -150,7 +150,7 @@ test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabak
   assert.match(t, /<span className="rozet rozet-notr rozet-kucuk" title=\{o\.not \?\? "Hafta sonuna denk geliyor/);
   assert.doesNotMatch(t, /o\.kaynak_turu === "mevzuat" \? "rozet-ok"/);
   assert.match(oku("../../src/features/santralim/Santralim.tsx"), /stroke="var\(--chart-p50-future\)"[^\n]*\n\s*strokeWidth=\{vurgu \? 2\.4 : 1\.4\}/, "U-3: profil tahmin mavisi");
-  for (const f of ["../../src/features/sayfalar/Takvim.tsx", "../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/Portfoyler.tsx", "../../src/features/sayfalar/Hakkinda.tsx", "../../src/features/sayfalar/Digerleri.tsx", "../../src/features/sayfalar/Mutabakat.tsx", "../../src/features/sayfalar/Dogruluk.tsx"])
+  for (const f of ["../../src/features/sayfalar/Takvim.tsx", "../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/finans/DonemSonucu.tsx", "../../src/features/sayfalar/finans/YarininRiski.tsx", "../../src/features/sayfalar/finans/MutabakatSekmesi.tsx", "../../src/features/sayfalar/finans/AbonelikDegeri.tsx", "../../src/features/sayfalar/finans/PortfoySonucu.tsx", "../../src/features/sayfalar/Portfoyler.tsx", "../../src/features/sayfalar/Hakkinda.tsx", "../../src/features/sayfalar/Digerleri.tsx", "../../src/features/sayfalar/Mutabakat.tsx", "../../src/features/sayfalar/Dogruluk.tsx"])
     assert.doesNotMatch(oku(f), /--amber-zemin|--amber-metin|--amber\b/, `amber jetonu durum için kullanılmaz: ${f}`);
   const d = oku("../../src/features/sayfalar/Digerleri.tsx");
   assert.match(d, /const enb = Math\.max\(1, Math\.max\(\.\.\.degerler\.map\(\(v\) => Math\.abs\(v \?\? 0\)\)\) \* 1\.2\);[\s\S]{0,300}const tepe = \(kat <= 1 \? 1 : kat <= 2 \? 2 : kat <= 5 \? 5 : 10\) \* us;/, "U-6: eksen ucu veriden");
@@ -161,7 +161,7 @@ test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabak
   assert.match(css, /\.plat-rozet-sari \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); \}/);
   assert.match(css, /\.ayar-durum\.uyari \{ color: var\(--uyari-metin\); \}/);
   assert.doesNotMatch(oku("../../src/features/sayfalar/Dogruluk.tsx"), /rozet-amber/);
-  for (const f of ["../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/Portfoyler.tsx"]) assert.match(oku(f), /eylem: "rozet-dikkat", oneri: "rozet-notr", bilgi: "rozet-notr"/, `${f}: eylem > öneri`);
+  for (const f of ["../../src/lib/finansMetin.ts", "../../src/features/sayfalar/Portfoyler.tsx"]) assert.match(oku(f), /eylem: "rozet-dikkat", oneri: "rozet-notr", bilgi: "rozet-notr"/, `${f}: eylem > öneri`);   // Faz 2 UX: FEM sözlüğü lib/finansMetin.ts
   assert.doesNotMatch(oku("../../src/features/sayfalar/Mutabakat.tsx"), /\? "hata" : mesaj\.ton/, "QA İ-3: uyarı «hata» sınıfıyla basılmaz");
 });
 
@@ -170,8 +170,8 @@ test("G3-C: Cipler bileşeni ve beş çok bilgili çip, Santralim katlamaları, 
   const p = oku("../../src/features/sayfalar/parcalar.tsx");
   assert.match(p, /export function Cipler\(\{ items, title \}: \{ items: \(string \| false \| null \| undefined\)\[\]; title\?: string \}\)/);
   assert.match(p, /<span className="dugme-sira kart-arac" title=\{title\}>\{liste\.map\(\(x, i\) => <span key=\{i\} className="cip">\{x\}<\/span>\)\}<\/span>/);
-  // F1+F4a+F2+F3 (02.12.2026): Finansal Etki Merkezi 8 Cipler (bileşen, resmî, DSG, sicil, başabaş, risk, kantil senaryoları, sürüm paneli)
-  for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 8], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
+  // Faz 2 UX (02.12.2026): Finansal etki sayfasında çip şeridi yok — rozet/çip azaltma (02 §7); özet metinleri ayrıntı summary satırında
+  for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 0], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
     assert.equal((oku(f).match(/<Cipler items=\{/g) ?? []).length, n, `${f}: ${n} Cipler`);
   const s = oku("../../src/features/santralim/Santralim.tsx");
   assert.match(s, /<Katla ozet="Saatlik kıyas tablosu" not=\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet rozetleri yukarıda`\}>/);

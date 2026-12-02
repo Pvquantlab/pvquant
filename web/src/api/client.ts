@@ -195,6 +195,7 @@ function finansalEtkiYolu(p: string, donem?: string | null, uretim?: string | nu
   const q = new URLSearchParams(); if (donem) q.set("donem", donem); if (uretim) q.set("uretim", uretim); if (taze) q.set("taze", "1");
   return `/v1/plants/${p}/finansal-etki${q.size ? `?${q}` : ""}`;
 }
+const portfoyFinansalEtkiYolu = (donem?: string | null): string => `/v1/portfoy/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`;   // Faz 2 UX: api + bellekten aynı yol
 function finansalEtkiSenaryoYolu(p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", sabitMwh?: number | null, uretim?: string | null): string {
   const q = new URLSearchParams({ pozisyon }); if (donem) q.set("donem", donem); if (sabitMwh != null) q.set("sabit_mwh", String(sabitMwh)); if (uretim) q.set("uretim", uretim);
   return `/v1/plants/${p}/finansal-etki/senaryo?${q}`;
@@ -262,6 +263,7 @@ export const bellekten = {
   // 18.11 Finansal etki (Grup 1): sonuç ve senaryo bayat-önce (örnek kipte yok → undefined, sayfa ağ yolunu izler)
   finansalEtki: (p: string, donem?: string | null, uretim?: string | null): FinansalEtki | undefined => TABAN == null ? undefined : bellektenOku<FinansalEtki>(finansalEtkiYolu(p, donem, uretim)),
   finansalEtkiSenaryo: (p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", sabitMwh?: number | null, uretim?: string | null): FinansalEtki | undefined => TABAN == null ? undefined : bellektenOku<FinansalEtki>(finansalEtkiSenaryoYolu(p, donem, pozisyon, sabitMwh, uretim)),
+  portfoyFinansalEtki: (donem?: string | null): PortfoyFinansalEtki | undefined => TABAN == null ? undefined : bellektenOku<PortfoyFinansalEtki>(portfoyFinansalEtkiYolu(donem)),   // Faz 2 UX (02.12.2026): portföy bayat-önce
 };
 
 /** 24.10 — bayat-önce tazelemesi: taze yanıt bellekteki bayat değerle BİREBİR aynıysa eski referans korunur; böylece
@@ -748,7 +750,7 @@ export const api = {
   /** v2.584: portföy finansal etki (santral satırları + toplam); örnek kipte yok. */
   portfoyFinansalEtki: async (donem?: string | null): Promise<PortfoyFinansalEtki | null> => {
     if (TABAN == null) return null;
-    return getir<PortfoyFinansalEtki>(`/v1/portfoy/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`);
+    return getir<PortfoyFinansalEtki>(portfoyFinansalEtkiYolu(donem));
   },
   alarmlar: async (p: string, n = 20): Promise<AlarmSatiri[]> => {
     if (TABAN == null) return [];

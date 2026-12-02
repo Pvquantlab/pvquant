@@ -397,7 +397,7 @@ def mercekler_saf(pv: pd.DataFrame | None, gelir_uevm: fn.Bilesen, edt: fn.Biles
             e2 = _kopya(edt, edt.toplanir)
             if sorumlu["sorumlu"] == "beyan_yok" and e2.nitelik != fn.Nitelik.EKSIK:
                 e2.nitelik = fn.Nitelik.SENARYO
-                e2.notlar.append("Dengesizlik sorumlusu beyan edilmedi; santral varsayımıyla senaryo (NOT VERIFIED). Santral ayarlarında dengesizlik_sorumlusu beyan edin.")
+                e2.notlar.append("Dengesizlik sorumlusu beyan edilmedi; santral varsayımıyla senaryo (doğrulanmadı). Santral ayarlarında dengesizlik sorumlusunu beyan edin.")
             nakit = [g, e2, kupst]
         pk = _kopya(kayip, True); pk.nitelik = fn.Nitelik.SENARYO
         pk.notlar.append(f"{rej} rejiminde performans merceği piyasa fiyatı (PTF) referansıyla hesaplanır; tarife geliriyle karşılaştırılamaz — bilgi.")
@@ -433,8 +433,8 @@ def uyarilar_saf(segment: str | None, sorumlu: dict, rej: str, tasir) -> list[di
                                                                    "Santralim › Santral ayarları'ndan segmenti beyan edin."})
     if rej != "ptf" and sorumlu.get("sorumlu") == "beyan_yok" and tasir is not False:
         out.append({"kod": "dengesizlik_sorumlusu_beyan_yok", "seviye": "uyari",
-                    "metin": f"{rej} rejiminde dengesizlik tutarını kimin taşıdığı beyan edilmedi; santral varsayımıyla senaryo hesaplandı (NOT VERIFIED). "
-                             "Santral ayarlarında dengesizlik_sorumlusu (santral | karsi_taraf) beyan edin."})
+                    "metin": f"{rej} rejiminde dengesizlik tutarını kimin taşıdığı beyan edilmedi; santral varsayımıyla senaryo hesaplandı (doğrulanmadı). "
+                             "Santral ayarlarında dengesizlik sorumlusunu (santral ya da karşı taraf) beyan edin."})
     return out
 
 

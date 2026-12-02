@@ -9,7 +9,7 @@ export const MERCEK_ACIKLAMA: Record<FinansMercekAd, string> = {
   nakit: "Nakit merceği (uzlaştırma kimliği): piyasa pozisyonu × fiyat + enerji dengesizlik tutarı − KGÜP sapma tutarı. EPYS kalemleriyle aynı dildedir.",
   performans: "Performans merceği: gerçekleşen üretimin piyasa fiyatıyla değeri (referans gelir) − dengesizlik kaybı − KGÜP sapma tutarı. Gelir ve brüt dengesizlik aynı toplamda bulunmaz.",
 };
-export const REJIM_AD: Record<string, string> = { ptf: "PTF endeksli (gün öncesi piyasa)", yekdem: "YEKDEM", sabit: "sabit fiyat (ikili anlaşma)", ppa: "çok zamanlı / PPA", lisanssiz: "lisanssız (mahsuplaşma)" };
+export const REJIM_AD: Record<string, string> = { ptf: "PTF endeksli", yekdem: "YEKDEM", sabit: "sabit fiyat", ppa: "çok zamanlı / PPA", lisanssiz: "lisanssız (mahsuplaşma)" };   // Faz 2 UX: kısa
 
 export type MercekGorunumu = { ad: FinansMercekAd | "eski"; bilesenler: FinansBilesen[]; toplam: FinansToplam; etiket: string; notlar: string[]; kaynak: "mercek" | "eski_kayit" };
 
@@ -61,8 +61,8 @@ export function kapsamaOzeti(p: Pick<PortfoyFinansalEtki, "santral_saat_kapsam" 
 export const MODEL_SEKMESI = {
   baslik: "Model katkısı ve başabaş",
   durum: "Kanıt yok, ölçüm sürüyor",
-  metin: "Tahmin modelinin finansal katkısı yalnız aynı santral-saatlerde, aynı fiyat ve yön serisiyle, yayın anındaki tahminlerle kıyaslanabilir. Bu kıyas için gölge koşusu kapalı ve kabul penceresi devam ediyor; sonuç açıklanmadan sayı basılmaz.",
-  madde: ["Servis edilen tahmin modu ve kalibrasyon durumu aşağıdaki durum panelinde ve üst şeritte görünür.", "Gölge kıyası açıldığında bu sekme mod başına uzlaştırma farkını kapsam ve saat sayısıyla raporlar; bu sürümde gölge sonucu raporlanmaz.", "Başabaş hesabı abonelik bedeli ve santralın kendi dönem kaybıyla, «senaryo» etiketiyle; vaat değildir."],
+  metin: "Tahmin modelinin finansal katkısı yalnız aynı santral-saatlerde, aynı fiyat ve yön serisiyle, yayın anındaki tahminlerle kıyaslanabilir. Bu kıyas için gölge kıyası kapalı ve kabul penceresi devam ediyor; sonuç açıklanmadan sayı basılmaz.",
+  madde: ["Servis edilen tahmin modu ve kalibrasyon durumu kayıtlardan okunur; burada değiştirilmez.", "Gölge kıyası açıldığında bu sekme mod başına uzlaştırma farkını kapsam ve saat sayısıyla raporlar; bu sürümde gölge sonucu raporlanmaz.", "Başabaş hesabı abonelik bedeli ve santralın kendi dönem kaybıyla, «senaryo» etiketiyle; vaat değildir."],
 } as const;
 
 /** F4a: kabul penceresi (Aralık protokolü) — tarih olarak çizilir, metin iddiası değildir; sonuç bekleniyor. */
@@ -94,3 +94,17 @@ export function basabasHesap(abonelikTl: number | null | undefined, birimTlMwh: 
   return { gerekli_tl: bedel, yaklasik_mwh: bedel != null && birim != null ? bedel / birim : null };
 }
 export const rakamIceriyor = (s: string): boolean => /\d/.test(s);
+
+/** Faz 2 UX (02.12.2026): başabaş girdisi ayrıştırma — Türkçe binlik/ondalık («15.000», «15000», «15.000,50»), yalnız pozitif sonlu; hata alan özel. */
+export function basabasGirdi(metin: string): { deger: number | null; hata: string | null } {
+  const t = metin.trim();
+  if (t === "") return { deger: null, hata: null };
+  let s = t.replace(/\s|TL/gi, "");
+  if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");      // 15.000,50 → 15000.50
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");          // 15.000 → 15000
+  else s = s.replace(",", ".");
+  const v = Number(s);
+  if (!Number.isFinite(v)) return { deger: null, hata: "Sayı okunamadı; örnek: 15.000" };
+  if (v <= 0) return { deger: null, hata: "Bedel sıfırdan büyük bir tutar olmalı." };
+  return { deger: v, hata: null };
+}

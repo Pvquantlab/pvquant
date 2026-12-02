@@ -116,7 +116,7 @@ def test_tarife_rejimi_nakit_sorumluya_bagli_ve_senaryo_etiketi():
     g = fn.Bilesen(fe.KOD_GELIR, "Enerji satışı", tutar_tl=50000.0, nitelik=fn.Nitelik.SOZLESME_TAHMINI, taban="uevm_tarife")
     mk = fe.mercekler_saf(pv, g, edt, kupst, "yekdem", fe.dengesizlik_sorumlusu({}, "yekdem", "lisansli_yekdem", True), IZ, {"tip": "yekdem"})
     e2 = mk["nakit"]["bilesenler"][1]
-    assert e2.toplanir and e2.nitelik == fn.Nitelik.SENARYO and any("NOT VERIFIED" in n for n in e2.notlar)        # beyan yok → santral varsayımı senaryo
+    assert e2.toplanir and e2.nitelik == fn.Nitelik.SENARYO and any("doğrulanmadı" in n for n in e2.notlar)        # beyan yok → santral varsayımı senaryo
     assert mk["nakit"]["toplam"]["tutar_tl"] == pytest.approx(50000.0 + edt.tutar_tl + kupst.tutar_tl, abs=0.02) and mk["nakit"]["toplam"]["nitelik"] == "senaryo"
     mk2 = fe.mercekler_saf(pv, g, edt, kupst, "yekdem", {"sorumlu": "karsi_taraf", "kaynak": "beyan", "dogrulandi": False}, IZ, {"tip": "yekdem"})
     assert mk2["nakit"]["bilesenler"][1].toplanir is False and mk2["nakit"]["toplam"]["tutar_tl"] == pytest.approx(50000.0 + kupst.tutar_tl, abs=0.02)
@@ -127,7 +127,7 @@ def test_at18_uyarilar_segment_ve_sorumlu():
     u = fe.uyarilar_saf(None, {"sorumlu": "beyan_yok"}, "ptf", None)
     assert [x["kod"] for x in u] == ["segment_beyan_yok"] and "segment" in u[0]["metin"].lower()
     u2 = fe.uyarilar_saf("lisansli_yekdem", {"sorumlu": "beyan_yok"}, "yekdem", True)
-    assert [x["kod"] for x in u2] == ["dengesizlik_sorumlusu_beyan_yok"] and "NOT VERIFIED" in u2[0]["metin"]
+    assert [x["kod"] for x in u2] == ["dengesizlik_sorumlusu_beyan_yok"] and "doğrulanmadı" in u2[0]["metin"]
     assert fe.uyarilar_saf("lisansli_serbest", {"sorumlu": "santral"}, "ptf", True) == []
     assert fe.uyarilar_saf("lisanssiz_dagitim", {"sorumlu": "karsi_taraf"}, "lisanssiz", False) == []
 

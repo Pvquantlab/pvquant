@@ -26,3 +26,10 @@ export function senaryoFarkMetni(fark: number | null | undefined): string {
 }
 
 export const KAPI_AD: Record<string, string> = { dogrulandi: "tahmin aralığı doğrulandı", dogrulanmadi: "tahmin aralığı kalibre değil", yetersiz_veri: "aralık için yeterli gün yok" };
+
+/** Faz 2 UX (02.12.2026): kesim durumu — açık/kapalı, kalan süre, başlık ve alt satır (metin iddiası yok; saat farkı). */
+export function kesimDurumu(kesim: FinansRisk["kesim"], simdiMs: number): { acik: boolean; sure: string; baslik: string; alt: string } {
+  const k = kesimKalan(kesim, simdiMs);
+  const acik = !k.gecti && k.kalanDk > 0;
+  return { acik, sure: k.metin, baslik: acik ? "Yarının programı için bildirim süresi" : "Yarının bildirim süresi geçti", alt: acik ? "Bildirim yalnız KGÜP sayfasından yapılır." : "Sonraki bildirim penceresi için KGÜP sayfası." };
+}
