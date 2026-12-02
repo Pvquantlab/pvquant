@@ -1,6 +1,6 @@
 """v2.274 — Dalga 2 (★ onaylı): trend/sapma düzeltme katmanı (OCF trend_adjuster kalıbı) — çekirdeğe dokunmayan SON katman.
 
-Son 7 günün 0–24 s ufuklu P50'si ile gerçekleşen arasındaki saat-bazlı (yerel saat) oran ileri taşınır:
+Son 7 günün 0–24 s ufuklu KATMAN ÖNCESİ P50'si (physics_kw + ml_kw; B4, 01.12.2026) ile gerçekleşen arasındaki saat-bazlı (yerel saat) oran ileri taşınır:
   oran_s = median(gerçek / P50) (gündüz, P50 > %1 kapasite), 0,8–1,2 arası kelepçe; tüm kantiller aynı oranla çarpılır.
 Devreye girme şartları (hepsi): SCADA tazeliği ≤ 3 gün · en az 5 gün · en az 40 gündüz saati · genel oran 1'den en az %3 uzak.
 Rezidüel model (Mod C) sapmayı zaten öğrenir; bu katman yalnız KALİBRASYONDAN SONRA oluşan kaymayı (kirlenme, arıza,
@@ -78,7 +78,10 @@ def ayar_getir(tenant_id, plant: dict) -> dict:
         if yas > TAZELIK_GUN:
             return {"aktif": False, "neden": f"son ölçüm {yas} gün önce (>{TAZELIK_GUN})"}
         df = pd.read_sql(text(
-            "SELECT f.ts_utc, s.power_kw, f.p50_kw AS p50 FROM forecast_values f JOIN forecast_runs r ON r.id=f.run_id "
+            # B4 (01.12.2026): oran KATMAN ÖNCESİ tahminden — physics_kw (+ ml_kw, Mod C) sapma/ufuk katmanları uygulanmadan önceki P50'dir.
+            # Servis edilen p50_kw önceki günün oranını içerir; oran ondan hesaplanırsa geri besleme (0,8 ↔ 1,0 salınımı) oluşur.
+            # Eski koşularda physics_kw NULL ise p50_kw'ya düşer (eski davranış).
+            "SELECT f.ts_utc, s.power_kw, COALESCE(f.physics_kw + COALESCE(f.ml_kw, 0), f.p50_kw) AS p50 FROM forecast_values f JOIN forecast_runs r ON r.id=f.run_id "
             f"JOIN scada_hourly s ON s.plant_id=f.plant_id AND s.ts_utc=f.ts_utc AND {_ks.sql_kosulu('karne', 's')} "
             "WHERE f.plant_id=:p AND f.ts_utc >= :son - (:g * INTERVAL '1 day') "
             f"AND {_yayin_sql('r')} "
@@ -86,4 +89,5 @@ def ayar_getir(tenant_id, plant: dict) -> dict:
             s.connection(), params={"p": plant["id"], "son": son, "g": PENCERE_GUN}, parse_dates=["ts_utc"])
     out = oranlar_hesapla(df, float(plant["capacity_kwp"]), plant.get("tz") or "UTC")
     out["son_olcum"] = son.isoformat()
+    out["oran_kaynagi"] = "katman_oncesi"   # B4: künye — oran servis edilen P50'den değil, katman öncesi tahminden
     return out

@@ -167,7 +167,35 @@ def kova_skorlari(df: "pd.DataFrame", capacity_kwp: float, tid, pid) -> list[dic
     return satirlar
 
 
-_OL_BOS = {"q10": None, "q50": None, "q90": None, "cr": None, "pc": None, "k10": None, "k90": None, "bn": None}
+_OL_BOS = {"q10": None, "q50": None, "q90": None, "cr": None, "pc": None, "k10": None, "k90": None, "bn": None, "pc50": None, "icn": None}
+
+
+def ic_bant_skoru(g: "pd.DataFrame") -> dict:
+    """B5 (SAF): PICP50 = P(y ∈ [p25, p75]) ve giren saat sayısı; p25/p75 kolonu yok ya da <3 dolu saat → None (iç bant yok; Mod A/B model
+    bandında NULL'dur, uydurulmaz)."""
+    if "p25_kw" not in g or "p75_kw" not in g:
+        return {"pc50": None, "icn": None}
+    d = g.dropna(subset=["p25_kw", "p75_kw", "power_kw"])
+    if len(d) < 3:
+        return {"pc50": None, "icn": int(len(d))}
+    from pvquant.ext.tahmin import dogrulama as _dg
+    return {"pc50": _dg.picp(d.power_kw.astype(float), d.p25_kw.astype(float), d.p75_kw.astype(float)), "icn": int(len(d))}
+
+
+def mod_kunyesi_ekle(satirlar: list[dict], df: "pd.DataFrame") -> list[dict]:
+    """B1 (v2674, 01.12): her gün×kova skoruna o saatleri üreten koşuların servis modu ve kalibrasyon kaydı eklenir (SAF, DB'siz).
+    Tek mod → `md` o harf, `kid` tek kalibrasyon kaydı (yoksa None); birden çok mod/kalibrasyon → `mk=True`, `md`/`kid` None
+    (karışım gizlenmez, baskın mod uydurulmaz). df'te `mode` kolonu yoksa hepsi None (eski kayıt anlamı: bilinmiyor)."""
+    if "mode" not in df.columns:
+        return [{**r, "md": None, "kid": None, "mk": False} for r in satirlar]
+    g = df.groupby(["gun", "kova"], observed=True)
+    harita = {}
+    for (gun, kova), x in g:
+        modlar = sorted({str(m) for m in x["mode"].dropna().unique()})
+        kids = sorted({str(k) for k in x["kalibrasyon_id"].dropna().unique()}) if "kalibrasyon_id" in x.columns else []
+        karisik = len(modlar) > 1 or len(kids) > 1
+        harita[(gun, str(kova))] = {"md": (modlar[0] if len(modlar) == 1 else None), "kid": (kids[0] if (len(kids) == 1 and not karisik) else None), "mk": bool(karisik)}
+    return [{**r, **harita.get((r["g"], r["k"]), {"md": None, "kid": None, "mk": False})} for r in satirlar]
 
 
 def olasiliksal_skorlar(g: "pd.DataFrame", capacity_kwp: float) -> dict:
@@ -175,18 +203,19 @@ def olasiliksal_skorlar(g: "pd.DataFrame", capacity_kwp: float) -> dict:
     pinball P10/P50/P90 (kW), CRPS (kW, kantillerden), PICP80 (P10<=y<=P90 orani),
     kapsama_p10/p90 (P(y<=q) — reliability uclari), bant_n (ort. genislik/kapasite).
     p10/p90 kolonu yok ya da <3 dolu saat ise hepsi None."""
+    ic = ic_bant_skoru(g)   # B5: iç bant bağımsız (dış bant yokken de hesaplanabilir; pratikte ikisi birlikte)
     if "p10_kw" not in g or "p90_kw" not in g:
-        return dict(_OL_BOS)
+        return dict(_OL_BOS, **ic)
     d = g.dropna(subset=["p10_kw", "p90_kw"])
     if len(d) < 3:
-        return dict(_OL_BOS)
+        return dict(_OL_BOS, **ic)
     from pvquant.ext.tahmin import dogrulama as _dg
     y = d.power_kw.astype(float); q = pd.DataFrame({"p10": d.p10_kw, "p50": d.p50_kw, "p90": d.p90_kw}, index=d.index).astype(float)
     kaps = _dg.reliability(y, q).set_index("tau")["gozlenen"]
     return {"q10": _dg.pinball(y, q.p10, 0.1), "q50": _dg.pinball(y, q.p50, 0.5), "q90": _dg.pinball(y, q.p90, 0.9),
             "cr": _dg.crps_kantillerden(y, q), "pc": _dg.picp(y, q.p10, q.p90),
             "k10": float(kaps.loc[0.1]), "k90": float(kaps.loc[0.9]),
-            "bn": (_dg.bant_genisligi(q.p10, q.p90, capacity_kwp) if capacity_kwp and capacity_kwp > 0 else None)}
+            "bn": (_dg.bant_genisligi(q.p10, q.p90, capacity_kwp) if capacity_kwp and capacity_kwp > 0 else None), **ic}
 
 
 PERSISTANS_AZAMI_GUN = 16   # G2-B3: naif kaynagi en cok 15 gun geriden (ufuk 15 gun) + 1 gun pay
@@ -262,8 +291,8 @@ def gece_skill(plant, pencere_gun: int = 10):
     tid, pid = plant["tenant_id"], plant["id"]
     with tenant_baglami(tid) as s:
         df = pd.read_sql(text(
-            "SELECT f.ts_utc, f.p50_kw, f.p10_kw, f.p90_kw, r.run_at, s.power_kw, "
-            " r.model, r.meteo_source, COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket "
+            "SELECT f.ts_utc, f.p50_kw, f.p10_kw, f.p90_kw, f.p25_kw, f.p75_kw, r.run_at, s.power_kw, "   # B5 (v2675): iç bant → PICP50
+            " r.model, r.meteo_source, COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket, r.mode, r.kalibrasyon_id "   # B1 (v2674): mod kırılımı
             "FROM forecast_values f "
             "JOIN forecast_runs r ON r.id=f.run_id "
             "JOIN scada_hourly s ON s.plant_id=f.plant_id AND s.ts_utc=f.ts_utc"
@@ -329,12 +358,14 @@ def gece_skill(plant, pencere_gun: int = 10):
     satirlar = kova_skorlari(df, float(plant["capacity_kwp"]), tid, pid)  # v2.247
     if not satirlar:
         return
+    satirlar = mod_kunyesi_ekle(satirlar, df)   # B1 (v2674): skor satırına servis modu / kalibrasyon kaydı (karışıksa işaretli)
     with tenant_baglami(tid) as s:
         s.execute(text(
             "INSERT INTO skill_daily(tenant_id,plant_id,date,horizon_bucket,"
             " mape,rmse,skill_vs_naive,naive_wmape,nmae,nrmse,nmbe,"
-            " pinball_p10,pinball_p50,pinball_p90,crps,picp80,kapsama_p10,kapsama_p90,bant_n,cliper_wmape,skill_vs_cliper,hesap_zamani)"
-            " VALUES(:t,:p,:g,:k,:m,:r,:s,:n,:na,:nr,:nb,:q10,:q50,:q90,:cr,:pc,:k10,:k90,:bn,:cw,:sc,now()) "
+            " pinball_p10,pinball_p50,pinball_p90,crps,picp80,kapsama_p10,kapsama_p90,bant_n,cliper_wmape,skill_vs_cliper,hesap_zamani,"
+            " mode,kalibrasyon_id,mod_karisik,picp50,ic_bant_n)"
+            " VALUES(:t,:p,:g,:k,:m,:r,:s,:n,:na,:nr,:nb,:q10,:q50,:q90,:cr,:pc,:k10,:k90,:bn,:cw,:sc,now(),:md,CAST(:kid AS uuid),:mk,:pc50,:icn) "
             "ON CONFLICT (plant_id,date,horizon_bucket) DO UPDATE SET "
             " hesap_zamani=now(), yeniden_hesap_sayisi=skill_daily.yeniden_hesap_sayisi+1,"   # v2.597 (F4-B): «yeniden hesaplandı» bayrağı
             " mape=EXCLUDED.mape, rmse=EXCLUDED.rmse,"
@@ -344,7 +375,9 @@ def gece_skill(plant, pencere_gun: int = 10):
             " pinball_p10=EXCLUDED.pinball_p10, pinball_p50=EXCLUDED.pinball_p50,"
             " pinball_p90=EXCLUDED.pinball_p90, crps=EXCLUDED.crps, picp80=EXCLUDED.picp80,"
             " kapsama_p10=EXCLUDED.kapsama_p10, kapsama_p90=EXCLUDED.kapsama_p90,"
-            " bant_n=EXCLUDED.bant_n, cliper_wmape=EXCLUDED.cliper_wmape, skill_vs_cliper=EXCLUDED.skill_vs_cliper"), satirlar)
+            " bant_n=EXCLUDED.bant_n, cliper_wmape=EXCLUDED.cliper_wmape, skill_vs_cliper=EXCLUDED.skill_vs_cliper,"
+            " mode=EXCLUDED.mode, kalibrasyon_id=EXCLUDED.kalibrasyon_id, mod_karisik=EXCLUDED.mod_karisik,"   # B1 (v2674)
+            " picp50=EXCLUDED.picp50, ic_bant_n=EXCLUDED.ic_bant_n"), satirlar)   # B5 (v2675)
 
 
 def gece_ufuk_sigma(plant, pencere_gun: int = 60):
@@ -806,11 +839,65 @@ def aylik_kalibrasyon(plant):
     bayat, neden = calib_service.kalibrasyon_bayat_mi(oz.get("son_ts"))
     if bayat:
         print(f"aylik_kalibrasyon atlandı: {plant.get('name')} — {neden}; mevcut ayar korunur")
-        return
+        # 26.11: None dönüş jobs_log'a boş 'ok' yazıyordu (01.11: Golden/Edikli iki boş ok) → yapılı 'atlandi' + neden (G1 sınıflaması)
+        return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı: {neden}; mevcut ayar korunur", "mode": None, "neden": neden,
+                "hibrit_hata": None, "hibrit_gecti": False}
     r = calib_service.kalibre_et(plant["tenant_id"], plant, hibrit=True)
-    if isinstance(r, dict) and r.get("mode") == "atlandi":   # G2-C1 (C2-8): kör B yazılmadı — jobs_log 'atlandi' (G1 sınıflaması)
-        return f"kalibrasyon atlandı (Mod B kapısı): {r.get('kapi')}; mevcut ayar korunur"
-    return f"kalibrasyon {r.get('mode')} yazıldı" if isinstance(r, dict) else None
+    if not isinstance(r, dict):
+        return None
+    # 26.11: yapılı sonuç → jobs_log.sonuc_json (Sistem sağlığı / veri yolu regex yerine bunu okur); hibrit altyapı hatası
+    # (gate.hata) metinde ve JSON'da AÇIKÇA görünür — Mod B'ye düşüş sessiz kalmaz. İş durumu semantiği aynı: 'atlandi' yalnız
+    # Mod B kapısı düştüğünde; hibrit hatası tek başına 'error' yapılmaz (mevcut ayar korunur, model davranışı değişmez).
+    g = r.get("gate") or {}
+    hib = (f"hibrit DENENEMEDİ: {r.get('hibrit_hata')}" if r.get("hibrit_hata")
+           else ("hibrit kapıyı geçti" if g.get("gecti") else (f"hibrit kapıyı geçmedi: {g.get('sebep')}" if g.get("denendi") else "hibrit denenmedi")))
+    if r.get("mode") == "atlandi":   # G2-C1 (C2-8): kör B yazılmadı — jobs_log 'atlandi' (G1 sınıflaması)
+        return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı (Mod B kapısı): {r.get('kapi')}; mevcut ayar korunur; {hib}",
+                "mode": "atlandi", "kapi": r.get("kapi"), "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti"))}
+    return {"durum": "ok", "mesaj": f"kalibrasyon {r.get('mode')} yazıldı; {hib}", "mode": r.get("mode"), "calibration_id": r.get("calibration_id"),
+            "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti")), "eta_bos": r.get("eta_bos")}
+
+
+YENIDEN_DENEME_PENCERE_SAAT = 48   # B3: yalnız son 48 saatteki başarısız aylık kalibrasyon yeniden denenir (tek sefer)
+
+
+def yeniden_deneme_karari(son_aylik, son_deneme, simdi, pencere_saat: int = YENIDEN_DENEME_PENCERE_SAAT) -> tuple[bool, str]:
+    """B3 (SAF). Sınırlı yeniden deneme kararı: son aylık kalibrasyon işi 'error' ∧ son `pencere_saat` içinde ∧ o hatadan sonra yeniden
+    deneme yapılmamış → (True, neden). Hata yoksa, hata eskiyse ya da bir kez denenmişse → (False, neden). Sınır: başarısız koşu başına
+    EN FAZLA 1 deneme (iş ayda bir, kalibrasyon gününün ertesi günü koşar; ikinci başarısızlık jobs_log'da 'error' kalır → hizmet_uyari).
+    son_aylik: (status, started) ya da None; son_deneme: started ya da None."""
+    if not son_aylik or son_aylik[0] != "error":
+        return False, "son aylık kalibrasyon başarısız değil"
+    bas = son_aylik[1]
+    if bas is None:
+        return False, "son aylık kalibrasyonun zamanı yok"
+    bas = bas if getattr(bas, "tzinfo", None) else bas.replace(tzinfo=dt.timezone.utc)
+    if simdi - bas > dt.timedelta(hours=pencere_saat):
+        return False, f"son başarısız aylık kalibrasyon {pencere_saat} saatten eski"
+    if son_deneme is not None:
+        d = son_deneme if getattr(son_deneme, "tzinfo", None) else son_deneme.replace(tzinfo=dt.timezone.utc)
+        if d >= bas:
+            return False, "bu başarısızlık için yeniden deneme zaten yapıldı (sınır 1)"
+    return True, f"son aylık kalibrasyon başarısız ({bas.isoformat()}); tek yeniden deneme"
+
+
+def kalibrasyon_yeniden_deneme(plant, simdi=None):
+    """B3: aylık kalibrasyonun ertesi günü koşar; yalnız başarısız (status='error', ör. OpenMeteoError/NWP arşivi) santralda aylik_kalibrasyon'u
+    BİR kez daha dener. Başarı → yeni kalibrasyon kaydı (kalibrasyon yaşı sinyali HEALTHY'ye döner); yine hata → bu iş 'error' (hizmet_uyari
+    e-postası, Sistem sağlığı FAILED). Gerek yoksa yapılı 'atlandi' (boş ok yok)."""
+    simdi = simdi or dt.datetime.now(dt.timezone.utc)
+    with sistem_baglami() as s:
+        son = s.execute(text("SELECT status, started FROM jobs_log WHERE job = 'aylik_kalibrasyon' AND plant_id = :p ORDER BY started DESC LIMIT 1"),
+                        {"p": plant["id"]}).first()
+        den = s.execute(text("SELECT started FROM jobs_log WHERE job = 'kalibrasyon_yeniden_deneme' AND plant_id = :p AND status <> 'atlandi' "
+                             "ORDER BY started DESC LIMIT 1"), {"p": plant["id"]}).scalar()
+    gerekli, neden = yeniden_deneme_karari((son.status, son.started) if son else None, den, simdi)
+    if not gerekli:
+        return {"durum": "atlandi", "mesaj": f"yeniden deneme gerekmedi: {neden}", "neden": neden, "mode": None}
+    r = aylik_kalibrasyon(plant)   # istisna → 'error' (sınır: bu iş ayda bir koşar, ikinci deneme yok)
+    if isinstance(r, dict):
+        r = dict(r, yeniden_deneme=True, mesaj=f"yeniden deneme: {r.get('mesaj')}")
+    return r
 
 
 def aylik_bankable(plant):
@@ -1109,6 +1196,8 @@ if __name__ == "__main__":
     sch.add_job(_logla("rapor_gonderimi", rapor_gonderimi), "cron", hour=5, minute=10)   # v2.525: 08:10 TSİ; ayın gönderim gününde önceki ayın raporu
     sch.add_job(_logla("aylik_kalibrasyon", aylik_kalibrasyon),
                 "cron", day=cfg.worker_day_calibration, hour=cfg.worker_hour_calibration, minute=0)
+    sch.add_job(_logla("kalibrasyon_yeniden_deneme", kalibrasyon_yeniden_deneme),   # B3: ertesi gün tek yeniden deneme (yalnız 'error' olan santral)
+                "cron", day=cfg.worker_day_calibration + 1, hour=cfg.worker_hour_calibration, minute=15)
     sch.add_job(_logla("aylik_iklim", aylik_iklim),                      # v2.77-C
                 "cron", day=cfg.worker_day_calibration, hour=cfg.worker_hour_calibration, minute=30)
     sch.add_job(_logla("aylik_bankable", aylik_bankable),                # v2.278
