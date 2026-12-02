@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import uuid
+
+import pytest
 from datetime import date
 
 import numpy as np
@@ -70,6 +72,21 @@ def test_db_replay_uyusuyor_ve_paketsiz_kayit(dsg):
     ga: dict = {}; oa = fe.ozet(tid, p0, "2026-09", bugun=BUGUN, girdi_cikisi=ga); fe.kaydet(tid, oa, p0["id"], girdi=ga["g"])
     iz = ms.fem_izi(tid, p0, date(2026, 9, 1))
     assert iz["durum"] == "kayitli" and iz["paket_var"] is True and iz["girdi_sha16"]
+
+
+def test_db_portfoy_hafif_satir_ayni_toplam_ve_kaydedilmez(dsg):
+    """Portföy satırı hafif hesapla (düşüklük/maruziyet yok) aynı toplamı verir; hafif sonuç kaydedilmez."""
+    tid, _tid2, _pid, _tp, _pl = dsg
+    with tenant_baglami(tid) as s:
+        plants = [dict(r._mapping) for r in s.execute(text("SELECT id, name, capacity_kwp, tz, lat, lon, params_json, archived FROM plants ORDER BY name"))]
+    p0 = plants[0]
+    tam = fe.ozet(tid, p0, "2026-09-10", bugun=BUGUN); haf = fe.ozet(tid, p0, "2026-09-10", bugun=BUGUN, hafif=True)
+    assert haf["toplam"]["tutar_tl"] == tam["toplam"]["tutar_tl"] and haf["meta"]["hafif"] is True and haf["oneriler"] == [] and haf["dusukluk"]["bilesenler"] == []
+    assert haf["mercekler"]["nakit"]["toplam"]["tutar_tl"] == tam["mercekler"]["nakit"]["toplam"]["tutar_tl"]
+    with pytest.raises(ValueError):
+        fe.kaydet(tid, haf, p0["id"])
+    pf = fe.portfoy(tid, plants, "2026-09-10", bugun=BUGUN, taze=True)
+    assert pf["toplam"]["tutar_tl"] is not None and all(not s_.get("hata") for s_ in pf["santraller"])
 
 
 def test_db_sayac_revizyon_yalniz_ekleme(dsg):
