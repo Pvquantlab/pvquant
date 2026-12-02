@@ -1560,6 +1560,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 }
 @media (max-width: 480px) { .fem-sekmeler { flex-wrap: wrap; } .fem-kesim-sure { font-size: 22px; } .fem-menu { left: 0; right: auto; min-width: 0; width: min(100vw - 32px, 380px); } }   /* Faz 2 UX: 375 px'te dört sekme görünür kalsın; menü sola yaslı, kırpılmaz */
 @media (max-width: 480px) { .fem-bas button, .fem-bas select, .fem-bas a, .fem-sekmeler button, .fem-eylem a, .fem-eylem .dugme, .fem-segment button, .fem summary, .fem select.girdi, .fem .dugme { min-height: 40px; } }   /* Faz 2 UX K9: 375 px'te dokunma hedefi ≥ 40 px (satır içi metin bağlantıları hariç) */
+@media (max-width: 1100px) { .fem-sekme-soru { display: none; } }   /* Faz 2 UX 1024 px kanıtı: sekme şeridi kabuk dışında (kap sorgusu panele bağlı), soru satırı viewport'a göre gizlenir */
 @media (max-width: 480px) {   /* Faz 2 UX K1: 375 px'te kontroller 3 satır (santral / dönem / görünüm+hap), kahraman tutar segmentten önce */
   .fem-kontroller { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .fem-kontroller > .fem-secici, .fem-kontroller > .fem-donem { grid-column: 1 / -1; }
