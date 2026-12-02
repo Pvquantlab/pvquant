@@ -9,7 +9,7 @@ on:
   push:
     branches: [main, faz2-ui]
   pull_request:
-    branches: [main]
+    branches: [main, "canli-*"]   # bağımsız yayın PR'ları (taban canlı SHA dalı) — yalnız yayın dalında; main'e taşınmaz
 
 jobs:
   test:
