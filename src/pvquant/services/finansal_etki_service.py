@@ -13,6 +13,7 @@ Dürüstlük: tutarlar fatura ya da EPİAŞ uzlaştırma sonucu değildir; her s
 """
 from __future__ import annotations
 
+import contextlib
 import math
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -106,7 +107,7 @@ def _program_secimi(tenant_id, plant: dict, izgara: pd.DatetimeIndex) -> tuple[p
     try:
         tahmin, _ = bd.tahmin_oku(tenant_id, plant["id"], izgara[0].to_pydatetime(), (izgara[-1] + pd.Timedelta(hours=1)).to_pydatetime())
         sec = bd.kosu_sec(tahmin, "program", _tz(plant))
-    except Exception as ex:   # noqa: BLE001 — tahmin arşivi okunamazsa program eksik kalır (uydurulmaz), referans not düşer
+    except Exception as ex:
         return None, f"{type(ex).__name__}"
     return (None if sec is None or sec.empty else sec), None
 
@@ -249,6 +250,19 @@ def uretim_ozeti_saf(donem: dict, izgara: pd.DatetimeIndex, df: pd.DataFrame, bi
     if uretim_secim != "sayac" and olcum_dokum and olcum_dokum.get("veri_kaynagi") == "epias":   # G1 (C-3/D-8): EPİAŞ satırları «SCADA» değildir
         from pvquant.services import olcum_uygunluk_service as _ou
         sinir_kod, sinir_etiket = _ou.SINIR["epias"]
+    # F3 kabul düzeltmesi (02.12.2026): gerçekleşen serinin FİİLİ kaynağı — santral ayarı («SCADA ölçümü») ile karıştırılmaz; künye ve veri kaynağı paneli bunu basar
+    say = {str(k): int(v) for k, v in uk.dropna().value_counts().items()}
+    sayac_saat = sum(v for k, v in say.items() if str(k).startswith("sayac")); scada_saat = sum(v for k, v in say.items() if not str(k).startswith("sayac"))
+    if sayac_saat and scada_saat:
+        kaynak_kod = "karisik"; kaynak_etiket = f"sayaç dosyası ({sayac_saat} saat) + {'EPİAŞ Şeffaflık' if (olcum_dokum or {}).get('veri_kaynagi') == 'epias' else 'SCADA'} ({scada_saat} saat)"
+    elif sayac_saat:
+        kaynak_kod = "sayac"; kaynak_etiket = "sayaç dosyası (yüklenen; uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz)"
+    elif (olcum_dokum or {}).get("veri_kaynagi") == "epias":
+        kaynak_kod = "epias"; kaynak_etiket = "EPİAŞ Şeffaflık gerçekleşen üretim (kamuya açık; uzlaştırmaya esas; SCADA değil)"
+    elif ger.notna().any():
+        kaynak_kod = "scada"; kaynak_etiket = "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)"
+    else:
+        kaynak_kod = "yok"; kaynak_etiket = "ölçüm yok"
     sapma = None; pct = None; yon = None
     if ortak.any():
         p_o, g_o = float(prog[ortak].sum()), float(ger[ortak].sum())
@@ -264,6 +278,7 @@ def uretim_ozeti_saf(donem: dict, izgara: pd.DatetimeIndex, df: pd.DataFrame, bi
                          "bildirilen_saat": n_bil, "oneri_saat": n_on, "yok_saat": int(len(izgara) - n_bil - n_on), "tamamlanan_saat": tamamlanan},
            "gerceklesen": {"mwh": _mwh(ger), "saat": int(ger.notna().sum()), "beklenen_saat": len(izgara), "secim": uretim_secim,
                            "secim_etiket": ds.URETIM_SECENEKLERI.get(uretim_secim, uretim_secim), "sinir": sinir_kod, "sinir_etiket": sinir_etiket,
+                           "kaynak_kod": kaynak_kod, "kaynak_etiket": kaynak_etiket, "ayar_etiketi": ds.URETIM_SECENEKLERI.get(uretim_secim, uretim_secim),   # F3: fiilî kaynak ↔ santral ayarı
                            "kaynak_saat": {str(k): int(v) for k, v in uk.dropna().value_counts().items()}, "kapsama": olcum_dokum},
            "tahmin": {"mwh": _mwh(oneri), "saat": int(oneri.notna().sum()), "etiket": "gün öncesi tahmin (P50)"},
            "sapma": {"mwh": sapma, "pct": pct, "yon": yon, "ortak_saat": int(ortak.sum()), "etiket": "gerçekleşen − program (artı = fazla üretim)",
@@ -1008,6 +1023,9 @@ def ileri_maruziyet(tenant_id, plant: dict, bugun: date | None = None, gun_ileri
 # F2-E (v2.583) — birleşik özet + meta, senaryo kipi, kayıt (yalnız ekleme), son/geçmiş, portföy
 # ======================================================================================================================
 POZISYON_SECENEKLERI = ("program", "uretim", "sabit")
+PARALEL_SANTRAL = 1   # portföy satırları için iş parçacığı (0/1 = sıralı). ÖLÇÜM (02.12.2026, yerel 4 satır): sıralı 8,65 s, 4 iş parçacığı 7,77 s — hesap GIL'e bağlı
+#                      (pandas), kazanç ~%10; DB havuzuna ek yük değmez → varsayılan sıralı, yol korunur. Asıl hız kayıtlı gece sonucu (0,01 s): kapanan ayın kapanış
+#                      anlık görüntüsü (gece işine «önceki ay» kaydı) Aralık protokolü sonrası ayrı karar; API yanıt önbelleği (damga + TTL) tekrar istekleri karşılar.
 AZAMI_YAS_SAAT = 36.0
 
 
@@ -1022,12 +1040,14 @@ def _tarife_ozeti(pj: dict) -> dict | None:
 
 
 def ozet(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | None = None, bugun: date | None = None, pozisyon: dict | None = None,
-         itibariyle: datetime | None = None) -> dict:
+         itibariyle: datetime | None = None, girdi: dict | None = None, girdi_cikisi: dict | None = None) -> dict:
     """Üretim özeti + satış geliri + uzlaştırma bileşenleri + resmî eşleme + göstergeler + üretim düşüklüğü + ileri maruziyet, tek girdi okumasıyla;
     birleşik toplam (çift sayım bekçisi: yalnız satış geliri, dengesizlik ve KÜPST toplanır) ve yeniden üretim metası.
     `pozisyon` ({kaynak: program|uretim|sabit, sabit_mwh}) verilirse SENARYO: santral ayarı yerine bu pozisyonla hesaplanır, meta.senaryo dolar, kaydedilmez."""
     from pvquant.surum import yazilim_surumu
-    g = girdiler(tenant_id, plant, donem(plant, donem_kodu, bugun), uretim, itibariyle)
+    g = girdi if girdi is not None else girdiler(tenant_id, plant, donem(plant, donem_kodu, bugun), uretim, itibariyle)   # F3: replay paketten
+    if girdi_cikisi is not None:
+        girdi_cikisi["g"] = g
     senaryo = None
     if pozisyon:
         k = pozisyon.get("kaynak") if pozisyon.get("kaynak") in POZISYON_SECENEKLERI else "program"
@@ -1095,8 +1115,24 @@ def senaryo(tenant_id, plant: dict, donem_kodu: str | None, pozisyon_kaynagi: st
     return ozet(tenant_id, plant, donem_kodu, uretim, bugun, pozisyon={"kaynak": pozisyon_kaynagi, "sabit_mwh": sabit_mwh})
 
 
-def kaydet(tenant_id, sonuc: dict, plant_id) -> str:
-    """YALNIZ EKLEME. Senaryo sonucu (meta.senaryo) KAYDEDİLMEZ."""
+def _kaydet_satir(s, tenant_id, sonuc: dict, plant_id, m: dict) -> str:
+    import json
+
+    from sqlalchemy import text
+    d = sonuc["donem"]
+    return str(s.execute(text(
+        "INSERT INTO finansal_etki_sonuc(tenant_id, plant_id, donem_tur, donem_kodu, donem_bas, donem_bit, uretim_girdisi, sozluk_surumu, uretim_json, gelir_json, "
+        "uzlastirma_json, dusukluk_json, maruziyet_json, toplam_json, meta_json) VALUES(CAST(:t AS uuid), CAST(:p AS uuid), :tur, :kod, :a, :b, :ug, :sv, "
+        "CAST(:u AS jsonb), CAST(:g AS jsonb), CAST(:z AS jsonb), CAST(:du AS jsonb), CAST(:ma AS jsonb), CAST(:to AS jsonb), CAST(:me AS jsonb)) RETURNING id"),
+        {"t": tenant_id, "p": plant_id, "tur": d["tur"], "kod": d["kod"], "a": d["bas"], "b": d["bit"], "ug": m.get("uretim_girdisi") or "scada", "sv": m["sozluk_surumu"],
+         "u": json.dumps(sonuc["uretim"], default=str), "g": json.dumps(sonuc["gelir"], default=str), "z": json.dumps(sonuc["uzlastirma"], default=str),
+         "du": json.dumps(sonuc.get("dusukluk"), default=str), "ma": json.dumps(sonuc.get("maruziyet"), default=str), "to": json.dumps(sonuc["toplam"], default=str),
+         "me": json.dumps(m, default=str)}).scalar())
+
+
+def kaydet(tenant_id, sonuc: dict, plant_id, girdi: dict | None = None) -> str:
+    """YALNIZ EKLEME. Senaryo sonucu (meta.senaryo) KAYDEDİLMEZ. F3 (02.12.2026): `girdi` (ozet girdi_cikisi["g"]) verilirse girdi paketi
+    finansal_etki_girdi'ye aynı işlemde (savepoint) yazılır; paket yazılamazsa (göç yok) sonuç kaydı korunur, paket_var False kalır."""
     import json
 
     from sqlalchemy import text
@@ -1106,16 +1142,151 @@ def kaydet(tenant_id, sonuc: dict, plant_id) -> str:
     if m.get("senaryo"):
         raise ValueError("senaryo hesabı kaydedilmez (pozisyon geçersiz kılma; resmî değerlerin yerine geçmez)")
     m["oneriler"] = sonuc.get("oneriler")   # F2-F: öneriler kayıtla birlikte saklanır (meta_json)
-    d = sonuc["donem"]
+    for k in ("mercekler", "uyarilar", "basabas", "toplam_etiket"):   # F0/F4a alanları da kayıtla taşınır (kabul bulgusu 02.12: kayıtlı sonuç «eski hesap» görünüyordu)
+        if k in sonuc:
+            m[k] = sonuc[k]
     with tenant_baglami(tenant_id) as s:
-        return str(s.execute(text(
-            "INSERT INTO finansal_etki_sonuc(tenant_id, plant_id, donem_tur, donem_kodu, donem_bas, donem_bit, uretim_girdisi, sozluk_surumu, uretim_json, gelir_json, "
-            "uzlastirma_json, dusukluk_json, maruziyet_json, toplam_json, meta_json) VALUES(CAST(:t AS uuid), CAST(:p AS uuid), :tur, :kod, :a, :b, :ug, :sv, "
-            "CAST(:u AS jsonb), CAST(:g AS jsonb), CAST(:z AS jsonb), CAST(:du AS jsonb), CAST(:ma AS jsonb), CAST(:to AS jsonb), CAST(:me AS jsonb)) RETURNING id"),
-            {"t": tenant_id, "p": plant_id, "tur": d["tur"], "kod": d["kod"], "a": d["bas"], "b": d["bit"], "ug": m.get("uretim_girdisi") or "scada", "sv": m["sozluk_surumu"],
-             "u": json.dumps(sonuc["uretim"], default=str), "g": json.dumps(sonuc["gelir"], default=str), "z": json.dumps(sonuc["uzlastirma"], default=str),
-             "du": json.dumps(sonuc.get("dusukluk"), default=str), "ma": json.dumps(sonuc.get("maruziyet"), default=str), "to": json.dumps(sonuc["toplam"], default=str),
-             "me": json.dumps(m, default=str)}).scalar())
+        sid = _kaydet_satir(s, tenant_id, sonuc, plant_id, m)
+        if girdi is not None:
+            try:
+                with s.begin_nested():
+                    s.execute(text("INSERT INTO finansal_etki_girdi(sonuc_id, tenant_id, plant_id, sha16, paket_json) "
+                                   "VALUES (CAST(:id AS uuid), CAST(:t AS uuid), CAST(:p AS uuid), :sha, CAST(:pk AS jsonb))"),
+                              {"id": sid, "t": tenant_id, "p": plant_id, "sha": ((m.get("girdi") or {}).get("sha16") or ""), "pk": json.dumps(girdi_paketi(girdi), default=str)})
+            except Exception as ex:
+                PAKET_HATA.append(type(ex).__name__)
+        return sid
+
+
+PAKET_HATA: list[str] = []
+
+
+# ======================================================================================================================
+# F3 (02.12.2026) — girdi paketi ve yeniden üretim (replay): kayıtlı sonuç, kaydedildiği serilerden BİT BİT yeniden kurulur; paket yoksa
+# «yeniden üretilemez» (canlı tablolardan yeniden okuyup «aynı» demek yok). Formül yok; yalnız serileştirme.
+# ======================================================================================================================
+def _seri_kayit(seri: pd.Series | None) -> dict | None:
+    if seri is None:
+        return None
+    return {pd.Timestamp(t).isoformat(): (None if pd.isna(v) else (float(v) if isinstance(v, (int, float, np.floating, np.integer)) else v)) for t, v in seri.items()}
+
+
+def _seri_cozumle(d: dict | None, izgara: pd.DatetimeIndex, sayisal: bool = True) -> pd.Series | None:
+    if d is None:
+        return None
+    ser = pd.Series({pd.Timestamp(k): v for k, v in d.items()})
+    ser.index = pd.DatetimeIndex(ser.index); ser.index = ser.index.tz_localize("UTC") if ser.index.tz is None else ser.index.tz_convert("UTC")
+    ser = ser.reindex(izgara)
+    return pd.to_numeric(ser, errors="coerce").astype(float) if sayisal else ser.astype(object).where(ser.notna(), None)
+
+
+def girdi_paketi(g: dict) -> dict:
+    """ozet() girdi sözlüğü → JSON paketi (df kolonları seri seri; fiyat; bildirilen; ayar). Katsayılar dataclass → sözlük."""
+    from dataclasses import asdict
+    df = g["df"]; izgara = g["izgara"]
+    sayisal = {"gercek_kw", "kgup_kw", "naif_kw", "cekis_kw"}
+    kolonlar = {}
+    for c in df.columns:
+        ser = df[c]
+        kolonlar[c] = _seri_kayit(pd.to_numeric(ser, errors="coerce") if c in sayisal else ser)
+    sec = g.get("program_sec")
+    kosular = sorted({str(x) for x in sec["run_id"].dropna().unique()}) if sec is not None and "run_id" in sec.columns else []
+    return {"surum": "f3-paket-1.0", "donem": {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in g["donem"].items()},
+            "izgara": {"bas": izgara[0].isoformat() if len(izgara) else None, "bit": izgara[-1].isoformat() if len(izgara) else None, "n": len(izgara)},
+            "df": kolonlar, "bildirilen": _seri_kayit(g.get("bildirilen")),
+            "fiyat": {c: _seri_kayit(g["fiyat"][c]) for c in g["fiyat"].columns},
+            "ayar": {"pozisyon": g.get("pozisyon"), "uretim": g.get("uretim"), "segment": g.get("segment"), "pj": g.get("pj"), "kat": asdict(g["kat"]) if g.get("kat") is not None else None,
+                     "ariza_sayisi": g.get("ariza_sayisi"), "luy_istisna": g.get("luy_istisna"), "pencere_gun": g.get("pencere_gun"),
+                     "itibariyle": (g["itibariyle"].isoformat() if g.get("itibariyle") else None), "olcum_kunye": g.get("olcum_kunye"), "kosular": kosular,
+                     "program_sec_hata": g.get("program_sec_hata")}}
+
+
+def paket_cozumle(paket: dict, plant: dict) -> dict:
+    """JSON paketi → ozet(girdi=…) sözlüğü. Dönem tarihleri date; izgara dönemden (fn.saat_kumesi) — paketteki saat sayısıyla doğrulanır."""
+    from datetime import date as _date
+    d = dict(paket["donem"])
+    for k, v in list(d.items()):   # ISO metin → date/datetime (girdi damgası str(v) ile üretilir; biçim birebir korunur)
+        if isinstance(v, str) and len(v) == 10 and v[4] == "-" and v[7] == "-":
+            d[k] = _date.fromisoformat(v)
+        elif isinstance(v, str) and len(v) >= 19 and v[4] == "-" and v[10] == "T":
+            with contextlib.suppress(ValueError):
+                d[k] = datetime.fromisoformat(v)
+    izgara = fn.saat_kumesi(d)
+    if int(paket.get("izgara", {}).get("n") or 0) != len(izgara):
+        raise ValueError("paket saat kümesi dönemle uyuşmuyor")
+    sayisal = {"gercek_kw", "kgup_kw", "naif_kw", "cekis_kw"}
+    df = pd.DataFrame({c: _seri_cozumle(v, izgara, c in sayisal) for c, v in paket["df"].items()}, index=izgara)
+    if "program_tamamlanan" in df.columns:
+        df["program_tamamlanan"] = df["program_tamamlanan"].map(lambda x: bool(x) if x is not None else False)
+    fiyat = pd.DataFrame({c: _seri_cozumle(v, izgara, c in ("ptf", "smf")) for c, v in paket["fiyat"].items()}, index=izgara)
+    a = paket["ayar"]
+    from pvquant.ext.turkiye.dengesizlik import Katsayilar
+    kat = Katsayilar(**a["kat"]) if a.get("kat") else Katsayilar()
+    sec = pd.DataFrame({"run_id": a.get("kosular") or []}) if a.get("kosular") else None
+    return {"donem": d, "izgara": izgara, "df": df, "bildirilen": _seri_cozumle(paket.get("bildirilen"), izgara), "fiyat": fiyat, "pozisyon": a.get("pozisyon"),
+            "uretim": a.get("uretim"), "segment": a.get("segment"), "pj": a.get("pj") or {}, "kat": kat, "ariza_sayisi": int(a.get("ariza_sayisi") or 0),
+            "luy_istisna": bool(a.get("luy_istisna")), "pencere_gun": a.get("pencere_gun"), "itibariyle": (datetime.fromisoformat(a["itibariyle"]) if a.get("itibariyle") else None),
+            "olcum_kunye": a.get("olcum_kunye") or {}, "program_sec": sec, "program_sec_hata": a.get("program_sec_hata")}
+
+
+def girdi_paketi_var(tenant_id, sonuc_id) -> bool:
+    from sqlalchemy import text
+
+    from pvquant.db import tenant_baglami
+    if not sonuc_id:
+        return False
+    try:
+        with tenant_baglami(tenant_id) as s:
+            return bool(s.execute(text("SELECT 1 FROM finansal_etki_girdi WHERE sonuc_id = CAST(:id AS uuid)"), {"id": str(sonuc_id)}).first())
+    except Exception:
+        return False
+
+
+def replay(tenant_id, plant: dict, sonuc_id: str) -> dict:
+    """Kayıtlı sonucu girdi paketinden yeniden kurar ve kayıtlı toplamla karşılaştırır. Kaydetmez. Durumlar:
+    uyusuyor (toplam ve girdi damgası aynı) | farkli (sayı değişti → yazılım/sözlük farkı; farklar listelenir) | yeniden_uretilemez (paket yok) | kayit_yok."""
+    import json
+
+    from sqlalchemy import text
+
+    from pvquant.db import tenant_baglami
+    with tenant_baglami(tenant_id) as s:
+        r = s.execute(text("SELECT id, donem_kodu, toplam_json, meta_json, uzlastirma_json, gelir_json FROM finansal_etki_sonuc WHERE id = CAST(:id AS uuid) AND plant_id = CAST(:p AS uuid)"),
+                      {"id": str(sonuc_id), "p": str(plant["id"])}).mappings().first()
+        if r is None:
+            return {"durum": "kayit_yok", "sonuc_id": str(sonuc_id)}
+        try:
+            pk = s.execute(text("SELECT paket_json, sha16, olusturma FROM finansal_etki_girdi WHERE sonuc_id = CAST(:id AS uuid)"), {"id": str(sonuc_id)}).mappings().first()
+        except Exception:
+            pk = None
+    kay_toplam = (r["toplam_json"] or {}).get("tutar_tl"); kay_meta = r["meta_json"] or {}; kay_sha = (kay_meta.get("girdi") or {}).get("sha16")
+    if pk is None:
+        return {"durum": "yeniden_uretilemez", "sonuc_id": str(r["id"]), "neden": "girdi paketi yok (kayıt F3 öncesi ya da göç uygulanmamış); canlı tablolardan yeniden hesap «aynı» sayılmaz",
+                "kayitli": {"toplam_tl": kay_toplam, "girdi_sha16": kay_sha, "yazilim_surumu": kay_meta.get("yazilim_surumu"), "cikti_surumu": kay_meta.get("cikti_surumu")}}
+    paket = pk["paket_json"] if isinstance(pk["paket_json"], dict) else json.loads(pk["paket_json"])
+    try:
+        g = paket_cozumle(paket, plant)
+        yeni = ozet(tenant_id, plant, r["donem_kodu"], girdi=g)
+    except Exception as ex:
+        return {"durum": "hata", "sonuc_id": str(r["id"]), "hata": f"{type(ex).__name__}: {str(ex)[:160]}"}
+    yeni_toplam = (yeni.get("toplam") or {}).get("tutar_tl"); yeni_sha = ((yeni.get("meta") or {}).get("girdi") or {}).get("sha16")
+    farklar = []
+    if (kay_toplam is None) != (yeni_toplam is None) or (kay_toplam is not None and abs(float(kay_toplam) - float(yeni_toplam)) > 0.01):
+        farklar.append({"alan": "toplam.tutar_tl", "kayitli": kay_toplam, "yeniden": yeni_toplam})
+    for grup, kayitli_liste, yeni_liste in (("gelir", (r["gelir_json"] or {}).get("bilesenler") or [], (yeni.get("gelir") or {}).get("bilesenler") or []),
+                                            ("uzlastirma", (r["uzlastirma_json"] or {}).get("bilesenler") or [], (yeni.get("uzlastirma") or {}).get("bilesenler") or [])):
+        kb = {b["kod"]: b.get("tutar_tl") for b in kayitli_liste}; yb = {b["kod"]: b.get("tutar_tl") for b in yeni_liste}   # aynı grup, aynı kod (ptf rejiminde «satis_geliri» kodu iki listede farklı anlam taşır)
+        for kod, v in kb.items():
+            w = yb.get(kod)
+            if (v is None) != (w is None) or (v is not None and w is not None and abs(float(v) - float(w)) > 0.01):
+                farklar.append({"alan": f"{grup}.{kod}", "kayitli": v, "yeniden": w})
+    girdi_ayni = (kay_sha == yeni_sha)
+    durum = "uyusuyor" if not farklar and girdi_ayni else "farkli"
+    return {"durum": durum, "sonuc_id": str(r["id"]), "girdi_ayni": girdi_ayni, "farklar": farklar, "paket_sha16": pk["sha16"], "paket_zamani": pk["olusturma"].isoformat(),
+            "kayitli": {"toplam_tl": kay_toplam, "girdi_sha16": kay_sha, "yazilim_surumu": kay_meta.get("yazilim_surumu"), "cikti_surumu": kay_meta.get("cikti_surumu"), "sozlukler": (kay_meta.get("girdi") or {}).get("sozlukler")},
+            "yeniden": {"toplam_tl": yeni_toplam, "girdi_sha16": yeni_sha, "yazilim_surumu": (yeni.get("meta") or {}).get("yazilim_surumu"), "cikti_surumu": (yeni.get("meta") or {}).get("cikti_surumu")},
+            "not": ("Aynı girdi paketinden aynı sonuç: kayıt bit bit yeniden üretildi." if durum == "uyusuyor" else
+                    "Aynı girdiden farklı sonuç: yazılım ya da sözlük sürümü değişmiş (kayıt eski sürüm damgasını taşır); kayıt değiştirilmez.")}
 
 
 def _kayitli_bilesenler(r) -> list[dict]:
@@ -1126,10 +1297,12 @@ def _kayitli_bilesenler(r) -> list[dict]:
 
 
 def _satir_sonuc(r) -> dict:
-    return {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(timespec="seconds"), "donem": {"tur": r["donem_tur"], "kod": r["donem_kodu"], "bas": r["donem_bas"].isoformat(), "bit": r["donem_bit"].isoformat()},
+    d_tam = (r["uretim_json"] or {}).get("donem") if isinstance(r["uretim_json"], dict) else None   # F3 kabul (02.12.2026): kayıtlı sonuçta dönem künyesi (etiket, gün, saat, tz) uretim_json'dan — eksikse sayfa düşüyordu
+    return {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(timespec="seconds"), "donem": {**(d_tam or {}), "tur": r["donem_tur"], "kod": r["donem_kodu"], "bas": r["donem_bas"].isoformat(), "bit": r["donem_bit"].isoformat()},
             "uretim_girdisi": r["uretim_girdisi"], "sozluk_surumu": r["sozluk_surumu"], "uretim": r["uretim_json"], "gelir": r["gelir_json"], "uzlastirma": r["uzlastirma_json"],
             "dusukluk": r["dusukluk_json"], "maruziyet": r["maruziyet_json"], "toplam": r["toplam_json"], "meta": r["meta_json"], "kayitli": True,
-            "oneriler": (r["meta_json"] or {}).get("oneriler") or [], "bilesenler": _kayitli_bilesenler(r)}
+            "oneriler": (r["meta_json"] or {}).get("oneriler") or [], "bilesenler": _kayitli_bilesenler(r),
+            **{k: (r["meta_json"] or {}).get(k) for k in ("mercekler", "uyarilar", "basabas", "toplam_etiket") if (r["meta_json"] or {}).get(k) is not None}}   # F0/F4a alanları kayıttan
 
 
 def etkin_uretim(plant: dict | None, uretim: str | None) -> str | None:
@@ -1194,13 +1367,14 @@ def portfoy(tenant_id, plants: list[dict], donem_kodu: str | None, uretim: str |
     Toplam yalnız toplanabilen satırlardan (eksik olmayan); nitelik en zayıf. Bir santralın hatası portföyü düşürmez, satıra yazılır.
     v2.594 (F3-G): santral sonucu gece kaydından (≤36 sa) gelir, yoksa ya da taze=True anında; MWh toplamları toplanan santral kümesiyle tutarlı (B13), bütün santraller `tum_santral`."""
     satirlar = []; tl = []; nit = []; plan = []; ger = []; plan_tum = []; ger_tum = []
-    for p in plants:
+
+    def _satir(p: dict) -> dict:   # F2/F3 kabul (02.12.2026): santral başına hesap bağımsızdır; ThreadPool ile paralel (canlı portföy ~10 s → ~1 santral süresi)
         try:
             o = None
             if donem_kodu and not taze:   # v2.594 (F3-G; inceleme bulgusu 7): gece kaydı varsa (≤36 sa, dönem sonu ve santral girdisiyle eşleşen) yeniden hesaplanmaz
                 try:
                     o = son(tenant_id, str(p["id"]), donem_kodu, uretim, donem_bit=donem(p, donem_kodu, bugun)["bit"], plant=p)
-                except Exception:   # noqa: BLE001 — kayıt aranamazsa anında hesap
+                except Exception:
                     o = None
             if o is None:
                 o = ozet(tenant_id, p, donem_kodu, uretim, bugun)
@@ -1215,7 +1389,20 @@ def portfoy(tenant_id, plants: list[dict], donem_kodu: str | None, uretim: str |
                      "dengesizlik": {k: kod[KOD_EDT].get(k) for k in ("tutar_tl", "nitelik", "toplanir")} if KOD_EDT in kod else None,
                      "kupst": {k: kod[KOD_KUPST].get(k) for k in ("tutar_tl", "nitelik", "toplanir")} if KOD_KUPST in kod else None,
                      "toplam": {k: o["toplam"].get(k) for k in ("tutar_tl", "nitelik", "giren", "eksik")}, "donem": o["donem"]}
-            satirlar.append(satir)
+            return satir
+        except Exception as ex:   # bir santralın hatası portföyü düşürmez
+            return {"plant_id": str(p["id"]), "ad": p.get("name"), "hata": f"{type(ex).__name__}: {ex}"}
+
+    if len(plants) > 1 and PARALEL_SANTRAL > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(PARALEL_SANTRAL, len(plants))) as ex_:
+            satirlar = list(ex_.map(_satir, plants))
+    else:
+        satirlar = [_satir(p) for p in plants]
+    for satir in satirlar:
+        if satir.get("hata"):
+            continue
+        if True:
             if satir["planlanan_mwh"] is not None:
                 plan_tum.append(float(satir["planlanan_mwh"]))
             if satir["gerceklesen_mwh"] is not None:
@@ -1226,8 +1413,6 @@ def portfoy(tenant_id, plants: list[dict], donem_kodu: str | None, uretim: str |
                     plan.append(float(satir["planlanan_mwh"]))
                 if satir["gerceklesen_mwh"] is not None:
                     ger.append(float(satir["gerceklesen_mwh"]))
-        except Exception as ex:   # bir santralın hatası portföyü düşürmez
-            satirlar.append({"plant_id": str(p["id"]), "ad": p.get("name"), "hata": f"{type(ex).__name__}: {ex}"})
     top_nit = fn.en_zayif(*nit) if nit else fn.Nitelik.EKSIK
     eksik = [s["ad"] for s in satirlar if s.get("hata") or (s.get("toplam") or {}).get("tutar_tl") is None]
     kapsama = portfoy_kapsama_saf(satirlar)   # F0 (C8): santral-saat kapsamı, rejim alt toplamları, uyarılar

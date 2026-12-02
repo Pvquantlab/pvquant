@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, bellekten, ornekKip } from "../../api/client";
-import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansBilesen, FinansDonemTur, FinansMercekAd, FinansNitelik, FinansUyari, KalibrasyonOzeti, KuralSicil, PortfoyFinansalEtki, DengesizlikSaatlik } from "../../api/types";
+import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansBilesen, FinansDonemTur, FinansMercekAd, FinansNitelik, FinansRisk, FinansUyari, KalibrasyonOzeti, KuralSicil, PortfoyFinansalEtki, DengesizlikSaatlik, SayacRevizyonlar, YenidenUretim } from "../../api/types";
+import { KAPI_AD, kesimKalan, saatlikOlcek, senaryoFarkMetni } from "../../lib/finansRisk";   // F2 (02.12.2026)
 import { MERCEK_ACIKLAMA, MERCEK_AD, MODEL_SEKMESI, REJIM_AD, UYARI_SINIF, basabasHesap, kapsamaOzeti, mercekSec, modelDurumu, selaleVerisi, sorumluMetni } from "../../lib/finansMercek";   // F1 (02.12.2026): saf yardımcılar
 import { FINANS_NITELIK as NITELIK } from "../../lib/durum";
 import { donemEtiket, donemSecenekleri, TUR_AD } from "../../lib/donem";   // v2.595: ortak dönem seçenekleri
@@ -181,8 +182,12 @@ function bolumOzet(o: FinansalEtkiT, ctx: Baglam) {
       <Uyarilar uyarilar={o.uyarilar} plantId={ctx.plantId} />
       <section className="bolum">
       <div className="ozet-bas">Dönem<span className="sag">{o.donem.etiket}</span></div>
-      <div className="ızgara satir-4">
-        <Kpi etiket={`Planlanan üretim (${o.donem.etiket.replace(" (süren dönem, bugüne kadar)", ", süren")})`} bilgi={KPI_BILGI.planlanan}
+      <div className="ızgara satir-4 fem-kpi">
+        <Kpi birincil etiket={`Tahmini finansal etki (${mk.ad === "eski" ? "eski hesap" : MERCEK_AD[mk.ad].toLowerCase() + " merceği"})`} bilgi={`${mk.ad === "eski" ? KPI_BILGI.etki : MERCEK_ACIKLAMA[mk.ad]} ${top.isaret}.`}
+          deger={binTl(top.tutar_tl)} birim={top.tutar_tl == null ? undefined : "bin TL"}
+          ikinci={resmiEdt ? { etiket: "EPİAŞ bildirimi, dengesizlik", deger: `${binTl(resmiEdt.tutar_tl)} bin TL` } : undefined}
+          alt={<><Rozet n={top.nitelik} /> <HesapDurumu d={m.hesap_durumu} /> {top.giren.length ? `${top.giren.length} bileşen toplandı` : "toplanacak bileşen yok"}{top.eksik.length ? `; eksik: ${top.eksik.length}` : ""}</>} />   {/* v2.605 (F4-K): hesap durumu (tam / kısmi / senaryo) */}
+        <Kpi etiket={`Planlanan üretim (${(o.donem.etiket ?? o.donem.kod).replace(" (süren dönem, bugüne kadar)", ", süren")})`} bilgi={KPI_BILGI.planlanan}
           deger={u.planlanan.mwh == null ? "—" : sayiTr(u.planlanan.mwh, 1)} birim={u.planlanan.mwh == null ? undefined : "MWh"}
           alt={`${u.planlanan.kaynak_etiket}; ${sayiTr(u.planlanan.saat)} saat${u.planlanan.tamamlanan_saat ? `, ${sayiTr(u.planlanan.tamamlanan_saat)} saati tahmin arşivinden` : ""}`} />
         <Kpi etiket="Gerçekleşen üretim" ton="amber" bilgi={KPI_BILGI.gerceklesen}
@@ -193,10 +198,6 @@ function bolumOzet(o: FinansalEtkiT, ctx: Baglam) {
           deger={isaretli(u.sapma.mwh, 1)} birim={u.sapma.mwh == null ? undefined : "MWh"}
           ikinci={u.sapma.pct != null ? { etiket: u.sapma.yon === "fazla" ? "Fazla üretim" : u.sapma.yon === "eksik" ? "Eksik üretim" : "Dengede", deger: yuzdeTr(Math.abs(u.sapma.pct), 1), birim: "programın" } : undefined}
           alt={u.sapma.mwh == null ? "program ve ölçüm aynı saatlerde yok" : `${sayiTr(u.sapma.ortak_saat)} ortak saat${u.sapma.tahmine_gore_mwh != null ? `; gün öncesi tahmine göre ${isaretli(u.sapma.tahmine_gore_mwh, 1)} MWh` : ""}`} />
-        <Kpi etiket={`Tahmini finansal etki (${mk.ad === "eski" ? "eski hesap" : MERCEK_AD[mk.ad].toLowerCase() + " merceği"})`} bilgi={`${mk.ad === "eski" ? KPI_BILGI.etki : MERCEK_ACIKLAMA[mk.ad]} ${top.isaret}.`}
-          deger={binTl(top.tutar_tl)} birim={top.tutar_tl == null ? undefined : "bin TL"}
-          ikinci={resmiEdt ? { etiket: "EPİAŞ bildirimi, dengesizlik", deger: `${binTl(resmiEdt.tutar_tl)} bin TL` } : undefined}
-          alt={<><Rozet n={top.nitelik} /> <HesapDurumu d={m.hesap_durumu} /> {top.giren.length ? `${top.giren.length} bileşen toplandı` : "toplanacak bileşen yok"}{top.eksik.length ? `; eksik: ${top.eksik.length}` : ""}</>} />   {/* v2.605 (F4-K): hesap durumu (tam / kısmi / senaryo) */}
       </div>
       <Kart baslik={KART.bilesenler.baslik} alt={mk.ad === "eski" ? KART.bilesenler.alt : MERCEK_ACIKLAMA[mk.ad]}
         sag={<span className="dugme-sira">
@@ -283,29 +284,32 @@ function bolumRisk(o: FinansalEtkiT, plantId: string) {
       <div className="akis">
       <section className="bolum">
       <div className="ozet-bas">Önümüzdeki günler<span className="sag">program ve aralık</span></div>
+      <RiskPaneli plantId={plantId} />
       <div className="sira-2">
         <Kart baslik={KART.ufuk.baslik} alt={KART.ufuk.alt}
           sag={<Cipler items={[`${sayiTr(ma.ufuk.gun)} gün`, ma.gecmis_gun > 0 && `son ${sayiTr(ma.gecmis_gun)} günün oranı`, ma.program_mwh != null && `${sayiTr(ma.program_mwh, 1)} MWh program`]} />}>
+          <Katla ozet="Geçmiş oran göstergesi (naif)" not="son dönemin planlanan MWh başına net oranının çeyrekleri; dağılım değil, bilgi" className="fem-katla">
           {ma.nitelik !== "senaryo" || !ma.aralik_tl ? (
             <div className="bos-durum"><div className="bos-bas">Aralık hesaplanamadı</div><p>{ma.notlar.slice(1).join(" ") || "Gelecek günler için program ya da yeterli geçmiş yok."}</p></div>
           ) : (
             <>
-              <div className="ızgara satir-3" style={{ marginBottom: 10 }}>
-                <Kpi etiket="Temkinli (çeyrek 1)" deger={binTl(ma.aralik_tl.p25)} birim="bin TL" alt={`${isaretli(ma.oran_tl_mwh?.p25, 0)} TL/MWh`} />
-                <Kpi etiket="Orta (ortanca)" deger={binTl(ma.aralik_tl.p50)} birim="bin TL" alt={`${isaretli(ma.oran_tl_mwh?.p50, 0)} TL/MWh`} />
-                <Kpi etiket="İyimser (çeyrek 3)" deger={binTl(ma.aralik_tl.p75)} birim="bin TL" alt={`${isaretli(ma.oran_tl_mwh?.p75, 0)} TL/MWh`} />
-              </div>
+              <dl className="kunye">
+                <div><dt>Temkinli (çeyrek 1)</dt><dd><span className="kunye-sayi">{binTl(ma.aralik_tl.p25)} bin TL</span><span className="kunye-not">{isaretli(ma.oran_tl_mwh?.p25, 0)} TL/MWh</span></dd></div>
+                <div><dt>Orta (ortanca)</dt><dd><span className="kunye-sayi">{binTl(ma.aralik_tl.p50)} bin TL</span><span className="kunye-not">{isaretli(ma.oran_tl_mwh?.p50, 0)} TL/MWh</span></dd></div>
+                <div><dt>İyimser (çeyrek 3)</dt><dd><span className="kunye-sayi">{binTl(ma.aralik_tl.p75)} bin TL</span><span className="kunye-not">{isaretli(ma.oran_tl_mwh?.p75, 0)} TL/MWh</span></dd></div>
+              </dl>
               <ul className="not-listesi">
                 <li>Program kaynağı: {Object.entries(ma.kaynak).map(([k, v]) => `${v} saat ${k === "bildirilen" ? "bildirilen KGÜP" : "son tahmin"}`).join(", ") || "yok"}; dönem {gunYaz(ma.ufuk.bas)} – {sonGunYaz(ma.ufuk.bit)}.</li>
                 <li>{ma.notlar[0]}</li>
               </ul>
             </>)}
+          </Katla>
         </Kart>
         <Kart baslik={KART.kgup.baslik} alt={KART.kgup.alt}>
           <dl className="kunye">
             <div><dt>Bu dönemin programı</dt><dd>{u.planlanan.kaynak_etiket}<span className="kunye-not">{sayiTr(u.planlanan.bildirilen_saat)} saat bildirilen, {sayiTr(u.planlanan.oneri_saat)} saat öneri</span></dd></div>
             <div><dt>Gelecek günler</dt><dd>{Object.entries(ma.kaynak).map(([k, v]) => `${sayiTr(v)} saat ${k === "bildirilen" ? "bildirilen KGÜP" : "son tahmin"}`).join(", ") || "program yok"}<span className="kunye-not">{sayiTr(ma.ufuk.gun)} gün ufuk</span></dd></div>
-            <div><dt>Beklenen maliyet</dt><dd><span className="kunye-durum eksik">Hesaplanmadı</span><span className="kunye-not">Senaryo motoru (beklenen dengesizlik ve KGÜP sapma maliyeti; işarete, V/B ve tolerans kurallarına duyarlı) hazırlanıyor. Program revizyon farkı ve kanıtsız kazanım basılmaz.</span></dd></div>
+            <div><dt>Beklenen maliyet</dt><dd>yukarıdaki risk panelinde<span className="kunye-not">senaryo dağılımı; bant kalibrasyon kapısı geçilmemişse gösterilmez</span></dd></div>
           </dl>
           <div className="dugme-sira" style={{ marginTop: 12 }}>
             <a className="dugme" href={`#kgup/${plantId}`}>KGÜP sayfasına git</a>
@@ -316,6 +320,95 @@ function bolumRisk(o: FinansalEtkiT, plantId: string) {
       </section>
       </div>
   );
+}
+
+/** F2 (02.12.2026) — saatlik finansal risk: kesim sayacı, kapı, gün kartları, saatlik çubuklar (beklenen + temkinli bıyığı), KGÜP kantil senaryoları, varsayımlar. */
+function RiskPaneli({ plantId }: { plantId: string }) {
+  const [r, setR] = useState<FinansRisk | null | undefined>(undefined);
+  const [simdi, setSimdi] = useState(() => Date.now());
+  useEffect(() => { let canli = true; setR(undefined); api.finansRisk(plantId, 3).then((v) => { if (canli) setR(v); }, () => { if (canli) setR(null); }); return () => { canli = false; }; }, [plantId]);
+  useEffect(() => { const t = setInterval(() => setSimdi(Date.now()), 60_000); return () => clearInterval(t); }, []);
+  if (r === undefined) return <Kart baslik="Beklenen maliyet (senaryo)" alt=" "><SatirlarIskeleti satir={5} /></Kart>;
+  if (r === null) return <Kart baslik="Beklenen maliyet (senaryo)" alt=" "><div className="bos-durum"><div className="bos-bas">Risk hesabı alınamadı</div><p>{ornekKip ? "Örnek kipte risk hesabı yok." : "Risk ucuna ulaşılamadı (bu sürümde uç olmayabilir)."}</p></div></Kart>;
+  const kesim = kesimKalan(r.kesim, simdi); const olcek = saatlikOlcek(r.saatlik); const ks = r.kgup_senaryolari;
+  const ilkGun = r.gunler[0]; const kapiAd = KAPI_AD[r.kapi.durum] ?? r.kapi.durum;
+  const fiyatCip = Object.entries(r.fiyat.kaynak_saat).map(([k, v]) => `${sayiTr(v)} saat ${k === "epias_gop" ? "gün öncesi PTF" : k === "epias" ? "EPİAŞ" : "senaryo fiyatı"}`).join(", ");
+  const kaynakAd = (k: string) => k === "bildirilen" ? "bildirilen KGÜP" : k === "karisik" ? "kısmen bildirilen" : k === "son_tahmin" ? "son tahmin P50" : "program yok";
+  return (
+    <>
+      <Kart baslik="Beklenen maliyet (senaryo)" alt="Gelecek günlerin programı için beklenen dengesizlik ve KGÜP sapma maliyeti: tahmin bandından üretilen senaryoların dağılımı. Vaat değildir; bildirim yalnız KGÜP sayfasında."
+        sag={<Cipler items={[`${sayiTr(r.ufuk.gun)} gün`, `${sayiTr(r.n_senaryo)} senaryo`, fiyatCip, kapiAd]} />}>
+        <div className="fem-kesim" role="status">
+          <span className={`rozet rozet-kucuk ${kesim.gecti ? "rozet-notr" : "rozet-uyari"}`}>{kesim.gecti ? "kesim geçti" : "kesime kalan"}</span>
+          <b className="mono">{kesim.metin}</b>
+          <span className="soluk t-ikincil">{gunYaz(r.kesim.teslim_gunu)} teslimi için son bildirim {saatYaz(kesim.hedefIso)} ({r.kesim.dayanak})</span>
+        </div>
+        {!r.kalibre ? (
+          <div className="bos-durum"><div className="bos-bas">Tahmin aralığı kalibre değil — beklenen maliyet gösterilmez</div>
+            <p>{r.kapi.neden ?? r.kapi.aciklama ?? "Aralık içinde kalan günler kabul sınırında değil."} {r.kapi.picp80 != null ? `Son ${sayiTr(r.kapi.pencere_gun)} günde PICP80 ${yuzdeTr(r.kapi.picp80, 1)} (kabul ${r.kapi.kabul_araligi?.map((x) => yuzdeTr(x, 0)).join("–") ?? "—"}), ${sayiTr(r.kapi.n_gun)} gün.` : `Son ${sayiTr(r.kapi.pencere_gun)} günde değerlendirilebilir bant yok.`} Program ve bant bilgi amaçlıdır.</p></div>
+        ) : (
+          <div className="ızgara satir-4 fem-kpi" style={{ marginTop: 12 }}>
+            <Kpi birincil etiket={`Yarın beklenen maliyet (${ilkGun ? gunYaz(ilkGun.tarih) : "—"})`} deger={ilkGun?.beklenen_tl != null ? binTl(ilkGun.beklenen_tl) : "—"} birim={ilkGun?.beklenen_tl != null ? "bin TL" : undefined}
+              alt={ilkGun?.kantil_tl ? <>temkinli {binTl(ilkGun.kantil_tl.p10)} · ortanca {binTl(ilkGun.kantil_tl.p50)} · iyimser {binTl(ilkGun.kantil_tl.p90)} bin TL <Rozet n="senaryo" /></> : "—"}
+              bilgi="Senaryo ortalaması; temkinli/iyimser senaryo dağılımının %10 ve %90 kantilleridir (gün toplamından; saatlik kantiller toplanmaz)." />
+            <Kpi etiket="Dönem beklenen" deger={r.donem?.beklenen_tl != null ? binTl(r.donem.beklenen_tl) : "—"} birim={r.donem?.beklenen_tl != null ? "bin TL" : undefined}
+              alt={r.donem?.kantil_tl ? `${binTl(r.donem.kantil_tl.p10)} … ${binTl(r.donem.kantil_tl.p90)} bin TL` : "—"} bilgi={`${sayiTr(r.ufuk.gun)} günün toplamı; dağılım senaryo toplamlarından.`} />
+            <Kpi etiket="Dengesizlik / KÜPST payı" deger={ilkGun?.edt_kayip_tl != null ? binTl(ilkGun.edt_kayip_tl) : "—"} birim={ilkGun?.edt_kayip_tl != null ? "bin TL" : undefined}
+              alt={ilkGun?.kupst_tl != null ? `KÜPST ${binTl(ilkGun.kupst_tl)} bin TL` : "—"} bilgi="Yarın için referansa göre dengesizlik kaybı ve KÜPST beklenen değerleri (ayrı kalemler)." />
+            <Kpi etiket="Program (yarın)" deger={ilkGun?.bant_mwh.p50 != null ? sayiTr(ilkGun.bant_mwh.p50, 1) : "—"} birim={ilkGun?.bant_mwh.p50 != null ? "MWh" : undefined}
+              alt={ilkGun ? `bant ${ilkGun.bant_mwh.p10 != null ? sayiTr(ilkGun.bant_mwh.p10, 1) : "—"} – ${ilkGun.bant_mwh.p90 != null ? sayiTr(ilkGun.bant_mwh.p90, 1) : "—"} MWh · ${kaynakAd(ilkGun.program_kaynak)}` : "—"} />
+          </div>)}
+        {r.saatlik.length > 0 && r.kalibre && (
+          <figure className="fem-risk" aria-label="Yarının saatlik beklenen maliyeti">
+            <svg viewBox="0 0 720 190" role="img" aria-describedby="fem-risk-aciklama" style={{ width: "100%", height: "auto", display: "block" }}>
+              {(() => { const W = 720, SOL = 46, GEN = W - SOL - 8, UST = 10, YUK = 130; const bw = GEN / r.saatlik.length; const y = (v: number) => UST + YUK - (v / olcek.enb) * YUK;
+                return (<>
+                  <line x1={SOL} x2={W - 8} y1={UST + YUK} y2={UST + YUK} className="fem-risk-eksen" />
+                  {[0.5, 1].map((k) => <g key={k}><line x1={SOL} x2={W - 8} y1={y(olcek.enb * k)} y2={y(olcek.enb * k)} className="fem-risk-izgara" /><text x={SOL - 6} y={y(olcek.enb * k) + 4} className="fem-risk-etiket" textAnchor="end">{sayiTr(olcek.enb * k / 1000, 1)}</text></g>)}
+                  {r.saatlik.map((h, i) => { const b = Math.abs(h.beklenen_tl ?? 0), p = Math.abs(h.p90_tl ?? 0); const x = SOL + i * bw; const saat = new Date(h.zaman).getHours();
+                    return (<g key={h.zaman} className="fem-risk-saat"><title>{`${String(saat).padStart(2, "0")}:00 · beklenen ${isaretli((h.beklenen_tl ?? 0) / 1000, 2)} bin TL · temkinli ${isaretli((h.p90_tl ?? 0) / 1000, 2)} · program ${sayiTr(h.program_mwh, 2)} MWh (${sayiTr(h.p10_mwh, 2)}–${sayiTr(h.p90_mwh, 2)}) · PTF ${sayiTr(h.ptf, 0)} ${h.fiyat_kaynak === "epias_gop" ? "gün öncesi" : "senaryo"}`}</title>
+                      {p > 0 && <line x1={x + bw / 2} x2={x + bw / 2} y1={y(p)} y2={y(b)} className="fem-risk-biyik" />}
+                      {b > 0 && <rect x={x + bw * 0.18} y={y(b)} width={bw * 0.64} height={UST + YUK - y(b)} rx={1.5} />}
+                      {saat % 3 === 0 && <text x={x + bw / 2} y={UST + YUK + 16} className="fem-risk-etiket" textAnchor="middle">{String(saat).padStart(2, "0")}</text>}
+                    </g>); })}
+                </>); })()}
+            </svg>
+            <figcaption id="fem-risk-aciklama" className="soluk t-ikincil">Çubuk: saatin beklenen maliyeti (ortalama senaryo); ince çizgi: temkinli senaryo (yüzde doksan). Dikey eksen bin TL, saatler yerel; çubuk yüksekliği maliyet büyüklüğü (santral öder).</figcaption>
+          </figure>)}
+        {r.gunler.length > 1 && r.kalibre && (
+          <div className="grafik-kaydir" style={{ marginTop: 10 }}><table className="veri sayisal dar">
+            <thead><tr><th style={sol}>Gün</th><th>Program (MWh)</th><th>Bant (MWh)</th><th>Beklenen (bin TL)</th><th>Temkinli</th><th>İyimser</th><th>KÜPST payı</th></tr></thead>
+            <tbody>{r.gunler.map((g) => <tr key={g.tarih}><td style={sol}>{gunYaz(g.tarih)}{g.program_kaynak !== "son_tahmin" ? <div className="hucre-alt soluk">{kaynakAd(g.program_kaynak)}</div> : null}</td>
+              <td className="mono">{g.bant_mwh.p50 != null ? sayiTr(g.bant_mwh.p50, 1) : "—"}</td><td className="mono">{g.bant_mwh.p10 != null ? `${sayiTr(g.bant_mwh.p10, 1)} – ${sayiTr(g.bant_mwh.p90 ?? 0, 1)}` : "—"}</td>
+              <td className="mono">{g.beklenen_tl != null ? binTl(g.beklenen_tl) : "—"}</td><td className="mono">{g.kantil_tl ? binTl(g.kantil_tl.p10) : "—"}</td><td className="mono">{g.kantil_tl ? binTl(g.kantil_tl.p90) : "—"}</td><td className="mono">{g.kupst_tl != null ? binTl(g.kupst_tl) : "—"}</td></tr>)}</tbody>
+          </table></div>)}
+        <Katla ozet="Varsayımlar ve kaynaklar" not={`kural ${r.kural_surumu ?? "—"}; yön ${r.yon.kaynak === "gecmis" ? `geçmiş ${sayiTr(r.yon.gun)} gün` : "varsayılan"}; yayılım ${r.fiyat.spread_kaynak === "gecmis" ? "geçmiş" : "varsayılan"}`} className="fem-katla">
+          <ul className="not-listesi">{r.varsayimlar.map((v) => <li key={v.kod}>{v.metin}</li>)}{r.notlar.map((n) => <li key={n}>{n}</li>)}
+            {r.kosu && <li>Tahmin hesabı: {saatYaz(r.kosu.run_at)}{r.kosu.mode ? ` · Mod ${r.kosu.mode}` : ""}.</li>}
+            <li>Aralık kapısı: {kapiAd}{r.kapi.picp80 != null ? ` (PICP80 ${yuzdeTr(r.kapi.picp80, 1)}, ${sayiTr(r.kapi.n_gun)} gün)` : ""}.</li></ul>
+        </Katla>
+      </Kart>
+      <Kart baslik="KGÜP kantil senaryoları" alt="Aynı senaryo kümesinde farklı programların beklenen maliyeti. P50 planı gerçekleşme kabul edilmez; fark «senaryo farkı»dır, kazanç vaadi değil. Bildirim KGÜP sayfasında yapılır."
+        sag={<Cipler items={[ks?.durum === "ok" && ks.tau_senaryo?.tau != null ? `KÜPST'lü kantil P${Math.round(ks.tau_senaryo.tau * 100)}` : null, ks?.durum === "ok" && ks.tau_kural?.tau_ort != null ? `kural τ* ort. P${Math.round(ks.tau_kural.tau_ort * 100)}` : null]} />}>
+        {!ks || ks.durum !== "ok" ? (
+          <div className="bos-durum"><div className="bos-bas">Kantil senaryoları gösterilmez</div><p>{ks?.neden ?? r.kapi.neden ?? "Bant kalibrasyon kapısı geçilmedi ya da tahmin bandı yok."}</p></div>
+        ) : (
+          <>
+            <div className="grafik-kaydir"><table className="veri sayisal dar">
+              <thead><tr><th style={sol}>Program</th><th>Beklenen (bin TL)</th><th>Temkinli</th><th>İyimser</th><th style={sol}>Not</th></tr></thead>
+              <tbody>
+                {[ks.p50, ks.bildirilen, ks.tau_kural, ks.tau_senaryo].filter((x): x is NonNullable<typeof x> => !!x).map((x) => <tr key={x.etiket}>
+                  <td style={sol}>{x.etiket}{x.tau != null ? <div className="hucre-alt soluk">P{Math.round(x.tau * 100)}</div> : x.tau_ort != null ? <div className="hucre-alt soluk">saat başına; ortalama P{Math.round(x.tau_ort * 100)}</div> : x.saat != null ? <div className="hucre-alt soluk">{sayiTr(x.saat)} saat bildirilen</div> : null}</td>
+                  <td className="mono">{x.beklenen_tl != null ? binTl(x.beklenen_tl) : "—"}</td><td className="mono">{x.kantil_tl?.p10 != null ? binTl(x.kantil_tl.p10) : "—"}</td><td className="mono">{x.kantil_tl?.p90 != null ? binTl(x.kantil_tl.p90) : "—"}</td>
+                  <td style={{ ...sol, whiteSpace: "normal" }} className="soluk">{x === ks.p50 ? "referans program (tahmin ortancası)" : x === ks.tau_senaryo ? "beklenen maliyeti en küçükleyen kantil; aynı senaryo kümesinde tarama" : x === ks.tau_kural ? "gazeteci-çocuk kuralı; KÜPST içermez" : "KGÜP sayfasından bildirilen program"}</td></tr>)}
+              </tbody>
+            </table></div>
+            <dl className="kunye" style={{ marginTop: 10 }}>
+              <div><dt>Senaryo farkı</dt><dd><span className="kunye-sayi">{isaretli((ks.fark?.p50_eksi_tau_senaryo_tl ?? 0) / 1000, 1)} bin TL</span><span className="kunye-not">{senaryoFarkMetni(ks.fark?.p50_eksi_tau_senaryo_tl)}; {ks.fark?.not}</span></dd></div>
+            </dl>
+          </>)}
+      </Kart>
+    </>);
 }
 
 /** Sekme 3 — mutabakat ve izlenebilirlik: resmî bildirim kıyası, veri kaynağı paneli, kural sicili, hesap bilgileri + anlık görüntüler. */
@@ -354,7 +447,7 @@ function bolumMutabakat(o: FinansalEtkiT, ctx: Baglam) {
         </Kart>
         <Kart baslik={KART.kaynak.baslik} alt={KART.kaynak.alt}>
           <dl className="kunye">
-            <div><dt>Ölçüm</dt><dd>{u.gerceklesen.secim_etiket}<span className="kunye-not">{u.gerceklesen.sinir_etiket}{m.girdi?.olcum ? ` · ${sayiTr(m.girdi.olcum.saat)} saat` : ""}{m.girdi?.olcum?.son_alinma ? `, son geliş ${saatYaz(m.girdi.olcum.son_alinma)}` : ""}</span></dd></div>
+            <div><dt>Ölçüm</dt><dd>{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.sinir_etiket}<span className="kunye-not">santral ayarı: {u.gerceklesen.ayar_etiketi ?? u.gerceklesen.secim_etiket}{u.gerceklesen.kaynak_etiket ? "" : ` · ${u.gerceklesen.sinir_etiket}`}{m.girdi?.olcum ? ` · ${sayiTr(m.girdi.olcum.saat)} saat` : ""}{m.girdi?.olcum?.son_alinma ? `, son geliş ${saatYaz(m.girdi.olcum.son_alinma)}` : ""}</span></dd></div>
             <div><dt>Fiyat</dt><dd>{m.girdi?.fiyat?.itibariyle ? `${saatYaz(m.girdi.fiyat.itibariyle)} itibarıyla geçerli sürüm` : "hesap anındaki fiyatlar"}<span className="kunye-not">{sayiTr(uz.fiyat.epias_saat)} saat EPİAŞ{uz.fiyat.senaryo_saat ? `, ${sayiTr(uz.fiyat.senaryo_saat)} saat senaryo` : ""}{m.girdi?.fiyat?.sha16 ? <> · <span className="kimlik">{m.girdi.fiyat.sha16}</span></> : null}</span></dd></div>
             <div><dt>Sonuç türü</dt><dd>{r.bilesenler.length ? "resmî bildirimle karşılaştırıldı" : "ön sonuç (hesaplanan)"}<span className="kunye-not">{r.bilesenler.length ? "fark = hesaplanan − resmî; bildirim esastır" : "resmî bildirim yüklenince fark hesaplanır"}</span></dd></div>
             <div><dt>Durum</dt><dd>{durumMetni} <HesapDurumu d={m.hesap_durumu} /></dd></div>
@@ -373,7 +466,7 @@ function bolumMutabakat(o: FinansalEtkiT, ctx: Baglam) {
         <dl className="kunye">
           <div><dt>Dönem</dt><dd>{donemEtiket(o.donem.kod)}<span className="kunye-not"><span className="kunye-sayi">{gunYaz(o.donem.bas)} – {sonGunYaz(o.donem.bit)}</span>{o.donem.kirpildi && " · süren dönem, bugüne kadar"}</span></dd></div>
           <div><dt>Hesap durumu</dt><dd>{durumMetni}{o.kayitli ? <span className="kunye-not"> kayıtlı sonuç; yeni hesap yeni kayıt olur, eski kayıt silinmez</span> : <span className="kunye-not"> kaydedilmedi</span>}</dd></div>
-          <div><dt>Üretim girdisi</dt><dd>{u.gerceklesen.secim_etiket}<span className="kunye-not"> {u.gerceklesen.sinir_etiket}</span></dd></div>
+          <div><dt>Üretim girdisi</dt><dd>{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.secim_etiket}<span className="kunye-not">santral ayarı: {u.gerceklesen.ayar_etiketi ?? u.gerceklesen.secim_etiket}{u.gerceklesen.kaynak_etiket ? "" : ` · ${u.gerceklesen.sinir_etiket}`}</span></dd></div>
           <div><dt>Program</dt><dd>{u.planlanan.kaynak_etiket}<span className="kunye-not"> {sayiTr(u.planlanan.bildirilen_saat)} saat bildirilen, {sayiTr(u.planlanan.oneri_saat)} saat öneri</span></dd></div>
           <div><dt>Fiyat</dt><dd>{uz.fiyat.senaryo_saat > 0 ? <>{sayiTr(uz.fiyat.epias_saat)} saat EPİAŞ, {sayiTr(uz.fiyat.senaryo_saat)} saat senaryo</> : "EPİAŞ saatlik PTF, SMF ve sistem yönü"}</dd></div>
           <div><dt>Uzlaştırma kuralı</dt><dd><span className="kimlik">{m.kural_surumu_tam ?? uz.kural_surumu ?? "—"}</span>{m.kural_sicili_sha && <span className="kunye-not">kural sicili {m.kural_sicili_surumu ?? ""} · <span className="kimlik">{m.kural_sicili_sha}</span></span>}</dd></div>
@@ -388,6 +481,7 @@ function bolumMutabakat(o: FinansalEtkiT, ctx: Baglam) {
         {gecmisDetay}
         {NASIL_DETAY}
       </Kart>
+      <SurumPaneli plantId={ctx.plantId} o={o} />
       </section>
       </div>
   );
@@ -541,12 +635,13 @@ function Selale({ adimlar, enb, eksik }: { adimlar: ReturnType<typeof selaleVeri
           return (
             <g key={a.kod} className={`fem-selale-adim ${a.tur}`}>
               <text x={SOL - 8} y={y + 14} className="fem-selale-etiket" textAnchor="end"><title>{a.ad}</title>{kisa(a.ad)}</text>
+              {i > 0 && a.tur !== "toplam" && <line x1={x(a.bas)} x2={x(a.bas)} y1={y - 4} y2={y + 3} className="fem-selale-bag" />}
               <rect x={x1} y={y + 3} width={w} height={SATIR - 10} rx={2} />
-              <text x={a.deger >= 0 ? x1 + w + 6 : x1 - 6} y={y + 14} className="fem-selale-deger" textAnchor={a.deger >= 0 ? "start" : "end"}>{isaretli(a.deger / 1000, 1)}</text>
+              <text x={a.deger >= 0 ? x1 + w + 6 : x1 - 6} y={y + 14} className="fem-selale-deger" textAnchor={a.deger >= 0 ? "start" : "end"}>{isaretli(a.deger / 1000, 1)}{a.tur !== "toplam" && a.tur !== "sifir" ? <tspan className="fem-selale-kum"> · küm. {isaretli(a.bit / 1000, 1)}</tspan> : null}</text>
             </g>);
         })}
       </svg>
-      <figcaption id="fem-selale-aciklama" className="soluk t-ikincil">Toplama giren satırlar sırayla; sıfır çizgisine göre artı santral lehine. Birim bin TL.{eksik.length ? ` Çizilmeyen (eksik) satır: ${eksik.join(", ")}.` : ""}</figcaption>
+      <figcaption id="fem-selale-aciklama" className="soluk t-ikincil">Toplama giren satırlar sırayla, her çubuk bir öncekinin bittiği yerden başlar (kümülatif); sıfır çizgisine göre artı santral lehine. Birim bin TL.{eksik.length ? ` Çizilmeyen (eksik) satır: ${eksik.join(", ")}.` : ""}</figcaption>
     </figure>);
 }
 
@@ -669,6 +764,33 @@ function PortfoyPaneli({ kod }: { kod: string }) {
         </Kart>
       </div>
     </section>);
+}
+
+/** F3 (02.12.2026) — ölçüm sürümleri ve yeniden üretim: sayaç revizyon günlüğü (yalnız ekleme), kayıtlı sonucun girdi paketinden bit bit yeniden kurulması. */
+function SurumPaneli({ plantId, o }: { plantId: string; o: FinansalEtkiT }) {
+  const [rev, setRev] = useState<SayacRevizyonlar | null | undefined>(undefined);
+  const [yu, setYu] = useState<YenidenUretim | null | undefined | "bekliyor">(undefined);
+  useEffect(() => { let canli = true; setRev(undefined); setYu(undefined); api.sayacRevizyonlar(plantId).then((v) => { if (canli) setRev(v); }, () => { if (canli) setRev(null); }); return () => { canli = false; }; }, [plantId, o.id]);
+  const dene = () => { if (!o.id) return; setYu("bekliyor"); api.finansalEtkiYenidenUretim(plantId, o.id).then((v) => setYu(v), () => setYu(null)); };
+  const g = o.meta.girdi;
+  return (
+    <Kart baslik="Ölçüm sürümleri ve yeniden üretim" alt="Sayaç yüklemeleri yalnız eklenerek günlüklenir; kayıtlı sonuç, kaydedildiği girdi paketinden yeniden kurulur. Paket yoksa «yeniden üretilemez» denir; canlı tablolardan yeniden hesap «aynı» sayılmaz."
+      sag={<Cipler items={[o.kayitli && o.id ? `kayıt ${o.id.slice(0, 8)}` : "anlık hesap", g?.sha16 ? `girdi ${g.sha16}` : null]} />}>
+      <dl className="kunye">
+        <div><dt>Girdi damgaları</dt><dd>{g ? <span className="mono">ölçüm {g.olcum?.sha16 ?? "—"} · program {g.program?.sha16 ?? "—"} · fiyat {g.fiyat?.sha16 ?? "—"}</span> : "—"}<span className="kunye-not">aynı damga aynı sonucu verir; fiyat sürümü {g?.fiyat?.itibariyle ? saatYaz(g.fiyat.itibariyle) : "güncel görünüm"}</span></dd></div>
+        <div><dt>Sayaç revizyon günlüğü</dt><dd>{rev === undefined ? "yükleniyor…" : rev === null ? (ornekKip ? "örnek kipte yok" : "alınamadı (bu sürümde uç olmayabilir)") : rev.durum === "tablo_yok" ? "bu sürümde günlük tablosu yok" : rev.satir === 0 ? "sayaç yüklemesi yok" : `${sayiTr(rev.satir)} satır, ${sayiTr(rev.saat)} saat, ${sayiTr(rev.yuklemeler.length)} yükleme`}
+          {rev && rev.durum === "ok" && rev.cok_surumlu_saat.length > 0 ? <span className="kunye-not">{sayiTr(rev.cok_surumlu_saat.length)} saatte birden çok sürüm (en çok {sayiTr(Math.max(...rev.cok_surumlu_saat.map((x) => x.surum)))}); eski değerler silinmedi</span> : rev && rev.durum === "ok" && rev.satir > 0 ? <span className="kunye-not">her saat tek sürüm</span> : null}</dd></div>
+        <div><dt>Yeniden üretim</dt><dd>
+          {!o.kayitli || !o.id ? <span className="kunye-durum eksik">anlık hesap; kayıt yok</span>
+            : yu === undefined ? <button type="button" className="dugme" onClick={dene} disabled={ornekKip}>Kayıtlı sonucu paketinden yeniden kur</button>
+            : yu === "bekliyor" ? "yeniden kuruluyor…"
+            : yu === null ? <span className="kunye-durum eksik">uç alınamadı</span>
+            : <><span className={`rozet rozet-kucuk ${yu.durum === "uyusuyor" ? "rozet-ok" : yu.durum === "farkli" ? "rozet-uyari" : "rozet-notr"}`}>{yu.durum === "uyusuyor" ? "bit bit aynı" : yu.durum === "farkli" ? "farklı" : yu.durum === "yeniden_uretilemez" ? "yeniden üretilemez" : yu.durum}</span>
+              {yu.farklar?.length ? <span className="kunye-not">{yu.farklar.map((f) => `${f.alan}: ${yaz(f.kayitli)} → ${yaz(f.yeniden)}`).join("; ")}</span> : null}
+              <span className="kunye-not">{yu.not ?? yu.neden ?? yu.hata}{yu.yeniden?.yazilim_surumu && yu.kayitli?.yazilim_surumu && yu.yeniden.yazilim_surumu !== yu.kayitli.yazilim_surumu ? ` · yazılım ${yu.kayitli.yazilim_surumu} → ${yu.yeniden.yazilim_surumu}` : ""}</span></>}
+        </dd></div>
+      </dl>
+    </Kart>);
 }
 
 /** Sekme 4 — F4a (02.12.2026): durum paneli (servis edilen tahmin, kalibrasyon yaşı, gölge, kabul penceresi; MAE / TL/MWh / yüzde basılmaz; finansal A/B/C «Kanıt yok»)

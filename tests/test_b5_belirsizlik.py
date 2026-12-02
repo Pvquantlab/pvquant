@@ -136,6 +136,7 @@ def test_goc_zinciri_tek_bas():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
     sd = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert sd.get_heads() == ["v2675_picp50"]
+    assert sd.get_heads() == ["v2677_sayac_revizyon_fem_girdi"]   # F3 (02.12): v2677 v2675 üstüne; Mod C v2676 (PR #59) ile birleşince merge göçü gerekir
+    assert sd.get_revision("v2677_sayac_revizyon_fem_girdi").down_revision == "v2675_picp50"
     r = sd.get_revision("v2675_picp50")
     assert r.down_revision == "v2674_ham_fizik_mod_kirilimi"
