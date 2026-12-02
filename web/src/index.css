@@ -1458,7 +1458,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-tarama { stroke: var(--soluk); stroke-width: 1.5; }
 .fem-kopru { margin: 0; }
 .fem-kopru-adim rect { fill: var(--metin); opacity: .86; }
-.fem-kopru-adim.azalis rect { fill: var(--uyari-metin); opacity: .55; }
+.fem-kopru-adim.azalis rect { fill: var(--uyari-metin); fill-opacity: .55; stroke: var(--uyari-metin); stroke-width: 1; }   /* Faz 2 UX K6: sınır çizgisi ≥ 3:1 */
 .fem-kopru-adim.sifir rect { fill: var(--ikincil); opacity: .5; }
 .fem-kopru-bag { stroke: var(--kenar-kontrol); stroke-width: 1; }
 .fem-kopru-net line { stroke: var(--metin); stroke-width: 2; }
@@ -1494,6 +1494,11 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-eylem-metin { font-size: var(--t-ikincil); color: var(--ikincil); line-height: 1.5; }
 .fem-eylem .dugme { justify-self: start; margin-top: 2px; }
 .fem-eylem-tumu { grid-column: 1 / -1; }
+.fem-eylem-tur { font-size: var(--t-etiket); letter-spacing: .04em; text-transform: uppercase; color: var(--ikincil); font-weight: 500; }   /* Faz 2 UX K4: tür etiketi rozet değil, metin */
+.fem-gunler { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fem-gunler li { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; font-size: var(--t-ikincil); color: var(--ikincil); }
+.fem-gunler b { color: var(--metin); font-variant-numeric: tabular-nums; text-align: right; }
+.fem-sicil-ozet { max-width: none; }
 .fem-ayrinti { border: 1px solid var(--kenar); border-radius: var(--rk); background: var(--kart); }
 .fem-ayrinti > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 18px; font-size: var(--t-ikincil); color: var(--ikincil); }
 .fem-ayrinti > summary::-webkit-details-marker { display: none; }
@@ -1507,14 +1512,14 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-nokta { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex: 0 0 auto; background: var(--kenar-kontrol); }
 .fem-nokta.iyi { background: var(--marka); } .fem-nokta.dikkat { background: var(--uyari-metin); }
 .fem-kesim-sure { display: block; font-size: var(--t-baslik); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.fem-aralik { margin: 0; } .fem-aralik-bant { fill: var(--uyari-metin); opacity: .22; } .fem-aralik-ortanca { stroke: var(--metin); stroke-width: 2; } .fem-aralik-nokta { fill: var(--metin); }
+.fem-aralik { margin: 0; } .fem-aralik-bant { fill: var(--uyari-metin); fill-opacity: .22; stroke: var(--uyari-metin); stroke-width: 1; } .fem-aralik-ortanca { stroke: var(--metin); stroke-width: 2; } .fem-aralik-nokta { fill: var(--metin); }
 .fem-saatlik { margin: 0; }
 .fem-plan-bant { fill: var(--fem-plan-bant); opacity: .75; } .fem-plan-cizgi { stroke: var(--fem-plan); stroke-width: 2; }
-.fem-maliyet-cubuk { fill: var(--uyari-metin); opacity: .6; } .fem-maliyet-biyik { stroke: var(--uyari-metin); stroke-width: 1.5; }
+.fem-maliyet-cubuk { fill: var(--uyari-metin); fill-opacity: .6; stroke: var(--uyari-metin); stroke-width: 1; } .fem-maliyet-biyik { stroke: var(--uyari-metin); stroke-width: 1.5; }
 .fem-saat-hedef { fill: transparent; } .fem-saat.secili .fem-saat-hedef, .fem-saat:hover .fem-saat-hedef { fill: var(--metin); opacity: .06; }
 .fem-saat:focus { outline: none; } .fem-saat:focus-visible .fem-saat-hedef { fill: var(--fem-plan); opacity: .12; }
 .fem-saat-ipucu { margin: 6px 0 0; min-height: 1.6em; font-size: var(--t-ikincil); color: var(--ikincil); font-variant-numeric: tabular-nums; }
-.fem-secenek { margin: 0; } .fem-secenek-aralik { stroke: var(--uyari-metin); stroke-width: 3; opacity: .45; } .fem-secenek-nokta { fill: var(--metin); } .fem-secenek-satir.referans .fem-secenek-nokta { fill: var(--fem-plan); }
+.fem-secenek { margin: 0; } .fem-secenek-aralik { stroke: var(--uyari-metin); stroke-width: 3; opacity: .85; }   /* Faz 2 UX K6: aralık çizgisi ≥ 3:1 (ölçüm .45 → 2,0) */ .fem-secenek-nokta { fill: var(--metin); } .fem-secenek-satir.referans .fem-secenek-nokta { fill: var(--fem-plan); }
 .fem-adimlar { list-style: none; margin: 0; padding: 18px 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; border-bottom: 1px solid var(--kenar); }
 .fem-adim { display: flex; gap: 10px; align-items: flex-start; min-width: 0; font-size: var(--t-ikincil); }
 .fem-adim b { display: block; color: var(--metin); font-weight: 600; }
@@ -1555,3 +1560,13 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 }
 @media (max-width: 480px) { .fem-sekmeler { flex-wrap: wrap; } .fem-kesim-sure { font-size: 22px; } .fem-menu { left: 0; right: auto; min-width: 0; width: min(100vw - 32px, 380px); } }   /* Faz 2 UX: 375 px'te dört sekme görünür kalsın; menü sola yaslı, kırpılmaz */
 @media (max-width: 480px) { .fem-bas button, .fem-bas select, .fem-bas a, .fem-sekmeler button, .fem-eylem a, .fem-eylem .dugme, .fem-segment button, .fem summary, .fem select.girdi, .fem .dugme { min-height: 40px; } }   /* Faz 2 UX K9: 375 px'te dokunma hedefi ≥ 40 px (satır içi metin bağlantıları hariç) */
+@media (max-width: 480px) {   /* Faz 2 UX K1: 375 px'te kontroller 3 satır (santral / dönem / görünüm+hap), kahraman tutar segmentten önce */
+  .fem-kontroller { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .fem-kontroller > .fem-secici, .fem-kontroller > .fem-donem { grid-column: 1 / -1; }
+  .fem-acilir { min-width: 0; } .fem-ayar-dugme { max-width: 100%; white-space: nowrap; } .fem-ayar-dugme .fem-ayar-ozet { display: none; } .fem-durum-hap { justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 38px; }
+  .fem-bas-alt.donemli { display: none; }   /* dönem aralığı seçicide ve Hesap ayrıntısı/Hesap bilgileri'nde; risk alanında (dönemsiz) kalır */
+  .fem-donem-ok { width: 40px; min-width: 40px; flex: 0 0 40px; } .fem input.girdi { min-height: 40px; }
+  .fem-kahraman-ust { display: contents; }
+  .fem-kahraman > *, .fem-kahraman-ust > * { order: 6; }   /* grafik/ölçütler tutardan sonra kalır */
+  .fem-kahraman > .fem-etiket, .fem-kahraman-ust > .fem-etiket { order: 0; } .fem-kahraman > .fem-deger { order: 1; } .fem-kahraman > .fem-kahraman-alt { order: 2; } .fem-kahraman-ust > .fem-segment { order: 3; justify-self: start; } .fem-kahraman > .fem-ozet-cumle { order: 4; } .fem-kahraman > .fem-not { order: 5; }
+}

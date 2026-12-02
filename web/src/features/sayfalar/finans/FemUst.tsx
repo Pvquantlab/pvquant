@@ -59,7 +59,7 @@ export function FemUst(p: Props) {
           <button type="button" className={`fem-durum-hap ${p.hap.tur}`} onClick={p.onHap} title="Mutabakat sekmesine gider"><span className="fem-durum-nokta" aria-hidden="true" />{p.hap.metin}</button>
         </div>
       </div>
-      <p className="fem-bas-alt">{donemsiz ? "Yarın ve sonraki günler; seçili dönemden bağımsız." : <>{etiket}{p.donemAraligi ? <span className="soluk">, {p.donemAraligi}</span> : null}</>}</p>
+      <p className={`fem-bas-alt${donemsiz ? "" : " donemli"}`}>{donemsiz ? "Yarın ve sonraki günler; seçili dönemden bağımsız." : <>{etiket}{p.donemAraligi ? <span className="soluk">, {p.donemAraligi}</span> : null}</>}</p>
       <div className="fem-sekmeler" role="tablist" aria-label="Finansal etki alanları">
         {SEKMELER.map((t, idx) => <button key={t.kod} ref={(el) => { tabRefs.current[idx] = el; }} type="button" role="tab" id={`${uid}-tab-${t.kod}`} aria-selected={p.sekme === t.kod} aria-controls={p.panelId} tabIndex={p.sekme === t.kod ? 0 : -1} onClick={() => p.onSekme(t.kod)} onKeyDown={(e) => sekmeTus(e, idx)}>
           <span className="fem-sekme-ad">{t.ad}</span><span className="fem-sekme-soru">{t.soru}</span></button>)}

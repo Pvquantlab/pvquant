@@ -6,7 +6,8 @@ import { donemSecenekleri } from "../../lib/donem";
 import { gunYaz, sonGunYaz } from "../../lib/bicim";
 import { SEKMELER, durumHapi, tlIsaretli, type FemSekme } from "../../lib/finansMetin";
 import { YerTutucu, sayiTr } from "./parcalar";
-import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
+import { ModulNotu } from "./Abonelik";
+import { useAbonelik } from "../../lib/abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { FemUst, type FemAyar } from "./finans/FemUst";
 import { DonemSonucu } from "./finans/DonemSonucu";
 import { PortfoySonucu } from "./finans/PortfoySonucu";
@@ -73,14 +74,16 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
   const panelId = "fem-panel";
   const ctx: Baglam = { plantId, kod, mercek, setMercek, kapsam, setKapsam, gecmisDetay, onSantral: (id) => { if (onSantral) onSantral(id); setKapsam("santral"); }, sekmeyeGit: sekmeDegis };
   const hap = durumHapi(o?.uzlastirma, kapsam);
+  const abonelik = useAbonelik();
   const donemAraligi = o ? `${gunYaz(o.donem.bas)} – ${sonGunYaz(o.donem.bit)}${o.donem.kirpildi ? " (süren)" : ""}, ${sayiTr(o.donem.saat)} saat` : null;
   return (
     <div className="fem">
       <FemUst plantId={plantId} santraller={santraller} onSantral={onSantral} tur={tur} kod={kod} onTur={turDegis} onKod={setKod} donemAraligi={donemAraligi}
         ayar={ayar} onAyar={ayarDegis} sekme={sekme} onSekme={sekmeDegis} hap={hap} onHap={() => sekmeDegis("mutabakat")} panelId={panelId} />
-      <ModulNotu kod="finansal_etki" />
+      {abonelik === undefined ? <p className="form-not" style={{ margin: "0 0 12px", minHeight: 20 }} aria-hidden="true" /> : <ModulNotu kod="finansal_etki" />}{/* Faz 2 UX K8: not asenkron gelir; yüklenirken yer ayrılır (CLS 0,018 → 0) */}
       {senaryo ? <p className="fem-serit dikkat fem-senaryo-serit"><span className="fem-serit-ad">Senaryo</span><span>{senaryo.etiket}. {senaryo.not}</span></p> : null}
-      <div id={panelId} className="sekme-panel fem-panel" role="tabpanel" aria-label={SEKMELER.find((t) => t.kod === sekme)?.ad}>
+      <div id={panelId} className="sekme-panel fem-panel" role="tabpanel" aria-labelledby={`${panelId}-h2`}>
+        <h2 id={`${panelId}-h2`} className="gorsel-gizli">{SEKMELER.find((t) => t.kod === sekme)?.ad}</h2>{/* Faz 2 UX K9 (axe heading-order): h1 › h2 › kart h3 */}
         {sekme === "model" ? <AbonelikDegeri plantId={plantId} o={o} /> : o === undefined ? cerceve(kod, gecmisDetay, sekme) : o === null ? <FinansalEtkiHata kodu={hataKodu} /> : icerik(o, ctx, sekme)}
       </div>
     </div>

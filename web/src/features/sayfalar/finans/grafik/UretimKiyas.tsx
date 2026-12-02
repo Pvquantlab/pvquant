@@ -26,6 +26,6 @@ export function UretimKiyas({ planlanan, gerceklesen, olculenSaat, beklenenSaat,
           </g>); })}
       </svg>
       <figcaption className="fem-svg-aciklama">Mavi program, amber ölçülen üretim; taralı pay ölçümsüz saatler ({sayiTr(Math.max(0, beklenenSaat - olculenSaat))} / {sayiTr(beklenenSaat)} saat), sıfır sayılmaz.</figcaption>
-      <table id={`${id}-tablo`} className="gorsel-gizli"><caption>Üretim verisi</caption><tbody>{satirlar.map((s) => <tr key={s.ad}><th scope="row">{s.ad}</th><td>{s.v == null ? "Hesaplanmadı" : `${mwh1(s.v)} MWh`}</td></tr>)}<tr><th scope="row">Ölçülen saat</th><td>{sayiTr(olculenSaat)} / {sayiTr(beklenenSaat)}</td></tr></tbody></table>
+      <div className="gorsel-gizli"><table id={`${id}-tablo`}><caption>Üretim verisi</caption><tbody>{satirlar.map((s) => <tr key={s.ad}><th scope="row">{s.ad}</th><td>{s.v == null ? "Hesaplanmadı" : `${mwh1(s.v)} MWh`}</td></tr>)}<tr><th scope="row">Ölçülen saat</th><td>{sayiTr(olculenSaat)} / {sayiTr(beklenenSaat)}</td></tr></tbody></table></div>
     </figure>);
 }

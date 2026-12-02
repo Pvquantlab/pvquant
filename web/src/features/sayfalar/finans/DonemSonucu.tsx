@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, ornekKip } from "../../../api/client";
 import type { DengesizlikSaatlik, FinansBilesen, FinansMercekAd, FinansalEtki as FinansalEtkiT } from "../../../api/types";
 import { MERCEK_AD, REJIM_AD, mercekSec, sorumluMetni } from "../../../lib/finansMercek";
-import { KAYNAK_KISA, KALEM_AD, MERCEK_BASLIK, MERCEK_KISA, ONERI_SINIF, ONERI_TUR_AD, SAYFA_AD, ilkCumle, mwh1, onerileriSirala, oneriBaslik, ozetCumlesi, tlIsaretli, tlTam } from "../../../lib/finansMetin";
+import { KAYNAK_KISA, KALEM_AD, MERCEK_BASLIK, MERCEK_KISA, ONERI_TUR_AD, SAYFA_AD, ilkCumle, mwh1, onerileriSirala, oneriBaslik, ozetCumlesi, tlIsaretli, tlTam } from "../../../lib/finansMetin";
 import { HesapDurumu, Kart, Katla, SatirlarIskeleti, sayiTr } from "../parcalar";
 import { yuzdeTr } from "../../../lib/bicim";
 import { BILESEN_SUTUN, KART, Nitelik, Uyarilar, saatYaz, sol, type Baglam } from "./ortak";
@@ -79,7 +79,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
           <Kart baslik={KART.neden.baslik} alt={KART.neden.alt}>
             {du.kayip?.durum === "ok" ? <>
               <NedenCubuklari siniflar={du.siniflar} />
-              <p className="fem-not">{(du.kayip?.veri_saat ?? 0) === 0 ? "Ölçüm olmadığından neden dağılımı kurulmadı." : nedenToplamKwh != null ? `Neden dağılımı toplamı ${mwh1(nedenToplamKwh / 1000)} MWh (beklenen üretime göre).` : ""} {th.n_saat ? `Program farkı: eksik ${mwh1(th.eksik_mwh ?? 0)} MWh, fazla ${mwh1(th.fazla_mwh ?? 0)} MWh (programa göre).` : ""} İki referans farklı; toplamlar birbirine eklenmez, mali karşılığı dengesizlik kaleminde.</p>
+              <p className="fem-not">{(du.kayip?.veri_saat ?? 0) === 0 ? "Ölçüm olmadığından neden dağılımı kurulmadı." : nedenToplamKwh != null ? `Neden dağılımı toplamı ${mwh1(nedenToplamKwh / 1000)} MWh (beklenen üretime göre).` : ""} {th.n_saat ? `Program farkı: eksik ${mwh1(th.eksik_mwh ?? 0)} MWh, fazla ${mwh1(th.fazla_mwh ?? 0)} MWh (programa göre).` : ""} İki referans farklı; birbirine eklenmez.</p>
             </> : <div className="bos-durum"><div className="bos-bas">Neden ayrışımı yapılmadı</div><p>{du.kayip?.durum === "yetersiz" ? "Dönemde üretim mümkün saat yetersiz." : "Beklenen üretim verisi olmadığından neden ayrışımı yapılmadı."}</p></div>}
             <dl className="fem-olcutler">
               <div><dt>Tahmin hatası</dt><dd>{th.wmape != null ? yuzdeTr(th.wmape, 1) : "Hesaplanmadı"}</dd></div>
@@ -92,12 +92,12 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
               <ol className="fem-eylemler">
                 {ilkUc.map((x) => { const ana = x.tur === "eylem" && !anaVerildi; if (ana) anaVerildi = true; const hedef = x.sayfa && SAYFA_AD[x.sayfa] ? `#${x.sayfa}/${ctx.plantId}` : null; return (
                   <li key={x.kod} className="fem-eylem">
-                    <span className={`rozet rozet-kucuk ${ONERI_SINIF[x.tur] ?? "rozet-notr"}`}>{ONERI_TUR_AD[x.tur] ?? x.tur_ad}</span>
+                    <span className="fem-eylem-tur">{ONERI_TUR_AD[x.tur] ?? x.tur_ad}</span>
                     <b className="fem-eylem-baslik">{oneriBaslik(x)}</b>
-                    <span className="fem-eylem-metin">{ilkCumle(x.metin)}{x.dayanak ? <span className="soluk"> ({x.dayanak})</span> : null}</span>
+                    <span className="fem-eylem-metin">{ilkCumle(x.metin)}</span>
                     {hedef ? <a className={`dugme${ana ? " dugme-ana" : ""}`} href={hedef}>{SAYFA_AD[x.sayfa!]}</a> : null}
                   </li>); })}
-                {kalan.length > 0 && <li className="fem-eylem-tumu"><details className="katla fem-katla"><summary><span className="katla-ad">Tümü ({sayiTr(oneriler.length)})</span></summary><ul className="not-listesi">{kalan.map((x) => <li key={x.kod}><b>{oneriBaslik(x)}:</b> {x.metin}</li>)}</ul></details></li>}
+                <li className="fem-eylem-tumu"><details className="katla fem-katla"><summary><span className="katla-ad">Tümü ve dayanaklar ({sayiTr(oneriler.length)})</span>{kalan.length > 0 ? <span className="soluk">{sayiTr(kalan.length)} gözlem daha</span> : null}</summary><ul className="not-listesi">{oneriler.map((x) => <li key={x.kod}><b>{oneriBaslik(x)}:</b> {x.metin}{x.dayanak ? ` (${x.dayanak})` : ""}</li>)}</ul></details></li>
               </ol>)}
           </Kart>
         </div>

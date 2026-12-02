@@ -23,7 +23,7 @@ export function ProgramSecenekleri({ secenekler, id }: { secenekler: Secenek[]; 
           </g>); })}
         <text x={x(enk)} y={H - 2} className="fem-svg-etiket soluk">{tlTam(enk)}</text><text x={x(enb)} y={H - 2} textAnchor="end" className="fem-svg-etiket soluk">{tlTam(enb)} TL</text>
       </svg>
-      <table id={`${id}-tablo`} className="gorsel-gizli"><caption>Seçenek verisi</caption><thead><tr><th>Program</th><th>Beklenen (TL)</th><th>Aralık (TL)</th></tr></thead>
-        <tbody>{dolu.map((s) => <tr key={s.kod}><td>{s.etiket}</td><td>{tlTam(s.beklenen_tl)}</td><td>{s.p10 != null ? `${tlTam(s.p10)} … ${tlTam(s.p90)}` : "—"}</td></tr>)}</tbody></table>
+      <div className="gorsel-gizli"><table id={`${id}-tablo`}><caption>Seçenek verisi</caption><thead><tr><th>Program</th><th>Beklenen (TL)</th><th>Aralık (TL)</th></tr></thead>
+        <tbody>{dolu.map((s) => <tr key={s.kod}><td>{s.etiket}</td><td>{tlTam(s.beklenen_tl)}</td><td>{s.p10 != null ? `${tlTam(s.p10)} … ${tlTam(s.p90)}` : "—"}</td></tr>)}</tbody></table></div>
     </figure>);
 }

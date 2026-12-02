@@ -32,7 +32,7 @@ export function KopruCubugu({ bilesenler, toplam, id }: { bilesenler: FinansBile
         {adimlar.map((a) => <li key={a.kod}><span className={`fem-kopru-ornek ${a.deger > 0 ? "artis" : a.deger < 0 ? "azalis" : "sifir"}`} aria-hidden="true" />{a.ad} <b>{tlIsaretli(a.deger)} TL</b></li>)}
         {eksik.map((b) => <li key={b.kod} className="eksik">{KALEM_AD[b.kod] ?? b.ad} <b>Hesaplanmadı</b></li>)}
       </ol>
-      <table id={`${id}-tablo`} className="gorsel-gizli"><caption>Köprü verisi</caption><thead><tr><th>Kalem</th><th>Tutar (TL)</th><th>Ara toplam (TL)</th></tr></thead>
-        <tbody>{adimlar.map((a) => <tr key={a.kod}><td>{a.ad}</td><td>{tlIsaretli(a.deger)}</td><td>{tlIsaretli(a.bit)}</td></tr>)}{eksik.map((b) => <tr key={b.kod}><td>{b.ad}</td><td>Hesaplanmadı</td><td>—</td></tr>)}<tr><td>Net</td><td>{tlIsaretli(net)}</td><td>—</td></tr></tbody></table>
+      <div className="gorsel-gizli"><table id={`${id}-tablo`}><caption>Köprü verisi</caption><thead><tr><th>Kalem</th><th>Tutar (TL)</th><th>Ara toplam (TL)</th></tr></thead>
+        <tbody>{adimlar.map((a) => <tr key={a.kod}><td>{a.ad}</td><td>{tlIsaretli(a.deger)}</td><td>{tlIsaretli(a.bit)}</td></tr>)}{eksik.map((b) => <tr key={b.kod}><td>{b.ad}</td><td>Hesaplanmadı</td><td>—</td></tr>)}<tr><td>Net</td><td>{tlIsaretli(net)}</td><td>—</td></tr></tbody></table></div>
     </figure>);
 }

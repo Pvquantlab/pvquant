@@ -66,7 +66,6 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
             <p className="fem-deger kucuk">{g0?.bant_mwh.p50 == null ? "—" : <>{sayiTr(g0.bant_mwh.p50, 1)}<small> MWh</small></>}</p>
             <p className="fem-not">{g0 ? `tahmin aralığı ${g0.bant_mwh.p10 != null ? sayiTr(g0.bant_mwh.p10, 1) : "—"} – ${g0.bant_mwh.p90 != null ? sayiTr(g0.bant_mwh.p90, 1) : "—"} MWh; ${kaynakAd(g0.program_kaynak)}` : "gün verisi yok"}</p>
             <dl className="kunye fem-kunye">
-              <div><dt>Bu dönemin programı</dt><dd>{u.planlanan.kaynak_etiket}<span className="kunye-not">{sayiTr(u.planlanan.bildirilen_saat)} saat bildirilen, {sayiTr(u.planlanan.oneri_saat)} saat öneri</span></dd></div>
               <div><dt>Gelecek günler</dt><dd>{Object.entries(ma.kaynak).map(([k, v]) => `${sayiTr(v)} saat ${k === "bildirilen" ? "bildirilen KGÜP" : "son tahmin"}`).join(", ") || "program yok"}<span className="kunye-not">{gunYaz(ma.ufuk.bas)} – {sonGunYaz(ma.ufuk.bit)}</span></dd></div>
             </dl>
             <div className="dugme-sira"><a className="dugme dugme-ana" href={`#kgup/${plantId}`}>KGÜP sayfası</a><a className="dugme" href={`#tahminler/${plantId}`}>Tahminler</a></div>
@@ -78,31 +77,31 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
           <SaatlikRisk saatlik={r.kalibre ? r.saatlik : r.saatlik.map((s) => ({ ...s, beklenen_tl: null, p90_tl: null }))} id="fem-saatlik" />
         </Kart></section>)}
       <section className="bolum">
-        <div className="sira-2 fem-sira">
+        <div className="fem-sira">
           <Kart baslik={KART.secenek.baslik} alt={KART.secenek.alt}>
             {!ks || ks.durum !== "ok" ? <div className="bos-durum"><div className="bos-bas">Program seçenekleri gösterilmez</div><p>{ks?.neden ?? r.kapi.neden ?? "Tahmin aralığı doğrulanmadı ya da tahmin aralığı yok."}</p></div> : <>
               <ProgramSecenekleri secenekler={secenekler} id="fem-secenek" />
               <p className="fem-not"><b>Fark (ortanca − en düşük maliyetli kantil):</b> {fark == null ? "hesaplanmadı" : `${tlIsaretli(fark)} TL`}; {senaryoFarkMetni(fark)}. {ks.fark?.not ?? ""}</p>
-              {ks.tau_kural ? <p className="fem-not">Kural tabanlı kantil{ks.tau_kural.tau_ort != null ? ` (saat başına, ortalama P${Math.round(ks.tau_kural.tau_ort * 100)})` : ""}: beklenen {ks.tau_kural.beklenen_tl == null ? "—" : `${tlIsaretli(ks.tau_kural.beklenen_tl)} TL`}. KGÜP sapma tutarını içermediği için yukarıdaki sıralamaya girmez.</p> : null}
             </>}
           </Kart>
-          <Kart baslik={KART.ufuk.baslik} alt={KART.ufuk.alt}>
-            <div className="grafik-kaydir"><table className="veri sayisal dar">
+        </div>
+        <Katla ozet={KART.ufuk.baslik} not={`${sayiTr(r.ufuk.gun)} gün; toplam ${r.donem?.beklenen_tl == null || !r.kalibre ? "—" : `${tlIsaretli(r.donem.beklenen_tl)} TL`}`} className="fem-katla">
+            <ul className="fem-gunler" aria-label="Önümüzdeki günler, beklenen maliyet">{r.gunler.map((g) => <li key={g.tarih}><span>{gunYaz(g.tarih)}</span><b>{r.kalibre && g.beklenen_tl != null ? `${tlIsaretli(g.beklenen_tl)} TL` : "—"}</b><span className="soluk">{g.bant_mwh.p50 != null ? `${sayiTr(g.bant_mwh.p50, 1)} MWh` : "program yok"}</span></li>)}</ul>
+            <Katla ozet="Gün gün tablo" not="program, aralık, temkinli ve iyimser" className="fem-katla"><div className="grafik-kaydir"><table className="veri sayisal dar">
               <thead><tr><th style={sol}>Gün</th><th>Program (MWh)</th><th>Aralık (MWh)</th><th>Beklenen (TL)</th><th>Temkinli</th><th>İyimser</th></tr></thead>
               <tbody>{r.gunler.map((g) => <tr key={g.tarih}><td style={sol}>{gunYaz(g.tarih)}<div className="hucre-alt soluk">{kaynakAd(g.program_kaynak)}</div></td>
                 <td className="mono">{g.bant_mwh.p50 != null ? sayiTr(g.bant_mwh.p50, 1) : "—"}</td><td className="mono">{g.bant_mwh.p10 != null ? `${sayiTr(g.bant_mwh.p10, 1)} – ${sayiTr(g.bant_mwh.p90 ?? 0, 1)}` : "—"}</td>
                 <td className="mono">{r.kalibre && g.beklenen_tl != null ? tlIsaretli(g.beklenen_tl) : "—"}</td><td className="mono">{r.kalibre && g.kantil_tl ? tlIsaretli(g.kantil_tl.p10) : "—"}</td><td className="mono">{r.kalibre && g.kantil_tl ? tlIsaretli(g.kantil_tl.p90) : "—"}</td></tr>)}</tbody>
-            </table></div>
+            </table></div></Katla>
             {ma.nitelik === "senaryo" && ma.aralik_tl ? <Katla ozet="Geçmiş oran göstergesi" not="son dönemin MWh başına net oranının çeyrekleri; dağılım değil, bilgi" className="fem-katla">
               <dl className="kunye fem-kunye">
                 <div><dt>Temkinli (çeyrek 1)</dt><dd>{tlIsaretli(ma.aralik_tl.p25)} TL<span className="kunye-not">{tlIsaretli(ma.oran_tl_mwh?.p25)} TL/MWh</span></dd></div>
                 <div><dt>Orta (ortanca)</dt><dd>{tlIsaretli(ma.aralik_tl.p50)} TL<span className="kunye-not">{tlIsaretli(ma.oran_tl_mwh?.p50)} TL/MWh</span></dd></div>
                 <div><dt>İyimser (çeyrek 3)</dt><dd>{tlIsaretli(ma.aralik_tl.p75)} TL<span className="kunye-not">{tlIsaretli(ma.oran_tl_mwh?.p75)} TL/MWh</span></dd></div>
               </dl><p className="fem-not">{ma.notlar[0]}</p></Katla> : null}
-          </Kart>
-        </div>
-        <Katla ozet="Varsayımlar ve kaynaklar" not={`kural ${r.kural_surumu ?? "—"}; yön ${r.yon.kaynak === "gecmis" ? `geçmiş ${sayiTr(r.yon.gun)} gün` : "varsayılan"}; yayılım ${r.fiyat.spread_kaynak === "gecmis" ? "geçmiş" : "varsayılan"}`} className="fem-katla">
-          <ul className="not-listesi">{r.varsayimlar.map((v) => <li key={v.kod}>{v.metin}</li>)}{r.notlar.map((n) => <li key={n}>{n}</li>)}
+        </Katla>
+        <Katla ozet="Varsayımlar ve kaynaklar" not="sistem yönü, fiyat yayılımı, kural sürümü" className="fem-katla">
+          <ul className="not-listesi">{ks?.durum === "ok" && ks.tau_kural ? <li>Kural tabanlı kantil{ks.tau_kural.tau_ort != null ? ` (saat başına, ortalama P${Math.round(ks.tau_kural.tau_ort * 100)})` : ""}: beklenen {ks.tau_kural.beklenen_tl == null ? "—" : `${tlIsaretli(ks.tau_kural.beklenen_tl)} TL`}; KGÜP sapma tutarını içermediği için program seçenekleri sıralamasına girmez.</li> : null}<li>Kural {r.kural_surumu ?? "—"}; sistem yönü {r.yon.kaynak === "gecmis" ? `geçmiş ${sayiTr(r.yon.gun)} günden` : "varsayılan"}; fiyat yayılımı {r.fiyat.spread_kaynak === "gecmis" ? "geçmişten" : "varsayılan"}.</li>{r.varsayimlar.map((v) => <li key={v.kod}>{v.metin}</li>)}{r.notlar.map((n) => <li key={n}>{n}</li>)}
             {r.kosu && <li>Tahmin hesabı: {saatYaz(r.kosu.run_at)}{r.kosu.mode ? `, Mod ${r.kosu.mode}` : ""}.</li>}
             <li>Aralık kapısı: {kapiAd}{r.kapi.picp80 != null ? ` (aralık içinde kalan pay ${yuzdeTr(r.kapi.picp80, 1)}, ${sayiTr(r.kapi.n_gun)} gün)` : ""}.</li></ul>
         </Katla>

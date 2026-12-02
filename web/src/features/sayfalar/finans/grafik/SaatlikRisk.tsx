@@ -27,18 +27,18 @@ export function SaatlikRisk({ saatlik, id }: { saatlik: FinansRiskSaat[]; id: st
         <text x={SOL - 6} y={122} textAnchor="end" className="fem-svg-etiket">{sayiTr(cMax, 0)}</text><text x={SOL - 6} y={204} textAnchor="end" className="fem-svg-etiket">0</text>
         <text x={SOL} y={112} className="fem-svg-etiket soluk">TL (maliyet)</text>
         <line x1={SOL} x2={W - SAG} y1={202} y2={202} className="fem-eksen" /><line x1={SOL} x2={W - SAG} y1={yA(cMax / 2)} y2={yA(cMax / 2)} className="fem-svg-izgara" />
-        {saatlik.map((s, i) => { const b = Math.abs(s.beklenen_tl ?? 0), p = Math.abs(s.p90_tl ?? 0); const x = xi(i); return (
+        <g role="list" aria-label="Saat başına program ve beklenen maliyet">{saatlik.map((s, i) => { const b = Math.abs(s.beklenen_tl ?? 0), p = Math.abs(s.p90_tl ?? 0); const x = xi(i); return (
           <g key={s.zaman} className={`fem-saat${secili === i ? " secili" : ""}`} tabIndex={0} role="listitem" aria-label={`${saat(s.zaman)}:00 program ${sayiTr(s.program_mwh, 2)} MWh, aralık ${sayiTr(s.p10_mwh, 2)}–${sayiTr(s.p90_mwh, 2)}, beklenen ${tlIsaretli(s.beklenen_tl)} TL, temkinli ${tlIsaretli(s.p90_tl)} TL`}
             onMouseEnter={() => setSecili(i)} onFocus={() => setSecili(i)} onBlur={() => setSecili(null)} onClick={() => setSecili(i)}>
             <rect x={x} y={8} width={bw} height={H - 30} className="fem-saat-hedef" />
             {p > 0 && <line x1={x + bw / 2} x2={x + bw / 2} y1={yA(p)} y2={yA(b)} className="fem-maliyet-biyik" />}
             {b > 0 && <rect x={x + bw * 0.2} y={yA(b)} width={bw * 0.6} height={202 - yA(b)} rx={1.5} className="fem-maliyet-cubuk" />}
             {i % 3 === 0 && <text x={x + bw / 2} y={H - 10} textAnchor="middle" className="fem-svg-etiket">{saat(s.zaman)}</text>}
-          </g>); })}
+          </g>); })}</g>
       </svg>
       <p className="fem-saat-ipucu" role="status">{sec ? <><b>{saat(sec.zaman)}:00</b> program {sayiTr(sec.program_mwh, 2)} MWh (aralık {sayiTr(sec.p10_mwh, 2)}–{sayiTr(sec.p90_mwh, 2)}); beklenen {tlIsaretli(sec.beklenen_tl)} TL, temkinli {tlIsaretli(sec.p90_tl)} TL; PTF {sayiTr(sec.ptf, 0)} TL/MWh ({sec.fiyat_kaynak === "epias_gop" ? "gün öncesi" : "senaryo"})</> : "Saat ayrıntısı için çubuğa gelin ya da Tab ile seçin."}</p>
       <figcaption className="fem-svg-aciklama">Üst: mavi çizgi program, açık bant tahmin aralığı (%10–%90, MWh). Alt: sütun beklenen maliyet, ince çizgi temkinli senaryo (%90, TL). Eksenler bağımsız; saatler yerel.</figcaption>
-      <table id={`${id}-tablo`} className="gorsel-gizli"><caption>Saatlik veri</caption><thead><tr><th>Saat</th><th>Program (MWh)</th><th>Aralık (MWh)</th><th>Beklenen (TL)</th><th>Temkinli (TL)</th></tr></thead>
-        <tbody>{saatlik.map((s) => <tr key={s.zaman}><td>{saat(s.zaman)}:00</td><td>{sayiTr(s.program_mwh, 2)}</td><td>{sayiTr(s.p10_mwh, 2)}–{sayiTr(s.p90_mwh, 2)}</td><td>{tlIsaretli(s.beklenen_tl)}</td><td>{tlIsaretli(s.p90_tl)}</td></tr>)}</tbody></table>
+      <div className="gorsel-gizli"><table id={`${id}-tablo`}><caption>Saatlik veri</caption><thead><tr><th>Saat</th><th>Program (MWh)</th><th>Aralık (MWh)</th><th>Beklenen (TL)</th><th>Temkinli (TL)</th></tr></thead>
+        <tbody>{saatlik.map((s) => <tr key={s.zaman}><td>{saat(s.zaman)}:00</td><td>{sayiTr(s.program_mwh, 2)}</td><td>{sayiTr(s.p10_mwh, 2)}–{sayiTr(s.p90_mwh, 2)}</td><td>{tlIsaretli(s.beklenen_tl)}</td><td>{tlIsaretli(s.p90_tl)}</td></tr>)}</tbody></table></div>
     </figure>);
 }

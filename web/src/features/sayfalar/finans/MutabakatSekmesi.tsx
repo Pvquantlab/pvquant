@@ -54,11 +54,12 @@ export function MutabakatSekmesi({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) 
               <div><dt>Ölçüm</dt><dd>{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.sinir_etiket}<span className="kunye-not">santral ayarı: {u.gerceklesen.ayar_etiketi ?? u.gerceklesen.secim_etiket}{m.girdi?.olcum ? `; ${sayiTr(m.girdi.olcum.saat)} saat` : ""}{m.girdi?.olcum?.son_alinma ? `, son geliş ${saatYaz(m.girdi.olcum.son_alinma)}` : ""}</span></dd></div>
               <div><dt>Program</dt><dd>{u.planlanan.kaynak_etiket}<span className="kunye-not">{sayiTr(u.planlanan.bildirilen_saat)} saat bildirilen, {sayiTr(u.planlanan.oneri_saat)} saat öneri</span></dd></div>
               <div><dt>Fiyat</dt><dd>{m.girdi?.fiyat?.itibariyle ? `${saatYaz(m.girdi.fiyat.itibariyle)} itibarıyla geçerli sürüm` : "hesap anındaki fiyatlar"}<span className="kunye-not">{sayiTr(uz.fiyat.epias_saat)} saat EPİAŞ{uz.fiyat.senaryo_saat ? `, ${sayiTr(uz.fiyat.senaryo_saat)} saat senaryo` : ""}{uz.fiyat.yon_eksik_saat ? `, ${sayiTr(uz.fiyat.yon_eksik_saat)} saat yön verisi yok` : ""}</span></dd></div>
-              <div><dt>Kural</dt><dd>{m.kural_sicili_surumu ? `kural sicili ${m.kural_sicili_surumu}` : uz.kural_surumu ?? "—"}<span className="kunye-not">{m.kural_surumu_tam ?? ""}</span></dd></div>
-              <div><dt>Kayıt</dt><dd>{hesapZamani} <HesapDurumu d={m.hesap_durumu} /><span className="kunye-not">{belgeVar ? "resmî bildirimle karşılaştırıldı; fark = hesaplanan − resmî, bildirim esastır" : "ön sonuç (hesaplanan); bildirim yüklenince fark hesaplanır"}</span></dd></div>
+              <div><dt>Kayıt</dt><dd>{hesapZamani} <HesapDurumu d={m.hesap_durumu} /></dd></div>
             </dl>
-            <Katla ozet="Teknik kimlikler" className="fem-katla">
+            <Katla ozet="Kural ve teknik kimlikler" className="fem-katla">
               <dl className="kunye fem-kunye">
+                <div><dt>Kural</dt><dd>{m.kural_sicili_surumu ? `kural sicili ${m.kural_sicili_surumu}` : uz.kural_surumu ?? "—"}<span className="kunye-not">{m.kural_surumu_tam ?? ""}</span></dd></div>
+                <div><dt>Fark tanımı</dt><dd>{belgeVar ? "resmî bildirimle karşılaştırıldı; fark = hesaplanan − resmî, bildirim esastır" : "ön sonuç (hesaplanan); bildirim yüklenince fark hesaplanır"}</dd></div>
                 {m.girdi?.sha16 && <div><dt>Girdi damgası</dt><dd><span className="kimlik">{m.girdi.sha16}</span>{m.ayar_sha && <span className="kunye-not">santral ayarı <span className="kimlik">{m.ayar_sha}</span></span>}</dd></div>}
                 {m.girdi?.fiyat?.sha16 && <div><dt>Fiyat sürümü</dt><dd><span className="kimlik">{m.girdi.fiyat.sha16}</span></dd></div>}
                 {m.girdi?.program && <div><dt>Tahmin kayıtları</dt><dd>{m.girdi.program.kosular.length ? <span className="kimlik">{m.girdi.program.kosular.slice(0, 3).map((k) => k.slice(0, 8)).join(", ")}{m.girdi.program.kosular.length > 3 ? ", …" : ""}</span> : "bildirilen program; arşiv tahmini kullanılmadı"}</dd></div>}
@@ -73,6 +74,9 @@ export function MutabakatSekmesi({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) 
         <KuralSicilPaneli kuralSurumu={m.kural_surumu_tam ?? uz.kural_surumu} donemBas={o.donem.bas} donemBit={o.donem.bit} />
       </section>
       <section className="bolum">
+        <details className="fem-ayrinti">
+          <summary><span className="fem-ayrinti-bas">Hesap bilgileri ve sürümler</span><span className="soluk">dönem, girdiler, tarife, pozisyon; kayıtlı sürümler, sayaç günlüğü, yeniden üretim</span></summary>
+          <div className="fem-ayrinti-ic">
         <div className="sira-2 fem-sira">
           <Kart baslik={KART.hesap.baslik} alt={KART.hesap.alt}>
             <dl className="kunye fem-kunye">
@@ -93,6 +97,8 @@ export function MutabakatSekmesi({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) 
           </Kart>
           <SurumPaneli plantId={plantId} o={o} />
         </div>
+          </div>
+        </details>
       </section>
     </div>);
 }
@@ -103,6 +109,8 @@ function KuralSicilPaneli({ kuralSurumu, donemBas, donemBit }: { kuralSurumu: st
   useEffect(() => { let canli = true; api.kuralSicil().then((r) => { if (canli) setV(r); }, () => { if (canli) setV(null); }); return () => { canli = false; }; }, []);
   const guncel = v ? v.kayitlar.filter((k) => yururlukte(k, donemBas, donemBit)) : [];
   const diger = v ? v.kayitlar.filter((k) => !yururlukte(k, donemBas, donemBit)) : [];
+  const say = guncel.reduce<Record<string, number>>((a, k) => { a[k.dogrulama] = (a[k.dogrulama] ?? 0) + 1; return a; }, {});
+  const dogrulamaOzet = Object.entries(say).map(([d, n]) => `${sayiTr(n)} ${DOGRULAMA_AD[d] ?? d}`).join(", ");
   const tablo = (liste: KuralSicil["kayitlar"]) => (
     <div className="grafik-kaydir"><table className="veri dar">
       <thead><tr><th style={sol}>Durum</th><th style={sol}>Parametre</th><th style={sol}>Değer</th><th style={sol}>Yürürlük</th><th style={sol}>Dayanak</th></tr></thead>
@@ -116,7 +124,9 @@ function KuralSicilPaneli({ kuralSurumu, donemBas, donemBit }: { kuralSurumu: st
   return (
     <Kart baslik={KART.sicil.baslik} alt={`${KART.sicil.alt} Dönem ${gunYaz(donemBas)} – ${sonGunYaz(donemBit)}${kuralSurumu ? `; kural ${kuralSurumu}` : ""}${v?.surum ? `; sicil sürümü ${v.surum}` : ""}.`}>
       {v === undefined ? <SatirlarIskeleti satir={6} /> : v === null ? <div className="bos-durum"><div className="bos-bas">Kural sicili alınamadı</div><p>{ornekKip ? "Örnek kipte kural sicili yok." : "Sicil ucuna ulaşılamadı."}</p></div> : <>
-        {guncel.length === 0 ? <div className="bos-durum"><div className="bos-bas">Döneme yürürlükte kayıt yok</div><p>Sicilde bu dönemi kapsayan kayıt bulunmadı.</p></div> : tablo(guncel)}
+        {guncel.length === 0 ? <div className="bos-durum"><div className="bos-bas">Döneme yürürlükte kayıt yok</div><p>Sicilde bu dönemi kapsayan kayıt bulunmadı.</p></div> : <>
+          <p className="fem-not fem-sicil-ozet">{sayiTr(guncel.length)} kayıt bu döneme yürürlükte ({dogrulamaOzet}). Değerler sicilden okunur; hesaba bu kayıtlar girer.</p>
+          <Katla ozet={`Yürürlükteki kayıtlar (${sayiTr(guncel.length)})`} not="parametre, değer, yürürlük, dayanak" className="fem-katla">{tablo(guncel)}</Katla></>}
         {diger.length > 0 && <Katla ozet={`Dönem dışı kayıtlar (${sayiTr(diger.length)})`} not="geçmiş ve gelecek yürürlük; hesaba girmez" className="fem-katla">{tablo(diger)}</Katla>}
         {v.anlik.length > 0 && <Katla ozet="Sicil anlık görüntüleri" className="fem-katla"><p className="fem-not">{v.anlik.slice(0, 3).map((a) => `${a.sha16} (${a.kayit_sayisi} kayıt${a.olusturma ? `, ${saatYaz(a.olusturma)}` : ""})`).join("; ")}.</p></Katla>}
       </>}

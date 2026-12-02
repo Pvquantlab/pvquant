@@ -40,7 +40,7 @@ export function AbonelikDegeri({ plantId, o }: { plantId: string; o: FinansalEtk
             <p className="fem-deger"><span className="fem-deger-yok">{MODEL_SEKMESI.durum}</span></p>
             <p className="fem-ozet-cumle">{MODEL_SEKMESI.metin}</p>
             <div className="fem-zaman-cizgisi" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ilerleme * 100)} aria-label="Kabul penceresi"><i style={{ width: `${ilerleme * 100}%` }} /></div>
-            <p className="fem-not">Kabul penceresi {gunYaz(KABUL_PENCERESI.bas)} – {gunYaz(KABUL_PENCERESI.bit)}; {KABUL_PENCERESI.durum}. Aralık protokolü boyunca tahmin, kalibrasyon ve gölge ayarı değişmez.</p>
+            <p className="fem-not">Kabul penceresi {gunYaz(KABUL_PENCERESI.bas)} – {gunYaz(KABUL_PENCERESI.bit)}; {KABUL_PENCERESI.durum}. Pencere boyunca tahmin ve kalibrasyon değişmez.</p>
           </div>
           <div className="fem-hucre s6">
             <div className="fem-etiket">{KART.durum.baslik}</div>
@@ -48,9 +48,9 @@ export function AbonelikDegeri({ plantId, o }: { plantId: string; o: FinansalEtk
               <div><dt>Servis edilen tahmin</dt><dd>{d.servis}{d.servisEski ? <span className="kunye-not">tahmin yanıtı eski; güncel yayın için Tahminler sayfası</span> : null}</dd></div>
               <div><dt>Kalibrasyon</dt><dd>{d.kalibrasyon}{d.kalibYasGun != null ? <span className="kunye-not">{sayiTr(d.kalibYasGun)} gün önce{kalib?.tarih ? ` (${gunYaz(kalib.tarih)})` : ""}</span> : null}</dd></div>
               <div><dt>Gölge kıyası</dt><dd>{d.golge}</dd></div>
-              <div><dt>Finansal A/B/C kıyası</dt><dd><span className="kunye-durum eksik">{d.ab}</span><span className="kunye-not">aynı santral-saat, aynı fiyat ve yön serisiyle mod başına uzlaştırma farkı ölçülmeden sayı basılmaz</span></dd></div>
+              <div><dt>Finansal A/B/C kıyası</dt><dd><span className="kunye-durum eksik">{d.ab}</span></dd></div>
             </dl>
-            <details className="katla fem-katla"><summary><span className="katla-ad">Ayrıntı</span></summary><ul className="not-listesi">{MODEL_SEKMESI.madde.map((m) => <li key={m}>{m}</li>)}</ul></details>
+            <details className="katla fem-katla"><summary><span className="katla-ad">Ayrıntı</span></summary><ul className="not-listesi"><li>Finansal kıyas: aynı santral-saat, aynı fiyat ve yön serisiyle mod başına uzlaştırma farkı ölçülmeden sayı basılmaz.</li>{MODEL_SEKMESI.madde.map((m) => <li key={m}>{m}</li>)}</ul></details>
           </div>
         </div>
       </section>

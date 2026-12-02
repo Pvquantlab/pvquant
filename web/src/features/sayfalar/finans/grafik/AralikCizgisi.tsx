@@ -19,6 +19,6 @@ export function AralikCizgisi({ p10, p50, p90, beklenen, id }: { p10: number | n
         {p90 != null && <text x={x(p90)} y={H - 2} textAnchor="middle" className="fem-svg-etiket">iyimser {tlTam(p90)}</text>}
       </svg>
       <figcaption className="fem-svg-aciklama">Bant: senaryoların %10–%90 aralığı (TL); çentik ortanca; nokta beklenen (ortalama) değer. Eksi tutar santralin ödediğidir. Üretim tahmin aralığı değildir.</figcaption>
-      <table id={`${id}-tablo`} className="gorsel-gizli"><caption>Aralık verisi</caption><tbody><tr><th scope="row">Temkinli (%10)</th><td>{tlTam(p10)} TL</td></tr><tr><th scope="row">Ortanca</th><td>{tlTam(p50)} TL</td></tr><tr><th scope="row">İyimser (%90)</th><td>{tlTam(p90)} TL</td></tr><tr><th scope="row">Beklenen</th><td>{tlTam(beklenen)} TL</td></tr></tbody></table>
+      <div className="gorsel-gizli"><table id={`${id}-tablo`}><caption>Aralık verisi</caption><tbody><tr><th scope="row">Temkinli (%10)</th><td>{tlTam(p10)} TL</td></tr><tr><th scope="row">Ortanca</th><td>{tlTam(p50)} TL</td></tr><tr><th scope="row">İyimser (%90)</th><td>{tlTam(p90)} TL</td></tr><tr><th scope="row">Beklenen</th><td>{tlTam(beklenen)} TL</td></tr></tbody></table></div>
     </figure>);
 }
