@@ -23,7 +23,10 @@ def test_yalniz_elle_ve_yalniz_main():
     _, y = _oku()
     on = y.get("on", y.get(True))
     assert list(on.keys()) == ["workflow_dispatch"]                       # otomatik tetikleme yok
-    assert y["jobs"]["deploy"]["if"] == "github.ref == 'refs/heads/main'"
+    # bağımsız yayın (02.12.2026, yalnız yayın dalında): iş yalnız main'den ya da «dal» girdisiyle aynı daldan koşar; başka ref yok
+    assert y["jobs"]["deploy"]["if"] == "github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', inputs.dal)"
+    dal = y["on"]["workflow_dispatch"]["inputs"]["dal"]
+    assert dal["type"] == "choice" and dal["default"] == "main" and dal["options"] == ["main", "faz2-bagimsiz-yayin"]   # beyaz liste
     assert "concurrency" in y and y["concurrency"]["cancel-in-progress"] is False
 
 
@@ -32,7 +35,7 @@ def test_onayli_sha_girdisi_zorunlu_ve_kapilar_var():
     girdi = y["on"]["workflow_dispatch"]["inputs"] if "on" in y else y[True]["workflow_dispatch"]["inputs"]
     assert girdi["onayli_sha"]["required"] is True and girdi["onayli_sha"]["type"] == "string"
     assert '[[ "$SHA" =~ ^[0-9a-f]{40}$ ]]' in metin                                   # biçim
-    assert 'compare/${SHA}...main' in metin and '"identical"' in metin and '"ahead"' in metin   # main atası
+    assert 'DAL="${{ inputs.dal }}"' in metin and 'compare/${SHA}...${DAL}' in metin and '"identical"' in metin and '"ahead"' in metin   # seçilen dalın atası (varsayılan main)
     assert 'check-runs' in metin and '"test=success,web=success"' in metin           # CI iki iş de yeşil
     # 28.11 (en az ayrıcalık): sunucu adımı root yerine pvquant-deploy + zorunlu komut; HEAD=SHA / :onceki / pull / up kapıları
     # sunucudaki root'a ait sabit betikte (scripts/sunucu/pvquant-dagit) — aşağıda pinlenir
