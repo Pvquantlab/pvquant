@@ -1,4 +1,4 @@
-import type { KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi } from "./types";
+import type { FinansRisk, SayacRevizyonlar, YenidenUretim, KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi } from "./types";
 import { donemSecenekleri } from "../lib/donem";   // 16.11: ısıtma — Finansal etki varsayılan dönemi
 import { damgaYay } from "../shell/damgaOlay";   // 18.11 bayat-önce: taze yanıt gelince açık sayfa yenilenir
 import { ornekOzet, ornekTahmin, ornekKarne, ornekAylik, ornekBagimsiz, ornekFinansalEtki } from "./ornek";
@@ -721,7 +721,26 @@ export const api = {
   },
   /** v2.584: dönemin kayıtlı sürümleri ve varsayımları. */
   /** F1 (02.12.2026): mevzuat kural sicili (kod içi, sürümlü) + anlık görüntüler; örnek kipte yok (null) */
-  kuralSicil: async (): Promise<KuralSicil | null> => { if (TABAN == null) return null; return getir<KuralSicil>("/v1/kurallar/sicil"); },
+  kuralSicil: async (bas?: string | null, bit?: string | null): Promise<KuralSicil | null> => {   // F3 kabul: döneme yürürlük süzgeci sunucuda da (isteğe bağlı)
+    if (TABAN == null) return null;
+    const q = bas || bit ? `?${[bas ? `bas=${bas}` : null, bit ? `bit=${bit}` : null].filter(Boolean).join("&")}` : "";
+    return getir<KuralSicil>(`/v1/kurallar/sicil${q}`);
+  },
+  /** F2 (02.12.2026): saatlik finansal risk (senaryo); örnek kipte temsili veri */
+  finansRisk: async (p: string, gun = 3): Promise<FinansRisk | null> => {
+    if (TABAN == null) return (await import("./ornek")).ornekFinansRisk(p);
+    return getir<FinansRisk>(`/v1/plants/${p}/finans/risk?gun=${gun}`);
+  },
+  /** F3: kayıtlı sonucun girdi paketinden yeniden üretimi (yazmaz); örnek kipte null */
+  finansalEtkiYenidenUretim: async (p: string, sonucId: string): Promise<YenidenUretim | null> => {
+    if (TABAN == null) return null;
+    return getir<YenidenUretim>(`/v1/plants/${p}/finansal-etki/${sonucId}/yeniden-uretim`);
+  },
+  /** F3: sayaç revizyon günlüğü; örnek kipte null */
+  sayacRevizyonlar: async (p: string): Promise<SayacRevizyonlar | null> => {
+    if (TABAN == null) return null;
+    return getir<SayacRevizyonlar>(`/v1/plants/${p}/sayac/revizyonlar`);
+  },
   finansalEtkiGecmis: async (p: string, donem: string | null): Promise<FinansalEtkiGecmis> => {
     if (TABAN == null) return { donem_kodu: donem ?? "2026-10", surumler: [] };
     return getir<FinansalEtkiGecmis>(`/v1/plants/${p}/finansal-etki/gecmis${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`);

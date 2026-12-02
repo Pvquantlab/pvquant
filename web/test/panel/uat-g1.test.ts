@@ -170,8 +170,8 @@ test("G3-C: Cipler bileşeni ve beş çok bilgili çip, Santralim katlamaları, 
   const p = oku("../../src/features/sayfalar/parcalar.tsx");
   assert.match(p, /export function Cipler\(\{ items, title \}: \{ items: \(string \| false \| null \| undefined\)\[\]; title\?: string \}\)/);
   assert.match(p, /<span className="dugme-sira kart-arac" title=\{title\}>\{liste\.map\(\(x, i\) => <span key=\{i\} className="cip">\{x\}<\/span>\)\}<\/span>/);
-  // F1+F4a (02.12.2026): Finansal Etki Merkezi 5 Cipler (bileşen kartı, resmî kart, DSG paneli, kural sicili, başabaş)
-  for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 5], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
+  // F1+F4a+F2+F3 (02.12.2026): Finansal Etki Merkezi 8 Cipler (bileşen, resmî, DSG, sicil, başabaş, risk, kantil senaryoları, sürüm paneli)
+  for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 8], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
     assert.equal((oku(f).match(/<Cipler items=\{/g) ?? []).length, n, `${f}: ${n} Cipler`);
   const s = oku("../../src/features/santralim/Santralim.tsx");
   assert.match(s, /<Katla ozet="Saatlik kıyas tablosu" not=\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet rozetleri yukarıda`\}>/);

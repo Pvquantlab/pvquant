@@ -198,3 +198,4 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   bantsız / yalnız iç / bantsız / bozuk), geçmişte «P50 geçmiş yayın» soluk çizgi, bugün ayrımı (ölçülen | kalan Σ P50; birleşik yalnız küçük
   etiketli), okuma rayı (Şimdi + Bugün satırı → seçimde P90→P10), gözlenen kapsama HESAPLANIR, Tablo yarına kayar, doğrulama şeridi (varsayılan
   kapalı), desen kipi yalnız dolgular. Seçici: `grafik/bilesen/secici.tsx` (`?grafik=eski` geri dönüş). Başvuru: Opus K2R prototipi + 9 kare.
+- **Finansal Etki Merkezi (02.12.2026, F1–F3):** dört hap sekme (`.sekme.fem-sekme`, localStorage hatırlar); mercek seçici (`.sekme` nakit/performans); SVG şelale (kümülatif çubuk, bağlayıcı çizgi, bin TL); saatlik risk çubuğu + temkinli bıyık (`.fem-risk`); kesim sayacı şeridi (`.fem-kesim`: rozet + mono süre + dayanak); «kalibre değil» boş durumu beklenen sayıyı gizler; sürüm paneli (girdi damgaları, revizyon günlüğü, yeniden üretim rozeti). Kalıp yeniden icat edilmez.

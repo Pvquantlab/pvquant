@@ -2,6 +2,7 @@
 // portföy santral-saat kapsaması, model sekmesi metninde rakam yok (kanıtsız iddia yasağı).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { KAPI_AD, kesimKalan, saatlikOlcek, senaryoFarkMetni } from "../../src/lib/finansRisk.ts";
 import { AB_KANIT, GOLGE_DURUMU, MODEL_SEKMESI, basabasHesap, kapsamaOzeti, mercekSec, modelDurumu, rakamIceriyor, selaleVerisi, sorumluMetni } from "../../src/lib/finansMercek.ts";
 
 const b = (kod: string, tutar: number | null, toplanir = true, taban: string | null = null) => ({ kod, ad: kod, tutar_tl: tutar, alacak_tl: tutar == null ? null : Math.max(tutar, 0), borc_tl: tutar == null ? null : Math.max(-tutar, 0),
@@ -59,4 +60,16 @@ test("F4a: başabaş — gerekli kayıp azalması = bedel; MWh yaklaşık = bede
   assert.deepEqual(basabasHesap(null, 39.98), { gerekli_tl: null, yaklasik_mwh: null });
   assert.deepEqual(basabasHesap(0, 39.98), { gerekli_tl: null, yaklasik_mwh: null });
   assert.deepEqual(basabasHesap(12000, 0), { gerekli_tl: 12000, yaklasik_mwh: null });
+});
+
+test("F2: kesim sayacı, saatlik ölçek ve senaryo farkı metni — tasarruf kelimesi yok, kapı adları rakamsız", () => {
+  const k = { teslim_gunu: "2026-12-03", zaman: "2026-12-02T15:30:00+03:00", gecti: false, sonraki_zaman: "2026-12-03T15:30:00+03:00", dayanak: "x" };
+  assert.deepEqual(kesimKalan(k, Date.parse("2026-12-02T13:00:00+03:00")), { hedefIso: k.zaman, kalanDk: 150, gecti: false, metin: "2 sa 30 dk" });
+  assert.equal(kesimKalan({ ...k, gecti: true }, Date.parse("2026-12-02T16:00:00+03:00")).hedefIso, k.sonraki_zaman);
+  assert.equal(kesimKalan(k, Date.parse("2026-12-02T15:31:00+03:00")).metin, "kesim geçti");
+  assert.deepEqual(saatlikOlcek([{ beklenen_tl: -100, p90_tl: -300 } as never, { beklenen_tl: null, p90_tl: null } as never]), { enb: 300, var: true });
+  assert.deepEqual(saatlikOlcek([]), { enb: 1, var: false });
+  for (const m of [senaryoFarkMetni(310), senaryoFarkMetni(-5), senaryoFarkMetni(0.2), senaryoFarkMetni(null), ...Object.values(KAPI_AD)]) assert.doesNotMatch(m, /tasarruf|vaat|garanti/i);
+  for (const m of Object.values(KAPI_AD)) assert.equal(rakamIceriyor(m), false, m);
+  assert.match(senaryoFarkMetni(310), /kantil programı/); assert.match(senaryoFarkMetni(-5), /P50 programı/);
 });
