@@ -1040,7 +1040,7 @@ def _tarife_ozeti(pj: dict) -> dict | None:
 
 
 def ozet(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | None = None, bugun: date | None = None, pozisyon: dict | None = None,
-         itibariyle: datetime | None = None, girdi: dict | None = None, girdi_cikisi: dict | None = None) -> dict:
+         itibariyle: datetime | None = None, girdi: dict | None = None, girdi_cikisi: dict | None = None, hafif: bool = False) -> dict:
     """Üretim özeti + satış geliri + uzlaştırma bileşenleri + resmî eşleme + göstergeler + üretim düşüklüğü + ileri maruziyet, tek girdi okumasıyla;
     birleşik toplam (çift sayım bekçisi: yalnız satış geliri, dengesizlik ve KÜPST toplanır) ve yeniden üretim metası.
     `pozisyon` ({kaynak: program|uretim|sabit, sabit_mwh}) verilirse SENARYO: santral ayarı yerine bu pozisyonla hesaplanır, meta.senaryo dolar, kaydedilmez."""
@@ -1059,8 +1059,12 @@ def ozet(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | None = No
     ge = satis_geliri(tenant_id, plant, None, girdi=g)
     uz = uzlastirma(tenant_id, plant, None, girdi=g)
     pv, fo = saatlik(g)
-    du = uretim_dusuklugu(tenant_id, plant, None, girdi=g, pv=pv)
-    ma = ileri_maruziyet(tenant_id, plant, bugun=bugun)
+    if hafif:   # portföy satırı (02.12 kabul, demo ölçümü: ozet 4,1 s → düşüklük 1,2 s + maruziyet 0,4 s toplama girmez) — yalnız toplama giren kalemler; KAYDEDİLMEZ
+        du = {"bilesenler": [], "_nesneler": [], "nitelik": fn.Nitelik.EKSIK.value, "not": "portföy satırı: üretim düşüklüğü hesaplanmadı (toplama girmez)"}
+        ma = {"bilesenler": [], "_nesneler": [], "nitelik": fn.Nitelik.EKSIK.value, "not": "portföy satırı: ileri maruziyet hesaplanmadı (toplama girmez)"}
+    else:
+        du = uretim_dusuklugu(tenant_id, plant, None, girdi=g, pv=pv)
+        ma = ileri_maruziyet(tenant_id, plant, bugun=bugun)
     gelir_nesne = fn.Bilesen(**{k: v for k, v in ge["bilesenler"][0].items() if k in ("kod", "ad", "tutar_tl", "alacak_tl", "borc_tl", "nitelik", "kaynak", "kapsam_saat",
                                                                                      "beklenen_saat", "kural_surumu", "dayanak", "toplanir", "notlar", "taban")})
     uz_nesne = {b.kod: b for b in uz["_nesneler"]}
@@ -1105,7 +1109,10 @@ def ozet(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | None = No
            "uyarilar": uyarilar,   # F0 (K7)
            "basabas": basabas_saf(mk["kayip"], u["gerceklesen"]),   # F4a: birim maliyet varsayılanı (senaryo)
            "meta": meta, "kayitli": False, "surum": SURUM, "sozluk_surumu": fn.SOZLUK_SURUMU}
-    out["oneriler"] = oneriler(out)   # F2-F (Stage 5): veriye dayalı karar desteği; rapor (F2-G) aynı listeyi kullanır
+    if hafif:
+        meta["hafif"] = True; out["oneriler"] = []
+    else:
+        out["oneriler"] = oneriler(out)   # F2-F (Stage 5): veriye dayalı karar desteği; rapor (F2-G) aynı listeyi kullanır
     return out
 
 
@@ -1141,6 +1148,8 @@ def kaydet(tenant_id, sonuc: dict, plant_id, girdi: dict | None = None) -> str:
     m = dict(sonuc["meta"])
     if m.get("senaryo"):
         raise ValueError("senaryo hesabı kaydedilmez (pozisyon geçersiz kılma; resmî değerlerin yerine geçmez)")
+    if m.get("hafif"):
+        raise ValueError("hafif (portföy satırı) hesabı kaydedilmez; düşüklük ve maruziyet eksik")
     m["oneriler"] = sonuc.get("oneriler")   # F2-F: öneriler kayıtla birlikte saklanır (meta_json)
     for k in ("mercekler", "uyarilar", "basabas", "toplam_etiket"):   # F0/F4a alanları da kayıtla taşınır (kabul bulgusu 02.12: kayıtlı sonuç «eski hesap» görünüyordu)
         if k in sonuc:
@@ -1377,7 +1386,7 @@ def portfoy(tenant_id, plants: list[dict], donem_kodu: str | None, uretim: str |
                 except Exception:
                     o = None
             if o is None:
-                o = ozet(tenant_id, p, donem_kodu, uretim, bugun)
+                o = ozet(tenant_id, p, donem_kodu, uretim, bugun, hafif=True)   # satır yalnız toplama giren kalemleri kullanır
             kod = {b["kod"]: b for b in o["bilesenler"]}
             satir = {"plant_id": str(p["id"]), "ad": p.get("name"), "segment": o["meta"].get("segment"), "santral_tasir": o["uzlastirma"].get("santral_tasir"), "kayitli": bool(o.get("kayitli")),
                      "rejim": (o["meta"].get("rejim") or rejim(((o.get("meta") or {}).get("tarife") or {}) if isinstance((o.get("meta") or {}).get("tarife"), dict) else None, o["meta"].get("segment"))),
