@@ -119,15 +119,17 @@ def test_havuz_sec_sigma_hesabini_bozmaz():
 
 
 def test_bant_kunyesi_durust():
-    assert fs.bant_kunyesi("B", None, None, {"kaynak": "model"}) == {"bant_etiketi": "nominal", "ufuk_sigma_havuz": None, "ufuk_sigma_uyumlu": None}
+    b0 = fs.bant_kunyesi("B", None, None, {"kaynak": "model"})
+    assert (b0["bant_etiketi"], b0["ufuk_sigma_havuz"], b0["ufuk_sigma_uyumlu"], b0["ic_bant_kaynagi"]) == ("nominal", None, None, "yok")   # C1: iç bant künyesi
     eski = {"sigma_kw": {"0": 10.0}}   # B5 öncesi ayar (havuz künyesi yok)
-    assert fs.bant_kunyesi("B", eski, None, {"kaynak": "model"}) == {"bant_etiketi": "nominal_sigma_kova", "ufuk_sigma_havuz": None, "ufuk_sigma_uyumlu": None}
+    assert fs.bant_kunyesi("B", eski, None, {"kaynak": "model"})["bant_etiketi"] == "nominal_sigma_kova"
     yeni = {"sigma_kw": {"0": 10.0}, "havuz": {"havuz": "tek_mod", "mode": "B", "kalibrasyon_id": "k1"}}
     assert fs.bant_kunyesi("B", yeni, None, {"kaynak": "model"})["ufuk_sigma_uyumlu"] is True
     assert fs.bant_kunyesi("A", yeni, None, {"kaynak": "model"})["ufuk_sigma_uyumlu"] is False   # A servis, σ B'den öğrenilmiş → uyumsuz (görünür)
-    assert fs.bant_kunyesi("C", yeni, {"q": 1}, {"kaynak": "model"})["bant_etiketi"] == "konformal"
+    assert fs.bant_kunyesi("C", yeni, {"q": 1}, {"kaynak": "model"})["bant_etiketi"] == "konformal_gece"   # C1: eski «konformal» = gece q̂
     assert fs.bant_kunyesi("C", yeni, None, {"kaynak": "model"})["bant_etiketi"] == "nominal_sigma_kova"   # C ama konformal ayar yok → ampirik düzeltme yok
     assert fs.bant_kunyesi("B", None, None, {"kaynak": "gefs", "uye": 31})["bant_etiketi"] == "ensemble_nominal"
+    assert fs.bant_kunyesi("B", None, None, {"kaynak": "gefs", "uye": 31})["ic_bant_kaynagi"] == "gefs"
     karisik = {"sigma_kw": {}, "havuz": {"havuz": "karisik", "mode": None}}
     assert fs.bant_kunyesi("B", karisik, None, None)["ufuk_sigma_uyumlu"] is None
 
@@ -136,10 +138,13 @@ def test_goc_zinciri_tek_bas():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
     sd = ScriptDirectory.from_config(Config("alembic.ini"))
-    # 02.12.2026: Faz 2 yayın dalı (v2677) ile birleşme — tek baş v2678; Mod B zinciri v2674 → v2675 korunur, Mod C (v2676) dışarıda.
-    assert sd.get_heads() == ["v2678_birlesme_modb_faz2"]
+    # 03.12.2026: Mod C zinciri (v2676 ← v2675) canlı zincirle (v2678 ← v2675 + v2677) v2679'da birleşir — tek baş; canlı tarihçe korunur.
+    assert sd.get_heads() == ["v2679_birlesme_modc_faz2"]
+    c = sd.get_revision("v2679_birlesme_modc_faz2")
+    assert set(c.down_revision) == {"v2676_mod_c_artefakt_yonetisimi", "v2678_birlesme_modb_faz2"}
     m = sd.get_revision("v2678_birlesme_modb_faz2")
     assert set(m.down_revision) == {"v2675_picp50", "v2677_sayac_revizyon_fem_girdi"}
+    assert sd.get_revision("v2676_mod_c_artefakt_yonetisimi").down_revision == "v2675_picp50"
     r = sd.get_revision("v2675_picp50")
     assert r.down_revision == "v2674_ham_fizik_mod_kirilimi"
     assert sd.get_revision("v2677_sayac_revizyon_fem_girdi").down_revision == "v2667_golge_etiket"

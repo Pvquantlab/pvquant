@@ -192,7 +192,65 @@ def ozet(aktor_id: str) -> dict:
                   "eksik": {a: int(kunye[a] or 0) for a in KUNYE_ALANLARI}},   # G5-P2
         "yeniden_kurma": _yeniden_kurma_ozet(son_kosular),   # G5-P4
         "kalibrasyon": kalibrasyon_ozeti_kur(kalib_satirlar, simdi),   # Tasarım A (26.11): kalibrasyon yaşı sinyali (danışma)
+        "golge": _golge_ozet(s, simdi),            # C3: gölge pilotu görünürlüğü (ayar + 7 g gölge koşusu + son gölge işi)
+        "mod_c": _mod_c_izleme_ozet(s, simdi),     # C4: son mod_c_izleme koşusu (uyarılar; yoksa «koşmadı»)
     }
+
+
+def _golge_ozet(s, simdi) -> dict:
+    """C3: {etkin, santral_sayisi, kosu_7g, son_is{status, started}, ardisik_hata_max}; okunamazsa {hata}."""
+    try:
+        from pvquant.services.golge_service import golge_ayarlari
+        a = golge_ayarlari()
+        kosu = s.execute(text("SELECT count(*) FROM forecast_runs WHERE etiket = 'golge' AND run_at >= :a"), {"a": simdi - dt.timedelta(days=7)}).scalar()
+        son = s.execute(text("SELECT status, started FROM jobs_log WHERE job = 'golge_tahmin' ORDER BY started DESC LIMIT 1")).mappings().first()
+        rapor = s.execute(text("SELECT status, started FROM jobs_log WHERE job = 'haftalik_golge_raporu' ORDER BY started DESC LIMIT 1")).mappings().first()
+        return {"etkin": a["etkin"], "santral_sayisi": len(a["santraller"]), "modlar": list(a["modlar"]), "kosu_7g": int(kosu or 0),
+                "son_is": ({"status": son["status"], "started": son["started"].isoformat()} if son else None),
+                "son_rapor": ({"status": rapor["status"], "started": rapor["started"].isoformat()} if rapor else None)}
+    except Exception as e:   # tablo/ayar hatası görünür kalır
+        return {"hata": f"{type(e).__name__}"}
+
+
+def _mod_c_izleme_ozet(s, simdi) -> dict:
+    try:
+        r = s.execute(text("SELECT started, status, sonuc_json FROM jobs_log WHERE job = 'mod_c_izleme' ORDER BY started DESC LIMIT 1")).mappings().first()
+        if r is None:
+            return {"kosmadi": True}
+        d = r["sonuc_json"] if isinstance(r["sonuc_json"], dict) else (json.loads(r["sonuc_json"]) if r["sonuc_json"] else {})
+        uy = d.get("uyarilar") or []
+        return {"kosmadi": False, "started": r["started"].isoformat(), "status": r["status"], "yas_saat": round((simdi - r["started"]).total_seconds() / 3600, 1),
+                "uyari_sayisi": len(uy), "kritik": sum(1 for u in uy if u.get("seviye") == "kritik"), "dikkat": sum(1 for u in uy if u.get("seviye") == "dikkat"),
+                "uyarilar": [{"imza": u.get("imza"), "seviye": u.get("seviye"), "metin": u.get("metin")} for u in uy[:12]],
+                "santral_sayisi": d.get("santral_sayisi")}
+    except Exception as e:
+        return {"hata": f"{type(e).__name__}"}
+
+
+def _golge_sinifla(g: dict, k, durum) -> dict:
+    """C3: gölge kapalı → UYGULANMIYOR (dürüst; Aralık protokolü); açık ama 7 g koşu yok ya da son iş hata → DİKKAT; aksi SAĞLIKLI."""
+    if "hata" in g:
+        return k(durum.DOGRULANAMADI, f"gölge özeti okunamadı ({g['hata']})")
+    if not g.get("etkin"):
+        return k(durum.UYGULANMIYOR, "gölge pilotu kapalı (golge_etkin=kapali); müşteri servisi etkilenmez", **g)
+    if g.get("kosu_7g", 0) == 0 or (g.get("son_is") or {}).get("status") == "error":
+        return k(durum.DIKKAT, f"gölge açık ama 7 g'de {g.get('kosu_7g', 0)} koşu / son iş {((g.get('son_is') or {}).get('status'))}", **g)
+    return k(durum.SAGLIKLI, f"gölge {g['santral_sayisi']} santral, 7 g {g['kosu_7g']} koşu ({', '.join(g['modlar'])})", **g)
+
+
+def _mod_c_sinifla(m: dict, k, durum) -> dict:
+    """C4: izleme koşmadı → DOĞRULANAMADI; > 30 sa eski → DİKKAT; kritik uyarı → KRİTİK; dikkat → DİKKAT; aksi SAĞLIKLI."""
+    if "hata" in m:
+        return k(durum.DOGRULANAMADI, f"Mod C izleme okunamadı ({m['hata']})")
+    if m.get("kosmadi"):
+        return k(durum.DOGRULANAMADI, "mod_c_izleme işi henüz koşmadı (günlük 06:45 UTC)")
+    if m.get("yas_saat", 0) > 30:
+        return k(durum.DIKKAT, f"Mod C izleme {m['yas_saat']} sa önce koştu (> 30 sa); sinyaller bayat", **m)
+    if m.get("kritik", 0) > 0:
+        return k(durum.KRITIK, f"Mod C: {m['kritik']} kritik uyarı — {m['uyarilar'][0]['metin'] if m.get('uyarilar') else ''}", **m)
+    if m.get("dikkat", 0) > 0:
+        return k(durum.DIKKAT, f"Mod C: {m['dikkat']} dikkat uyarısı — {m['uyarilar'][0]['metin'] if m.get('uyarilar') else ''}", **m)
+    return k(durum.SAGLIKLI, f"Mod C izleme temiz ({m.get('santral_sayisi')} santral)", **m)
 
 
 def kalibrasyon_yasi_gun(created_at, simdi: dt.datetime) -> int | None:
@@ -593,7 +651,12 @@ def sinifla(o: dict, son_isler: dict[str, dict | None], simdi: dt.datetime) -> d
     kb = o.get("kalibrasyon")   # Tasarım A: kalibrasyon yaşı/başarısızlık (danışma); ozet'te yoksa sinyal yok
     if kb is not None:
         db["kalibrasyon"] = _kalibrasyon_sinifla(kb, k, D)
-    db_genel = ds.en_kotu([v["durum"] for kk, v in db.items() if kk in ("baglanti", "yedek", "yedek_dogrulama", "hiz_sayaci", "kunye", "yeniden_kurma", "kalibrasyon")])
+    if o.get("golge") is not None:    # C3
+        db["golge"] = _golge_sinifla(o["golge"], k, D)
+    if o.get("mod_c") is not None:    # C4
+        db["mod_c"] = _mod_c_sinifla(o["mod_c"], k, D)
+    db_genel = ds.en_kotu([v["durum"] for kk, v in db.items() if kk in ("baglanti", "yedek", "yedek_dogrulama", "hiz_sayaci", "kunye", "yeniden_kurma", "kalibrasyon")]
+                          + [db[x]["durum"] for x in ("golge", "mod_c") if x in db and db[x]["durum"] not in (D.UYGULANMIYOR, D.DOGRULANAMADI)])   # C3/C4: kapalı/koşmamış sinyal genel hükmü düşürmez
     db_neden = (db["hiz_sayaci"]["neden"] if hs is not None and not hs["saglikli"]
                 else db["yedek"]["neden"] if db["yedek"]["durum"] != "saglikli" else db["yedek_dogrulama"]["neden"])
     db = {**k(db_genel, db_neden), **db}
