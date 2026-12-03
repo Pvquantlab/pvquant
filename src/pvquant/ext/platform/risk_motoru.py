@@ -29,9 +29,11 @@ KANTIL_IZGARASI = tuple(round(x, 2) for x in np.arange(0.05, 0.96, 0.05))
 
 
 def _phi(z: np.ndarray) -> np.ndarray:
-    """Standart normal dağılım fonksiyonu (Abramowitz–Stegun 7.1.26; |hata| < 1,5e-7) — bağımlılıksız."""
-    t = 1.0 / (1.0 + 0.3275911 * np.abs(z))
-    y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * np.exp(-z * z / 2.0)
+    """Standart normal dağılım fonksiyonu Φ(z) = ½(1 + erf(z/√2)); erf için Abramowitz–Stegun 7.1.26 (|hata| < 1,5e-7) — bağımlılıksız.
+    Faz 3 tur 2 düzeltmesi: 7.1.26 erf'in argümanı x = |z|/√2'dir; t daha önce |z| ile kuruluyordu (Φ hatası 0,037'ye kadar, alt kuyruk gerilmiş)."""
+    x = np.abs(np.asarray(z, dtype=float)) / np.sqrt(2.0)
+    t = 1.0 / (1.0 + 0.3275911 * x)
+    y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * np.exp(-x * x)
     return np.where(z >= 0, 0.5 * (1.0 + y), 0.5 * (1.0 - y))
 
 
