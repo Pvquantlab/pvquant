@@ -14,15 +14,19 @@ import numpy as np
 import pandas as pd
 
 from pvquant.ext.tahmin import portfoy as hp
+from pvquant.ext.tahmin import portfoy_belirsizlik as pb   # Faz 3 tur 2 (T-01): P10/P90 bağımlılıklı bant, naif kantil toplamı değil
 from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzgeci tek sözlükten
 from pvquant.services.karne_kurali import yayin_kosu_sql as _yayin_sql   # v2.597 (F4-B): yayımlanmış koşu süzgeci
 
 MIN_GUN = 14
 
 
-def uzlastir_df(tahminler: dict[str, pd.DataFrame], artiklar: pd.DataFrame | None) -> tuple[pd.DataFrame, dict]:
+def uzlastir_df(tahminler: dict[str, pd.DataFrame], artiklar: pd.DataFrame | None, kapasiteler: dict[str, float] | None = None, tz: str = PIYASA_TZ) -> tuple[pd.DataFrame, dict]:
     """SAF. tahminler[santral] = ts index'li p50/p10/p90 (kW). artiklar: kolon=santral, satır=saat (p50−gerçek) ya da None.
-    Döner (portföy çerçevesi p50/p10/p90 + santral başına uzlaşık p50, meta)."""
+    Döner (portföy çerçevesi p50/p10/p90 + santral başına uzlaşık p50, meta).
+    Faz 3 tur 2 (T-01 / ZR-11, AT-15): P50 için MinT (≥ 2 santral ve ≥ MIN_GUN gerçek ORTAK GÜN artık) — bu yalnız «P50 tutarlılığı»dır (G·S = I ile
+    toplam Σ santral P50 olarak kalır); P10/P90 artık `portfoy_belirsizlik.saatlik_bant` ile santraller arası büzülmüş korelasyonla kurulur
+    (bağımsız sınır ≤ bant ≤ naif toplam, ρ ≥ 0 iken); ρ için yeterli gün yoksa ρ = 1 (naif) ve `bant_durumu = yetersiz_veri`."""
     adlar = list(tahminler)
     if not adlar:
         raise ValueError("santral yok")
@@ -39,7 +43,14 @@ def uzlastir_df(tahminler: dict[str, pd.DataFrame], artiklar: pd.DataFrame | Non
         # santrallerin ORTAK artığını ister (hp.mint dropna), ortak satır kalmayınca eşik tutmaz → dürüstçe bottom-up.
         meta["artik_eksik"] = [a for a in adlar if a not in artiklar.columns or artiklar[a].notna().sum() == 0]
         artiklar = artiklar.reindex(columns=adlar)
-    yeterli = artiklar is not None and len(adlar) >= 2 and artiklar.dropna().shape[0] >= MIN_GUN * 8
+    ortak = artiklar.dropna() if artiklar is not None else pd.DataFrame()
+    if len(ortak):
+        oi = pd.DatetimeIndex(ortak.index); oi = oi.tz_localize("UTC") if oi.tz is None else oi
+        ortak_gun = int(pd.Series(oi.tz_convert(tz).date).nunique())
+    else:
+        ortak_gun = 0
+    meta["artik_gun"] = ortak_gun
+    yeterli = artiklar is not None and len(adlar) >= 2 and ortak_gun >= MIN_GUN   # «14 gün» gerçekten gün (satır değil)
     for kol in ("p50", "p10", "p90"):
         taban = pd.DataFrame({a: tahminler[a][kol].reindex(idx).astype(float) for a in adlar})
         top = taban.sum(axis=1)
@@ -56,7 +67,21 @@ def uzlastir_df(tahminler: dict[str, pd.DataFrame], artiklar: pd.DataFrame | Non
             if kol == "p50":
                 for a in adlar:
                     out[f"{a}__p50"] = taban[a]
+    # bağımlılıklı bant (T-01): santral yarı genişlikleri × ρ; naif ve bağımsız sınırlar yanında
+    h = pb.hizala({a: tahminler[a].reindex(idx) for a in adlar})
+    ko = pb.korelasyon(artiklar.reindex(columns=adlar) if artiklar is not None else None, tz=tz)
+    kaps = {a: float((kapasiteler or {}).get(a) or 0.0) for a in adlar}
+    if not any(kaps.values()):
+        kaps = {a: float(np.nanmax(tahminler[a]["p90"].values)) if len(tahminler[a]) else 0.0 for a in adlar}   # kapasite verilmedi: kırpma üst sınırı P90 tepesi
+    bant = pb.saatlik_bant(h, ko["rho"], kaps).reindex(idx)
+    out["p10_naif"] = out["p10"]; out["p90_naif"] = out["p90"]
+    out["p10"] = bant["p10"].fillna(out["p10_naif"]); out["p90"] = bant["p90"].fillna(out["p90_naif"])
+    out["p10_bagimsiz"] = bant["p10_bagimsiz"]; out["p90_bagimsiz"] = bant["p90_bagimsiz"]
     out["p10"] = np.minimum(out["p10"], out["p50"]); out["p90"] = np.maximum(out["p90"], out["p50"])
+    meta["bant"] = "santral yarı genişlikleri × büzülmüş korelasyon (naif kantil toplamı değil)"
+    meta["bant_durumu"] = ko["durum"]; meta["rho_n_gun"] = ko["n_gun"]
+    meta["p50_notu"] = ("P50 tutarlılığı: santral P50'leri geçmiş hata ilişkileriyle birlikte düzeltildi, toplam korunur" if meta["yontem"].startswith("MinT")
+                        else "P50 = Σ santral P50 (birlikte düzeltme yok)")
     return out, meta
 
 
@@ -83,7 +108,7 @@ def portfoy_tahmini(tenant_id, gun: int = 7) -> dict:
     if not tahminler:
         return {"durum": "kosu_yok", "santral": len(santraller)}
     artiklar = art.pivot_table(index="ts_utc", columns="name", values="artik") if not art.empty else None
-    uz, meta = uzlastir_df(tahminler, artiklar)
+    uz, meta = uzlastir_df(tahminler, artiklar, {p["name"]: float(p["capacity_kwp"] or 0.0) for p in santraller}, santraller[0].get("tz") or PIYASA_TZ)
     tz = santraller[0].get("tz") or PIYASA_TZ
     yerel = uz.index.tz_convert(tz)
     g = uz.groupby(yerel.date).agg({"p50": "sum", "p10": "sum", "p90": "sum"}) / 1000.0
@@ -94,8 +119,10 @@ def portfoy_tahmini(tenant_id, gun: int = 7) -> dict:
     return {"durum": "ok", **meta, "kapasite_kwp": float(sum(p["capacity_kwp"] for p in santraller)), "gunler": gunler,
             "santral_bugun_mwh": santral_gunluk, "artik_gun": int(art["ts_utc"].dt.date.nunique()) if not art.empty else 0,
             "santral_eksik": santral_eksik,
+            "bant_notu": ("Tahmin aralığı santraller arası bağımlılıkla kuruldu; santral aralıklarının toplamı değildir." if meta.get("bant_durumu") == "yeterli"
+                          else "Santraller arası bağımlılık için yeterli ortak geçmiş yok; aralık ihtiyatlı (tam bağımlı) varsayımla verildi."),
             "not": ("Tek santral: portföy toplamı santral tahminine eşittir." if len(tahminler) == 1 else   # 15.11: müşteri yüzeyinde yöntem adı yok (MinT/bottom-up); «uzlaştırma» EPİAŞ terimiyle karışmasın
-                    ("Santral tahminleri geçmiş hata ilişkilerine göre birlikte düzeltildi; toplam santral tahminleriyle tutarlıdır." if meta["yontem"].startswith("MinT") else
+                    ("Santral P50 tahminleri geçmiş hata ilişkilerine göre toplamla tutarlı hale getirildi (P50 tutarlılığı); aralık ayrı, bağımlılıkla kuruldu." if meta["yontem"].startswith("MinT") else
                      (f"Hata geçmişi olmayan santral: {', '.join(meta['artik_eksik'])} (geçerli SCADA ölçümü yok); "
                       f"birlikte düzeltme bütün santrallerin ortak hata geçmişini ister — toplam, santral tahminlerinin toplamıdır." if meta.get("artik_eksik") else
                       f"Birlikte düzeltme için en az 2 santral ve {MIN_GUN} gün ortak hata geçmişi gerekir — şimdilik santral tahminlerinin toplamı.")))}
