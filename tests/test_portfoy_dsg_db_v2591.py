@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from sqlalchemy import text
 
-from pvquant.db import sistem_baglami, bakim_baglami
+from pvquant.db import sistem_baglami, bakim_baglami, tenant_baglami
 from pvquant.services import portfoy_dsg_service as sd
 from pvquant.services import portfoy_varlik_service as pv
 
@@ -50,7 +50,9 @@ def dsg():
     pv.uyelik_ekle(tid, pid, pl["A"], "2026-01-01", dogrulama="dogrulandi", belge_adi="a.pdf"); pv.uyelik_ekle(tid, pid, pl["B"], "2026-01-01")
     pv.uyelik_ekle(tid, pid, pl["C"], "2026-09-06", kaynak="devir")   # Faz 3 tur 2 (D-2, K-4=A): DSG üyeliği ay başı; ay ortası yalnız m.34(5) santral devri
     pv.sozlesme_ekle(tid, "dsg_uyelik", "2026-09-06", portfoy_id=pid, taraf_a_kurulus_id=k, dagitim_yontemi="sabit_pay",
-                     parametreler={"paylar": {"GES A": 0.5, "GES B": 0.3, "GES C": 0.2}, "yonetim_ucreti_tl": 300.0}, dogrulama="dogrulandi", belge_adi="dsg-sozlesme.pdf")
+                     parametreler={"paylar": {str(pl["A"]): 0.5, str(pl["B"]): 0.3, str(pl["C"]): 0.2}, "yonetim_ucreti_tl": 300.0}, dogrulama="dogrulandi", belge_adi="dsg-sozlesme.pdf")   # D-3: paylar plant_id anahtarlı
+    with tenant_baglami(tid, "00000000-0000-4000-8000-0000000000b1") as s:   # Faz 3 tur 2 (D-8): ikinci yönetici onayı — etiket «sözleşmeye dayalı» ancak bütün üyelikler + sözleşme onaylıysa
+        s.execute(text("UPDATE portfoy_uyelik SET onay_durumu = 'onaylandi'")); s.execute(text("UPDATE ticari_sozlesme SET onay_durumu = 'onaylandi'"))
     yield tid, tid2, pid, tp, pl
     with bakim_baglami() as s:
         for t in ("dogrulama_sonuc", "finansal_etki_sonuc", "portfoy_sonuc", "ticari_sozlesme", "portfoy_uyelik", "dsg_grubu", "toplayici_kapsami", "portfoy", "kurulus", "denetim_izi",

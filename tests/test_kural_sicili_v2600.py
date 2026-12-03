@@ -42,7 +42,8 @@ def test_sicil_kayitlari_tutarli_ve_kunyeli():
                 assert a.yururluk_bit is not None and a.yururluk_bit <= b.yururluk_bas, (kid, a.surum, b.surum)
     assert ks.sicil_sha16() == ks.sicil_sha16() and len(ks.sicil_sha16()) == 16
     assert {k.dogrulama for k in ks.SICIL if k.kural_id in ("2027", "dgp.15dk")} == {"belirsiz"}
-    assert ks.ara("dsg.esik", date(2027, 3, 1)).dogrulama == "varsayim"
+    assert ks.ara("dsg.esik", date(2027, 3, 1)).dogrulama == "yorum"   # Faz 3 tur 2 (M-07): 2027 DSG oranı «yorum» (Karar 13869 süresiz); 14907/14911 «doğrulandı»
+    assert ks.ara("kupst", date(2026, 11, 15), "lisansli_serbest").dogrulama == "dogrulandi" and ks.ara("edt.V", date(2026, 11, 15)).dogrulama == "dogrulandi"
 
 
 def test_motor_sicil_ile_birebir_gun_gun():
@@ -104,7 +105,7 @@ def test_takvim_senaryo_ve_belirsizlik_tek_kaynak():
     assert kr.BELIRSIZ_2027_GEREKCE is ks.BELIRSIZ_2027_GEREKCE
     oz = ks.ozet(date(2026, 11, 12))
     assert oz["sha16"] == ks.sicil_sha16() and oz["kayit"] == len(ks.SICIL) and "2027-belirsiz" in [g["surum"] for g in oz["gelecek"]]
-    assert any(k["surum"] == "kupst-14907" for k in oz["yururlukte"]) and "dsg-5-2027-varsayim" in oz["belirsiz"]
+    assert any(k["surum"] == "kupst-14907" for k in oz["yururlukte"]) and "dsg-5-2027-varsayim" not in oz["belirsiz"] and "2027-belirsiz" in oz["belirsiz"]   # M-07: 2027 DSG oranı yorum, 1.1.2027 EDT rejimi belirsiz
     assert sum(oz["dogrulama_dagilimi"].values()) == len(ks.SICIL)
 
 
