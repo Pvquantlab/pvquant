@@ -240,3 +240,28 @@ def yon_duyarlilik(tur: str, senaryolar: dict[str, np.ndarray], program: dict[st
     g2 = TurGirdisi(girdi.fc, yon_alt, girdi.esik, girdi.katilimci, girdi.uecm, girdi.topluluk)
     b = tur_maliyeti(tur, senaryolar, program, g2)
     return {"bagimsiz_tl": round(float(np.mean(a["toplam"])), 2), "alternatif_tl": round(float(np.mean(b["toplam"])), 2), "fark_tl": round(float(np.mean(b["toplam"]) - np.mean(a["toplam"])), 2)}
+
+
+# ---------------------------------------------------------------- yön ⟂ üretim hatası varsayımının duyarlılığı (geçmiş ortak dağılım)
+def kosullu_yon_olasiligi(sapma_mwh: pd.Series, yon: pd.Series) -> dict[int, np.ndarray] | None:
+    """Geçmiş saatlerden P(yön | portföy sapma işareti): {+1: [acik, fazla, dengede], −1: [...]} (0 sapma işareti düşer). Her işaret için ≥ 30 saat yoksa None."""
+    s = pd.to_numeric(sapma_mwh, errors="coerce"); y = yon.reindex(s.index).astype(object)
+    out = {}
+    for isaret in (1, -1):
+        m = (np.sign(s) == isaret) & y.isin(list(rm.YONLER))
+        if int(m.sum()) < 30:
+            return None
+        say = y[m].value_counts()
+        out[isaret] = np.array([float(say.get(k, 0)) for k in rm.YONLER]) / float(m.sum())
+    return out
+
+
+def yon_kosullu(sapma: np.ndarray, kosullu: dict[int, np.ndarray], tohum: int = 1) -> np.ndarray:
+    """Alternatif yön dizisi (n, H): her senaryo-saatte yön, o saatteki portföy sapmasının işaretine koşullu geçmiş sıklıkla çekilir (ρ_saat yok; duyarlılık içindir).
+    Sapma 0 ise +1 tablosu."""
+    rng = np.random.default_rng(tohum)
+    u = rng.random(sapma.shape)
+    isaret = np.where(np.sign(sapma) < 0, -1, 1)
+    c_poz = np.cumsum(kosullu[1]); c_neg = np.cumsum(kosullu[-1])
+    yon_p = (u[:, :, None] > c_poz[None, None, :]).sum(axis=2); yon_n = (u[:, :, None] > c_neg[None, None, :]).sum(axis=2)
+    return np.where(isaret > 0, yon_p, yon_n).clip(0, 2)
