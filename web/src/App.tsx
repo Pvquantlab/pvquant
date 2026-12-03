@@ -282,7 +282,7 @@ export default function App() {
       {plantId && sayfa === "takvim" && <Takvim plantId={plantId} />}
       {plantId && sayfa === "olaylar" && <Olaylar plantId={plantId} />}
       {plantId && sayfa === "mutabakat" && <Mutabakat plantId={plantId} />}
-      {plantId && sayfa === "finans" && <FinansalEtki plantId={plantId} />}
+      {plantId && sayfa === "finans" && <FinansalEtki plantId={plantId} santraller={santraller} onSantral={santralSec} />}
       {plantId && sayfa === "sayac" && <Sayac plantId={plantId} />}
       {plantId && sayfa === "aylik" && <Aylik plantId={plantId} />}
       {plantId && sayfa === "raporlar" && <Raporlar plantId={plantId} />}

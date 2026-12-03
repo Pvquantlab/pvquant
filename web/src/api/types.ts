@@ -844,7 +844,40 @@ export interface BagimsizDogrulama {
  *  işaret artı = santral lehine (alacak), eksi = aleyhine (borç). Nitelik: resmî › hesaplanan › sözleşme tahmini › senaryo › eksik. */
 export type FinansNitelik = "resmi" | "hesaplanan" | "sozlesme_tahmini" | "senaryo" | "eksik";
 export interface FinansBilesen { kod: string; ad: string; tutar_tl: number | null; alacak_tl: number | null; borc_tl: number | null; nitelik: FinansNitelik; nitelik_ad: string;
-  kaynak: string; kapsam_saat: number | null; beklenen_saat: number | null; kapsam_orani: number | null; kural_surumu: string | null; dayanak: string | null; toplanir: boolean; notlar: string[] }
+  kaynak: string; kapsam_saat: number | null; beklenen_saat: number | null; kapsam_orani: number | null; kural_surumu: string | null; dayanak: string | null; toplanir: boolean; notlar: string[];
+  /** F0 (02.12.2026, K1): gelir/kalem tabanı — uevm_ptf | uevm_tarife | pozisyon_ptf | pozisyon_tarife | edt_brut | kayip; eski kayıtlarda yok */ taban?: string | null }
+/** F0 (K1): nakit (C1) / performans (C2) mercekleri — aynı saatlik çekirdekten iki toplam; varsayılan nakit. Eski kayıtlarda (cikti_surumu < 1.2) yok. */
+export type FinansMercekAd = "nakit" | "performans";
+export interface FinansMercek { bilesenler: FinansBilesen[]; toplam: FinansToplam; etiket: string }
+export interface FinansMercekler { nakit: FinansMercek; performans: FinansMercek; varsayilan: FinansMercekAd; rejim: string; dengesizlik_sorumlusu: FinansSorumlu; notlar: string[] }
+export interface FinansSorumlu { sorumlu: "santral" | "karsi_taraf" | "beyan_yok"; kaynak: string; dogrulandi: boolean }
+/** F4a (02.12.2026): başabaş birim maliyet varsayılanı — bu dönemde referansa göre kayıp / gerçekleşen MWh; senaryo; yoksa null (0 değil) */
+export interface FinansBasabas { kayip_mwh_basina_tl: number | null; kayip_tl: number | null; gerceklesen_mwh: number | null; kapsam_saat: number | null; beklenen_saat: number | null; nitelik: FinansNitelik; kaynak: string; not: string }
+/** F2 (02.12.2026): saatlik finansal risk — senaryo dağılımı; kapı geçilmemişse beklenen alanlar null */
+export interface FinansRiskGun { tarih: string; program_mwh: number | null; program_kaynak: "bildirilen" | "karisik" | "son_tahmin" | "yok"; bant_mwh: { p10: number | null; p50: number | null; p90: number | null };
+  saat: number; bant_saat: number; beklenen_tl: number | null; kantil_tl: { p10: number | null; p50: number | null; p90: number | null } | null; edt_kayip_tl: number | null; kupst_tl: number | null }
+export interface FinansRiskSaat { zaman: string; program_mwh: number; p10_mwh: number; p90_mwh: number; bildirilen_mwh: number | null; beklenen_tl: number | null; p90_tl: number | null; kupst_tl: number | null; kayip_tl: number | null; ptf: number; fiyat_kaynak: string }
+export interface FinansRiskSenaryo { etiket: string; beklenen_tl: number | null; kantil_tl?: Record<string, number | null>; tau?: number; tau_ort?: number; saat?: number }
+export interface FinansRisk { plant_id: string; surum: string; nitelik: "senaryo"; ufuk: { bas: string; bit: string; gun: number };
+  kapi: { durum: string; durum_ad?: string; aciklama?: string; picp80: number | null; n_gun: number; n_saat?: number; kabul_araligi?: number[]; gecti: boolean; neden: string | null; pencere_gun: number };
+  kalibre: boolean; kosu: { run_id: string; run_at: string; model: string; mode: string | null } | null; bant_hata: string | null;
+  fiyat: { kaynak_saat: Record<string, number>; spread: { acik: number; fazla: number }; spread_kaynak: string }; yon: { kaynak: string; gun: number };
+  kesim: { teslim_gunu: string; zaman: string; gecti: boolean; sonraki_zaman: string; dayanak: string }; varsayimlar: { kod: string; metin: string }[]; n_senaryo: number; seed: number; kural_surumu: string | null;
+  gunler: FinansRiskGun[]; saatlik: FinansRiskSaat[]; donem?: { beklenen_tl: number | null; kantil_tl: { p10: number | null; p50: number | null; p90: number | null } };
+  kgup_senaryolari: { durum: "ok" | "kalibre_degil"; neden?: string | null; p50?: FinansRiskSenaryo; tau_kural?: FinansRiskSenaryo; tau_senaryo?: FinansRiskSenaryo; bildirilen?: FinansRiskSenaryo | null;
+    fark?: { p50_eksi_tau_senaryo_tl: number; p50_eksi_tau_kural_tl: number; etiket: string; not: string } } | null; notlar: string[] }
+/** F3: sayaç revizyon günlüğü özeti ve kayıtlı sonucun yeniden üretimi */
+export interface SayacRevizyonlar { durum: "ok" | "tablo_yok"; hata?: string; satir: number; saat: number; yuklemeler: { yukleme_id: string; kaynak: string; kaynak_etiket: string; n: number; bas: string; bit: string; zaman: string }[];
+  cok_surumlu_saat: { ts_utc: string; kaynak: string; surum: number }[]; not?: string }
+export interface YenidenUretim { durum: "uyusuyor" | "farkli" | "yeniden_uretilemez" | "kayit_yok" | "hata"; sonuc_id: string; girdi_ayni?: boolean; farklar?: { alan: string; kayitli: number | null; yeniden: number | null }[];
+  neden?: string; hata?: string; paket_sha16?: string; paket_zamani?: string; kayitli?: { toplam_tl: number | null; girdi_sha16: string | null; yazilim_surumu?: string | null; cikti_surumu?: string | null };
+  yeniden?: { toplam_tl: number | null; girdi_sha16: string | null; yazilim_surumu?: string | null; cikti_surumu?: string | null }; not?: string }
+export interface FinansUyari { kod: string; seviye: "uyari" | "bilgi"; metin: string }
+/** v2.600 (F4-F): mevzuat kural sicili — /v1/kurallar/sicil */
+export interface KuralSicilKaydi { kural_id: string; surum: string; parametre: string; yururluk_bas: string; yururluk_bit: string | null; deger: unknown; kunye_ad: string; madde: string;
+  yayim_rg: string | null; dogrulama: string; gerekce: string; segmentler: string[] | null; rejim: string | null; degisiklik: string | null; kosul: string | null }
+export interface KuralSicil { surum: string; sha16: string; kayitlar: KuralSicilKaydi[]; dogrulama_durumlari: string[];
+  anlik: { id: number; sha16: string; sicil_surumu: string; kayit_sayisi: number; yazilim_surumu: string | null; olusturma: string | null }[]; anlik_hata: string | null }
 export interface FinansToplam { tutar_tl: number | null; alacak_tl: number | null; borc_tl: number | null; nitelik: FinansNitelik; nitelik_ad: string; giren: string[]; eksik: string[]; isaret: string }
 export type FinansDonemTur = "gun" | "hafta" | "ay" | "ceyrek" | "yil";
 export interface FinansDonem { tur: FinansDonemTur; kod: string; bas: string; bit: string; etiket: string; kirpildi: boolean; gun: number; saat: number; tz: string }
@@ -852,6 +885,7 @@ export interface FinansOneri { kod: string; tur: "bilgi" | "oneri" | "eylem"; tu
 export interface FinansUretim {
   planlanan: { mwh: number | null; saat: number; kaynak: "bildirilen" | "oneri" | "karisik" | "yok"; kaynak_etiket: string; bildirilen_saat: number; oneri_saat: number; yok_saat: number; tamamlanan_saat: number };
   gerceklesen: { mwh: number | null; saat: number; beklenen_saat: number; secim: string; secim_etiket: string; sinir: string; sinir_etiket: string; kaynak_saat: Record<string, number>;
+    /** F3 (02.12.2026): fiilî ölçüm kaynağı (epias | scada | sayac | karisik | yok) ↔ santral ayarı etiketi; eski kayıtta yok */ kaynak_kod?: string; kaynak_etiket?: string; ayar_etiketi?: string;
     kapsama: { beklenen_saat: number; olculdu_saat: number; kapsama_pct: number | null; dislanan: Record<string, number> } | null };
   tahmin: { mwh: number | null; saat: number; etiket: string };
   sapma: { mwh: number | null; pct: number | null; yon: "fazla" | "eksik" | "dengede" | null; ortak_saat: number; etiket: string; tahmine_gore_mwh: number | null; tahmin_ortak_saat: number };
@@ -877,17 +911,24 @@ export interface FinansMeta { hesap_zamani: string; sozluk_surumu: string; yazil
   tarife: { tip: string | null; sha: string } | null; bildirim: { surum_etiket?: string | null; zaman?: string | null } | null; senaryo: { pozisyon: { kaynak: string; sabit_mwh: number | null }; etiket: string; not: string } | null; isaret: string;
   // v2.600–v2.602 (F4-F/G/H): kural sicili, fiyat sürümü, girdi referansları, hesap durumu, ayar damgası — «Hesap bilgileri» açılırı
   kural_sicili_sha?: string | null; kural_sicili_surumu?: string | null; kural_surumu_tam?: string | null; cikti_surumu?: string | null; hesap_durumu?: string | null; ayar_sha?: string | null;
-  girdi?: { sha16: string; olcum?: { saat: number; son_alinma: string | null; kaynaklar: string[] }; program?: { kosular: string[]; kaynak: string | null }; fiyat?: { sha16: string; itibariyle: string | null; epias_saat: number; senaryo_saat: number } } | null }
+  /** F0 (K1/C3): gelir tabanı rejimi ve dengesizlik sorumlusu (tarife rejimlerinde beyan parametresi) */ rejim?: string | null; dengesizlik_sorumlusu?: FinansSorumlu | null;
+  girdi?: { sha16: string; olcum?: { sha16?: string; sinir?: string | null; saat: number; son_alinma: string | null; kaynaklar: string[] }; program?: { sha16?: string; kosular: string[]; kaynak: string | null }; fiyat?: { sha16: string; itibariyle: string | null; epias_saat: number; senaryo_saat: number } } | null }
 export interface FinansalEtki { donem: FinansDonem; kayitli: boolean; id?: string; hesap_zamani?: string; uretim: FinansUretim;
   gelir: { bilesenler: FinansBilesen[]; toplam: FinansToplam; tarife: { tip: string | null; etiket: string; ortalama_fiyat_tl_mwh: number | null }; uretim_mwh: number | null; fiyat: { epias_saat: number; senaryo_saat: number }; resmi: FinansBilesen | null; fark_tl: number | null; fark_etiket: string | null; notlar: string[] };
-  uzlastirma: FinansUzlastirma; dusukluk: FinansDusukluk; maruziyet: FinansMaruziyet; bilesenler: FinansBilesen[]; toplam: FinansToplam; toplam_etiket: string; oneriler: FinansOneri[]; meta: FinansMeta }
+  uzlastirma: FinansUzlastirma; dusukluk: FinansDusukluk; maruziyet: FinansMaruziyet; bilesenler: FinansBilesen[]; toplam: FinansToplam; toplam_etiket: string; oneriler: FinansOneri[]; meta: FinansMeta;
+  /** F0 (02.12.2026): K1 mercekleri ve K7 uyarıları — eski kayıtlarda yok (cikti_surumu 1.1) */ mercekler?: FinansMercekler | null; uyarilar?: FinansUyari[] | null;
+  /** F4a (02.12.2026): birim maliyet varsayılanı — eski kayıtta yok */ basabas?: FinansBasabas | null }
 export interface FinansalEtkiGecmis { donem_kodu: string; surumler: { id: string; hesap_zamani: string; donem_kodu: string; donem_bit: string; uretim_girdisi: string; sozluk_surumu: string; toplam: FinansToplam;
   varsayimlar: Record<string, unknown> }[] }
 export interface PortfoyFinansalEtki { donem_kodu: string | null; santraller: { plant_id: string; ad: string | null; hata?: string; segment?: string | null; santral_tasir?: boolean | null; planlanan_mwh?: number | null;
   gerceklesen_mwh?: number | null; sapma_mwh?: number | null; sapma_pct?: number | null; kapsama_pct?: number | null; gelir?: { tutar_tl: number | null; nitelik: FinansNitelik } | null;
   dengesizlik?: { tutar_tl: number | null; nitelik: FinansNitelik; toplanir: boolean } | null; kupst?: { tutar_tl: number | null; nitelik: FinansNitelik; toplanir: boolean } | null;
-  toplam?: { tutar_tl: number | null; nitelik: FinansNitelik; giren: string[]; eksik: string[] }; donem?: FinansDonem }[];
-  toplam: { tutar_tl: number | null; nitelik: FinansNitelik; nitelik_ad: string; santral_sayisi: number; toplanan_santral: number; toplama_girmeyen: (string | null)[]; planlanan_mwh: number | null; gerceklesen_mwh: number | null; isaret: string }; not: string }
+  toplam?: { tutar_tl: number | null; nitelik: FinansNitelik; giren: string[]; eksik: string[] }; donem?: FinansDonem;
+  /** F0 (C8): rejim, santral-saat kapsamı, uyarılar */ rejim?: string | null; kapsam_saat?: number | null; beklenen_saat?: number | null; uyarilar?: FinansUyari[] }[];
+  toplam: { tutar_tl: number | null; nitelik: FinansNitelik; nitelik_ad: string; santral_sayisi: number; toplanan_santral: number; toplama_girmeyen: (string | null)[]; planlanan_mwh: number | null; gerceklesen_mwh: number | null; isaret: string }; not: string;
+  /** F0 (C8): santral-saat kapsaması, saat tamlığı, rejim alt toplamları, santral uyarıları (eski yanıtlarda yok) */
+  santral_saat_kapsam?: number; santral_saat_beklenen?: number; santral_saat_kapsama_pct?: number | null; saat_tamlik?: { tam_santral: number; kismi_santral: (string | null)[]; etiket: "tam" | "kismi" | "yok" };
+  rejim_alt_toplam?: Record<string, { tutar_tl: number; santral: number; nitelik: FinansNitelik | string | null }>; uyarilar?: (FinansUyari & { santral: string | null })[]; kapsama_notu?: string }
 
 // ---------------------------------------------------------------- v2.595 (Faz 3 F3-H) — portföy yönetimi (kuruluş, portföy, zamanlı üyelik, sözleşme; portföy hesapları)
 export type PortfoyTur = "toplayici" | "dsg" | "isletme" | "ozel";

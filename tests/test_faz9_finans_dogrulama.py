@@ -183,14 +183,15 @@ def test_portfoy_toplami_toplanmaz_bileseni_iceriyor():
     assert fn is not None
 
 
-def test_resmi_fark_isareti_iki_yuzeyde_ters():
-    """Ç-18 (K3 → K1, Orta): santral FEM `resmi_kiyas_saf` fark = hesaplanan − resmî; portföy `birlestir` resmi_fark = resmî − hesaplanan.
-    Aynı veri iki ekranda ters işaretli fark gösterir."""
+def test_resmi_fark_isareti_iki_yuzeyde_ayni():
+    """Ç-18 / F9-D04 — F0 (02.12.2026) ile KAPANDI: TEK fark sözleşmesi (C4) fark = hesaplanan − resmî; santral FEM `resmi_kiyas_saf` ve portföy
+    `birlestir` aynı işaret. Hesaplanan −500, resmî −450 → fark −50 (PVQuant hesabı bildirimden aleyhte)."""
     from pvquant.ext.platform import portfoy_finans as pf
     oz = {"S1": _fem_ozet(-500.0, True, resmi_edt=-450.0)}
     r = pf.birlestir(oz)
     rf = next(b for b in r["bilesenler"] if b["kod"] == "resmi_fark")
-    assert rf["tutar_tl"] == pytest.approx(-450.0 - (-500.0))                       # resmî − hesaplanan = +50
+    assert rf["tutar_tl"] == pytest.approx(-500.0 - (-450.0)) == pytest.approx(-50.0)   # hesaplanan − resmî = −50 (AT-09)
+    assert "hesaplanan − resmî" in rf["notlar"][0]
     import inspect
 
     from pvquant.services import finansal_etki_service as fe

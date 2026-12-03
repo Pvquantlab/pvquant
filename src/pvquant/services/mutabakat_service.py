@@ -9,8 +9,6 @@ PVQuant yalnız santral verisinden hesaplanabilen kalemleri yeniden hesaplar: en
 """
 from __future__ import annotations
 
-from pvquant.zaman import PIYASA_TZ
-
 import calendar
 import hashlib
 import io
@@ -23,6 +21,8 @@ import pandas as pd
 from sqlalchemy import text
 
 from pvquant.db import tenant_baglami
+from pvquant.zaman import PIYASA_TZ
+
 # v2.535 dayanak künyeleri [DUY, KARAR_14907] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
@@ -341,6 +341,20 @@ def bildirim(tenant_id, plant_id, donem: date, surum: str | None = None) -> dict
             "kalemler": [{"kod": r.kalem, "kalem_ad": r.kalem_ad, "yon": r.yon, "tutar_tl": float(r.tutar_tl)} for r in rows]}
 
 
+def edta_edtb_kalemi(ozet, ay: str, saatlik_alacak: float, saatlik_borc: float) -> tuple[float, float, str]:
+    """SAF (F0, K3). Dönemin EDTA/EDTB'si dengesizlik dökümü aylık karnesinden (m.110(1) toplama kuralı); yoksa saatlik toplam (eski davranış).
+    Net korunur: alacak − borç saatlik netle (1 TL toleransla) uyuşmazsa saatlik değere düşülür (uydurma yok)."""
+    saatlik_net = float(saatlik_alacak) - float(saatlik_borc)
+    aylar = (ozet or {}).get("aylar") if isinstance(ozet, dict) else None
+    satir = next((a for a in (aylar or []) if str(a.get("ay")) == ay), None)
+    if satir and satir.get("edta_tl") is not None and satir.get("edtb_tl") is not None:
+        edta, edtb = float(satir["edta_tl"]), float(satir["edtb_tl"])
+        if abs((edta - edtb) - saatlik_net) <= max(1.0, 0.001 * abs(saatlik_net)):
+            return edta, edtb, "EDTA/EDTB: DUY m.110(1) dönem toplama kuralı (aylık karne; alacak: EDTA, borç: EDTB) — net saatlik toplamla aynı"
+        return float(saatlik_alacak), float(saatlik_borc), "saatlik EDT toplamı (aylık karne neti saatlik netle uyuşmadı; brüt dağılım resmî kalemle farklı olabilir)"
+    return float(saatlik_alacak), float(saatlik_borc), "saatlik EDT toplamı (alacak: fazla üretim; borç: eksik üretim) — aylık karne satırı yok, m.110(1) brüt dağılımı uygulanmadı"
+
+
 def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = None, uretim: str | None = None) -> dict:
     """Dönem için PVQuant yeniden hesabı (dengesizlik_service.dokum ile aynı girdiler): EDT alacak/borç, KÜPST, YEK alacağı (lisanslı YEKDEM, kaba).
     v2.526 (P4a-2): uretim scada | sayac (verilmezse santral ayarı uzlastirma_girdi); sayaçla hesapta SCADA'lı hesapla fark da verilir (kiyas)."""
@@ -350,7 +364,7 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
     uretim = uretim if uretim in dengesizlik_service.URETIM_SECENEKLERI else dengesizlik_service.uretim_secimi(plant.get("params_json"))
     try:
         df, ozet = dengesizlik_service.dokum(tenant_id, plant, gun=gun, uretim="sayac") if uretim == "sayac" else dengesizlik_service.dokum(tenant_id, plant, gun=gun)
-    except Exception as e:   # noqa: BLE001
+    except Exception as e:
         return {"kalemler": {}, "saat": 0, "hata": str(e)[:200], "uretim_kaynak": {"secim": uretim}}
     beklenen = calendar.monthrange(donem.year, donem.month)[1] * 24
     bos = {"kalemler": {}, "saat": 0, "beklenen_saat": beklenen, "guvenilirlik": {"durum": "veri_yok", "etiket": GUVENILIRLIK_ETIKET["veri_yok"],
@@ -367,7 +381,7 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
         senaryo_saat = int(sum(1 for k, m in zip(kaynaklar, maske.values) if m and k == "senaryo")); senaryo_kapsam = "donem"
     else:   # eski döküm: yalnız pencere düzeyinde biliniyor
         senaryo_saat = int((ozet.get("fiyat", {}) or {}).get("senaryo_saat", 0) or 0) if isinstance(ozet, dict) else 0; senaryo_kapsam = "pencere"
-    bildirilen = int((x["program_kaynak"] == "bildirilen").sum()); saat = int(len(x)); hes_yok = int((~ok).sum())
+    bildirilen = int((x["program_kaynak"] == "bildirilen").sum()); saat = len(x); hes_yok = int((~ok).sum())
     nedenler = []; durum = "gercek"
     if senaryo_saat > 0:
         durum = "senaryo"; nedenler.append(f"{senaryo_saat} saatte EPİAŞ fiyatı yerine senaryo fiyatı" + (" (hesap penceresinde)" if senaryo_kapsam == "pencere" else "") + "; sistem yönü dengede varsayıldı")
@@ -378,8 +392,11 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
     if hes_yok:
         durum = durum if durum == "senaryo" else "kismi"; nedenler.append(f"{hes_yok} saat hesaplanamadı (sistem yönü ya da katsayı eksik)")
     edt_borc = float(pd.to_numeric(x["edt_borc_tl"], errors="coerce").fillna(0).sum()); edt_alacak = float(pd.to_numeric(x["edt_alacak_tl"], errors="coerce").fillna(0).sum())
+    # F0 (K3 / F9-D03): alacak/borç ayrımı DUY m.110(1) EDTA/EDTB toplama kuralından (aylik_karne; edta_ayrik / edta_net / tek net) — net tutar aynıdır,
+    # yalnız brüt dağılım resmî kalemle karşılaştırılabilir hâle gelir. Aylık karne satırı yoksa (eski döküm) saatlik toplama düşülür ve not yazılır.
+    edt_alacak, edt_borc, edt_not = edta_edtb_kalemi(ozet, ay, edt_alacak, edt_borc)
     kupst_s = pd.to_numeric(x["kupst_tl"], errors="coerce")
-    out = {"imbalance": {"alacak_tl": round(edt_alacak, 2), "borc_tl": round(edt_borc, 2), "not": "saatlik EDT toplamı (alacak: fazla üretim; borç: eksik üretim)"},
+    out = {"imbalance": {"alacak_tl": round(edt_alacak, 2), "borc_tl": round(edt_borc, 2), "not": edt_not},
            "kupst": {"alacak_tl": 0.0, "borc_tl": (round(float(kupst_s.sum()), 2) if kupst_s.notna().any() and not kupst_s.isna().all() else None),
                      "not": "KÜPSM × max(taban; PTF; SMF) × n" if kupst_s.notna().any() else "KÜPST hesaplanamadı (segment/katsayı yok)",
                      "dayanak": "KÜPST yalnız borç kalemidir: DUY m.110(4) ve m.113(2) (RG 19.10.2026-33405); katsayılar Karar 14907 (RG 19.10.2026-33405)",
@@ -414,11 +431,11 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
                 dfs, _ = dengesizlik_service.dokum(tenant_id, plant, gun=gun)
                 xs = dfs[dfs["zaman"].str.startswith(ay)] if dfs is not None and not dfs.empty else None
                 if xs is not None and not xs.empty:
-                    en = lambda f: float(pd.to_numeric(f["edt_alacak_tl"], errors="coerce").fillna(0).sum() - pd.to_numeric(f["edt_borc_tl"], errors="coerce").fillna(0).sum())   # noqa: E731
-                    ku = lambda f: float(pd.to_numeric(f["kupst_tl"], errors="coerce").fillna(0).sum())   # noqa: E731
-                    uk["kiyas"] = {"edt_net_fark_tl": round(en(x) - en(xs), 2), "kupst_fark_tl": round(ku(x) - ku(xs), 2), "scada_saat": int(len(xs)),
+                    en = lambda f: float(pd.to_numeric(f["edt_alacak_tl"], errors="coerce").fillna(0).sum() - pd.to_numeric(f["edt_borc_tl"], errors="coerce").fillna(0).sum())
+                    ku = lambda f: float(pd.to_numeric(f["kupst_tl"], errors="coerce").fillna(0).sum())
+                    uk["kiyas"] = {"edt_net_fark_tl": round(en(x) - en(xs), 2), "kupst_fark_tl": round(ku(x) - ku(xs), 2), "scada_saat": len(xs),
                                    "not": "sayaçla hesap − SCADA ile hesap (aynı dönem, aynı program ve fiyat); dengesizlik netinde artı sayaçla daha lehte, KÜPST borcunda artı daha aleyhte"}
-            except Exception as e:   # noqa: BLE001 — kıyas alınamazsa hesap sonucu etkilenmez
+            except Exception as e:
                 uk["kiyas"] = {"hata": str(e)[:120]}
     elif sayac and sayac.get("yuklu"):
         nedenler.append(f"sayaç verisi {sayac['yuklu']}/{sayac['toplam_saat']} saat ({sayac['olculmus']} ölçülmüş)" + (f"; ölçülmüş saatlerde sayaç − SCADA {sayac['olc_fark_pct']:+.1f} %" if sayac.get("olc_fark_pct") is not None else "")
@@ -443,8 +460,8 @@ def _sayac_kapsami(tenant_id, plant: dict, donem: date) -> dict | None:
         t = int(sy["nitelik"].isin(["tahmini", "doldurulmus", "yok"]).sum())
         olc = sayac_service._kiyas(float(j["olc_scada"].sum()), float(j["olc_sayac"].sum()), int(j["olculmus"].sum())) if (not j.empty and j["olculmus"].any()) else None
         del ay_sonu
-        return {"toplam_saat": toplam, "yuklu": int(len(sy)), "olculmus": int(len(sy)) - t, "tahmini": t, "olc_fark_pct": (olc["fark_pct"] if olc else None)}
-    except Exception:   # noqa: BLE001 — sayaç tablosu yoksa (eski DB) mutabakat etkilenmez
+        return {"toplam_saat": toplam, "yuklu": len(sy), "olculmus": len(sy) - t, "tahmini": t, "olc_fark_pct": (olc["fark_pct"] if olc else None)}
+    except Exception:
         return None
 
 
@@ -519,7 +536,7 @@ def mutabakat(tenant_id, plant: dict, donem, surum: str | None = None, bugun: da
             # bileşen bazlı karşılaştırma: alacak ve borç ayrı ayrı (net eşleşse bile bileşenler sapabilir); fark = PVQuant − bildirim
             ba, bb = (b["alacak_tl"] or 0.0), (b["borc_tl"] or 0.0); pa, pb = (p.get("alacak_tl") or 0.0), (p.get("borc_tl") or 0.0)
             fa, fb = pa - ba, pb - bb; net_b = ba - bb; fark = (pa - pb) - net_b; taban = abs(net_b)
-            esik = lambda x: max(UYUM_TL, abs(x) * UYUM_PCT / 100)   # noqa: E731
+            esik = lambda x: max(UYUM_TL, abs(x) * UYUM_PCT / 100)
             uyumlu = abs(fa) <= esik(ba) and abs(fb) <= esik(bb)
             durum = "senaryo" if guven["durum"] == "senaryo" else ("hesap_yok" if guven["durum"] == "veri_yok" else ("uyumlu" if uyumlu else "fark"))
             # 02.11 inceleme: «uyumlu / fark var» hükmü yalnız gerçek verilerle (tam ay, EPİAŞ fiyatı, bildirilen KGÜP) doğrulanmış sayılır;
@@ -575,6 +592,25 @@ def mutabakat(tenant_id, plant: dict, donem, surum: str | None = None, bugun: da
                              if pv.get("saat") and not pv.get("bildirilen_saat") else None)}
 
 
+def fem_izi(tenant_id, plant: dict, donem) -> dict:
+    """F3: dönemin kayıtlı FEM anlık görüntüsü (yalnız ekleme tablosu) — sonuç kimliği, girdi/kural/fiyat damgaları ve yeniden üretim paketi var mı.
+    Kayıt yoksa durum «anlik_hesap»: mutabakat kıyası anlık hesaba dayanır, damga yok (uydurulmaz)."""
+    try:
+        from pvquant.services import finansal_etki_service as fe
+        d = _donem(donem); kod = d.strftime("%Y-%m")
+        kay = fe.gecmis(tenant_id, plant["id"], kod, n=1)
+    except Exception as ex:
+        return {"durum": "okunamadi", "hata": type(ex).__name__}
+    if not kay:
+        return {"durum": "anlik_hesap", "sonuc_id": None, "not": "Bu dönem için kayıtlı FEM anlık görüntüsü yok; kıyas anlık hesaba dayanır."}
+    k = kay[0]; v = k.get("varsayimlar") or {}; fiyat = v.get("fiyat") or {}
+    return {"durum": "kayitli", "sonuc_id": k.get("id"), "hesap_zamani": k.get("hesap_zamani"), "girdi_sha16": k.get("girdi_sha16"),
+            "fiyat_sha16": fiyat.get("sha16") if isinstance(fiyat, dict) else None, "fiyat_itibariyle": fiyat.get("itibariyle") if isinstance(fiyat, dict) else None,
+            "kural_surumu": v.get("kural_surumu"), "yazilim_surumu": v.get("yazilim_surumu"), "cikti_surumu": k.get("cikti_surumu"), "hesap_durumu": k.get("hesap_durumu"),
+            "paket_var": bool(fe.girdi_paketi_var(tenant_id, k.get("id"))),
+            "not": "Resmî kalemle kıyas bu anlık görüntünün girdi damgasıyla izlenir; yeniden üretim paketi varsa bit bit yeniden kurulabilir."}
+
+
 def ozet(tenant_id, plant: dict, donem=None, surum: str | None = None, bugun: date | None = None, uretim: str | None = None) -> dict:
     """Müşteri ucu: dönem listesi + seçilen dönemin (varsayılan: son yüklenen, yoksa önceki ay) mutabakatı. v2.526: uretim seçimi ve seçenekleri."""
     from pvquant.services import dengesizlik_service
@@ -583,6 +619,7 @@ def ozet(tenant_id, plant: dict, donem=None, surum: str | None = None, bugun: da
     if donem is None:
         donem = liste[0]["donem"] if liste else (b.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     m = mutabakat(tenant_id, plant, donem, surum, b, uretim)
+    m["iz"] = fem_izi(tenant_id, plant, donem)   # F3 (02.12.2026): hesabın hangi kayıtlı FEM anlık görüntüsüne / girdi damgasına bağlandığı
     return {"bugun": b.isoformat(), "donemler": liste, "secili": m, "surumler": [{"kod": s, "etiket": SURUM_ETIKET[s]} for s in SURUMLER],
             "uretim_ayari": dengesizlik_service.uretim_secimi(plant.get("params_json")),
             "uretim_secenekleri": [{"kod": k, "etiket": v} for k, v in dengesizlik_service.URETIM_SECENEKLERI.items()],

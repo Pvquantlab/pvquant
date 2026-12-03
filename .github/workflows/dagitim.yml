@@ -15,6 +15,13 @@ on:
         description: "Onaylanmış commit SHA (40 hex). Sunucu HEAD bu SHA olmazsa dağıtım DURUR; CI bu SHA'da yeşil olmalı."
         type: string
         required: true
+      dal:
+        description: "Onaylı SHA'nın atası olduğu dal (varsayılan main). Bağımsız yayın: faz2-bagimsiz-yayin — sunucu da bu dalda olmalı (pvquant-dagit git pull --ff-only)."
+        type: choice
+        default: "main"
+        options:
+          - "main"
+          - "faz2-bagimsiz-yayin"
       imajlar:
         description: "Yeniden derlenecek imajlar (api ve worker aynı Dockerfile'dan ayrı etiketlerdir)"
         type: choice
@@ -31,7 +38,7 @@ concurrency:
 jobs:
   deploy:
     name: "Canlıya dağıt (${{ inputs.imajlar }})"
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', inputs.dal)   # bağımsız yayın: iş akışı o daldan tetiklenir (dal girdisiyle aynı)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -49,9 +56,11 @@ jobs:
           SHA: ${{ inputs.onayli_sha }}
         run: |
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::onayli_sha 40 hex olmalı"; exit 1; }
-          durum=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${SHA}...main" --jq '.status')
-          echo "main ile ilişki: $durum"
-          [ "$durum" = "identical" ] || [ "$durum" = "ahead" ] || { echo "::error::SHA main'in atası değil ($durum)"; exit 1; }
+          DAL="${{ inputs.dal }}"
+          durum=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${SHA}...${DAL}" --jq '.status')
+          echo "${DAL} ile ilişki: $durum"
+          [ "$durum" = "identical" ] || [ "$durum" = "ahead" ] || { echo "::error::SHA ${DAL} dalının atası değil ($durum)"; exit 1; }
+          [ "$DAL" = "main" ] || echo "::warning::bağımsız yayın (${DAL}): sunucu deposu bu dalda olmalı; main dağıtılmaz"
           # ci.yml iki check-run üretir: "test" ve "web" — ikisi de success olmalı; eksik/bekleyen/kırmızı → dur (bayat onay da burada düşer)
           ozet=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs" --jq '[.check_runs[] | select(.name=="test" or .name=="web")] | map("\(.name)=\(.conclusion)") | sort | unique | join(",")')
           echo "CI check-run sonuçları: ${ozet:-<yok>}"

@@ -195,7 +195,8 @@ def gelecek_risk(tahmin: pd.DataFrame, program: pd.Series, belirsizlik_durumu: s
     return {"etiket": et, "etiket_ad": RISK_ETIKET[et], "belirsizlik_durumu": belirsizlik_durumu, "program_bildirilen": bildirilen_hepsi,
             "saat": int(m.sum()), "program_mwh": round(top_pr, 3), "tahmin_mwh": round(top_p, 3), "beklenen_sapma_mwh": round(top_p - top_pr, 3),
             "beklenen_sapma_pct": round(100.0 * (top_p - top_pr) / top_pr, 2) if top_pr > 1e-9 else None,
-            "aralik_mwh": {"p10": round(float((p10[m] - pr[m]).sum()), 3), "p90": round(float((p90[m] - pr[m]).sum()), 3)},
+            "aralik_mwh": {"p10": round(float((p10[m] - pr[m]).sum()), 3), "p90": round(float((p90[m] - pr[m]).sum()), 3), "etiket": "naif_sinir",
+                           "not": "Saatlik P10/P90 uçlarının doğrusal toplamı: olasılık anlamı olmayan naif sınır (saatler tam bağımlı varsayımı); gün bandı için pb (ρ/senaryo) kullanılır."},   # F0 (K4)
             "riskli_saat": int(riskli.sum()), "saatler": saatler[:24], "kapasite_kwp": kapasite,
             "not": ("Program ile tahmin arasındaki fark bant içindeyse sapma olağan belirsizlik sınırında kabul edilir; bandın dışındaki saatler listelendi. "
                     + ("Bant doğrulanmış, program bildirilmiş: doğrulanmış risk." if et == "dogrulanmis" else "Bant doğrulanmamış ya da program öneri: tahmini risk."))}
