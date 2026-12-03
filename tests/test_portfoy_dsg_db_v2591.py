@@ -48,7 +48,7 @@ def dsg():
     pid = pv.portfoy_ekle(tid, "DSG-X", "dsg", "2026-01-01", dsg={"dsg_kodu": "DSG-X", "yonetici_kurulus_id": k})
     tp = pv.portfoy_ekle(tid, "Toplayıcı", "toplayici", "2026-01-01")
     pv.uyelik_ekle(tid, pid, pl["A"], "2026-01-01", dogrulama="dogrulandi", belge_adi="a.pdf"); pv.uyelik_ekle(tid, pid, pl["B"], "2026-01-01")
-    pv.uyelik_ekle(tid, pid, pl["C"], "2026-09-06")
+    pv.uyelik_ekle(tid, pid, pl["C"], "2026-09-06", kaynak="devir")   # Faz 3 tur 2 (D-2, K-4=A): DSG üyeliği ay başı; ay ortası yalnız m.34(5) santral devri
     pv.sozlesme_ekle(tid, "dsg_uyelik", "2026-09-06", portfoy_id=pid, taraf_a_kurulus_id=k, dagitim_yontemi="sabit_pay",
                      parametreler={"paylar": {"GES A": 0.5, "GES B": 0.3, "GES C": 0.2}, "yonetim_ucreti_tl": 300.0}, dogrulama="dogrulandi", belge_adi="dsg-sozlesme.pdf")
     yield tid, tid2, pid, tp, pl

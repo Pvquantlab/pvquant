@@ -344,6 +344,50 @@ def dengesizlik_sorumlusu(pj: dict | None, rej: str, segment: str | None, santra
     return {"sorumlu": "beyan_yok", "kaynak": "beyan yok — santral varsayımıyla senaryo", "dogrulandi": False}
 
 
+def sozlesme_sorumlusu(tenant_id, plant: dict, tarih: date) -> dict | None:
+    """Faz 3 tur 2 (03 §4.8 öncelik tablosu): o tarihte doğrulanmış sözleşme (santral→santral, dsg→santral, toplayici/gts→karsi_taraf) → yoksa ONAYLI
+    DSG/toplayıcı üyeliği (DSG → santral, toplayıcı → karsi_taraf; nitelik «sözleşme tahmini») → yoksa None (beyan yolu sürer). Yalnız okur."""
+    from pvquant.services import portfoy_varlik_service as _pv
+    try:
+        for z in _pv.sozlesmeler(tenant_id, plant_id=plant["id"], tarih=tarih):
+            if z.get("dogrulama") == "dogrulandi" and z.get("onay_durumu", "onaylandi") == "onaylandi" and z.get("dengesizlik_sorumlusu"):
+                e = {"santral": "santral", "dsg": "santral", "toplayici": "karsi_taraf", "gts": "karsi_taraf"}[z["dengesizlik_sorumlusu"]]
+                return {"sorumlu": e, "kaynak": f"doğrulanmış sözleşme ({z['dengesizlik_sorumlusu']})", "dogrulandi": True, "nitelik": "hesaplanan"}
+        for u in _pv.santralin_portfoyleri(tenant_id, plant["id"], tarih):
+            if u.get("tur") in ("dsg", "toplayici") and u.get("onay_durumu", "bekliyor") == "onaylandi":
+                return {"sorumlu": "santral" if u["tur"] == "dsg" else "karsi_taraf", "kaynak": f"onaylı {u['tur']} üyeliği (sözleşme yok)", "dogrulandi": False, "nitelik": "sozlesme_tahmini"}
+    except Exception:   # noqa: BLE001 — portföy katmanı okunamazsa beyan yolu
+        return None
+    return None
+
+
+def fem_sorumlu_kaynagi(tenant_id) -> str:
+    """Kiracı bayrağı `tenants.fem_sorumlu_kaynagi` (beyan | uyelik); okunamazsa beyan (DK-1 varsayılanı)."""
+    from sqlalchemy import text as _t
+
+    from pvquant.db import sistem_baglami as _sb
+    try:
+        with _sb() as s:
+            v = s.execute(_t("SELECT fem_sorumlu_kaynagi FROM tenants WHERE id = CAST(:t AS uuid)"), {"t": str(tenant_id)}).scalar()
+        return v if v in ("beyan", "uyelik") else "beyan"
+    except Exception:   # noqa: BLE001 — sütun yoksa (göç öncesi) beyan
+        return "beyan"
+
+
+def sorumlu_kaynagi_uygula(tenant_id, plant: dict, g: dict, sorumlu: dict, bayrak: str | None = None) -> dict:
+    """F-07: bayrak «beyan» (varsayılan) → `sorumlu` aynen (canlı davranış birebir). «uyelik» → sözleşme/üyelik önceliği varsa onu, yoksa aynen.
+    Segment tablosunun «santral taşımaz» hükmü (toplayıcı/GTŞ segmenti) her durumda korunur."""
+    bayrak = bayrak or fem_sorumlu_kaynagi(tenant_id)
+    if bayrak != "uyelik" or sorumlu.get("kaynak") == "segment tablosu":
+        return sorumlu
+    try:
+        bit = g["donem"]["bit"]; tarih = (bit - timedelta(days=1)) if isinstance(bit, date) else date.today()
+    except Exception:   # noqa: BLE001
+        tarih = date.today()
+    oncelik = sozlesme_sorumlusu(tenant_id, plant, tarih)
+    return {**oncelik, "bayrak": "uyelik", "beyan": sorumlu} if oncelik else {**sorumlu, "bayrak": "uyelik"}
+
+
 def mercekler_saf(pv: pd.DataFrame | None, gelir_uevm: fn.Bilesen, edt: fn.Bilesen, kupst: fn.Bilesen, rej: str, sorumlu: dict, izgara: pd.DatetimeIndex,
                   tarife: dict | None = None, plant: dict | None = None, senaryo_fiyat: bool = False) -> dict:
     """SAF (F0, K1). İki mercek, aynı saatlik çekirdekten (dengesizlik.saatlik):
@@ -686,13 +730,19 @@ def _dsg_donem(tenant_id, plant: dict, g: dict, anahtar: str = "sapma") -> dict 
     from pvquant.db import tenant_baglami
     from pvquant.ext.turkiye import dengesizlik as d
     seg = ds.segment_bilgisi(plant.get("params_json"))
-    if not seg.get("dsg_kodu"):
-        return {"neden": "DSG kodu girilmedi; DSG içi hesap yapılmadı (Santralim › Santral ayarları › DSG)."}
     if anahtar not in d.DAGITIM_ANAHTARLARI:
         anahtar = "sapma"
+    # Faz 3 tur 2 P1 (F-02, ZR-02): DSG üyeliğinin TEK kaynağı tarihli üyelik tablosu (dönemin son günü); beyan (params_json.dsg_kodu) yalnız geçiş yedeği
+    try:
+        from pvquant.services import portfoy_varlik_service as _pv
+        uyelikler = _pv.dsg_uyelik_kodlari(tenant_id, g["donem"]["bit"] - timedelta(days=1) if isinstance(g.get("donem", {}).get("bit"), date) else None)
+    except Exception:   # noqa: BLE001 — üyelik tablosu okunamazsa beyana düşülür (göç öncesi ortam)
+        uyelikler = {}
+    if not uyelikler.get(str(plant["id"])) and not seg.get("dsg_kodu"):
+        return {"neden": "DSG üyeliği yok (Portföy › Üyelik ve sözleşmeler) ve DSG kodu beyan edilmedi; DSG içi hesap yapılmadı."}
     with tenant_baglami(tenant_id) as s:
         santraller = [dict(r._mapping) for r in s.execute(text("SELECT id, name, params_json FROM plants WHERE NOT archived ORDER BY name"))]
-    gr = ds.dsg_gruplari(santraller)
+    gr = ds.dsg_gruplari(santraller, uyelikler)
     ad = plant.get("name"); grup = next((k for k, v in gr["gruplar"].items() if ad in v), None)
     if grup is None:
         return {"neden": "Santral DSG hesabının dışında: " + (gr["disi_nedenleri"].get(ad) or "grup bulunamadı") + "."}
@@ -715,7 +765,9 @@ def _dsg_donem(tenant_id, plant: dict, g: dict, anahtar: str = "sapma") -> dict 
     if not uye:
         return {"neden": "DSG içi hesap için ortak saat yetersiz ya da santral dengesizlik taşımıyor (" + str(r.get("not") or "üye yok") + ")."}
     return {"grup": grup, "santral": r.get("santral"), "n_saat": r.get("n_saat"), "dagitim_anahtari": anahtar, "dagitim_etiket": d.DAGITIM_ETIKET[anahtar],
-            "esik": r.get("esik"), "uye": uye, "grup_toplam": {k: r.get(k) for k in ("ayri_tl", "net_tl", "kazanc_tl", "edt_tek_tl", "edt_dsg_tl", "netlesme_farki_tl", "kupst_uye_tl")}}
+            "esik": r.get("esik"), "uye": uye, "uyelik_kaynagi": gr.get("kaynaklar", {}).get(ad), "uyelik_dogrulama": gr.get("uyelik_dogrulama", {}).get(ad),
+            "grup_toplam": {k: r.get(k) for k in ("ayri_tl", "net_tl", "kazanc_tl", "edt_tek_tl", "edt_dsg_tl", "netlesme_farki_tl", "kupst_uye_tl")},
+            "not": "Tek başına ve DSG içi tutarlar grubun ortak saat kümesinde; ayrıntı Portföy › Netleşme ve maliyet."}
 
 
 # ---------------- resmî eşleme (mutabakat) ----------------
@@ -1075,6 +1127,7 @@ def ozet(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | None = No
     # F0 (K1): mercekler — gelir(UEVM×PTF) + brüt EDT çift sayımı kaldırıldı; varsayılan toplam NAKİT merceği (C1)
     rej = rejim(g["pj"].get("tarife"), g["segment"])
     sorumlu = dengesizlik_sorumlusu(g["pj"], rej, g["segment"], uz.get("santral_tasir"))
+    sorumlu = sorumlu_kaynagi_uygula(tenant_id, plant, g, sorumlu)   # Faz 3 tur 2 (F-07, ZR-25): yalnız kiracı bayrağı «uyelik» iken sözleşme/üyelik önceliği; varsayılan «beyan» birebir
     mk = mercekler_saf(pv, gelir_nesne, uz_nesne[KOD_EDT], uz_nesne[KOD_KUPST], rej, sorumlu, g["izgara"], g["pj"].get("tarife"), plant,
                        senaryo_fiyat=bool(fo.get("senaryo_saat") or fo.get("yon_varsayilan_saat")))
     gelir_varsayilan = mk["nakit"]["bilesenler"][0]           # PTF rejiminde pozisyon×PTF; tarife rejiminde UEVM×tarife
@@ -1526,5 +1579,5 @@ def oneriler(o: dict) -> list[dict]:
              "Program düzeltmesi bu aralığı değiştirebilir; gerçekleşen tutar piyasa fiyatına ve sapmaya bağlıdır.".replace(",", "."), "tahminler")
     dsg = uz.get("dsg") or {}
     if meta.get("segment") in ("lisansli_serbest", "lisansli_yekdem") and uz.get("santral_tasir") and not dsg.get("uye") and not dsg.get("neden"):
-        ekle("dsg_kodu", "bilgi", "DSG kodu girilmediğinden DSG içi netleşme hesaplanmadı; Dengeden Sorumlu Grup üyeliğiniz varsa kodu Santral ayarlarına girin.", "santralim")
+        ekle("dsg_kodu", "bilgi", "DSG üyeliği kayıtlı olmadığından DSG içi netleşme hesaplanmadı; Dengeden Sorumlu Grup üyeliğiniz varsa Portföy › Üyelik ve sözleşmeler'den kaydedin.", "portfoyler")
     return out

@@ -21,12 +21,14 @@ from pvquant.services.dengesizlik_service import _pj, segment_bilgisi
 
 KURULUS_TURLERI = ("sahip", "isletmeci", "toplayici", "dsg_yoneticisi", "gts", "diger")
 PORTFOY_TURLERI = ("toplayici", "dsg", "isletme", "ozel")
-UYELIK_KAYNAKLARI = ("beyan", "belge", "paylasim")
+UYELIK_KAYNAKLARI = ("beyan", "belge", "paylasim", "devir")   # Faz 3 tur 2: devir = m.34(5) santral devri (gün serbest)
 DOGRULAMA_DURUMLARI = ("beyan", "belgeli", "dogrulandi")
 SOZLESME_TURLERI = ("satis", "dsg_uyelik", "toplayici", "isletme")
 DENGESIZLIK_SORUMLULARI = ("santral", "toplayici", "dsg", "gts")
 DAGITIM_YONTEMLERI = ("sapma", "esit", "uretim", "sabit_pay", "ozel")
-SONUC_TURLERI = ("tahmin", "sapma", "dsg", "finans", "revizyon")
+SONUC_TURLERI = ("tahmin", "sapma", "dsg", "finans", "revizyon", "kapanis", "risk")   # Faz 3 tur 2: önceki ay kapanışı, ileri risk arşivi
+ONAY_DURUMLARI = ("bekliyor", "onaylandi", "reddedildi", "geri_cekildi")
+SISTEM_KULLANICISI = "00000000-0000-4000-8000-00000000a680"   # aktörsüz yazma (gece işi, göç, test) — denetim izinde «sistem»
 DSG_DISI_SEGMENTLER = ("lisanssiz_iletim", "lisanssiz_dagitim", "oz_tuketim_saatlik")
 SONSUZ = date(9999, 12, 31)
 DOGRULAMA_AD = {"beyan": "Beyan", "belgeli": "Belgeli", "dogrulandi": "Doğrulandı"}
@@ -66,6 +68,12 @@ def _secenek(v, secenekler: tuple, ad: str, zorunlu: bool = True):
     if v not in secenekler:
         raise PortfoyHatasi(f"{ad} şu değerlerden biri olmalı: {', '.join(secenekler)}")
     return v
+
+
+def _aktor_id(aktor: dict | None) -> str:
+    """D-8: oluşturan/karar veren kimliği oturumdan; aktörsüz yazmalar (gece işi, göç, test) sistem kullanıcısına yazılır ve onay veremez."""
+    a = (aktor or {}).get("sub")
+    return str(a) if a else SISTEM_KULLANICISI
 
 
 def _iz(eylem: str, tenant_id, aktor: dict | None, nesne_tur: str, nesne_id, ayrinti: dict | None = None) -> None:
@@ -262,7 +270,7 @@ def uyelik_ekle(tenant_id, portfoy_id, plant_id, gecerli_bas, gecerli_bit=None, 
     kaynak = _secenek(kaynak, UYELIK_KAYNAKLARI, "üyelik kaynağı"); dogrulama = _secenek(dogrulama, DOGRULAMA_DURUMLARI, "doğrulama durumu")
     if dogrulama != "beyan" and not belge_adi:
         raise PortfoyHatasi("belgeli ya da doğrulanmış üyelik için belge adı zorunlu")
-    with tenant_baglami(tenant_id) as s:
+    with tenant_baglami(tenant_id, _aktor_id(aktor)) as s:
         p = s.execute(text("SELECT id, ad, tur, gecerli_bas, gecerli_bit FROM portfoy WHERE id = CAST(:p AS uuid)"), {"p": str(portfoy_id)}).first()
         if p is None:
             raise PortfoyHatasi("portföy bulunamadı")
@@ -288,10 +296,12 @@ def uyelik_ekle(tenant_id, portfoy_id, plant_id, gecerli_bas, gecerli_bit=None, 
         if tur == "toplayici" and _cakisma_sorgusu(s, str(plant_id), b, e, ("dsg",)):
             raise PortfoyHatasi("DSG üyesi santral aynı tarihlerde toplayıcı portföyüne giremez")
         uid = s.execute(text(
-            "INSERT INTO portfoy_uyelik(tenant_id, portfoy_id, plant_id, gecerli_bas, gecerli_bit, kaynak, belge_adi, belge_sha256, dogrulama, notlar, olusturan) "
-            "VALUES(CAST(:t AS uuid), CAST(:p AS uuid), CAST(:pl AS uuid), :b, :e, :k, :ba, :bs, :d, :n, CAST(:o AS uuid)) RETURNING id"),
+            "INSERT INTO portfoy_uyelik(tenant_id, portfoy_id, plant_id, gecerli_bas, gecerli_bit, kaynak, belge_adi, belge_sha256, dogrulama, notlar, olusturan, "
+            "uzlastirma_turu, katilimci_kodu, olusturan_id) "
+            "VALUES(CAST(:t AS uuid), CAST(:p AS uuid), CAST(:pl AS uuid), :b, :e, :k, :ba, :bs, :d, :n, CAST(:o AS uuid), :ut, :kk, CAST(:oi AS uuid)) RETURNING id"),
             {"t": str(tenant_id), "p": str(portfoy_id), "pl": str(plant_id), "b": b, "e": e, "k": kaynak, "ba": belge_adi, "bs": belge_sha256,
-             "d": dogrulama, "n": notlar, "o": (aktor or {}).get("sub")}).scalar()
+             "d": dogrulama, "n": notlar, "o": (aktor or {}).get("sub"), "ut": (tur if tur in ("dsg", "toplayici") else None),
+             "kk": (sb.get("piyasa_katilimcisi") or None), "oi": _aktor_id(aktor)}).scalar()
     _iz("uyelik_ekle", tenant_id, aktor, "portfoy_uyelik", uid, {"portfoy_id": str(portfoy_id), "plant_id": str(plant_id), "gecerli_bas": b.isoformat(),
                                                                  "gecerli_bit": e.isoformat() if e else None, "kaynak": kaynak, "dogrulama": dogrulama})
     return str(uid)
@@ -307,7 +317,7 @@ def uyelik_guncelle(tenant_id, uyelik_id, aktor: dict | None = None, **alanlar) 
         degisen["dogrulama"] = _secenek(degisen["dogrulama"], DOGRULAMA_DURUMLARI, "doğrulama durumu")
     if "kaynak" in degisen:
         degisen["kaynak"] = _secenek(degisen["kaynak"], UYELIK_KAYNAKLARI, "üyelik kaynağı")
-    with tenant_baglami(tenant_id) as s:
+    with tenant_baglami(tenant_id, _aktor_id(aktor)) as s:
         eski = s.execute(text("SELECT * FROM portfoy_uyelik WHERE id = CAST(:u AS uuid)"), {"u": str(uyelik_id)}).first()
         if eski is None:
             raise PortfoyHatasi("üyelik bulunamadı")
@@ -400,7 +410,7 @@ def sozlesme_ekle(tenant_id, tur: str, gecerli_bas, gecerli_bit=None, portfoy_id
         top = sum(float(v) for v in paylar.values())
         if abs(top - 1.0) > 1e-6:
             raise PortfoyHatasi("sabit paylar toplamı 1 olmalı")
-    with tenant_baglami(tenant_id) as s:
+    with tenant_baglami(tenant_id, _aktor_id(aktor)) as s:
         if portfoy_id and not s.execute(text("SELECT 1 FROM portfoy WHERE id = CAST(:p AS uuid)"), {"p": str(portfoy_id)}).first():
             raise PortfoyHatasi("portföy bulunamadı")
         if plant_id and not s.execute(text("SELECT 1 FROM plants WHERE id = CAST(:pl AS uuid)"), {"pl": str(plant_id)}).first():
@@ -410,13 +420,13 @@ def sozlesme_ekle(tenant_id, tur: str, gecerli_bas, gecerli_bit=None, portfoy_id
                 raise PortfoyHatasi("taraf kuruluşu bulunamadı")
         sid = s.execute(text(
             "INSERT INTO ticari_sozlesme(tenant_id, portfoy_id, plant_id, taraf_a_kurulus_id, taraf_b_kurulus_id, tur, gecerli_bas, gecerli_bit, satis_modeli, "
-            "uzlastirma_modeli, dengesizlik_sorumlusu, dagitim_yontemi, parametreler_json, belge_adi, belge_sha256, dogrulama, notlar, olusturan) "
+            "uzlastirma_modeli, dengesizlik_sorumlusu, dagitim_yontemi, parametreler_json, belge_adi, belge_sha256, dogrulama, notlar, olusturan, olusturan_id) "
             "VALUES(CAST(:t AS uuid), CAST(:p AS uuid), CAST(:pl AS uuid), CAST(:a AS uuid), CAST(:bk AS uuid), :tur, :b, :e, :sm, :um, :ds, :dy, CAST(:pj AS jsonb), "
-            ":ba, :bs, :d, :n, CAST(:o AS uuid)) RETURNING id"),
+            ":ba, :bs, :d, :n, CAST(:o AS uuid), CAST(:oi AS uuid)) RETURNING id"),
             {"t": str(tenant_id), "p": str(portfoy_id) if portfoy_id else None, "pl": str(plant_id) if plant_id else None,
              "a": str(taraf_a_kurulus_id) if taraf_a_kurulus_id else None, "bk": str(taraf_b_kurulus_id) if taraf_b_kurulus_id else None, "tur": tur, "b": b, "e": e,
              "sm": satis_modeli, "um": uzlastirma_modeli, "ds": ds, "dy": dy, "pj": json.dumps(prm_, ensure_ascii=False), "ba": belge_adi, "bs": belge_sha256,
-             "d": dogrulama, "n": notlar, "o": (aktor or {}).get("sub")}).scalar()
+             "d": dogrulama, "n": notlar, "o": (aktor or {}).get("sub"), "oi": _aktor_id(aktor)}).scalar()
     _iz("sozlesme_ekle", tenant_id, aktor, "ticari_sozlesme", sid, {"tur": tur, "portfoy_id": str(portfoy_id) if portfoy_id else None,
                                                                    "plant_id": str(plant_id) if plant_id else None, "gecerli_bas": b.isoformat(),
                                                                    "gecerli_bit": e.isoformat() if e else None, "dagitim_yontemi": dy, "dogrulama": dogrulama})
@@ -434,7 +444,7 @@ def sozlesme_guncelle(tenant_id, sozlesme_id, aktor: dict | None = None, **alanl
         degisen["dengesizlik_sorumlusu"] = _secenek(degisen["dengesizlik_sorumlusu"], DENGESIZLIK_SORUMLULARI, "dengesizlik sorumlusu", zorunlu=False)
     if "dagitim_yontemi" in degisen:
         degisen["dagitim_yontemi"] = _secenek(degisen["dagitim_yontemi"], DAGITIM_YONTEMLERI, "dağıtım yöntemi", zorunlu=False)
-    with tenant_baglami(tenant_id) as s:
+    with tenant_baglami(tenant_id, _aktor_id(aktor)) as s:
         eski = s.execute(text("SELECT * FROM ticari_sozlesme WHERE id = CAST(:i AS uuid)"), {"i": str(sozlesme_id)}).first()
         if eski is None:
             raise PortfoyHatasi("sözleşme bulunamadı")
@@ -491,26 +501,35 @@ def sozlesme_anlik(tenant_id, portfoy_id, tarih: date) -> list[dict]:
 
 
 # ---------------------------------------------------------------- portföy sonucu (yalnız ekleme)
-def sonuc_kaydet(tenant_id, portfoy_id, tur: str, donem: dict, sonuc: dict, meta: dict) -> str:
-    """donem = {"kod", "bas", "bit"}; meta üyelik/sözleşme anlık görüntüsünü içermeli (çağıran `uyelik_anlik` ile doldurur)."""
+def sonuc_kaydet(tenant_id, portfoy_id, tur: str, donem: dict, sonuc: dict, meta: dict, neden: str | None = None) -> str:
+    """donem = {"kod", "bas", "bit"}; meta üyelik/sözleşme anlık görüntüsünü içermeli (çağıran `uyelik_anlik` ile doldurur).
+    Faz 3 tur 2 (D-9): `kapanis` kaydı aynı dönem için yeniden yazılırsa yeni REVİZYON açılır (revizyon_no + 1, onceki_id, neden zorunlu); eski kayıt okunur kalır."""
     tur = _secenek(tur, SONUC_TURLERI, "sonuç türü")
     with tenant_baglami(tenant_id) as s:
+        rev, onceki = 1, None
+        if tur == "kapanis":
+            r = s.execute(text("SELECT id, revizyon_no FROM portfoy_sonuc WHERE portfoy_id = CAST(:p AS uuid) AND tur = 'kapanis' AND donem_kodu = :k ORDER BY revizyon_no DESC, hesap_zamani DESC LIMIT 1"),
+                          {"p": str(portfoy_id), "k": donem["kod"]}).first()
+            if r is not None:
+                if not neden:
+                    raise PortfoyHatasi("kapanış kaydı zaten var; yeni revizyon için neden zorunlu")
+                rev, onceki = int(r.revizyon_no) + 1, str(r.id)
         sid = s.execute(text(
-            "INSERT INTO portfoy_sonuc(tenant_id, portfoy_id, tur, donem_kodu, donem_bas, donem_bit, sonuc_json, meta_json) "
-            "VALUES(CAST(:t AS uuid), CAST(:p AS uuid), :tur, :kod, :b, :e, CAST(:s AS jsonb), CAST(:m AS jsonb)) RETURNING id"),
+            "INSERT INTO portfoy_sonuc(tenant_id, portfoy_id, tur, donem_kodu, donem_bas, donem_bit, sonuc_json, meta_json, revizyon_no, onceki_id, neden) "
+            "VALUES(CAST(:t AS uuid), CAST(:p AS uuid), :tur, :kod, :b, :e, CAST(:s AS jsonb), CAST(:m AS jsonb), :rev, CAST(:o AS uuid), :n) RETURNING id"),
             {"t": str(tenant_id), "p": str(portfoy_id), "tur": tur, "kod": donem["kod"], "b": _tarih(donem["bas"], "donem_bas"), "e": _tarih(donem["bit"], "donem_bit"),
-             "s": json.dumps(sonuc, ensure_ascii=False, default=str), "m": json.dumps(meta, ensure_ascii=False, default=str)}).scalar()
+             "s": json.dumps(sonuc, ensure_ascii=False, default=str), "m": json.dumps(meta, ensure_ascii=False, default=str), "rev": rev, "o": onceki, "n": neden}).scalar()
     return str(sid)
 
 
 def son_sonuc(tenant_id, portfoy_id, tur: str, donem_kodu: str, azami_yas_saat: float | None = 36.0) -> dict | None:
     with tenant_baglami(tenant_id) as s:
-        q = ("SELECT id, hesap_zamani, donem_kodu, donem_bas, donem_bit, sonuc_json, meta_json FROM portfoy_sonuc WHERE portfoy_id = CAST(:p AS uuid) "
+        q = ("SELECT id, hesap_zamani, donem_kodu, donem_bas, donem_bit, sonuc_json, meta_json, revizyon_no, onceki_id, neden FROM portfoy_sonuc WHERE portfoy_id = CAST(:p AS uuid) "
              "AND tur = :tur AND donem_kodu = :kod")
         prm: dict = {"p": str(portfoy_id), "tur": tur, "kod": donem_kodu}
         if azami_yas_saat is not None:
             q += " AND hesap_zamani >= now() - (:yas * INTERVAL '1 hour')"; prm["yas"] = float(azami_yas_saat)
-        r = s.execute(text(q + " ORDER BY hesap_zamani DESC LIMIT 1"), prm).first()
+        r = s.execute(text(q + " ORDER BY revizyon_no DESC, hesap_zamani DESC LIMIT 1"), prm).first()
         return _satir(r) if r is not None else None
 
 

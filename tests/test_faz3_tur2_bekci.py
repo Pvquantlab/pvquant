@@ -107,7 +107,8 @@ def test_f03_olcum_boslugu_sahte_netlesme_farki_uretmez(dsg):
                   {"t": tid, "p": pl["C"], "a": pd.Timestamp("2026-09-10 12:00", tz=TZ).tz_convert("UTC").to_pydatetime(), "b": pd.Timestamp("2026-09-11", tz=TZ).tz_convert("UTC").to_pydatetime()})
     o2 = sd.donem(tid, pid, "2026-09-10", bugun=BUGUN)
     b2 = o2["bakislar"]
-    assert b2["saat_kumesi"]["h_saat"] == 12 and b2["saat_kumesi"]["h_disi_saat"] == 12
+    assert b2["saat_kumesi"]["h_saat"] == 12 and b2["saat_kumesi"]["h_disi_saat"] == 24      # H dışı santral-saat: A 12 + B 12 (C'nin ölçümsüz saati hesaba girmez)
+    assert b2["saat_kumesi"]["eksik_saat"]["GES C"] == 12 and b2["saat_kumesi"]["h_disi_uye"]["GES C"] == 0.0
     assert b2["tek_basina_H_tl"] == pytest.approx(o2["dsg"]["edt_tek_tl"], abs=0.5)                                 # tek başına da yalnız H'de
     assert b2["netlesme_farki_H_tl"] == pytest.approx(o2["dsg"]["edt_dsg_tl"] - o2["dsg"]["edt_tek_tl"], abs=0.5)
     assert abs(b2["netlesme_farki_H_tl"]) <= abs(fark0) + 0.5 or b2["netlesme_farki_H_tl"] * fark0 >= 0            # boşluk «lehte fark» üretmez

@@ -29,7 +29,8 @@ def test_dsg_netlesme():
     disi = dz.dsg_hesapla_df({"A": _prog(+200), "B": _prog(-200)}, fiyat, segmentler={"A": "lisansli_serbest", "B": "lisanssiz_dagitim"})
     assert disi["disi"] == ["B"] and disi["santral"] == 1                        # dengesizlik taşımayan üye portföy dışı
     assert dz.dsg_hesapla_df({}, fiyat)["ayri_tl"] is None
-    assert dz.dsg_hesapla_df({"A": _prog(100).iloc[:10], "B": _prog(50)}, fiyat)["not"] == "ortak saat yetersiz"
+    r10 = dz.dsg_hesapla_df({"A": _prog(100).iloc[:10], "B": _prog(50)}, fiyat)   # Faz 3 tur 2 (NS-01): 10 ortak saat → hesap yalnız o saatlerde, «kısmi» notu (eski: reddedilirdi)
+    assert r10["n_saat"] == 10 and r10["kismi_gun"] is True and "kısmi" in r10["not"]
 
 
 def test_gun_ici_tazele(monkeypatch, tmp_path):
