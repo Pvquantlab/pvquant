@@ -93,7 +93,14 @@ def upgrade() -> None:
             DELETE FROM v2680_yedek WHERE kaynak = '{tablo}';
           END IF;
         END $$""")
-    op.execute("DO $$ BEGIN IF to_regclass('v2680_yedek') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM v2680_yedek) THEN DROP TABLE v2680_yedek; END IF; END $$")
+    # yedek boşaldıysa tablo kalkar (plpgsql IF koşulunda tabloya doğrudan atıf taze DB'de ayrıştırma hatası verir → EXECUTE)
+    op.execute("""
+    DO $$ DECLARE n BIGINT; BEGIN
+      IF to_regclass('v2680_yedek') IS NOT NULL THEN
+        EXECUTE 'SELECT count(*) FROM v2680_yedek' INTO n;
+        IF n = 0 THEN EXECUTE 'DROP TABLE v2680_yedek'; END IF;
+      END IF;
+    END $$""")
     # tetikleyiciler: oluşturan oturumdan, değişmez; karar oturumdan/now(); durum geçişi yalnız bekliyor → son; DELETE reddi
     op.execute("""
     CREATE OR REPLACE FUNCTION pvq_onay_kaydi_insert() RETURNS trigger AS $$
