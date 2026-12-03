@@ -106,6 +106,14 @@ def test_gonderim_ayar_kural_ve_gonder(kiraci, monkeypatch):
     assert ar.alicilar(plant) == ["ops@ornek.com"] and ar.alicilar({**plant, "params_json": {**plant["params_json"], "rapor_gonderim": {"alicilar": ["f@g.h"]}}}) == ["f@g.h"]
     # gönderim: SMTP yok → yapılandırılmadı; var → gönderildi; sonuç params_json'da
     from pvquant.services import posta_service
+    # 03.12.2026 düzeltme: gonder() kayıt saatini gerçek takvimden (datetime.now) alıyordu → ayın 3'ünden itibaren son
+    # assert «bugün denendi» dalı yerine «hedef dönem değişti» dalına düşüyor, test takvime göre kırılıyordu. Sabit saat
+    # 10.11.2026 10:00 TSİ: gun=3 ≤ 10, hedef dönem 2026-10 = son_donem; «bugün denendi» ve «ertesi gün yeniden dene» dalları sınanır.
+    class _SabitSaat(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 11, 10, 10, 0, tzinfo=tz) if tz else datetime(2026, 11, 10, 10, 0)
+    monkeypatch.setattr(ar, "datetime", _SabitSaat)
     monkeypatch.setattr(posta_service, "yapilandirildi", lambda: False)
     r = ar.gonder(tid, plant, "2026-10", bugun=date(2026, 11, 2), kaynak="elle"); assert r["durum"] == "posta_yapilandirilmadi" and r["donem"] == "2026-10" and r["alici"] == 1
     gonderilen = {}
@@ -125,7 +133,9 @@ def test_gonderim_ayar_kural_ve_gonder(kiraci, monkeypatch):
     assert pj["rapor_gonderim"]["son_durum"] == "gonderim_hatasi" and pj["rapor_gonderim"]["deneme"] == 1
     bugun_kayit = date.fromisoformat(pj["rapor_gonderim"]["son_gonderim"][:10])
     pjg = {"rapor_gonderim": {**pj["rapor_gonderim"], "aktif": True}}   # fixture'da zamanlama kapalı; kural için açık kopya
-    assert not ar.gonderilmeli_mi(pjg, bugun_kayit) and ar.gonderilmeli_mi(pjg, date(2026, 11, 10) if bugun_kayit != date(2026, 11, 10) else date(2026, 11, 11))
+    assert bugun_kayit == date(2026, 11, 10)            # sabit saat: kayıt tarihi takvimden bağımsız
+    assert not ar.gonderilmeli_mi(pjg, bugun_kayit)      # bugün denendi → bekler (son_durum hatası, deneme 1)
+    assert ar.gonderilmeli_mi(pjg, date(2026, 11, 11))   # ertesi gün: deneme 1 < 3 → yeniden dener
     assert not ar.gonderilmeli_mi({"rapor_gonderim": {**pjg["rapor_gonderim"], "deneme": 3}}, date(2026, 11, 20))
     # rapor üretim hatası e-posta hatasından ayrı durumdur ve kayda düşer
     monkeypatch.setattr(ar, "rapor", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("tablo yok")))
