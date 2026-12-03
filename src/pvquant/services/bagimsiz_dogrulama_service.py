@@ -186,7 +186,8 @@ def metrikler(e: pd.DataFrame, kapasite: float, tahmin_kolonu: str = "p50_kw") -
         out["picp50"] = _r(((yi >= li) & (yi <= hi2)).mean() * 100, 1)
     else:
         out["picp50"] = None
-        out["picp50_not"] = "iç bant (P25–P75) yok ya da yetersiz — Mod A/B model bandı iç kantil taşımaz" if len(ic) < ASGARI_SAAT else None
+        out["picp50_not"] = ("iç bant (P25–P75) yok ya da yetersiz — fizik (A/B) ve hibrit (C, kantil 0,1/0,5/0,9) bantları iç kantil taşımaz; "
+                             "iç bant yalnız GEFS üye kantillerinden") if len(ic) < ASGARI_SAAT else None   # C1 düzeltme
     out["kapsama"] = kapsama_hukmu(out["picp80"], out["picp50"])
     return out
 

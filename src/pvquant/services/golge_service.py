@@ -113,6 +113,60 @@ def golge_ayarlari(ayar=None) -> dict:
     return {"etkin": etkin, "santraller": santraller, "modlar": modlar, "hata_sinir": hata_sinir}
 
 
+def golge_ayar_sablonu(plant_ids, modlar=("A", "B"), mod_c_golge: str = "kapali") -> dict:
+    """C3 (SAF). Gölge pilotu için ORTAM AYARI ŞABLONU (uygulanmaz; işletme belgesine kopyalanır). Varsayılan A/B; gölge C yalnız onaylı
+    artefakt sha16 ile ve ayrı kararla. Müşteri bayrağı (`mod_c_musteri`) burada YOK: gölge müşteri servisini değiştirmez."""
+    ids = ",".join(str(p).strip().lower() for p in plant_ids if str(p).strip())
+    return {"PVQ_GOLGE_ETKIN": "acik", "PVQ_GOLGE_SANTRALLER": ids, "PVQ_GOLGE_MODLAR": ",".join(m.upper() for m in modlar),
+            "PVQ_MOD_C_GOLGE": mod_c_golge, "PVQ_GOLGE_ARDISIK_HATA_SINIR": "3",
+            "not": "mod_c_musteri dokunulmaz (müşteri C servisi ayrı onay); gölge koşuları etiket='golge', müşteri yüzeyleri bu etiketi görmez"}
+
+
+def golge_hazirlik_kontrolu(ayar, etkin_santral_idler, onayli_sha16=frozenset(), goc_var: bool = True) -> dict:
+    """C3 (SAF, fail-closed). Gölge pilotunu AÇMADAN önce kontrol listesi: {hazir, sorunlar[], ozet}. `ayar` Settings benzeri nesne."""
+    a = golge_ayarlari(ayar)
+    sorunlar = []
+    ids = {str(x).lower() for x in etkin_santral_idler}
+    if not goc_var:
+        sorunlar.append("göç v2667 (etiket 'golge') uygulanmamış — gölge kaydı reddedilir")
+    if not a["etkin"]:
+        sorunlar.append("golge_etkin kapalı (pilot açılmadı; beklenen durum Aralık'ta)")
+    if not a["santraller"]:
+        sorunlar.append("golge_santraller boş — hiçbir santral gölgeye girmez")
+    yabanci = sorted(a["santraller"] - ids)
+    if yabanci:
+        sorunlar.append(f"golge_santraller'de etkin olmayan/bilinmeyen santral: {', '.join(x[:8] for x in yabanci)}")
+    if not a["modlar"]:
+        sorunlar.append("golge_modlar geçersiz")
+    mcg = str(getattr(ayar, "mod_c_golge", "kapali") or "").strip().lower() == "acik"
+    if "C" in a["modlar"] and not mcg:
+        sorunlar.append("gölge C istenmiş ama mod_c_golge kapalı — C gölgesi fail-closed atlanır (A/B sürer)")
+    if mcg and not onayli_sha16:
+        sorunlar.append("mod_c_golge açık ama onaylı artefakt sha16 yok — gölge C koşamaz")
+    if str(getattr(ayar, "mod_c_musteri", "kapali") or "").strip().lower() == "acik":
+        sorunlar.append("UYARI: mod_c_musteri açık — gölge pilotu müşteri C servisiyle aynı anda yürümemeli (kıyas kirlenir)")
+    return {"hazir": not sorunlar, "sorunlar": sorunlar, "ozet": {"etkin": a["etkin"], "santral": len(a["santraller"]), "modlar": list(a["modlar"]),
+                                                                  "hata_sinir": a["hata_sinir"], "mod_c_golge": mcg}}
+
+
+def haftalik_golge_ozeti(satirlar: list[dict], bas, bit) -> dict:
+    """C3 (SAF). golge_degerlendir çıktısını (mod × kova satırları) haftalık kanıt özetine indirger: mod başına 24-48 kovası WMAPE/sapma/PICP80,
+    gölge − yayın farkı (pt), eşik durumu. Satır yoksa durum 'atlandi' (gölge koşusu yok; uydurma yok). Kabul vermez — yalnız rapor."""
+    if not satirlar:
+        return {"durum": "atlandi", "neden": "pencerede gölge/yayın kıyas satırı yok", "bas": str(bas), "bit": str(bit)}
+    kova = "24-48" if any(s.get("kova") == "24-48" for s in satirlar) else satirlar[0].get("kova")
+    modlar = {s["mod"]: s for s in satirlar if s.get("kova") == kova and s.get("n", 0) > 0}
+    yayin = modlar.get("yayin")
+    kiyas = {}
+    for m, s in modlar.items():
+        if m == "yayin":
+            continue
+        kiyas[m] = {"n": s["n"], "wmape": s.get("wmape"), "sapma_pct": s.get("sapma_pct"), "picp80": s.get("picp80"), "esik": s.get("esik"),
+                    "fark_pt": (round(float(s["wmape"]) - float(yayin["wmape"]), 2) if yayin and s.get("wmape") is not None and yayin.get("wmape") is not None else None)}
+    return {"durum": "ok", "bas": str(bas), "bit": str(bit), "kova": kova, "yayin": ({"n": yayin["n"], "wmape": yayin.get("wmape"), "picp80": yayin.get("picp80")} if yayin else None),
+            "golge": kiyas, "not": "kanıt raporu; kabul kararı değil (gölge protokolü ≥30 g, eşikler GOLGE_ESIKLER yalnız bilgi)"}
+
+
 def golge_son_ardisik_hata(tenant_id, plant_id, n: int = 10) -> int:
     """DB (salt okunur): jobs_log'da santralın en yeni `golge_tahmin` satırlarından başa dönük art arda 'error' sayısı (devre kesici girdisi)."""
     from pvquant.db import sistem_baglami
@@ -203,7 +257,8 @@ def golge_motoru_calistir(plant: dict, *, simdi: pd.Timestamp | None = None, aya
         from pvquant.services.mod_c_bekcisi import golge_aktivasyon, ml_artefakti_sec
         yol = _aktif_artefakt_yolu(tenant_id, plant["id"])
         g2 = dataclasses.replace(girdi, mode="C", geri_dusus=None)
-        ml_artefakti_sec(g2, yol, golge_aktivasyon(ayar), yukle=_fs._model_yukle, sha16=_fs._artefakt_sha16)
+        ml_artefakti_sec(g2, yol, golge_aktivasyon(ayar), yukle=_fs._model_yukle, sha16=_fs._artefakt_sha16,
+                         santral_onay_gerekli=False)   # C2/C3: gölge müşteriye çıkmaz → santral onay kaydı gerekmez; onaylı sha listesi şart (fail-closed)
         if g2.mode == "C":
             girdi = dataclasses.replace(girdi, mode="C", model=g2.model, artefakt_sha16=g2.artefakt_sha16, ml_model_id=_aktif_ml_id(tenant_id, plant["id"]))
         else:
