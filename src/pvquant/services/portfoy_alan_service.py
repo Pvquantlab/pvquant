@@ -9,7 +9,7 @@ from datetime import date, timedelta
 import pandas as pd
 from sqlalchemy import text
 
-from pvquant.db import sistem_baglami, tenant_baglami
+from pvquant.db import sistem_baglami
 from pvquant.ext.platform import finans as fn
 from pvquant.ext.turkiye import kurallar as kr
 from pvquant.services import portfoy_dsg_service as sd

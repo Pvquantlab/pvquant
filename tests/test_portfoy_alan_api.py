@@ -5,13 +5,10 @@ from __future__ import annotations
 
 import uuid
 
-import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
 
 import apps.api.main as api_main
 from apps.api.deps import gecerli_kullanici
-from pvquant.db import tenant_baglami
 from pvquant.services import portfoy_varlik_service as pv
 from pvquant.services import yanit_onbellegi as yo
 
