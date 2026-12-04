@@ -50,8 +50,8 @@ def eski_bicim(o: dict | None) -> bool:
     (saf testler, eski çağıranlar) eski biçim sayılmaz: üst düzey `bilesenler` listesi nakit kalemleri olarak okunur (Faz 9 F9-D01 sözleşmesi korunur)."""
     if not o or o.get("hata"):
         return False
-    nakit = ((o.get("mercekler") or {}).get("nakit") or {}).get("bilesenler")
-    if nakit:
+    mercek = (o.get("mercekler") or {}).get("nakit")
+    if mercek is not None:   # mercek var (bileşen listesi boş olsa da) → sürüm kararı
         return _cikti_surumu(o) < CIKTI_ASGARI
     return bool(o.get("kayitli")) or "cikti_surumu" in (o.get("meta") or {})
 
