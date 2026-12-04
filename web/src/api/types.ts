@@ -1014,3 +1014,56 @@ export interface MusteriAbonelik { tenant_id: string; kiraci: string; plan: { ad
   kotalar: Record<string, KotaDurum>; kullanim: Record<string, number | null | string>; uyarilar: string[]; zorlama: "uyari" | "zorla";
   sozluk: { durumlar: Record<string, string>; kota_durumlari: Record<string, string> }; sozlesme_istisnasi: boolean; zaman: string }
 export interface AbonelikTalep { tur: "plan" | "modul" | "sanayi_ges" | "diger"; hedef?: string | null; mesaj?: string | null }
+
+// ---------------------------------------------------------------- Faz 3 tur 2 P6/P7 (04.12.2026) — portföy ALAN uçları: alan adları servis dönüşleriyle birebir
+// (portfoy_alan_service.genel/netlesme/uyelik, portfoy_program_service.hazirla/santral_programi). Eksik değer null → arayüz «—» (sıfır uydurulmaz, FD-16).
+export type OnayDurumu = "bekliyor" | "onaylandi" | "reddedildi" | "geri_cekildi";
+export type KuralDurumu = "gecerli" | "belirsiz_2027";
+export interface PortfoyAlanDonem { kod: string; bas?: string; bit?: string; etiket?: string; tur?: string; kirpildi?: boolean; saat?: number; [k: string]: unknown }
+export interface PortfoyAlanPortfoy { ad: string; tur: PortfoyTur; dsg_kodu?: string | null; gecerli_bas?: string; gecerli_bit?: string | null }
+export interface PortfoyBakislar { tek_basina_H_tl: number | null; kural_H_tl: number | null; netlesme_farki_H_tl: number | null; h_disi_tek_basina_tl: number | null; portfoy_dengesizlik_tl: number | null; not?: string | null }
+export interface PortfoyKalem { kod: string; ad: string; tutar_tl: number | null; nitelik: FinansNitelik | null; taban?: string | null; toplanir?: boolean | null }
+export interface PortfoyGenelSantral { plant_id: string; ad: string | null; katilimci: string | null; mw: number | null; program_mwh: number | null; gerceklesen_mwh: number | null; sapma_mwh: number | null; pay_pct: number | null;
+  tek_basina_tl: number | null; nitelik: FinansNitelik | null; rejim?: string | null; olculen_saat: number | null; beklenen_saat: number | null; hata?: string | null; uyelik_durumu: OnayDurumu | null; dogrulama?: UyelikDogrulama | null; segment?: string | null }
+export interface PortfoyGunlukSeyir { gun: string; program_mwh: number | null; gerceklesen_mwh: number | null; sapma_mwh: number | null; saat: number; eksik: boolean }
+export interface PortfoyGenelKpi { kurulu_mw: number | null; santral: number; tam_veri_pct: number | null;
+  yarin: { p50: number | null; p10: number | null; p90: number | null; dogrulama: BelirsizlikDurum | null; dogrulama_ad?: string | null; kural?: string | null; neden: string | null };
+  sapma: { mwh: number | null; pct: number | null; karsit_mwh: number | null }; dengesizlik: { tl: number | null; tek_basina_tl: number | null; etiket: string } }
+export interface PortfoyGenelFinans { gorunum: "nakit" | "performans"; kismi: { etiket: string; santraller: string[] } | null; kural_durumu: KuralDurumu; satis: PortfoyKalem | null; kalemler: PortfoyKalem[];
+  net: { tutar_tl: number | null; nitelik: FinansNitelik | null; etiket?: string | null }; toplam: { tutar_tl: number | null; nitelik: FinansNitelik | null }; nitelik: FinansNitelik | null;
+  rejimler: Record<string, { tutar_tl: number; santral: number; nitelik: string | null }> | null;
+  kapsam: { santral_saat_kapsam: number; santral_saat_beklenen: number; santral_saat_kapsama_pct: number | null; saat_tamlik?: { tam_santral: number; kismi_santral: string[]; etiket: string } } | null;
+  bakislar: PortfoyBakislar | null; toplama_girmeyen: string[] | null; hesap_durumu: string | null; kaynak: "kapanis" | "donem"; isaret?: string; not: string | null }
+export interface PortfoyGenelT { durum: string; not?: string; portfoy_id?: string; portfoy?: PortfoyAlanPortfoy; donem?: PortfoyAlanDonem; kpi?: PortfoyGenelKpi; finans?: PortfoyGenelFinans | null; finans_durumu?: string; finans_notu?: string | null;
+  uretim?: { program_mwh: number | null; gerceklesen_mwh: number | null; sapma_mwh: number | null; saat: number | null }; sapma_durumu?: string; gunluk?: PortfoyGunlukSeyir[]; santraller?: PortfoyGenelSantral[];
+  eylemler?: PortfoyOneri[]; eylem_notu?: string | null; kural_durumu?: KuralDurumu; belirsiz_gerekce?: string | null; meta?: Record<string, unknown> }
+export interface PortfoyProgramSaat { saat: string; p50: number | null; p10: number | null; p90: number | null; taslak: number | null; ptf: number | null; ptf_tahmin: boolean }
+export interface PortfoySenaryo { kod: string; ad: string; beklenen_tl: number; p10_tl: number; p90_tl: number; p50_tl: number; kayip_tl?: number; kupst_tl?: number; netlesme_farki_tl?: number;
+  santral: { ad: string; plant_id: string | null; taslak_mwh: number; senaryo_mwh: number; degisen_saat: number; kupst_tl?: number }[] }
+export interface PortfoyProgramT { durum: string; not?: string; portfoy?: PortfoyAlanPortfoy; hedef?: "yarin" | "bugun"; gun?: string; tz?: string; kural?: string; kural_ad?: string; santral?: number; tahmin_yok?: string[];
+  kesim?: { son: string; kalan_dk: number; gecti: boolean; dayanak?: string | null; hedef_gun: string; gun_ici?: { acik?: boolean; teslimat?: string; kgup_revizyon_son?: string; dakika_kaldi?: number | null } | null };
+  beklenti?: { p50_mwh: number | null; taslak_mwh: number | null; fark_mwh: number | null; araliklar_mwh: Record<"bagimsiz" | "bagimlilikli" | "naif", { p10: number | null; p90: number | null }>; not?: string };
+  guven?: { kural: string; kural_ad: string; ufuk_gun: number; sinav_saatlik: { pct: number | null; gun: number | null } | null; sinav_gunluk: { pct: number | null; gun: number | null } | null; ort_rho: number | null; rho_durum?: string; rho_n_gun?: number;
+    kosul: { kural_ufuk: boolean; saatlik: boolean; gunluk: boolean }; acik: boolean; neden: string | null; nominal_not?: string; sinav_zamani?: string | null };
+  saatlik?: PortfoyProgramSaat[]; taslak_kaynak?: Record<string, { bildirilen_saat: number; p50_saat: number; kaynak: string }>; fiyat?: { etiket?: string; epias_saat?: number; ptf_tahmin_saat?: number; [k: string]: unknown };
+  rho?: { santraller: string[]; matris: number[][] | null; yontem?: string }; senaryolar?: PortfoySenaryo[] | null; tercih?: { en_dusuk: string | null; guclu: boolean; fark_tl: number | null; yayilim_tl: number | null; metin: string } | null;
+  secenek_programlari?: Record<string, Record<string, (number | null)[]>>; senaryo_saatleri?: string[]; meta?: { tl_yok_nedeni?: string; karar?: string; fark?: string; taslak?: string; [k: string]: unknown } }
+export interface PortfoySantralProgramiT { durum: string; kod: string; ad?: string | null; neden?: string; gun?: string; tz?: string; yazma?: string;
+  santraller?: { ad: string; plant_id: string | null; toplam_mwh: number | null; saatlik: { saat: string; mwh: number | null }[] }[]; meta?: Record<string, unknown> }
+export interface PortfoyNetlesmeUye { santral: string; plant_id: string | null; tek_basina_tl: number | null; pay_pct: number | null; dagitilan_tl: number | null; fark_tl: number | null; kupst_tl: number | null; ucret_tl: number | null; durum: string }
+export interface PortfoySozlesmeAlan { id: string; tur: string; gecerli_bas: string; gecerli_bit: string | null; dogrulama: UyelikDogrulama; dogrulama_ad?: string; dagilim_etiketi?: string; onay_durumu?: OnayDurumu | null;
+  dagitim_yontemi?: string | null; dengesizlik_sorumlusu?: string | null; belge_adi?: string | null; belge_sha256?: string | null; taraf_a_ad?: string | null; taraf_b_ad?: string | null;
+  parametreler_json?: { paylar?: Record<string, number>; ucret_tl_mwh?: number; [k: string]: unknown } | null; olusturan_id?: string | null; karar_veren_id?: string | null; notlar?: string | null }
+export interface PortfoyNetlesmeT { durum: string; not?: string; portfoy_id?: string; tur: PortfoyTur; donem?: PortfoyAlanDonem; kural_durumu: KuralDurumu; belirsiz_gerekce?: string | null;
+  bakislar: PortfoyBakislar | null; saat_kumesi?: { h_saat: number; h_disi_saat: number; beklenen_saat: number; eksik_saat?: Record<string, number>; h_disi_uye?: Record<string, number> } | null;
+  kaynak?: { esik: number | null; esik_kaynak?: string | null; asim_tl: number | null; grup_tl: number | null; kupst_tl: number | null; karsit_mwh: number | null; dagitilamayan_tl?: number | null; uyarilar?: string[] } | null;
+  dagilim: { anahtar: string | null; anahtar_ad?: string | null; sozlesme_anahtari: string | null; nitelik: FinansNitelik | null; etiket?: string | null; durum: string; dagitilamayan_tl?: number | null; nedenler: string[]; uyeler: PortfoyNetlesmeUye[]; kontrol?: unknown } | null;
+  sozlesme?: Partial<PortfoySozlesmeAlan> | null; kurallar?: Record<string, unknown>[]; mutabakat?: { durum: string; not?: string }; aciklama?: string; notlar?: string[]; fiyat?: { epias_saat?: number; senaryo_saat?: number }; meta?: Record<string, unknown> }
+export interface UyelikParca { uyelik_id: string | null; bas: string; bit: string | null; durum: OnayDurumu | null; dogrulama?: UyelikDogrulama | null; dogrulama_etkin?: string | null; kaynak?: string | null; portfoy_ad: string; tur?: string; bu_portfoy: boolean }
+export interface PortfoyUyelikSatiri { plant_id: string; santral: string | null; katilimci: string | null; uevcb?: string | null; segment?: string | null; kapasite_kwp: number | null; etkin: boolean; parcalar: UyelikParca[] }
+export interface PortfoyHazirlik { kod: string; ad: string; durum: "tamam" | "eksik" | "uygulanmaz"; aciklama: string | null }
+export interface PortfoyGecmisKaydi { id: number; zaman: string; eylem: string; nesne_tur: string; nesne_id: string; aktor_id: string | null; aktor_eposta: string | null; ayrinti: Record<string, unknown> | null }
+export interface PortfoyUyelikT { durum: string; not?: string; portfoy_id?: string; portfoy?: PortfoyAlanPortfoy; uyelikler: PortfoyUyelikSatiri[]; sozlesme: PortfoySozlesmeAlan | null; sozlesmeler?: PortfoySozlesmeAlan[] | null;
+  sozlesme_gorunur: boolean; hazirlik: PortfoyHazirlik[]; gecmis: PortfoyGecmisKaydi[]; meta?: Record<string, unknown> }
+/** Karar/kapatma yanıtı: güncellenen kayıt (onay_durumu) + varsa kapanış revizyonu özeti. */
+export interface PortfoyKararYaniti { id?: string; onay_durumu?: OnayDurumu; gecmis_duzeltme?: unknown; [k: string]: unknown }

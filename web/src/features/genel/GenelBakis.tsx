@@ -8,6 +8,7 @@ import { Meta } from "../../lib/Meta";
 import { HESAP_DURUMU, TAHMIN_ETIKETI } from "../../lib/durum";
 import { zamanTr, yuzdeTr } from "../../lib/bicim";
 import { donemEtiket } from "../../lib/donem";
+import { KgupHazirlik } from "../sayfalar/portfoy/KgupHazirlik";   // Faz 3 tur 2 P7: kiracı geneli KGÜP hazırlık kartı (eski Portföy sayfasından)
 
 /** v2.608 (Faz 5 F5-B) — GENEL BAKIŞ: müşterinin ilk ekranı, dört iş sorusu, dört kart. Her değer tek uçtan (/genel-bakis), durum sözcükleri
  *  uçtan (durum sözlüğü); arayüz hesap yapmaz, yalnız biçimler. Her kart: ana değer, dönem, tazelik, kapsam, eylem ve ayrıntı sayfasına bağlantı.
@@ -125,6 +126,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
           <p className="aciklama">{f.not_}</p>
         </Kart>
       </div>
+      <KgupHazirlik />
     </Sayfa>
   );
 }

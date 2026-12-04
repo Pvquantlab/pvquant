@@ -1,4 +1,4 @@
-import type { FinansRisk, SayacRevizyonlar, YenidenUretim, KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi } from "./types";
+import type { FinansRisk, SayacRevizyonlar, YenidenUretim, KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi, PortfoyGenelT, PortfoyProgramT, PortfoyNetlesmeT, PortfoyUyelikT, PortfoySantralProgramiT, PortfoyKararYaniti } from "./types";
 import { donemSecenekleri } from "../lib/donem";   // 16.11: ısıtma — Finansal etki varsayılan dönemi
 import { damgaYay } from "../shell/damgaOlay";   // 18.11 bayat-önce: taze yanıt gelince açık sayfa yenilenir
 import { ornekOzet, ornekTahmin, ornekKarne, ornekAylik, ornekBagimsiz, ornekFinansalEtki } from "./ornek";
@@ -196,6 +196,14 @@ function finansalEtkiYolu(p: string, donem?: string | null, uretim?: string | nu
   return `/v1/plants/${p}/finansal-etki${q.size ? `?${q}` : ""}`;
 }
 const portfoyFinansalEtkiYolu = (donem?: string | null): string => `/v1/portfoy/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`;   // Faz 2 UX: api + bellekten aynı yol
+/** Faz 3 tur 2 P6 (04.12.2026): portföy ALAN uçları — yol kurucu TEK yerde (api.* ve bellekten.* birebir aynı dizgiyi kurar). Sorgu sırası sabit (bellek anahtarı). */
+export const pfAlanYolu = {
+  genel: (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit") => `/v1/portfoyler/${id}/genel?gorunum=${gorunum}${donem ? `&donem=${encodeURIComponent(donem)}` : ""}`,
+  program: (id: string, hedef: "yarin" | "bugun" = "yarin") => `/v1/portfoyler/${id}/program?hedef=${hedef}`,
+  netlesme: (id: string, donem?: string | null, anahtar?: string | null) => `/v1/portfoyler/${id}/netlesme${[donem ? `donem=${encodeURIComponent(donem)}` : "", anahtar ? `anahtar=${encodeURIComponent(anahtar)}` : ""].filter(Boolean).map((q, i) => (i ? "&" : "?") + q).join("")}`,
+  uyelik: (id: string) => `/v1/portfoyler/${id}/uyelik`,
+  santralProgrami: (id: string, kod: string, hedef: "yarin" | "bugun" = "yarin") => `/v1/portfoyler/${id}/senaryo/${encodeURIComponent(kod)}/santral-programi?hedef=${hedef}`,
+};
 function finansalEtkiSenaryoYolu(p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", sabitMwh?: number | null, uretim?: string | null): string {
   const q = new URLSearchParams({ pozisyon }); if (donem) q.set("donem", donem); if (sabitMwh != null) q.set("sabit_mwh", String(sabitMwh)); if (uretim) q.set("uretim", uretim);
   return `/v1/plants/${p}/finansal-etki/senaryo?${q}`;
@@ -205,6 +213,7 @@ function saatlikKiyasYolu(p: string, donem?: string | null, uretim?: string | nu
   return `/v1/plants/${p}/mutabakat/saatlik${q ? `?${q}` : ""}`;
 }
 
+export type OnayKarari = "onaylandi" | "reddedildi" | "geri_cekildi";
 export const bellekten = {
   ozet: (p: string): SantralOzeti | undefined => { const g = bellektenOku<OzetYanit>(`/v1/plants/${p}/summary`); return g ? uyarlaOzet(g) : undefined; },
   tahmin: (p: string, u: Ufuk): TahminSerisi | undefined => { const g = bellektenOku<ForecastYanit>(`/v1/plants/${p}/forecast?hours=${UFUK_SAAT[u]}`); return g ? uyarla(g) : undefined; },
@@ -238,6 +247,13 @@ export const bellekten = {
   portfoyFinans: (id: string, donem?: string | null): PortfoyFinansT | undefined => bellektenOku<PortfoyFinansT>(`/v1/portfoyler/${id}/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`),
   portfoyRisk: (id: string, gun = 2): PortfoyRiskT | undefined => bellektenOku<PortfoyRiskT>(`/v1/portfoyler/${id}/risk?gun=${gun}`),
   portfoyRevizyon: (id: string, hedef: "yarin" | "bugun" = "yarin"): PortfoyRevizyonT | undefined => bellektenOku<PortfoyRevizyonT>(`/v1/portfoyler/${id}/revizyon?hedef=${hedef}`),
+  // Faz 3 tur 2 P6/P7 (04.12.2026): dört alan + senaryo santral programı bayat-önce (pfAlanYolu ile birebir)
+  portfoyGenel: (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): PortfoyGenelT | undefined => bellektenOku<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum)),
+  portfoyProgram: (id: string, hedef: "yarin" | "bugun" = "yarin"): PortfoyProgramT | undefined => bellektenOku<PortfoyProgramT>(pfAlanYolu.program(id, hedef)),
+  portfoyNetlesme: (id: string, donem?: string | null, anahtar?: string | null): PortfoyNetlesmeT | undefined => bellektenOku<PortfoyNetlesmeT>(pfAlanYolu.netlesme(id, donem, anahtar)),
+  portfoyUyelik: (id: string): PortfoyUyelikT | undefined => bellektenOku<PortfoyUyelikT>(pfAlanYolu.uyelik(id)),
+  portfoySenaryoSantralProgrami: (id: string, kod: string, hedef: "yarin" | "bugun" = "yarin"): PortfoySantralProgramiT | undefined => bellektenOku<PortfoySantralProgramiT>(pfAlanYolu.santralProgrami(id, kod, hedef)),
+  portfoy: (): Portfoy | undefined => bellektenOku<Portfoy>("/v1/portfoy"),   // Faz 3 tur 2 P7: KGÜP hazırlık kartı Genel bakış'a taşındı (bayat-önce)
   // 18.11 Doğruluk (Grup 1): karne dışındaki altı yanıt da bayat-önce (api.* yollarıyla birebir)
   bagimsizDogrulama: (p: string, gun = 30, kural: "program" | "gun_oncesi" = "program"): BagimsizDogrulama | undefined => bellektenOku<BagimsizDogrulama>(`/v1/plants/${p}/dogrulama/bagimsiz?gun=${gun}&kural=${kural}`),
   dengesizlik: (p: string, gun = 90): Dengesizlik | undefined => bellektenOku<Dengesizlik>(`/v1/plants/${p}/dengesizlik?gun=${gun}`),
@@ -1381,6 +1397,17 @@ export const api = {
   portfoyDsgPerspektif: async (id: string, donem?: string | null): Promise<PortfoyDsgT | null> => { if (TABAN == null) return null; return getir<PortfoyDsgT>(`/v1/portfoyler/${id}/dsg${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`); },
   portfoyRevizyon: async (id: string, hedef: "yarin" | "bugun" = "yarin"): Promise<PortfoyRevizyonT | null> => { if (TABAN == null) return null; return getir<PortfoyRevizyonT>(`/v1/portfoyler/${id}/revizyon?hedef=${hedef}`); },
   portfoyFinans: async (id: string, donem?: string | null): Promise<PortfoyFinansT | null> => { if (TABAN == null) return null; return getir<PortfoyFinansT>(`/v1/portfoyler/${id}/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`); },
+  // Faz 3 tur 2 P6/P7 (04.12.2026): dört ALAN ucu (tek istekte alanın bütün verisi) + senaryo santral programı (yalnız okur; KGÜP sayfası taslak olarak açar) + onay akışı
+  portfoyGenel: async (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): Promise<PortfoyGenelT | null> => { if (TABAN == null) return null; return getir<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum)); },
+  portfoyProgram: async (id: string, hedef: "yarin" | "bugun" = "yarin"): Promise<PortfoyProgramT | null> => { if (TABAN == null) return null; return getir<PortfoyProgramT>(pfAlanYolu.program(id, hedef)); },
+  portfoyNetlesme: async (id: string, donem?: string | null, anahtar?: string | null): Promise<PortfoyNetlesmeT | null> => { if (TABAN == null) return null; return getir<PortfoyNetlesmeT>(pfAlanYolu.netlesme(id, donem, anahtar)); },
+  portfoyUyelik: async (id: string): Promise<PortfoyUyelikT | null> => { if (TABAN == null) return null; return getir<PortfoyUyelikT>(pfAlanYolu.uyelik(id)); },
+  portfoySenaryoSantralProgrami: async (id: string, kod: string, hedef: "yarin" | "bugun" = "yarin"): Promise<PortfoySantralProgramiT | null> => { if (TABAN == null) return null; return getir<PortfoySantralProgramiT>(pfAlanYolu.santralProgrami(id, kod, hedef)); },
+  /** D-8 onay akışı: onay/ret yalnız admin (sunucu 403), geri çekme yalnız açan; bekliyor dışı 409 — hata iletisi sunucudan. */
+  uyelikKarar: (portfoyId: string, uyelikId: string, g: { karar: OnayKarari; not?: string | null }) => gonder<PortfoyKararYaniti>(`/v1/portfoyler/${portfoyId}/uyeler/${uyelikId}/karar`, "POST", g),
+  /** Üyelik kapatma (03 §3.3 madde 5): bitiş hariç sınır (ay başı); DSG'de aynı katılımcının santralleri `birlikte`; erken bitiş geçmiş düzeltme (neden + belge). */
+  uyelikKapat: (portfoyId: string, uyelikId: string, g: { gecerli_bit: string; birlikte?: boolean; neden?: string | null; dogrulama?: string | null; belge_adi?: string | null }) => gonder<PortfoyKararYaniti>(`/v1/portfoyler/${portfoyId}/uyeler/${uyelikId}/kapat`, "POST", g),
+  sozlesmeKarar: (sozlesmeId: string, g: { karar: OnayKarari; not?: string | null }) => gonder<PortfoyKararYaniti>(`/v1/sozlesmeler/${sozlesmeId}/karar`, "POST", g),
 };
 
 /** 16.11 gezinme hızı — ISITMA: yan menüde fareyle/odakla üzerine gelinen sayfanın ana verisi önceden çekilir (getir: uçuş
@@ -1399,7 +1426,7 @@ const ISITMA: Record<string, (p: string) => Promise<unknown>[]> = {
   finans: (p) => [api.finansalEtki(p, donemSecenekleri("ay")[1]?.kod ?? donemSecenekleri("ay")[0].kod)],   // FinansalEtki.tsx varsayılanı: son tam ay
   // 18.11 DSG ve portföyler: liste + hatırlanan portföyün (pvq_portfoy) açılış uçları, sayfanın varsayılan dönemiyle (geçen ay) — ilk tıklamada bellekten
   portfoyler: () => { const pf = localStorage.getItem("pvq_portfoy"); const d = donemSecenekleri("ay")[1]?.kod ?? donemSecenekleri("ay")[0].kod;
-    return pf ? [api.portfoyler(), api.portfoyDetay(pf), api.portfoylerTahmin(pf, 7), api.portfoySapma(pf, d), api.portfoyFinans(pf, d)] : [api.portfoyler()]; },
+    return pf ? [api.portfoyler(), api.portfoyGenel(pf, d)] : [api.portfoyler()]; },   // Faz 3 tur 2 P7: açılış = liste + Genel bakış alanı (tek uç)
   // 16.11 operasyon: sayfaların açılış çağrılarıyla aynı yollar
   sayac: (p) => [api.sayac(p)],
   veri: (p) => [api.epiasUretim(p), api.isler()],

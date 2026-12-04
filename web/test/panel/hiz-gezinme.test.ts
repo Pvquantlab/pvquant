@@ -115,26 +115,28 @@ test("KGÜP: bayat-önce bellek, sürüm geçmişi yalnız açılınca, iki böl
 });
 
 // 18.11 DSG ve portföyler hız ve bütünlük turu — kaynak pinleri
-test("DSG ve portföyler: bayat-önce dokuz okuyucu, üyelik formu açılınca, sapma ozet=1, dört bölümlü akış, KPI 2×2 kapsayıcı kuralı, sayfaya özel iskelet", () => {
+// Faz 3 tur 2 P7 (04.12.2026): «DSG ve portföyler» sayfası dört alanlı «Portföy» sayfasına dönüştü (03 §2, 05 P7). Eski pinler (sekiz uç, dört bölüm, Sayfa kökü)
+// bilinçli olarak kalktı; yeni pinler: bayat-önce dört ALAN okuyucusu (başlangıç + efekt), sekme değişince yalnız o alanın ucu, ayniysaEskisi ile tazeleme, tek kapı yok,
+// yapılı iskelet (AlanIskeleti), kök ≤300 satır, ısıtma = liste + Genel bakış alanı.
+test("Portföy (dört alan): bayat-önce alan okuyucuları, sekmeye bağlı istek, ayniysaEskisi, yapılı iskelet, kök ≤300 satır, ısıtma genel alanı", () => {
   const s = oku("../../src/features/sayfalar/Portfoyler.tsx");
   assert.match(s, /useState<Yuk<PortfoyKisa\[\]>>\(\(\) => bellekten\.portfoyler\(\)\)/, "liste bellekten başlar");
-  for (const ad of ["portfoyDetay(secili)", "portfoylerTahmin(secili, 7)", "portfoySapma(secili, kod)", "portfoyRisk(secili, 2)", "portfoyDsgPerspektif(secili, kod)", "portfoyRevizyon(secili, hedef)", "portfoyFinans(secili, kod)"])
+  for (const ad of ["portfoyGenel(secili, kod)", "portfoyProgram(secili, \"yarin\")", "portfoyNetlesme(secili, kod, anahtar)", "portfoyUyelik(secili)"])
     assert.equal((s.split(`bellekten.${ad}`).length - 1), 2, `${ad}: başlangıç + efekt`);
-  assert.doesNotMatch(s, /setDetay\(undefined\); setTahmin\(undefined\)/, "santral/dönem geçişinde iskelete düşmez");
-  assert.match(s, /\{uyelikAcik && <UyelikFormu /, "üyelik formu (santral listesi isteği) yalnız açılınca");
-  assert.doesNotMatch(s, /SayfaIskeleti/, "genel iskelet yerine sayfaya özel");
-  // 18.11 yükleme düzeltmesi: çerçeve içerikle aynı kök ve çocuk konumları (ModulNotu + .akis), hedef gün düğmeleri aynı öğe; kart içi yer tutucular yapılı
-  assert.match(s, /if \(liste === undefined\) return <Sayfa baslik="Portföy yönetimi" alt=\{alt\} sag=\{secici\}><ModulNotu kod="portfoy_dsg" \/>\{portfoylerCercevesi\(hedefSeg\)\}<\/Sayfa>;/);
-  assert.doesNotMatch(s, /PortfoylerIskeleti|<YerTutucu yukseklik=\{(120|140|80)\} \/>/); assert.equal((s.match(/sag=\{hedefSeg\}/g) ?? []).length, 2);
-  assert.match(s, /sapma === undefined \? <TabloIskeleti sutunlar=\{KATKI_SUTUN\} satir=\{3\} \/>/); assert.match(s, /fin === undefined \? <TabloIskeleti sutunlar=\{FIN_SUTUN\} satir=\{5\} dar \/>/);
-  assert.match(s, /const KATKI_SUTUN: readonly IskeletSutun\[\] = \[\{ ad: "Santral", sol: true, tur: "metin" \}, \{ ad: "Kurulu güç \(kW\)" \}, \{ ad: "Program \(MWh\)" \}, \{ ad: "Gerçekleşen \(MWh\)" \}, \{ ad: "Sapma \(MWh\)" \}/);
-  assert.equal((s.match(/<section className="bolum">/g) ?? []).length, 4 + 3, "4 bölüm + çerçevede 3 (Kayıtlar seçili portföyü ister)");
-  for (const b of ["Dönem", "Önümüzdeki günler", "Üyelik ve finans", "Kayıtlar"]) assert.match(s, new RegExp(`<div className="ozet-bas">${b}<span className="sag">`), b);
-  assert.doesNotMatch(s, /ızgara-cift/, "çiftler .sira-2 (Santralim ile aynı)"); assert.equal((s.match(/<div className="sira-2">/g) ?? []).length, 2 + 2, "sayfa 2 + çerçeve 2");
+  for (const k of ['sekme !== "risk"', 'sekme !== "maliyet"', 'sekme !== "uyelik"']) assert.match(s, new RegExp(`if \\(!secili \\|\\| ${k.replace(/"/g, '"')}\\) return;`), `${k}: alan ucu yalnız o sekmede`);
+  assert.match(s, /ayniysaEskisi\(e \?\? undefined, v\)/, "taze yanıt bayatla aynıysa eski referans");
+  assert.doesNotMatch(s, /Promise\.all(Settled)?\(/, "tek kapı yok");
+  assert.match(s, /<AlanIskeleti santral=\{null\}/, "liste yoldayken yapılı iskelet");
+  assert.doesNotMatch(s, /SayfaIskeleti|<YerTutucu yukseklik=/, "genel iskelet yerine alan iskeleti");
+  assert.ok(s.split("\n").length <= 300, `Portfoyler.tsx kök ${s.split("\n").length} satır (≤300)`);
+  assert.match(oku("../../src/features/sayfalar/portfoy/ortak.tsx"), /santral için` : ""\} hazırlanıyor/, "iskelet durum satırı «N santral için hazırlanıyor»");
   const cl = oku("../../src/api/client.ts");
-  assert.match(cl, /sapma\?ozet=1\$\{donem \? `&donem=/, "sapma ozet=1 (saatlik liste gelmez)");
+  assert.match(cl, /sapma\?ozet=1\$\{donem \? `&donem=/, "sapma ozet=1 (eski uç korunur)");
   assert.match(cl, /portfoySapma: \(id: string, donem\?: string \| null\): PortfoySapmaT \| undefined => bellektenOku<PortfoySapmaT>\(`\/v1\/portfoyler\/\$\{id\}\/sapma\?ozet=1/, "bellek yolu api ile birebir");
-  assert.match(cl, /portfoyler: \(\) => \{ const pf = localStorage\.getItem\("pvq_portfoy"\);/, "ısıtma hatırlanan portföyün açılış uçlarını kapsar");
+  assert.match(cl, /portfoyler: \(\) => \{ const pf = localStorage\.getItem\("pvq_portfoy"\);/, "ısıtma hatırlanan portföyü kapsar");
+  assert.match(cl, /return pf \? \[api\.portfoyler\(\), api\.portfoyGenel\(pf, d\)\] : \[api\.portfoyler\(\)\];/, "ısıtma = liste + Genel bakış alanı (tek uç)");
+  for (const u of ["genel", "program", "netlesme", "uyelik", "santralProgrami"]) assert.match(cl, new RegExp(`pfAlanYolu\\.${u}\\(`), `${u}: api ve bellekten aynı yol kurucu`);
+  assert.equal((cl.match(/pfAlanYolu\.genel\(/g) ?? []).length, 2, "genel yolu api + bellekten");
   const css = oku("../../src/index.css");
   assert.match(css, /\.akis \.bolum \{ container-type: inline-size; \}/);
   assert.match(css, /@container \(min-width: 700px\) and \(max-width: 1000px\) \{ \.akis \.satir-4 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/);
@@ -315,9 +317,9 @@ test("Gezinme Parti A: soğuk parçada hedef başlıklı iskelet aynı karede, E
   assert.match(app, /const ad = sayfa === "santralim" \? santralAd : GECIS_BASLIK\[sayfa\] \?\? SAYFALAR\.find/);
   // geçiş iskeletinin başlığı sayfanın gerçek h1'i ile aynı (yan menü adından farklı olanlar haritada; harita sayfa dosyasıyla uyumlu)
   const harita = /const GECIS_BASLIK[^\n]*= \{([^}]*)\}/.exec(app)![1];
-  const DOSYA: Record<string, string> = { dogruluk: "Dogruluk.tsx", kgup: "Kgup.tsx", portfoyler: "Portfoyler.tsx" };
+  const DOSYA: Record<string, string> = { dogruluk: "Dogruluk.tsx", kgup: "Kgup.tsx" };   // Faz 3 tur 2 P7: Portföy h1 «Portföy» = yan menü adı, haritadan çıktı
   const girdiler = [...harita.matchAll(/(\w+): "([^"]+)"/g)];
-  assert.equal(girdiler.length, 3);
+  assert.equal(girdiler.length, 2);
   for (const [, id, baslik] of girdiler) assert.ok(oku(`../../src/features/sayfalar/${DOSYA[id]}`).includes(`baslik="${baslik}"`), `${id}: sayfa h1 «${baslik}» değil`);
   assert.match(app, /setSecili\(s\); seciliRef\.current = s;/);
   assert.match(app, /if \(h\.sayfa && h\.sayfa !== sayfa\) sayfaSec\(h\.sayfa\);/, "hash yolu da aynı geçiş");

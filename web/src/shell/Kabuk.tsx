@@ -16,8 +16,8 @@ import { modEtiketi } from "../lib/modEtiketi";   // v2.673: kalibrasyon uygunlu
    devrededir; kullanıcı Açık/Koyu seçtiyse seçimi her sayfada geçerlidir. */
 export const SAYFALAR = [
   { id: "genel", ad: "Genel bakış", yuz: "acik" },        // v2.608 (Faz 5 F5-B): varsayılan açılış — dört iş sorusu
-  { id: "portfoy", ad: "Portföy", yuz: "koyu" },        // v2.263
-  { id: "portfoyler", ad: "DSG ve portföyler", yuz: "acik" },   // v2.595 (Faz 3 F3-H): toplayıcı/DSG portföyleri; v2.608 (F5-A): ad «DSG ve portföyler»
+  // Faz 3 tur 2 P7 (04.12.2026): «Portföy» (kiracı geneli, Portfoy.tsx) kaldırıldı — kimlik `portfoyler` korunur, görünen ad «Portföy» (03 §2.2 K-2); KGÜP hazırlık kartı Genel bakış'a taşındı
+  { id: "portfoyler", ad: "Portföy", yuz: "acik" },   // v2.595 (Faz 3 F3-H): toplayıcı/DSG portföyleri; v2.608 (F5-A) «DSG ve portföyler»; P7 «Portföy»
   { id: "santralim", ad: "Santralim", yuz: "koyu" },
   { id: "veri", ad: "Veri yükleme", yuz: "koyu" },
   { id: "kalibrasyon", ad: "Kalibrasyon", yuz: "acik" },
@@ -43,7 +43,6 @@ const IKON_ORTAK = { width: 15, height: 15, viewBox: "0 0 20 20", fill: "none",
   strokeLinejoin: "round" as const, "aria-hidden": true as const };
 const IKONLAR: Record<SayfaId, ReactNode> = {
   genel: <svg {...IKON_ORTAK}><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>,   // v2.608 (F5-B): dört kart
-  portfoy: <svg {...IKON_ORTAK}><path d="M3 16h14"/><path d="M5 16V9M9 16V5M13 16v-6M17 16V7"/></svg>,
   santralim: <svg {...IKON_ORTAK}><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>,
   veri: <svg {...IKON_ORTAK}><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5"/><path d="M4 14v2.5h12V14"/></svg>,
   kalibrasyon: <svg {...IKON_ORTAK}><circle cx="10" cy="10" r="6.5"/><path d="M10 6.5V10l2.5 1.5"/></svg>,
