@@ -39,10 +39,13 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
         p_bilgi = pv.portfoy(tenant_id, portfoy_id, uyelik_tarihi)
     except pv.PortfoyHatasi:
         return {"durum": "portfoy_yok", "not": "Portföy bulunamadı."}
-    if kapanis_oku and not taze and dn["bit"] <= bugun:
-        k = kapanis_kaydi(tenant_id, portfoy_id, dn["kod"])
-        if k and k.get("durum") == "ok" and (k.get("meta") or {}).get("gorunum", "santraller") == gorunum:
-            return k
+    if kapanis_oku and not taze and dn["bit"] <= bugun:   # kapanış kaydı okunamazsa (geçersiz kimlik, bağlantı) anında hesap sürer
+        try:
+            k = kapanis_kaydi(tenant_id, portfoy_id, dn["kod"])
+            if k and k.get("durum") == "ok" and (k.get("meta") or {}).get("gorunum", "santraller") == gorunum:
+                return k
+        except Exception:   # noqa: BLE001
+            pass
     plants = pt.santraller(tenant_id, portfoy_id, uyelik_tarihi)
     if not plants:
         return {"durum": "uye_yok", "portfoy_id": str(portfoy_id), "donem_kodu": dn["kod"], "not": "Bu tarihte portföyün geçerli üyesi yok."}

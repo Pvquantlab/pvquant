@@ -174,7 +174,8 @@ def test_portfoy_finans_dsg_sonucu_bir_kez(monkeypatch):
     monkeypatch.setattr(pfs.pt, "santraller", lambda *a, **k: [{"id": "p1", "name": "A", "capacity_kwp": 100.0, "tz": TZ, "params_json": {}}])
     monkeypatch.setattr(pfs.fe, "son", lambda *a, **k: {"kayitli": True, "id": "k1", "bilesenler": [], "uretim": {"planlanan": {"mwh": 1.0}, "gerceklesen": {"mwh": 1.0}, "sapma": {"mwh": 0.0, "pct": 0.0}},
                                                         "uzlastirma": {"santral_tasir": True}, "toplam": {"tutar_tl": 10.0, "nitelik": "hesaplanan", "giren": 1, "eksik": 0}, "donem": {},
-                                                        "meta": {"segment": "lisansli_serbest", "hesap_durumu": "kismi", "girdi": {"sha16": "abc"}}})
+                                                        "mercekler": {"nakit": {"bilesenler": [], "toplam": {"tutar_tl": 10.0, "nitelik": "hesaplanan", "giren": 1, "eksik": 0}}},   # Faz 3 tur 2 (FD-02): kayıtlı sonuç nakit merceği taşımalı, aksi eski biçim → yeniden hesap
+                                                        "meta": {"segment": "lisansli_serbest", "hesap_durumu": "kismi", "girdi": {"sha16": "abc"}, "cikti_surumu": "1.2"}})
     monkeypatch.setattr(pfs.sd, "donem", lambda *a, **k: sayac.__setitem__("sd", sayac["sd"] + 1) or {"durum": "ok"})
     monkeypatch.setattr(pfs.pv, "uyelik_anlik", lambda *a, **k: []); monkeypatch.setattr(pfs.pv, "sozlesme_anlik", lambda *a, **k: [])
     dsg = {"durum": "ok", "meta": {"hesap_durumu": "senaryo", "fiyat": {"sha16": "f1"}}, "dsg": {}, "perspektifler": {}, "uyeler": []}

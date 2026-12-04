@@ -46,18 +46,22 @@ def _cikti_surumu(o: dict | None) -> float:
 
 
 def eski_bicim(o: dict | None) -> bool:
-    """FD-02: kayıtlı (ya da başka kaynaklı) santral sonucu nakit merceği taşımıyorsa toplanmaz."""
+    """FD-02: KAYITLI santral sonucu nakit merceği taşımıyorsa (F0 öncesi kayıt; cikti < 1.2) toplanmaz. Kayıtlı olmayan ve mercek taşımayan girdi
+    (saf testler, eski çağıranlar) eski biçim sayılmaz: üst düzey `bilesenler` listesi nakit kalemleri olarak okunur (Faz 9 F9-D01 sözleşmesi korunur)."""
     if not o or o.get("hata"):
         return False
     nakit = ((o.get("mercekler") or {}).get("nakit") or {}).get("bilesenler")
-    return not nakit or _cikti_surumu(o) < CIKTI_ASGARI
+    if nakit:
+        return _cikti_surumu(o) < CIKTI_ASGARI
+    return bool(o.get("kayitli")) or "cikti_surumu" in (o.get("meta") or {})
 
 
 def nakit_bilesenler(o: dict | None) -> list[dict]:
-    """Santralın toplama giren bileşenleri: YALNIZ nakit merceği (FD-01); eski biçimde boş liste."""
+    """Santralın toplama giren bileşenleri: YALNIZ nakit merceği (FD-01); eski biçimde boş liste; mercek yoksa (kayıtsız girdi) üst düzey liste."""
     if eski_bicim(o):
         return []
-    return list(((o.get("mercekler") or {}).get("nakit") or {}).get("bilesenler") or [])
+    nakit = ((o.get("mercekler") or {}).get("nakit") or {}).get("bilesenler")
+    return list(nakit or (o or {}).get("bilesenler") or [])
 
 
 def _bilgi_bilesenler(o: dict | None) -> list[dict]:
