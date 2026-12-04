@@ -830,7 +830,8 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
                    segmentler: dict[str, str | None] | None = None, ariza_sayilari: dict[str, int] | None = None,
                    dagitim_anahtari: str = "sapma", luy_istisnalar: dict[str, bool] | None = None,
                    pozisyonlar: dict[str, pd.Series] | None = None, uevcb: dict[str, list[dict]] | None = None,
-                   katsayilar: dict[str, d.Katsayilar | None] | None = None, uecm: dict[str, pd.Series] | None = None) -> dict:
+                   katsayilar: dict[str, d.Katsayilar | None] | None = None, uecm: dict[str, pd.Series] | None = None,
+                   esik_oran: float | None = None) -> dict:
     """SAF (v2.502, F-08). programlar[santral] = program_df çıktısı (ts_utc, gercek_kw, kgup_kw[, cekis_kw]). Yürürlükteki DSG kuralı:
     üye eşiği (%10 / %5 — 2026+ payın %5 alınması yorum / 2027 varsayım) PH = max(A, F) ile; aşan kısım bireysel EDT olarak DST'ye yansıtılır; KÜPST üye bazında toplanır, netleşmez;
     dengesizlik taşımayan segment portföy dışı. Alan adları sözleşme: ayri_tl = tek başına kayıp, net_tl = DSG kaybı,
@@ -865,7 +866,8 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
     poz = {a: v.reindex(idx) for a, v in (pozisyonlar or {}).items() if v is not None and a in K}   # v2.522: üye pozisyon ayarı (uretim/sabit)
     r = d.dsg_saatlik({a: K[a].loc[idx] for a in K}, {a: G[a].loc[idx] for a in G}, ptf, smf, yon=yon, segmentler=segmentler, ariza_sayilari=ariza_sayilari, luy_istisnalar=luy_istisnalar,
                       dagitim_anahtari=dagitim_anahtari, pozisyonlar=poz or None, uecm={a: v.reindex(idx) for a, v in U.items() if a in K} or None,
-                      katsayilar={a: v for a, v in (katsayilar or {}).items() if a in K} or None, uevcb={a: v for a, v in UV.items() if a in K} or None)
+                      katsayilar={a: v for a, v in (katsayilar or {}).items() if a in K} or None, uevcb={a: v for a, v in UV.items() if a in K} or None,
+                      esik_oran=esik_oran)   # toplayıcı: NaN → eşik yok, net sapma tek birimde (DUY m.110(6)); None → kural tablosu (DSG)
     sa = r["saatlik"]
     if sa.empty:
         return {**bos, "santral": len(K), "disi": r["disi"], "not": "portföyde dengesizlik taşıyan üye yok"}

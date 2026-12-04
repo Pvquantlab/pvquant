@@ -66,7 +66,8 @@ def santraller(tenant_id, portfoy_id, tarih: date) -> list[dict]:
             continue
         out.append({"id": u["plant_id"], "name": u["santral"], "capacity_kwp": float(u["capacity_kwp"] or 0.0), "tz": u.get("tz") or PIYASA_TZ,
                     "lat": u.get("lat"), "lon": u.get("lon"), "segment": u.get("segment"), "params_json": u.get("params_json") or {},
-                    "uyelik": {"kaynak": u["kaynak"], "dogrulama": u["dogrulama"], "gecerli_bas": u["gecerli_bas"], "gecerli_bit": u["gecerli_bit"]}})
+                    "uyelik": {"kaynak": u["kaynak"], "dogrulama": u["dogrulama"], "gecerli_bas": u["gecerli_bas"], "gecerli_bit": u["gecerli_bit"],
+                               "onay_durumu": u.get("onay_durumu"), "katilimci_kodu": u.get("katilimci_kodu")}})   # Faz 3 tur 2 (D-8): etiket için onay durumu
     return out
 
 

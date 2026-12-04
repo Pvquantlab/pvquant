@@ -388,6 +388,50 @@ def sorumlu_kaynagi_uygula(tenant_id, plant: dict, g: dict, sorumlu: dict, bayra
     return {**oncelik, "bayrak": "uyelik", "beyan": sorumlu} if oncelik else {**sorumlu, "bayrak": "uyelik"}
 
 
+def sorumlu_karsilastirma(tenant_id, donem_kodu: str | None = None, bugun: date | None = None, azami_hesap: int = 20) -> dict:
+    """Faz 3 tur 2 P6 (ZR-25, 03 §4.8) — GÖLGE RAPOR, yalnız yönetici, YAZMAZ: her santral için beyan yolu sorumlusu ↔ sözleşme/onaylı üyelik önceliği
+    (bayrak «uyelik» olsaydı). Farklı olanlarda iki bayrakla hafif özet hesaplanır ve nakit toplamları yan yana verilir (en çok `azami_hesap` santral;
+    kalanı yalnız sorumlu farkı). Kiracı bayrağı değiştirilmez; canlı FEM tutarına dokunmaz."""
+    from pvquant.db import tenant_baglami as _tb
+    from sqlalchemy import text as _t
+    bugun = bugun or date.today()
+    with _tb(tenant_id) as s:
+        plants = [dict(r._mapping) for r in s.execute(_t("SELECT id, name, capacity_kwp, tz, lat, lon, params_json FROM plants WHERE NOT archived ORDER BY name"))]
+    dn = fn.donem_cozumle(donem_kodu, bugun, tz=fn.IST_AD)
+    tarih = min(dn["bit"] - timedelta(days=1), bugun)
+    bayrak = fem_sorumlu_kaynagi(tenant_id)
+    satirlar = []; hesap = 0
+    for p in plants:
+        pj = p.get("params_json") or {}
+        from pvquant.services.dengesizlik_service import segment_bilgisi as _sb
+        sb = _sb(pj)
+        rej = rejim(pj.get("tarife"), sb.get("segment"))
+        beyan = dengesizlik_sorumlusu(pj, rej, sb.get("segment"), sb.get("santral_tasir"))
+        oncelik = sozlesme_sorumlusu(tenant_id, p, tarih)
+        fark = bool(oncelik) and oncelik.get("sorumlu") != beyan.get("sorumlu") and beyan.get("kaynak") != "segment tablosu"
+        satir = {"plant_id": str(p["id"]), "ad": p["name"], "rejim": rej, "beyan": beyan, "uyelik_onceligi": oncelik, "fark": fark, "nakit": None}
+        if fark and hesap < azami_hesap:
+            try:
+                plant = {**p, "id": str(p["id"]), "archived": False}
+                a = ozet(tenant_id, plant, dn["kod"], None, bugun, hafif=True, sorumlu_bayragi="beyan")
+                b = ozet(tenant_id, plant, dn["kod"], None, bugun, hafif=True, sorumlu_bayragi="uyelik")
+                na = ((a.get("mercekler") or {}).get("nakit") or {}).get("toplam") or a.get("toplam") or {}
+                nb = ((b.get("mercekler") or {}).get("nakit") or {}).get("toplam") or b.get("toplam") or {}
+                satir["nakit"] = {"beyan_tl": na.get("tutar_tl"), "uyelik_tl": nb.get("tutar_tl"),
+                                  "fark_tl": (round(float(nb["tutar_tl"]) - float(na["tutar_tl"]), 2) if na.get("tutar_tl") is not None and nb.get("tutar_tl") is not None else None),
+                                  "sorumlu_beyan": ((a.get("mercekler") or {}).get("dengesizlik_sorumlusu") or {}).get("sorumlu"),
+                                  "sorumlu_uyelik": ((b.get("mercekler") or {}).get("dengesizlik_sorumlusu") or {}).get("sorumlu")}
+                hesap += 1
+            except Exception as ex:   # noqa: BLE001 — bir santralin hesabı rapora engel değil
+                satir["nakit"] = {"hata": f"{type(ex).__name__}: {ex}"}
+        satirlar.append(satir)
+    farkli = [x for x in satirlar if x["fark"]]
+    return {"donem": {"kod": dn["kod"], "bas": dn["bas"].isoformat(), "bit": dn["bit"].isoformat()}, "bayrak": bayrak, "santral": len(satirlar), "farkli": len(farkli),
+            "hesaplanan": hesap, "satirlar": satirlar, "yazma": "hayır — gölge rapor; kiracı bayrağı ve kayıtlı sonuçlar değişmez",
+            "not": ("Kiracı bayrağı «beyan»: canlı FEM bugünkü gibi hesaplar; «uyelik» bayrağına geçiş ayrı karar ve yetki ister." if bayrak == "beyan" else
+                    "Kiracı bayrağı «uyelik»: FEM sözleşme/onaylı üyelik önceliğini uygular; sütun beyan yolunu gösterir.")}
+
+
 def mercekler_saf(pv: pd.DataFrame | None, gelir_uevm: fn.Bilesen, edt: fn.Bilesen, kupst: fn.Bilesen, rej: str, sorumlu: dict, izgara: pd.DatetimeIndex,
                   tarife: dict | None = None, plant: dict | None = None, senaryo_fiyat: bool = False) -> dict:
     """SAF (F0, K1). İki mercek, aynı saatlik çekirdekten (dengesizlik.saatlik):
@@ -1092,7 +1136,8 @@ def _tarife_ozeti(pj: dict) -> dict | None:
 
 
 def ozet(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | None = None, bugun: date | None = None, pozisyon: dict | None = None,
-         itibariyle: datetime | None = None, girdi: dict | None = None, girdi_cikisi: dict | None = None, hafif: bool = False) -> dict:
+         itibariyle: datetime | None = None, girdi: dict | None = None, girdi_cikisi: dict | None = None, hafif: bool = False,
+         sorumlu_bayragi: str | None = None) -> dict:
     """Üretim özeti + satış geliri + uzlaştırma bileşenleri + resmî eşleme + göstergeler + üretim düşüklüğü + ileri maruziyet, tek girdi okumasıyla;
     birleşik toplam (çift sayım bekçisi: yalnız satış geliri, dengesizlik ve KÜPST toplanır) ve yeniden üretim metası.
     `pozisyon` ({kaynak: program|uretim|sabit, sabit_mwh}) verilirse SENARYO: santral ayarı yerine bu pozisyonla hesaplanır, meta.senaryo dolar, kaydedilmez."""
@@ -1127,7 +1172,7 @@ def ozet(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | None = No
     # F0 (K1): mercekler — gelir(UEVM×PTF) + brüt EDT çift sayımı kaldırıldı; varsayılan toplam NAKİT merceği (C1)
     rej = rejim(g["pj"].get("tarife"), g["segment"])
     sorumlu = dengesizlik_sorumlusu(g["pj"], rej, g["segment"], uz.get("santral_tasir"))
-    sorumlu = sorumlu_kaynagi_uygula(tenant_id, plant, g, sorumlu)   # Faz 3 tur 2 (F-07, ZR-25): yalnız kiracı bayrağı «uyelik» iken sözleşme/üyelik önceliği; varsayılan «beyan» birebir
+    sorumlu = sorumlu_kaynagi_uygula(tenant_id, plant, g, sorumlu, sorumlu_bayragi)   # Faz 3 tur 2 (F-07, ZR-25): yalnız kiracı bayrağı «uyelik» iken sözleşme/üyelik önceliği; varsayılan «beyan» birebir; `sorumlu_bayragi` gölge rapor için zorlama (kaydedilmez)
     mk = mercekler_saf(pv, gelir_nesne, uz_nesne[KOD_EDT], uz_nesne[KOD_KUPST], rej, sorumlu, g["izgara"], g["pj"].get("tarife"), plant,
                        senaryo_fiyat=bool(fo.get("senaryo_saat") or fo.get("yon_varsayilan_saat")))
     gelir_varsayilan = mk["nakit"]["bilesenler"][0]           # PTF rejiminde pozisyon×PTF; tarife rejiminde UEVM×tarife

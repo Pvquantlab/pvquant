@@ -43,7 +43,9 @@ def _sozlesme_sec(tenant_id, portfoy_id, tarih: date) -> dict | None:
 
 
 def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = None, bugun: date | None = None, tarih: date | None = None,
-          anahtar: str | None = None) -> dict:
+          anahtar: str | None = None, tur_motoru: str | None = None) -> dict:
+    """Faz 3 tur 2 P6: `tur_motoru="toplayici"` → toplayıcı portföyü aynı çekirdekle ama EŞİKSİZ (bütün sapma tek birimde netleşir, DUY m.110(6)),
+    KÜPST UEVÇB bazında, dağılım anahtarı Σ|e| (PK-01). Varsayılan: yalnız DSG."""
     bugun = bugun or pd.Timestamp.now(tz=fn.IST_AD).date()
     with_tz = fn.IST_AD
     dn = fn.donem_cozumle(kod, bugun, tz=with_tz)
@@ -51,7 +53,8 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
         p_bilgi = pv.portfoy(tenant_id, portfoy_id, tarih or min(dn["bit"] - timedelta(days=1), bugun))
     except pv.PortfoyHatasi:
         return {"durum": "portfoy_yok", "not": "Portföy bulunamadı."}
-    if p_bilgi["tur"] != "dsg":
+    toplayici = tur_motoru == "toplayici" and p_bilgi["tur"] == "toplayici"   # yalnız açık istekle (alan ucu); eski /dsg ucu toplayıcıda dsg_degil döner
+    if p_bilgi["tur"] != "dsg" and not toplayici:
         return {"durum": "dsg_degil", "portfoy_id": str(portfoy_id), "tur": p_bilgi["tur"], "not": "Bu portföy bir DSG değil; DSG netleşmesi yalnız DSG türündeki portföyler için hesaplanır."}
     uyelik_tarihi = tarih or min(dn["bit"] - timedelta(days=1), bugun)
     plants = pt.santraller(tenant_id, portfoy_id, uyelik_tarihi)
@@ -78,7 +81,7 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
     cekirdek_anahtar = yontem if yontem in ("sapma", "esit", "uretim") else "sapma"   # çekirdek yalnız üç anahtarı bilir; sabit/özel dağılım saf modülde
     kb = ds.katilimci_birlestir(programlar, kodlar, pozisyonlar, segmentler, ariza, luy)
     dsg = ds.dsg_hesapla_df(kb["programlar"], fiyat, segmentler=kb["segmentler"], ariza_sayilari=kb["ariza"], dagitim_anahtari=cekirdek_anahtar,
-                            luy_istisnalar=kb["luy"], pozisyonlar=kb["pozisyonlar"])
+                            luy_istisnalar=kb["luy"], pozisyonlar=kb["pozisyonlar"], esik_oran=(float("nan") if toplayici else None))
     dog = {p["name"]: p["uyelik"]["dogrulama"] for p in plants}
     for yeni, adlar in kb["ad_haritasi"].items():   # birleşik üyenin doğrulaması = en zayıf
         dog[yeni] = "dogrulandi" if all(dog.get(a) == "dogrulandi" for a in adlar) else "beyan"
@@ -89,7 +92,7 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
                      "plant_ids": [pid_ad[x] for x in kb["ad_haritasi"].get(a, [a]) if x in pid_ad]} for a, v in uy.items()}   # D-3: paylar plant_id anahtarlı
     onay = {p["name"]: p["uyelik"].get("onay_durumu", "onaylandi") for p in plants}   # onay sütunu yoksa (eski kayıt okuma) etiket yalnız sözleşmeye bakar
     hepsi_onayli = all(onay.get(x) == "onaylandi" for a in uy for x in kb["ad_haritasi"].get(a, [a])) if uy else None
-    dagilim = dg.dagit(dsg.get("edt_grup_tl"), dag_girdi, yontem, (soz or {}).get("parametreler_json") or {}, soz, uyelikler_onayli=hepsi_onayli)
+    dagilim = dg.dagit(dsg.get("edt_grup_tl"), dag_girdi, yontem, (soz or {}).get("parametreler_json") or {}, soz, tur=("toplayici" if toplayici else "dsg"), uyelikler_onayli=hepsi_onayli)
     per = dg.perspektifler(dsg, dagilim, dog, fiyat_ozeti["senaryo_saat"])
     bakislar = _bakislar(kb["programlar"], fiyat, dsg, kb["segmentler"], kb["ariza"], kb["luy"], kb["pozisyonlar"], izgara)   # Faz 3 tur 2 P1: NS-01..04
     son_gun = dn["bit"] - timedelta(days=1)
@@ -98,6 +101,8 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
              "belirsiz_2027": bool(k_son.belirsiz_2027 or kr.kural(dn["bas"]).belirsiz_2027), "belirsiz_gerekce": kr.BELIRSIZ_2027_GEREKCE if (k_son.belirsiz_2027 or kr.kural(dn["bas"]).belirsiz_2027) else None}
     uyelik_degisti = any((p["uyelik"]["gecerli_bas"] or "0001-01-01") > dn["bas"].isoformat() for p in plants)
     notlar = [NOT_HESAP, dagilim["notlar"][0]]
+    if toplayici:
+        notlar.append("Toplayıcı portföyü: üye eşiği yok, bütün sapma portföy biriminde netleşir (DUY m.110(6)); KÜPST santral (UEVÇB) bazında; dağılım anahtarı santralin bütün |sapma|sı (PK-01).")
     if kb["gruplar"]:
         notlar.append(NOT_B9)
     if uyelik_degisti:
