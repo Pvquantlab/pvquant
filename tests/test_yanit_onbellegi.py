@@ -117,8 +117,8 @@ def test_sarilan_uclar_kaynakta():
                "kayma", "kalibrasyon"]:   # 18.11 gezinme Parti B #5: Kalibrasyon — kayma 460–600 ms (Open-Meteo), kalibrasyon 404 önbelleğe girmez
         assert (f'plant_id, f"{uc}' in kaynak or f'plant_id, "{uc}"' in kaynak) and f'@app.get("/v1/plants/{{plant_id}}/{uc}")' in kaynak, uc
     assert kaynak.count("yanit_onbellegi.getir(") == 32   # F2 (02.12): + finans/risk (damga + 30 dk);  17.11 Santralim: + forecast, pr, runs, kirlenme; 18.11 Parti B: + kayma, kalibrasyon
-    assert kaynak.count("ttl_sn=300") == 10   # 18.11 Parti B: + portfoy, portfoy/tahmin (kiraci); sayac («bugün» geri sayımı) + 17.11 Santralim: forecast, pr, runs (koşu damgasına bağlı, 5 dk) + 17.11 KGUP: revizyon girdisi + 18.11 portfoy: tahmin, risk, revizyon-hazir
-    assert kaynak.count("yanit_onbellegi.getir_portfoy(") == 6   # 18.11 DSG/portfoy: tahmin, sapma, risk, dsg, revizyon-hazir, finansal-etki (portfoy damgasi)
+    assert kaynak.count("ttl_sn=300") == 11   # Faz 3 tur 2 (04.12): + portfoy/program (kesim saate bağlı);   # 18.11 Parti B: + portfoy, portfoy/tahmin (kiraci); sayac («bugün» geri sayımı) + 17.11 Santralim: forecast, pr, runs (koşu damgasına bağlı, 5 dk) + 17.11 KGUP: revizyon girdisi + 18.11 portfoy: tahmin, risk, revizyon-hazir
+    assert kaynak.count("yanit_onbellegi.getir_portfoy(") == 11   # Faz 3 tur 2 (04.12): + genel, program, netlesme, uyelik, dis/portfoy/finansal-etki (görünürlük sınıfı anahtarda);   # 18.11 DSG/portfoy: tahmin, sapma, risk, dsg, revizyon-hazir, finansal-etki (portfoy damgasi)
     # 18.11 gezinme Parti B #3: Portföy (GENEL BAKIŞ) beş ucu kiracı damgasıyla; gün anahtarda (bugün/yarın beklenen, pencere, varsayılan ay)
     assert kaynak.count("yanit_onbellegi.getir_kiraci(") == 5
     for uc in ('f"portfoy?bugun={_pf_gun(None)}"', 'f"portfoy/tahmin?gun={gun}&bugun={_pf_gun(None)}"', 'f"portfoy/dsg?gun={gun}&anahtar={anahtar}&grup={grup}&bugun={_pf_gun(None)}"',

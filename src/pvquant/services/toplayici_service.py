@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 from datetime import date
 
+import numpy as np
 import pandas as pd
 
 from pvquant.zaman import PIYASA_TZ
@@ -78,18 +79,31 @@ def dosya(tablo: pd.DataFrame, fmt: str) -> tuple[bytes, str, str]:
     return buf.getvalue().encode("utf-8-sig"), "text/csv; charset=utf-8", "csv"
 
 
-def uret(tenant_id, plant: dict, gun: date, fmt: str = "csv", adim: int = 60) -> dict:
-    """Teslim kesimi öncesi koşu (KGÜP kuralıyla aynı kaynak); yoksa {'hata':…}."""
+def uret(tenant_id, plant: dict, gun: date, fmt: str = "csv", adim: int = 60, senaryo: pd.Series | None = None) -> dict:
+    """Teslim kesimi öncesi koşu (KGÜP kuralıyla aynı kaynak); yoksa {'hata':…}.
+    Faz 3 tur 2 P5 (FD-15): `senaryo` (saatlik MWh, UTC index) verilirse dosyanın programı o seçeneğin santral programıdır — yalnız dosya üretir, hiçbir yere YAZMAZ/bildirmez."""
     from pvquant.services import kgup_service
     from pvquant.services.kgup_service import eak_etkin
     df, kosu = kgup_service.kaynak_kosu_df(tenant_id, plant["id"], gun, "p50", tum_kantiller=True)
     if kosu is None:
         return {"hata": "bu gün için teslim penceresi öncesinde verilmiş koşu yok", "gun": gun.isoformat()}
+    senaryo_notu = None
+    if senaryo is not None and len(senaryo):
+        sk = pd.to_numeric(senaryo, errors="coerce"); sk.index = pd.DatetimeIndex(sk.index)
+        sk.index = sk.index.tz_localize("UTC") if sk.index.tz is None else sk.index.tz_convert("UTC")
+        ts = pd.to_datetime(df["ts_utc"], utc=True)
+        yeni = sk.reindex(ts).to_numpy(dtype=float) * 1000.0
+        var = np.isfinite(yeni)
+        df = df.copy(); df.loc[var, "p50_kw"] = yeni[var]
+        for k in ("p10_kw", "p90_kw"):
+            if k in df.columns:
+                df.loc[var, k] = np.minimum(df.loc[var, k], df.loc[var, "p50_kw"]) if k == "p10_kw" else np.maximum(df.loc[var, k], df.loc[var, "p50_kw"])
+        senaryo_notu = f"program senaryo seçeneğinden ({int(var.sum())} saat); koşu kantilleri yalnız bant"
     pj = plant.get("params_json") or {}
     eak = eak_etkin(plant, gun)
     tablo = tablo_uret(df.set_index("ts_utc"), gun, pj.get("uevcb") or str(plant["id"])[:8].upper(), eak["eak_mw"], float(plant["lat"]), float(plant["lon"]), adim)
     tablo = eslesme_uygula(tablo, pj.get("toplayici_sablon"))
     icerik, mime, uz = dosya(tablo, fmt)
-    return {"gun": gun.isoformat(), "adim": adim, "satir": int(len(tablo)), "kosu": kosu, "eak": eak, "icerik": icerik, "mime": mime,
+    return {"gun": gun.isoformat(), "adim": adim, "satir": int(len(tablo)), "kosu": kosu, "eak": eak, "icerik": icerik, "mime": mime, "senaryo": senaryo_notu,
             "dosya_adi": f"TOPLAYICI_{pj.get('uevcb') or 'UEVCB'}_{gun.isoformat()}_{adim}dk.{uz}",
             "not": "smartPulse/Volue resmî şablonu teyit edilemedi; kolon adları params_json.toplayici_sablon ile eşlenir"}

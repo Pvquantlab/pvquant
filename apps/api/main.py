@@ -1972,6 +1972,18 @@ def segment_ayarla(plant_id: str, p: SegmentIstek, request: Request, claims=Depe
         seg = Segment(p.segment)
     except ValueError:
         raise HTTPException(422, f"segment: {[s.value for s in Segment]}")
+    # Faz 3 tur 2 P2 (03 §3.2 D-1, DUY m.20(4)): bugün etkin DSG üyeliği (bekliyor/onaylandı) varken toplayıcı beyanı ya da DSG dışı segment → 409 + neden
+    _pvs = _pv()
+    if p.toplayici_portfoyu or seg.value in _pvs.DSG_DISI_SEGMENTLER:
+        from datetime import date as _date
+        try:
+            _etkin = [u for u in _pvs.santralin_portfoyleri(claims["tenant_id"], plant_id, _date.today()) if u["tur"] == "dsg" and u.get("onay_durumu") in ("bekliyor", "onaylandi")]
+        except ValueError as e:
+            raise _pv_hata(e)
+        if _etkin:
+            _neden = "toplayıcı portföyü beyanı" if p.toplayici_portfoyu else f"«{seg.value}» segmenti (dengesizlik sorumluluğu taşımaz)"
+            raise HTTPException(409, f"santralın «{_etkin[0]['ad']}» DSG portföyünde etkin üyeliği var ({_etkin[0]['onay_durumu']}); {_neden} DSG üyeliğiyle çelişir "
+                                     "(DUY m.20(4)); önce üyeliği kapatın")
     anahtarlar = {"segment": seg.value}
     if p.uevcb is not None:   # v2.640 (Santralim denetimi): boş dize SİLER — eskiden `if p.uevcb:` boşu yok sayıyor, UI «Kaydedildi» diyordu
         anahtarlar["uevcb"] = p.uevcb.strip()[:32] or None
@@ -2387,11 +2399,33 @@ def dis_portfoyler(tarih: str | None = None, n: int = 50, sonraki: str | None = 
     if sonraki:
         hepsi = [x for x in hepsi if str(x["id"]) > sonraki]
     sayfa = hepsi[:n]
-    return {"schema_version": DIS_API_SEMA, "tarih": (t or pd.Timestamp.now(tz=PIYASA_TZ).date()).isoformat(),
+    tg = t or pd.Timestamp.now(tz=PIYASA_TZ).date()
+    return {"schema_version": DIS_API_SEMA, "tarih": tg.isoformat(),
             "portfoyler": [{"id": str(x["id"]), "ad": x["ad"], "tur": x["tur"], "kurulus_ad": x.get("kurulus_ad"), "dsg_kodu": x.get("dsg_kodu"),
                             "gecerli_bas": str(x.get("gecerli_bas") or ""), "gecerli_bit": (str(x["gecerli_bit"]) if x.get("gecerli_bit") else None),
-                            "uye_sayisi": x.get("uye_sayisi")} for x in sayfa],
+                            # Y-11 (03 §4.6 kısmi kapsam kuralı): anahtar portföyün bütün üyelerini kapsamıyorsa türetilmiş değer (üye sayısı) verilmez
+                            "uye_sayisi": (x.get("uye_sayisi") if _dis_portfoy_tam_kapsam(anahtar, str(x["id"]), tg) else None),
+                            "kapsam": ("tam" if _dis_portfoy_tam_kapsam(anahtar, str(x["id"]), tg) else "kismi")} for x in sayfa],
             "sonraki": (str(sayfa[-1]["id"]) if len(hepsi) > n else None)}
+
+
+def _dis_portfoy_tam_kapsam(anahtar: dict, portfoy_id: str, tarih) -> bool:
+    """Y-11: anahtarın santral kapsamı (plant_ids; None → hepsi) portföyün o tarihteki bütün üyelerini içeriyor mu? Üyesi olmayan portföy → tam (türetilecek değer yok)."""
+    from pvquant.services import api_anahtar_service as _ak
+    from pvquant.services import portfoy_varlik_service as _pvs
+    if not anahtar.get("plant_ids"):
+        return True
+    try:
+        uyeler = _pvs.uyeler(anahtar["tenant_id"], portfoy_id, tarih)
+    except Exception:   # noqa: BLE001 — okunamazsa kısmi say (fail-closed)
+        return False
+    return all(_ak.santral_izinli(anahtar, u["plant_id"]) for u in uyeler)
+
+
+def _dis_portfoy_kapsam_kapisi(anahtar: dict, portfoy_id: str, tarih) -> None:
+    _pf_uuid(portfoy_id)
+    if not _dis_portfoy_tam_kapsam(anahtar, portfoy_id, tarih):
+        raise _dis_hata(403, "portfoy_kapsam_disi", "anahtar portföyün bütün santrallerini kapsamıyor; portföy düzeyindeki türetilmiş değerler verilmez — yalnız kendi santrallerinizin santral uçlarını okuyabilirsiniz")
 
 
 @app.get("/v1/dis/portfoy/{portfoy_id}/finansal-etki", tags=["Dış API"])
@@ -2399,10 +2433,22 @@ def dis_portfoy_finansal_etki(portfoy_id: str, donem: str | None = None, uretim:
     """v2.603 (F4-I): portföy finansal etkisi (dönem YYYY-MM-DD | YYYY-Wnn | YYYY-MM | YYYY-QN | YYYY; verilmezse son tam ay): santral satırları, toplam,
     nitelik; meta damgaları (kural sicili sha/sürümü, DSG fiyat sha, hesap durumu, çıktı sürümü). Santral sonuçları gece kaydından (≤36 sa), yoksa anında.
     Tutarlar yeniden hesaptır; EPİAŞ uzlaştırma sonucu değildir."""
+    from datetime import timedelta as _td
+
+    from pvquant.ext.platform import finans as _fn
     from pvquant.services import portfoy_finans_service as pfs
     ur = _fe_uretim(uretim)
+    bugun_p = pd.Timestamp.now(tz=PIYASA_TZ).date()
     try:
-        out = pfs.donem(anahtar["tenant_id"], portfoy_id, donem, ur)
+        dn = _fn.donem_cozumle(donem, bugun_p, tz=PIYASA_TZ)
+    except ValueError as e:
+        raise _dis_hata(422, "istek_gecersiz", str(e)) from None
+    uyelik_tarihi = min(dn["bit"] - _td(days=1), bugun_p)
+    _dis_portfoy_kapsam_kapisi(anahtar, portfoy_id, uyelik_tarihi)   # Y-11: 403 portfoy_kapsam_disi — hiçbir türetilmiş değer yanıta girmez
+    try:
+        kapsam_ozeti = "tum" if not anahtar.get("plant_ids") else "k:" + ",".join(sorted(str(x) for x in anahtar["plant_ids"]))[:120]
+        out = yanit_onbellegi.getir_portfoy(anahtar["tenant_id"], portfoy_id, f"dis/portfoy/finansal-etki?donem={donem}&uretim={ur}",
+                                            lambda: pfs.donem(anahtar["tenant_id"], portfoy_id, donem, ur), sinif="dis:" + kapsam_ozeti)
     except ValueError as e:
         raise _dis_hata(422, "istek_gecersiz", str(e)) from None
     if out.get("durum") == "portfoy_yok":
@@ -4537,6 +4583,7 @@ class UyelikIstek(BaseModel):
     belge_adi: str | None = None
     belge_sha256: str | None = None
     notlar: str | None = None
+    neden: str | None = None   # Faz 3 tur 2 (D-9): geçmiş düzeltme nedeni (kapanmış aya dokunan kayıtta zorunlu)
 
 
 class UyelikGuncelle(BaseModel):
@@ -4546,6 +4593,24 @@ class UyelikGuncelle(BaseModel):
     belge_sha256: str | None = None
     notlar: str | None = None
     kaynak: str | None = None
+    neden: str | None = None   # Faz 3 tur 2 (D-9)
+    birlikte: bool | None = None   # Faz 3 tur 2 (03 §3.3 madde 5): aynı katılımcının DSG santralleri birlikte kapanır
+
+
+class KararIstek(BaseModel):
+    """Faz 3 tur 2 (D-8): üyelik/sözleşme kararı. `karar_veren_id` gövdeden alınmaz (oturumdan, tetikleyici yazar); fazladan alan yok sayılır."""
+    karar: str   # onaylandi | reddedildi | geri_cekildi
+    not_: str | None = Field(default=None, alias="not")
+
+
+class UyelikKapatIstek(BaseModel):
+    """Faz 3 tur 2 (03 §3.3 madde 5): kapanış = gecerli_bit (hariç sınır, ay başı); `birlikte` aynı katılımcının DSG santrallerini birlikte kapatır."""
+    gecerli_bit: str
+    birlikte: bool = False
+    neden: str | None = None
+    dogrulama: str | None = None     # geçmiş düzeltmede belge aynı istekte
+    belge_adi: str | None = None
+    belge_sha256: str | None = None
 
 
 class SozlesmeIstek(BaseModel):
@@ -4565,6 +4630,7 @@ class SozlesmeIstek(BaseModel):
     belge_sha256: str | None = None
     dogrulama: str = "beyan"
     notlar: str | None = None
+    neden: str | None = None   # Faz 3 tur 2 (D-9)
 
 
 class SozlesmeGuncelle(BaseModel):
@@ -4578,6 +4644,7 @@ class SozlesmeGuncelle(BaseModel):
     belge_sha256: str | None = None
     dogrulama: str | None = None
     notlar: str | None = None
+    neden: str | None = None   # Faz 3 tur 2 (D-9)
 
 
 def _pv():
@@ -4647,8 +4714,9 @@ def portfoy_ekle(p: PortfoyIstek, claims=Depends(yazma_yetkisi()), _kapi=Depends
 
 @app.get("/v1/portfoyler/{portfoy_id}")
 def portfoy_getir(portfoy_id: str, tarih: str | None = None, claims=Depends(gecerli_kullanici)):
+    _pf_uuid(portfoy_id)
     try:
-        return _pv().portfoy(claims["tenant_id"], portfoy_id, _pv_tarih(tarih))
+        return _pf_gorunur(claims, _pv().portfoy(claims["tenant_id"], portfoy_id, _pv_tarih(tarih)))   # Y-01: viewer sözleşme ayrıntısı görmez
     except ValueError as e:
         raise _pv_hata(e)
 
@@ -4667,27 +4735,65 @@ def portfoy_uyeler(portfoy_id: str, tarih: str | None = None, tum: int = 0, clai
     pv = _pv()
     try:
         pv.portfoy(claims["tenant_id"], portfoy_id)   # 404 kapısı
-        t = None if tum else (_pv_tarih(tarih) or __import__("datetime").date.today())
+        t = None if tum else (_pv_tarih(tarih) or pd.Timestamp.now(tz=PIYASA_TZ).date())
         return {"uyeler": pv.uyeler(claims["tenant_id"], portfoy_id, t)}
     except ValueError as e:
         raise _pv_hata(e)
 
 
+def _pv_hata_tur2(e: Exception) -> HTTPException:
+    """Faz 3 tur 2 (P2) hata eşlemesi: YetkiHatasi 403 (dört göz), DurumHatasi / CakismaHatasi 409 (son durum, eşzamanlı çakışan kayıt), kalanı _pv_hata (404/422)."""
+    pv = _pv()
+    if isinstance(e, pv.YetkiHatasi):
+        return HTTPException(403, str(e))
+    if isinstance(e, (pv.DurumHatasi, pv.CakismaHatasi)):
+        return HTTPException(409, str(e))
+    return _pv_hata(e)
+
+
+def _pv_aktor_rol(claims) -> dict:
+    """Karar uçları: servis onay/ret için admin rolünü aktörden okur (D-8)."""
+    return {**_pv_aktor(claims), "role": claims.get("role")}
+
+
 @app.post("/v1/portfoyler/{portfoy_id}/uyeler")
 def portfoy_uyelik_ekle(portfoy_id: str, p: UyelikIstek, claims=Depends(yazma_yetkisi()), _kapi=Depends(modul_gerekli("portfoy_dsg", yazma=True))):   # F6-E öz inceleme
+    """Faz 3 tur 2: dönüşte `uyarilar` (katılımcı/toplayıcı koşulları), `gecmis_duzeltme`, `onay_durumu` (bekliyor)."""
     try:
-        return {"id": _pv().uyelik_ekle(claims["tenant_id"], portfoy_id, p.plant_id, p.gecerli_bas, p.gecerli_bit, p.kaynak, p.dogrulama, p.belge_adi, p.belge_sha256, p.notlar,
-                                        aktor=_pv_aktor(claims))}
+        return _pv().uyelik_ekle(claims["tenant_id"], portfoy_id, p.plant_id, p.gecerli_bas, p.gecerli_bit, p.kaynak, p.dogrulama, p.belge_adi, p.belge_sha256, p.notlar,
+                                 aktor=_pv_aktor(claims), neden=p.neden, ayrinti=True)
     except ValueError as e:
-        raise _pv_hata(e)
+        raise _pv_hata_tur2(e)
 
 
 @app.put("/v1/portfoyler/{portfoy_id}/uyeler/{uyelik_id}")
 def portfoy_uyelik_guncelle(portfoy_id: str, uyelik_id: str, p: UyelikGuncelle, claims=Depends(yazma_yetkisi())):
     try:
-        return _pv().uyelik_guncelle(claims["tenant_id"], uyelik_id, aktor=_pv_aktor(claims), **p.model_dump(exclude_none=True))
+        d = p.model_dump(exclude_none=True)
+        return _pv().uyelik_guncelle(claims["tenant_id"], uyelik_id, aktor=_pv_aktor(claims), neden=d.pop("neden", None), birlikte=bool(d.pop("birlikte", False)), **d)
     except ValueError as e:
-        raise _pv_hata(e)
+        raise _pv_hata_tur2(e)
+
+
+@app.post("/v1/portfoyler/{portfoy_id}/uyeler/{uyelik_id}/kapat")
+def portfoy_uyelik_kapat(portfoy_id: str, uyelik_id: str, p: UyelikKapatIstek, claims=Depends(yazma_yetkisi())):
+    """Faz 3 tur 2 (03 §3.3 madde 5): üyelik kapatma; DSG'de aynı katılımcının santralleri `birlikte` kapanır; erken bitiş geçmiş düzeltme (`neden` + belge)."""
+    try:
+        return _pv().uyelik_kapat(claims["tenant_id"], uyelik_id, p.gecerli_bit, aktor=_pv_aktor(claims), birlikte=p.birlikte, neden=p.neden,
+                                  dogrulama=p.dogrulama, belge_adi=p.belge_adi, belge_sha256=p.belge_sha256)
+    except ValueError as e:
+        raise _pv_hata_tur2(e)
+
+
+@app.post("/v1/portfoyler/{portfoy_id}/uyeler/{uyelik_id}/karar")
+def portfoy_uyelik_karar(portfoy_id: str, uyelik_id: str, p: KararIstek, claims=Depends(yazma_yetkisi())):
+    """Faz 3 tur 2 (D-8): onay/ret admin (dört göz: açan karar veremez → 403), geri çekme yalnız açan (editor/admin); bekliyor dışı → 409."""
+    if p.karar in ("onaylandi", "reddedildi") and claims.get("role") != "admin":
+        raise HTTPException(403, "onay ve ret için admin gerekli")
+    try:
+        return _pv().uyelik_karar(claims["tenant_id"], uyelik_id, p.karar, _pv_aktor_rol(claims), not_=p.not_)
+    except ValueError as e:
+        raise _pv_hata_tur2(e)
 
 
 @app.get("/v1/sozlesmeler")
@@ -4701,11 +4807,12 @@ def sozlesmeler(portfoy_id: str | None = None, plant_id: str | None = None, tari
 
 @app.post("/v1/sozlesmeler")
 def sozlesme_ekle(p: SozlesmeIstek, claims=Depends(yonetici_yetkisi())):
+    """Faz 3 tur 2: paylar `plant_id` anahtarlı (D-3); dönüşte `gecmis_duzeltme`, `onay_durumu` (bekliyor)."""
     try:
         d = p.model_dump()
-        return {"id": _pv().sozlesme_ekle(claims["tenant_id"], d.pop("tur"), d.pop("gecerli_bas"), d.pop("gecerli_bit"), aktor=_pv_aktor(claims), **d)}
+        return _pv().sozlesme_ekle(claims["tenant_id"], d.pop("tur"), d.pop("gecerli_bas"), d.pop("gecerli_bit"), aktor=_pv_aktor(claims), ayrinti=True, **d)
     except ValueError as e:
-        raise _pv_hata(e)
+        raise _pv_hata_tur2(e)
 
 
 @app.put("/v1/sozlesmeler/{sozlesme_id}")
@@ -4713,14 +4820,72 @@ def sozlesme_guncelle(sozlesme_id: str, p: SozlesmeGuncelle, claims=Depends(yone
     try:
         return _pv().sozlesme_guncelle(claims["tenant_id"], sozlesme_id, aktor=_pv_aktor(claims), **p.model_dump(exclude_none=True))
     except ValueError as e:
-        raise _pv_hata(e)
+        raise _pv_hata_tur2(e)
+
+
+@app.post("/v1/sozlesmeler/{sozlesme_id}/karar")
+def sozlesme_karar(sozlesme_id: str, p: KararIstek, claims=Depends(yazma_yetkisi())):
+    """Faz 3 tur 2 (D-8): sözleşme kararı — onay/ret admin + dört göz (403), geri çekme yalnız açan; bekliyor dışı → 409."""
+    if p.karar in ("onaylandi", "reddedildi") and claims.get("role") != "admin":
+        raise HTTPException(403, "onay ve ret için admin gerekli")
+    try:
+        return _pv().sozlesme_karar(claims["tenant_id"], sozlesme_id, p.karar, _pv_aktor_rol(claims), not_=p.not_)
+    except ValueError as e:
+        raise _pv_hata_tur2(e)
+
+
+def _pf_uuid(portfoy_id: str) -> None:
+    """Faz 3 tur 2 P3: yol parametresi UUID değilse 422 (eskiden DB CAST hatası → 500)."""
+    try:
+        uuid.UUID(str(portfoy_id))
+    except (ValueError, AttributeError, TypeError):
+        raise HTTPException(422, "portfoy_id UUID olmalı") from None
 
 
 def _pf_kapi(claims, portfoy_id: str) -> dict:
+    _pf_uuid(portfoy_id)
     try:
         return _pv().portfoy(claims["tenant_id"], portfoy_id)
     except ValueError as e:
         raise _pv_hata(e)
+
+
+def _pa():
+    from pvquant.services import portfoy_alan_service as pa
+    return pa
+
+
+_SOZLESME_ACIK_ALANLAR = {"id", "tur", "gecerli_bas", "gecerli_bit", "dagilim_etiketi", "dogrulama_ad", "dogrulama"}
+_GIZLI_ANAHTARLAR = {"parametreler_json", "parametreler", "belge_sha256", "ucret_paylari", "paylar", "yonetim_ucreti_tl", "ucret_tl_mwh"}
+
+
+def _sozlesme_gizle(obj):
+    """Y-01 (Faz 3 tur 2 P3): `sozlesme:oku` yetkisi olmayan rolde sözleşme ayrıntısı yanıttan çıkar — sözleşme sözlükleri (dagitim_yontemi/belge_sha256
+    taşıyan) yalnız varlık/etiket alanlarıyla, iç içe her yerde pay/ücret/belge özeti anahtarları düşer. Önbelleğe bu biçim yazılır (sınıf anahtarda)."""
+    if isinstance(obj, list):
+        return [_sozlesme_gizle(x) for x in obj]
+    if isinstance(obj, dict):
+        if "dagitim_yontemi" in obj or "belge_sha256" in obj:
+            return {k: v for k, v in obj.items() if k in _SOZLESME_ACIK_ALANLAR}
+        return {k: _sozlesme_gizle(v) for k, v in obj.items() if k not in _GIZLI_ANAHTARLAR}
+    return obj
+
+
+def _pf_sinif(claims) -> str:
+    return _pa().gorunurluk_sinifi(claims)
+
+
+def _pf_gorunur(claims, obj):
+    return obj if _pa().sozlesme_gorur(claims) else _sozlesme_gizle(obj)
+
+
+def _pf_taze_kapisi(request: Request, claims, taze) -> None:
+    """Y-05 (03 §4.6): `taze=1` anında yeniden hesap yalnız `hesap:taze` izniyle (P10'a kadar editor/admin) ve oran sınırıyla (kiracı başına 20/dk)."""
+    if not taze:
+        return
+    if claims.get("role") not in ("editor", "admin"):
+        raise HTTPException(403, "taze hesap için editor ya da admin gerekli")
+    paylasimli_sinir(request, f"portfoy_taze:{claims.get('tenant_id')}", 20, 60)
 
 
 def _pf_gun(bugun: str | None) -> str:
@@ -4744,17 +4909,20 @@ def portfoyler_tahmin(portfoy_id: str, gun: int = 2, kural: str = "son", bugun: 
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/kapsama")
-def portfoy_kapsama(portfoy_id: str, gun: int = 30, taze: int = 0, bugun: str | None = None, claims=Depends(gecerli_kullanici)):
-    """v2.589 (F3-B): portföy bandının geçmiş sınavı (PICP80, Winkler; naif ve bağımsız karşılaştırma). Varsayılan: gece işinin son kaydı (≤36 sa); yoksa ya da taze=1 anında."""
+def portfoy_kapsama(portfoy_id: str, request: Request, gun: int = 30, taze: int = 0, bugun: str | None = None, kural: str = "gun_oncesi", claims=Depends(gecerli_kullanici)):
+    """v2.589 (F3-B): portföy bandının geçmiş sınavı (PICP80, Winkler; naif ve bağımsız karşılaştırma). Varsayılan: gece işinin son kaydı (≤36 sa); yoksa ya da taze=1 anında.
+    Faz 3 tur 2: `kural` gun_oncesi | program (sınav kuralın kendi bandına; ZR-12); taze=1 editor/admin + oran sınırı (Y-05)."""
     from pvquant.services import portfoy_tahmin_service as pt
     if not (7 <= gun <= 120):
         raise HTTPException(422, "gun 7-120")
-    _pf_kapi(claims, portfoy_id)
+    if kural not in pt.SINANAN_KURALLAR:
+        raise HTTPException(422, "kural " + "|".join(pt.SINANAN_KURALLAR))
+    _pf_kapi(claims, portfoy_id); _pf_taze_kapisi(request, claims, taze)
     if not taze and not bugun:
-        s = pt.son_kapsama(claims["tenant_id"], portfoy_id)
+        s = pt.son_kapsama(claims["tenant_id"], portfoy_id, kural=kural)
         if s:
             return s
-    return pt.kapsama(claims["tenant_id"], portfoy_id, gun, _pv_gun(bugun))
+    return pt.kapsama(claims["tenant_id"], portfoy_id, gun, _pv_gun(bugun), kural=kural)
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/sapma")
@@ -4772,8 +4940,9 @@ def portfoy_sapma(portfoy_id: str, donem: str | None = None, uretim: str | None 
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/risk")
-def portfoy_risk(portfoy_id: str, gun: int = 2, kural: str = "son", bugun: str | None = None, claims=Depends(gecerli_kullanici)):
-    """v2.590 (F3-C): ileriye dönük risk — portföy bandı ↔ ileri program (bildirilen KGÜP › program kesimi öncesi tahmin); riskli saatler ve etiket."""
+def portfoy_risk(portfoy_id: str, gun: int = 2, kural: str = "program", bugun: str | None = None, claims=Depends(gecerli_kullanici)):
+    """v2.590 (F3-C): ileriye dönük risk — portföy bandı ↔ ileri program (bildirilen KGÜP › program kesimi öncesi tahmin); riskli saatler ve etiket.
+    Faz 3 tur 2 (ZR-12 / FD-12): varsayılan kural «program» — etiket sınanan banda ait; «son» istenirse bant «sinanmadi» etiketiyle gelir."""
     from pvquant.services import portfoy_sapma_service as sp
     from pvquant.services import portfoy_tahmin_service as pt
     if kural not in pt.KURALLAR:
@@ -4796,7 +4965,8 @@ def portfoy_dsg_perspektif(portfoy_id: str, donem: str | None = None, uretim: st
     _pf_kapi(claims, portfoy_id); ur = _fe_uretim(uretim)
     try:
         return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/dsg?donem={donem}&uretim={ur}&anahtar={anahtar}&bugun={_pf_gun(bugun)}",
-                                             lambda: sd.donem(claims["tenant_id"], portfoy_id, donem, ur, _pv_gun(bugun), anahtar=anahtar))   # 18.11: portfoy damgasi (sozlesme/uyelik dahil)
+                                             lambda: _pf_gorunur(claims, sd.donem(claims["tenant_id"], portfoy_id, donem, ur, _pv_gun(bugun), anahtar=anahtar)),
+                                             sinif=_pf_sinif(claims))   # 18.11: portfoy damgasi (sozlesme/uyelik dahil); Faz 3 tur 2: görünürlük sınıfı anahtarda (Y-01)
     except ValueError as e:
         raise HTTPException(422, str(e))
 
@@ -4821,16 +4991,16 @@ def portfoy_revizyon(portfoy_id: str, hedef: str = "yarin", simdi: str | None = 
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/finansal-etki")
-def portfoyler_finansal_etki(portfoy_id: str, donem: str | None = None, uretim: str | None = None, taze: int = 0, bugun: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
+def portfoyler_finansal_etki(portfoy_id: str, request: Request, donem: str | None = None, uretim: str | None = None, taze: int = 0, bugun: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
     """v2.594 (F3-G): portföy finansal etkisi — santral başına Faz 2 FEM sonucu (gece kaydı ≤36 sa, yoksa anında), portföy bileşenleri (çift sayım bekçisi),
     DSG portföyünde bağımsız / DSG içi / sözleşmesel dağılım satırları ve DSG içi toplam (yerine koyma), gerçekleşen ↔ hesaplanan ↔ varsayımsal sınıfları."""
     from pvquant.services import portfoy_finans_service as pfs
-    _pf_kapi(claims, portfoy_id); ur = _fe_uretim(uretim)
+    _pf_kapi(claims, portfoy_id); ur = _fe_uretim(uretim); _pf_taze_kapisi(request, claims, taze)
     try:
-        if taze:   # taze=1 anlik yeniden hesap: onbellege girmez (bagimsiz dogrulama / finansal etki ile ayni kural)
-            return pfs.donem(claims["tenant_id"], portfoy_id, donem, ur, _pv_gun(bugun), taze=True)
+        if taze:   # taze=1 anlik yeniden hesap: onbellege girmez (bagimsiz dogrulama / finansal etki ile ayni kural); Y-05: editor/admin + oran sınırı
+            return _pf_gorunur(claims, pfs.donem(claims["tenant_id"], portfoy_id, donem, ur, _pv_gun(bugun), taze=True))
         return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/finansal-etki?donem={donem}&uretim={ur}&bugun={_pf_gun(bugun)}",
-                                             lambda: pfs.donem(claims["tenant_id"], portfoy_id, donem, ur, _pv_gun(bugun)))   # 18.11: test DB 4,9–5,5 s; gece kaydi yoksa FEM anlik kosuyordu
+                                             lambda: _pf_gorunur(claims, pfs.donem(claims["tenant_id"], portfoy_id, donem, ur, _pv_gun(bugun))), sinif=_pf_sinif(claims))   # 18.11: test DB 4,9–5,5 s; gece kaydi yoksa FEM anlik kosuyordu
     except ValueError as e:
         raise HTTPException(422, str(e))
 
@@ -4860,3 +5030,82 @@ def portfoy_gecmis_kayit(portfoy_id: str, kayit_id: str, claims=Depends(gecerli_
         raise HTTPException(404, "kayıt yok")
     return {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(), "tur": r["tur"], "donem_kodu": r["donem_kodu"], "donem_bas": r["donem_bas"].isoformat(),
             "donem_bit": r["donem_bit"].isoformat(), "sonuc": r["sonuc_json"], "meta": r["meta_json"], "kayitli": True}
+
+
+# ---------------------------------------------------------------- Faz 3 tur 2 P6 — alan uçları (03 §4.6): tek istekte alanın bütün verisi
+@app.get("/v1/portfoyler/{portfoy_id}/genel")
+def portfoy_alan_genel(portfoy_id: str, donem: str | None = None, gorunum: str = "nakit", bugun: str | None = None, claims=Depends(gecerli_kullanici)):
+    """Genel bakış: kpi, finans (kapanış kaydı önce), uretim, gunluk, santraller, eylemler (≤3). gorunum nakit | performans (mercek eşitliği yalnız PTF rejiminde, NS-08)."""
+    pa = _pa()
+    if gorunum not in pa.GORUNUMLER:
+        raise HTTPException(422, "gorunum " + "|".join(pa.GORUNUMLER))
+    _pf_kapi(claims, portfoy_id)
+    try:
+        return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/genel?donem={donem}&gorunum={gorunum}&bugun={_pf_gun(bugun)}",
+                                             lambda: _pf_gorunur(claims, pa.genel(claims["tenant_id"], portfoy_id, donem, gorunum, _pv_gun(bugun), claims)), sinif=_pf_sinif(claims))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/v1/portfoyler/{portfoy_id}/program")
+def portfoy_alan_program(portfoy_id: str, hedef: str = "yarin", simdi: str | None = None, claims=Depends(gecerli_kullanici)):
+    """Risk ve program: kesim, beklenti (bağımsız/bağımlılıklı/naif), güven (FD-13 kapısı ve nedeni), saatlik, senaryolar (kapı kapalıysa null), tercih, ρ. Yazmaz (FD-15)."""
+    from pvquant.services import portfoy_program_service as pps
+    if hedef not in pps.HEDEFLER:
+        raise HTTPException(422, "hedef " + "|".join(pps.HEDEFLER))
+    _pf_kapi(claims, portfoy_id)
+    t = None
+    if simdi:
+        try:
+            t = pd.Timestamp(simdi)
+        except (ValueError, TypeError):
+            raise HTTPException(422, "simdi ISO zaman")
+    gun_anahtari = _pf_gun(None) if t is None else t.date().isoformat()
+    saat = (pd.Timestamp.now(tz=PIYASA_TZ) if t is None else t.tz_convert(PIYASA_TZ) if t.tz is not None else t.tz_localize(PIYASA_TZ)).strftime("%H")   # kesim saate bağlı → anahtarda saat
+    return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/program?hedef={hedef}&gun={gun_anahtari}&saat={saat}",
+                                         lambda: pps.hazirla(claims["tenant_id"], portfoy_id, hedef, t), ttl_sn=300)
+
+
+@app.get("/v1/portfoyler/{portfoy_id}/senaryo/{kod}/santral-programi")
+def portfoy_senaryo_santral_programi(portfoy_id: str, kod: str, hedef: str = "yarin", simdi: str | None = None, claims=Depends(gecerli_kullanici)):
+    """Seçeneğin santral bazında saatlik programı — KGÜP sayfasının TASLAK olarak açacağı biçim; hiçbir yere yazmaz, bildirmez (FD-15)."""
+    from pvquant.services import portfoy_program_service as pps
+    h = portfoy_alan_program(portfoy_id, hedef, simdi, claims)
+    try:
+        return pps.santral_programi(h, kod)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/v1/portfoyler/{portfoy_id}/netlesme")
+def portfoy_alan_netlesme(portfoy_id: str, donem: str | None = None, anahtar: str | None = None, bugun: str | None = None, claims=Depends(gecerli_kullanici)):
+    """Netleşme ve maliyet: bakışlar (NS-01..04), saat kümesi, kural durumu (gecerli / belirsiz_2027), kaynak, dağılım (PK-01/02), kurallar, mutabakat. Analitik → bakislar null + açıklama."""
+    from pvquant.ext.platform import dagitim as dg
+    if anahtar is not None and anahtar not in dg.YONTEMLER:
+        raise HTTPException(422, "anahtar " + "|".join(dg.YONTEMLER))
+    _pf_kapi(claims, portfoy_id)
+    try:
+        return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/netlesme?donem={donem}&anahtar={anahtar}&bugun={_pf_gun(bugun)}",
+                                             lambda: _pf_gorunur(claims, _pa().netlesme(claims["tenant_id"], portfoy_id, donem, anahtar, _pv_gun(bugun), claims)), sinif=_pf_sinif(claims))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/v1/portfoyler/{portfoy_id}/uyelik")
+def portfoy_alan_uyelik(portfoy_id: str, bugun: str | None = None, claims=Depends(gecerli_kullanici)):
+    """Üyelik ve sözleşmeler: üyelik parçaları (zaman çizelgesi), sözleşme (yalnız sozlesme:oku), hazırlık listesi, denetim izi geçmişi."""
+    _pf_kapi(claims, portfoy_id)
+    return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/uyelik?bugun={_pf_gun(bugun)}",
+                                         lambda: _pf_gorunur(claims, _pa().uyelik(claims["tenant_id"], portfoy_id, _pv_gun(bugun), claims)), sinif=_pf_sinif(claims), ttl_sn=120)
+
+
+@app.get("/v1/finansal-etki/sorumlu-karsilastirma")
+def fem_sorumlu_karsilastirma(donem: str | None = None, azami_hesap: int = 20, claims=Depends(yonetici_yetkisi())):
+    """Faz 3 tur 2 (ZR-25, F-07): GÖLGE RAPOR — beyan yolu ↔ sözleşme/onaylı üyelik önceliği; yalnız yönetici; kiracı bayrağını ve kayıtları değiştirmez."""
+    from pvquant.services import finansal_etki_service as fe
+    if not (0 <= azami_hesap <= 50):
+        raise HTTPException(422, "azami_hesap 0-50")
+    try:
+        return fe.sorumlu_karsilastirma(claims["tenant_id"], donem, azami_hesap=azami_hesap)
+    except ValueError as e:
+        raise HTTPException(422, str(e))

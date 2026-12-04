@@ -30,8 +30,14 @@ from pvquant.services import portfoy_varlik_service as pv
 KURALLAR = ("son", "gun_oncesi", "program", "gun_ici")
 KURAL_AD = {"son": "En yeni tahmin", "gun_oncesi": "Gün öncesi tahmin", "program": "Program kesimi öncesi tahmin", "gun_ici": "Gün içi güncelleme"}
 GECMIS_GUN = 60
-KAPSAMA_GUN = 30
+KAPSAMA_GUN = 45            # Faz 3 tur 2 (T-05 / AT-32): 45 gün pencere, «doğrulandı» eşiği pb.DOGRULAMA_GUN = 30 gün (santral kapısıyla aynı)
 KAPSAMA_KURALI = "portfoy_gun_oncesi"
+SINANAN_KURALLAR = ("gun_oncesi", "program")   # kapsama sınavı yalnız bu yayın kurallarında; «son»/«gun_ici» bandı etiketsiz (sinanmadi)
+UFUK_GUN = 1                # sınav ufku: gün öncesi / program kesimi → 1 gün ileri (ZR-23: günlük TL koşulu ufuk başına)
+
+
+def kapsama_kurali(kural: str) -> str:
+    return f"portfoy_{kural}"
 SOZLUK_SURUMU = pb.YONTEM_SURUMU
 TAZELIK_UYARI_SAAT = 6.0
 
@@ -60,7 +66,8 @@ def santraller(tenant_id, portfoy_id, tarih: date) -> list[dict]:
             continue
         out.append({"id": u["plant_id"], "name": u["santral"], "capacity_kwp": float(u["capacity_kwp"] or 0.0), "tz": u.get("tz") or PIYASA_TZ,
                     "lat": u.get("lat"), "lon": u.get("lon"), "segment": u.get("segment"), "params_json": u.get("params_json") or {},
-                    "uyelik": {"kaynak": u["kaynak"], "dogrulama": u["dogrulama"], "gecerli_bas": u["gecerli_bas"], "gecerli_bit": u["gecerli_bit"]}})
+                    "uyelik": {"kaynak": u["kaynak"], "dogrulama": u["dogrulama"], "gecerli_bas": u["gecerli_bas"], "gecerli_bit": u["gecerli_bit"],
+                               "onay_durumu": u.get("onay_durumu"), "katilimci_kodu": u.get("katilimci_kodu")}})   # Faz 3 tur 2 (D-8): etiket için onay durumu
     return out
 
 
@@ -136,8 +143,10 @@ def saatlik(tenant_id, portfoy_id, bas: datetime | None = None, bit: datetime | 
     A, _ = artik_gecmisi(tenant_id, plants, g_bas, g_bit, "gun_oncesi")
     kaps = {p["name"]: p["capacity_kwp"] for p in plants}
     koord = {p["name"]: (float(p["lat"]), float(p["lon"])) for p in plants if p.get("lat") is not None and p.get("lon") is not None}
-    ks = kapsama_sonucu if kapsama_sonucu is not None else son_kapsama(tenant_id, portfoy_id)
-    o = pb.portfoy_tahmini(tahminler, kaps, A if not A.empty else None, tz, koord, (ks or {}).get("metrik"))
+    # T-02 / AT-14: etiket sınanan banda ait — sınav yalnız bandın kendi yayın kuralıyla okunur; «son»/«gun_ici» için sınav yok → «sinanmadi»
+    ks = kapsama_sonucu if kapsama_sonucu is not None else (son_kapsama(tenant_id, portfoy_id, kural=kural) if kural in SINANAN_KURALLAR else None)
+    sinav_kurali = ((ks or {}).get("meta") or {}).get("secim_kurali") or (kural if ks else None)
+    o = pb.portfoy_tahmini(tahminler, kaps, A if not A.empty else None, tz, koord, (ks or {}).get("metrik"), kural=kural, sinav_kurali=sinav_kurali)
     s = o["saatlik"]
     # tazelik
     yayinlar = {ad: k["run_at"] for ad, k in kunye.items() if k.get("run_at")}
@@ -164,7 +173,10 @@ def saatlik(tenant_id, portfoy_id, bas: datetime | None = None, bit: datetime | 
             "santral": len(plants), "kapasite_kwp": o["kapasite_kwp"], "katkilar": katki, "tahmin_yok": o["hizalama"]["tahmin_yok"], "eksik_saat": o["hizalama"]["eksik_saat"],
             "tazelik": taz, "saatlik": kayit, "gunluk": gun, "gunluk_meta": o["gunluk_meta"],
             "korelasyon": {"durum": ko["durum"], "n_gun": ko["n_gun"], "n_saat": ko["n_saat"], "yontem": ko["yontem"], "rho": rho, "gecmis_gun": gecmis_gun},
-            "bolge": o["bolge"], "belirsizlik": {**o["belirsizlik"], "kapsama": (ks or {}).get("metrik"), "kapsama_hesap_zamani": (ks or {}).get("hesap_zamani")},
+            "bolge": o["bolge"], "belirsizlik": {**o["belirsizlik"], "kapsama": (ks or {}).get("metrik") if o["belirsizlik"]["sinav_uyumlu"] else None,
+                                                 "kapsama_hesap_zamani": (ks or {}).get("hesap_zamani") if o["belirsizlik"]["sinav_uyumlu"] else None,
+                                                 "gunluk_kapsama": ((ks or {}).get("meta") or {}).get("gunluk_sinav") if o["belirsizlik"]["sinav_uyumlu"] else None,
+                                                 "ufuk_gun": UFUK_GUN if o["belirsizlik"]["sinav_uyumlu"] else None},
             "yontem": o["yontem"], "sozluk_surumu": SOZLUK_SURUMU}
 
 
@@ -191,17 +203,20 @@ def gunler(tenant_id, portfoy_id, gun: int = 7, kural: str = "son", bugun: date 
 
 
 # ---------------------------------------------------------------- kapsama sınavı (portföy toplamı)
-def kapsama(tenant_id, portfoy_id, gun: int = KAPSAMA_GUN, bugun: date | None = None, tarih: date | None = None) -> dict:
-    """Son `gun` tam yerel gün: her santral gün öncesi seçimli bant, portföy bandı ρ ile (aynı pencere, örneklem içi), ölçüm Σ y; PICP sınavı.
-    Üyelik `tarih` (varsayılan bugün) itibarıyla; pencere içinde üyelik değiştiyse meta uyarır."""
+def kapsama(tenant_id, portfoy_id, gun: int = KAPSAMA_GUN, bugun: date | None = None, tarih: date | None = None, kural: str = "gun_oncesi") -> dict:
+    """Son `gun` tam yerel gün (varsayılan 45; «doğrulandı» için ≥ 30 gün — eksik günler pencereyi düşürmez, T-05): her santral `kural` seçimli bant
+    (gun_oncesi | program), portföy bandı ρ ile (aynı pencere, örneklem içi), ölçüm Σ y; saatlik PICP sınavı + günlük toplam sınavı (ZR-23; ufuk 1 gün).
+    Üyelik `tarih` (varsayılan bugün) itibarıyla; pencere içinde üyelik değiştiyse meta uyarır. Kayıt kuralı `portfoy_{kural}`."""
+    if kural not in SINANAN_KURALLAR:
+        raise ValueError("kural " + "|".join(SINANAN_KURALLAR))
     tz0 = PIYASA_TZ; bugun = _tarih(bugun, tz0); tarih = tarih or bugun
     plants = santraller(tenant_id, portfoy_id, tarih)
     if not plants:
-        return {"durum": "uye_yok", "santral": 0, "metrik": pb.kapsama_sinavi(pd.DataFrame(), 1.0)}
+        return {"durum": "uye_yok", "santral": 0, "metrik": pb.kapsama_sinavi(pd.DataFrame(), 1.0), "kural": kapsama_kurali(kural)}
     tz = _portfoy_tz(plants)
     bas, bit = _utc(bugun - timedelta(days=gun), tz), _utc(bugun, tz)
-    A, gecmis = artik_gecmisi(tenant_id, plants, bas, bit, "gun_oncesi")
-    ko = pb.korelasyon(A if not A.empty else None)
+    A, gecmis = artik_gecmisi(tenant_id, plants, bas, bit, kural)
+    ko = pb.korelasyon(A if not A.empty else None, tz=tz)
     tah = {ad: (g[["p50", "p10", "p90"]] if not g.empty else None) for ad, g in gecmis.items()}
     h = pb.hizala(tah)
     kaps = {p["name"]: p["capacity_kwp"] for p in plants}
@@ -214,35 +229,50 @@ def kapsama(tenant_id, portfoy_id, gun: int = KAPSAMA_GUN, bugun: date | None = 
     else:
         e = e_naif = e_bag = pd.DataFrame()
     m = pb.kapsama_sinavi(e, kap, tz=tz); mn = pb.kapsama_sinavi(e_naif, kap, tz=tz); mb = pb.kapsama_sinavi(e_bag, kap, tz=tz)
+    # ZR-23: günlük toplam sınavı (gün bloğu bandı ↔ günlük Σ y), aynı pencere, örneklem içi
+    gunluk_sinav = pb.gunluk_kapsama_sinavi(pd.DataFrame())
+    if h["santral"] and not e.empty:
+        ga = pb.gunluk_artiklar(A, tz) if not A.empty else pd.Series(dtype=float)
+        g, g_meta = pb.gunluk(s.assign(eksik=s["eksik"] if "eksik" in s else False), tz, ga)
+        if not g.empty and g_meta.get("durum") == "ampirik":
+            yi = pd.DatetimeIndex(e.index).tz_convert(tz).date
+            y_gun = e["y"].groupby(yi).sum(min_count=1) / 1000.0
+            gg = g.assign(y_mwh=y_gun.reindex(g.index)).dropna(subset=["y_mwh"])
+            gunluk_sinav = pb.gunluk_kapsama_sinavi(gg)
+        gunluk_sinav["bant_yontemi"] = g_meta.get("yontem"); gunluk_sinav["bant_durumu"] = g_meta.get("durum")
     uyelik_degisti = any((p["uyelik"]["gecerli_bas"] or "0001-01-01") > (bugun - timedelta(days=gun)).isoformat() for p in plants)
-    return {"durum": "ok", "portfoy_id": str(portfoy_id), "kural": KAPSAMA_KURALI, "gun": gun, "donem": {"bas": (bugun - timedelta(days=gun)).isoformat(), "bit": bugun.isoformat()},
-            "kapasite_kwp": kap, "santral": h["santral"], "tahmin_yok": h["tahmin_yok"], "metrik": m,
+    return {"durum": "ok", "portfoy_id": str(portfoy_id), "kural": kapsama_kurali(kural), "secim_kurali": kural, "gun": gun, "ufuk_gun": UFUK_GUN,
+            "donem": {"bas": (bugun - timedelta(days=gun)).isoformat(), "bit": bugun.isoformat()},
+            "kapasite_kwp": kap, "santral": h["santral"], "tahmin_yok": h["tahmin_yok"], "metrik": m, "gunluk_sinav": gunluk_sinav, "nominal_not": pb.NOMINAL_NOT,
             "karsilastirma": {"naif": {k: mn.get(k) for k in ("picp80", "p10_alti", "p90_ustu", "bant_genisligi_oran", "winkler_kw")},
                               "bagimsiz": {k: mb.get(k) for k in ("picp80", "p10_alti", "p90_ustu", "bant_genisligi_oran", "winkler_kw")}},
             "korelasyon": {"durum": ko["durum"], "n_gun": ko["n_gun"], "n_saat": ko["n_saat"], "yontem": ko["yontem"], "rho": ko["rho"].round(3).to_dict() if ko.get("rho") is not None else None},
             "meta": {"sozluk_surumu": SOZLUK_SURUMU, "tz": tz, "uyelik_tarihi": tarih.isoformat(), "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, tarih),
                      "uyelik_pencerede_degisti": bool(uyelik_degisti), "rho_orneklem": "örneklem içi (sınav penceresiyle aynı artıklar)",
-                     "secim": "gün öncesi (yerel gün başlamadan önceki son yayın), geriye bakışlı ve elle koşular dışarıda", "olcum": f"SCADA {_ks.sql_kosulu('rapor')}, gündüz saatleri"}}
+                     "secim_kurali": kural, "ufuk_gun": UFUK_GUN, "gunluk_sinav": gunluk_sinav, "nominal_not": pb.NOMINAL_NOT,
+                     "secim": (KURAL_AD[kural] + " (yerel gün başlamadan önceki son yayın), geriye bakışlı ve elle koşular dışarıda"), "olcum": f"SCADA {_ks.sql_kosulu('rapor')}, gündüz saatleri"}}
 
 
 def kapsama_kaydet(tenant_id, portfoy_id, sonuc: dict) -> str:
     """YALNIZ EKLEME: dogrulama_sonuc, plant_id NULL (portföy), kural «portfoy_gun_oncesi»; meta portföy kimliği + üyelik anlık görüntüsü."""
     if sonuc.get("durum") != "ok":
         raise ValueError("kaydedilecek sonuç yok (üye yok)")
-    meta = {**sonuc["meta"], "portfoy_id": str(portfoy_id), "kural": KAPSAMA_KURALI, "kaynak": "scada", "donem": sonuc["donem"], "santral": sonuc["santral"],
+    kural = sonuc.get("kural") or KAPSAMA_KURALI
+    meta = {**sonuc["meta"], "portfoy_id": str(portfoy_id), "kural": kural, "kaynak": "scada", "donem": sonuc["donem"], "santral": sonuc["santral"],
             "tahmin_yok": sonuc["tahmin_yok"], "kapasite_kwp": sonuc["kapasite_kwp"], "korelasyon": sonuc["korelasyon"], "karsilastirma": sonuc["karsilastirma"]}
     with tenant_baglami(tenant_id) as s:
         return str(s.execute(text(
             "INSERT INTO dogrulama_sonuc(tenant_id, plant_id, donem_bas, donem_bit, kural, kaynak, sozluk_surumu, metrik_json, meta_json) "
             "VALUES(CAST(:t AS uuid), NULL, :a, :b, :k, 'scada', :sv, CAST(:m AS jsonb), CAST(:me AS jsonb)) RETURNING id"),
-            {"t": str(tenant_id), "a": sonuc["donem"]["bas"], "b": sonuc["donem"]["bit"], "k": KAPSAMA_KURALI, "sv": SOZLUK_SURUMU,
+            {"t": str(tenant_id), "a": sonuc["donem"]["bas"], "b": sonuc["donem"]["bit"], "k": kural, "sv": SOZLUK_SURUMU,
              "m": json.dumps(sonuc["metrik"], default=str), "me": json.dumps(meta, default=str)}).scalar())
 
 
-def son_kapsama(tenant_id, portfoy_id, azami_yas_saat: float | None = 36.0) -> dict | None:
+def son_kapsama(tenant_id, portfoy_id, azami_yas_saat: float | None = 36.0, kural: str = "gun_oncesi") -> dict | None:
+    """Son kapsama kaydı — yalnız istenen yayın kuralının sınavı (`portfoy_{kural}`); başka kuralın sınavı okunmaz (T-02)."""
     with tenant_baglami(tenant_id) as s:
         r = s.execute(text("SELECT id, hesap_zamani, donem_bas, donem_bit, metrik_json, meta_json FROM dogrulama_sonuc WHERE plant_id IS NULL AND kural = :k "
-                           "AND meta_json->>'portfoy_id' = :p ORDER BY hesap_zamani DESC LIMIT 1"), {"k": KAPSAMA_KURALI, "p": str(portfoy_id)}).mappings().first()
+                           "AND meta_json->>'portfoy_id' = :p ORDER BY hesap_zamani DESC LIMIT 1"), {"k": kapsama_kurali(kural), "p": str(portfoy_id)}).mappings().first()
     if r is None:
         return None
     if azami_yas_saat is not None and (datetime.now(timezone.utc) - r["hesap_zamani"]).total_seconds() > azami_yas_saat * 3600:

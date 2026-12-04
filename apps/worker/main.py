@@ -513,66 +513,116 @@ def gece_finansal_etki(plant):
     return "; ".join(out)
 
 
-def gece_portfoy(bugun=None):
-    """v2.593 (Faz 3 F3-F): portföy gece hesabı — KÜRESEL iş (kiracı × bugün geçerli portföy): portföy tahmin bandı kapsama sınavı (dogrulama_sonuc, plant_id NULL),
-    dünün ve ayın sapma görünümü, DSG portföylerinde üç perspektif, bugün+yarın portföy tahmini → portfoy_sonuc (YALNIZ EKLEME; üyelik/sözleşme anlık görüntüsü meta'da).
-    Veri olmayan dönem atlanır (uydurulmaz). Santral tahmini, uzlaştırma ve FEM servisleri DOKUNULMAZ."""
-    from zoneinfo import ZoneInfo
-
+def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
+    """Faz 3 tur 2 P1/P3 (ZR-10, F-05, Y-13): BİR portföyün gece hesabı. İstisna yukarı fırlatılır (gece_portfoy portföy başına jobs_log satırını `error` yazar)."""
     from pvquant.ext.platform import finans as fn
     from pvquant.services import portfoy_dsg_service as sd
     from pvquant.services import portfoy_finans_service as pfs
+    from pvquant.services import portfoy_revizyon_service as rv
     from pvquant.services import portfoy_sapma_service as sp
     from pvquant.services import portfoy_tahmin_service as pt
+    from pvquant.services import portfoy_varlik_service as pv
+    pid = pf["id"]; parca = []
+    k = pt.kapsama(tid, pid, gun=pt.KAPSAMA_GUN, bugun=bugun)
+    if k.get("durum") == "ok" and k["metrik"]["n_saat"]:
+        pt.kapsama_kaydet(tid, pid, k); parca.append(f"kapsama {k['metrik']['durum']} picp={k['metrik']['picp80']}")
+    else:
+        parca.append("kapsama: veri yok, atlandı")
+    try:   # P4 (T-02): program kuralının kendi sınavı (etiket sınanan banda ait)
+        kp = pt.kapsama(tid, pid, gun=pt.KAPSAMA_GUN, bugun=bugun, kural="program")
+        if kp.get("durum") == "ok" and kp["metrik"]["n_saat"]:
+            pt.kapsama_kaydet(tid, pid, kp); parca.append(f"kapsama(program) {kp['metrik']['durum']}")
+    except TypeError:   # eski imza (kural parametresi yok) — P4 öncesi
+        pass
+    donemler = [(bugun - dt.timedelta(days=1)).isoformat(), fn.donem_kodu(bugun, "ay")]
+    for kod in donemler:
+        o = sp.donem(tid, pid, kod, bugun=bugun)
+        if o.get("durum") == "ok" and o["ozet"]["gerceklesen"]["saat"]:
+            pv.sonuc_kaydet(tid, pid, "sapma", {"kod": kod, "bas": o["donem"]["bas"], "bit": o["donem"]["bit"]}, o, {**o["meta"], "kapsama": o["kapsama"]})
+            parca.append(f"sapma {kod}: {o['ozet']['program_sapma']['mwh']} MWh")
+        else:
+            parca.append(f"sapma {kod}: ölçüm yok, atlandı")
+        d = None
+        if pf["tur"] == "dsg":   # v2.601 (F4-G): DSG dönemi BİR kez hesaplanır; finans satırı aynı sonucu kullanır
+            d = sd.donem(tid, pid, kod, bugun=bugun)
+            if d.get("durum") == "ok" and d["dsg"].get("n_saat"):
+                pv.sonuc_kaydet(tid, pid, "dsg", {"kod": kod, "bas": d["donem"]["bas"], "bit": d["donem"]["bit"]}, d, d["meta"])
+                parca.append(f"dsg {kod}: {d['perspektifler']['ozet']['etiket']}")
+            else:
+                parca.append(f"dsg {kod}: {d.get('durum') or 'veri yok'}, atlandı")
+        f = pfs.donem(tid, pid, kod, bugun=bugun, dsg_sonuc=d, kapanis_oku=False)
+        if f.get("durum") == "ok" and f["toplam"]["tutar_tl"] is not None:
+            pv.sonuc_kaydet(tid, pid, "finans", {"kod": kod, "bas": f["donem"]["bas"], "bit": f["donem"]["bit"]}, f, f["meta"])
+            parca.append(f"finans {kod}: {f['toplam']['tutar_tl']} TL ({f['toplam']['nitelik']}; {f['meta']['hesap_durumu']})")
+        else:
+            parca.append(f"finans {kod}: hesaplanamadı, atlandı")
+    # P1 (F-05, E-07): önceki ayın KAPANIŞ kaydı — ayın ilk 3 günü, FEM gece kaydı bitince (hesap durumu tam/kismi), bir kez (revizyon ayrı yol)
+    if bugun.day <= 3:
+        onceki = fn.donem_kodu((bugun.replace(day=1) - dt.timedelta(days=1)), "ay")
+        if pv.son_sonuc(tid, pid, "kapanis", onceki, azami_yas_saat=None) is None:
+            d_on = sd.donem(tid, pid, onceki, bugun=bugun) if pf["tur"] == "dsg" else None
+            fk = pfs.donem(tid, pid, onceki, bugun=bugun, dsg_sonuc=d_on, kapanis_oku=False)
+            if fk.get("durum") == "ok" and fk["toplam"]["tutar_tl"] is not None and fk["meta"].get("hesap_durumu") in ("tam", "kismi"):
+                pv.sonuc_kaydet(tid, pid, "kapanis", {"kod": onceki, "bas": fk["donem"]["bas"], "bit": fk["donem"]["bit"]}, fk, {**fk["meta"], "kapanis": True})
+                parca.append(f"kapanis {onceki}: {fk['toplam']['tutar_tl']} TL ({fk['meta']['hesap_durumu']})")
+            else:
+                parca.append(f"kapanis {onceki}: hazır değil ({(fk.get('meta') or {}).get('hesap_durumu') or fk.get('durum')}), atlandı")
+    t = pt.saatlik(tid, pid, kural="son", bugun=bugun)
+    if t.get("durum") == "ok" and t["pencere"]["n_saat"]:
+        pv.sonuc_kaydet(tid, pid, "tahmin", {"kod": bugun.isoformat(), "bas": bugun.isoformat(), "bit": (bugun + dt.timedelta(days=2)).isoformat()}, t,
+                        {"uyelik_anlik": pv.uyelik_anlik(tid, pid, bugun), "kural": t["kural"], "belirsizlik": t["belirsizlik"]["durum"], "yontem": t["yontem"]})
+        parca.append(f"tahmin {t['pencere']['n_saat']} sa ({t['belirsizlik']['durum']})")
+    else:
+        parca.append("tahmin: koşu yok, atlandı")
+    # P3 (Y-13, ZR-16): karar anında gösterilen revizyon önerileri ve ileri risk arşivlenir (yalnız ekleme)
+    try:
+        hz = rv.hazirla(tid, pid, "yarin", None)
+        if hz.get("durum") == "ok":
+            on = rv.oneriler_hazirdan(hz, None)
+            pv.sonuc_kaydet(tid, pid, "revizyon", {"kod": on.get("gun") or bugun.isoformat(), "bas": on.get("gun") or bugun.isoformat(), "bit": on.get("gun") or bugun.isoformat()},
+                            on, {"uyelik_anlik": pv.uyelik_anlik(tid, pid, bugun), "hedef": "yarin"})
+            parca.append(f"revizyon {len(on.get('oneriler') or [])} öneri")
+            if hz.get("risk"):
+                pv.sonuc_kaydet(tid, pid, "risk", {"kod": on.get("gun") or bugun.isoformat(), "bas": on.get("gun") or bugun.isoformat(), "bit": on.get("gun") or bugun.isoformat()},
+                                hz["risk"], {"uyelik_anlik": pv.uyelik_anlik(tid, pid, bugun), "kural": hz.get("kural")})
+    except Exception as e:   # noqa: BLE001 — arşiv kaydı hesabı düşürmez; günlüğe
+        parca.append(f"revizyon arşivi: {type(e).__name__}")
+    return parca
+
+
+def gece_portfoy(bugun=None):
+    """v2.593 (Faz 3 F3-F) → Faz 3 tur 2 P1/P3: portföy gece hesabı — KÜRESEL iş (kiracı × bugün geçerli portföy). Portföy başına ayrı `jobs_log` satırı
+    (job `gece_portfoy_portfoy`, plant_id NULL, detail portföy kimliği); bir portföyün istisnası o satırı `error` yapar ve iş sonunda RuntimeError ile
+    toplam satırı da `error` olur (hizmet uyarısı tetiklenir; ZR-10). Veri olmayan dönem atlanır (uydurulmaz). Santral tahmini, uzlaştırma ve FEM DOKUNULMAZ."""
+    from zoneinfo import ZoneInfo
+
     from pvquant.services import portfoy_varlik_service as pv
     bugun = bugun or dt.datetime.now(ZoneInfo(PIYASA_TZ)).date()
     with sistem_baglami() as s:
         kiracilar = [str(r[0]) for r in s.execute(text("SELECT id FROM tenants WHERE status = 'active'"))]
-    out = []
+    out = []; hatali = []
     for tid in kiracilar:
         try:
             portfoyler = pv.portfoyler(tid, tarih=bugun)
         except Exception as e:   # noqa: BLE001 — bir kiracının listesi okunamazsa diğerleri sürer
-            out.append(f"{tid[:8]}: liste hatası {type(e).__name__}"); continue
+            out.append(f"{tid[:8]}: liste hatası {type(e).__name__}"); hatali.append(f"{tid[:8]} liste"); continue
         for pf in portfoyler:
-            pid = pf["id"]; parca = []
+            bas = dt.datetime.now(dt.timezone.utc); durum = "ok"
             try:
-                k = pt.kapsama(tid, pid, gun=30, bugun=bugun)
-                if k.get("durum") == "ok" and k["metrik"]["n_saat"]:
-                    pt.kapsama_kaydet(tid, pid, k); parca.append(f"kapsama {k['metrik']['durum']} picp={k['metrik']['picp80']}")
-                else:
-                    parca.append("kapsama: veri yok, atlandı")
-                for kod in ((bugun - dt.timedelta(days=1)).isoformat(), fn.donem_kodu(bugun, "ay")):
-                    o = sp.donem(tid, pid, kod, bugun=bugun)
-                    if o.get("durum") == "ok" and o["ozet"]["gerceklesen"]["saat"]:
-                        pv.sonuc_kaydet(tid, pid, "sapma", {"kod": kod, "bas": o["donem"]["bas"], "bit": o["donem"]["bit"]}, o, {**o["meta"], "kapsama": o["kapsama"]})
-                        parca.append(f"sapma {kod}: {o['ozet']['program_sapma']['mwh']} MWh")
-                    else:
-                        parca.append(f"sapma {kod}: ölçüm yok, atlandı")
-                    d = None
-                    if pf["tur"] == "dsg":   # v2.601 (F4-G): DSG dönemi BİR kez hesaplanır; finans satırı aynı sonucu kullanır (Faz 3 inceleme 5–6)
-                        d = sd.donem(tid, pid, kod, bugun=bugun)
-                        if d.get("durum") == "ok" and d["dsg"].get("n_saat"):
-                            pv.sonuc_kaydet(tid, pid, "dsg", {"kod": kod, "bas": d["donem"]["bas"], "bit": d["donem"]["bit"]}, d, d["meta"])
-                            parca.append(f"dsg {kod}: {d['perspektifler']['ozet']['etiket']}")
-                        else:
-                            parca.append(f"dsg {kod}: {d.get('durum') or 'veri yok'}, atlandı")
-                    f = pfs.donem(tid, pid, kod, bugun=bugun, dsg_sonuc=d)   # v2.594 (F3-G): santral FEM kayıtları (03:55) + DSG perspektifi → portföy finansal satırı
-                    if f.get("durum") == "ok" and f["toplam"]["tutar_tl"] is not None:
-                        pv.sonuc_kaydet(tid, pid, "finans", {"kod": kod, "bas": f["donem"]["bas"], "bit": f["donem"]["bit"]}, f, f["meta"])
-                        parca.append(f"finans {kod}: {f['toplam']['tutar_tl']} TL ({f['toplam']['nitelik']}; {f['meta']['hesap_durumu']})")
-                    else:
-                        parca.append(f"finans {kod}: hesaplanamadı, atlandı")
-                t = pt.saatlik(tid, pid, kural="son", bugun=bugun)
-                if t.get("durum") == "ok" and t["pencere"]["n_saat"]:
-                    pv.sonuc_kaydet(tid, pid, "tahmin", {"kod": bugun.isoformat(), "bas": bugun.isoformat(), "bit": (bugun + dt.timedelta(days=2)).isoformat()}, t,
-                                    {"uyelik_anlik": pv.uyelik_anlik(tid, pid, bugun), "kural": t["kural"], "belirsizlik": t["belirsizlik"]["durum"], "yontem": t["yontem"]})
-                    parca.append(f"tahmin {t['pencere']['n_saat']} sa ({t['belirsizlik']['durum']})")
-                else:
-                    parca.append("tahmin: koşu yok, atlandı")
-            except Exception as e:   # noqa: BLE001 — bir portföyün hatası diğerlerini düşürmez; günlüğe yazılır
-                parca.append(f"HATA {type(e).__name__}: {e}")
-            out.append(f"{pf['ad']}: " + "; ".join(parca))
+                parca = _portfoy_isi(tid, pf, bugun)
+                det = f"{pf['ad']} ({str(pf['id'])[:8]}): " + "; ".join(parca)
+                if all(("atlandı" in p or "atlandi" in p) for p in parca):
+                    durum = "atlandi"
+            except Exception as e:   # noqa: BLE001 — bir portföyün hatası diğerlerini düşürmez; satırı error, günlüğe tam iz
+                traceback.print_exc()
+                durum = "error"; det = f"{pf['ad']} ({str(pf['id'])[:8]}): HATA {type(e).__name__}: {e}"; hatali.append(pf["ad"])
+            with sistem_baglami() as s:
+                s.execute(text("INSERT INTO jobs_log(job, tenant_id, plant_id, started, finished, status, detail, sonuc_json) "
+                               "VALUES('gece_portfoy_portfoy', CAST(:t AS uuid), NULL, :b, now(), :s, :d, CAST(:sj AS jsonb))"),
+                          {"t": tid, "b": bas, "s": durum, "d": det[:500], "sj": _json.dumps({"portfoy_id": str(pf["id"]), "ad": pf["ad"], "durum": durum})})
+            out.append(det)
+    if hatali:
+        raise RuntimeError(f"{len(hatali)} portföy hatalı: {', '.join(hatali[:5])} | " + " | ".join(out)[:400])
     return " | ".join(out) if out else "portföy yok"
 
 

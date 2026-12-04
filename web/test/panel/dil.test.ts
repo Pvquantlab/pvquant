@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const DOSYALAR = [
   "shell/Kabuk.tsx", "App.tsx",
-  "features/sayfalar/Portfoy.tsx", "features/sayfalar/Dogruluk.tsx", "features/sayfalar/Tahminler.tsx", "features/sayfalar/Takvim.tsx", "features/sayfalar/Olaylar.tsx", "features/sayfalar/Mutabakat.tsx", "features/sayfalar/FinansalEtki.tsx", "features/sayfalar/Portfoyler.tsx", "features/sayfalar/Sayac.tsx",
+  "features/sayfalar/Dogruluk.tsx", "features/sayfalar/Tahminler.tsx", "features/sayfalar/Takvim.tsx", "features/sayfalar/Olaylar.tsx", "features/sayfalar/Mutabakat.tsx", "features/sayfalar/FinansalEtki.tsx", "features/sayfalar/Portfoyler.tsx", "features/sayfalar/Sayac.tsx",
   "features/sayfalar/Aylik.tsx", "features/sayfalar/Digerleri.tsx", "features/sayfalar/Hakkinda.tsx",
   "features/sayfalar/JsonOnizleme.tsx", "features/santralim/Santralim.tsx", "features/giris/Giris.tsx",
   "features/genel/GenelBakis.tsx",   // v2.608 (Faz 5 F5-B)
@@ -20,6 +20,12 @@ const DOSYALAR = [
   "features/sayfalar/finans/grafik/KopruCubugu.tsx", "features/sayfalar/finans/grafik/UretimKiyas.tsx", "features/sayfalar/finans/grafik/NedenCubuklari.tsx",
   "features/sayfalar/finans/grafik/AralikCizgisi.tsx", "features/sayfalar/finans/grafik/SaatlikRisk.tsx", "features/sayfalar/finans/grafik/ProgramSecenekleri.tsx",
   "lib/finansMetin.ts", "lib/finansMercek.ts", "lib/finansRisk.ts",
+  // Faz 3 tur 2 P7 (04.12.2026): Portföy dört alan (Portfoy.tsx kaldırıldı)
+  "features/sayfalar/portfoy/AlanUst.tsx", "features/sayfalar/portfoy/GenelBakis.tsx", "features/sayfalar/portfoy/RiskProgram.tsx", "features/sayfalar/portfoy/NetlesmeMaliyet.tsx",
+  "features/sayfalar/portfoy/UyelikSozlesme.tsx", "features/sayfalar/portfoy/UyelikCekmecesi.tsx", "features/sayfalar/portfoy/KgupHazirlik.tsx", "features/sayfalar/portfoy/ortak.tsx",
+  "features/sayfalar/portfoy/grafik/GunlukSeyir.tsx", "features/sayfalar/portfoy/grafik/AralikKarsilastirma.tsx", "features/sayfalar/portfoy/grafik/SaatlikProgram.tsx", "features/sayfalar/portfoy/grafik/SenaryoNoktalari.tsx",
+  "features/sayfalar/portfoy/grafik/BagimlilikHaritasi.tsx", "features/sayfalar/portfoy/grafik/UyelikZamani.tsx", "features/sayfalar/portfoy/grafik/IraksakCubuk.tsx", "features/sayfalar/portfoy/grafik/ortak.tsx",
+  "lib/portfoyMetin.ts",
 ];
 
 // iç terim → müşteri dili (karşılık yalnız hata mesajı için)

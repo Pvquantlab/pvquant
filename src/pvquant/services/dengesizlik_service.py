@@ -767,40 +767,107 @@ def oneri_kantili(fiyat: pd.DataFrame, kat: d.Katsayilar | None = None) -> dict:
 def _para_payi(pay: pd.Series, edt_grup: pd.Series) -> float:
     """29.10 — üyenin grubun EDT'sindeki payı: saatlik payların |grup EDT|'siyle ağırlıklı ortalaması (para payı). Grup EDT'si
     her saatte 0 ise (netleşecek bir şey yok) düz ortalama."""
-    w = edt_grup.abs()
-    return float((pay * w).sum() / w.sum()) if float(w.sum()) > 0 else float(pay.mean())
+    m = pay.notna()                                   # PK-02: paydası 0 olan saat (pay NaN) para payına girmez
+    w = edt_grup.abs().where(m, 0.0)
+    if float(w.sum()) > 0:
+        return float((pay.fillna(0.0) * w).sum() / w.sum())
+    return float(pay[m].mean()) if m.any() else float("nan")
+
+
+class UevcbBilesenleri:
+    """`DataFrame.attrs["uevcb"]` taşıyıcısı: pandas, attrs'ı `==` ile karşılaştırır (concat/__finalize__); içinde DataFrame olan düz liste
+    «truth value ambiguous» hatası verir. Bu sarmalayıcı kimlik eşitliğiyle karşılaştırılır."""
+    __slots__ = ("liste",)
+
+    def __init__(self, liste: list[dict]):
+        self.liste = list(liste)
+
+    def __eq__(self, other):
+        return self is other
+
+    def __hash__(self):
+        return id(self)
+
+    def __iter__(self):
+        return iter(self.liste)
+
+    def __len__(self):
+        return len(self.liste)
+
+    def __bool__(self):
+        return bool(self.liste)
+
+
+def _uevcb_bileseni(b: dict) -> dict:
+    """katilimci_birlestir attrs kaydı ({ad, df, segment, ariza, luy}) → çekirdek bileşen sözlüğü (MWh serileri)."""
+    if "program" in b:
+        return b
+    df = b["df"]; x = df.dropna(subset=["gercek_kw", "kgup_kw"]).set_index("ts_utc"); x.attrs = {}
+    u = None
+    if "cekis_kw" in x.columns and pd.to_numeric(x["cekis_kw"], errors="coerce").notna().any():
+        u = pd.to_numeric(x["cekis_kw"], errors="coerce").astype(float).fillna(0.0) / 1000.0
+    return {"ad": b["ad"], "program": x["kgup_kw"].astype(float) / 1000.0, "gerceklesen": x["gercek_kw"].astype(float) / 1000.0,
+            "segment": b.get("segment"), "ariza_sayisi": int(b.get("ariza") or 0), "luy_istisna": bool(b.get("luy")), "uecm": u, "kat": b.get("kat")}
+
+
+def _santral_paylari(v: pd.DataFrame, bilesen_edm: dict | None) -> dict | None:
+    """PK-01 / ÖR-2b: birleşik (katılımcı) üyenin grupta netleşen |w_p|'si santrallere saatlik |e_i| / Σ|e| oranıyla bölünür (Σ|e| = 0 → 0; PK-02);
+    sapma_mwh santralin kendi Σ|e_i|. Bileşen yoksa None."""
+    if not bilesen_edm:
+        return None
+    idx = v.index
+    abs_e = {b: e.reindex(idx).abs().fillna(0.0) for b, e in bilesen_edm.items()}
+    top = sum(abs_e.values())
+    w = v["grup_payi"].abs()
+    out = {}
+    for b, e in abs_e.items():
+        oran = (e / top.where(top > 0)).fillna(0.0)
+        out[b] = {"sapma_mwh": round(float(e.sum()), 3), "grup_payi_mwh": round(float((w * oran).sum()), 3)}
+    return out
 
 
 def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat: d.Katsayilar | None = None,
                    segmentler: dict[str, str | None] | None = None, ariza_sayilari: dict[str, int] | None = None,
                    dagitim_anahtari: str = "sapma", luy_istisnalar: dict[str, bool] | None = None,
-                   pozisyonlar: dict[str, pd.Series] | None = None) -> dict:
-    """SAF (v2.502, F-08). programlar[santral] = program_df çıktısı (ts_utc, gercek_kw, kgup_kw). Yürürlükteki DSG kuralı:
+                   pozisyonlar: dict[str, pd.Series] | None = None, uevcb: dict[str, list[dict]] | None = None,
+                   katsayilar: dict[str, d.Katsayilar | None] | None = None, uecm: dict[str, pd.Series] | None = None,
+                   esik_oran: float | None = None) -> dict:
+    """SAF (v2.502, F-08). programlar[santral] = program_df çıktısı (ts_utc, gercek_kw, kgup_kw[, cekis_kw]). Yürürlükteki DSG kuralı:
     üye eşiği (%10 / %5 — 2026+ payın %5 alınması yorum / 2027 varsayım) PH = max(A, F) ile; aşan kısım bireysel EDT olarak DST'ye yansıtılır; KÜPST üye bazında toplanır, netleşmez;
     dengesizlik taşımayan segment portföy dışı. Alan adları sözleşme: ayri_tl = tek başına kayıp, net_tl = DSG kaybı,
     kazanc_tl = fark (ayri − net; «netleşme farkı», vaat değil). Ek: edt_tek_tl, edt_dsg_tl, netlesme_farki_tl, kupst_uye_tl, esik.
-    29.10: `dagitim_anahtari` (sapma | esit | uretim; sözleşmesel) ile üye başına edt_dsg_tl / netlesme_farki_tl / pay_pct; Σ üye = grup."""
-    K: dict[str, pd.Series] = {}; G: dict[str, pd.Series] = {}
+    29.10: `dagitim_anahtari` (sapma | esit | uretim; sözleşmesel) ile üye başına edt_dsg_tl / netlesme_farki_tl / pay_pct; Σ üye + dağıtılamayan = grup.
+    Faz 3 tur 2 (B9/B10/PK-01..03): `uevcb[ad]` (ya da `programlar[ad].attrs["uevcb"]`, katilimci_birlestir yazar) = birleşik üyenin UEVÇB bileşenleri → KÜPST
+    bileşen bazında toplanır; `cekis_kw` sütunu (sayaç çekişi) varsa UEÇM olarak çekirdeğe geçer (net sapma, PH = max(NAM, NSM)); `katsayilar[ad]` santral
+    geçersiz kılması; `uecm[ad]` (MWh) doğrudan verilebilir. Çıktıya: dagitilamayan_tl, dagitim_hesaplanamayan_saat, uyarilar, ph_kaynak, üye başına
+    kupst_uevcb / santraller (ÖR-2b: katılımcı abs(w_p) santrallere abs(e_i)/Σabs(e) ile) / dagitim_durumu."""
+    K: dict[str, pd.Series] = {}; G: dict[str, pd.Series] = {}; U: dict[str, pd.Series] = dict(uecm or {}); UV: dict[str, list[dict]] = dict(uevcb or {})
     for ad, df in programlar.items():
         if df is None or df.empty:
             continue
-        x = df.dropna(subset=["gercek_kw", "kgup_kw"]).set_index("ts_utc")
+        x = df.dropna(subset=["gercek_kw", "kgup_kw"]).set_index("ts_utc"); x.attrs = {}   # attrs (uevcb) serilere taşınmaz
         if x.empty:
             continue
         K[ad] = x["kgup_kw"].astype(float) / 1000.0; G[ad] = x["gercek_kw"].astype(float) / 1000.0
+        if ad not in U and "cekis_kw" in x.columns and pd.to_numeric(x["cekis_kw"], errors="coerce").notna().any():
+            U[ad] = pd.to_numeric(x["cekis_kw"], errors="coerce").astype(float).fillna(0.0) / 1000.0
+        if ad not in UV and isinstance(getattr(df, "attrs", None), dict) and df.attrs.get("uevcb"):
+            UV[ad] = [_uevcb_bileseni(b) for b in list(df.attrs["uevcb"])]
     bos = {"santral": 0, "n_saat": 0, "ayri_tl": None, "net_tl": None, "kazanc_tl": None, "gosterge": False}
     if not K:
         return bos
     idx = None
     for ad in K:
         idx = K[ad].index if idx is None else idx.intersection(K[ad].index)
-    if idx is None or len(idx) < 24:
-        return {**bos, "santral": len(K), "n_saat": int(len(idx) if idx is not None else 0), "not": "ortak saat yetersiz"}
+    if idx is None or len(idx) < 1:   # Faz 3 tur 2 (NS-01, F-03): ortak saat kümesi H ne kadarsa o kadar hesaplanır; eski 24 saat eşiği kısmi günleri düşürüyordu
+        return {**bos, "santral": len(K), "n_saat": int(len(idx) if idx is not None else 0), "not": "ortak saat yok"}
     f = fiyat.reindex(idx); ptf = f["ptf"].astype(float); smf = f["smf"].astype(float)
     yon, fiyat_ozeti = _yon_ve_kaynak(f)
     poz = {a: v.reindex(idx) for a, v in (pozisyonlar or {}).items() if v is not None and a in K}   # v2.522: üye pozisyon ayarı (uretim/sabit)
     r = d.dsg_saatlik({a: K[a].loc[idx] for a in K}, {a: G[a].loc[idx] for a in G}, ptf, smf, yon=yon, segmentler=segmentler, ariza_sayilari=ariza_sayilari, luy_istisnalar=luy_istisnalar,
-                      dagitim_anahtari=dagitim_anahtari, pozisyonlar=poz or None)
+                      dagitim_anahtari=dagitim_anahtari, pozisyonlar=poz or None, uecm={a: v.reindex(idx) for a, v in U.items() if a in K} or None,
+                      katsayilar={a: v for a, v in (katsayilar or {}).items() if a in K} or None, uevcb={a: v for a, v in UV.items() if a in K} or None,
+                      esik_oran=esik_oran)   # toplayıcı: NaN → eşik yok, net sapma tek birimde (DUY m.110(6)); None → kural tablosu (DSG)
     sa = r["saatlik"]
     if sa.empty:
         return {**bos, "santral": len(K), "disi": r["disi"], "not": "portföyde dengesizlik taşıyan üye yok"}
@@ -810,9 +877,14 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
                "edt_tek_tl": round(float(v["edt_tek"].sum()), 0), "edt_bireysel_tl": round(float(v["edt_bireysel"].sum()), 0),
                "kupst_tl": (round(float(v["kupst"].sum()), 0) if v["kupst"].notna().all() else None),
                "sapma_mwh": round(float(v["edm"].abs().sum()), 1), "grup_payi_mwh": round(float(v["grup_payi"].abs().sum()), 1),
-               "edt_dsg_tl": round(float(v["edt_dsg"].sum()), 0), "netlesme_farki_tl": round(float(v["netlesme_farki"].sum()), 0),
-               "pay_pct": round(100 * _para_payi(v["pay"], sa["edt_grup"]), 1)} for a, v in r["uyeler"].items()}
+               "edt_dsg_tl": round(float(v["edt_dsg"].sum()), 0), "netlesme_farki_tl": round(float(v["netlesme_farki"].sum()), 0),   # PK-02: dağıtılamayan saat NaN → toplama girmez (ayrı satır)
+               "pay_pct": (lambda pp: round(100 * pp, 1) if pd.notna(pp) else None)(_para_payi(v["pay"], sa["edt_grup"])),
+               "dagitim_durumu": ("hesaplanamadi" if (v["dagitilan"].isna() & (sa["edt_grup"] != 0)).any() else "ok"),
+               "ph_kaynak": r["ph_kaynak"].get(a),
+               "kupst_uevcb": ({b: (round(float(sv.sum()), 0) if sv.notna().all() else None) for b, sv in r["kupst_uevcb"][a].items()} if a in r["kupst_uevcb"] else None),
+               "santraller": _santral_paylari(v, r["bilesen_edm"].get(a))} for a, v in r["uyeler"].items()}
     return {"santral": len(r["uyeler"]), "n_saat": int(len(idx)), "ayri_tl": round(ayri, 0), "net_tl": round(net, 0),
+            "kismi_gun": bool(len(idx) < 24), "not": ("ortak saat 24'ten az; hesap yalnız ortak saatlerde (kısmi)" if len(idx) < 24 else None),
             "kazanc_tl": round(ayri - net, 0), "kazanc_pct": (round(100 * (ayri - net) / ayri, 1) if ayri > 0 else None),
             "edt_tek_tl": round(float(sa["edt_tek"].sum()), 0), "edt_dsg_tl": round(float(sa["edt_dsg"].sum()), 0),
             "edt_grup_tl": round(float(sa["edt_grup"].sum()), 0), "edt_bireysel_tl": round(float(sa["edt_bireysel"].sum()), 0),
@@ -822,6 +894,8 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
             "gecici_m39": kr.gecici_m39_notu(pd.Timestamp(idx[-1]).tz_convert(IST).date()),   # v2.513: dağıtım/GTŞ DSG'lerinde %100 (1.1.2027'ye kadar)
             "dagitim_anahtari": r["dagitim_anahtari"], "dagitim_etiket": d.DAGITIM_ETIKET[r["dagitim_anahtari"]],
             "hesaplanamayan_saat": int((sa["durum"] != "ok").sum()), "disi": r["disi"], "gosterge": False,
+            "dagitilamayan_tl": round(float(sa["dagitilamayan"].sum()), 0), "dagitim_hesaplanamayan_saat": int((sa["dagitim_durumu"] == "hesaplanamadi").sum()),
+            "uyarilar": r["uyarilar"], "ph_kaynak": r["ph_kaynak"],
             "santral_tl": {a: v["kayip_tl"] for a, v in uye.items()}, "uyeler": uye,
             "uretim_mwh": round(float(sum(G[a].loc[idx].sum() for a in r["uyeler"])), 1),
             "sapma_net_mwh": round(float(sa["grup_edm"].abs().sum()), 1),
@@ -967,10 +1041,12 @@ def yeum_izleme(pv: pd.DataFrame | None, pj: dict, bugun=None) -> dict:
 
 def katilimci_birlestir(programlar: dict, kodlar: dict, pozisyonlar: dict | None = None, segmentler: dict | None = None,
                         ariza: dict | None = None, luy: dict | None = None) -> dict:
-    """v2.541 (EK-3 DK-252) — SAF: aynı piyasa katılımcısı kodunu taşıyan santraller DSG hesabında tek üye olur — program ve gerçekleşen ortak
+    """v2.541 (EK-3 DK-252) — SAF: aynı piyasa katılımcısı kodunu taşıyan santraller DSG hesabında tek üye olur (dengesizlik oranı/EDM katılımcı bazında) — program ve gerçekleşen ortak
     saatlerde toplanır (ts_utc kesişimi), pozisyon ayarı olan üye varsa toplam pozisyon = Σ(pozisyon ya da program), segment ilk üyenin, arıza sayısı
     en yüksek üyenin (KÜPST n için ihtiyatlı), LÜY istisnası hepsinde varsa. Dönüş: {"programlar", "pozisyonlar", "segmentler", "ariza", "luy",
-    "gruplar": {kod: [ad…]}, "ad_haritasi": {birleşik ad: [ad…]}}. Kodu olmayan ya da tek santralli kod olduğu gibi kalır."""
+    "gruplar": {kod: [ad…]}, "ad_haritasi": {birleşik ad: [ad…]}, "uevcb": {birleşik ad: [bileşen…]}}. Kodu olmayan ya da tek santralli kod olduğu gibi kalır.
+    Faz 3 tur 2 (B9 / KB-03): KÜPST birleşik seriden DEĞİL, her UEVÇB (santral) için ayrı hesaplanıp toplanır — bileşenler `programlar[yeni].attrs["uevcb"]`
+    ve dönüşteki `uevcb` ile taşınır; `dsg_hesapla_df` bunu okur. Arıza adedi de UEVÇB bazında bileşende kalır (üye düzeyindeki max yalnız geriye uyum)."""
     pozisyonlar = pozisyonlar or {}; segmentler = segmentler or {}; ariza = ariza or {}; luy = luy or {}
     gruplar: dict[str, list[str]] = {}
     for ad in programlar:
@@ -989,7 +1065,7 @@ def katilimci_birlestir(programlar: dict, kodlar: dict, pozisyonlar: dict | None
         yeni = f"{kod} ({' + '.join(adlar)})"
         dfs = [programlar[a] for a in adlar if programlar.get(a) is not None and not programlar[a].empty]
         if not dfs:
-            P[yeni] = pd.DataFrame(columns=["ts_utc", "gercek_kw", "kgup_kw"])
+            P[yeni] = pd.DataFrame(columns=["ts_utc", "gercek_kw", "kgup_kw"]); P[yeni].attrs["uevcb"] = UevcbBilesenleri([])
         else:
             idx = None
             for df in dfs:
@@ -1000,6 +1076,7 @@ def katilimci_birlestir(programlar: dict, kodlar: dict, pozisyonlar: dict | None
                 x = df.set_index("ts_utc").reindex(idx)[["gercek_kw", "kgup_kw"]].astype(float)
                 top = x if top is None else top + x
             P[yeni] = top.reset_index().rename(columns={"index": "ts_utc"})
+            P[yeni].attrs["uevcb"] = UevcbBilesenleri([{"ad": a, "df": programlar[a], "segment": segmentler.get(a), "ariza": int(ariza.get(a) or 0), "luy": bool(luy.get(a))} for a in adlar])   # B9: KÜPST bileşen bazında
             if any(pozisyonlar.get(a) is not None for a in adlar):
                 poz = None
                 for a in adlar:
@@ -1013,7 +1090,8 @@ def katilimci_birlestir(programlar: dict, kodlar: dict, pozisyonlar: dict | None
         A[yeni] = max(int(ariza.get(a) or 0) for a in adlar)
         L[yeni] = all(bool(luy.get(a)) for a in adlar)
         harita[yeni] = list(adlar)
-    return {"programlar": P, "pozisyonlar": Z, "segmentler": S, "ariza": A, "luy": L, "gruplar": gruplar, "ad_haritasi": harita}
+    uevcb = {yeni: list(P[yeni].attrs.get("uevcb") or []) for yeni in harita}
+    return {"programlar": P, "pozisyonlar": Z, "segmentler": S, "ariza": A, "luy": L, "gruplar": gruplar, "ad_haritasi": harita, "uevcb": uevcb}
 
 
 def dsg_gruplari(santraller: list[dict], uyelikler: dict[str, dict] | None = None) -> dict:

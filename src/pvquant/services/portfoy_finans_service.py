@@ -17,9 +17,21 @@ from pvquant.services import portfoy_varlik_service as pv
 SURUM = pf.SURUM
 
 
+def kapanis_kaydi(tenant_id, portfoy_id, donem_kodu: str) -> dict | None:
+    """Faz 3 tur 2 P1 (F-05, E-07): kapanmış ay için gece işinin yazdığı `portfoy_sonuc(tur='kapanis')` kaydı (en yüksek revizyon); yaş sınırı yok."""
+    r = pv.son_sonuc(tenant_id, portfoy_id, "kapanis", donem_kodu, azami_yas_saat=None)
+    if not r:
+        return None
+    out = dict(r["sonuc_json"] or {})
+    out["kayitli"] = True; out["kayit"] = {"id": r["id"], "hesap_zamani": r["hesap_zamani"], "tur": "kapanis", "revizyon_no": r.get("revizyon_no"), "neden": r.get("neden")}
+    return out
+
+
 def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = None, bugun: date | None = None, tarih: date | None = None, taze: bool = False,
-          dsg_sonuc: dict | None = None) -> dict:
-    """v2.601 (F4-G): `dsg_sonuc` verilirse DSG perspektifi yeniden hesaplanmaz (gece işi DSG dönemini bir kez hesaplar, iki kayda paylaştırır)."""
+          dsg_sonuc: dict | None = None, gorunum: str = "santraller", kapanis_oku: bool = True) -> dict:
+    """v2.601 (F4-G): `dsg_sonuc` verilirse DSG perspektifi yeniden hesaplanmaz (gece işi DSG dönemini bir kez hesaplar, iki kayda paylaştırır).
+    Faz 3 tur 2 P1: kapanmış ayda önce kapanış kaydı okunur (taze değilse); santral sonucu kayıtlı (≤36 sa) ve F0 biçimliyse (cikti ≥ 1.2) kullanılır,
+    aksi hâlde HAFİF anında hesap (toplama girmeyen kalemler atlanır; kaydedilmez). Eski biçimli kayıt toplanmaz (FD-02)."""
     bugun = bugun or pd.Timestamp.now(tz=fn.IST_AD).date()
     dn = fn.donem_cozumle(kod, bugun, tz=fn.IST_AD)
     uyelik_tarihi = tarih or min(dn["bit"] - timedelta(days=1), bugun)
@@ -27,6 +39,13 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
         p_bilgi = pv.portfoy(tenant_id, portfoy_id, uyelik_tarihi)
     except pv.PortfoyHatasi:
         return {"durum": "portfoy_yok", "not": "Portföy bulunamadı."}
+    if kapanis_oku and not taze and dn["bit"] <= bugun:   # kapanış kaydı okunamazsa (geçersiz kimlik, bağlantı) anında hesap sürer
+        try:
+            k = kapanis_kaydi(tenant_id, portfoy_id, dn["kod"])
+            if k and k.get("durum") == "ok" and (k.get("meta") or {}).get("gorunum", "santraller") == gorunum:
+                return k
+        except Exception:   # noqa: BLE001
+            pass
     plants = pt.santraller(tenant_id, portfoy_id, uyelik_tarihi)
     if not plants:
         return {"durum": "uye_yok", "portfoy_id": str(portfoy_id), "donem_kodu": dn["kod"], "not": "Bu tarihte portföyün geçerli üyesi yok."}
@@ -35,8 +54,10 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
         plant = {"id": p["id"], "name": p["name"], "capacity_kwp": p["capacity_kwp"], "tz": p["tz"], "lat": p.get("lat"), "lon": p.get("lon"), "params_json": p.get("params_json") or {}, "archived": False}
         try:
             o = None if taze else fe.son(tenant_id, p["id"], dn["kod"], uretim, donem_bit=dn["bit"], plant=plant)
+            if o is not None and pf.eski_bicim(o):   # FD-02: F0 öncesi kayıt toplanmaz → hafif yeniden hesap
+                o = None
             if o is None:
-                o = fe.ozet(tenant_id, plant, dn["kod"], uretim, bugun); kaynak[p["name"]] = "anında"
+                o = fe.ozet(tenant_id, plant, dn["kod"], uretim, bugun, hafif=True); kaynak[p["name"]] = "anında"
             else:
                 kaynak[p["name"]] = "kayıtlı"
             o["plant_id"] = p["id"]
@@ -53,11 +74,11 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
             except Exception as ex:   # noqa: BLE001
                 dsg = {"durum": "hata", "not": f"{type(ex).__name__}: {ex}"}
     kaps = {p["name"]: p["capacity_kwp"] for p in plants}
-    out = pf.birlestir(ozetler, dsg if dsg and dsg.get("durum") == "ok" else None, kaps, dn["kod"])
+    out = pf.birlestir(ozetler, dsg if dsg and dsg.get("durum") == "ok" else None, kaps, dn["kod"], gorunum=gorunum)
     out.update({"durum": "ok", "portfoy_id": str(portfoy_id), "portfoy": {"ad": p_bilgi["ad"], "tur": p_bilgi["tur"], "dsg_kodu": p_bilgi.get("dsg_kodu")},
                 "donem": {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in dn.items()}, "uyelik_tarihi": uyelik_tarihi.isoformat(), "santral": len(plants),
                 "kaynaklar": kaynak, "dsg_durum": (dsg or {}).get("durum") if p_bilgi["tur"] == "dsg" else "dsg_degil", "dsg_not": (dsg or {}).get("not") if dsg and dsg.get("durum") != "ok" else None,
-                "meta": {"surum": SURUM, **_kss.meta_damgasi(), "uretim_girdisi": uretim or "santral ayarı", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, uyelik_tarihi),
+                "meta": {"surum": SURUM, **_kss.meta_damgasi(), "uretim_girdisi": uretim or "santral ayarı", "gorunum": gorunum, "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, uyelik_tarihi),
                          "sozlesme_anlik": pv.sozlesme_anlik(tenant_id, portfoy_id, uyelik_tarihi), "taze": bool(taze),
                          # v2.601 (F4-G): girdi referansları — santral başına kayıt/anında + girdi sha, DSG fiyat damgası; hesap durumu en zayıf üye
                          "cikti_surumu": fe.CIKTI_SURUMU, "girdi": _girdi_referanslari(ozetler, kaynak, dsg),

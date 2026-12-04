@@ -17,6 +17,7 @@ export function PortfoySonucu({ kod, onSantral }: { kod: string; onSantral?: (id
   const sec = (id: string) => { if (onSantral) onSantral(id); else location.hash = `#finans/${id}`; };
   return (
     <div className="akis fem-akis">
+      <p className="fem-serit bilgi"><span className="fem-serit-ad">Portföy</span><span>Portföy finansının tek evi Portföy sayfasıdır; dört alan (genel bakış, risk ve program, netleşme, üyelik) oradadır. <a href="#portfoyler">Portföy sonucunu Portföy sayfasında aç</a></span></p>{/* Faz 3 tur 2 P7 yönlendirme (03 §2.2) */}
       <Uyarilar uyarilar={v.uyarilar} plantId="" />
       <section className="bolum fem-yuzey">
         <div className="fem-izgara">

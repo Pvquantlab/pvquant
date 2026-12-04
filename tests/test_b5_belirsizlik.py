@@ -137,7 +137,7 @@ def test_goc_zinciri_tek_bas():
     from alembic.script import ScriptDirectory
     sd = ScriptDirectory.from_config(Config("alembic.ini"))
     # 02.12.2026: Faz 2 yayın dalı (v2677) ile birleşme — tek baş v2678; Mod B zinciri v2674 → v2675 korunur, Mod C (v2676) dışarıda.
-    assert sd.get_heads() == ["v2678_birlesme_modb_faz2"]
+    assert sd.get_heads() == ["v2680_portfoy_tur2"]   # Faz 3 tur 2 (04.12.2026): v2680_portfoy_tur2 (down v2678) tek baş; Mod C (v2676/v2679) hâlâ dışarıda
     m = sd.get_revision("v2678_birlesme_modb_faz2")
     assert set(m.down_revision) == {"v2675_picp50", "v2677_sayac_revizyon_fem_girdi"}
     r = sd.get_revision("v2675_picp50")
