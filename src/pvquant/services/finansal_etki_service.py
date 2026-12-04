@@ -766,6 +766,16 @@ def uzlastirma_bilesenleri_saf(donem: dict, izgara: pd.DatetimeIndex, pv: pd.Dat
 
 
 # ---------------- DSG (dönem) ----------------
+def _dsg_uyesi_mi(tenant_id, plant: dict, g: dict) -> bool:
+    """Faz 3 tur 2 (F-02 / ZR-02): dönemin son gününde etkin (onaylı ya da bekleyen) DSG üyeliği var mı — beyan `dsg_kodu` olmasa da DSG satırı hesaplanır."""
+    try:
+        from pvquant.services import portfoy_varlik_service as _pv
+        bit = g["donem"]["bit"]; tarih = (bit - timedelta(days=1)) if isinstance(bit, date) else date.today()
+        return str(plant["id"]) in {str(k) for k in _pv.dsg_uyelik_kodlari(tenant_id, tarih)}
+    except Exception:   # noqa: BLE001 — portföy katmanı okunamazsa beyan yolu
+        return False
+
+
 def _dsg_donem(tenant_id, plant: dict, g: dict, anahtar: str = "sapma") -> dict | None:
     """Santralın DSG grubunu (dengesizlik_service.dsg_gruplari) dönemin saat kümesinde hesaplar (dsg_hesapla_df, saf çekirdek); dsg_ozet'in
     orkestrasyonu dönem dilimiyle yinelenir, formül yok. Dönüş: {grup, santral, n_saat, dagitim_etiket, esik, uye} ya da {neden}."""
@@ -884,7 +894,7 @@ def uzlastirma(tenant_id, plant: dict, donem_kodu: str | None, uretim: str | Non
     pv, fo = saatlik(g)
     seg = ds.segment_bilgisi(plant.get("params_json"))
     try:
-        dsg = _dsg_donem(tenant_id, plant, g, dsg_anahtari) if seg.get("dsg_kodu") else {"neden": None}
+        dsg = _dsg_donem(tenant_id, plant, g, dsg_anahtari) if (seg.get("dsg_kodu") or _dsg_uyesi_mi(tenant_id, plant, g)) else {"neden": None}   # F-02: üyelik tablosu da kaynak (beyan kodu şart değil)
     except Exception:   # DSG hesabı okunamazsa satır eklenmez
         dsg = {"neden": "DSG içi hesap yapılamadı (üye verisi okunamadı)."}
     out = uzlastirma_bilesenleri_saf(g["donem"], g["izgara"], pv, fo, seg, g["kat"], g["luy_istisna"], dsg, dayanaklar(g["donem"], seg.get("segment"), g["luy_istisna"]))
