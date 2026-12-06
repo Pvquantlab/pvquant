@@ -74,6 +74,10 @@ def son_olcum_zamani(tenant_id, plant_id) -> datetime | None:
     return z.astimezone(timezone.utc) if z is not None else None
 
 
+from pvquant.services import istek_onbellegi as _io
+
+
+@_io.tekille("fe.girdiler", lambda tenant_id, plant, donem, uretim=None, itibariyle=None: (str(tenant_id), str(plant.get("id")), str(donem.get("kod")), str(donem.get("bas_utc")), str(donem.get("bit_utc")), uretim, str(itibariyle)))   # 07.12 İ-6
 def girdiler(tenant_id, plant: dict, donem: dict, uretim: str | None = None, itibariyle: datetime | None = None) -> dict:
     """Dönemin tek girdi kümesi: dengesizlik_service._girdiler ile aynı program/gerçekleşen/fiyat/bildirilen/pozisyon, dönemin saat kümesine kırpılmış.
     df: ts_utc indeksli, izgaraya yeniden dizilmiş (ölçüm olmayan saat NaN).

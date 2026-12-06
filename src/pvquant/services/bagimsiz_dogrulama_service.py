@@ -452,6 +452,10 @@ def hesapla_saf(tahmin: pd.DataFrame, saatler: pd.DataFrame, dokum: dict, plant:
 
 
 # ---------------------------------------------------------------- DB
+from pvquant.services import istek_onbellegi as _io
+
+
+@_io.tekille("tahmin_oku", lambda tenant_id, plant_id, bas, bit: (str(tenant_id), str(plant_id), str(bas), str(bit)))   # 07.12 İ-6: aynı istekte aynı pencere bir kez okunur
 def tahmin_oku(tenant_id, plant_id, bas: datetime, bit: datetime) -> tuple[pd.DataFrame, pd.DataFrame]:
     """[bas, bit) saatlerini kapsayan tüm koşuların değerleri (geriye bakışlı dâhil; seçim kuralı sonra eler) ve koşu künyeleri."""
     from sqlalchemy import text

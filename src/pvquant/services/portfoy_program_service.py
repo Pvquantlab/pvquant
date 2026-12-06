@@ -15,6 +15,7 @@ import pandas as pd
 from pvquant.ext.platform import finans as fn
 from pvquant.ext.platform import portfoy_senaryo as ps
 from pvquant.ext.platform import risk_motoru as rm
+from pvquant.services import istek_onbellegi as _io
 from pvquant.ext.tahmin import portfoy_belirsizlik as pb
 from pvquant.ext.turkiye import kgup as kg
 from pvquant.ext.turkiye import kurallar as kr
@@ -220,6 +221,7 @@ def _hazirla_cekirdek(tenant_id, portfoy_id, hedef: str, t: pd.Timestamp, n_sena
     return out
 
 
+@_io.kapsamli   # 07.12 İ-6
 def hazirla(tenant_id, portfoy_id, hedef: str = "yarin", simdi=None, n_senaryo: int = N_SENARYO, tohum: int = 0) -> dict:
     """Program alanı yanıtı (03 §4.6 /program). JSON'a yazılabilir (yanıt önbelleği). Hiçbir şey yazmaz."""
     if hedef not in HEDEFLER:

@@ -474,6 +474,10 @@ def dokum_xlsx(df: pd.DataFrame, baslik: str, aylar: list[dict] | None = None) -
     return buf.getvalue()
 
 
+from pvquant.services import istek_onbellegi as _io
+
+
+@_io.tekille("ds._girdiler", lambda tenant_id, plant, gun, uretim=None: (str(tenant_id), str(plant.get("id")), int(gun), uretim))   # 07.12 İ-6
 def _girdiler(tenant_id, plant: dict, gun: int, uretim: str | None = None) -> dict:
     """v2.520: simülasyon, döküm ve YEKDEM özeti aynı girdilerden (program, fiyat, katsayılar, segment, bildirilen seri, pozisyon).
     v2.526: uretim (scada | sayac) verilmezse santral ayarı (uzlastirma_girdi)."""

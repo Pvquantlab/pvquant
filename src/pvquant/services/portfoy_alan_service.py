@@ -5,7 +5,6 @@ uygulanır ve önbellek anahtarına girer (03 §4.6 önbellek kuralı). Sıfır 
 from __future__ import annotations
 
 import math
-
 from datetime import date, timedelta
 
 import pandas as pd
@@ -15,6 +14,7 @@ from pvquant.db import sistem_baglami
 from pvquant.ext.platform import finans as fn
 from pvquant.ext.turkiye import kurallar as kr
 from pvquant.services import portfoy_dsg_service as sd
+from pvquant.services import istek_onbellegi as _io
 from pvquant.services import portfoy_finans_service as pfs
 from pvquant.services import portfoy_sapma_service as sp
 from pvquant.services import portfoy_tahmin_service as pt
@@ -111,6 +111,7 @@ def _gunluk(s: dict) -> list[dict]:
     return out
 
 
+@_io.kapsamli   # 07.12 İ-6: alan isteği boyunca aynı okuma bir kez
 def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit", bugun: date | None = None, claims: dict | None = None) -> dict:
     """03 §4.6 `GET /v1/portfoyler/{id}/genel`: kpi, finans (kapanış kaydı önce — pfs.donem), uretim, gunluk, santraller, eylemler (≤3), meta.
     `gorunum` nakit | performans (mercek eşitliği yalnız PTF rejiminde — NS-08; iki görünüm ayrı toplam, fark açıklanır)."""
@@ -178,6 +179,7 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
 
 
 # ---------------------------------------------------------------- netleşme ve maliyet
+@_io.kapsamli
 def netlesme(tenant_id, portfoy_id, donem: str | None = None, anahtar: str | None = None, bugun: date | None = None, claims: dict | None = None) -> dict:
     """03 §4.6 `GET /v1/portfoyler/{id}/netlesme`: tur, bakislar (NS-01..04), saat_kumesi, kural_durumu, kaynak, dagilim (PK-01/02; sözleşme anahtarı),
     kurallar, mutabakat, meta. `analitik` türde bakislar null + açıklama. Toplayıcıda eşik yok (net sapma tek birimde), KÜPST UEVÇB bazında (DUY m.110(6))."""
@@ -255,6 +257,7 @@ def hazirlik(uyelikler: list[dict], sozlesmeler: list[dict], tur: str) -> list[d
     return out
 
 
+@_io.kapsamli
 def uyelik(tenant_id, portfoy_id, bugun: date | None = None, claims: dict | None = None) -> dict:
     """03 §4.6 `GET /v1/portfoyler/{id}/uyelik`: uyelikler[{plant_id, katilimci, parcalar[{bas, bit, durum, portfoy_ad}]}], sozlesme (yalnız sozlesme:oku),
     hazirlik[], gecmis[] (denetim izi nesne süzgeci). Yazmaz."""
