@@ -95,3 +95,32 @@ def test_onbellek_anahtari_sinifa_gore_ayrisir(dsg, monkeypatch):   # noqa: F811
         say["n"] += 1; return {"n": say["n"]}
     a = yo.getir_portfoy(tid, pid, "alan/test", uret, sinif="s1:f1"); b = yo.getir_portfoy(tid, pid, "alan/test", uret, sinif="s0:f1"); c = yo.getir_portfoy(tid, pid, "alan/test", uret, sinif="s1:f1")
     assert a != b and a == c   # farklı sınıf → farklı üretim; aynı sınıf → isabet
+
+
+# ---- 06.12.2026 görsel kabul düzeltmeleri (K-1 NaN, K-2 tek başına = dengesizlik kalemi, K-3 mutlak pay)
+def test_k1_nan_json_guvenli():
+    import json, math
+    assert pa._r(float("nan")) is None and pa._r(float("inf")) is None and pa._r(1.23456) == 1.23 and pa._r(None) is None
+    g = pa._gunluk({"tz": "Europe/Istanbul", "saatlik": [{"ts": "2026-11-01T05:00:00+00:00", "program_mwh": 1.0, "gercek_mwh": float("nan"), "program_sapma_mwh": float("nan"), "tam": False},
+                                                         {"ts": "2026-11-01T06:00:00+00:00", "program_mwh": 2.0, "gercek_mwh": float("nan"), "program_sapma_mwh": float("nan"), "tam": False}]})
+    assert g == [{"gun": "2026-11-01", "program_mwh": 3.0, "gerceklesen_mwh": None, "sapma_mwh": None, "saat": 2, "eksik": True}]
+    json.dumps(g, allow_nan=False)   # ölçümsüz gün → null; NaN sızmaz (toplayıcı Genel bakış 500'ü)
+
+
+def test_db_k2_k3_santral_satiri(dsg):   # noqa: F811
+    import json
+    from pvquant.services import portfoy_finans_service as pfs
+    tid, tid2, pid, tp, pl = dsg
+    g = pa.genel(tid, pid, "2026-09-10", bugun=BUGUN, claims=ADMIN | {"tenant_id": tid})
+    json.dumps(g, allow_nan=False, default=str)
+    f = pfs.donem(tid, pid, "2026-09-10", bugun=BUGUN)   # genel ile aynı dönem kodu (gün)
+    fem = {x["plant_id"]: x for x in f["santraller"]}
+    for s in g["santraller"]:
+        assert "pay_pct" in s and "net_tl" in s
+        if s["tek_basina_tl"] is not None:   # «tek başına» = FEM dengesizlik kalemi; net etki (satış dâhil) ayrı
+            assert s["tek_basina_tl"] == fem[s["plant_id"]]["dengesizlik"]["tutar_tl"] and s["net_tl"] == fem[s["plant_id"]]["toplam"]["tutar_tl"]
+            assert s["net_tl"] != s["tek_basina_tl"]
+    m = [s["pay_pct"] for s in g["santraller"] if s["pay_pct"] is not None]
+    assert m and sum(m) == pytest.approx(100.0, abs=0.5)   # işaretli katkıların toplamı %100 (K-3: «sapmaya katkı» terimi)
+    d = g["kpi"]["dengesizlik"]
+    assert d["santral_toplami_tl"] == pytest.approx(sum(s["tek_basina_tl"] for s in g["santraller"] if s["tek_basina_tl"] is not None), abs=0.02) and d["santral_toplami_kismi"] is False

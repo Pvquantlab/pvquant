@@ -4,6 +4,8 @@
 uygulanır ve önbellek anahtarına girer (03 §4.6 önbellek kuralı). Sıfır uydurulmaz (FD-16): eksik değer None + neden."""
 from __future__ import annotations
 
+import math
+
 from datetime import date, timedelta
 
 import pandas as pd
@@ -30,7 +32,11 @@ HAZIRLIK_AD = {"uyelik_onayli": "Bütün üyelikler onaylı", "sozlesme_dogrulan
 
 
 def _r(v, n=2):
-    return None if v is None else round(float(v), n)
+    """Yuvarlar; NaN/sonsuz → None (06.12 K-1: ölçümsüz günde `sum(min_count=1)` NaN döndürür, JSON'a NaN yazılamaz → 500. None = «ölçüm yok»)."""
+    if v is None:
+        return None
+    x = float(v)
+    return None if math.isnan(x) or math.isinf(x) else round(x, n)
 
 
 def _f(v) -> float | None:
@@ -150,9 +156,15 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
         k = katki.get(ad) or {}
         santraller.append({"plant_id": u["plant_id"], "ad": ad, "katilimci": u.get("katilimci_kodu"), "mw": _r((_f(u.get("capacity_kwp")) or 0.0) / 1000.0, 3),
                            "program_mwh": k.get("program_mwh"), "gerceklesen_mwh": k.get("gercek_mwh"), "sapma_mwh": k.get("mwh"), "pay_pct": k.get("pay_pct"),
-                           "tek_basina_tl": (fr.get("toplam") or {}).get("tutar_tl"), "nitelik": (fr.get("toplam") or {}).get("nitelik"), "rejim": fr.get("rejim"),
+                           # 06.12 K-3: pay_pct = santral sapması / portföy NET sapması (işaretli; karşıt yönlü santral eksi, Σ = %100) — arayüz bunu «sapmaya katkı» diye adlandırır, mutlak değer almaz
+                           # 06.12 K-2: «tek başına» = santralin DÖNEM dengesizlik kalemi (FEM `dengesizlik`); net etki (satış dâhil) ayrı alan
+                           "tek_basina_tl": (fr.get("dengesizlik") or {}).get("tutar_tl"), "net_tl": (fr.get("toplam") or {}).get("tutar_tl"),
+                           "nitelik": ((fr.get("dengesizlik") or {}).get("nitelik")) or (fr.get("toplam") or {}).get("nitelik"), "rejim": fr.get("rejim"),
                            "olculen_saat": fr.get("kapsam_saat"), "beklenen_saat": fr.get("beklenen_saat"), "hata": fr.get("hata"),
                            "uyelik_durumu": u.get("onay_durumu"), "dogrulama": u.get("dogrulama"), "segment": u.get("segment")})
+    tek = [x["tek_basina_tl"] for x in santraller if x.get("tek_basina_tl") is not None]
+    kpi["dengesizlik"]["santral_toplami_tl"] = _r(sum(tek), 2) if tek else None   # 06.12 K-2: tablo «Portföy» satırı = satır toplamı (dönem), finans kartındaki santral toplamıyla aynı
+    kpi["dengesizlik"]["santral_toplami_kismi"] = bool(tek) and len(tek) < len(santraller)
     eylemler, eylem_notu = _eylemler(tenant_id, portfoy_id)
     gunluk = _gunluk(s) if s.get("durum") == "ok" else []
     return {"durum": "ok", "portfoy_id": str(portfoy_id), "portfoy": {"ad": p_bilgi["ad"], "tur": p_bilgi["tur"], "dsg_kodu": p_bilgi.get("dsg_kodu")},
