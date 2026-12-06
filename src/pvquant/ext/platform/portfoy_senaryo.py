@@ -21,7 +21,7 @@ from pvquant.ext.platform import risk_motoru as rm
 
 SURUM = "2026-12-04"
 TURLER = ("analitik", "dsg", "toplayici")
-SECENEK_AD = {"taslak": "Mevcut taslak", "sapanlar": "Yalnız sapan santraller", "ortanca": "Tüm santrallerde ortanca", "temkinli": "Kural tabanlı temkinli (P45)"}
+SECENEK_AD = {"taslak": "Mevcut taslak", "sapanlar": "Yalnız sapan santraller", "ortanca": "Tüm santrallerde ortanca", "temkinli": "Kural tabanlı temkinli"}   # 06.12 İ-2: «P45» iç terimi müşteri yüzeyinden kalktı (kantil 0,45 değişmedi)
 GUCLU_TERCIH_ORAN = 0.10
 SAPAN_ESIK = 0.05
 
