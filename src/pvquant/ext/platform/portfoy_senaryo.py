@@ -51,7 +51,11 @@ def guvenli_ayrisim(R: np.ndarray) -> tuple[np.ndarray, str]:
         return np.linalg.cholesky(R), "cholesky"
     except np.linalg.LinAlgError:
         lam, V = np.linalg.eigh(0.5 * (R + R.T))
-        return V * np.sqrt(np.clip(lam, 0.0, None)), "ozdeger"
+        # 06.12.2026: özvektör işareti LAPACK'a bağlıdır (macOS Accelerate −v, Linux OpenBLAS +v; dejenere uzayda keyfi). L·Lᵀ = R her iki
+        # işaretle sağlanır, ancak z = ε·Lᵀ örneklemi işarete göre değişir → «aynı tohum → bit bit aynı» yalnız platform içinde geçerli olurdu.
+        # Kural: her sütunun en büyük mutlak bileşeni pozitif → L platformdan bağımsız (CI Linux ↔ yerel macOS aynı senaryo).
+        isaret = np.sign(V[np.argmax(np.abs(V), axis=0), np.arange(V.shape[1])]); isaret[isaret == 0] = 1.0
+        return (V * isaret) * np.sqrt(np.clip(lam, 0.0, None)), "ozdeger"
 
 
 def rho_hazirla(rho, adlar: list[str]) -> tuple[np.ndarray, dict]:

@@ -74,8 +74,17 @@ def test_senaryo_toplami_marjinalle_tutarli():
             marj_var = sum(float(np.var(o["senaryolar"][a][:, 0])) for a in adlar)
             assert np.abs(np.corrcoef(np.stack([o["senaryolar"][a][:, 0] for a in adlar])) - np.eye(3)).max() < 0.03
         if r == 1.0:
-            assert _yari(t) == pytest.approx(24.0, rel=0.02)                 # komonoton = naif toplam (Σ P10 … Σ P90)
-            assert np.quantile(t, 0.1) == pytest.approx(126.0, rel=0.02)
+            # Komonoton = naif toplam: aynı u ile artmayan dönüşümlerde sıra istatistikleri hizalanır → Σ'nın ampirik kantili, marjinal ampirik
+            # kantillerin toplamına BİREBİR eşittir (yuvarlama dışında). 06.12.2026: eski iddia «yarı genişlik = 24 ± 0,48» kuramsal P10/P90'a
+            # bakıyordu; marjinal kantil fonksiyonu u = 0,1'de kırılmalıdır (alt segment 0→P10 eğimi h·40, orta segment h·2,5) → ampirik P10
+            # kırılmanın solunda ~16 kat daha hassastır (asimetrik): u'nun %10 eşiğini aşan oranı 3·√(0,09/n) ≈ %0,64 sapınca P10 marjinal
+            # başına ≤ 0,0064·40h aşağı iner; üçü aynı u'yu paylaşır → Σ P10 için ≤ 0,0064·40·Σh = 6,1. CI (Linux) ile yerel (macOS) farkı
+            # tekil R'de özvektör işaretindendi (z = ∓ε, ikisi de geçerli örneklem); motor artık işareti sabitler (guvenli_ayrisim).
+            for p in (0.1, 0.5, 0.9):
+                assert float(np.quantile(t, p)) == pytest.approx(sum(float(np.quantile(o["senaryolar"][a][:, 0], p)) for a in adlar), abs=1e-6)
+            assert 126.0 - 6.1 <= float(np.quantile(t, 0.1)) <= 126.0 + 0.6    # kuramsal Σ P10 = 126; sol sapma kırılma eğimiyle sınırlı (türetilmiş)
+            assert float(np.quantile(t, 0.9)) == pytest.approx(174.0, abs=0.6)  # Σ P90 = 174: kırılma yok (eğim 2,5h iki yanda), 3σ ≈ 0,4
+            assert 24.0 - 0.6 <= _yari(t) <= 24.0 + 3.1                          # yarı genişlik: kuramsal 24; P10'un sol sapması (≤ 6,1) yarı genişliği ≤ 3,05 BÜYÜTÜR, küçültmez
     assert sd[0.0] == pytest.approx(math.sqrt(marj_var), rel=0.03)         # bağımsız: Var(Σ) = Σ Var
     assert sd[0.0] < sd[0.5] < sd[1.0]                                       # yayılım ρ ile artar
 
