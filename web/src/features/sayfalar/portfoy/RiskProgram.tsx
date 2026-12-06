@@ -43,13 +43,14 @@ export function RiskProgram({ p, tur, portfoyId, senaryo, onSenaryo, santralSayi
             <Etiket>Yarın, {gunAd}, portföy üretim beklentisi</Etiket>
             <p className="pf-deger">{b.p50_mwh == null ? <span className="pf-deger-yok">Hesaplanmadı</span> : <>{mwh0(b.p50_mwh)}<small>MWh</small></>}</p>
             <div className="pf-nitelik-satir"><Hap sinif={ar.sinif}>{ar.ad}</Hap><span>{p.kural_ad ?? "program kuralı"}, {sayiTr(p.santral ?? 0)} santral{p.tahmin_yok?.length ? `; tahmini olmayan: ${p.tahmin_yok.join(", ")}` : ""}</span></div>
-            {b.taslak_mwh != null && fark != null && <p className="pf-cumle">Taslak program <b>{mwh0(b.taslak_mwh)} MWh</b>; yeni tahmin bunun <b>{farkPct != null ? yuzde(farkPct) : isaretliMwh(fark)} {fark < 0 ? "altında" : "üstünde"}</b>.</p>}
+            {b.taslak_mwh != null && fark != null && (Math.abs(farkPct ?? fark) < 0.05 ? <p className="pf-cumle">Taslak program <b>{mwh0(b.taslak_mwh)} MWh</b>, yeni tahminle aynı.</p>
+              : <p className="pf-cumle">Taslak program <b>{mwh0(b.taslak_mwh)} MWh</b>; yeni tahmin bunun <b>{farkPct != null ? yuzde(farkPct) : isaretliMwh(fark)} {fark < 0 ? "altında" : "üstünde"}</b>.</p>)}
             <AralikKarsilastirma beklenti={b} id="pf-aralik" />
           </Hucre>
           <Hucre span={5}>
             <Etiket>Aralık ne kadar güvenilir?</Etiket>
             <div className="pf-kpi2">{g.sinav_gunluk?.pct != null ? yuzdeTr(g.sinav_gunluk.pct, 1) : "—"}<small>günlük</small> {g.sinav_saatlik?.pct != null ? yuzdeTr(g.sinav_saatlik.pct, 1) : "—"}<small>saatlik</small></div>
-            <div className="pf-kpi-alt">{g.sinav_gunluk?.gun != null ? `Son ${sayiTr(g.sinav_gunluk.gun)} günde gerçekleşen portföy üretimi %10–%90 aralığının içinde kaldı; hedef %80.` : "Aralık sınavı henüz yok; gece hesabı ilk sınavı yapar."}</div>
+            <div className="pf-kpi-alt">{g.sinav_gunluk?.gun ? `Son ${sayiTr(g.sinav_gunluk.gun)} günde gerçekleşen portföy üretimi %10–%90 aralığının içinde kaldı; hedef %80.` : g.sinav_gunluk ? "Aralık sınavı için yeterli ortak geçmiş yok; gece hesabı yeterli gün birikince sınar." : "Aralık sınavı henüz yok; gece hesabı ilk sınavı yapar."}</div>
             <dl className="pf-kunye">
               <dt>Sınanan aralık</dt><dd>{g.kosul.kural_ufuk ? "Kullanılan aralıkla aynı" : <span className="eksi">Uyuşmuyor</span>}<span className="pf-not">{g.kural_ad}, {sayiTr(g.ufuk_gun)} gün ileri</span></dd>
               <dt>Santraller arası bağımlılık</dt><dd>{g.ort_rho == null ? "—" : `${sayiTr(g.ort_rho, 2)} ortalama`}<span className="pf-not">{g.rho_n_gun ? `son ${sayiTr(g.rho_n_gun)} günün gün öncesi hatalarından` : "yeterli ortak gün yok"}</span></dd>

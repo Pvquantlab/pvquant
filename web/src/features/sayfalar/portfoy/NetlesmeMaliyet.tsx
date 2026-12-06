@@ -46,14 +46,14 @@ export function NetlesmeMaliyet({ n, tur, donemAd, anahtar, onAnahtar, santralSa
             <Etiket>Netleşmenin kaynağı</Etiket>
             <dl className="pf-kunye">
               {dsg ? <>
-                <dt>Üye eşiği</dt><dd>{ky?.esik != null ? yuzdeTr(ky.esik * 100, 0) : "—"}<span className="pf-not">{ky?.esik_kaynak ?? "eşik içi sapma grupta netleşir"}{belirsiz ? "; 2027 oranı yayımlanmadı" : ""}</span></dd>
+                <dt>Üye eşiği</dt><dd>{ky?.esik != null ? yuzdeTr(ky.esik * 100, 0) : "tanımlı değil"}<span className="pf-not">{ky?.esik_kaynak ?? "eşik içi sapma grupta netleşir"}{belirsiz ? "; 2027 oranı yayımlanmadı" : ""}</span></dd>
                 <dt>Eşiği aşan kısım</dt><dd>{tlTam(ky?.asim_tl)} TL<span className="pf-not">üyede kalır</span></dd>
                 <dt>Grupta netleşen</dt><dd>{tlTam(ky?.grup_tl)} TL<span className="pf-not">sözleşme anahtarıyla paylaşılır</span></dd>
               </> : <>
                 <dt>Dengeden sorumlu</dt><dd>Toplayıcı</dd>
                 <dt>Netleşme birimi</dt><dd>Toplayıcı portföyü<span className="pf-not">EPİAŞ uzlaştırma bildirimiyle doğrulanacak</span></dd>
               </>}
-              <dt>KGÜP sapma tutarı</dt><dd>{tlTam(ky?.kupst_tl)} TL<span className="pf-not">{dsg ? "her santralde ayrı, dağıtıma girmez" : "toplayıcı öder, sözleşmeyle yansıtır"}</span></dd>
+              <dt>KGÜP sapma tutarı</dt><dd>{ky?.kupst_tl == null ? "—" : `${tlTam(ky.kupst_tl)} TL`}<span className="pf-not">{dsg ? "her santralde ayrı, dağıtıma girmez" : "toplayıcı öder, sözleşmeyle yansıtır"}</span></dd>
               <dt>Karşıt sapma</dt><dd>{mwh0(ky?.karsit_mwh)} MWh</dd>
               {ky?.dagitilamayan_tl != null && ky.dagitilamayan_tl !== 0 && <><dt>Dağıtılamayan</dt><dd>{tlTam(ky.dagitilamayan_tl)} TL<span className="pf-not">paydası sıfır olan anahtar; grup tutarında kalır</span></dd></>}
             </dl>

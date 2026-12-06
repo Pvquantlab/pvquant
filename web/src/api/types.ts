@@ -1023,12 +1023,12 @@ export interface PortfoyAlanDonem { kod: string; bas?: string; bit?: string; eti
 export interface PortfoyAlanPortfoy { ad: string; tur: PortfoyTur; dsg_kodu?: string | null; gecerli_bas?: string; gecerli_bit?: string | null }
 export interface PortfoyBakislar { tek_basina_H_tl: number | null; kural_H_tl: number | null; netlesme_farki_H_tl: number | null; h_disi_tek_basina_tl: number | null; portfoy_dengesizlik_tl: number | null; not?: string | null }
 export interface PortfoyKalem { kod: string; ad: string; tutar_tl: number | null; nitelik: FinansNitelik | null; taban?: string | null; toplanir?: boolean | null }
-export interface PortfoyGenelSantral { plant_id: string; ad: string | null; katilimci: string | null; mw: number | null; program_mwh: number | null; gerceklesen_mwh: number | null; sapma_mwh: number | null; pay_pct: number | null;
+export interface PortfoyGenelSantral { plant_id: string; ad: string | null; katilimci: string | null; mw: number | null; program_mwh: number | null; gerceklesen_mwh: number | null; sapma_mwh: number | null; pay_pct: number | null; net_tl?: number | null;
   tek_basina_tl: number | null; nitelik: FinansNitelik | null; rejim?: string | null; olculen_saat: number | null; beklenen_saat: number | null; hata?: string | null; uyelik_durumu: OnayDurumu | null; dogrulama?: UyelikDogrulama | null; segment?: string | null }
 export interface PortfoyGunlukSeyir { gun: string; program_mwh: number | null; gerceklesen_mwh: number | null; sapma_mwh: number | null; saat: number; eksik: boolean }
 export interface PortfoyGenelKpi { kurulu_mw: number | null; santral: number; tam_veri_pct: number | null;
   yarin: { p50: number | null; p10: number | null; p90: number | null; dogrulama: BelirsizlikDurum | null; dogrulama_ad?: string | null; kural?: string | null; neden: string | null };
-  sapma: { mwh: number | null; pct: number | null; karsit_mwh: number | null }; dengesizlik: { tl: number | null; tek_basina_tl: number | null; etiket: string } }
+  sapma: { mwh: number | null; pct: number | null; karsit_mwh: number | null }; dengesizlik: { tl: number | null; tek_basina_tl: number | null; etiket: string; santral_toplami_tl?: number | null; santral_toplami_kismi?: boolean } }
 export interface PortfoyGenelFinans { gorunum: "nakit" | "performans"; kismi: { etiket: string; santraller: string[] } | null; kural_durumu: KuralDurumu; satis: PortfoyKalem | null; kalemler: PortfoyKalem[];
   net: { tutar_tl: number | null; nitelik: FinansNitelik | null; etiket?: string | null }; toplam: { tutar_tl: number | null; nitelik: FinansNitelik | null }; nitelik: FinansNitelik | null;
   rejimler: Record<string, { tutar_tl: number; santral: number; nitelik: string | null }> | null;

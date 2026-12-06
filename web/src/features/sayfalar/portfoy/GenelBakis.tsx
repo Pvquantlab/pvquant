@@ -9,7 +9,7 @@ import { GunlukSeyir } from "./grafik/GunlukSeyir";
 import { IraksakCubuk } from "./grafik/IraksakCubuk";
 
 const ISKELET = [{ baslik: "Durum", satir: 4 }, { baslik: "Finansal sonuç", satir: 5 }, { baslik: "Sıradaki adımlar" }, { baslik: "Günlük seyir", satir: 6 }, { baslik: "Santraller", satir: 4 }];
-const EYLEM_SAYFA: Partial<Record<string, PortfoySekme>> = { tahminler: "risk", finans: "maliyet" };
+const EYLEM_SAYFA: Partial<Record<string, PortfoySekme>> = { tahminler: "risk", finans: "maliyet" };   // 06.12 İ-8: kgup/kurulus gibi sayfalar sekmeye değil sayfaya gider (aynı düğme iki kez çıkmaz)
 
 export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<PortfoyGenelT>; tur: TurSinifi; donemAd: string; santralSayisi: number | null; git: (s: PortfoySekme) => void }) {
   if (g === undefined) return <AlanIskeleti santral={santralSayisi} bolumler={ISKELET} />;
@@ -35,7 +35,7 @@ export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<Por
             <div className="pf-kpi-alt">{k.yarin.p10 != null && k.yarin.p90 != null ? <>Aralık <b>{mwh0(k.yarin.p10)}–{mwh0(k.yarin.p90)}</b> MWh</> : (k.yarin.neden ?? "yarın için tahmin yok")}</div>
             <div className="pf-nitelik-satir"><Hap sinif={ar.sinif}>{ar.ad}</Hap></div></Hucre>
           <Hucre><Etiket>Program sapması, {donemAd}</Etiket><div className="pf-kpi2">{isaretliMwh(k.sapma.mwh)}{k.sapma.mwh != null && <small>MWh</small>}</div>
-            <div className="pf-kpi-alt">{sapPct != null ? `programın ${yuzde(sapPct)}'i ${sapmaYonu(k.sapma.mwh)}` : "program ve ölçüm birlikte yok"}{k.sapma.karsit_mwh != null ? `; ${mwh0(k.sapma.karsit_mwh)} MWh karşıt sapma birbirini dengeledi` : ""}</div></Hucre>
+            <div className="pf-kpi-alt">{sapPct != null ? `programın ${yuzde(sapPct)} kadarı ${sapmaYonu(k.sapma.mwh)}` : "program ve ölçüm birlikte yok"}{k.sapma.karsit_mwh != null ? `; ${mwh0(k.sapma.karsit_mwh)} MWh karşıt sapma birbirini dengeledi` : ""}</div></Hucre>
           <Hucre><Etiket>Dengesizlik maliyeti, {donemAd}</Etiket><div className="pf-kpi2">{tlTam(k.dengesizlik.tl)}{k.dengesizlik.tl != null && <small>TL</small>}</div>
             <div className="pf-kpi-alt">{tur === "analitik" ? "santrallerin kendi tutarları toplamı" : k.dengesizlik.tek_basina_tl != null ? <>tek başına olsaydı <b>{tlTam(k.dengesizlik.tek_basina_tl)} TL</b></> : k.dengesizlik.etiket}</div></Hucre>
         </Yuzey>
@@ -81,19 +81,19 @@ export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<Por
       <Bolum baslik="Santraller" alt="katkı sırasıyla" id="pf-santraller">
         <Yuzey><Hucre>
           <div className="grafik-kaydir"><table className="veri sayisal pf-tablo yigin">
-            <thead><tr><th style={sol}>Santral</th><th>Kurulu güç</th><th>Program</th><th>Gerçekleşen</th><th>Sapma</th><th className="pf-mobil-gizle" aria-hidden="true" /><th>Sapma payı</th><th>{tur === "analitik" ? "Dengesizlik" : "Tek başına dengesizlik"}{belirsiz && <span className="hucre-alt">2027, kural belirsiz</span>}</th><th>Ölçülen saat</th>{tur !== "analitik" && <th>Üyelik</th>}</tr></thead>
+            <thead><tr><th style={sol}>Santral</th><th>Kurulu güç</th><th>Program</th><th>Gerçekleşen</th><th>Sapma</th><th className="pf-mobil-gizle" aria-hidden="true" /><th>Sapmaya katkı</th><th>{tur === "analitik" ? "Dengesizlik" : "Tek başına dengesizlik"}{belirsiz && <span className="hucre-alt">2027, kural belirsiz</span>}</th><th>Ölçülen saat</th>{tur !== "analitik" && <th>Üyelik</th>}</tr></thead>
             <tbody>{santraller.map((s) => (
               <tr key={s.plant_id} className="satir-tikla" tabIndex={0} onClick={() => { location.hash = `#finans/${s.plant_id}`; }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); location.hash = `#finans/${s.plant_id}`; } }}>
                 <td style={sol}><b style={{ fontWeight: 600 }}>{s.ad ?? s.plant_id.slice(0, 8)}</b>{s.katilimci && <span className="hucre-alt">{s.katilimci}</span>}</td>
                 <td data-gizle data-etiket="Kurulu güç">{s.mw == null ? "—" : `${sayiTr(s.mw, 1)} MW`}</td><td data-gizle data-etiket="Program">{mwh0(s.program_mwh)}</td><td data-gizle data-etiket="Gerçekleşen">{mwh0(s.gerceklesen_mwh)}</td>
                 <td data-etiket="Sapma" className={(s.sapma_mwh ?? 0) < 0 ? "eksi" : undefined}>{isaretliMwh(s.sapma_mwh, 1)} MWh</td><td className="pf-bar pf-mobil-gizle" data-gizle><IraksakCubuk v={s.sapma_mwh} maks={maksSapma} /></td>
-                <td data-etiket="Sapma payı">{s.pay_pct == null ? "—" : yuzdeTr(Math.abs(s.pay_pct), 0)}</td><td data-etiket="Tek başına">{s.tek_basina_tl == null ? (s.hata ? "hesaplanamadı" : "—") : `${tlTam(s.tek_basina_tl)} TL`}</td>
+                <td data-etiket="Sapmaya katkı">{s.pay_pct == null ? "—" : `${s.pay_pct < 0 ? "−" : ""}${yuzdeTr(Math.abs(s.pay_pct), 0)}`}</td><td data-etiket="Tek başına">{s.tek_basina_tl == null ? (s.hata ? "hesaplanamadı" : "—") : `${tlTam(s.tek_basina_tl)} TL`}</td>
                 <td data-etiket="Ölçülen saat">{s.olculen_saat != null && s.beklenen_saat != null ? <span className={s.olculen_saat < s.beklenen_saat ? "eksi" : undefined}>{sayiTr(s.olculen_saat)} / {sayiTr(s.beklenen_saat)}</span> : "—"}</td>
                 {tur !== "analitik" && <td data-etiket="Üyelik"><OnayHapi d={s.uyelik_durumu} /></td>}
               </tr>))}
-              <tr className="toplam"><td style={sol}>Portföy</td><td data-gizle>{k.kurulu_mw == null ? "—" : `${sayiTr(k.kurulu_mw, 1)} MW`}</td><td data-gizle>{mwh0(u?.program_mwh)}</td><td data-gizle>{mwh0(u?.gerceklesen_mwh)}</td><td data-etiket="Sapma">{isaretliMwh(u?.sapma_mwh, 1)} MWh</td><td data-gizle className="pf-mobil-gizle" /><td data-etiket="Sapma payı">%100</td><td data-etiket="Tek başına">{k.dengesizlik.tek_basina_tl != null ? `${tlTam(k.dengesizlik.tek_basina_tl)} TL` : tur === "analitik" && k.dengesizlik.tl != null ? `${tlTam(k.dengesizlik.tl)} TL` : "—"}</td><td data-gizle>{kap ? `${sayiTr(kap.santral_saat_kapsam)} / ${sayiTr(kap.santral_saat_beklenen)}` : "—"}</td>{tur !== "analitik" && <td data-gizle />}</tr>
+              <tr className="toplam"><td style={sol}>Portföy</td><td data-gizle>{k.kurulu_mw == null ? "—" : `${sayiTr(k.kurulu_mw, 1)} MW`}</td><td data-gizle>{mwh0(u?.program_mwh)}</td><td data-gizle>{mwh0(u?.gerceklesen_mwh)}</td><td data-etiket="Sapma">{isaretliMwh(u?.sapma_mwh, 1)} MWh</td><td data-gizle className="pf-mobil-gizle" /><td data-etiket="Sapmaya katkı">%100</td><td data-etiket="Tek başına">{k.dengesizlik.santral_toplami_tl != null ? `${tlTam(k.dengesizlik.santral_toplami_tl)} TL${k.dengesizlik.santral_toplami_kismi ? " (kısmi)" : ""}` : "—"}</td><td data-gizle>{kap ? `${sayiTr(kap.santral_saat_kapsam)} / ${sayiTr(kap.santral_saat_beklenen)}` : "—"}</td>{tur !== "analitik" && <td data-gizle />}</tr>
             </tbody></table></div>
-          <p className="pf-not">Sapma = gerçekleşen − program; sapma payı mutlak sapma üzerinden. «Tek başına» her santralin kendi dengesizlik tutarıdır{tur === "analitik" ? "; portföy toplamı da budur" : "; portföyün ödediği tutar Netleşme ve maliyet bölümündedir"}. Satır santralin Finansal etki sayfasını açar.</p>
+          <p className="pf-not">Sapma = gerçekleşen − program; sapmaya katkı = santral sapması / portföy net sapması (karşıt yönlü santral eksi katkı verir, toplam %100; %100'ü aşan katkı diğer santrallerin dengelediği kısımdır). «Tek başına» santralin dönem boyunca kendi dengesizlik tutarıdır (satış geliri hariç); Portföy satırı bunların toplamıdır{tur === "analitik" ? "" : "; portföyün ödediği tutar Netleşme ve maliyet bölümündedir"}. Satır santralin Finansal etki sayfasını açar.</p>
           <Notlar notlar={[g.finans_notu, g.not]} />
         </Hucre></Yuzey>
       </Bolum>

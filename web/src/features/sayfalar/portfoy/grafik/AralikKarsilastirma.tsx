@@ -31,8 +31,9 @@ export function AralikKarsilastirma({ beklenti, id }: { beklenti: NonNullable<Po
           </g>); })}
         <line x1={x(p50)} x2={x(p50)} y1={UST} y2={ALT} className="pf-plan-ince" />
         {taslak != null && <line x1={x(taslak)} x2={x(taslak)} y1={UST} y2={ALT} className="pf-metin-kesik" style={{ strokeWidth: 1.5 }} />}
-        <text x={x(p50)} y={ALT + 16} textAnchor={taslak != null && x(p50) < x(taslak) ? "end" : "start"} dx={taslak != null && x(p50) < x(taslak) ? -4 : 4} className="pf-svg-etiket plan">ortanca {mwh0(p50)}</text>
-        {taslak != null && <text x={x(taslak)} y={ALT + 16} textAnchor={x(p50) < x(taslak) ? "start" : "end"} dx={x(p50) < x(taslak) ? 4 : -4} className="pf-svg-etiket metin">taslak {mwh0(taslak)}</text>}
+        {taslak != null && Math.abs(x(p50) - x(taslak)) < 6 ? <text x={x(p50)} y={ALT + 16} textAnchor="middle" className="pf-svg-etiket plan">ortanca = taslak {mwh0(p50)}</text>
+          : <text x={x(p50)} y={ALT + 16} textAnchor={taslak != null && x(p50) < x(taslak) ? "end" : "start"} dx={taslak != null && x(p50) < x(taslak) ? -4 : 4} className="pf-svg-etiket plan">ortanca {mwh0(p50)}</text>}
+        {taslak != null && Math.abs(x(p50) - x(taslak)) >= 6 && <text x={x(taslak)} y={ALT + 16} textAnchor={x(p50) < x(taslak) ? "start" : "end"} dx={x(p50) < x(taslak) ? 4 : -4} className="pf-svg-etiket metin">taslak {mwh0(taslak)}</text>}
       </svg>
       <VeriTablosu id={`${id}-tablo`} baslik="Üç yöntemle aralık" kolonlar={["Yöntem", "Alt (MWh)", "Üst (MWh)"]}
         satirlar={SATIRLAR.map((s) => [`${s.ad}, ${s.alt}`, mwh0(a[s.k]?.p10), mwh0(a[s.k]?.p90)]).concat([["Ortanca tahmin", mwh0(p50), mwh0(p50)], ["Taslak program", mwh0(taslak), mwh0(taslak)]])} />

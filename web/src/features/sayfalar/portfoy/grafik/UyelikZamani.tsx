@@ -25,12 +25,12 @@ export function UyelikZamani({ satirlar, bas, bit, bugun, id }: { satirlar: Zama
             <svg viewBox={`0 0 ${W} 22`} aria-hidden="true" className="pf-svg">
               {aylar.map((a) => <line key={a.toISOString()} x1={ayX(a)} x2={ayX(a)} y1={0} y2={22} className="pf-isi-cizgi" />)}
               {r.parcalar.map((p, i) => { const x0 = x(p.bas), x1 = p.bit ? x(p.bit) : W; return (
-                <g key={i} className={p.diger ? "pf-zaman-diger" : undefined}><rect x={x0} y={5} width={Math.max(3, x1 - x0)} height={12} rx={6} className={`pf-zaman-${p.sinif}`}><title>{p.etiket}</title></rect>
-                  {p.diger && <text x={x0 + 6} y={15} className="pf-svg-deger" style={{ fontSize: 11.5 }}>{p.diger}</text>}</g>); })}
+                p.diger ? <rect key={i} x={x0} y={19} width={Math.max(3, x1 - x0)} height={3} rx={1.5} className="pf-zaman-diger"><title>{p.etiket}</title></rect>   /* 06.12 K-6: başka portföydeki üyelik ince alt çizgi; ad satır başlığında */
+                  : <rect key={i} x={x0} y={5} width={Math.max(3, x1 - x0)} height={12} rx={6} className={`pf-zaman-${p.sinif}`}><title>{p.etiket}</title></rect>); })}
               <line x1={x(bugun)} x2={x(bugun)} y1={0} y2={22} className="pf-zaman-bugun" />
             </svg></div>))}
       </div></div>
-      <Lejant ogeler={[{ sinif: "plan", ad: "Doğrulandı" }, { sinif: "bant", ad: "Belgeli, ikinci yönetici onayı bekliyor" }, { sinif: "cerceve", ad: "Beyan" }, { sinif: "bugun", ad: "Bugün" }]} />
+      <Lejant ogeler={[{ sinif: "plan", ad: "Doğrulandı" }, { sinif: "bant", ad: "Belgeli, ikinci yönetici onayı bekliyor" }, { sinif: "cerceve", ad: "Beyan" }, { sinif: "diger", ad: "Başka portföyde de üye" }, { sinif: "bugun", ad: "Bugün" }]} />
       <VeriTablosu id={`${id}-tablo`} baslik="Üyelik parçaları" kolonlar={["Santral", "Başlangıç", "Bitiş", "Durum", "Portföy"]}
         satirlar={satirlar.flatMap((r) => r.parcalar.map((p) => [r.ad, gunUzun(p.bas), p.bit ? gunUzun(p.bit) : "süresiz", p.etiket, p.diger ?? "bu portföy"]))} />
     </figure>);
