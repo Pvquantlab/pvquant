@@ -141,32 +141,31 @@ def test_db_artefakt_yasam_dongusu_ve_aktivasyon(santral_c2, monkeypatch):
     monkeypatch.setattr("pvquant.pipeline.hybrid_ui.hybrid_forecast_hourly", lambda m, mt: pd.DataFrame({"p50_kw": pd.Series(scada) * m.oran}))
     adaylar = iter([_Model(1.10, kesim), _Model(1.20, kesim), _Model(1.05, kesim)])
     monkeypatch.setattr(cs, "run_hybrid_training", lambda **k: _hibrit_sonuc(next(adaylar)))
-    # ── 1. ilk artefakt → şampiyon (sürüm 1, sha256, holdout, onay_durumu sampiyon)
+    # ── 1. ilk aday (07.12 ayrışma): Mod B kapısı geçer → kalibrasyon cal1 (önce, ayrı işlem); hibrit cal1'e bağlı eğitilir → artefakt
+    #      'aday', active=false (terfi yalnız onay_yaz); kalibrasyon mode 'C' damgası artefaktla aynı işlemde
     r1 = cs.kalibre_et(tid, plant, hibrit=True)
-    assert r1["mode"] == "C" and r1["gate"]["gecti"] and r1["gate"]["sampiyon"]["karar"] == "sampiyon"
+    assert r1["mode"] == "C" and r1["gate"]["gecti"] and r1["gate"]["sampiyon"]["karar"] == "sampiyon" and r1["calibration_id"]
+    cal1 = str(r1["calibration_id"])
+    assert r1["artefakt"]["onay_durumu"] == "aday" and r1["artefakt"]["kalibrasyon_id"] == cal1 and r1["artefakt"]["kalibrasyon_kaynak"] == "yeni"
+    assert r1["gate"]["kalibrasyon_baglami"] == {"kalibrasyon_id": cal1, "kaynak": "yeni", "eta_bos": r1["eta_bos"], "bg": r1["bg"]}
     arts = ms.artefaktlar(tid, plant["id"])
-    assert len(arts) == 1 and arts[0]["surum"] == 1 and arts[0]["active"] and arts[0]["onay_durumu"] == "sampiyon" and len(arts[0]["artefakt_sha16"]) == 16
-    assert arts[0]["holdout_json"]["kesim_holdout"] == kesim and arts[0]["holdout_json"]["aday_esdeger_wmape_pct"] == pytest.approx(10.0, abs=0.5)
+    assert len(arts) == 1 and arts[0]["surum"] == 1 and arts[0]["active"] is False and arts[0]["onay_durumu"] == "aday" and len(arts[0]["artefakt_sha16"]) == 16
+    assert arts[0]["kalibrasyon_id"] == cal1 and arts[0]["holdout_json"]["kesim_holdout"] == kesim and arts[0]["holdout_json"]["aday_esdeger_wmape_pct"] == pytest.approx(10.0, abs=0.5)
     m1 = arts[0]["id"]
     with tenant_baglami(tid) as s:
-        yol, s256 = s.execute(text("SELECT artifact_path, artefakt_sha256 FROM ml_models WHERE id=CAST(:m AS uuid)"), {"m": m1}).first()
+        yol, s256, kal_mode = s.execute(text("SELECT m.artifact_path, m.artefakt_sha256, c.mode FROM ml_models m JOIN calibrations c ON c.id=CAST(:c AS uuid) "
+                                             "WHERE m.id=CAST(:m AS uuid)"), {"m": m1, "c": cal1}).first()
         import hashlib
-        assert hashlib.sha256(Path(yol).read_bytes()).hexdigest() == s256                # dosya bütünlüğü
-        with pytest.raises(Exception, match="değişmez"):                                  # değişmezlik tetikleyicisi
+        assert hashlib.sha256(Path(yol).read_bytes()).hexdigest() == s256 and kal_mode == "C"   # dosya bütünlüğü; mode C damgası
+        with pytest.raises(Exception, match="değişmez"):                                        # değişmezlik tetikleyicisi (bağ da training_report_json'da)
             s.execute(text("UPDATE ml_models SET artifact_path='/tmp/x' WHERE id=CAST(:m AS uuid)"), {"m": m1})
-    # ── 2. daha kötü aday (WMAPE 20 > 10 + 3) → reddedildi, şampiyon korunur
-    r2 = cs.kalibre_et(tid, plant, hibrit=True)
-    assert r2["mode"] == "C" and r2["gate"]["sampiyon"]["karar"] == "reddedildi" and r2["gate"]["sampiyon"]["sampiyon_kaynak"] == "esdeger_dilim"
-    arts = ms.artefaktlar(tid, plant["id"])
-    assert len(arts) == 2 and [a["onay_durumu"] for a in sorted(arts, key=lambda a: a["surum"])] == ["sampiyon", "reddedildi"]
-    assert [a["active"] for a in sorted(arts, key=lambda a: a["surum"])] == [True, False] and "şampiyon korunur" in arts[0]["red_neden"]
-    # ── 3. daha iyi aday (5 ≤ 10 + 3) → yeni şampiyon, eski emekli
-    r3 = cs.kalibre_et(tid, plant, hibrit=True)
-    assert r3["gate"]["sampiyon"]["karar"] == "sampiyon"
-    arts = sorted(ms.artefaktlar(tid, plant["id"]), key=lambda a: a["surum"])
-    assert [a["onay_durumu"] for a in arts] == ["emekli", "reddedildi", "sampiyon"] and [a["active"] for a in arts] == [False, False, True]
-    m3, sha3 = arts[2]["id"], arts[2]["artefakt_sha16"]
-    # ── 4. aktivasyon: onay yok → servis B (santral_onaysiz); onay eski artefakta (m1) → B (onaysiz); onay m3 → C (küresel kesici açık, uyumlu model)
+    # ── 1b. idempotent: aynı artefakt (aynı sha256) aynı kalibrasyona ikinci kez yazılmaz, dosya/satır yok
+    servis = {"kalibrasyon_id": cal1, "eta_bos": r1["eta_bos"], "bg": r1["bg"], "mode": "B", "created_at": None, "kaynak": "yeni"}
+    hyb = _hibrit_sonuc(_Model(1.10, kesim))
+    a2 = cs._artefakt_yaz(tid, plant, hyb, hyb, None, servis, SimpleNamespace(power_kw=scada), None, kalibrasyon_mode_c=False)
+    assert a2["idempotent"] is True and a2["ml_model_id"] == m1 and len(ms.artefaktlar(tid, plant["id"])) == 1
+    # ── 2. onay yok → B (aday var, aktif yok → künye santral_onaysiz, «artefakt yok» değil); terfi = onay_yaz(acik): bağ (cal1 = aktif) ∧ dosya
+    #      sha256 doğrulanır → active + sampiyon → servis C (küresel kesici açık, uyum sahte)
     def _girdi():
         g = fs.girdileri_topla(tid, plant, 3)
         return g.mode, g.geri_dusus
@@ -175,31 +174,61 @@ def test_db_artefakt_yasam_dongusu_ve_aktivasyon(santral_c2, monkeypatch):
     monkeypatch.setattr(fs, "_model_yukle", lambda yol: _Model(1.0, kesim))
     assert ms.son_onay(tid, plant["id"]) is None and _girdi() == ("B", "mod_c_santral_onaysiz")
     with pytest.raises(ValueError):
-        ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="", ml_model_id=m3)        # onaylayan zorunlu
+        ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="", ml_model_id=m1)        # onaylayan zorunlu
     with pytest.raises(ValueError):
         ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="op", ml_model_id=str(uuid.uuid4()))   # başka santral/yok
     ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="urun sahibi", gerekce="pilot", ml_model_id=m1)
-    assert _girdi() == ("B", "hibrit_artefakt_onaysiz")                                   # onay eski artefakta bağlı
+    arts = ms.artefaktlar(tid, plant["id"])
+    assert arts[0]["active"] is True and arts[0]["onay_durumu"] == "sampiyon" and arts[0]["kiyas_json"]["terfi"]["kalibrasyon_id"] == cal1
+    assert ms.son_onay(tid, plant["id"])["artefakt_sha16"] == arts[0]["artefakt_sha16"] and _girdi() == ("C", None)
+    # ── 3. daha kötü aday (WMAPE 20 > şampiyon 10 + 3) → 'reddedildi', active=false, şampiyon m1 korunur; AMA Mod B challenger kapısı geçti →
+    #      yeni kalibrasyon cal2 → m1 cal1'e bağlı → servis bekçisi OTOMATİK B: hibrit_kalibrasyon_uyumsuz (Mod B şampiyonu değişti)
+    r2 = cs.kalibre_et(tid, plant, hibrit=True)
+    assert r2["mode"] == "C" and r2["gate"]["sampiyon"]["karar"] == "reddedildi" and r2["gate"]["sampiyon"]["sampiyon_kaynak"] == "esdeger_dilim"
+    cal2 = str(r2["calibration_id"])
+    assert cal2 != cal1 and r2["artefakt"]["onay_durumu"] == "reddedildi" and r2["artefakt"]["kalibrasyon_id"] == cal2
+    arts = sorted(ms.artefaktlar(tid, plant["id"]), key=lambda a: a["surum"])
+    assert [a["onay_durumu"] for a in arts] == ["sampiyon", "reddedildi"] and [a["active"] for a in arts] == [True, False]
+    assert "şampiyon korunur" in arts[1]["red_neden"] and _girdi() == ("B", "hibrit_kalibrasyon_uyumsuz")
+    with pytest.raises(ValueError, match="terfi edilemez"):
+        ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="urun sahibi", ml_model_id=arts[1]["id"])   # reddedilen aday terfi edemez
+    # ── 4. daha iyi aday (5 ≤ 10 + 3) → 'aday' cal3'e bağlı; m1 active kalır (terfi yok); m1'e onay → uyumsuz (ValueError, otomatik ret);
+    #      m3'e onay → terfi (bağ cal3 = aktif) → C, m1 emekli
+    r3 = cs.kalibre_et(tid, plant, hibrit=True)
+    assert r3["gate"]["sampiyon"]["karar"] == "sampiyon" and r3["artefakt"]["onay_durumu"] == "aday"
+    cal3 = str(r3["calibration_id"])
+    arts = sorted(ms.artefaktlar(tid, plant["id"]), key=lambda a: a["surum"])
+    assert [a["onay_durumu"] for a in arts] == ["sampiyon", "reddedildi", "aday"] and [a["active"] for a in arts] == [True, False, False]
+    assert arts[2]["kalibrasyon_id"] == cal3
+    m3, sha3 = arts[2]["id"], arts[2]["artefakt_sha16"]
+    with pytest.raises(ValueError, match="uyumsuz"):
+        ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="urun sahibi", gerekce="pilot", ml_model_id=m1)   # cal1 ≠ aktif cal3
+    assert _girdi() == ("B", "hibrit_kalibrasyon_uyumsuz")                                   # m1 hâlâ aktif ama bağı kopuk → B
     ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="urun sahibi", gerekce="pilot", ml_model_id=m3)
+    arts = sorted(ms.artefaktlar(tid, plant["id"]), key=lambda a: a["surum"])
+    assert [a["onay_durumu"] for a in arts] == ["emekli", "reddedildi", "sampiyon"] and [a["active"] for a in arts] == [False, False, True]
     assert ms.son_onay(tid, plant["id"])["artefakt_sha16"] == sha3 and _girdi() == ("C", None)
     monkeypatch.setattr(mb, "get_settings", lambda: SimpleNamespace(mod_c_musteri="kapali", mod_c_onayli_artefakt="", kt_referans="toa"))
     assert _girdi() == ("B", "mod_c_kapali")                                              # küresel kesici her zaman üstün
     monkeypatch.setattr(mb, "get_settings", lambda: SimpleNamespace(mod_c_musteri="acik", mod_c_onayli_artefakt="", kt_referans="toa"))
-    # ── 5. kapat → B; denetim izi yalnız ekleme (UPDATE yasak); geçmiş 3 satır
+    # ── 5. kapat → B; denetim izi yalnız ekleme (UPDATE yasak); geçmiş 3 satır (acik m1, acik m3, kapali)
     ms.onay_yaz(tid, plant["id"], durum="kapali", onaylayan="urun sahibi", gerekce="geri alma")
     assert _girdi() == ("B", "mod_c_santral_onaysiz") and len(ms.gecmis(tid, plant["id"])) == 3
     with tenant_baglami(tid) as s, pytest.raises(Exception, match="yalnız ekleme|permission denied"):   # kiracı rolü: yetki yok (ve tetikleyici)
         s.execute(text("UPDATE mod_c_aktivasyon SET durum='acik' WHERE plant_id=CAST(:p AS uuid)"), {"p": plant["id"]})
     with bakim_baglami() as s, pytest.raises(Exception, match="yalnız ekleme"):                           # sahip rolü bile UPDATE edemez (tetikleyici)
         s.execute(text("UPDATE mod_c_aktivasyon SET durum='acik' WHERE plant_id=CAST(:p AS uuid)"), {"p": plant["id"]})
-    # ── 6. şampiyon geri alma: m1 yeniden aktif; onay m3'e ait → B (onaysiz); m1 için onay → C
+    # ── 6. şampiyon geri alma: m1 yeniden aktif ama cal1'e bağlı → onay (kapalı) → B; m1'e onay → uyumsuz ValueError (otomatik ret);
+    #      m3'e onay → terfi → C (bağ cal3 = aktif), m1 emekli
     ms.sampiyonu_geri_al(tid, plant["id"], m1, aktor="urun sahibi", gerekce="m3 sahada kötü")
     arts = sorted(ms.artefaktlar(tid, plant["id"]), key=lambda a: a["surum"])
     assert [a["active"] for a in arts] == [True, False, False] and arts[0]["onay_durumu"] == "sampiyon" and arts[2]["onay_durumu"] == "emekli"
+    assert _girdi() == ("B", "mod_c_santral_onaysiz")
+    with pytest.raises(ValueError, match="uyumsuz"):
+        ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="urun sahibi", ml_model_id=m1)
     ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="urun sahibi", ml_model_id=m3)
-    assert _girdi() == ("B", "hibrit_artefakt_onaysiz")
-    ms.onay_yaz(tid, plant["id"], durum="acik", onaylayan="urun sahibi", ml_model_id=m1)
-    assert _girdi() == ("C", None)
+    arts = sorted(ms.artefaktlar(tid, plant["id"]), key=lambda a: a["surum"])
+    assert [a["active"] for a in arts] == [False, False, True] and arts[0]["onay_durumu"] == "emekli" and _girdi() == ("C", None)
     # ── 7. kiracı yalıtımı: başka kiracı bu santralın onay/artefakt kayıtlarını göremez, yazamaz
     yabanci = str(uuid.uuid4())
     with sistem_baglami() as s:

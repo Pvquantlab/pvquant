@@ -122,12 +122,16 @@ def girdileri_topla(tenant_id, plant: dict, days: int) -> TahminGirdisi:
             "WHERE plant_id=:p AND active "
             "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).first()
         ml = s.execute(text(
-            "SELECT id, artifact_path, artefakt_sha16 FROM ml_models "
+            "SELECT id, artifact_path, artefakt_sha16, "
+            " training_report_json->'kalibrasyon_baglami'->>'kalibrasyon_id' AS bagli_kalibrasyon_id FROM ml_models "   # 07.12 ayrışma: eğitim bağı
             "WHERE plant_id=:p AND active "
             "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).first()
+        aday_var = bool(s.execute(text("SELECT 1 FROM ml_models WHERE plant_id=:p AND onay_durumu='aday' LIMIT 1"), {"p": plant["id"]}).first()) if ml is None else False
     g = TahminGirdisi(mode=(cal.mode if cal else "A"), kalibrasyon_id=(cal.id if cal else None),
                       kalibrasyon_params=(cal.params_json if cal else None), kalibrasyon_zamani=(cal.created_at if cal else None))
-    if g.mode == "C":
+    # 07.12 ayrışma: C adaylığı = kalibrasyon kaydı mode 'C' YA DA onaylı (active) artefakt var (şampiyon kalibrasyon mode 'B' olsa da);
+    # nihai karar bekçide (küresel kesici → sha → santral onayı → kalibrasyon bağı → pickle → kod uyumu), aksi B. Kalibrasyonsuz (A) santralda C yok.
+    if cal is not None and (g.mode == "C" or ml is not None or aday_var):
         # Faz 1 Mod C bekçisi (27.11.2026): aktivasyon = ayar `mod_c_musteri=acik` ∧ artefakt sha16 onay listesinde ∧ kodla uyumlu;
         # aksi B + geri_dusus (mod_c_kapali | hibrit_artefakt_yok [v2.80 vakası] | hibrit_artefakt_onaysiz | hibrit_artefakt_uyumsuz).
         # Onaysız dosya için pickle yüklenmez. Kalibrasyon kaydı/kapı değişmez; yalnız servis kararı.
@@ -137,7 +141,9 @@ def girdileri_topla(tenant_id, plant: dict, days: int) -> TahminGirdisi:
             _onay = son_onay(tenant_id, plant["id"])   # C2: santral kapsamlı, tam artefakta bağlı onay kaydı (yoksa None → B)
         except Exception:   # tablo/okuma hatası → fail-closed (B); hata yutulmaz, künye santral_onaysiz der
             _onay = None
-        ml_artefakti_sec(g, (ml.artifact_path if ml else None), yukle=_model_yukle, sha16=_artefakt_sha16, santral_onay=_onay)
+        ml_artefakti_sec(g, (ml.artifact_path if ml else None), yukle=_model_yukle, sha16=_artefakt_sha16, santral_onay=_onay,
+                         bagli_kalibrasyon_id=(ml.bagli_kalibrasyon_id if ml else None), aktif_kalibrasyon_id=str(cal.id),   # 07.12: bağ ≠ aktif → B
+                         aday_var=aday_var)
         if g.mode == "C":
             g.ml_model_id = ml.id
     g.uyeler, g.ensemble_kosu_zamani = _es.uyeler_getir(plant, days)

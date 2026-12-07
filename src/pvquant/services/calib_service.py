@@ -411,7 +411,184 @@ def kimliklenebilirlik_kunyesi(plant_spec, poa_kaynagi: str, kirpma_saat: int, a
     return k, uy
 
 
+def _servis_kalibrasyonu(tenant_id, plant_id) -> dict | None:
+    """07.12.2026 (B/C ayrışması): Mod B kapısı düştüğünde hibritin fizik tabanı = ŞU AN servis edilen (aktif) kalibrasyon.
+    Yoksa ya da η_BoS/BG okunamıyorsa None → çağıran fail-closed davranır (hibrit EĞİTİLMEZ, artefakt yazılmaz)."""
+    r = aktif_kalibrasyon(tenant_id, plant_id)
+    if r is None:
+        return None
+    pj = r.params_json if isinstance(r.params_json, dict) else (json.loads(r.params_json) if r.params_json else {})
+    if pj.get("eta_bos") is None or pj.get("bg") is None:
+        return None
+    return {"kalibrasyon_id": str(r.id), "eta_bos": float(pj["eta_bos"]), "bg": float(pj["bg"]), "mode": r.mode,
+            "created_at": (r.created_at.isoformat() if getattr(r, "created_at", None) else None), "kaynak": "sampiyon"}
+
+
+def _hibrit_degerlendir(plant: dict, scada, meteo, servis: dict):
+    """Hibrit eğitimi + mevcut C kabul kapısı (mutlak WMAPE tavanı + asgari göreli iyileşme; eşikler ayardan, DEĞİŞMEZ).
+    07.12 ayrışma: eğitim `sabit_fizik` ile servis edilen Mod B kalibrasyonunun η_BoS/BG'sine bağlanır (fizik yeniden uydurulmaz) —
+    aday, müşteriye servis edilen fiziğin rezidüelini öğrenir; Mod B challenger reddedilmiş olsa bile şampiyon tabanı kullanılır.
+    Döner (gate, hyb|None, res); eğitim istisnası run_hybrid_training içinde yutulur → gate.hata=True (kapı reddi değil)."""
+    res = run_hybrid_training(
+        scada=scada, historical_meteo=meteo,
+        plant_ctx={
+            "capacity_kwp": plant["capacity_kwp"],
+            "latitude": plant["lat"], "longitude": plant["lon"],
+            "timezone": plant["tz"],
+            "tilt": egim_azimut(plant)[0],
+            "azimuth": egim_azimut(plant)[1],
+            "panel_technology": panel_teknolojisi(plant.get("panel_tech")),   # G2-C1 (C2-2): monofacial → mono
+            # B-1 v2.27: AC tavanı kaynağı → PlantProfile ailesi
+            "ac_limit_kw": plant.get("ac_limit_kw"),
+        },
+        plant_name=plant["name"],
+        sabit_fizik={"eta_bos": servis["eta_bos"], "bg": servis["bg"], "kalibrasyon_id": servis["kalibrasyon_id"]},
+    )
+    # v2.40: kapi cift kosullu — GORELI iyilesme YETMEZ, MUTLAK taban sart.
+    # %35 ustu holdout MAPE "kullanilabilir model" degildir; kapi kapali
+    # kalir, sistem Mod B'de durur ve sebep karneye yazilir.
+    from pvquant.config import get_settings as _gs
+    _cfg = _gs()
+    HIBRIT_MUTLAK_TAVAN = _cfg.gate_mape_ceiling          # v2.53: ayardan
+    HIBRIT_MUTLAK_TAVAN_WMAPE = _cfg.gate_wmape_ceiling   # v2.53: ayardan
+    _w = getattr(res, "holdout_wmape_pct", None)
+    _pw_bloklu = None
+    _sd = None
+    if _cfg.secim_dogrulama == "mevsim_bloklu":   # 26.11: kapı holdout'u zaman sıralı mevsim blokları (eşikler aynı); başarısızsa eski yola düşer
+        try:
+            from pvquant.services import secim_dogrulama as _sdm
+            _m_b, _m_c = _sdm.uretim_degerlendiriciler(scada, meteo, _plant_spec(plant), plant_ctx={
+                "capacity_kwp": plant["capacity_kwp"], "latitude": plant["lat"], "longitude": plant["lon"], "timezone": plant["tz"],
+                "tilt": egim_azimut(plant)[0], "azimuth": egim_azimut(plant)[1],   # sıfır değer tuzağı: tek yardımcı (test_plant_spec_sifir_degerler)
+                "panel_technology": panel_teknolojisi(plant.get("panel_tech")), "ac_limit_kw": plant.get("ac_limit_kw")},
+                plant_name=plant["name"], threshold_kw=1.0)
+            _sd = _sdm.degerlendir(scada.power_kw.index, scada.power_kw, _m_b, _m_c, esik_kw=1.0)
+        except Exception as e:  # doğrulama yardımcı; kalibrasyonu düşürmez, eski yol kalır
+            _sd = {"hata": f"{type(e).__name__}: {e}"[:200]}
+        if _sd and _sd.get("C") is not None:
+            _w = _sd["C"]["wmape"]
+            _pw_bloklu = _sd["B"]["wmape"]
+    _wtxt = f"{_w:.1f}" if _w is not None else "yok"
+    _taban_ok = ((_w <= HIBRIT_MUTLAK_TAVAN_WMAPE) if _w is not None
+                 else (res.holdout_mape_pct is not None
+                       and res.holdout_mape_pct <= HIBRIT_MUTLAK_TAVAN))
+    # v2.51-C: goreli esik de WMAPE diline tasinir. Ayrisma vakasi #1
+    # kaniti: ayni holdout'ta MAPE-iyilesmesi %-43 derken WMAPE
+    # hibriti 0,23p onde gormustu — kapi karari yanlis dilden geliyordu.
+    _pw = _pw_bloklu if _pw_bloklu is not None else getattr(res, "physics_wmape_pct", None)
+    _w_iyi = (float((_pw - _w) / _pw * 100.0)
+              if (_w is not None and _pw is not None and _pw > 0) else None)
+    _iyi_etkin = _w_iyi if _w_iyi is not None else res.improvement_pct
+    _iyi_dil = "WMAPE" if _w_iyi is not None else "MAPE (yedek yol)"
+    _ortak = {
+        "iyilesme_pct": res.improvement_pct,
+        "wmape_iyilesme_pct": _w_iyi,
+        "holdout_mape": res.holdout_mape_pct,
+        "fizik_mape": res.physics_mape_pct,
+        "holdout_wmape": _w,
+        "fizik_wmape": getattr(res, "physics_wmape_pct", None),
+        "kapsama_p10_p90": getattr(res, "coverage_p10_p90_pct", None),
+        "bant_ort_kw": getattr(res, "band_width_mean_kw", None),
+        "bant_pct": getattr(res, "band_width_pct_of_p50", None),
+        "secim_dogrulama": _sd,   # 26.11: None = eski son %20 yolu
+        "kalibrasyon_baglami": {"kalibrasyon_id": servis["kalibrasyon_id"], "kaynak": servis["kaynak"],
+                                "eta_bos": servis["eta_bos"], "bg": servis["bg"]},   # 07.12: hangi fiziğe bağlı eğitildi
+    }
+    if (res.ok and _iyi_etkin is not None
+            and _iyi_etkin >= _cfg.gate_min_improvement_pct
+            and _taban_ok):
+        gate = {"denendi": True, "gecti": True, "hata": False, **_ortak}   # 26.11: hata=True yalnız hibrit eğitimi İSTİSNA ile düşünce (kapı reddi değil)
+        return gate, res, res
+    gate = {
+        "denendi": True, "gecti": False,
+        # 26.11 (MODEL_BC_MEVCUT_DURUM §0): run_hybrid_training istisnayı yutup ok=False döndüğünde bu, kapı reddi DEĞİL
+        # altyapı/veri hatasıdır (ör. PanelSpec ValidationError 01.10'da Mod C'yi 2 ay sessizce engelledi). Ayrı bayrak +
+        # sebep öneki ile görünür kılınır; model davranışı aynı (Mod B'de kalınır), kayıt dürüst.
+        "hata": (not res.ok),
+        **_ortak,
+        "sebep": ((f"hibrit DENENEMEDİ (altyapı/veri hatası, kapı reddi değil): {res.error}" if res.error else None)
+                  or (f"holdout WMAPE %{_wtxt} > "
+                      f"%{HIBRIT_MUTLAK_TAVAN_WMAPE:.0f} tavanı (WMAPE)"
+                      if not _taban_ok
+                      else (f"iyilesme %{_iyi_etkin:.1f} < "
+                            f"{_cfg.gate_min_improvement_pct:g} ({_iyi_dil})"
+                            if _iyi_etkin is not None
+                            else "iyilesme hesaplanamadi"))),
+    }
+    return gate, None, res
+
+
+def _artefakt_yaz(tenant_id, plant: dict, hyb, res, gate: dict | None, servis: dict, scada, meteo, *, kalibrasyon_mode_c: bool) -> dict:
+    """07.12.2026 (B/C ayrışması) — aday artefaktın YÖNETİŞİMLİ kaydı, tek işlem, kalibrasyon kaydından BAĞIMSIZ:
+    - champion/challenger kıyası (eşdeğer holdout dilimi, aynı fonksiyon; tolerans DEĞİŞMEZ): geçti → `onay_durumu='aday'`, geçmedi → 'reddedildi'
+    - HER DURUMDA `active=false`: şampiyon DEĞİŞMEZ, terfi yalnız `mod_c_aktivasyon_service.onay_yaz(durum='acik')` ile (bağ yeniden doğrulanır)
+    - bağ: `training_report_json.kalibrasyon_baglami` (değişmez tetikleyici kapsamında) = eğitimde sabitlenen Mod B kalibrasyonu (id, η_BoS, BG)
+    - idempotent: aynı sha256 aynı kalibrasyona zaten kayıtlıysa dosya/satır yazılmaz
+    - `kalibrasyon_mode_c`: servis kalibrasyonu bu koşuda yazılan yeni kayıtsa ve hibrit kapıyı geçtiyse mode 'C' aynı işlemde damgalanır."""
+    _bayt = pickle.dumps(hyb.model)
+    _sha256 = hashlib.sha256(_bayt).hexdigest()
+    _kesim = ((getattr(hyb.model, "_bolme", None) or {}).get("kesim_holdout"))
+    bag = {"kalibrasyon_id": servis["kalibrasyon_id"], "eta_bos": servis["eta_bos"], "bg": servis["bg"], "kaynak": servis["kaynak"],
+           "kalibrasyon_created_at": servis.get("created_at"), "model_baglami": (getattr(hyb.model, "kalibrasyon_baglami", None) or None)}
+    with tenant_baglami(tenant_id) as s:
+        mevcut = s.execute(text(
+            "SELECT id, surum, onay_durumu, artefakt_sha16 FROM ml_models WHERE plant_id=:p AND artefakt_sha256=:s "
+            "AND training_report_json->'kalibrasyon_baglami'->>'kalibrasyon_id' = :k ORDER BY created_at DESC LIMIT 1"),
+            {"p": plant["id"], "s": _sha256, "k": servis["kalibrasyon_id"]}).mappings().first()
+        if mevcut is not None:
+            return {"ml_model_id": str(mevcut["id"]), "artefakt_sha16": mevcut["artefakt_sha16"], "surum": mevcut["surum"],
+                    "onay_durumu": mevcut["onay_durumu"], "karar": None, "neden": "idempotent: aynı artefakt (sha256) bu kalibrasyona zaten kayıtlı",
+                    "kalibrasyon_id": servis["kalibrasyon_id"], "kalibrasyon_kaynak": servis["kaynak"], "idempotent": True}
+        yol = ARTIFACT_DIR / f"hyb_{plant['id']}_{servis['kalibrasyon_id']}_{_sha256[:16]}.pkl"
+        if not yol.exists():
+            with open(yol, "wb") as f:
+                f.write(_bayt)
+        # C2 (01.12.2026): aday ve mevcut şampiyon AYNI holdout diliminde (adayın kronolojik holdout kesimi) aynı fonksiyonla skorlanır.
+        _samp = s.execute(text("SELECT id, artifact_path, holdout_json, artefakt_sha16, surum FROM ml_models WHERE plant_id=:p AND active "
+                               "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).mappings().first()
+        _aday_skor = sampiyon_holdout_wmape(hyb.model, meteo, scada, _kesim)
+        _samp_skor, _samp_kaynak = None, None
+        if _samp is not None:
+            _samp_model = _artefakt_yukle(_samp["artifact_path"])
+            _samp_skor = sampiyon_holdout_wmape(_samp_model, meteo, scada, _kesim) if _samp_model is not None else None
+            _samp_kaynak = "esdeger_dilim" if _samp_skor is not None else None
+            if _samp_skor is None and isinstance(_samp["holdout_json"], dict):
+                _samp_skor, _samp_kaynak = _samp["holdout_json"].get("holdout_wmape_pct"), "kayitli_metrik"
+        karar, k_neden = sampiyon_karari(_aday_skor if _aday_skor is not None else getattr(res, "holdout_wmape_pct", None), _samp_skor,
+                                         sampiyon_var=_samp is not None)
+        _surum = int(s.execute(text("SELECT COALESCE(max(surum), 0) + 1 FROM ml_models WHERE plant_id=:p"), {"p": plant["id"]}).scalar() or 1)
+        _holdout = {**session_ozeti(hyb), "kesim_holdout": _kesim, "bolme": (getattr(hyb.model, "_bolme", None) or None),
+                    "aday_esdeger_wmape_pct": _aday_skor}
+        _kiyas = {"karar": karar, "neden": k_neden, "aday_wmape_pct": _aday_skor, "sampiyon_wmape_pct": _samp_skor,
+                  "sampiyon_kaynak": _samp_kaynak, "sampiyon_id": (str(_samp["id"]) if _samp is not None else None),
+                  "tolerans_pt": SAMPIYON_TOLERANS_PT, "kalibrasyon_id": servis["kalibrasyon_id"]}
+        onay = "aday" if karar == "sampiyon" else "reddedildi"   # 07.12: 'aday' = onay bekliyor; terfi onay_yaz'da
+        rid = s.execute(text(
+            "INSERT INTO ml_models(tenant_id,plant_id,artifact_path,training_report_json,active,artefakt_sha16,artefakt_sha256,surum,"
+            " onay_durumu,holdout_json,kiyas_json,red_neden) VALUES(:t,:p,:y,CAST(:r AS jsonb),false,:s16,:s256,:su,:od,CAST(:h AS jsonb),"
+            " CAST(:k AS jsonb),:rn) RETURNING id"),
+            {"t": tenant_id, "p": plant["id"], "y": str(yol), "r": json.dumps({**session_ozeti(hyb), "kalibrasyon_baglami": bag}, default=str),
+             "s16": _sha256[:16], "s256": _sha256, "su": _surum, "od": onay, "h": json.dumps(_holdout, default=str),
+             "k": json.dumps(_kiyas, default=str), "rn": (k_neden if karar == "reddedildi" else None)}).scalar()
+        if kalibrasyon_mode_c:
+            s.execute(text("UPDATE calibrations SET mode='C' WHERE id=CAST(:k AS uuid) AND plant_id=:p"),
+                      {"k": servis["kalibrasyon_id"], "p": plant["id"]})
+    if gate is not None:
+        gate["sampiyon"] = _kiyas
+    return {"ml_model_id": str(rid), "artefakt_sha16": _sha256[:16], "surum": _surum, "onay_durumu": onay, "karar": karar, "neden": k_neden,
+            "kalibrasyon_id": servis["kalibrasyon_id"], "kalibrasyon_kaynak": servis["kaynak"], "idempotent": False, "yol": str(yol),
+            "not": "active=false; servis için onay_yaz(durum='acik') gerekir (bağ + sha yeniden doğrulanır)"}
+
+
 def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
+    """Mod B kalibrasyonu (+ isteğe bağlı Mod C adayı). 07.12.2026 (B/C ayrışması) akış sırası:
+    1) fizik uydurması + kronolojik holdout → Mod B kabul kapısı ÖNCE; geçerse kalibrasyon TEK işlemde yazılır (hibritten bağımsız ve önce),
+       düşerse HİÇBİR kalibrasyon kaydı yazılmaz (mevcut şampiyon korunur);
+    2) hibrit (istenirse) servis EDİLEN kalibrasyona bağlı eğitilir: yeni kayıt geçtiyse o, düştüyse mevcut aktif şampiyon; servis kalibrasyonu
+       yoksa fail-closed (hibrit eğitilmez);
+    3) C kapısı (eşikler değişmez) + champion/challenger → artefakt `active=false` ('aday' | 'reddedildi'), bağ kaydıyla; terfi yalnız onay_yaz.
+    Dönüş: mode ∈ {B, C, atlandi}; 'C' = bu koşuda yazılan kalibrasyon için hibrit kapıyı geçti (mode damgası aynı işlemde); 'atlandi' = Mod B
+    kapısı düştü (kalibrasyon yazılmadı) — `artefakt` yine dolu olabilir (şampiyona bağlı aday)."""
     import time as _time
     _r = _scada_data(tenant_id, plant, kirpma_dondur=True)   # B4: kırpılmış saatler holdout kıyası için ayrı (eski/mock dönüş: yalnız SCADAData)
     scada, kirpma_pw = _r if isinstance(_r, tuple) else (_r, None)
@@ -435,115 +612,36 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
         "warnings": list(cr.warnings or []) + kimlik_uyari + ([holdout["kirpma_uyari"]] if holdout.get("kirpma_uyari") else []),
         "n_valid_hours": cr.n_valid_hours,
     }
-    gate = None
-    hyb = None
-    if hibrit:
-        res = run_hybrid_training(
-            scada=scada, historical_meteo=meteo,
-            plant_ctx={
-                "capacity_kwp": plant["capacity_kwp"],
-                "latitude": plant["lat"], "longitude": plant["lon"],
-                "timezone": plant["tz"],
-                "tilt": egim_azimut(plant)[0],
-                "azimuth": egim_azimut(plant)[1],
-                "panel_technology": panel_teknolojisi(plant.get("panel_tech")),   # G2-C1 (C2-2): monofacial → mono
-                # B-1 v2.27: AC tavanı kaynağı → PlantProfile ailesi
-                "ac_limit_kw": plant.get("ac_limit_kw"),
-            },
-            plant_name=plant["name"],
-        )
-      # v2.40: kapi cift kosullu — GORELI iyilesme YETMEZ, MUTLAK taban sart.
-        # %35 ustu holdout MAPE "kullanilabilir model" degildir; kapi kapali
-        # kalir, sistem Mod B'de durur ve sebep karneye yazilir.
-        from pvquant.config import get_settings as _gs
-        _cfg = _gs()
-        HIBRIT_MUTLAK_TAVAN = _cfg.gate_mape_ceiling          # v2.53: ayardan
-        HIBRIT_MUTLAK_TAVAN_WMAPE = _cfg.gate_wmape_ceiling   # v2.53: ayardan
-        _w = getattr(res, "holdout_wmape_pct", None)
-        _pw_bloklu = None
-        _sd = None
-        if _cfg.secim_dogrulama == "mevsim_bloklu":   # 26.11: kapı holdout'u zaman sıralı mevsim blokları (eşikler aynı); başarısızsa eski yola düşer
-            try:
-                from pvquant.services import secim_dogrulama as _sdm
-                _m_b, _m_c = _sdm.uretim_degerlendiriciler(scada, meteo, _plant_spec(plant), plant_ctx={
-                    "capacity_kwp": plant["capacity_kwp"], "latitude": plant["lat"], "longitude": plant["lon"], "timezone": plant["tz"],
-                    "tilt": egim_azimut(plant)[0], "azimuth": egim_azimut(plant)[1],   # sıfır değer tuzağı: tek yardımcı (test_plant_spec_sifir_degerler)
-                    "panel_technology": panel_teknolojisi(plant.get("panel_tech")), "ac_limit_kw": plant.get("ac_limit_kw")},
-                    plant_name=plant["name"], threshold_kw=1.0)
-                _sd = _sdm.degerlendir(scada.power_kw.index, scada.power_kw, _m_b, _m_c, esik_kw=1.0)
-            except Exception as e:  # doğrulama yardımcı; kalibrasyonu düşürmez, eski yol kalır
-                _sd = {"hata": f"{type(e).__name__}: {e}"[:200]}
-            if _sd and _sd.get("C") is not None:
-                _w = _sd["C"]["wmape"]
-                _pw_bloklu = _sd["B"]["wmape"]
-        _wtxt = f"{_w:.1f}" if _w is not None else "yok"
-        _taban_ok = ((_w <= HIBRIT_MUTLAK_TAVAN_WMAPE) if _w is not None
-                     else (res.holdout_mape_pct is not None
-                           and res.holdout_mape_pct <= HIBRIT_MUTLAK_TAVAN))
-        # v2.51-C: goreli esik de WMAPE diline tasinir. Ayrisma vakasi #1
-        # kaniti: ayni holdout'ta MAPE-iyilesmesi %-43 derken WMAPE
-        # hibriti 0,23p onde gormustu — kapi karari yanlis dilden geliyordu.
-        _pw = _pw_bloklu if _pw_bloklu is not None else getattr(res, "physics_wmape_pct", None)
-        _w_iyi = (float((_pw - _w) / _pw * 100.0)
-                  if (_w is not None and _pw is not None and _pw > 0) else None)
-        _iyi_etkin = _w_iyi if _w_iyi is not None else res.improvement_pct
-        _iyi_dil = "WMAPE" if _w_iyi is not None else "MAPE (yedek yol)"
-        if (res.ok and _iyi_etkin is not None
-                and _iyi_etkin >= _cfg.gate_min_improvement_pct
-                and _taban_ok):
-            sonuc["mode"] = "C"
-            hyb = res
-            gate = {
-                "denendi": True, "gecti": True, "hata": False,   # 26.11: hata=True yalnız hibrit eğitimi İSTİSNA ile düşünce (kapı reddi değil)
-                "iyilesme_pct": res.improvement_pct,
-                "wmape_iyilesme_pct": _w_iyi,
-                "holdout_mape": res.holdout_mape_pct,
-                "fizik_mape": res.physics_mape_pct,
-                "holdout_wmape": _w,
-                "fizik_wmape": getattr(res, "physics_wmape_pct", None),
-                "kapsama_p10_p90": getattr(res, "coverage_p10_p90_pct", None),
-                "bant_ort_kw": getattr(res, "band_width_mean_kw", None),
-                "bant_pct": getattr(res, "band_width_pct_of_p50", None),
-                "secim_dogrulama": _sd,   # 26.11: None = eski son %20 yolu
-            }
-        else:
-            gate = {
-                "denendi": True, "gecti": False,
-                # 26.11 (MODEL_BC_MEVCUT_DURUM §0): run_hybrid_training istisnayı yutup ok=False döndüğünde bu, kapı reddi DEĞİL
-                # altyapı/veri hatasıdır (ör. PanelSpec ValidationError 01.10'da Mod C'yi 2 ay sessizce engelledi). Ayrı bayrak +
-                # sebep öneki ile görünür kılınır; model davranışı aynı (Mod B'de kalınır), kayıt dürüst.
-                "hata": (not res.ok),
-                "iyilesme_pct": res.improvement_pct,
-                "wmape_iyilesme_pct": _w_iyi,
-                "holdout_mape": res.holdout_mape_pct,
-                "fizik_mape": res.physics_mape_pct,
-                "holdout_wmape": _w,
-                "fizik_wmape": getattr(res, "physics_wmape_pct", None),
-                "kapsama_p10_p90": getattr(res, "coverage_p10_p90_pct", None),
-                "bant_ort_kw": getattr(res, "band_width_mean_kw", None),
-                "bant_pct": getattr(res, "band_width_pct_of_p50", None),
-                "secim_dogrulama": _sd,
-                "sebep": ((f"hibrit DENENEMEDİ (altyapı/veri hatası, kapı reddi değil): {res.error}" if res.error else None)
-                          or (f"holdout WMAPE %{_wtxt} > "
-                              f"%{HIBRIT_MUTLAK_TAVAN_WMAPE:.0f} tavanı (WMAPE)"
-                              if not _taban_ok
-                              else (f"iyilesme %{_iyi_etkin:.1f} < "
-                                    f"{_cfg.gate_min_improvement_pct:g} ({_iyi_dil})"
-                                    if _iyi_etkin is not None
-                                    else "iyilesme hesaplanamadi"))),            }
-    if hibrit and gate is not None and gate.get("hata"):
-        sonuc["hibrit_hata"] = res.error   # 26.11: çağıran (aylık iş) günlüğe/sonuc_json'a yazar; sessiz düşüş yok
-    # G2-C1 (C2-8): Mod B kalite kapısı — düşerse HİÇBİR kayıt yazılmaz (mevcut aktif kalibrasyon korunur), sebep döner/günlüğe.
+    # ── 1. G2-C1 (C2-8) / B2: Mod B kalite kapısı ÖNCE — düşerse HİÇBİR kalibrasyon kaydı yazılmaz (mevcut aktif kalibrasyon korunur), sebep döner.
     _onceki = onceki_aktif_holdout(tenant_id, plant["id"])   # B2: champion
     kapi_ok, kapi_neden = mod_b_kapisi(cr.n_valid_hours, holdout.get("wmape_holdout_pct"), getattr(cr.validation_after, "total_deviation_pct", None),
                                        onceki_holdout_wmape_pct=_onceki, eta_bos=cr.eta_bos, holdout_saat=holdout.get("holdout_saat"),
                                        holdout_gun=holdout_gun_sayisi(holdout))
     kapi_kaydi = {"gecti": kapi_ok, "sebep": kapi_neden, "onceki_aktif_holdout_wmape_pct": _onceki,
                   "tavan_pct": MOD_B_HOLDOUT_WMAPE_TAVAN_PCT, "challenger_tolerans_pt": MOD_B_CHALLENGER_TOLERANS_PT}
+    gate, hyb, res, artefakt = None, None, None, None
     if not kapi_ok:
-        return {"mode": "atlandi", "kapi": kapi_neden, "kapi_kaydi": kapi_kaydi, "calibration_id": None, "gate": gate, "eta_bos": cr.eta_bos, "bg": cr.bg,
-                "n_valid_hours": cr.n_valid_hours, "warnings": list(cr.warnings or []), "holdout": holdout,
-                "hibrit_hata": sonuc.get("hibrit_hata")}
+        atl = {"mode": "atlandi", "kapi": kapi_neden, "kapi_kaydi": kapi_kaydi, "calibration_id": None, "gate": None, "eta_bos": cr.eta_bos, "bg": cr.bg,
+               "n_valid_hours": cr.n_valid_hours, "warnings": list(cr.warnings or []), "holdout": holdout, "hibrit_hata": None, "artefakt": None}
+        if not hibrit:
+            return atl
+        # 07.12 ayrışma: challenger reddi Mod C adayını engellemez — aday, ŞAMPİYON (servis edilen) kalibrasyona bağlı eğitilir; şampiyon yoksa fail-closed.
+        servis = _servis_kalibrasyonu(tenant_id, plant["id"])
+        if servis is None:
+            atl["gate"] = {"denendi": False, "gecti": False, "hata": False,
+                           "sebep": "servis kalibrasyonu yok (Mod B kapısı düştü, aktif şampiyon yok) — fail-closed: hibrit eğitilmedi"}
+            return atl
+        gate, hyb, res = _hibrit_degerlendir(plant, scada, meteo, servis)
+        atl["gate"] = gate
+        if gate.get("hata"):
+            atl["hibrit_hata"] = res.error   # 26.11: çağıran (aylık iş) günlüğe/sonuc_json'a yazar; sessiz düşüş yok
+        if hyb is not None:
+            try:
+                atl["artefakt"] = _artefakt_yaz(tenant_id, plant, hyb, res, gate, servis, scada, meteo, kalibrasyon_mode_c=False)
+            except Exception as e:   # artefakt kaydı hatası kalibrasyon durumunu değiştirmez; gizlenmez
+                atl["artefakt"] = {"durum": "error", "hata": f"{type(e).__name__}: {e}"[:300]}
+        return atl
+    # ── 2. Mod B kapısı geçti → kalibrasyon kaydı TEK işlemde, hibritten BAĞIMSIZ ve ÖNCE (mode 'B'; hibrit geçerse 'C' artefakt işleminde damgalanır)
     from pvquant.surum import yazilim_surumu as _ys   # Faz 0 P0-04 (20.11): kalite kaydına sürüm ve değerlendirme sınıfı damgası
     with tenant_baglami(tenant_id) as s:
         s.execute(text(
@@ -553,7 +651,7 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
             "INSERT INTO calibrations(tenant_id,plant_id,mode,params_json,"
             " quality_json,gate_json,n_valid_hours,active) "
             "VALUES(:t,:p,:m,:pa,:q,:g,:n,true) RETURNING id"),
-            {"t": tenant_id, "p": plant["id"], "m": sonuc["mode"],
+            {"t": tenant_id, "p": plant["id"], "m": "B",
              "pa": json.dumps({"eta_bos": cr.eta_bos, "bg": cr.bg}),
              "q": json.dumps({
                  "kapi":                kapi_kaydi,   # B2: kabul kapısı kaydı (champion/challenger, tavan)
@@ -574,53 +672,26 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
                  # okuyordu, pipeline yazmıyordu; artık ölçümden yazılıyor.
                  "window_days": pencere_gun,
              }, default=str),
-             "g": json.dumps(gate) if gate else None,
+             "g": None,
              "n": cr.n_valid_hours}).scalar()
-        if hyb is not None:
-            # C2 (01.12.2026): artefakt yaşam döngüsü — değişmez kayıt (yol + sha256 + holdout), santral başına sürüm, champion/challenger.
-            # Aday ve mevcut şampiyon AYNI holdout diliminde (adayın kronolojik holdout kesimi) aynı fonksiyonla skorlanır (eşdeğer veri);
-            # aday ≤ şampiyon + tolerans ise şampiyon olur, aksi «reddedildi» olarak kaydedilir ve şampiyon korunur. Müşteri aktivasyonu
-            # ayrı (mod_c_aktivasyon); yeni şampiyon için onay satırı gerekir (sha eşleşmezse bekçi B'ye düşer).
-            yol = ARTIFACT_DIR / f"hyb_{plant['id']}_{cal_id}.pkl"
-            _bayt = pickle.dumps(hyb.model)
-            with open(yol, "wb") as f:
-                f.write(_bayt)
-            _sha256 = hashlib.sha256(_bayt).hexdigest()
-            _kesim = ((getattr(hyb.model, "_bolme", None) or {}).get("kesim_holdout"))
-            _samp = s.execute(text("SELECT id, artifact_path, holdout_json, artefakt_sha16, surum FROM ml_models WHERE plant_id=:p AND active "
-                                   "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).mappings().first()
-            _aday_skor = sampiyon_holdout_wmape(hyb.model, meteo, scada, _kesim)
-            _samp_skor, _samp_kaynak = None, None
-            if _samp is not None:
-                _samp_model = _artefakt_yukle(_samp["artifact_path"])
-                _samp_skor = sampiyon_holdout_wmape(_samp_model, meteo, scada, _kesim) if _samp_model is not None else None
-                _samp_kaynak = "esdeger_dilim" if _samp_skor is not None else None
-                if _samp_skor is None and isinstance(_samp["holdout_json"], dict):
-                    _samp_skor, _samp_kaynak = _samp["holdout_json"].get("holdout_wmape_pct"), "kayitli_metrik"
-            karar, k_neden = sampiyon_karari(_aday_skor if _aday_skor is not None else getattr(res, "holdout_wmape_pct", None), _samp_skor,
-                                             sampiyon_var=_samp is not None)
-            _surum = int(s.execute(text("SELECT COALESCE(max(surum), 0) + 1 FROM ml_models WHERE plant_id=:p"), {"p": plant["id"]}).scalar() or 1)
-            _holdout = {**session_ozeti(hyb), "kesim_holdout": _kesim, "bolme": (getattr(hyb.model, "_bolme", None) or None),
-                        "aday_esdeger_wmape_pct": _aday_skor}
-            _kiyas = {"karar": karar, "neden": k_neden, "aday_wmape_pct": _aday_skor, "sampiyon_wmape_pct": _samp_skor,
-                      "sampiyon_kaynak": _samp_kaynak, "sampiyon_id": (str(_samp["id"]) if _samp is not None else None),
-                      "tolerans_pt": SAMPIYON_TOLERANS_PT}
-            if karar == "sampiyon":
-                s.execute(text("UPDATE ml_models SET active=false, onay_durumu = CASE WHEN onay_durumu IN ('sampiyon','eski') THEN 'emekli' ELSE onay_durumu END "
-                               "WHERE plant_id=:p AND active"), {"p": plant["id"]})
-            s.execute(text(
-                "INSERT INTO ml_models(tenant_id,plant_id,artifact_path,training_report_json,active,artefakt_sha16,artefakt_sha256,surum,"
-                " onay_durumu,holdout_json,kiyas_json,red_neden) VALUES(:t,:p,:y,CAST(:r AS jsonb),:a,:s16,:s256,:su,:od,CAST(:h AS jsonb),"
-                " CAST(:k AS jsonb),:rn)"),
-                {"t": tenant_id, "p": plant["id"], "y": str(yol), "r": json.dumps(session_ozeti(hyb), default=str), "a": karar == "sampiyon",
-                 "s16": _sha256[:16], "s256": _sha256, "su": _surum, "od": karar, "h": json.dumps(_holdout, default=str),
-                 "k": json.dumps(_kiyas, default=str), "rn": (k_neden if karar == "reddedildi" else None)})
-            if gate is not None:
-                gate["sampiyon"] = _kiyas
     sonuc["calibration_id"] = str(cal_id)
+    if hibrit:
+        servis = {"kalibrasyon_id": str(cal_id), "eta_bos": float(cr.eta_bos), "bg": float(cr.bg), "mode": "B", "created_at": None, "kaynak": "yeni"}
+        gate, hyb, res = _hibrit_degerlendir(plant, scada, meteo, servis)
+        if gate.get("hata"):
+            sonuc["hibrit_hata"] = res.error   # 26.11: çağıran (aylık iş) günlüğe/sonuc_json'a yazar; sessiz düşüş yok
+        with tenant_baglami(tenant_id) as s:   # kapı kaydı bilgi amaçlı (UI/rapor okur); kalibrasyonun kendisi değişmez
+            s.execute(text("UPDATE calibrations SET gate_json=CAST(:g AS jsonb) WHERE id=CAST(:k AS uuid)"), {"g": json.dumps(gate, default=str), "k": str(cal_id)})
+        if hyb is not None:
+            try:
+                artefakt = _artefakt_yaz(tenant_id, plant, hyb, res, gate, servis, scada, meteo, kalibrasyon_mode_c=True)
+                sonuc["mode"] = "C"   # bu koşuda yazılan kalibrasyon için hibrit kapıyı geçti; aday artefakt kayıtlı (active=false)
+            except Exception as e:   # artefakt kaydı hatası Mod B kaydını geri almaz; mode B kalır, hata görünür
+                artefakt = {"durum": "error", "hata": f"{type(e).__name__}: {e}"[:300]}
     sonuc["gate"] = gate
-    # Faz 1 Mod C bekçisi (27.11.2026): ml_models(active=true) «en son artefakt» demektir, MÜŞTERİ aktivasyonu DEĞİL —
-    # servis kararı forecast_service.girdileri_topla'da ayar + sha onayı ile (mod_c_bekcisi). Günlüğe açık yazılır.
+    sonuc["artefakt"] = artefakt
+    # Faz 1 Mod C bekçisi (27.11.2026): ml_models(active=true) «onaylı şampiyon» demektir (07.12: terfi yalnız onay_yaz ile), MÜŞTERİ servisi
+    # ayrıca ayar + santral onayı + kalibrasyon bağı ister — karar forecast_service.girdileri_topla'da (mod_c_bekcisi). Günlüğe açık yazılır.
     from pvquant.services.mod_c_bekcisi import mod_c_aktivasyon
     _akt = mod_c_aktivasyon()
     sonuc["musteri_aktivasyon"] = {"mod_c_musteri": ("acik" if _akt["etkin"] else "kapali"), "onayli_artefakt_sayisi": len(_akt["onayli"]),

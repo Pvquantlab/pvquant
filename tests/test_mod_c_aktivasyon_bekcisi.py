@@ -160,7 +160,7 @@ def test_kalibrasyon_yazari_aktivasyon_notu_ve_kapi_degismedi():
     import inspect
 
     from pvquant.services import calib_service as cs
-    src = inspect.getsource(cs.kalibre_et)
+    src = inspect.getsource(cs.kalibre_et) + inspect.getsource(cs._hibrit_degerlendir) + inspect.getsource(cs._artefakt_yaz)   # 07.12 ayrışma: akış üç yardımcıya bölündü
     assert "musteri_aktivasyon" in src and "aylık kalibrasyon müşteri aktivasyonu vermez" in src
     assert "INSERT INTO ml_models" in src and "onay_durumu,holdout_json,kiyas_json,red_neden)" in src and "sampiyon_karari(" in src   # C2: değişmez kayıt + champion/challenger
     assert "gate_min_improvement_pct" in src and "gate_wmape_ceiling" in src                      # kapı eşikleri ayardan, dokunulmadı

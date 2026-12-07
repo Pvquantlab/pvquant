@@ -258,7 +258,9 @@ def golge_motoru_calistir(plant: dict, *, simdi: pd.Timestamp | None = None, aya
         yol = _aktif_artefakt_yolu(tenant_id, plant["id"])
         g2 = dataclasses.replace(girdi, mode="C", geri_dusus=None)
         ml_artefakti_sec(g2, yol, golge_aktivasyon(ayar), yukle=_fs._model_yukle, sha16=_fs._artefakt_sha16,
-                         santral_onay_gerekli=False)   # C2/C3: gölge müşteriye çıkmaz → santral onay kaydı gerekmez; onaylı sha listesi şart (fail-closed)
+                         santral_onay_gerekli=False,   # C2/C3: gölge müşteriye çıkmaz → santral onay kaydı gerekmez; onaylı sha listesi şart (fail-closed)
+                         bagli_kalibrasyon_id=_aktif_artefakt_bagi(tenant_id, plant["id"]),   # 07.12 ayrışma: gölge C de servis kalibrasyonuna bağlı
+                         aktif_kalibrasyon_id=(str(girdi.kalibrasyon_id) if girdi.kalibrasyon_id else None))
         if g2.mode == "C":
             girdi = dataclasses.replace(girdi, mode="C", model=g2.model, artefakt_sha16=g2.artefakt_sha16, ml_model_id=_aktif_ml_id(tenant_id, plant["id"]))
         else:
@@ -292,6 +294,15 @@ def _aktif_artefakt_yolu(tenant_id, plant_id) -> str | None:
     from pvquant.db import tenant_baglami
     with tenant_baglami(tenant_id) as s:
         r = s.execute(_text("SELECT artifact_path FROM ml_models WHERE plant_id=:p AND active ORDER BY created_at DESC LIMIT 1"), {"p": plant_id}).first()
+    return r[0] if r else None
+
+
+def _aktif_artefakt_bagi(tenant_id, plant_id):
+    """07.12 ayrışma: aktif artefaktın eğitimde bağlandığı kalibrasyon kimliği (training_report_json.kalibrasyon_baglami); yoksa None."""
+    from pvquant.db import tenant_baglami
+    with tenant_baglami(tenant_id) as s:
+        r = s.execute(_text("SELECT training_report_json->'kalibrasyon_baglami'->>'kalibrasyon_id' FROM ml_models WHERE plant_id=:p AND active "
+                            "ORDER BY created_at DESC LIMIT 1"), {"p": plant_id}).first()
     return r[0] if r else None
 
 

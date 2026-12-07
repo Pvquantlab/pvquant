@@ -17,12 +17,21 @@ def _hazirla(monkeypatch, res):
     monkeypatch.setattr(cs, "_meteo", lambda p, i: SimpleNamespace(kaynak="test"))
     monkeypatch.setattr(cs, "calibrate_from_scada", lambda **kw: _cr())
     monkeypatch.setattr(cs, "_kronolojik_holdout", lambda *a, **k: {"wmape_holdout_pct": None, "holdout_not": "yetersiz"})   # Mod B kapısı düşer → DB'ye yazılmaz
-    monkeypatch.setattr(cs, "run_hybrid_training", lambda **kw: res)
+    egitim_cagri = []
+    monkeypatch.setattr(cs, "run_hybrid_training", lambda **kw: (egitim_cagri.append(kw.get("sabit_fizik")) or res))
+    # 07.12 ayrışma: Mod B kapısı düşse de hibrit ŞAMPİYON (servis edilen) kalibrasyona bağlı eğitilir; şampiyon sahte, DB yok
+    monkeypatch.setattr(cs, "_servis_kalibrasyonu", lambda t, p: SAMPIYON if sampiyon_var else None)
 
     def _yasak(*a, **k):
         raise AssertionError("DB'ye yazılmamalı")
     monkeypatch.setattr(cs, "tenant_baglami", _yasak)
-    return cs.kalibre_et("t", {"id": "p", "name": "t", "capacity_kwp": 1000.0, "lat": 37.9, "lon": 32.5, "tz": "UTC"}, hibrit=True)
+    r = cs.kalibre_et("t", {"id": "p", "name": "t", "capacity_kwp": 1000.0, "lat": 37.9, "lon": 32.5, "tz": "UTC"}, hibrit=True)
+    r["_egitim_sabit_fizik"] = egitim_cagri
+    return r
+
+
+SAMPIYON = {"kalibrasyon_id": "k0", "eta_bos": 0.91, "bg": 0.31, "mode": "B", "created_at": None, "kaynak": "sampiyon"}
+sampiyon_var = True
 
 
 def test_hibrit_istisnasi_gorunur_ve_mod_c_olmaz(monkeypatch):
@@ -31,7 +40,23 @@ def test_hibrit_istisnasi_gorunur_ve_mod_c_olmaz(monkeypatch):
     r = _hazirla(monkeypatch, res)
     assert r["mode"] == "atlandi" and r["gate"]["denendi"] and r["gate"]["gecti"] is False
     assert r["gate"]["hata"] is True and r["gate"]["sebep"].startswith("hibrit DENENEMEDİ") and "ValidationError" in r["gate"]["sebep"]
-    assert r["hibrit_hata"].startswith("ValidationError")
+    assert r["hibrit_hata"].startswith("ValidationError") and r["artefakt"] is None
+    # 07.12 ayrışma: eğitim şampiyon kalibrasyonun η_BoS/BG'sine sabitlenmiş çağrıldı (fizik yeniden uydurulmaz)
+    assert r["_egitim_sabit_fizik"] == [{"eta_bos": 0.91, "bg": 0.31, "kalibrasyon_id": "k0"}] and r["gate"]["kalibrasyon_baglami"]["kaynak"] == "sampiyon"
+
+
+def test_sampiyon_yoksa_fail_closed_hibrit_egitilmez(monkeypatch):
+    """07.12 ayrışma: Mod B kapısı düştü VE servis edilen kalibrasyon yok → hibrit EĞİTİLMEZ (denendi=False), artefakt yok, DB yazımı yok."""
+    global sampiyon_var
+    sampiyon_var = False
+    try:
+        res = SimpleNamespace(ok=True, error=None, improvement_pct=30.0, holdout_mape_pct=10.0, physics_mape_pct=20.0,
+                              holdout_wmape_pct=10.0, physics_wmape_pct=20.0, coverage_p10_p90_pct=None, band_width_mean_kw=None, band_width_pct_of_p50=None)
+        r = _hazirla(monkeypatch, res)
+    finally:
+        sampiyon_var = True
+    assert r["mode"] == "atlandi" and r["gate"]["denendi"] is False and r["gate"]["gecti"] is False and "fail-closed" in r["gate"]["sebep"]
+    assert r["artefakt"] is None and r["hibrit_hata"] is None and r["_egitim_sabit_fizik"] == []
 
 
 def test_kapi_reddi_hata_degil(monkeypatch):

@@ -28,13 +28,18 @@ def durum(tenant: str, plant: str) -> dict:
     art = ms.artefaktlar(tenant, plant)
     aktif = next((x for x in art if x.get("active")), None)
     sha = (aktif or {}).get("artefakt_sha16")
-    mode, neden = mb.on_karar(akt, sha, son, artefakt_var=aktif is not None)
+    kal_id = ms.aktif_kalibrasyon_id(tenant, plant)   # 07.12 ayrisma: servis kalibrasyonu; artefakt bagi bununla eslesmeli
+    mode, neden = mb.on_karar(akt, sha, son, artefakt_var=aktif is not None,
+                              bagli_kalibrasyon_id=(aktif or {}).get("kalibrasyon_id"), aktif_kalibrasyon_id=kal_id)
     with sistem_baglami() as s:
         ids = [str(r[0]) for r in s.execute(text("SELECT id FROM plants WHERE NOT archived"))]
     hazir = gs.golge_hazirlik_kontrolu(ayar, ids, onayli_sha16=golge["onayli"], goc_var=True)
     return {"bayraklar": {"mod_c_musteri": akt["etkin"], "mod_c_golge": golge["etkin"], "onayli_sha16": sorted(akt["onayli"]),
                           "golge": gs.golge_ayarlari(ayar)},
-            "santral": {"son_onay": son, "aktif_artefakt": aktif, "artefakt_sayisi": len(art)},
+            "santral": {"son_onay": son, "aktif_artefakt": aktif, "artefakt_sayisi": len(art), "aktif_kalibrasyon_id": kal_id,
+                        "bekleyen_adaylar": [{"id": x["id"], "surum": x.get("surum"), "sha16": x.get("artefakt_sha16"), "kalibrasyon_id": x.get("kalibrasyon_id"),
+                                              "bag_uyumlu": mb.kalibrasyon_bagi_uyumlu(x.get("kalibrasyon_id"), kal_id)}
+                                             for x in art if x.get("onay_durumu") == "aday"]},
             "bekci_on_hukmu": {"mode": mode, "geri_dusus": neden,
                                "not": "C = pickle yukleme/kod uyumu haric tum kapilar gecti; nihai karar calisma aninda ml_artefakti_sec"},
             "golge_hazirlik": hazir}

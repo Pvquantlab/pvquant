@@ -902,11 +902,14 @@ def aylik_kalibrasyon(plant):
     g = r.get("gate") or {}
     hib = (f"hibrit DENENEMEDİ: {r.get('hibrit_hata')}" if r.get("hibrit_hata")
            else ("hibrit kapıyı geçti" if g.get("gecti") else (f"hibrit kapıyı geçmedi: {g.get('sebep')}" if g.get("denendi") else "hibrit denenmedi")))
+    art = r.get("artefakt") or {}   # 07.12 ayrışma: aday artefakt (active=false) Mod B kapısı düşse de şampiyona bağlı yazılabilir
+    art_txt = (f"; artefakt {art.get('onay_durumu')} s{art.get('surum')} sha {art.get('artefakt_sha16')} (bağ {str(art.get('kalibrasyon_id'))[:8]}, {art.get('kalibrasyon_kaynak')})"
+               if art.get("ml_model_id") else (f"; artefakt yazılamadı: {art.get('hata')}" if art.get("durum") == "error" else ""))
     if r.get("mode") == "atlandi":   # G2-C1 (C2-8): kör B yazılmadı — jobs_log 'atlandi' (G1 sınıflaması)
-        return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı (Mod B kapısı): {r.get('kapi')}; mevcut ayar korunur; {hib}",
-                "mode": "atlandi", "kapi": r.get("kapi"), "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti"))}
-    return {"durum": "ok", "mesaj": f"kalibrasyon {r.get('mode')} yazıldı; {hib}", "mode": r.get("mode"), "calibration_id": r.get("calibration_id"),
-            "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti")), "eta_bos": r.get("eta_bos")}
+        return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı (Mod B kapısı): {r.get('kapi')}; mevcut ayar korunur; {hib}{art_txt}",
+                "mode": "atlandi", "kapi": r.get("kapi"), "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti")), "artefakt": art or None}
+    return {"durum": "ok", "mesaj": f"kalibrasyon {r.get('mode')} yazıldı; {hib}{art_txt}", "mode": r.get("mode"), "calibration_id": r.get("calibration_id"),
+            "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti")), "eta_bos": r.get("eta_bos"), "artefakt": art or None}
 
 
 YENIDEN_DENEME_PENCERE_SAAT = 48   # B3: yalnız son 48 saatteki başarısız aylık kalibrasyon yeniden denenir (tek sefer)

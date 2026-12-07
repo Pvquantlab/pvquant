@@ -55,9 +55,10 @@ def kos(plant: dict, bayat_yoksay: bool) -> dict:
     g = r.get("gate") or {}
     return {"durum": "ok" if r.get("mode") != "atlandi" else "atlandi", "mode": r.get("mode"), "calibration_id": str(r.get("calibration_id")),
             "mod_b_kapisi": r.get("kapi"), "mod_b_kapi_kaydi": r.get("kapi_kaydi"),   # 07.12: kapı reddi sebebi görünür (canlıda «atlandi» sebepsizdi)
+            "artefakt": r.get("artefakt"),   # 07.12 ayrışma: aday artefakt (active=false, aday|reddedildi, bağlı kalibrasyon, sha16, idempotent)
             "hibrit_gecti": bool(g.get("gecti")), "hibrit_sebep": g.get("sebep"), "hibrit_hata": r.get("hibrit_hata"),
             "holdout_wmape": g.get("holdout_wmape"), "iyilesme_pct": g.get("iyilesme_pct"), "bayat_yoksayildi": bool(bayat and bayat_yoksay),
-            "not": "artefakt ml_models'a yönetişim alanlarıyla yazıldıysa onay AYRI: scripts/mod_c_aktivasyon.py durum/ac"}
+            "not": "artefakt active=false yazilir (aday|reddedildi); servis icin onay AYRI: scripts/mod_c_aktivasyon.py durum/ac (bag + sha yeniden dogrulanir)"}
 
 
 def main() -> int:
