@@ -592,6 +592,15 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False) -> dict:
     import time as _time
     _r = _scada_data(tenant_id, plant, kirpma_dondur=True)   # B4: kırpılmış saatler holdout kıyası için ayrı (eski/mock dönüş: yalnız SCADAData)
     scada, kirpma_pw = _r if isinstance(_r, tuple) else (_r, None)
+    # 08.12.2026 (T1 prova bulgusu): kalibrasyon penceresi (NWP arşiv kesimi sonrası) BOŞSA eskiden `_meteo` NaT.strftime ile çöküyordu.
+    # Fail-closed ve açık sebep: kayıt yok, mevcut kalibrasyon korunur. Kesim öncesi ölçüm kalibrasyona giremez (G2-C1 tasarımı; değişmedi).
+    _gecerli = scada.power_kw.dropna() if scada is not None and scada.power_kw is not None else pd.Series(dtype=float)
+    if len(_gecerli) == 0:
+        from pvquant.io.acik_nwp import ARSIV_KESIM_UTC
+        neden = f"kalibrasyon penceresinde ölçüm yok: NWP arşiv kesimi ({ARSIV_KESIM_UTC:%Y-%m-%d %H:%M} UTC) sonrası 0 geçerli saat — kesim öncesi veri kalibrasyona giremez"
+        return {"mode": "atlandi", "kapi": neden, "kapi_kaydi": {"gecti": False, "sebep": neden, "pencere_saat": 0, "kesim_utc": str(ARSIV_KESIM_UTC)},
+                "calibration_id": None, "gate": None, "eta_bos": None, "bg": None, "n_valid_hours": 0, "warnings": [], "holdout": None,
+                "hibrit_hata": None, "artefakt": None}
     pencere_gun = _pencere_gun(scada.power_kw.index)   # v2.175: ölçülü pencere
     meteo = _meteo(plant, scada.power_kw.index)
     _t0 = _time.perf_counter()

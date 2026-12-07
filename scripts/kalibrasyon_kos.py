@@ -35,11 +35,25 @@ def uygunluk(plant: dict) -> dict:
     except Exception as e:   # özet yoksa kalibrasyon aracı yine koşabilir
         mevcut = {"hata": f"{type(e).__name__}: {e}"}
     artefaktlar = ms.artefaktlar(plant["tenant_id"], plant["id"])
+    pencere = pencere_bilgisi(plant)   # 08.12 (T1): NWP arşiv kesimi sonrası geçerli saat — 0 ise kalibrasyon mümkün değil (kesim öncesi veri giremez)
     return {"santral": {"id": str(plant["id"]), "ad": plant.get("name"), "kwp": plant.get("capacity_kwp")},
-            "veri": {"son_ts": str(oz.get("son_ts")), "valid_saat": oz.get("valid_saat"), "bayat": bayat, "tazelik": neden},
+            "veri": {"son_ts": str(oz.get("son_ts")), "valid_saat": oz.get("valid_saat"), "bayat": bayat, "tazelik": neden, "pencere": pencere},
             "panel_tech": {"kayit": plant.get("panel_tech"), "spec": tek, "bilinen": bilinen},
             "mevcut_kalibrasyon": mevcut, "artefaktlar": artefaktlar,
-            "hukum": ("UYGUN DEĞİL: veri bayat" if bayat else ("UYGUN DEĞİL: panel teknolojisi bilinmiyor" if not bilinen else "uygun (kuru koşu; yazmak için --yaz)"))}
+            "hukum": ("UYGUN DEĞİL: veri bayat" if bayat else ("UYGUN DEĞİL: panel teknolojisi bilinmiyor" if not bilinen else
+                      ("UYGUN DEĞİL: kalibrasyon penceresi boş (NWP arşiv kesimi sonrası ölçüm yok)" if pencere.get("saat") == 0 else "uygun (kuru koşu; yazmak için --yaz)")))}
+
+
+def pencere_bilgisi(plant: dict) -> dict:
+    """SALT OKUNUR: NWP arşiv kesimi (acik_nwp.ARSIV_KESIM_UTC) sonrası geçerli ölçüm saati ve kesim tarihi; hesaplanamazsa {'saat': None}."""
+    try:
+        from pvquant.io.acik_nwp import ARSIV_KESIM_UTC
+        from pvquant.services import calib_service, ingest_service
+        df = calib_service.kalibrasyon_penceresi(ingest_service.scada_oku(plant["tenant_id"], plant["id"]))
+        n = int(df["power_kw"].dropna().shape[0]) if df is not None and len(df) and "power_kw" in df.columns else 0
+        return {"saat": n, "kesim_utc": str(ARSIV_KESIM_UTC), "not": ("kesim öncesi veri kalibrasyona giremez; ≥500 temiz gündüz saati gerekir" if n < 500 else "yeterli")}
+    except Exception as e:   # bilgi amaçlı; aracı düşürmez
+        return {"saat": None, "hata": f"{type(e).__name__}: {e}"[:120]}
 
 
 def kos(plant: dict, bayat_yoksay: bool) -> dict:

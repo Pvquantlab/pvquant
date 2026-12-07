@@ -1,0 +1,65 @@
+# PVQuant — Müşteri alım kılavuzu (gerçek veriyle ilk 30 gün) — T1, 08.12.2026
+
+Amaç: bir müşteri santralini sıfırdan, tekrarlanabilir adımlarla ve kanıtla servise almak. Her adımın «hazır» ölçütü ve kullanılan mevcut araç yazılıdır;
+yeni mekanizma icat edilmez. Üretimde her yazma işlemi yetki ve iz (denetim izi, jobs_log) ister. Çekirdek model, eşikler ve finansal mantık değişmez.
+
+## 0. Ön koşullar (operasyon)
+- Canlı sürüm ve D4 PASS (son: 6f5bc65, DB v2681). Yedek + geri dönüş etiketleri (`scripts/yedek_al.sh`, `:canli-<sha>`).
+- Uyarı kanalı çalışır (`scripts/uyari_kanali_test.py`; son kanıt 07.12). Sentry DSN **boş** (T4, ayrı yetki).
+- Müşteri sözleşmesi/veri erişim izni (SCADA, bulut hesabı ya da OSOS yetkisi). Hukuki kalıp ürün dışıdır (yol haritası §3-4).
+
+## 1. Kiracı (müşteri hesabı)
+- Yol: Yönetim paneli (`/yonetim`, platform kullanıcısı) → **Kiracı oluştur** (`platform_service.kiraci_olustur`: firma, yönetici e-postası, plan).
+  Yönetici parolası rastgele üretilir ve kimseye gösterilmez; **davet bağlantısı** e-postayla gider (SMTP yoksa yalnız «sahip» rolüne yanıtta düşer).
+- Hazır ölçütü: kiracı `active`, plan/modüller doğru (`kiraci_abonelik`, `plan_modulleri`), yönetici ilk girişini yaptı (2FA isteğe bağlı).
+- Yalıtım: tüm veri RLS ile kiracı bağlamında; operatör müşteri verisini yalnız salt-okunur bağlamda görür.
+
+## 2. Santral kaydı (künye)
+- Yol: müşteri paneli **Santralim → Santral ekle** ya da `POST /v1/plants` (`plant_service.olustur`).
+- Zorunlu: ad, enlem/boylam, saat dilimi, `capacity_kwp` (DC). Şiddetle önerilen: `ac_limit_kw` (kırpma ve AC aşım kontrolü), eğim/azimut (ya da tracker),
+  `panel_tech` (mono | bifacial; eski kayıtlarda `monofacial` → `mono` eşlenir), devreye alma / kabul tarihi (DSG lisans eşikleri, R-4).
+- Hazır ölçütü: künye tamam; `santral_kunye` ve PlantSpec doğrulaması hatasız (yanlış teknoloji adı kalibrasyonu 2 ay sessizce engelledi — 01.10 vakası).
+
+## 3. Veri (üç yol; biri yeter)
+| Yol | Araç | Not |
+|---|---|---|
+| Dosya (CSV/XLSX) | **Santralim → Veri yükle** → önizleme (`preview_file`: kodlama, ayraç, başlık satırı, sütun eşleme, zaman damgası konvansiyonu) → onay → kayıt (`yukle_ve_kaydet`) | Şablon: `Time, Active Power(kW), [POA Irradiance(W/m2)], [Ambient Temperature(°C)], [Wind Speed(m/s)]`; kaynak saat dilimi ve damga tipi (aralık başı/sonu) sorulur; 5/15 dk veri saate toplanır (`kapsama_dk`) |
+| Bulut bağlayıcı | FusionSolar, Sungrow iSolarCloud, SolarEdge (OAuth), Growatt, Solis — `bulut_kimlik` (sırlar kasada, KEK) → saatlik çekim işi | Hesap yetkisi müşteriden; ilk çekimde geçmiş pencere |
+| Canlı (edge) | Modbus TCP / SunSpec / IEC 60870-5-104 — `edge_toplayici` + profil | Sahada toplayıcı kurulumu ister |
+- Hazır ölçütü: `veri_ozeti` → ≥ 60 gün ve ≥ 500 temiz gündüz saati (Mod B kapısı), son ölçüm ≤ 30 gün (tazelik), sayaç/EPİAŞ varsa uzlaştırma serisiyle tutarlı.
+- **Kalibrasyon penceresi (önemli):** kalibrasyon yalnız **NWP arşiv kesimi (02.10.2026 06:00 UTC) sonrası** ölçümü kullanır (G2-C1: tahminle aynı NWP
+  kaynağı). Kesim öncesi geçmiş veri içe alınır, karne/veri kalitesi/FEM için kullanılır ama kalibrasyona GİRMEZ. Yeni müşteri yalnız geçmiş veri getirirse
+  Mod B kalibrasyonu için kesim sonrası ≥500 temiz gündüz saati (~2 ay) birikmesi gerekir; o sürede tahmin Mod A (kalibrasyonsuz) servis edilir.
+  `kalibrasyon_kos.py --plant <id>` çıktısındaki `veri.pencere.saat` bunu gösterir (08.12 prova bulgusu; eskiden boş pencere çöküyordu, artık açık sebep).
+
+## 4. Veri kalitesi taraması (T2 — yalnız rapor, veri değiştirilmez)
+- `veri_kalite_tarama.santral_tara(tenant, plant, ghi=…)` üç imza: **zaman kayması** (güç–ışınım aylık gecikme ≠ 0, ≥2 ay), **AC aşımı** (güç > AC sınırı×1,01),
+  **kış üretim kaybı** (GHI ≥ 2 kWh/m²·gün iken özgül verim < 0,30). Işınım yoksa ölçülen POA proxy; o da yoksa yalnız AC aşımı.
+- Uyarı = «doğrulanmış arıza» değildir; kaynak (işletmeci/sayaç/EPİAŞ) teyidi istenir. Kayma varsa kaynağın zaman damgası konvansiyonu düzeltilerek dosya **yeniden yüklenir** (veri kaydırılmaz).
+
+## 5. Kalibrasyon
+- Otomatik: ayın 1'i `aylik_kalibrasyon` (+ ertesi gün yeniden deneme). Elle: `scripts/kalibrasyon_kos.py --plant <id> [--yaz]` (kuru uygunluk → yaz).
+- Mod B kabul kapısı (değişmez): ≥500 temiz saat, holdout WMAPE ≤ 35, |sapma| ≤ tavan, holdout ≥72 sa/10 gün, η_BoS kelepçeye dayanmaz, challenger ≤ şampiyon + 3 pt.
+  Red → kalibrasyon yazılmaz, mevcut korunur, **sebep çıktıda** (`mod_b_kapisi`).
+- Mod C adayı: hibrit, servis edilen kalibrasyona bağlı eğitilir; C kapısı geçerse `aday` (active=false, onay bekler). Müşteri C servisi: küresel bayrak +
+  santral onayı + terfi (`scripts/mod_c_aktivasyon.py`) — ayrı yetki; gölge ≥30 g kanıtı önce.
+
+## 6. Tahmin, karne, finansal etki, uyarılar
+- Tahmin: 02:00 UTC yayın koşusu (+ gün içi); ilk koşu kalibrasyon sonrası otomatik. Künye: mode, kalibrasyon_id, NWP koşu zamanı, geri_dusus.
+- Karne: `gece_skill` — ölçüm geldikçe gün+kova WMAPE, PICP; ilk dolu karne ≥ 3 gün ölçüm sonrası. Doğruluk sayfası.
+- Finansal Etki Merkezi: girdiler tarife/segment/sözleşme (`params_json`), fiilî program (KGÜP) ve uzlaştırma bildirimi; `uretim_ozeti` hesap durumu «doğrulanmadı» etiketlerini açık gösterir.
+- Uyarılar: `alarm_service.tara` (veri tazeliği, üretim sapması…), hizmet uyarısı tek kanal; alıcı `PVQ_ALARM_TO`.
+
+## 7. Prova (yerel, tekrarlanabilir)
+```bash
+PVQ_DB_URL=<yerel test DB> PYTHONPATH=src .venv/bin/python3 scripts/onboarding_prova.py --dosya <csv|xlsx> --kwp <DC kWp> --lat <> --lon <> \
+  [--ac-limit <kW>] [--donusturucu zenodo_konya --yil 2025 --ghi-sutun "GHI(W/m2)"] [--hibrit] --cikti prova.json
+```
+Adımlar 0–11 (DB kapısı → kiracı → santral → dönüştürücü → içe alma → veri özeti → kalite taraması → kalibrasyon → tahmin → karne → FEM → alarm);
+ilk FAIL'de durur, JSON rapor yazar. Yerel olmayan DB'ye `--uretim-onayi` olmadan yazmaz. Üretimde yalnız salt-okunur kontroller çalıştırılır (D4/D5 kalıbı).
+İlk prova 08.12: Konya KTÜN çatı seti (Zenodo 19245713, 7.080 saat, 1,4 kW) — sonuç `11_URUN_TAMAMLAMA_YOL_HARITASI` ekinde.
+
+## 8. Kabul kontrol listesi (müşteri başına)
+☐ kiracı aktif + yönetici girişi · ☐ künye tam (kWp, AC, eğim/azimut, teknoloji, tarihler) · ☐ veri ≥60 g / ≥500 saat, tazelik ≤30 g · ☐ kalite taraması: uyarılar
+teyit edildi · ☐ Mod B kalibrasyon yazıldı (kapı kaydı) · ☐ ilk yayın koşusu künyesi (mode B) · ☐ 3 gün sonra karne dolu · ☐ FEM girdileri (tarife/segment) ve
+«doğrulanmadı» alanları müşteriyle netleşti · ☐ uyarı alıcısı doğru · ☐ müşteri Mod C: KAPALI (ayrı karar).
