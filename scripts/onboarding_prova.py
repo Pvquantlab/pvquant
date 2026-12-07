@@ -156,14 +156,20 @@ class Prova:
         return kisa
 
     def a7_kalibrasyon(self):
+        import importlib.util
+
         from pvquant.services import calib_service
-        r = calib_service.kalibre_et(self.tid, self.plant, hibrit=self.a.hibrit)
+        spec = importlib.util.spec_from_file_location("kalibrasyon_kos", REPO / "scripts" / "kalibrasyon_kos.py")
+        kk = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(kk)
+        r = calib_service.kalibre_et(self.tid, self.plant, hibrit=self.a.hibrit, pencere=self.a.pencere,
+                                     meteo_getir=(kk.meteo_dosyadan(self.a.meteo_dosya) if self.a.meteo_dosya else None))   # 08.12 tarihsel pencere / yerel meteo dosyası
         if r.get("mode") == "atlandi":
-            return {"mode": "atlandi", "mod_b_kapisi": r.get("kapi"), "artefakt": (r.get("artefakt") or {}).get("onay_durumu")}
+            return {"mode": "atlandi", "mod_b_kapisi": r.get("kapi"), "artefakt": (r.get("artefakt") or {}).get("onay_durumu"), "pencere": r.get("pencere")}
         if not r.get("calibration_id"):
             raise RuntimeError("calibrations satırı yok")
         g = r.get("gate") or {}
-        return {"mode": r["mode"], "eta_bos": round(float(r["eta_bos"]), 4), "n_valid_hours": r.get("n_valid_hours"),
+        return {"mode": r["mode"], "eta_bos": round(float(r["eta_bos"]), 4), "n_valid_hours": r.get("n_valid_hours"), "pencere": r.get("pencere"), "challenger_notu": r.get("challenger_notu"),
                 "hibrit": ({"gecti": g.get("gecti"), "holdout_wmape": g.get("holdout_wmape"), "artefakt": (r.get("artefakt") or {}).get("onay_durumu")} if self.a.hibrit else "istenmedi")}
 
     def a8_tahmin(self):
@@ -223,6 +229,8 @@ def main() -> int:
     p.add_argument("--yil", type=int, default=2025, help="dönüştürücü için takvim yılı (Zenodo gün-of-year)")
     p.add_argument("--ghi-sutun", dest="ghi_sutun", default=None, help="dönüştürülen/verilen CSV'de GHI sütunu (veri kalitesi taraması için)")
     p.add_argument("--hibrit", action="store_true", help="kalibrasyonda Mod C adayı da üret (yavaş; LightGBM)")
+    p.add_argument("--pencere", choices=("otomatik", "operasyonel", "tarihsel"), default="otomatik")
+    p.add_argument("--meteo-dosya", dest="meteo_dosya", default=None, help="YALNIZ yerel doğrulama: Open-Meteo arşiv JSON")
     p.add_argument("--cikti", default=None)
     p.add_argument("--uretim-onayi", dest="uretim_onayi", action="store_true", help="yerel olmayan DB'ye bilinçli yazım (varsayılan reddedilir)")
     Prova(p.parse_args()).calistir()

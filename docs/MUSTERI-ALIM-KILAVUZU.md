@@ -31,6 +31,11 @@ yeni mekanizma icat edilmez. Üretimde her yazma işlemi yetki ve iz (denetim iz
   kaynağı). Kesim öncesi geçmiş veri içe alınır, karne/veri kalitesi/FEM için kullanılır ama kalibrasyona GİRMEZ. Yeni müşteri yalnız geçmiş veri getirirse
   Mod B kalibrasyonu için kesim sonrası ≥500 temiz gündüz saati (~2 ay) birikmesi gerekir; o sürede tahmin Mod A (kalibrasyonsuz) servis edilir.
   `kalibrasyon_kos.py --plant <id>` çıktısındaki `veri.pencere.saat` bunu gösterir (08.12 prova bulgusu; eskiden boş pencere çöküyordu, artık açık sebep).
+- **Tarihsel pencere (08.12, dal `urun-tarihsel-kalibrasyon`):** yalnız geçmiş veri getiren müşteri için `--pencere tarihsel` (otomatik: kesim sonrası <100 gündüz
+  saati ve kesim öncesi ölçüm varsa) — TÜM ölçüm, meteo dış zincirden (**CAMS Radiation**: `PVQUANT_CAMS_EMAIL`; yoksa PVGIS ≤2023 / NASA POWER). Kesim öncesi kendi
+  NWP arşivi hiçbir zaman okunmaz. Kapılar aynı; künyede `pencere.sinif=tarihsel`, `meteo_kaynak=cams`. Challenger kıyası yalnız aynı kaynak/sınıf arasında (farklıysa
+  atlanır, tavanlar aynen). CAMS yoksa operasyonel pencereye düşer ve sebep künyeye yazılır. Mod A → B geçişi ilk gün mümkün; kesim sonrası veri birikince aylık iş
+  kendi NWP'siyle operasyonel kalibrasyon üretir.
 
 ## 4. Veri kalitesi taraması (T2 — yalnız rapor, veri değiştirilmez)
 - `veri_kalite_tarama.santral_tara(tenant, plant, ghi=…)` üç imza: **zaman kayması** (güç–ışınım aylık gecikme ≠ 0, ≥2 ay), **AC aşımı** (güç > AC sınırı×1,01),

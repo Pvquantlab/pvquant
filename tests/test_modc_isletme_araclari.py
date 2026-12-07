@@ -83,7 +83,7 @@ def test_kalibrasyon_araci_yaz_bayat_atlar_ve_yoksayilabilir(monkeypatch):
     monkeypatch.setattr(ingest_service, "veri_ozeti", lambda t, p: {"son_ts": None, "valid_saat": 0})
     monkeypatch.setattr(calib_service, "kalibrasyon_bayat_mi", lambda ts: (True, "hiç ölçüm yok"))
     cagri = []
-    monkeypatch.setattr(calib_service, "kalibre_et", lambda t, pl, hibrit=False: (cagri.append(hibrit) or {"mode": "C", "calibration_id": "c1", "gate": {"gecti": True, "holdout_wmape": 20.6, "iyilesme_pct": 10.4}}))
+    monkeypatch.setattr(calib_service, "kalibre_et", lambda t, pl, hibrit=False, **k: (cagri.append(hibrit) or {"mode": "C", "calibration_id": "c1", "gate": {"gecti": True, "holdout_wmape": 20.6, "iyilesme_pct": 10.4}}))
     plant = {"id": "p", "tenant_id": "t", "name": "Deneme"}
     assert m.kos(plant, bayat_yoksay=False)["durum"] == "atlandi" and cagri == []
     r = m.kos(plant, bayat_yoksay=True)
@@ -111,7 +111,7 @@ def test_kalibrasyon_araci_mod_b_kapi_reddini_gosterir(monkeypatch):
     monkeypatch.setattr(ingest_service, "veri_ozeti", lambda t, p: {"son_ts": "2026-12-06", "valid_saat": 16544})
     monkeypatch.setattr(calib_service, "kalibrasyon_bayat_mi", lambda ts: (False, "taze"))
     kayit = {"gecti": False, "sebep": "holdout WMAPE %24.9 > önceki aktif %20.7 + 3 pt", "onceki_aktif_holdout_wmape_pct": 20.7}
-    monkeypatch.setattr(calib_service, "kalibre_et", lambda t, pl, hibrit=False: {"mode": "atlandi", "kapi": kayit["sebep"], "kapi_kaydi": kayit,
+    monkeypatch.setattr(calib_service, "kalibre_et", lambda t, pl, hibrit=False, **k: {"mode": "atlandi", "kapi": kayit["sebep"], "kapi_kaydi": kayit,
                                                                                    "calibration_id": None, "gate": {"gecti": True, "holdout_wmape": 24.2, "iyilesme_pct": 29.2}})
     r = m.kos({"id": "p", "tenant_id": "t", "name": "Deneme"}, bayat_yoksay=False)
     assert r["durum"] == "atlandi" and r["mod_b_kapisi"] == kayit["sebep"] and r["mod_b_kapi_kaydi"]["onceki_aktif_holdout_wmape_pct"] == 20.7

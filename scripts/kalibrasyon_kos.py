@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import json
 
+import pandas as pd
+
 
 def santral_getir(plant_id: str) -> dict | None:
     from sqlalchemy import text
@@ -51,25 +53,52 @@ def pencere_bilgisi(plant: dict) -> dict:
         from pvquant.services import calib_service, ingest_service
         df = calib_service.kalibrasyon_penceresi(ingest_service.scada_oku(plant["tenant_id"], plant["id"]))
         n = int(df["power_kw"].dropna().shape[0]) if df is not None and len(df) and "power_kw" in df.columns else 0
-        return {"saat": n, "kesim_utc": str(ARSIV_KESIM_UTC), "not": ("kesim öncesi veri kalibrasyona giremez; ≥500 temiz gündüz saati gerekir" if n < 500 else "yeterli")}
+        _, pb = calib_service.pencere_sec(ingest_service.scada_oku(plant["tenant_id"], plant["id"]), plant, "otomatik")
+        return {"saat": n, "kesim_utc": str(ARSIV_KESIM_UTC), "otomatik_secim": pb,
+                "not": ("kesim öncesi veri yalnız tarihsel pencerede (dış meteo zinciri: CAMS e-postası) kullanılır; kesim sonrası ≥500 temiz gündüz saati olunca operasyonel" if n < 500 else "yeterli")}
     except Exception as e:   # bilgi amaçlı; aracı düşürmez
         return {"saat": None, "hata": f"{type(e).__name__}: {e}"[:120]}
 
 
-def kos(plant: dict, bayat_yoksay: bool) -> dict:
-    """Worker `aylik_kalibrasyon` ile aynı akış; yazar."""
+def meteo_dosyadan(yol: str):
+    """08.12 (tarihsel kalibrasyon, yerel doğrulama): Open-Meteo ARŞİV API yanıtı biçimindeki JSON dosyasını (hourly: time, shortwave_radiation,
+    temperature_2m, wind_speed_10m; ör. araştırma arşivindeki ERA5 Konya 2025) MeteoData'ya çevirir — kaynak «dosya:open-meteo-arsiv» etiketi.
+    Üretim zinciri değil; yalnız izole DB'de gerçek geçmiş veriyle kalibrasyon kanıtı için. Değer üretmez/uydurmaz: dosya ne diyorsa o."""
+    import dataclasses
+    import json
+
+    from pvquant.io.meteo import OpenMeteoClient
+    with open(yol, encoding="utf-8") as f:
+        veri = json.load(f)
+    md = OpenMeteoClient()._parse_response(veri)
+    model = "ERA5 (Open-Meteo arşivi, dosya)" if "era5" in str(yol).lower() else "Open-Meteo arşivi (dosya)"
+    birim = (veri.get("hourly_units") or {}).get("wind_speed_10m", "km/h")   # Open-Meteo arşiv varsayılanı km/h; MeteoData sözleşmesi m/s
+    ws = md.wind_speed_10m / 3.6 if str(birim).lower() in ("km/h", "kmh") else md.wind_speed_10m
+    md = dataclasses.replace(md, kaynak="dosya:open-meteo-arsiv", nwp_model=f"{model}; rüzgar {birim}→m/s", wind_speed_10m=ws)
+
+    def _getir(plant, df_index):
+        bas, bit = pd.Timestamp(df_index.min()).tz_convert("UTC"), pd.Timestamp(df_index.max()).tz_convert("UTC")
+        kes = {k: (getattr(md, k).loc[(getattr(md, k).index >= bas - pd.Timedelta(days=1)) & (getattr(md, k).index <= bit + pd.Timedelta(days=1))]
+                   if getattr(md, k) is not None else None) for k in ("ghi", "temp_air", "wind_speed_10m", "relative_humidity", "cloud_cover", "precipitation", "snowfall")}
+        return dataclasses.replace(md, **kes)
+    return _getir
+
+
+def kos(plant: dict, bayat_yoksay: bool, pencere: str = "otomatik", meteo_dosya: str | None = None) -> dict:
+    """Worker `aylik_kalibrasyon` ile aynı akış; yazar. `pencere`: otomatik|operasyonel|tarihsel; `meteo_dosya`: yalnız yerel doğrulama."""
     from pvquant.services import calib_service, ingest_service
     oz = ingest_service.veri_ozeti(plant["tenant_id"], plant["id"])
     bayat, neden = calib_service.kalibrasyon_bayat_mi(oz.get("son_ts"))
     if bayat and not bayat_yoksay:
         return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı: {neden}; mevcut ayar korunur"}
-    r = calib_service.kalibre_et(plant["tenant_id"], plant, hibrit=True)
+    r = calib_service.kalibre_et(plant["tenant_id"], plant, hibrit=True, pencere=pencere, meteo_getir=(meteo_dosyadan(meteo_dosya) if meteo_dosya else None))
     if not isinstance(r, dict):
         return {"durum": "error", "mesaj": "kalibre_et sözlük döndürmedi"}
     g = r.get("gate") or {}
     return {"durum": "ok" if r.get("mode") != "atlandi" else "atlandi", "mode": r.get("mode"), "calibration_id": str(r.get("calibration_id")),
             "mod_b_kapisi": r.get("kapi"), "mod_b_kapi_kaydi": r.get("kapi_kaydi"),   # 07.12: kapı reddi sebebi görünür (canlıda «atlandi» sebepsizdi)
             "artefakt": r.get("artefakt"),   # 07.12 ayrışma: aday artefakt (active=false, aday|reddedildi, bağlı kalibrasyon, sha16, idempotent)
+            "pencere": r.get("pencere"), "challenger_notu": r.get("challenger_notu"), "tarihsel_hata": r.get("tarihsel_hata"),   # 08.12 tarihsel kalibrasyon
             "hibrit_gecti": bool(g.get("gecti")), "hibrit_sebep": g.get("sebep"), "hibrit_hata": r.get("hibrit_hata"),
             "holdout_wmape": g.get("holdout_wmape"), "iyilesme_pct": g.get("iyilesme_pct"), "bayat_yoksayildi": bool(bayat and bayat_yoksay),
             "not": "artefakt active=false yazilir (aday|reddedildi); servis icin onay AYRI: scripts/mod_c_aktivasyon.py durum/ac (bag + sha yeniden dogrulanir)"}
@@ -80,12 +109,14 @@ def main() -> int:
     p.add_argument("--plant", required=True)
     p.add_argument("--yaz", action="store_true", help="kuru koşu yerine gerçekten kalibre et (calibrations + ml_models yazar)")
     p.add_argument("--bayat-yoksay", action="store_true", help="tazelik eşiğine takılma (elle kalibrasyon)")
+    p.add_argument("--pencere", choices=("otomatik", "operasyonel", "tarihsel"), default="otomatik", help="08.12: tarihsel = kesim öncesi ölçüm + dış meteo zinciri (CAMS)")
+    p.add_argument("--meteo-dosya", dest="meteo_dosya", default=None, help="YALNIZ yerel doğrulama: Open-Meteo arşiv JSON dosyasından meteo")
     a = p.parse_args()
     plant = santral_getir(a.plant)
     if plant is None:
         print(json.dumps({"durum": "error", "mesaj": "santral yok ya da arşivli/pasif kiracı"}, ensure_ascii=False))
         return 2
-    sonuc = kos(plant, a.bayat_yoksay) if a.yaz else uygunluk(plant)
+    sonuc = kos(plant, a.bayat_yoksay, a.pencere, a.meteo_dosya) if a.yaz else uygunluk(plant)
     print(json.dumps(sonuc, ensure_ascii=False, indent=2, default=str))
     return 0 if sonuc.get("durum", "ok") != "error" else 1
 
