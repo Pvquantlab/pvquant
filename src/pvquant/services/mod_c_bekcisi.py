@@ -115,3 +115,22 @@ def ml_artefakti_sec(girdi, artefakt_yolu: str | None, aktivasyon: dict | None =
         return _b(GERI_DUSUS_UYUMSUZ)
     girdi.mode, girdi.model, girdi.artefakt_sha16, girdi.geri_dusus = "C", model, sha, None
     return None
+
+def on_karar(aktivasyon: dict, artefakt_sha16: str | None, santral_onay: dict | None, *, artefakt_var: bool = True) -> tuple[str, str | None]:
+    """M3 (07.12.2026; SAF, dosya/ağ yok): işletme aracı için bekçi karar zincirinin ÖN hükmü — `ml_artefakti_sec` ile aynı sırada
+    (küresel kesici → artefakt kaydı → sha16 → santral onayı → ortam listesi). Döner (mode, geri_dusus): ('C', None) = pickle yükleme ve
+    kod uyumu DIŞINDA her kapı geçti; aksi ('B', neden). Çalışma anındaki yükleme/uyum kararı yalnız `ml_artefakti_sec`'te verilir."""
+    if not artefakt_var:
+        return "B", GERI_DUSUS_YOK
+    if not aktivasyon.get("etkin"):
+        return "B", GERI_DUSUS_KAPALI
+    sha = (artefakt_sha16 or "").strip().lower()
+    if not sha:
+        return "B", GERI_DUSUS_ONAYSIZ          # v2676 öncesi kayıt (sha16 yok) ya da sha hesaplanamadı → onaysız sayılır
+    ok, neden = santral_onayi_gecerli(santral_onay, sha)
+    if not ok:
+        return "B", neden
+    onayli = aktivasyon.get("onayli") or frozenset()
+    if onayli and sha not in onayli:
+        return "B", GERI_DUSUS_ONAYSIZ
+    return "C", None
