@@ -215,3 +215,13 @@ def test_db_ayrisma_dongusu(santral_c2, monkeypatch):   # noqa: F811 — pytest 
     monkeypatch.setattr(cs, "run_hybrid_training", lambda **kk: (egitim2.append(1) or _hibrit_sonuc(_Model(1.0, kesim))))
     r6 = cs.kalibre_et(tid, plant, hibrit=True)
     assert r6["mode"] == "atlandi" and r6["gate"]["denendi"] is False and "fail-closed" in r6["gate"]["sebep"] and r6["artefakt"] is None and egitim2 == []
+    # ── 8. gölge C artefakt seçimi (07.12): ortam onaylı sha listesindeki aday|şampiyon seçilir (onay beklerken gölgede değerlendirilebilir);
+    #      reddedilen seçilmez → aktif şampiyona düşer; liste boş → aktif şampiyon; bağ bilgisi taşınır
+    from pvquant.services import golge_service as gs
+    arts = sorted(ms.artefaktlar(tid, plant["id"]), key=lambda a: a["surum"])
+    sampiyon, red = next(a for a in arts if a["active"]), next(a for a in arts if a["onay_durumu"] == "reddedildi")
+    sec = gs._golge_artefakt(tid, plant["id"], frozenset({sampiyon["artefakt_sha16"].upper()}))
+    assert str(sec["id"]) == sampiyon["id"] and sec["kaynak"] == "onayli_sha" and sec["bagli"] == cal1 and Path(sec["yol"]).exists()
+    sec_red = gs._golge_artefakt(tid, plant["id"], frozenset({red["artefakt_sha16"]}))
+    assert str(sec_red["id"]) == sampiyon["id"] and sec_red["kaynak"] == "aktif"
+    assert str(gs._golge_artefakt(tid, plant["id"], frozenset())["id"]) == sampiyon["id"]

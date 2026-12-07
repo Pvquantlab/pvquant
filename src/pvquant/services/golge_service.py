@@ -255,17 +255,21 @@ def golge_motoru_calistir(plant: dict, *, simdi: pd.Timestamp | None = None, aya
     if "C" in a["modlar"] and girdi.model is None:
         from pvquant.services import forecast_service as _fs
         from pvquant.services.mod_c_bekcisi import golge_aktivasyon, ml_artefakti_sec
-        yol = _aktif_artefakt_yolu(tenant_id, plant["id"])
-        g2 = dataclasses.replace(girdi, mode="C", geri_dusus=None)
         golge_akt = golge_aktivasyon(ayar)
-        # 07.12 ayrışma: gölge C de servis kalibrasyonuna bağlı; bağ yalnız gölge C bayrağı açık VE artefakt varsa okunur (kapalıyken DB'ye gidilmez)
-        bagli = _aktif_artefakt_bagi(tenant_id, plant["id"]) if (yol and golge_akt["etkin"]) else None
+        # 07.12 ayrışma: gölge C artefaktı = ortam onaylı sha16 listesindeki (aday|şampiyon) en yeni kayıt — onay BEKLEYEN aday gölgede
+        # değerlendirilebilir (müşteriye çıkmaz; müşteri servisi santral onayı + terfi ister). Liste boş / bayrak kapalı → aktif şampiyon (eski yol).
+        # Bağ (servis kalibrasyonu) yalnız gölge C bayrağı açık VE artefakt varsa okunur (kapalıyken DB'ye gidilmez).
+        sec = _golge_artefakt(tenant_id, plant["id"], golge_akt["onayli"]) if golge_akt["etkin"] else None
+        yol = sec["yol"] if sec else _aktif_artefakt_yolu(tenant_id, plant["id"])
+        g2 = dataclasses.replace(girdi, mode="C", geri_dusus=None)
+        bagli = (sec["bagli"] if sec else (_aktif_artefakt_bagi(tenant_id, plant["id"]) if (yol and golge_akt["etkin"]) else None))
         ml_artefakti_sec(g2, yol, golge_akt, yukle=_fs._model_yukle, sha16=_fs._artefakt_sha16,
                          santral_onay_gerekli=False,   # C2/C3: gölge müşteriye çıkmaz → santral onay kaydı gerekmez; onaylı sha listesi şart (fail-closed)
                          bagli_kalibrasyon_id=bagli,
                          aktif_kalibrasyon_id=(str(girdi.kalibrasyon_id) if girdi.kalibrasyon_id else None))
         if g2.mode == "C":
-            girdi = dataclasses.replace(girdi, mode="C", model=g2.model, artefakt_sha16=g2.artefakt_sha16, ml_model_id=_aktif_ml_id(tenant_id, plant["id"]))
+            girdi = dataclasses.replace(girdi, mode="C", model=g2.model, artefakt_sha16=g2.artefakt_sha16,
+                                        ml_model_id=((sec or {}).get("id") or _aktif_ml_id(tenant_id, plant["id"])))
         else:
             golge_c_notu = g2.geri_dusus   # mod_c_kapali | hibrit_artefakt_yok | _onaysiz | _uyumsuz — gizlenmez
     sonuclar = golge_calistir(plant, meteo, girdi, modlar=a["modlar"], simdi=simdi)
@@ -298,6 +302,26 @@ def _aktif_artefakt_yolu(tenant_id, plant_id) -> str | None:
     with tenant_baglami(tenant_id) as s:
         r = s.execute(_text("SELECT artifact_path FROM ml_models WHERE plant_id=:p AND active ORDER BY created_at DESC LIMIT 1"), {"p": plant_id}).first()
     return r[0] if r else None
+
+
+def _golge_artefakt(tenant_id, plant_id, onayli) -> dict | None:
+    """07.12 ayrışma: gölge C için artefakt seçimi — ortam onaylı sha16 listesinde (`mod_c_onayli_artefakt`) olan, `aday` ya da `sampiyon`
+    durumundaki EN YENİ kayıt {id, yol, bagli, sha16}; yoksa aktif şampiyon (eski davranış). `reddedildi`/`emekli`/`eski` seçilmez."""
+    from pvquant.db import tenant_baglami
+    liste = sorted(str(x).lower() for x in (onayli or ()))
+    with tenant_baglami(tenant_id) as s:
+        r = None
+        if liste:
+            r = s.execute(_text("SELECT id, artifact_path, artefakt_sha16, training_report_json->'kalibrasyon_baglami'->>'kalibrasyon_id' AS bagli "
+                                "FROM ml_models WHERE plant_id=:p AND onay_durumu IN ('aday','sampiyon') AND lower(artefakt_sha16) = ANY(:l) "
+                                "ORDER BY created_at DESC LIMIT 1"), {"p": plant_id, "l": liste}).mappings().first()
+            if r is not None:
+                return {"id": r["id"], "yol": r["artifact_path"], "bagli": r["bagli"], "sha16": r["artefakt_sha16"], "kaynak": "onayli_sha"}
+        r = s.execute(_text("SELECT id, artifact_path, artefakt_sha16, training_report_json->'kalibrasyon_baglami'->>'kalibrasyon_id' AS bagli "
+                            "FROM ml_models WHERE plant_id=:p AND active ORDER BY created_at DESC LIMIT 1"), {"p": plant_id}).mappings().first()
+    if r is None:
+        return None
+    return {"id": r["id"], "yol": r["artifact_path"], "bagli": r["bagli"], "sha16": r["artefakt_sha16"], "kaynak": "aktif"}
 
 
 def _aktif_artefakt_bagi(tenant_id, plant_id):
