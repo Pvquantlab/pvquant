@@ -102,3 +102,17 @@ def test_uyari_kanali_araci_kuru_ve_maske(monkeypatch):
     gonderildi = []
     monkeypatch.setattr(posta_service, "gonder", lambda kime, konu, govde: gonderildi.append((kime, konu)) or True)
     assert m.gonder()["durum"] == "atlandi" and gonderildi == []     # SMTP yapılandırılmamış → gönderim yok
+
+
+def test_kalibrasyon_araci_mod_b_kapi_reddini_gosterir(monkeypatch):
+    """07.12 canlı dersi: kalibre_et 'atlandi' döndüğünde kapı sebebi çıktıda görünmeli (yoksa işletmen kör)."""
+    m = _yukle("kalibrasyon_kos")
+    from pvquant.services import calib_service, ingest_service
+    monkeypatch.setattr(ingest_service, "veri_ozeti", lambda t, p: {"son_ts": "2026-12-06", "valid_saat": 16544})
+    monkeypatch.setattr(calib_service, "kalibrasyon_bayat_mi", lambda ts: (False, "taze"))
+    kayit = {"gecti": False, "sebep": "holdout WMAPE %24.9 > önceki aktif %20.7 + 3 pt", "onceki_aktif_holdout_wmape_pct": 20.7}
+    monkeypatch.setattr(calib_service, "kalibre_et", lambda t, pl, hibrit=False: {"mode": "atlandi", "kapi": kayit["sebep"], "kapi_kaydi": kayit,
+                                                                                   "calibration_id": None, "gate": {"gecti": True, "holdout_wmape": 24.2, "iyilesme_pct": 29.2}})
+    r = m.kos({"id": "p", "tenant_id": "t", "name": "Deneme"}, bayat_yoksay=False)
+    assert r["durum"] == "atlandi" and r["mod_b_kapisi"] == kayit["sebep"] and r["mod_b_kapi_kaydi"]["onceki_aktif_holdout_wmape_pct"] == 20.7
+    assert r["hibrit_gecti"] is True and r["calibration_id"] == "None"

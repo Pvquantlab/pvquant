@@ -35,6 +35,7 @@ E. Geri dönüş: `kapat` ya da `MOD_C_MUSTERI=kapali` → anında B (yeniden ba
 Saf: `tests/test_modc_isletme_araclari.py` (6: on_karar zinciri, `--kuru` yazmaz, `durum` çıktısı, kalibrasyon aracı kuru/yaz/bayat, uyarı aracı maske/kuru) + `test_mod_c_aktivasyon_bekcisi` (7) + `test_c3c4_golge_izleme` (8). DB (yerel pvq-test-db v2681): `test_c6_modc_yasam_dongusu` (tam döngü: kalibrasyon → artefakt → onay → C koşusu → kapatma → B), `test_c2_artefakt_yonetisimi`, `test_golge_motoru_db`, `test_golge_etiket_dislama`.
 
 ## 5. Kalan teknik boşluklar (bu dal dışı; karar ister)
+- 07.12 canlı dersi: `kalibre_et` Mod B kabul kapısında «atlandi» dönerse hiçbir kayıt yazılmaz ve C artefaktı da üretilmez (artefakt kapıdan sonra yazılır); CLI artık `mod_b_kapisi`/`mod_b_kapi_kaydi` gösterir — bu sürüm canlıya alınmadan kapı sebebi canlıda görünmez.
 - Aktivasyon API ucu / panel (işletme betiği CLI'da; güvenlik matrisi değişmeden).
 - C5 mevsim-bloklu seçim doğrulaması (`secim_dogrulama`) varsayılan `son20`; retrospektif kanıt yok (hesap işi).
 - Golden 33 / Format Lab kalibrasyon kayıtları 01.10'dan (`monofacial` ValidationError; eşleme 24.11'de kodda) — veri bayat olduğundan yeniden kalibre edilmedi; veri gelince kendiliğinden düzelir.
