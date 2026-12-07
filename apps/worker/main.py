@@ -557,8 +557,11 @@ def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
             parca.append(f"finans {kod}: {f['toplam']['tutar_tl']} TL ({f['toplam']['nitelik']}; {f['meta']['hesap_durumu']})")
         else:
             parca.append(f"finans {kod}: hesaplanamadı, atlandı")
-    # P1 (F-05, E-07): önceki ayın KAPANIŞ kaydı — ayın ilk 3 günü, FEM gece kaydı bitince (hesap durumu tam/kismi), bir kez (revizyon ayrı yol)
-    if bugun.day <= 3:
+    # P1 (F-05, E-07): önceki ayın KAPANIŞ kaydı — FEM gece kaydı bitince (hesap durumu tam/kismi), bir kez (revizyon ayrı yol).
+    # 08.12.2026 (T3): «yalnız ayın ilk 3 günü» kısıtı KALDIRILDI — ilk 3 gün kaçırılırsa (iş hatası, portföy ayın 4'ünde kuruldu, dağıtım) kapanmış ay
+    # için kayıt HİÇ oluşmuyor ve Genel bakış o ayın FEM'ini her soğuk açılışta anında hesaplıyordu (yerel ölçüm 5–12 s). Kayıt yoksa her gece denenir;
+    # varsa dokunulmaz (idempotent). Hesap yolu, eşikler ve sonuç aynı (`pfs.donem(kapanis_oku=False)`).
+    if True:
         onceki = fn.donem_kodu((bugun.replace(day=1) - dt.timedelta(days=1)), "ay")
         if pv.son_sonuc(tid, pid, "kapanis", onceki, azami_yas_saat=None) is None:
             d_on = sd.donem(tid, pid, onceki, bugun=bugun) if pf["tur"] == "dsg" else None

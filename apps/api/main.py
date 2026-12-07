@@ -206,6 +206,12 @@ def _yanit_isiticisini_baslat() -> None:
         "portfoy/finansal-etki?donem={gecen_ay}&uretim=None&bugun={bugun}": (lambda t, pf: _pf_finans_isit(t, pf), yanit_onbellegi.VARSAYILAN_TTL_SN),
         "portfoy/risk?gun=2&kural=son&bugun={bugun}": (lambda t, pf: _sp().gelecek(t, pf, 2, "son", None), 300),
         "portfoy/revizyon-hazir?hedef=yarin&bugun={bugun}": (lambda t, pf: _rv_pf().hazirla(t, pf, "yarin", None), 300),
+        # 08.12 T3: Portföy GENEL BAKIŞ ucu (03 §4.6) ısıtıcıda yoktu → her damga değişiminde ilk ziyaretçi soğuk hesabı (yerel 5–12 s) ödüyordu.
+        # Anahtar uç sarmalıyla birebir (donem=None, gorunum=nakit, bugun; sınıf eki `|s?:f?` — bir sınıfın yanıtı başka sınıfa servis edilmez);
+        # üretici uçtaki gibi sınıfa göre sözleşme alanlarını süzer. İki yaygın rol sınıfı ısıtılır (admin/editor: görür; viewer: görmez).
+        **{f"portfoy/genel?donem=None&gorunum=nakit&bugun={{bugun}}|{_pa().gorunurluk_sinifi({'role': rol})}":
+           (lambda t, pf, rol=rol: _pf_gorunur({"role": rol}, _pa().genel(t, pf, None, "nakit", None, {"role": rol})), yanit_onbellegi.VARSAYILAN_TTL_SN)
+           for rol in ("admin", "viewer")},
     }, kayit_k={
         # 18.11 gezinme (Parti B #3): Portföy (GENEL BAKIŞ) sayfasının beş ucu — kiracı damgasıyla; anahtarlar uç sarmalıyla ve sayfanın ilk çağrısıyla birebir
         "portfoy?bugun={bugun}": (lambda t, _p: _ps().ozet(t), 300),

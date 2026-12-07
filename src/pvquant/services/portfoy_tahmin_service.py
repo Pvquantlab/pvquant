@@ -22,6 +22,7 @@ from sqlalchemy import text
 
 from pvquant.db import tenant_baglami
 from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzgeci tek sözlükten
+from pvquant.services import istek_onbellegi as _io   # 08.12 T3
 from pvquant.ext.tahmin import portfoy_belirsizlik as pb
 from pvquant.services import bagimsiz_dogrulama_service as bd
 from pvquant.services import karne_kurali as kk
@@ -77,6 +78,7 @@ def _portfoy_tz(plants: list[dict]) -> str:
 
 
 # ---------------------------------------------------------------- koşu seçimi
+@_io.tekille("pt.tahmin_sec", lambda tenant_id, plant, bas, bit, kural="son": (str(tenant_id), str(plant.get("id")), str(bas), str(bit), str(kural)))   # 08.12 T3: aynı istekte aynı seçim bir kez (kosu_sec maliyeti)
 def tahmin_sec(tenant_id, plant: dict, bas: datetime, bit: datetime, kural: str = "son") -> tuple[pd.DataFrame | None, dict]:
     """[bas, bit) için seçilen tahmin (indeks ts_utc; p50, p10, p90 kW) ve künye {run_at, run_id, n_saat, kural}. Tahmin yoksa (None, künye)."""
     if kural not in KURALLAR:
@@ -105,6 +107,7 @@ def tahmin_sec(tenant_id, plant: dict, bas: datetime, bit: datetime, kural: str 
 
 
 # ---------------------------------------------------------------- artık geçmişi
+@_io.tekille("pt.artik_gecmisi", lambda tenant_id, plants, bas, bit, kural="gun_oncesi": (str(tenant_id), tuple(sorted(str(p.get("id")) for p in plants)), str(bas), str(bit), str(kural)))   # 08.12 T3: Genel bakışta _yarin ve eylemler aynı 60 günlük artık tablosunu iki kez kuruyordu
 def artik_gecmisi(tenant_id, plants: list[dict], bas: datetime, bit: datetime, kural: str = "gun_oncesi") -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
     """Santral adı → (y, p50, p10, p90) ve artık tablosu (ts × ad; tahmin − ölçüm, gündüz; eksik NaN)."""
     art, gecmis = {}, {}

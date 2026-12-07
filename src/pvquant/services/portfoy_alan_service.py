@@ -138,7 +138,9 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
         fin = {"gorunum": gorunum, "kismi": f.get("kismi"), "kural_durumu": "belirsiz_2027" if belirsiz else "gecerli", "satis": satis, "kalemler": kalemler,
                "net": {"tutar_tl": net.get("tutar_tl"), "nitelik": net.get("nitelik"), "etiket": net.get("etiket")}, "toplam": {"tutar_tl": top.get("tutar_tl"), "nitelik": top.get("nitelik")},
                "nitelik": net.get("nitelik") or top.get("nitelik"), "rejimler": f.get("rejimler"), "kapsam": f.get("kapsam"), "bakislar": f.get("bakislar"), "eski_bicim": f.get("eski_bicim"),
-               "toplama_girmeyen": f.get("toplama_girmeyen"), "hesap_durumu": (f.get("meta") or {}).get("hesap_durumu"), "kaynak": "kapanis" if (f.get("meta") or {}).get("kapanis") else "donem",
+               "toplama_girmeyen": f.get("toplama_girmeyen"), "hesap_durumu": (f.get("meta") or {}).get("hesap_durumu"),
+               # 08.12 T3: kapanış kaydı `kapanis_kaydi` ile gelince `kayitli=True` taşır (kapanis bayrağı meta_json sütununda kalıyordu → etiket hep «donem» idi)
+               "kaynak": "kapanis" if (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) else "donem",
                "isaret": fn.ISARET_KURALI, "not": ("İki görünümün toplamı yalnız PTF rejiminde ve dengesizlik santraldeyken eşittir (NS-08); aksi durumda ayrı toplam, fark netleşme payıdır."
                                                   if gorunum == "performans" else None)}
     ozet = (s.get("ozet") or {}) if s.get("durum") == "ok" else {}
