@@ -257,9 +257,12 @@ def golge_motoru_calistir(plant: dict, *, simdi: pd.Timestamp | None = None, aya
         from pvquant.services.mod_c_bekcisi import golge_aktivasyon, ml_artefakti_sec
         yol = _aktif_artefakt_yolu(tenant_id, plant["id"])
         g2 = dataclasses.replace(girdi, mode="C", geri_dusus=None)
-        ml_artefakti_sec(g2, yol, golge_aktivasyon(ayar), yukle=_fs._model_yukle, sha16=_fs._artefakt_sha16,
+        golge_akt = golge_aktivasyon(ayar)
+        # 07.12 ayrışma: gölge C de servis kalibrasyonuna bağlı; bağ yalnız gölge C bayrağı açık VE artefakt varsa okunur (kapalıyken DB'ye gidilmez)
+        bagli = _aktif_artefakt_bagi(tenant_id, plant["id"]) if (yol and golge_akt["etkin"]) else None
+        ml_artefakti_sec(g2, yol, golge_akt, yukle=_fs._model_yukle, sha16=_fs._artefakt_sha16,
                          santral_onay_gerekli=False,   # C2/C3: gölge müşteriye çıkmaz → santral onay kaydı gerekmez; onaylı sha listesi şart (fail-closed)
-                         bagli_kalibrasyon_id=_aktif_artefakt_bagi(tenant_id, plant["id"]),   # 07.12 ayrışma: gölge C de servis kalibrasyonuna bağlı
+                         bagli_kalibrasyon_id=bagli,
                          aktif_kalibrasyon_id=(str(girdi.kalibrasyon_id) if girdi.kalibrasyon_id else None))
         if g2.mode == "C":
             girdi = dataclasses.replace(girdi, mode="C", model=g2.model, artefakt_sha16=g2.artefakt_sha16, ml_model_id=_aktif_ml_id(tenant_id, plant["id"]))
