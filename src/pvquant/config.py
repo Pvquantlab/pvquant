@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     nwp_dizin: str = "var/nwp"              # GRIB önbelleği (worker ./var bağlı hacmi); arşiv DB'de
     nwp_kosu_tut: int = 2                   # kaynak başına diskte tutulan koşu sayısı
     cams_email: str | None = None           # v2.269: CAMS Radiation (SoDa) kayıtlı e-posta — kalibrasyon geçmişi için
+    # 08.12.2026 (tarihsel kalibrasyon): CAMS ışınımına sıcaklık/rüzgar tamamlama yedeği — kendi NWP arşivi (kesim sonrası) ve PVGIS (≤2023)
+    # kapsamıyorsa: 'otomatik' = ERA5 (Copernicus CDS; cds_key tanımlıysa) → NASA POWER (hesap istemez; MERRA-2 0,5°); 'era5' | 'nasa_power' tek
+    # kaynak; 'kapali' = eski davranış (NaN kalır). Her ikisi ücretsiz ve ticari kullanıma açık (atif.py); Open-Meteo ücretsiz katmanı KULLANILMAZ.
+    tarihsel_sicaklik_yedegi: Literal["otomatik", "era5", "nasa_power", "kapali"] = "otomatik"
+    cds_url: str = "https://cds.climate.copernicus.eu/api"   # Copernicus CDS API (ücretsiz hesap)
+    cds_key: str | None = None                               # CDS API anahtarı (sır; yanıta/günlüğe yazılmaz) — yoksa ERA5 yolu atlanır
     # v2.273 (Dalga 2, ★): P10–P90 bandının kaynağı — 'otomatik': taze GEFS üyeleri (≥ensemble_min_uye) varsa üye başına
     # fizik koşusundan ampirik kantil, yoksa model bandı; 'model': eski yol; 'ensemble': üye yoksa bant yok (None).
     bant_kaynagi: Literal["otomatik", "model", "ensemble"] = "otomatik"

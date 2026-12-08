@@ -106,24 +106,120 @@ def cams_df(lat: float, lon: float, start: str, end: str, email: str) -> pd.Data
     return out
 
 
+SICAKLIK_ASGARI_KAPSAMA = 0.8     # yedek sıcaklık/rüzgar serisi istenen aralığın en az bu oranını kapsamalı (aksi kaynak sayılmaz)
+NASA_SICAKLIK_GECIKME_GUN = 7     # NASA POWER T2M/WS10M gecikmesi (ışınım için NASA_GECIKME_GUN ayrı); bitiş bu kadar geri çekilir
+
+
+def _yedek_dizin(ad: str):
+    from pvquant.io.acik_nwp import _dizin
+    d = _dizin() / ad
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _era5_sicaklik(lat: float, lon: float, start: str, end: str) -> pd.DataFrame | None:
+    """08.12: Copernicus CDS ERA5 (0,25°; ücretsiz, Copernicus lisansı, ticari ✓). Yalnız `cds_key` tanımlıysa ve `cdsapi` kuruluysa.
+    Önbellek: nokta × yıl NetCDF (`<nwp_dizin>/era5/`); dosya varsa indirilmez (sınırlı istek: yalnız aralıktaki yıllar). Döner temp_air °C, wind m/s, UTC saatlik."""
+    s = get_settings()
+    if not getattr(s, "cds_key", None):
+        return None
+    try:
+        from pvquant.ext.kaynak import era5
+        from pvquant.io.acik_nwp import _nokta_anahtar
+    except Exception:   # noqa: BLE001
+        return None
+    a, b = pd.Timestamp(start), pd.Timestamp(end)
+    la, lo = _nokta_anahtar(lat, lon)
+    parcalar = []
+    for yil in range(a.year, b.year + 1):
+        dosya = _yedek_dizin("era5") / f"era5_{la}_{lo}_{yil}.nc"
+        if not dosya.exists():
+            era5.indir(dosya, float(la), float(lo), yil, yil, url=s.cds_url, key=s.cds_key)
+        c = era5.oku(dosya, float(la), float(lo))
+        parcalar.append(c.df[["temp_air", "wind_speed_10m"]])
+    if not parcalar:
+        return None
+    out = pd.concat(parcalar).sort_index()
+    out = out[~out.index.duplicated(keep="last")]
+    return out.loc[str(a.date()):str(b.date())]
+
+
+def _nasa_sicaklik(lat: float, lon: float, start: str, end: str) -> pd.DataFrame | None:
+    """08.12: NASA POWER saatlik T2M/WS10M (MERRA-2, 0,5°×0,625°; hesap istemez; NASA veri politikası, ticari ✓). Bitiş bugün−7 g ile sınırlanır
+    (gecikme); nokta × aralık CSV önbelleği (`<nwp_dizin>/nasa/`). Tek sınırlı HTTP isteği. Döner temp_air °C, wind m/s, UTC saatlik."""
+    from pvquant.ext.kaynak import uydu_isinim
+    from pvquant.io.acik_nwp import _nokta_anahtar
+    a, b = pd.Timestamp(start), pd.Timestamp(end)
+    son = pd.Timestamp.now().normalize() - pd.Timedelta(days=NASA_SICAKLIK_GECIKME_GUN)
+    b = min(b, son)
+    if b < a:
+        return None
+    la, lo = _nokta_anahtar(lat, lon)
+    dosya = _yedek_dizin("nasa") / f"nasa_sicaklik_{la}_{lo}_{a.date()}_{b.date()}.csv"
+    if dosya.exists():
+        out = pd.read_csv(dosya, index_col=0, parse_dates=True)
+        out.index = pd.DatetimeIndex(out.index)
+        out.index = out.index.tz_localize("UTC") if out.index.tz is None else out.index.tz_convert("UTC")
+        return out
+    c = uydu_isinim.nasa_power_saatlik(float(la), float(lo), a.strftime("%Y-%m-%d"), b.strftime("%Y-%m-%d"))
+    out = c.df[["temp_air", "wind_speed_10m"]].copy()
+    out = out.replace(-999.0, np.nan)   # NASA dolgu değeri
+    out.to_csv(dosya)
+    return out
+
+
 def _sicaklik_tamamla(df: pd.DataFrame, lat: float, lon: float, start: str, end: str) -> pd.DataFrame:
-    """CAMS'ın vermediği sıcaklık/rüzgarı NWP arşivinden (varsa) ya da PVGIS'ten doldurur; kalanı iklim ortalaması değil NaN kalır
-    (kalibrasyon NaN saatleri atar — uydurma yok)."""
+    """CAMS'ın vermediği sıcaklık/rüzgarı doldurur. Sıra: kendi NWP arşivi (kesim sonrası) → [08.12] yedek zinciri (`tarihsel_sicaklik_yedegi`:
+    otomatik = ERA5 CDS (anahtar varsa) → NASA POWER; tek kaynak ya da kapalı) → kalanı NaN kalır (kalibrasyon NaN saatleri atar — uydurma yok).
+    Künye: `df.attrs['sicaklik_kaynagi']` (nwp-arsiv | era5-cds | nasa-power | yok) ve kapsama oranı."""
     from pvquant.io import acik_nwp
     try:
         ars = acik_nwp.arsivden_gecmis(lat, lon, start, end, asgari_kapsama=0.0)
     except Exception:   # noqa: BLE001
         ars = None
+    kaynaklar = []
     if ars is not None:
+        once = df["temp_air"].isna().sum()
         df["temp_air"] = df["temp_air"].fillna(ars.temp_air.reindex(df.index))
         df["wind_speed_10m"] = df["wind_speed_10m"].fillna(ars.wind_speed_10m.reindex(df.index))
+        if df["temp_air"].isna().sum() < once:
+            kaynaklar.append("nwp-arsiv")
+    eksik = float(df["temp_air"].isna().mean()) if len(df) else 0.0
+    secim = getattr(get_settings(), "tarihsel_sicaklik_yedegi", "otomatik")
+    if eksik > 0 and secim != "kapali":
+        adaylar = [("era5-cds", _era5_sicaklik), ("nasa-power", _nasa_sicaklik)]
+        if secim == "era5":
+            adaylar = adaylar[:1]
+        elif secim == "nasa_power":
+            adaylar = adaylar[1:]
+        for ad, fn in adaylar:
+            try:
+                ek = fn(lat, lon, start, end)
+            except Exception as e:   # noqa: BLE001 — bir yedek düşerse sıradaki denenir; sebep günlüğe
+                print(f"[meteo][uyari] sıcaklık yedeği {ad} alınamadı: {type(e).__name__}: {e}")
+                ek = None
+            if ek is None or ek.empty:
+                continue
+            ek.index = ek.index.tz_localize("UTC") if ek.index.tz is None else ek.index.tz_convert("UTC")
+            hedef = df.index[df["temp_air"].isna()]
+            kapsama = float(ek["temp_air"].reindex(hedef).notna().mean()) if len(hedef) else 1.0
+            if kapsama < SICAKLIK_ASGARI_KAPSAMA:
+                print(f"[meteo][uyari] sıcaklık yedeği {ad} kapsaması %{kapsama*100:.0f} < %{SICAKLIK_ASGARI_KAPSAMA*100:.0f}; atlandı")
+                continue
+            df["temp_air"] = df["temp_air"].fillna(ek["temp_air"].reindex(df.index))
+            df["wind_speed_10m"] = df["wind_speed_10m"].fillna(ek["wind_speed_10m"].reindex(df.index))
+            kaynaklar.append(ad)
+            break
+    df.attrs["sicaklik_kaynagi"] = "+".join(kaynaklar) if kaynaklar else "yok"
+    df.attrs["sicaklik_kapsama"] = round(float(df["temp_air"].notna().mean()), 3) if len(df) else None
     return df
 
 
 def gecmis(lat: float, lon: float, start_date: str, end_date: str, asgari_kapsama: float = 0.9):
     """Kalibrasyon dönemi meteosu; kaynak sırası modül başlığında. Kapsama yetersizse None."""
     from pvquant.io import acik_nwp
-    a = pd.Timestamp(start_date); b = pd.Timestamp(end_date)
+    a = pd.Timestamp(start_date)
+    b = pd.Timestamp(end_date)
     beklenen = int((b - a) / pd.Timedelta(hours=1)) + 24
     md = None
     try:
@@ -137,7 +233,9 @@ def gecmis(lat: float, lon: float, start_date: str, end_date: str, asgari_kapsam
         try:
             df = cams_df(lat, lon, start_date, end_date, email)
             if len(df.dropna(subset=["ghi"])) >= asgari_kapsama * beklenen:
-                return _md(_sicaklik_tamamla(df, lat, lon, start_date, end_date), lat, lon, "cams", "CAMS Radiation (Copernicus)")
+                df = _sicaklik_tamamla(df, lat, lon, start_date, end_date)
+                return _md(df, lat, lon, "cams", f"CAMS Radiation (Copernicus) + sıcaklık/rüzgar: {df.attrs.get('sicaklik_kaynagi', 'yok')} "
+                                                 f"(kapsama {df.attrs.get('sicaklik_kapsama')})")
         except Exception as e:   # noqa: BLE001
             print(f"[meteo][uyari] CAMS alınamadı: {type(e).__name__}: {e}")
     if b.year <= PVGIS_SON_YIL:
@@ -161,6 +259,7 @@ def gecmis(lat: float, lon: float, start_date: str, end_date: str, asgari_kapsam
 
 def iklim_serisi(lat: float, lon: float, yil_sayisi: int = 20) -> tuple[pd.DataFrame, int, int]:
     """Aylık iklim beklentisi için uzun saatlik GHI: PVGIS-SARAH3 (2005–2023). Döner (df, ilk_yil, son_yil)."""
-    son = PVGIS_SON_YIL; ilk = max(PVGIS_ILK_YIL, son - yil_sayisi + 1)
+    son = PVGIS_SON_YIL
+    ilk = max(PVGIS_ILK_YIL, son - yil_sayisi + 1)
     df = pvgis_df(lat, lon, ilk, son)
     return df, ilk, son

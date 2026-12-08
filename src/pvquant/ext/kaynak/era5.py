@@ -16,13 +16,15 @@ from .atif import KAYNAKLAR
 from .ortak import MeteoCerceve, ruzgar_hizi
 
 
-def indir(hedef: str | Path, lat: float, lon: float, yil_bas: int, yil_son: int, kenar: float = 0.25) -> Path:
+def indir(hedef: str | Path, lat: float, lon: float, yil_bas: int, yil_son: int, kenar: float = 0.25, url: str | None = None, key: str | None = None) -> Path:
+    """08.12.2026: `url`/`key` verilirse ~/.cdsapirc yerine kullanılır (ayar `cds_url`/`cds_key`; anahtar hiçbir çıktıya yazılmaz)."""
     try:
         import cdsapi
     except ImportError as e:  # pragma: no cover
         raise ImportError("pip install cdsapi ve ~/.cdsapirc") from e
     hedef = Path(hedef); hedef.parent.mkdir(parents=True, exist_ok=True)
-    cdsapi.Client().retrieve("reanalysis-era5-single-levels", {
+    istemci = cdsapi.Client(url=url, key=key, quiet=True) if (url and key) else cdsapi.Client()
+    istemci.retrieve("reanalysis-era5-single-levels", {
         "product_type": ["reanalysis"], "data_format": "netcdf", "download_format": "unarchived",
         "variable": ["surface_solar_radiation_downwards", "2m_temperature", "10m_u_component_of_wind",
                      "10m_v_component_of_wind", "total_cloud_cover"],

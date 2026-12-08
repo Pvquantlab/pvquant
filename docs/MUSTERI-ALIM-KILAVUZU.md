@@ -36,6 +36,10 @@ yeni mekanizma icat edilmez. Üretimde her yazma işlemi yetki ve iz (denetim iz
   NWP arşivi hiçbir zaman okunmaz. Kapılar aynı; künyede `pencere.sinif=tarihsel`, `meteo_kaynak=cams`. Challenger kıyası yalnız aynı kaynak/sınıf arasında (farklıysa
   atlanır, tavanlar aynen). CAMS yoksa operasyonel pencereye düşer ve sebep künyeye yazılır. Mod A → B geçişi ilk gün mümkün; kesim sonrası veri birikince aylık iş
   kendi NWP'siyle operasyonel kalibrasyon üretir.
+- **Sıcaklık/rüzgar tamamlama (08.12, dal `urun-tarihsel-sicaklik`):** CAMS yalnız ışınım verir; kesim öncesi dönemde sıcaklık/rüzgar zinciri
+  kendi NWP arşivi → **ERA5 (Copernicus CDS; `PVQUANT_CDS_KEY` + `cdsapi` paketi gerekirse)** → **NASA POWER (hesap istemez; varsayılan çalışan yol)**;
+  ayar `PVQUANT_TARIHSEL_SICAKLIK_YEDEGI` otomatik|era5|nasa_power|kapali. Kapsama <%80 ise kaynak sayılmaz; künye `sicaklik_kaynagi`. Her kaynak
+  ücretsiz ve ticari kullanıma açık (Hakkında › lisanslar); Open-Meteo ücretsiz katmanı kullanılmaz. Önbellek `<nwp_dizin>/nasa|era5/`.
 
 ## 4. Veri kalitesi taraması (T2 — yalnız rapor, veri değiştirilmez)
 - `veri_kalite_tarama.santral_tara(tenant, plant, ghi=…)` üç imza: **zaman kayması** (güç–ışınım aylık gecikme ≠ 0, ≥2 ay), **AC aşımı** (güç > AC sınırı×1,01),
