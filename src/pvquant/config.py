@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # 08.12.2026 (tarihsel kalibrasyon): CAMS ışınımına sıcaklık/rüzgar tamamlama yedeği — kendi NWP arşivi (kesim sonrası) ve PVGIS (≤2023)
     # kapsamıyorsa: 'otomatik' = ERA5 (Copernicus CDS; cds_key tanımlıysa) → NASA POWER (hesap istemez; MERRA-2 0,5°); 'era5' | 'nasa_power' tek
     # kaynak; 'kapali' = eski davranış (NaN kalır). Her ikisi ücretsiz ve ticari kullanıma açık (atif.py); Open-Meteo ücretsiz katmanı KULLANILMAZ.
-    tarihsel_sicaklik_yedegi: Literal["otomatik", "era5", "nasa_power", "kapali"] = "otomatik"
+    tarihsel_sicaklik_yedegi: Literal["otomatik", "era5", "era5_land", "nasa_power", "kapali"] = "otomatik"   # 08.12 M0: era5_land yalnız elle (otomatikte yok)
     cds_url: str = "https://cds.climate.copernicus.eu/api"   # Copernicus CDS API (ücretsiz hesap)
     cds_key: str | None = None                               # CDS API anahtarı (sır; yanıta/günlüğe yazılmaz) — yoksa ERA5 yolu atlanır
     # v2.273 (Dalga 2, ★): P10–P90 bandının kaynağı — 'otomatik': taze GEFS üyeleri (≥ensemble_min_uye) varsa üye başına

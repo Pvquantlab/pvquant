@@ -54,6 +54,7 @@ class MeteoData:
     nwp_model: str = "best_match"            # v2.268: 'ECMWF IFS + ICON-EU' ya da Open-Meteo best_match
     kosu_zamani: "pd.Timestamp | None" = None   # v2.572 (Faz 1 F1-A): NWP koşusunun yayın zamanı (meteo_arsiv.kosu_zamani); Open-Meteo yolunda None
     bilesenler: dict | None = None              # v2.597 (Faz 4 F4-B): NWP bileşenleri → koşu zamanı ISO ({"ECMWF IFS": ..., "ICON-EU": ...}); bilinmiyorsa None
+    kunye: dict | None = None                   # 08.12.2026 (M1 meteo_motoru): tarihsel meteo künyesi {plan, bilesenler{ghi,temp,wind: kaynak/kapsama/denenen}, atif}; operasyonel yolda None
 
     def to_dataframe(self) -> pd.DataFrame:
         """Tüm seriler tek bir DataFrame'de döner."""
