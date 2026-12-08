@@ -18,6 +18,8 @@ import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, 
 import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
 import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
+import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji)
+import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler } from "../../lib/meteoPlan";   // 08.12 M2
 
 /** 29.10 dil turu — alarm kuralı adları ve açıklamaları (arka uç KURAL_ETIKET ile aynı; sunucu etiket göndermese de kod görünmez).
  *  test/panel/alarm-sozluk.test.ts arka uçla kıyaslar. */
@@ -451,6 +453,27 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
       kalibrasyon_tarihi: s.kalibrasyon_tarihi ?? null, kalibrasyon_periyodu_ay: s.kalibrasyon_periyodu_ay ?? 24, not: s.not ?? null })))
       .then((r) => { setSens(r); setSf(SENSOR_FORM_BOS); setSensMesaj(`Kaydedildi: ${sayiTr(r.sensorler.length)} sensör; ışınım kaynağı: ${r.isinim.etiket}.`); })
       .catch((e) => setSensMesaj(String((e as Error).message ?? e)));
+  };
+  // 08.12 M2 (Adaptif Meteoroloji): hava verisi kaynak seçimi + kalibrasyonu çalıştırma (editor/admin; açık onay; sunucu planı doğrular)
+  const [mkay, setMkay] = useState<MeteoKaynaklar | null | undefined>(undefined);
+  const [kalOz, setKalOz] = useState<KalibrasyonOzeti | null | undefined>(undefined);
+  const [plan, setPlan] = useState<MeteoPlan>(PLAN_OTOMATIK);
+  const [donem, setDonem] = useState<"otomatik" | "operasyonel" | "tarihsel">("otomatik");
+  const [onayAdimi, setOnayAdimi] = useState(false);
+  const [kalKosuyor, setKalKosuyor] = useState(false);
+  const [kalSonuc, setKalSonuc] = useState<KalibrasyonCalistirSonuc | null>(null);
+  const [kalHata, setKalHata] = useState<string | null>(null);
+  useEffect(() => { if (!altGorunur) return; api.meteoKaynaklar().then(setMkay).catch(() => setMkay(null)); }, [altGorunur]);
+  useEffect(() => { if (!altGorunur) return; setKalOz(undefined); api.kalibrasyonOzeti(plantId).then((v) => { if (plantRef.current === plantId) setKalOz(v); }).catch(() => { if (plantRef.current === plantId) setKalOz(null); }); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPlan(PLAN_OTOMATIK); setDonem("otomatik"); setOnayAdimi(false); setKalSonuc(null); setKalHata(null); }, [plantId]);
+  const planHatalari = mkay ? planDogrula(plan, mkay.kaynaklar) : [];
+  const kalCalistir = () => {
+    if (!mkay || planHatalari.length) return;
+    setKalKosuyor(true); setKalHata(null); setKalSonuc(null);
+    api.kalibrasyonCalistir(plantId, { meteo_plan: planOtomatikMi(plan) ? null : plan, pencere: donem, hibrit: false, onay: true })
+      .then((r) => { setKalSonuc(r); setOnayAdimi(false); if (r.durum === "ok") api.kalibrasyonOzeti(plantId).then(setKalOz).catch(() => undefined); })
+      .catch((e) => setKalHata(String((e as Error).message ?? e)))
+      .finally(() => setKalKosuyor(false));
   };
   const [tarife, setTarife] = useState<Tarife>({ tip: "sabit" });
   const [tarifeMesaj, setTarifeMesaj] = useState<string | null>(null);
@@ -1569,6 +1592,73 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
 
       <section className="bolum" ref={altRef}>
       <div className="ozet-bas">Ölçüm ve veri kalitesi<span className="sag">sensörler, kirlenme ve saha hazırlığı</span></div>
+      {/* 08.12.2026 M2 (Adaptif Meteoroloji): hava verisi kaynakları — son kalibrasyonun kaynak bilgisi (istenen → gerçekleşen, kapsama, geri dönüş,
+          atıf) ve bileşen başına (ışınım / sıcaklık / rüzgar) otomatik ya da elle kaynak seçimiyle kalibrasyonu çalıştırma. Elle seçilen kaynak
+          kapsamıyorsa başka kaynak konmaz (sunucu 'atlandi' + sebep). Kabul şartları, formül ve eşikler değişmez. Üstünlük iddiası yok. */}
+      <Kart baslik="Hava verisi kaynakları" alt="Kalibrasyonda kullanılan geçmiş ışınım, sıcaklık ve rüzgar verisinin kaynağı. Otomatik seçim bugünkü sırayı izler; elle seçilen kaynak dönemi kapsamıyorsa yerine başka kaynak konmaz, kalibrasyon yapılmaz."
+        sag={kalOz?.meteo?.kunye ? <span className="cip"><Meta items={[`ışınım: ${kunyeSatirlari(kalOz.meteo, mkay?.kaynaklar ?? [])[0]?.gerceklesen ?? "—"}`, kalOz.pencere?.sinif === "tarihsel" ? "geçmiş dönem" : "işletme dönemi"]} /></span>
+          : <span className="cip">{kalOz === undefined ? "yükleniyor" : "kaynak bilgisi yok"}</span>}>
+        {kalOz?.meteo ? (
+          <>
+            <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Son kalibrasyon {kalOz.tarih ? gunKisa(kalOz.tarih) : "—"} · {kalOz.meteo.uygulandi ? "seçilen kaynaklar uygulandı" : `uygulanmadı: ${kalOz.meteo.neden ?? "—"}`}</p>
+            <table className="veri" aria-label="Son kalibrasyonun hava verisi kaynakları">
+              <thead><tr><th>Veri</th><th>İstenen</th><th>Kullanılan</th><th>Kapsama</th><th>Deneme sırası</th></tr></thead>
+              <tbody>{kunyeSatirlari(kalOz.meteo, mkay?.kaynaklar ?? []).map((r) => (
+                <tr key={r.bilesen}><td>{r.bilesen}</td><td>{r.istenen}</td><td>{r.gerceklesen}</td><td className="mono">{r.kapsama}</td><td className="soluk">{r.adimlar}</td></tr>))}
+              </tbody>
+            </table>
+            {atiflar(kalOz.meteo, mkay?.kaynaklar ?? []).length > 0 && <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>Kaynak ve lisans: {atiflar(kalOz.meteo, mkay?.kaynaklar ?? []).join(" · ")}. Veriler PVQuant tarafından işlenmiştir.</p>}
+          </>
+        ) : kalOz === undefined ? <YerTutucu yukseklik={72} /> : <p className="soluk" style={{ margin: 0 }}>Bu santral için kaynak bilgisi taşıyan bir kalibrasyon kaydı yok; bir sonraki kalibrasyon kaynakları kayda yazar.</p>}
+        <div style={{ marginTop: 12 }}>
+        <fieldset className="rol-alan" disabled={!yazabilir}>
+          {!yazabilir && <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>İzleyici rolü: kaynak seçimi ve kalibrasyon salt okunur.</p>}
+          <Katla ozet="Kaynak seçimi ve kalibrasyonu çalıştır" not={mkay === null ? "kaynak kaydı alınamadı" : undefined}>
+            {mkay ? (
+              <>
+                <div className="girdi-satir" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
+                  {(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => (
+                    <label key={b} className="girdi-etiket">{BILESEN_ETIKETI[b]}
+                      <select className="girdi" value={plan[b]} aria-label={`${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { setPlan({ ...plan, [b]: e.target.value }); setOnayAdimi(false); setKalSonuc(null); }}>
+                        <option value="otomatik">otomatik ({mkay.otomatik_sira[b].map((k) => mkay.kaynaklar.find((x) => x.anahtar === k)?.ad.split(" (")[0] ?? k).join(" → ")})</option>
+                        {secenekler(mkay.kaynaklar, b).map((o) => <option key={o.anahtar} value={o.anahtar} disabled={o.pasif}>{o.ad}{o.pasif ? ` — ${o.neden ?? "kullanılamaz"}` : ""}</option>)}
+                      </select></label>))}
+                  <label className="girdi-etiket">Dönem
+                    <select className="girdi" value={donem} aria-label="Kalibrasyon dönemi" onChange={(e) => { setDonem(e.target.value as typeof donem); setOnayAdimi(false); }}>
+                      <option value="otomatik">otomatik</option><option value="operasyonel">işletme dönemi (kendi arşivi)</option><option value="tarihsel">geçmiş dönem (dış kaynaklar)</option>
+                    </select></label>
+                </div>
+                {planHatalari.length > 0 && <ul className="tanim-listesi" role="alert" style={{ margin: "8px 0 0" }}>{planHatalari.map((h) => <li key={h} className="kunye-uyari">{h}</li>)}</ul>}
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+                  {!onayAdimi
+                    ? <button type="button" className="dugme" disabled={planHatalari.length > 0 || kalKosuyor} onClick={() => setOnayAdimi(true)}>Kalibrasyonu çalıştır…</button>
+                    : <>
+                      <span className="t-ikincil">{planOtomatikMi(plan) ? "Otomatik kaynak seçimiyle" : `Seçim: ${(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => `${BILESEN_ETIKETI[b].toLowerCase()} ${plan[b] === "otomatik" ? "otomatik" : (mkay.kaynaklar.find((x) => x.anahtar === plan[b])?.ad ?? plan[b])}`).join(", ")} ile`} kalibrasyon şimdi çalışacak; kabul şartları değişmez, mevcut ayar yalnız kabul edilirse yenilenir.</span>
+                      <button type="button" className="dugme dugme-ana" disabled={kalKosuyor} onClick={kalCalistir}>{kalKosuyor ? "Çalışıyor…" : "Onayla ve çalıştır"}</button>
+                      <button type="button" className="dugme" disabled={kalKosuyor} onClick={() => setOnayAdimi(false)}>Vazgeç</button>
+                    </>}
+                </div>
+                {kalHata && <p className="kunye-uyari" role="alert" style={{ margin: "8px 0 0" }}>{kalHata}</p>}
+                {kalSonuc && (
+                  <div role="status" style={{ marginTop: 10 }}>
+                    <p style={{ margin: "0 0 6px" }}>{kalSonuc.durum === "ok" ? <span className="rozet rozet-ok">kabul edildi · Mod {kalSonuc.mode}</span> : <span className="rozet rozet-uyari">kabul edilmedi</span>}
+                      <span className="soluk t-ikincil" style={{ marginLeft: 8 }}>{kalSonuc.kabul_sebebi ?? ""}</span></p>
+                    <table className="veri" aria-label="Çalıştırılan kalibrasyonun hava verisi kaynakları">
+                      <thead><tr><th>Veri</th><th>İstenen</th><th>Kullanılan</th><th>Kapsama</th><th>Deneme sırası</th></tr></thead>
+                      <tbody>{kunyeSatirlari(kalSonuc.meteo, mkay.kaynaklar).map((r) => (
+                        <tr key={r.bilesen}><td>{r.bilesen}</td><td>{r.istenen}</td><td>{r.gerceklesen}</td><td className="mono">{r.kapsama}</td><td className="soluk">{r.adimlar}</td></tr>))}
+                      </tbody>
+                    </table>
+                    {kalSonuc.challenger_notu && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{kalSonuc.challenger_notu}</p>}
+                  </div>)}
+                <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{mkay.not}</p>
+              </>
+            ) : mkay === undefined ? <YerTutucu yukseklik={60} /> : <p className="soluk" style={{ margin: 0 }}>Kaynak kaydı şu anda alınamadı.</p>}
+          </Katla>
+        </fieldset>
+        </div>
+      </Kart>
+
       <div className="sira-2">
         <div className="kart-sutunu">
       {/* v2.542 (P8b-2, IH-092): sensör envanteri — ışınım kaynağı etiketi (PR kartı), IEC 61724-1:2021 sınıfı, kalibrasyon vadesi (türetilir), vadesi geçen için alarm kuralı */}

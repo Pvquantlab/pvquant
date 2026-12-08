@@ -84,14 +84,28 @@ def meteo_dosyadan(yol: str):
     return _getir
 
 
-def kos(plant: dict, bayat_yoksay: bool, pencere: str = "otomatik", meteo_dosya: str | None = None) -> dict:
+def meteo_plan_ayristir(metin: str | None) -> dict | None:
+    """SAF (M2): 'ghi=cams,temp=era5_land' → {"ghi": "cams", "temp": "era5_land"}; None/boş → None. Doğrulama calib_service.meteo_plani'de."""
+    if not metin:
+        return None
+    out = {}
+    for parca in metin.split(","):
+        if "=" not in parca:
+            raise SystemExit(f"--meteo-plan biçimi 'bilesen=kaynak,...' olmalı; hatalı parça: {parca!r}")
+        k, v = parca.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+def kos(plant: dict, bayat_yoksay: bool, pencere: str = "otomatik", meteo_dosya: str | None = None, meteo_plan: dict | None = None) -> dict:
     """Worker `aylik_kalibrasyon` ile aynı akış; yazar. `pencere`: otomatik|operasyonel|tarihsel; `meteo_dosya`: yalnız yerel doğrulama."""
     from pvquant.services import calib_service, ingest_service
     oz = ingest_service.veri_ozeti(plant["tenant_id"], plant["id"])
     bayat, neden = calib_service.kalibrasyon_bayat_mi(oz.get("son_ts"))
     if bayat and not bayat_yoksay:
         return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı: {neden}; mevcut ayar korunur"}
-    r = calib_service.kalibre_et(plant["tenant_id"], plant, hibrit=True, pencere=pencere, meteo_getir=(meteo_dosyadan(meteo_dosya) if meteo_dosya else None))
+    r = calib_service.kalibre_et(plant["tenant_id"], plant, hibrit=True, pencere=pencere, meteo_getir=(meteo_dosyadan(meteo_dosya) if meteo_dosya else None),
+                                 meteo_plan=meteo_plan)   # 08.12 M2: --meteo-plan
     if not isinstance(r, dict):
         return {"durum": "error", "mesaj": "kalibre_et sözlük döndürmedi"}
     g = r.get("gate") or {}
@@ -99,6 +113,7 @@ def kos(plant: dict, bayat_yoksay: bool, pencere: str = "otomatik", meteo_dosya:
             "mod_b_kapisi": r.get("kapi"), "mod_b_kapi_kaydi": r.get("kapi_kaydi"),   # 07.12: kapı reddi sebebi görünür (canlıda «atlandi» sebepsizdi)
             "artefakt": r.get("artefakt"),   # 07.12 ayrışma: aday artefakt (active=false, aday|reddedildi, bağlı kalibrasyon, sha16, idempotent)
             "pencere": r.get("pencere"), "challenger_notu": r.get("challenger_notu"), "tarihsel_hata": r.get("tarihsel_hata"),   # 08.12 tarihsel kalibrasyon
+            "meteo": r.get("meteo"),   # 08.12 M2: plan istenen + gerçekleşen kaynak künyesi
             "hibrit_gecti": bool(g.get("gecti")), "hibrit_sebep": g.get("sebep"), "hibrit_hata": r.get("hibrit_hata"),
             "holdout_wmape": g.get("holdout_wmape"), "iyilesme_pct": g.get("iyilesme_pct"), "bayat_yoksayildi": bool(bayat and bayat_yoksay),
             "not": "artefakt active=false yazilir (aday|reddedildi); servis icin onay AYRI: scripts/mod_c_aktivasyon.py durum/ac (bag + sha yeniden dogrulanir)"}
@@ -111,12 +126,13 @@ def main() -> int:
     p.add_argument("--bayat-yoksay", action="store_true", help="tazelik eşiğine takılma (elle kalibrasyon)")
     p.add_argument("--pencere", choices=("otomatik", "operasyonel", "tarihsel"), default="otomatik", help="08.12: tarihsel = kesim öncesi ölçüm + dış meteo zinciri (CAMS)")
     p.add_argument("--meteo-dosya", dest="meteo_dosya", default=None, help="YALNIZ yerel doğrulama: Open-Meteo arşiv JSON dosyasından meteo")
+    p.add_argument("--meteo-plan", dest="meteo_plan", default=None, help="08.12 M2: elle kaynak planı 'ghi=cams,temp=era5_land,wind=nasa_power' (eksik bileşen otomatik); kapsamıyorsa atlandi")
     a = p.parse_args()
     plant = santral_getir(a.plant)
     if plant is None:
         print(json.dumps({"durum": "error", "mesaj": "santral yok ya da arşivli/pasif kiracı"}, ensure_ascii=False))
         return 2
-    sonuc = kos(plant, a.bayat_yoksay, a.pencere, a.meteo_dosya) if a.yaz else uygunluk(plant)
+    sonuc = kos(plant, a.bayat_yoksay, a.pencere, a.meteo_dosya, meteo_plan_ayristir(a.meteo_plan)) if a.yaz else uygunluk(plant)
     print(json.dumps(sonuc, ensure_ascii=False, indent=2, default=str))
     return 0 if sonuc.get("durum", "ok") != "error" else 1
 

@@ -124,7 +124,7 @@ def test_uc_envanteri_sayilari_ve_kimliksiz_liste_sabit():
                 kimliksiz.add((m, p))
     _yaz_csv("uc_kapilari.csv", satirlar)
     assert kimliksiz == KIMLIKSIZ_BEKLENEN
-    assert sum(sayac.values()) == 266   # 257 + Faz 3 tur 2 (04.12): /genel, /program, /netlesme, /uyelik, /senaryo/{kod}/santral-programi, uyeler/{uid}/kapat, uyeler/{uid}/karar, sozlesmeler/{sid}/karar (viewer/editor), finansal-etki/sorumlu-karsilastirma (admin);  254 + F2/F3 (02.12): GET finans/risk, GET finansal-etki/{id}/yeniden-uretim, GET sayac/revizyonlar (viewer);  253 + GET /v1/sureklilik (G5-P1); 247 + /v1/readyz (P8) + GET /eak (v2.640) + POST alarm-kurallari/deneme (v2.641) + PUT /santral-sinifi (C1) + POST /yonetim/iki-adim/kurtarma-yenile + /yeniden-kur (A3, platform kapısı)
+    assert sum(sayac.values()) == 268   # 266 + 08.12 M2 (Adaptif Meteoroloji): GET /v1/meteo/kaynaklar (viewer), POST kalibrasyon/calistir (editor, yazma_yetkisi);  257 + Faz 3 tur 2 (04.12): /genel, /program, /netlesme, /uyelik, /senaryo/{kod}/santral-programi, uyeler/{uid}/kapat, uyeler/{uid}/karar, sozlesmeler/{sid}/karar (viewer/editor), finansal-etki/sorumlu-karsilastirma (admin);  254 + F2/F3 (02.12): GET finans/risk, GET finansal-etki/{id}/yeniden-uretim, GET sayac/revizyonlar (viewer);  253 + GET /v1/sureklilik (G5-P1); 247 + /v1/readyz (P8) + GET /eak (v2.640) + POST alarm-kurallari/deneme (v2.641) + PUT /santral-sinifi (C1) + POST /yonetim/iki-adim/kurtarma-yenile + /yeniden-kur (A3, platform kapısı)
     assert sayac.get("api_anahtari") == 16 and sayac.get("toplayici") == 1 and sayac.get("platform") == 37   # A3 (21.11): +2 platform ucu (kurtarma-yenile, yeniden-kur)
 
 

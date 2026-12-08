@@ -120,29 +120,16 @@ def _yedek_dizin(ad: str):
 
 def _era5_sicaklik(lat: float, lon: float, start: str, end: str) -> pd.DataFrame | None:
     """08.12: Copernicus CDS ERA5 (0,25°; ücretsiz, Copernicus lisansı, ticari ✓). Yalnız `cds_key` tanımlıysa ve `cdsapi` kuruluysa.
-    Önbellek: nokta × yıl NetCDF (`<nwp_dizin>/era5/`); dosya varsa indirilmez (sınırlı istek: yalnız aralıktaki yıllar). Döner temp_air °C, wind m/s, UTC saatlik."""
+    08.12 M2 DÜZELTME: alan × YIL NetCDF isteği CDS'te «cost limits exceeded» ile reddediliyordu (canlıda zincir NASA POWER'a düşüyordu) →
+    artık ERA5 tek-seviye NOKTA zaman serisi (`reanalysis-era5-single-levels-timeseries`, t2m/u10/v10; 08.12 23:05 tek gün testi: alan
+    isteğiyle birebir değerler, grid 37,75/33,50, 21 s). Önbellek nokta × aralık (`<nwp_dizin>/era5/era5ts_*.nc`). Döner temp_air °C,
+    wind m/s, UTC saatlik. Zincir sırası (nwp_arsiv → era5 → nasa_power) ve kapsama kapısı DEĞİŞMEDİ."""
     s = get_settings()
     if not getattr(s, "cds_key", None):
         return None
-    try:
-        from pvquant.ext.kaynak import era5
-        from pvquant.io.acik_nwp import _nokta_anahtar
-    except Exception:   # noqa: BLE001
-        return None
-    a, b = pd.Timestamp(start), pd.Timestamp(end)
-    la, lo = _nokta_anahtar(lat, lon)
-    parcalar = []
-    for yil in range(a.year, b.year + 1):
-        dosya = _yedek_dizin("era5") / f"era5_{la}_{lo}_{yil}.nc"
-        if not dosya.exists():
-            era5.indir(dosya, float(la), float(lo), yil, yil, url=s.cds_url, key=s.cds_key)
-        c = era5.oku(dosya, float(la), float(lo))
-        parcalar.append(c.df[["temp_air", "wind_speed_10m"]])
-    if not parcalar:
-        return None
-    out = pd.concat(parcalar).sort_index()
-    out = out[~out.index.duplicated(keep="last")]
-    return out.loc[str(a.date()):str(b.date())]
+    from pvquant.ext.kaynak import era5_land
+    return era5_land.zaman_serisi(lat, lon, start, end, dizin=_yedek_dizin("era5"), url=s.cds_url, key=s.cds_key,
+                                  dataset=era5_land.DATASET_ERA5, kaynak="era5", onek="era5ts")
 
 
 def _era5_land_sicaklik(lat: float, lon: float, start: str, end: str) -> pd.DataFrame | None:

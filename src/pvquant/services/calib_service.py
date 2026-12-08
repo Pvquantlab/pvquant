@@ -288,13 +288,37 @@ def onceki_aktif_meteo_kaynagi(tenant_id, plant_id) -> dict | None:
         return None
 
 
-def _meteo(plant, df_index):
+def _meteo(plant, df_index, meteo_plan: dict | None = None):
+    """Kalibrasyon dönemi meteosu. 08.12 M2: `meteo_plan` ({ghi,temp,wind}: 'otomatik' | kaynak anahtarı) verilirse ve otomatik değilse
+    `meteo_motoru.getir` doğrudan çağrılır (bileşen bağımsız elle seçim; seçilen kaynak kapsamıyorsa None → OpenMeteoError, sessiz ikame YOK).
+    Plan yok/otomatik → eski yol (get_historical → gecmis → motor otomatik, birebir)."""
     start = df_index.min().strftime("%Y-%m-%d")
     end = df_index.max().strftime("%Y-%m-%d")
+    plan = meteo_plani(meteo_plan)
+    if plan is not None and not plan.otomatik_mi:
+        from pvquant.io import meteo_motoru
+        md = meteo_motoru.getir(plant["lat"], plant["lon"], start, end, plan=plan)
+        if md is None:
+            raise OpenMeteoError(f"elle seçilen meteo kaynakları {start}..{end} dönemini kapsamıyor (plan {plan.sozluk()}); başka kaynak konmadı")
+        return md
     return OpenMeteoClient().get_historical(
         latitude=plant["lat"], longitude=plant["lon"],
         start_date=start, end_date=end,
     )
+
+
+def meteo_plani(meteo_plan):
+    """SAF (M2): sözlük/None/Plan → doğrulanmış `meteo_motoru.Plan` ya da None (plan yok). Bilinmeyen kaynak/bileşen → ValueError (sunucu tarafı doğrulama)."""
+    if meteo_plan is None:
+        return None
+    from pvquant.io.meteo_motoru import Plan
+    if isinstance(meteo_plan, Plan):
+        return meteo_plan.dogrula()
+    izinli = {"ghi", "temp", "wind"}
+    fazla = set(meteo_plan) - izinli
+    if fazla:
+        raise ValueError(f"meteo planında bilinmeyen alan: {sorted(fazla)} (izinli: ghi, temp, wind)")
+    return Plan(**{k: (v or "otomatik") for k, v in meteo_plan.items()}).dogrula()
 
 
 def _plant_spec(plant) -> PlantSpec:
@@ -629,7 +653,7 @@ def _artefakt_yaz(tenant_id, plant: dict, hyb, res, gate: dict | None, servis: d
             "not": "active=false; servis için onay_yaz(durum='acik') gerekir (bağ + sha yeniden doğrulanır)"}
 
 
-def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "otomatik", meteo_getir=None) -> dict:
+def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "otomatik", meteo_getir=None, meteo_plan: dict | None = None) -> dict:
     """Mod B kalibrasyonu (+ isteğe bağlı Mod C adayı). 07.12.2026 (B/C ayrışması) akış sırası:
     1) fizik uydurması + kronolojik holdout → Mod B kabul kapısı ÖNCE; geçerse kalibrasyon TEK işlemde yazılır (hibritten bağımsız ve önce),
        düşerse HİÇBİR kalibrasyon kaydı yazılmaz (mevcut şampiyon korunur);
@@ -641,6 +665,11 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
     import time as _time
     # 08.12.2026 (tarihsel kalibrasyon): pencere seçimi otomatik|operasyonel|tarihsel (pencere_sec); tarihsel pencerede meteo geri dönüş
     # zincirinden gelmezse (OpenMeteoError: CAMS e-postası yok / kapsama yok) operasyonel pencereye düşülür — sessiz değil, sebep künyede.
+    # 08.12 M2: `meteo_plan` (elle kaynak seçimi) sunucu tarafında doğrulanır (ValueError → çağıran 422); elle planda operasyonel pencereye
+    # DÜŞÜLMEZ (sessiz ikame yok): kaynak kapsamıyorsa 'atlandi' + sebep, kayıt yok.
+    _plan = meteo_plani(meteo_plan)
+    _plan_elle = _plan is not None and not _plan.otomatik_mi
+    _plan_sozluk = _plan.sozluk() if _plan is not None else {"ghi": "otomatik", "temp": "otomatik", "wind": "otomatik"}
     secim, tarihsel_hata, pb = pencere, None, {"sinif": "operasyonel"}
     for _deneme in range(2):
         _r = _scada_data(tenant_id, plant, kirpma_dondur=True, pencere=secim)   # B4: kırpılmış saatler holdout kıyası için ayrı (eski/mock dönüş: yalnız SCADAData)
@@ -660,9 +689,15 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
                     "calibration_id": None, "gate": None, "eta_bos": None, "bg": None, "n_valid_hours": 0, "warnings": [], "holdout": None,
                     "hibrit_hata": None, "artefakt": None, "pencere": pb, "tarihsel_hata": tarihsel_hata}
         try:
-            meteo = (meteo_getir or _meteo)(plant, scada.power_kw.index)
+            meteo = (meteo_getir(plant, scada.power_kw.index) if meteo_getir is not None
+                     else (_meteo(plant, scada.power_kw.index, meteo_plan=_plan) if _plan is not None else _meteo(plant, scada.power_kw.index)))   # plan yoksa eski imza (yamalar)
             break
         except OpenMeteoError as e:
+            if _plan_elle:   # M2: elle plan → ikame yok, kayıt yok, sebep açık
+                neden = f"elle seçilen meteo kaynakları uygulanamadı: {e}"[:400]
+                return {"mode": "atlandi", "kapi": neden, "kapi_kaydi": {"gecti": False, "sebep": neden, "pencere": pb}, "calibration_id": None, "gate": None,
+                        "eta_bos": None, "bg": None, "n_valid_hours": 0, "warnings": [], "holdout": None, "hibrit_hata": None, "artefakt": None, "pencere": pb,
+                        "tarihsel_hata": None, "meteo": {"plan": _plan_sozluk, "kunye": None, "uygulandi": False, "neden": neden}}
             if pb.get("sinif") == "tarihsel" and _deneme == 0:
                 tarihsel_hata = f"{type(e).__name__}: {e}"[:300]
                 secim = "operasyonel"
@@ -672,6 +707,9 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
     pb["nwp_model"] = getattr(meteo, "nwp_model", None)
     if tarihsel_hata:
         pb["tarihsel_denendi_hata"] = tarihsel_hata
+    # M2: yapısal meteo künyesi (plan istenen + motorun gerçekleştirdiği); eski MeteoData'da (operasyonel yol / mock) kunye None kalır
+    meteo_kunye = {"plan": _plan_sozluk, "kunye": getattr(meteo, "kunye", None), "uygulandi": True,
+                   "kaynak": getattr(meteo, "kaynak", None), "etiket": getattr(meteo, "nwp_model", None)}
     pencere_gun = _pencere_gun(scada.power_kw.index)   # v2.175: ölçülü pencere
     _t0 = _time.perf_counter()
     cr = calibrate_from_scada(
@@ -689,7 +727,7 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
     sonuc = {
         "mode": "B", "eta_bos": cr.eta_bos, "bg": cr.bg,
         "warnings": list(cr.warnings or []) + kimlik_uyari + ([holdout["kirpma_uyari"]] if holdout.get("kirpma_uyari") else []),
-        "n_valid_hours": cr.n_valid_hours,
+        "n_valid_hours": cr.n_valid_hours, "meteo": None,   # M2: aşağıda doldurulur
     }
     # ── 1. G2-C1 (C2-8) / B2: Mod B kalite kapısı ÖNCE — düşerse HİÇBİR kalibrasyon kaydı yazılmaz (mevcut aktif kalibrasyon korunur), sebep döner.
     _onceki = onceki_aktif_holdout(tenant_id, plant["id"])   # B2: champion
@@ -705,13 +743,15 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
     kapi_ok, kapi_neden = mod_b_kapisi(cr.n_valid_hours, holdout.get("wmape_holdout_pct"), getattr(cr.validation_after, "total_deviation_pct", None),
                                        onceki_holdout_wmape_pct=_onceki, eta_bos=cr.eta_bos, holdout_saat=holdout.get("holdout_saat"),
                                        holdout_gun=holdout_gun_sayisi(holdout))
+    sonuc["meteo"] = meteo_kunye
     kapi_kaydi = {"gecti": kapi_ok, "sebep": kapi_neden, "onceki_aktif_holdout_wmape_pct": _onceki,
                   "tavan_pct": MOD_B_HOLDOUT_WMAPE_TAVAN_PCT, "challenger_tolerans_pt": MOD_B_CHALLENGER_TOLERANS_PT,
                   "challenger_notu": challenger_notu, "pencere": pb}
     gate, hyb, res, artefakt = None, None, None, None
     if not kapi_ok:
         atl = {"mode": "atlandi", "kapi": kapi_neden, "kapi_kaydi": kapi_kaydi, "calibration_id": None, "gate": None, "eta_bos": cr.eta_bos, "bg": cr.bg,
-               "n_valid_hours": cr.n_valid_hours, "warnings": list(cr.warnings or []), "holdout": holdout, "hibrit_hata": None, "artefakt": None, "pencere": pb}
+               "n_valid_hours": cr.n_valid_hours, "warnings": list(cr.warnings or []), "holdout": holdout, "hibrit_hata": None, "artefakt": None, "pencere": pb,
+               "meteo": meteo_kunye}
         if not hibrit:
             return atl
         # 07.12 ayrışma: challenger reddi Mod C adayını engellemez — aday, ŞAMPİYON (servis edilen) kalibrasyona bağlı eğitilir; şampiyon yoksa fail-closed.
@@ -745,6 +785,7 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
              "q": json.dumps({
                  "kapi":                kapi_kaydi,   # B2: kabul kapısı kaydı (champion/challenger, tavan)
                  "pencere":             pb,           # 08.12: pencere sınıfı (operasyonel|tarihsel), meteo kaynağı, kesim, gündüz saat sayıları
+                 "meteo":               meteo_kunye,  # 08.12 M2: yapısal meteo künyesi {plan istenen, kunye (bileşen kaynak/kapsama/denenen/atıf), kaynak, etiket}
                  "kimliklenebilirlik":  kimlik,       # B4: η/BG uydurma kapsamı, POA kaynağı/uyumu, kırpma
                  "meteo_kaynak":        getattr(meteo, "kaynak", "open-meteo"),   # v2.269: künye gerçek kullanımı okur
                  "degerlendirme":       ("orneklem_ici+holdout" if holdout.get("mape_holdout_pct") is not None else "orneklem_ici"),   # Faz 0 P0-04: mape/wmape uydurma dönemiyle AYNI saatlerde; *_holdout_* son %20 örneklem dışı (C4-1)
@@ -824,6 +865,8 @@ def kalibrasyon_ozeti(tenant_id, plant_id):
         "degerlendirme": q.get("degerlendirme"), "mape_holdout": q.get("mape_holdout_pct"), "wmape_holdout": q.get("wmape_holdout_pct"),
         "holdout_saat": q.get("holdout_saat"), "holdout_bas": q.get("holdout_bas"), "holdout_bit": q.get("holdout_bit"), "holdout_not": q.get("holdout_not"),
         "uyarilar": q.get("warnings") or [],
+        # 08.12 M2: meteo künyesi (plan istenen + gerçekleşen kaynaklar/kapsama/geri dönüş/atıf) ve dönem sınıfı; eski kayıtlarda yok → None
+        "meteo": q.get("meteo"), "pencere": q.get("pencere"),
     }
 
 

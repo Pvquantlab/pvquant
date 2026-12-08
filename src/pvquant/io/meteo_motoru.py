@@ -42,8 +42,8 @@ KAYIT: dict[str, Kaynak] = {
     "pvgis": Kaynak("PVGIS-SARAH3 (JRC)", "pvgis", frozenset(BILESENLER), "~5 km", None, "yok", "2005–2023", "yalnız 2023 sonuna kadar"),
     "nasa_power": Kaynak("NASA POWER (MERRA-2)", "nasa_power", frozenset(BILESENLER), "0,5°×0,625°; ışınım 1°", 7, "yok", "2001 →",
                          "ışınım kaba; ışınım için ≥120 g gecikme eşiği, sıcaklık için 7 g"),
-    "era5": Kaynak("ERA5 (Copernicus CDS, alan)", "era5", frozenset({"temp", "wind"}), "0,25°", 5, "CDS anahtarı (PVQUANT_CDS_KEY)", "1940 →",
-                   "nokta×yıl NetCDF önbelleği"),
+    "era5": Kaynak("ERA5 (Copernicus CDS, nokta serisi)", "era5", frozenset({"temp", "wind"}), "0,25°", 5, "CDS anahtarı (PVQUANT_CDS_KEY)", "1940 →",
+                   "M2: tek-seviye ARCO nokta zaman serisi (alan×yıl isteği CDS maliyet sınırına takılıyordu); nokta×aralık önbelleği"),
     "era5_land": Kaynak("ERA5-Land ARCO zaman serisi (Copernicus CDS)", "era5_land", frozenset({"temp", "wind"}), "0,1° kara", 5,
                         "CDS anahtarı (PVQUANT_CDS_KEY)", "1950 →", "M0: varsayılan KAPALI; yalnız elle plan ya da tarihsel_sicaklik_yedegi=era5_land"),
 }

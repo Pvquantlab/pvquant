@@ -19,6 +19,7 @@ from .atif import KAYNAKLAR
 from .ortak import ruzgar_hizi
 
 DATASET = "reanalysis-era5-land-timeseries"
+DATASET_ERA5 = "reanalysis-era5-single-levels-timeseries"   # 08.12 M2: ERA5 tek-seviye NOKTA serisi (alan/yıl isteği CDS maliyet sınırına takılıyordu)
 DEGISKENLER = ("2m_temperature", "10m_u_component_of_wind", "10m_v_component_of_wind")
 
 
@@ -30,7 +31,7 @@ def istek(lat: float, lon: float, start: str, end: str, degiskenler=DEGISKENLER)
 
 
 def indir(hedef: str | Path, lat: float, lon: float, start: str, end: str, degiskenler=DEGISKENLER,
-          url: str | None = None, key: str | None = None) -> Path:
+          url: str | None = None, key: str | None = None, dataset: str = DATASET) -> Path:
     """Tek sınırlı istek; `url`/`key` verilirse ~/.cdsapirc yerine kullanılır (anahtar yazdırılmaz)."""
     try:
         import cdsapi
@@ -39,7 +40,7 @@ def indir(hedef: str | Path, lat: float, lon: float, start: str, end: str, degis
     hedef = Path(hedef)
     hedef.parent.mkdir(parents=True, exist_ok=True)
     istemci = cdsapi.Client(url=url, key=key, quiet=True, progress=False) if (url and key) else cdsapi.Client(quiet=True, progress=False)
-    istemci.retrieve(DATASET, istek(lat, lon, start, end, degiskenler), str(hedef))
+    istemci.retrieve(dataset, istek(lat, lon, start, end, degiskenler), str(hedef))
     return hedef
 
 
@@ -55,7 +56,7 @@ def _parcalar(dosya: Path) -> list[Path]:
     return [dosya]
 
 
-def oku(dosya: str | Path, lat: float, lon: float) -> pd.DataFrame:
+def oku(dosya: str | Path, lat: float, lon: float, kaynak: str = "era5_land") -> pd.DataFrame:
     """Zip/NetCDF → DataFrame(temp_air °C, wind_speed_10m m/s; saatlik UTC); `attrs`: kaynak="era5_land", latitude/longitude (yanıtın değeri),
     atif=KAYNAKLAR["era5_land"].ad. (MeteoCerceve ışınım şart koşar; bu adaptör yalnız sıcaklık/rüzgar verir.)"""
     try:
@@ -77,18 +78,20 @@ def oku(dosya: str | Path, lat: float, lon: float) -> pd.DataFrame:
     lo = float(ds["longitude"].values.squeeze()) if "longitude" in ds.coords else float(lon)
     for d in dsler:
         d.close()
-    df.attrs.update(kaynak="era5_land", latitude=la, longitude=lo, atif=KAYNAKLAR["era5_land"].ad)
+    df.attrs.update(kaynak=kaynak, latitude=la, longitude=lo, atif=KAYNAKLAR[kaynak].ad)
     return df
 
 
-def zaman_serisi(lat: float, lon: float, start: str, end: str, *, dizin: str | Path, url: str | None = None, key: str | None = None) -> pd.DataFrame:
-    """Nokta × aralık önbelleği (`<dizin>/era5land_<la>_<lo>_<a>_<b>.nc`); dosya varsa indirilmez. Döner temp_air/wind_speed_10m, UTC saatlik."""
+def zaman_serisi(lat: float, lon: float, start: str, end: str, *, dizin: str | Path, url: str | None = None, key: str | None = None,
+                 dataset: str = DATASET, kaynak: str = "era5_land", onek: str = "era5land") -> pd.DataFrame:
+    """Nokta × aralık önbelleği (`<dizin>/<onek>_<la>_<lo>_<a>_<b>.nc`); dosya varsa indirilmez. Döner temp_air/wind_speed_10m, UTC saatlik.
+    `dataset/kaynak/onek`: ERA5-Land (varsayılan) ya da ERA5 tek-seviye nokta serisi (DATASET_ERA5, kaynak "era5", onek "era5ts")."""
     a, b = pd.Timestamp(start).date(), pd.Timestamp(end).date()
     la, lo = round(float(lat), 3), round(float(lon), 3)
-    dosya = Path(dizin) / f"era5land_{la}_{lo}_{a}_{b}.nc"
+    dosya = Path(dizin) / f"{onek}_{la}_{lo}_{a}_{b}.nc"
     if not dosya.exists():
-        indir(dosya, la, lo, str(a), str(b), url=url, key=key)
-    df = oku(dosya, la, lo)
+        indir(dosya, la, lo, str(a), str(b), url=url, key=key, dataset=dataset)
+    df = oku(dosya, la, lo, kaynak=kaynak)
     out = df.loc[str(a):str(b)]
     out.attrs.update(df.attrs)
     return out

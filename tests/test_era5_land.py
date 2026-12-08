@@ -104,3 +104,30 @@ def test_plan_era5_land_dogrulama():
     Plan(temp="era5_land", wind="era5_land").dogrula()
     with pytest.raises(ValueError):
         Plan(ghi="era5_land").dogrula()   # ışınım vermez
+
+
+def test_era5_nokta_serisi_dataset_ve_onek(tmp_path, monkeypatch):
+    """M2 ERA5 düzeltmesi: `_era5_sicaklik` artık tek-seviye NOKTA serisi (dataset/onek/kaynak parametreleri), alan×yıl isteği yok."""
+    from types import SimpleNamespace
+
+    from pvquant.io import arsiv_isinim as ai
+    idx = pd.date_range("2025-06-15", periods=24, freq="h", tz="UTC")
+    kayit: dict = {}
+    mod = types.ModuleType("cdsapi")
+
+    class Client:
+        def __init__(self, url=None, key=None, **k):
+            kayit["key"] = key
+
+        def retrieve(self, dataset, istek, hedef):
+            kayit["dataset"], kayit["istek"] = dataset, istek
+            _nc(hedef, idx, t2m=np.full(24, 278.15), u10=np.zeros(24), v10=np.full(24, 2.0))
+    mod.Client = Client
+    monkeypatch.setitem(sys.modules, "cdsapi", mod)
+    monkeypatch.setattr(ai, "get_settings", lambda: SimpleNamespace(cds_key="GIZLI", cds_url="https://cds.climate.copernicus.eu/api"))
+    monkeypatch.setattr(ai, "_yedek_dizin", lambda ad: (tmp_path / ad).mkdir(parents=True, exist_ok=True) or (tmp_path / ad))
+    df = ai._era5_sicaklik(37.7, 33.5, "2025-06-15", "2025-06-15")
+    assert kayit["dataset"] == era5_land.DATASET_ERA5 and kayit["key"] == "GIZLI"
+    assert kayit["istek"]["location"] == {"longitude": 33.5, "latitude": 37.7} and "year" not in kayit["istek"]   # alan/yıl isteği yok
+    assert len(df) == 24 and abs(float(df["temp_air"].iloc[0]) - 5.0) < 1e-3 and abs(float(df["wind_speed_10m"].iloc[0]) - 2.0) < 1e-3
+    assert df.attrs["kaynak"] == "era5" and (tmp_path / "era5" / "era5ts_37.7_33.5_2025-06-15_2025-06-15.nc").exists()

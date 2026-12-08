@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const oku = (yol: string) => readFileSync(new URL(yol, import.meta.url), "utf8");
 
-test("rol: dört yazma kartı fieldset ile pasifleşir, sessiz catch kalmadı", () => {
+test("rol: beş yazma kartı fieldset ile pasifleşir, sessiz catch kalmadı", () => {   // 08.12 M2: +1 hava verisi kaynak seçimi
   const s = oku("../../src/features/santralim/Santralim.tsx");
   assert.match(s, /const yazabilir = rolum\(\) !== "viewer";/);
-  assert.equal((s.match(/<fieldset className="rol-alan" disabled=\{!yazabilir\}>/g) ?? []).length, 4);
-  assert.equal((s.match(/<\/fieldset>/g) ?? []).length, 4);
+  assert.equal((s.match(/<fieldset className="rol-alan" disabled=\{!yazabilir\}>/g) ?? []).length, 5);
+  assert.equal((s.match(/<\/fieldset>/g) ?? []).length, 5);
   // veri çeken efektlerdeki catch(() => {}) kalır; yazma işlemlerinde kalmaz
   for (const yazma of ["api.pilotKapi(", "api.edgeToplayiciOlustur(", "api.edgeToplayiciIptal(", "api.bulutKimlikSil(", "api.segmentAyarla(hedef, segYeni"   /* G1-A (21.11): seçim anında yazma kalktı; yazma Kaydet'te */, "api.tarifeAyarla(plantId, null)"]) {
     const i = s.indexOf(yazma); assert.ok(i > 0, yazma);

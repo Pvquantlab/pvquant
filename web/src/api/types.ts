@@ -423,6 +423,33 @@ export interface KalibrasyonOzeti {
   /** Faz 0 P0-04 (C4-1, 21.11): kronolojik holdout (son %20) — eski kayıtlarda yok */
   degerlendirme?: string | null; mape_holdout?: number | null; wmape_holdout?: number | null; holdout_saat?: number | null; holdout_bas?: string | null; holdout_bit?: string | null; holdout_not?: string | null;
   uyarilar: string[];
+  /** 08.12.2026 M2 (Adaptif Meteoroloji): meteo künyesi — istenen plan + gerçekleşen kaynaklar/kapsama/geri dönüş/atıf; eski kayıtlarda yok */
+  meteo?: MeteoKunye | null;
+  pencere?: { sinif?: string; meteo_kaynak?: string | null; nwp_model?: string | null; tarihsel_denendi_hata?: string | null } | null;
+}
+
+/** 08.12 M2 — kaynak planı: bileşen başına 'otomatik' ya da kaynak anahtarı (meteo_motoru.KAYIT). */
+export type MeteoBilesen = "ghi" | "temp" | "wind";
+export interface MeteoPlan { ghi: string; temp: string; wind: string }
+export interface MeteoKunye {
+  plan: MeteoPlan;
+  uygulandi: boolean;
+  neden?: string | null;
+  kaynak?: string | null; etiket?: string | null;
+  kunye: { surum: string; plan: MeteoPlan; atif: string[];
+    bilesenler: Partial<Record<MeteoBilesen, { kaynak: string; kapsama: number | null; denenen: string[] }>> } | null;
+}
+export interface MeteoKaynak {
+  anahtar: string; ad: string; bilesenler: MeteoBilesen[]; grid: string; gecikme_gun: number | null; hesap: string; kapsama: string;
+  atif: string | null; not: string; kullanilabilir: boolean; eksik: string | null; lisans: string | null; kurum: string; ticari_kullanim: boolean;
+}
+export interface MeteoKaynaklar { kaynaklar: MeteoKaynak[]; otomatik_sira: Record<MeteoBilesen, string[]>; bilesenler: MeteoBilesen[]; not: string }
+export interface KalibrasyonCalistirSonuc {
+  durum: "ok" | "atlandi"; mode: string | null; calibration_id: string | null;
+  kabul: { gecti: boolean; sebep?: string | null } | null; kabul_sebebi: string | null;
+  pencere: { sinif?: string; meteo_kaynak?: string | null; nwp_model?: string | null; tarihsel_denendi_hata?: string | null } | null;
+  meteo: MeteoKunye | null; challenger_notu: string | null; tarihsel_hata: string | null;
+  hibrit: { gecti: boolean; sebep: string | null } | null; artefakt: unknown; eta_bos: number | null; bg: number | null; n_valid_hours: number | null; uyarilar: string[];
 }
 
 /** /saat-ay-matrisi yaniti — apps/api/main.py v2.121 ile birebir. */

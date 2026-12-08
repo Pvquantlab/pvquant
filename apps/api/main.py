@@ -6,6 +6,8 @@ import uuid
 import pandas as pd
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response  # v2.261: /kgup CSV eki modül düzeyinde kullanır
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 # v2.364: İTHALAT ISINDIRMASI — FastAPI'nin sync uçları iş parçacığı havuzunda
@@ -832,6 +834,71 @@ def _kalibrasyon_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     if k is None:
         return {"yok": True, "mesaj": "aktif kalibrasyon yok"}   # 19.11 Bulgu 4: iş gereği boşluk 404 değil
     return k
+
+
+# ── 08.12.2026 M2 (Adaptif Meteoroloji): kaynak kaydı + elle/otomatik kaynak planıyla kalibrasyon çalıştırma ──────────────────────────────
+class MeteoPlanIstek(BaseModel):
+    ghi: str = "otomatik"
+    temp: str = "otomatik"
+    wind: str = "otomatik"
+
+
+class KalibrasyonCalistirIstek(BaseModel):
+    meteo_plan: MeteoPlanIstek | None = None
+    pencere: Literal["otomatik", "operasyonel", "tarihsel"] = "otomatik"
+    hibrit: bool = False
+    onay: bool = False          # açık onay şart: UI «Onayla ve çalıştır» adımı; sahte/yanlışlıkla tetik yok
+
+
+def _meteo_kaynaklari_yaniti() -> dict:
+    """Kaynak kaydı + ortamda kullanılabilirlik (kimlik var mı). Hiçbir sır yazılmaz; yalnız var/yok."""
+    from pvquant.config import get_settings
+    from pvquant.ext.kaynak.atif import KAYNAKLAR
+    from pvquant.io import meteo_motoru as mm
+    s = get_settings()
+    hazir = {"cams": bool(s.cams_email), "era5": bool(s.cds_key), "era5_land": bool(s.cds_key)}
+    eksik = {"cams": "CAMS kayıtlı e-posta tanımlı değil", "era5": "Copernicus CDS anahtarı tanımlı değil", "era5_land": "Copernicus CDS anahtarı tanımlı değil"}
+    out = []
+    for k in mm.kayit_ozeti():
+        a = KAYNAKLAR.get(k["atif"]) if k["atif"] else None
+        out.append({**k, "kullanilabilir": hazir.get(k["anahtar"], True), "eksik": None if hazir.get(k["anahtar"], True) else eksik.get(k["anahtar"]),
+                    "lisans": a.lisans if a else None, "kurum": a.kurum if a else "PVQuant (kendi arşivi)", "ticari_kullanim": a.ticari_kullanim if a else True})
+    return {"kaynaklar": out, "otomatik_sira": {b: list(v) for b, v in mm.OTOMATIK_SIRA.items()}, "bilesenler": list(mm.BILESENLER),
+            "not": "Otomatik seçim bugünkü zincirdir; elle seçilen kaynak kapsamıyorsa başka kaynak konmaz, kalibrasyon yapılmaz. Kaynaklar arasında doğruluk üstünlüğü iddiası yoktur; karşılaştırma ayrı deney gerektirir."}
+
+
+@app.get("/v1/meteo/kaynaklar")
+def meteo_kaynaklari_uc(claims=Depends(gecerli_kullanici)):
+    """08.12 M2: tarihsel meteoroloji kaynak kaydı (ışınım / sıcaklık / rüzgar yetenek matrisi, kullanılabilirlik, lisans)."""
+    return _meteo_kaynaklari_yaniti()
+
+
+@app.post("/v1/plants/{plant_id}/kalibrasyon/calistir")
+def kalibrasyon_calistir_uc(plant_id: str, p: KalibrasyonCalistirIstek, claims=Depends(yazma_yetkisi())):
+    """08.12 M2: kiracının santralı için kalibrasyonu seçilen meteo planıyla çalıştırır (editor/admin; açık onay; plan sunucuda doğrulanır).
+    Mod B kabul kapısı, eşikler ve formül aynen; elle plan kapsamıyorsa 'atlandi' + sebep (sessiz ikame yok). Eşzamanlı çağrı için
+    yanıt uzun sürebilir (dış kaynaklar); çağıran bekler. Kayıt yazılırsa değişim damgası kalibrasyon tarihinden yenilenir."""
+    from pvquant.services import calib_service
+    if not p.onay:
+        raise HTTPException(400, "onay gerekli: kalibrasyon ancak açık onayla çalıştırılır")
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    plan = p.meteo_plan.model_dump() if p.meteo_plan else None
+    try:
+        calib_service.meteo_plani(plan)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    plant = dict(row) if not isinstance(row, dict) else row
+    plant.setdefault("tenant_id", claims["tenant_id"])
+    r = calib_service.kalibre_et(claims["tenant_id"], plant, hibrit=p.hibrit, pencere=p.pencere, meteo_plan=plan)
+    g = r.get("gate") or {}
+    return {"durum": "ok" if r.get("mode") != "atlandi" else "atlandi", "mode": r.get("mode"),
+            "calibration_id": str(r["calibration_id"]) if r.get("calibration_id") else None,
+            "kabul": r.get("kapi_kaydi"), "kabul_sebebi": r.get("kapi"), "pencere": r.get("pencere"), "meteo": r.get("meteo"),
+            "challenger_notu": r.get("challenger_notu"), "tarihsel_hata": r.get("tarihsel_hata"),
+            "hibrit": {"gecti": bool(g.get("gecti")), "sebep": g.get("sebep")} if p.hibrit else None, "artefakt": r.get("artefakt"),
+            "eta_bos": r.get("eta_bos"), "bg": r.get("bg"), "n_valid_hours": r.get("n_valid_hours"), "uyarilar": r.get("warnings") or []}
 
 
 @app.get("/v1/plants/{plant_id}/saat-ay-matrisi")
