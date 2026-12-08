@@ -16,20 +16,25 @@ from .atif import KAYNAKLAR
 from .ortak import MeteoCerceve, ruzgar_hizi
 
 
-def indir(hedef: str | Path, lat: float, lon: float, yil_bas: int, yil_son: int, kenar: float = 0.25, url: str | None = None, key: str | None = None) -> Path:
-    """08.12.2026: `url`/`key` verilirse ~/.cdsapirc yerine kullanılır (ayar `cds_url`/`cds_key`; anahtar hiçbir çıktıya yazılmaz)."""
+DEGISKENLER = ("surface_solar_radiation_downwards", "2m_temperature", "10m_u_component_of_wind",
+               "10m_v_component_of_wind", "total_cloud_cover")
+
+
+def indir(hedef: str | Path, lat: float, lon: float, yil_bas: int, yil_son: int, kenar: float = 0.25, url: str | None = None, key: str | None = None,
+          degiskenler: tuple[str, ...] | None = None, aylar: list[int] | None = None, gunler: list[int] | None = None) -> Path:
+    """08.12.2026: `url`/`key` verilirse ~/.cdsapirc yerine kullanılır (ayar `cds_url`/`cds_key`; anahtar hiçbir çıktıya yazılmaz).
+    `degiskenler`/`aylar`/`gunler` verilirse istek o alt kümeye sınırlanır (erişim kontrolü: 1 gün, 3 değişken); varsayılan tüm yıl, tüm değişkenler."""
     try:
         import cdsapi
     except ImportError as e:  # pragma: no cover
         raise ImportError("pip install cdsapi ve ~/.cdsapirc") from e
     hedef = Path(hedef); hedef.parent.mkdir(parents=True, exist_ok=True)
-    istemci = cdsapi.Client(url=url, key=key, quiet=True) if (url and key) else cdsapi.Client()
+    istemci = cdsapi.Client(url=url, key=key, quiet=True, progress=False) if (url and key) else cdsapi.Client(quiet=True, progress=False)
     istemci.retrieve("reanalysis-era5-single-levels", {
         "product_type": ["reanalysis"], "data_format": "netcdf", "download_format": "unarchived",
-        "variable": ["surface_solar_radiation_downwards", "2m_temperature", "10m_u_component_of_wind",
-                     "10m_v_component_of_wind", "total_cloud_cover"],
-        "year": [str(y) for y in range(yil_bas, yil_son + 1)], "month": [f"{m:02d}" for m in range(1, 13)],
-        "day": [f"{d:02d}" for d in range(1, 32)], "time": [f"{h:02d}:00" for h in range(24)],
+        "variable": list(degiskenler or DEGISKENLER),
+        "year": [str(y) for y in range(yil_bas, yil_son + 1)], "month": [f"{m:02d}" for m in (aylar or range(1, 13))],
+        "day": [f"{d:02d}" for d in (gunler or range(1, 32))], "time": [f"{h:02d}:00" for h in range(24)],
         "area": [lat + kenar, lon - kenar, lat - kenar, lon + kenar],
     }, str(hedef))
     return hedef
