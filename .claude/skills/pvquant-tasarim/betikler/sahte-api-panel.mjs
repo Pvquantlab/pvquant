@@ -764,6 +764,7 @@ const olayOzeti = () => { for (const o of OLAYLAR) o.evre = olayEvre(o); const a
     not: "Olay kaydı santralın kendi kaydıdır; TPYS Arıza ve Bakım bildirimi, Dâhilî Bilgi Platformu açıklaması ve TEİAŞ bildirimleri ayrıca yapılır." }; };
 // 08.12 M2: tarihsel meteo kaynak kaydı (apps/api/main.py /v1/meteo/kaynaklar ile aynı şekil); era5_land kimliksiz → pasif seçenek örneği
 const DENEYLER = {};   // 09.12 M3 sahte iş kaydı
+const KANITLAR = new Set();   // 09.12 M4 sahte kanıt tabanı (deney kimliği)
 const METEO_KAYNAKLAR = { bilesenler: ["ghi", "temp", "wind"], otomatik_sira: { ghi: ["nwp_arsiv", "cams", "pvgis", "nasa_power"], temp: ["nwp_arsiv", "era5", "nasa_power"], wind: ["nwp_arsiv", "era5", "nasa_power"] },
   not: "Otomatik seçim bugünkü zincirdir; elle seçilen kaynak kapsamıyorsa başka kaynak konmaz, kalibrasyon yapılmaz. Kaynaklar arasında doğruluk üstünlüğü iddiası yoktur; karşılaştırma ayrı deney gerektirir.",
   kaynaklar: [
@@ -857,6 +858,23 @@ http.createServer((req, res) => {
       esik_kw: 1, sure_sn: 9 + (n - 1) * 3, not: "Metrikler ORTAK saatlerde; kabul = Mod B kapısı. Sayısal fark üstünlük iddiası değildir." } : null;
     return yanit(200, { deney_id: id, plant_id: d.plant, durum: bitti ? (d.iptal ? "iptal" : "bitti") : "calisiyor", ilerleme: { adim, toplam: n, mesaj: bitti ? "bitti" : `plan ${adim}/${n}: ${adim % 2 ? "meteo alınıyor" : "uydurma ve tahmin"}` }, sonuc, hata: null, sure_sn: Math.round(gecen) });
   }
+  // 09.12 M4: kanıt tabanı (sahte) — kanıt ekleme (201; tekrar → atlanan), bölgesel öneri (a1 yetersiz; a3 Karapınar öneri örneği), kendi kanıtları
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/deney\/[^/]+\/kanit$/.test(yol) && req.method === "POST") {
+    let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }
+      if (rolOku() === "viewer") return yanit(403, { detail: "editor/admin gerekli" });
+      if (!b.onay) return yanit(400, { detail: "onay gerekli" });
+      const id = yol.split("/")[6]; const d = DENEYLER[id]; if (!d) return yanit(404, { detail: "karşılaştırma yok" });
+      const ilk = !KANITLAR.has(id); KANITLAR.add(id); yanit(201, { eklenen: ilk ? d.planlar.length : 0, atlanan_duplike: ilk ? 0 : d.planlar.length, bolge: "İç Anadolu", deney_id: id }); });
+    return;
+  }
+  if (/^\/v1\/plants\/[^/]+\/meteo\/oneri$/.test(yol)) {
+    const plant = yol.split("/")[3]; const esik = { asgari_santral: 3, asgari_deney: 3, asgari_kapsama: 0.9, asgari_n_dogrulama: 72, asgari_fark_pt: 1, asgari_tutarlilik: 0.75, azami_pencere_fark_gun: 120 };
+    if (plant === "a3") return yanit(200, { durum: "oneri", aday: "era5_land", bolge: "İç Anadolu", bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", bilesen: "temp", n_deney: 4, n_santral: 4, esik,
+      adaylar: { era5_land: { n_santral: 4, n_deney: 4, medyan_fark_pt: 1.3, tutarlilik: 1, yeterli: true } },
+      mesaj: "Bu bölgede 4 santral / 4 deneyde temp kaynağı «era5_land», otomatik seçime göre kaynak-seçim doğrulamasında medyan 1.3 puan daha düşük WMAPE verdi (tutarlılık %100). Bu bir gözlemdir, üstünlük iddiası değildir; otomatik varsayılan değişmez." });
+    return yanit(200, { durum: "kanit_yetersiz", mesaj: "Kanıt yetersiz — varsayılan kaynak zinciri", bolge: "İç Anadolu", bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", bilesen: "temp", n_deney: KANITLAR.size, n_santral: KANITLAR.size ? 1 : 0, adaylar: {}, esik });
+  }
+  if (/^\/v1\/plants\/[^/]+\/meteo\/kanit$/.test(yol)) return yanit(200, { kanitlar: [] });
   if (yol === "/v1/meteo/kaynaklar") return yanit(200, METEO_KAYNAKLAR);
   if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/calistir$/.test(yol) && req.method === "POST") {
     let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }

@@ -946,6 +946,53 @@ def deney_iptal_uc(plant_id: str, deney_id: str, claims=Depends(yazma_yetkisi())
     return {"iptal": deney_isleri.iptal(claims["tenant_id"], deney_id), "durum": deney_isleri.durum(claims["tenant_id"], deney_id)["durum"]}
 
 
+class KanitIstek(BaseModel):
+    onay: bool = False
+    anonim_paylasim: bool = False   # kiracılar arası kimliksiz toplulaştırmaya rıza (bölgesel öneri); varsayılan hayır
+
+
+@app.post("/v1/plants/{plant_id}/kalibrasyon/deney/{deney_id}/kanit", status_code=201)
+def kanit_ekle_uc(plant_id: str, deney_id: str, p: KanitIstek, claims=Depends(yazma_yetkisi())):
+    """09.12 M4: biten rapor-only karşılaştırmayı AÇIK onayla kanıt tabanına yazar (kiracı satırı, RLS; yalnız ekleme; aynı rapor ikinci kez yazılmaz).
+    Rıza (`anonim_paylasim`) kimliksiz bölgesel toplulaştırmaya izin verir; kaynak terfisi / aktif model değişikliği YOK."""
+    from pvquant.services import deney_isleri, kanit_service
+    from pvquant.surum import yazilim_surumu
+    if not p.onay:
+        raise HTTPException(400, "onay gerekli: kanıt ancak açık onayla kaydedilir")
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    d = deney_isleri.durum(claims["tenant_id"], deney_id)
+    if d is None or d["plant_id"] != plant_id:
+        raise HTTPException(404, "karşılaştırma yok")
+    if d["durum"] != "bitti" or not d.get("sonuc") or d["sonuc"].get("hata"):
+        raise HTTPException(409, "yalnız tamamlanmış ve sonuçlu karşılaştırma kanıt olur")
+    plant = dict(row) if not isinstance(row, dict) else row
+    plant.setdefault("id", plant_id)
+    return kanit_service.kayit_ekle(claims["tenant_id"], plant, d["sonuc"], deney_id=deney_id, onay_veren=str(claims.get("email") or claims.get("sub") or "?"),
+                                    anonim_paylasim=p.anonim_paylasim, yazilim_surumu=yazilim_surumu())
+
+
+@app.get("/v1/plants/{plant_id}/meteo/oneri")
+def meteo_oneri_uc(plant_id: str, bilesen: Literal["temp", "wind", "ghi"] = "temp", claims=Depends(gecerli_kullanici)):
+    """09.12 M4: santralın (yaklaşık) bölgesi için kanıta dayalı öneri; eşikler sağlanmazsa «Kanıt yetersiz — varsayılan kaynak zinciri». Sıralama yok."""
+    from pvquant.services import kanit_service
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    return kanit_service.oneri(dict(row) if not isinstance(row, dict) else row, bilesen)
+
+
+@app.get("/v1/plants/{plant_id}/meteo/kanit")
+def meteo_kanit_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
+    """09.12 M4: kiracının kendi kanıt satırları (izlenebilirlik)."""
+    from pvquant.services import kanit_service
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    return {"kanitlar": kanit_service.kendi_kanitlari(claims["tenant_id"], plant_id)}
+
+
 @app.get("/v1/plants/{plant_id}/saat-ay-matrisi")
 def saat_ay_matrisi_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «saat-ay-matrisi» + değişim damgası; üretici aşağıda."""

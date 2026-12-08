@@ -18,8 +18,8 @@ import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, 
 import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
 import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
-import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, DeneyDurum } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney
-import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler, planOzeti, deneySatirlari, metrikMetni } from "../../lib/meteoPlan";   // 08.12 M2 + 09.12 M3
+import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, DeneyDurum, MeteoOneri, KanitSonucu } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney; 09.12 M4 kanıt
+import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler, planOzeti, deneySatirlari, metrikMetni, oneriMetni } from "../../lib/meteoPlan";   // 08.12 M2 + 09.12 M3 + M4
 
 /** 29.10 dil turu — alarm kuralı adları ve açıklamaları (arka uç KURAL_ETIKET ile aynı; sunucu etiket göndermese de kod görünmez).
  *  test/panel/alarm-sozluk.test.ts arka uçla kıyaslar. */
@@ -498,6 +498,20 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
       .catch((e) => setDHata(String((e as Error).message ?? e)));
   };
   const dIptal = () => { if (dId) api.deneyIptal(plantId, dId).catch((e) => setDHata(String((e as Error).message ?? e))); };
+  // 09.12 M4: kanıt tabanı — açık onay + rıza kutusu; bölgesel öneri (eşik sağlanmazsa sabit «Kanıt yetersiz» cümlesi)
+  const [kRiza, setKRiza] = useState(false);
+  const [kOnay, setKOnay] = useState(false);
+  const [kSonuc, setKSonuc] = useState<KanitSonucu | null>(null);
+  const [kHata, setKHata] = useState<string | null>(null);
+  const [oneri, setOneri] = useState<MeteoOneri | null | undefined>(undefined);
+  useEffect(() => { if (!altGorunur) return; setOneri(undefined); api.meteoOneri(plantId).then((v) => { if (plantRef.current === plantId) setOneri(v); }).catch(() => { if (plantRef.current === plantId) setOneri(null); }); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setKSonuc(null); setKHata(null); setKOnay(false); }, [dId]);
+  const kanitGonder = () => {
+    if (!dId) return;
+    setKHata(null);
+    api.kanitEkle(plantId, dId, { onay: true, anonim_paylasim: kRiza }).then((r) => { setKSonuc(r); setKOnay(false); api.meteoOneri(plantId).then(setOneri).catch(() => undefined); })
+      .catch((e) => setKHata(String((e as Error).message ?? e)));
+  };
   const [tarife, setTarife] = useState<Tarife>({ tip: "sabit" });
   const [tarifeMesaj, setTarifeMesaj] = useState<string | null>(null);
   // v2.312: sayı alanları METİN olarak yaşar. Doğrudan Number(e.target.value) yazmak
@@ -1621,6 +1635,8 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
       <Kart baslik="Hava verisi kaynakları" alt="Kalibrasyonda kullanılan geçmiş ışınım, sıcaklık ve rüzgar verisinin kaynağı. Otomatik seçim bugünkü sırayı izler; elle seçilen kaynak dönemi kapsamıyorsa yerine başka kaynak konmaz, kalibrasyon yapılmaz."
         sag={kalOz?.meteo?.kunye ? <span className="cip"><Meta items={[`ışınım: ${kunyeSatirlari(kalOz.meteo, mkay?.kaynaklar ?? [])[0]?.gerceklesen ?? "—"}`, kalOz.pencere?.sinif === "tarihsel" ? "geçmiş dönem" : "işletme dönemi"]} /></span>
           : <span className="cip">{kalOz === undefined ? "yükleniyor" : "kaynak bilgisi yok"}</span>}>
+        {(() => { const o = oneriMetni(oneri === undefined ? null : oneri, mkay?.kaynaklar ?? []); return (
+          <dl className="kunye" style={{ margin: "0 0 10px" }}><div><dt>{o.baslik}</dt><dd>{oneri === undefined ? <span className="kunye-not">yükleniyor</span> : <>{o.metin}{oneri?.bolge_notu ? <span className="kunye-not"> · {oneri.bolge_notu}; öneri yalnız anonim paylaşıma açık kanıtlardan, kiracı ya da santral kimliği olmadan</span> : null}</>}</dd></div></dl>); })()}
         {kalOz?.meteo ? (
           <>
             <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Son kalibrasyon {kalOz.tarih ? gunKisa(kalOz.tarih) : "—"} · {kalOz.meteo.uygulandi ? "seçilen kaynaklar uygulandı" : `uygulanmadı: ${kalOz.meteo.neden ?? "—"}`}</p>
@@ -1729,6 +1745,22 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                           </tbody>
                         </table>
                         <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>Metrikler son dilimde (eğitimde kullanılmadı), ortak saatlerde. Sayısal fark tek başına üstünlük göstermez; kapsama, n ve kabul durumuyla birlikte okunur. «Kabul edilmez» satırının sebebi rozetin açıklamasında.</p>
+                        {dDurum.durum === "bitti" && dId && (
+                          <div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                            {kSonuc
+                              ? <span className="ayar-durum ok">Kanıt tabanına eklendi: {sayiTr(kSonuc.eklenen)} satır{kSonuc.atlanan_duplike ? `, ${sayiTr(kSonuc.atlanan_duplike)} tekrar atlandı` : ""}{kSonuc.bolge ? ` · bölge ${kSonuc.bolge} (yaklaşık)` : ""}.</span>
+                              : !kOnay
+                                ? <>
+                                  <label className="girdi-etiket" style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><input type="checkbox" checked={kRiza} onChange={(e) => setKRiza(e.target.checked)} /> anonim paylaşıma izin veriyorum (bölgesel öneri için; kiracı ve santral kimliği paylaşılmaz)</label>
+                                  <button type="button" className="dugme" onClick={() => setKOnay(true)}>Sonucu kanıt tabanına ekle…</button>
+                                </>
+                                : <>
+                                  <span className="t-ikincil">Bu karşılaştırmanın uygulanan planları kanıt tabanına yazılacak ({kRiza ? "anonim paylaşım açık" : "yalnız kendi hesabınız"}); mevcut ayar ve kaynak seçimi değişmez, kayıt silinmez.</span>
+                                  <button type="button" className="dugme dugme-ana" onClick={kanitGonder}>Onayla ve kaydet</button>
+                                  <button type="button" className="dugme" onClick={() => setKOnay(false)}>Vazgeç</button>
+                                </>}
+                            {kHata && <span className="kunye-uyari" role="alert">{kHata}</span>}
+                          </div>)}
                       </>)}
                   </div>)}
               </>

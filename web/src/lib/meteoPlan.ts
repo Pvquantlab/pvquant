@@ -85,3 +85,14 @@ export function deneySatirlari(planlar: DeneyPlanSonucu[], kaynaklar: MeteoKayna
     holdout: p.holdout, dogrulama: p.dogrulama, sure: p.sure_sn == null ? "—" : `${Math.round(p.sure_sn)} s`,
   }));
 }
+
+
+/** 09.12 M4 — bölgesel öneri metni: yetersizse SABİT cümle (sıralama/üstünlük yok); öneriyse sunucunun gözlem cümlesi + bölge notu. */
+import type { MeteoOneri } from "../api/types";
+export function oneriMetni(o: MeteoOneri | null | undefined, kaynaklar: MeteoKaynak[]): { baslik: string; metin: string; durum: "yok" | "yetersiz" | "oneri" } {
+  if (!o) return { baslik: "Bölgesel öneri", metin: "Kanıt yetersiz — varsayılan kaynak zinciri", durum: "yok" };
+  const b = o.bolge ? `${o.bolge} (yaklaşık)` : "bölge belirlenemedi";
+  if (o.durum !== "oneri") return { baslik: `Bölgesel öneri · ${b}`, metin: `Kanıt yetersiz — varsayılan kaynak zinciri (${o.n_santral} santral / ${o.n_deney} deney; eşik ${o.esik?.asgari_santral ?? 3} santral, ${o.esik?.asgari_fark_pt ?? 1} puan, tutarlılık %${Math.round((o.esik?.asgari_tutarlilik ?? 0.75) * 100)})`, durum: "yetersiz" };
+  const ad = (k?: string) => (k ? (kaynaklar.find((x) => x.anahtar === k)?.ad ?? k) : "");
+  return { baslik: `Bölgesel öneri · ${b}`, metin: o.mesaj.replace(`«${o.aday}»`, `«${ad(o.aday)}»`), durum: "oneri" };
+}

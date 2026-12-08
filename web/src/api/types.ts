@@ -467,6 +467,14 @@ export interface DeneyRapor {
 }
 export interface DeneyDurum { deney_id: string; plant_id: string; durum: "calisiyor" | "bitti" | "hata" | "iptal"; ilerleme: { adim: number; toplam: number; mesaj: string }; sonuc: DeneyRapor | null; hata: string | null; sure_sn: number }
 
+/** 09.12 M4 — kanıt tabanı ve bölgesel öneri (kanit_service ile birebir). */
+export interface KanitSonucu { eklenen: number; atlanan_duplike: number; bolge: string | null; deney_id: string }
+export interface MeteoOneri {
+  durum: "kanit_yetersiz" | "oneri"; mesaj: string; bolge: string | null; bolge_notu?: string; bilesen: string; n_deney: number; n_santral: number; aday?: string; not?: string;
+  adaylar: Record<string, { n_santral: number; n_deney: number; medyan_fark_pt: number; tutarlilik: number; yeterli: boolean }>;
+  esik: Record<string, number>;
+}
+
 /** /saat-ay-matrisi yaniti — apps/api/main.py v2.121 ile birebir. */
 export interface SaatAyMatrisi {
   saatler: string[]; hucreler: (number | null)[][];

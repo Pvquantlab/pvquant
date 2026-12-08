@@ -1,7 +1,7 @@
 // 08.12 M2 — meteoPlan saf yardımcıları (node --test; tsx ile çalışır? Depo test komutu .ts dosyalarını doğrudan koşturur)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { secenekler, planDogrula, kunyeSatirlari, adimMetni, planOtomatikMi, PLAN_OTOMATIK, planOzeti, metrikMetni, deneySatirlari } from "../src/lib/meteoPlan.ts";
+import { secenekler, planDogrula, kunyeSatirlari, adimMetni, planOtomatikMi, PLAN_OTOMATIK, planOzeti, metrikMetni, deneySatirlari, oneriMetni } from "../src/lib/meteoPlan.ts";
 import type { MeteoKaynak, MeteoKunye } from "../src/api/types.ts";
 
 const K: MeteoKaynak[] = [
@@ -50,4 +50,13 @@ test("M3: plan özeti, metrik metni ve karşılaştırma satırları (üstünlü
   ], [...K, { ...K[0], anahtar: "nasa_power", ad: "NASA POWER (MERRA-2)" }]);
   assert.equal(s[0].kaynaklar, "CAMS Radiation / NASA POWER / NASA POWER"); assert.equal(s[0].kapsama, "99 / 100 / 100 %"); assert.match(s[0].durum, /kabul edilmez/); assert.equal(s[0].kabul, false);
   assert.match(s[1].durum, /uygulanamadı/); assert.equal(s[1].kabul, null); assert.equal(s[1].kaynaklar, "—");
+});
+
+
+test("M4: öneri metni — yetersizse sabit cümle, öneriyse gözlem dili ve kaynak adı", () => {
+  const yok = oneriMetni(null, K); assert.equal(yok.metin, "Kanıt yetersiz — varsayılan kaynak zinciri"); assert.equal(yok.durum, "yok");
+  const az = oneriMetni({ durum: "kanit_yetersiz", mesaj: "Kanıt yetersiz — varsayılan kaynak zinciri", bolge: "İç Anadolu", bilesen: "temp", n_deney: 2, n_santral: 2, adaylar: {}, esik: { asgari_santral: 3, asgari_fark_pt: 1, asgari_tutarlilik: 0.75 } }, K);
+  assert.match(az.metin, /^Kanıt yetersiz — varsayılan kaynak zinciri \(2 santral \/ 2 deney/); assert.match(az.baslik, /İç Anadolu \(yaklaşık\)/); assert.equal(az.durum, "yetersiz");
+  const on = oneriMetni({ durum: "oneri", aday: "cams", mesaj: "Bu bölgede 3 santral / 3 deneyde temp kaynağı «cams» … Bu bir gözlemdir, üstünlük iddiası değildir; otomatik varsayılan değişmez.", bolge: "Ege", bilesen: "temp", n_deney: 3, n_santral: 3, adaylar: {}, esik: {} }, K);
+  assert.match(on.metin, /«CAMS Radiation»/); assert.match(on.metin, /üstünlük iddiası değildir/); assert.equal(on.durum, "oneri");
 });
