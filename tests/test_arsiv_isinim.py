@@ -52,11 +52,18 @@ def test_gecmis_sirasi(monkeypatch):
 
 def test_cams_yolu(monkeypatch):
     config.get_settings.cache_clear(); monkeypatch.setenv("PVQUANT_CAMS_EMAIL", "ornek@ornek.com")
+    monkeypatch.setenv("PVQUANT_TARIHSEL_SICAKLIK_YEDEGI", "kapali")   # 08.12: yedek zinciri (ERA5/NASA) ağa gider; bu test «arşiv yoksa NaN» sözleşmesini sınar
     monkeypatch.setattr(acik_nwp, "arsivden_gecmis", lambda *a, **k: None)
     ix = pd.date_range("2026-08-01 00:00", periods=5 * 24, freq="h", tz="UTC")
     monkeypatch.setattr(pvlib.iotools, "get_cams", lambda *a, **k: (pd.DataFrame({"ghi": 200.0, "dni": 300.0, "dhi": 80.0}, index=ix), {}))
     md = arsiv_isinim.gecmis(LAT, LON, "2026-08-01", "2026-08-05")
-    assert md.kaynak == "cams" and md.temp_air.isna().all()                  # sıcaklık uydurulmaz: arşiv yoksa NaN
+    assert md.kaynak == "cams" and md.temp_air.isna().all()                  # sıcaklık uydurulmaz: arşiv yoksa (ve yedek kapalıysa) NaN
+    assert "sıcaklık/rüzgar: yok" in md.nwp_model                            # 08.12 künye: tamamlama kaynağı etikette
+    # yedek açıkken kaynak NASA POWER (sahte; ağ yok) → doldurur ve künye «nasa-power»
+    monkeypatch.setenv("PVQUANT_TARIHSEL_SICAKLIK_YEDEGI", "nasa_power"); config.get_settings.cache_clear()
+    monkeypatch.setattr(arsiv_isinim, "_nasa_sicaklik", lambda la, lo, s, e: pd.DataFrame({"temp_air": 21.0, "wind_speed_10m": 2.0}, index=ix))
+    md2 = arsiv_isinim.gecmis(LAT, LON, "2026-08-01", "2026-08-05")
+    assert md2.temp_air.notna().all() and "nasa-power" in md2.nwp_model and (md2.ghi == 200.0).all()
     config.get_settings.cache_clear()
 
 
