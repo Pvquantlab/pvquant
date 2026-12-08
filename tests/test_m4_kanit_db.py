@@ -53,7 +53,7 @@ def test_db_kayit_duplike_rls_ve_yalniz_ekleme(kiracilar):
         assert s.execute(text("SELECT count(*) FROM meteo_deneyleri")).scalar() == 0
     with tenant_baglami(t1) as s:
         assert s.execute(text("SELECT count(*) FROM meteo_deneyleri")).scalar() == 2
-        with pytest.raises(Exception, match="yalnız ekleme"):
+        with pytest.raises(Exception, match="yalnız ekleme|permission denied"):   # kiracı rolünde UPDATE izni yok (GRANT yalnız SELECT/INSERT); izin olsa tetikleyici durdurur
             s.execute(text("UPDATE meteo_deneyleri SET anonim_paylasim=false WHERE tenant_id=:t"), {"t": t1})
     # anonim toplulaştırma: yalnız rızalı satırlar; kimlik yok (md5)
     ks.kayit_ekle(t2, p2, _rapor([("otomatik", 11.0), ("nasa_power", 9.0)]), deney_id="d2", onay_veren="u2@x", anonim_paylasim=False, yazilim_surumu="g-test")

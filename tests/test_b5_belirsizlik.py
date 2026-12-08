@@ -140,7 +140,7 @@ def test_goc_zinciri_tek_bas():
     sd = ScriptDirectory.from_config(Config("alembic.ini"))
     # 03.12.2026: Mod C zinciri (v2676 ← v2675) canlı zincirle (v2678 ← v2675 + v2677) v2679'da birleşir; canlı tarihçe korunur.
     # 06.12.2026: Faz 3 tur 2 (v2680 ← v2678) ile canlı Mod C zinciri (v2679) boş birleşme v2681'de tek başa iner (03 §3.4, 05 plan P8).
-    assert sd.get_heads() == ["v2681_birlesme_modc_faz3"]
+    assert sd.get_heads() == ["v2682_meteo_deneyleri"]   # 09.12 M4: tek baş v2682 (meteo_deneyleri; v2681 üstüne)
     b = sd.get_revision("v2681_birlesme_modc_faz3")
     assert set(b.down_revision) == {"v2679_birlesme_modc_faz2", "v2680_portfoy_tur2"}
     c = sd.get_revision("v2679_birlesme_modc_faz2")
