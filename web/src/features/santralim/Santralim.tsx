@@ -18,8 +18,8 @@ import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, 
 import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
 import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
-import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji)
-import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler } from "../../lib/meteoPlan";   // 08.12 M2
+import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, DeneyDurum } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney
+import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler, planOzeti, deneySatirlari, metrikMetni } from "../../lib/meteoPlan";   // 08.12 M2 + 09.12 M3
 
 /** 29.10 dil turu — alarm kuralı adları ve açıklamaları (arka uç KURAL_ETIKET ile aynı; sunucu etiket göndermese de kod görünmez).
  *  test/panel/alarm-sozluk.test.ts arka uçla kıyaslar. */
@@ -475,6 +475,29 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
       .catch((e) => setKalHata(String((e as Error).message ?? e)))
       .finally(() => setKalKosuyor(false));
   };
+  // 09.12 M3: RAPOR-ONLY kaynak karşılaştırması — otomatik plan + en çok 3 elle plan; açık onay; arka plan işi + ilerleme + iptal; kayıt yazmaz
+  const [dPlanlar, setDPlanlar] = useState<MeteoPlan[]>([{ ghi: "otomatik", temp: "era5", wind: "era5" }]);
+  const [dOnay, setDOnay] = useState(false);
+  const [dId, setDId] = useState<string | null>(null);
+  const [dDurum, setDDurum] = useState<DeneyDurum | null>(null);
+  const [dHata, setDHata] = useState<string | null>(null);
+  useEffect(() => { setDId(null); setDDurum(null); setDHata(null); setDOnay(false); }, [plantId]);
+  useEffect(() => {   // ilerleme: 2 sn'de bir durum; bitince durur (bileşen sökülürse de)
+    if (!dId) return;
+    let canli = true;
+    const oku = () => api.deneyDurum(plantId, dId).then((d) => { if (!canli) return; setDDurum(d); if (d.durum === "calisiyor") z = window.setTimeout(oku, 2000); }).catch((e) => { if (canli) setDHata(String((e as Error).message ?? e)); });
+    let z = window.setTimeout(oku, 500);
+    return () => { canli = false; window.clearTimeout(z); };
+  }, [dId, plantId]);
+  const dPlanHatalari = mkay ? dPlanlar.flatMap((p, i) => planDogrula(p, mkay.kaynaklar).map((h) => `Plan ${i + 2}: ${h}`)) : [];
+  const dBaslat = () => {
+    if (!mkay || dPlanHatalari.length) return;
+    setDHata(null); setDDurum(null);
+    api.deneyBaslat(plantId, { planlar: [PLAN_OTOMATIK, ...dPlanlar], pencere: donem, onay: true })
+      .then((r) => { setDId(r.deney_id); setDOnay(false); })
+      .catch((e) => setDHata(String((e as Error).message ?? e)));
+  };
+  const dIptal = () => { if (dId) api.deneyIptal(plantId, dId).catch((e) => setDHata(String((e as Error).message ?? e))); };
   const [tarife, setTarife] = useState<Tarife>({ tip: "sabit" });
   const [tarifeMesaj, setTarifeMesaj] = useState<string | null>(null);
   // v2.312: sayı alanları METİN olarak yaşar. Doğrudan Number(e.target.value) yazmak
@@ -1633,7 +1656,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                   {!onayAdimi
                     ? <button type="button" className="dugme" disabled={planHatalari.length > 0 || kalKosuyor} onClick={() => setOnayAdimi(true)}>Kalibrasyonu çalıştır…</button>
                     : <>
-                      <span className="t-ikincil">{planOtomatikMi(plan) ? "Otomatik kaynak seçimiyle" : `Seçim: ${(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => `${BILESEN_ETIKETI[b].toLowerCase()} ${plan[b] === "otomatik" ? "otomatik" : (mkay.kaynaklar.find((x) => x.anahtar === plan[b])?.ad ?? plan[b])}`).join(", ")} ile`} kalibrasyon şimdi çalışacak; kabul şartları değişmez, mevcut ayar yalnız kabul edilirse yenilenir.</span>
+                      <span className="t-ikincil">{planOtomatikMi(plan) ? "Otomatik kaynak seçimiyle" : `Seçim: ${(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => `${BILESEN_ETIKETI[b].toLocaleLowerCase("tr")} ${plan[b] === "otomatik" ? "otomatik" : (mkay.kaynaklar.find((x) => x.anahtar === plan[b])?.ad ?? plan[b])}`).join(", ")} ile`} kalibrasyon şimdi çalışacak; kabul şartları değişmez, mevcut ayar yalnız kabul edilirse yenilenir.</span>
                       <button type="button" className="dugme dugme-ana" disabled={kalKosuyor} onClick={kalCalistir}>{kalKosuyor ? "Çalışıyor…" : "Onayla ve çalıştır"}</button>
                       <button type="button" className="dugme" disabled={kalKosuyor} onClick={() => setOnayAdimi(false)}>Vazgeç</button>
                     </>}
@@ -1652,6 +1675,62 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                     {kalSonuc.challenger_notu && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{kalSonuc.challenger_notu}</p>}
                   </div>)}
                 <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{mkay.not}</p>
+              </>
+            ) : mkay === undefined ? <YerTutucu yukseklik={60} /> : <p className="soluk" style={{ margin: 0 }}>Kaynak kaydı şu anda alınamadı.</p>}
+          </Katla>
+          <Katla ozet="Kaynakları karşılaştır" not="rapor; kayıt yazmaz">
+            {mkay ? (
+              <>
+                <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Aynı ölçüm dönemi, aynı eğitim dilimi ve aynı kabul şartlarıyla birden çok kaynak planı yan yana uydurulur; metrikler tüm planların tahmin ürettiği ortak saatlerde, dokunulmamış son dilimde ölçülür. Sonuç yalnız rapordur: mevcut ayar değişmez, kaynak terfisi yoktur. Plan 1 her zaman otomatik seçimdir.</p>
+                {dPlanlar.map((p, i) => (
+                  <div key={i} className="girdi-satir" style={{ display: "grid", gridTemplateColumns: "auto repeat(3, minmax(160px, 1fr)) auto", gap: 10, alignItems: "end", marginBottom: 6 }}>
+                    <span className="t-ikincil" style={{ paddingBottom: 8 }}>Plan {i + 2}</span>
+                    {(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => (
+                      <label key={b} className="girdi-etiket">{BILESEN_ETIKETI[b]}
+                        <select className="girdi" value={p[b]} aria-label={`Plan ${i + 2} ${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { const y = dPlanlar.slice(); y[i] = { ...p, [b]: e.target.value }; setDPlanlar(y); setDOnay(false); }}>
+                          <option value="otomatik">otomatik</option>
+                          {secenekler(mkay.kaynaklar, b).map((o) => <option key={o.anahtar} value={o.anahtar} disabled={o.pasif}>{o.ad}{o.pasif ? ` — ${o.neden ?? "kullanılamaz"}` : ""}</option>)}
+                        </select></label>))}
+                    <button type="button" className="dugme" aria-label={`Plan ${i + 2} kaldır`} disabled={dPlanlar.length <= 1} onClick={() => { setDPlanlar(dPlanlar.filter((_, j) => j !== i)); setDOnay(false); }}>Kaldır</button>
+                  </div>))}
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+                  <button type="button" className="dugme" disabled={dPlanlar.length >= 3} onClick={() => setDPlanlar([...dPlanlar, { ghi: "otomatik", temp: "nasa_power", wind: "nasa_power" }])}>Plan ekle</button>
+                  <span className="soluk t-ikincil">en çok 4 plan (otomatik + 3); dönem seçimi yukarıdaki «Dönem» alanından</span>
+                </div>
+                {dPlanHatalari.length > 0 && <ul className="tanim-listesi" role="alert" style={{ margin: "8px 0 0" }}>{dPlanHatalari.map((h) => <li key={h} className="kunye-uyari">{h}</li>)}</ul>}
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+                  {dDurum?.durum === "calisiyor"
+                    ? <>
+                      <span className="rozet"><Meta items={[`${dDurum.ilerleme.adim}/${dDurum.ilerleme.toplam}`, dDurum.ilerleme.mesaj]} /></span>
+                      <button type="button" className="dugme" onClick={dIptal}>İptal</button>
+                    </>
+                    : !dOnay
+                      ? <button type="button" className="dugme" disabled={dPlanHatalari.length > 0 || !!dId && dDurum == null} onClick={() => setDOnay(true)}>Kaynakları karşılaştır…</button>
+                      : <>
+                        <span className="t-ikincil">{[PLAN_OTOMATIK, ...dPlanlar].map((p, i) => `${i + 1}: ${planOzeti(p, mkay.kaynaklar)}`).join(" · ")} — {dPlanlar.length + 1} plan sırayla uydurulacak; kayıt yazılmaz, mevcut ayar değişmez.</span>
+                        <button type="button" className="dugme dugme-ana" onClick={dBaslat}>Onayla ve başlat</button>
+                        <button type="button" className="dugme" onClick={() => setDOnay(false)}>Vazgeç</button>
+                      </>}
+                </div>
+                {dHata && <p className="kunye-uyari" role="alert" style={{ margin: "8px 0 0" }}>{dHata}</p>}
+                {dDurum && dDurum.durum !== "calisiyor" && (
+                  <div role="status" style={{ marginTop: 10 }}>
+                    {dDurum.durum === "hata" && <p className="kunye-uyari" style={{ margin: "0 0 6px" }}>Karşılaştırma tamamlanamadı: {dDurum.hata ?? "—"}</p>}
+                    {dDurum.sonuc?.hata && <p className="kunye-uyari" style={{ margin: "0 0 6px" }}>{dDurum.sonuc.hata}</p>}
+                    {dDurum.sonuc && !dDurum.sonuc.hata && (
+                      <>
+                        <p className="soluk t-ikincil" style={{ margin: "0 0 6px" }}>{dDurum.durum === "iptal" ? "İptal edildi; tamamlanan planlar gösterilir. " : ""}Ortak saat: son dilim {sayiTr(dDurum.sonuc.ortak_saat.holdout ?? 0)}, seçim doğrulaması {sayiTr(dDurum.sonuc.ortak_saat.dogrulama ?? 0)} · dilimler: eğitim {sayiTr(dDurum.sonuc.dilimler?.egitim.saat ?? 0)} s, doğrulama {sayiTr(dDurum.sonuc.dilimler?.dogrulama.saat ?? 0)} s, son dilim {sayiTr(dDurum.sonuc.dilimler?.holdout.saat ?? 0)} s · süre {sayiTr(Math.round(dDurum.sonuc.sure_sn ?? 0))} s</p>
+                        <table className="veri" aria-label="Kaynak karşılaştırması sonuçları">
+                          <thead><tr><th>Plan</th><th>Kullanılan (ışınım / sıcaklık / rüzgar)</th><th>Kapsama</th><th>Kabul</th><th>WMAPE</th><th>MAE</th><th>RMSE</th><th>MBE</th><th>n</th></tr></thead>
+                          <tbody>{deneySatirlari(dDurum.sonuc.planlar, mkay.kaynaklar).map((r, i) => (
+                            <tr key={i}><td>{i + 1}: {r.plan}</td><td>{r.kaynaklar}</td><td className="mono">{r.kapsama}</td>
+                              <td>{r.kabul == null ? <span className="soluk">{r.durum}</span> : <span className={`rozet ${r.kabul ? "rozet-ok" : "rozet-uyari"}`} title={r.durum}>{r.kabul ? "kabul edilir" : "kabul edilmez"}</span>}</td>
+                              <td className="mono">{metrikMetni(r.holdout, "wmape_pct")}</td><td className="mono">{metrikMetni(r.holdout, "mae_kw")}</td><td className="mono">{metrikMetni(r.holdout, "rmse_kw")}</td><td className="mono">{metrikMetni(r.holdout, "mbe_kw")}</td><td className="mono">{metrikMetni(r.holdout, "n")}</td></tr>))}
+                          </tbody>
+                        </table>
+                        <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>Metrikler son dilimde (eğitimde kullanılmadı), ortak saatlerde. Sayısal fark tek başına üstünlük göstermez; kapsama, n ve kabul durumuyla birlikte okunur. «Kabul edilmez» satırının sebebi rozetin açıklamasında.</p>
+                      </>)}
+                  </div>)}
               </>
             ) : mkay === undefined ? <YerTutucu yukseklik={60} /> : <p className="soluk" style={{ margin: 0 }}>Kaynak kaydı şu anda alınamadı.</p>}
           </Katla>

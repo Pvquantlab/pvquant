@@ -1,7 +1,7 @@
 // 08.12 M2 — meteoPlan saf yardımcıları (node --test; tsx ile çalışır? Depo test komutu .ts dosyalarını doğrudan koşturur)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { secenekler, planDogrula, kunyeSatirlari, adimMetni, planOtomatikMi, PLAN_OTOMATIK } from "../src/lib/meteoPlan.ts";
+import { secenekler, planDogrula, kunyeSatirlari, adimMetni, planOtomatikMi, PLAN_OTOMATIK, planOzeti, metrikMetni, deneySatirlari } from "../src/lib/meteoPlan.ts";
 import type { MeteoKaynak, MeteoKunye } from "../src/api/types.ts";
 
 const K: MeteoKaynak[] = [
@@ -34,4 +34,20 @@ test("kunyeSatirlari istenen→gerçekleşen, kapsama ve adımlar; adım metni m
   assert.equal(kunyeSatirlari(m2, [...K, { ...K[0], anahtar: "nasa_power", ad: "NASA POWER (MERRA-2)" }])[1].gerceklesen, "NASA POWER (MERRA-2)");   // kısa ad → kayıt adı
   assert.equal(adimMetni("cams:hata:RuntimeError"), "CAMS: alınamadı");
   assert.equal(kunyeSatirlari({ plan: PLAN_OTOMATIK, uygulandi: false, kunye: null }, K)[0].gerceklesen, "uygulanmadı");
+});
+
+
+test("M3: plan özeti, metrik metni ve karşılaştırma satırları (üstünlük yorumu yok)", () => {
+  assert.equal(planOzeti(PLAN_OTOMATIK, K), "otomatik");
+  assert.equal(planOzeti({ ghi: "cams", temp: "era5_land", wind: "otomatik" }, K), "ışınım CAMS Radiation, sıcaklık ERA5-Land");
+  assert.equal(metrikMetni({ n: 10, wmape_pct: 12.34, mae_kw: 5, rmse_kw: 7.25, mbe_kw: 1.5 }, "wmape_pct"), "12,3 %");
+  assert.equal(metrikMetni({ n: 10, wmape_pct: 12.34, mae_kw: 5, rmse_kw: 7.25, mbe_kw: 1.5 }, "mbe_kw"), "+1,5 kW");
+  assert.equal(metrikMetni(null, "n"), "—");
+  const s = deneySatirlari([
+    { plan: PLAN_OTOMATIK, uygulandi: true, neden: null, meteo: null, kaynaklar: { ghi: "cams", temp: "nasa-power", wind: "nasa-power" }, kapsama: { ghi: 0.99, temp: 1, wind: 1 }, eta_bos: 0.9, bg: 0.3, egitim_saat: 500, sapma_pct: 1,
+      kabul: { gecti: false, sebep: "holdout WMAPE 40 > 35" }, dogrulama: null, holdout: { n: 100, wmape_pct: 40, mae_kw: 1, rmse_kw: 2, mbe_kw: 0 }, kendi_holdout: null, sure_sn: 12.4 },
+    { plan: { ghi: "otomatik", temp: "era5_land", wind: "otomatik" }, uygulandi: false, neden: "meteo alınamadı: kapsamıyor", meteo: null, kaynaklar: null, kapsama: null, eta_bos: null, bg: null, egitim_saat: null, sapma_pct: null, kabul: null, dogrulama: null, holdout: null, kendi_holdout: null, sure_sn: 1 },
+  ], [...K, { ...K[0], anahtar: "nasa_power", ad: "NASA POWER (MERRA-2)" }]);
+  assert.equal(s[0].kaynaklar, "CAMS Radiation / NASA POWER / NASA POWER"); assert.equal(s[0].kapsama, "99 / 100 / 100 %"); assert.match(s[0].durum, /kabul edilmez/); assert.equal(s[0].kabul, false);
+  assert.match(s[1].durum, /uygulanamadı/); assert.equal(s[1].kabul, null); assert.equal(s[1].kaynaklar, "—");
 });

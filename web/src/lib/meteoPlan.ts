@@ -58,3 +58,30 @@ export function atiflar(m: MeteoKunye | null | undefined, kaynaklar: MeteoKaynak
   const a = m?.kunye?.atif ?? [];
   return a.map((k) => { const x = kaynaklar.find((y) => y.atif === k || y.anahtar === k); return x ? `${x.ad} — ${x.kurum}${x.lisans ? `; ${x.lisans}` : ""}` : k; });
 }
+
+
+/** 09.12 M3 — karşılaştırma sonucu satırları (kompakt tablo): plan özeti, gerçekleşen kaynaklar, kabul, holdout/doğrulama metrikleri. Üstünlük yorumu yok. */
+import type { DeneyPlanSonucu, DeneyMetrik } from "../api/types";
+export function planOzeti(p: MeteoPlan, kaynaklar: MeteoKaynak[]): string {
+  const ad = (k: string) => kaynaklar.find((x) => x.anahtar === k)?.ad.split(" (")[0] ?? k;
+  const parcalar = (["ghi", "temp", "wind"] as MeteoBilesen[]).filter((b) => p[b] !== OTOMATIK).map((b) => `${BILESEN_ETIKETI[b].toLocaleLowerCase("tr")} ${ad(p[b])}`);
+  return parcalar.length ? parcalar.join(", ") : "otomatik";
+}
+export function metrikMetni(m: DeneyMetrik | null | undefined, alan: keyof DeneyMetrik): string {
+  if (!m || m[alan] == null) return "—";
+  const v = m[alan] as number;
+  if (alan === "n") return String(v);
+  const s = alan === "wmape_pct" ? `${v.toFixed(1).replace(".", ",")} %` : `${v.toFixed(1).replace(".", ",")} kW`;
+  return alan === "mbe_kw" && v > 0 ? `+${s}` : s;
+}
+export function deneySatirlari(planlar: DeneyPlanSonucu[], kaynaklar: MeteoKaynak[]) {
+  const ad = (k: string | null | undefined) => (k ? (kaynaklar.find((x) => x.anahtar === (KAYNAK_ESADI[k] ?? k))?.ad.split(" (")[0] ?? k) : "—");
+  return planlar.map((p) => ({
+    plan: planOzeti(p.plan, kaynaklar),
+    kaynaklar: p.kaynaklar ? `${ad(p.kaynaklar.ghi)} / ${ad(p.kaynaklar.temp)} / ${ad(p.kaynaklar.wind)}` : "—",
+    kapsama: p.kapsama ? (["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => (p.kapsama?.[b] == null ? "—" : `${Math.round((p.kapsama[b] as number) * 100)}`)).join(" / ") + " %" : "—",
+    durum: !p.uygulandi ? `uygulanamadı: ${p.neden ?? "—"}` : p.kabul ? (p.kabul.gecti ? "kabul edilir" : `kabul edilmez: ${p.kabul.sebep ?? "—"}`) : "—",
+    kabul: p.uygulandi ? !!p.kabul?.gecti : null,
+    holdout: p.holdout, dogrulama: p.dogrulama, sure: p.sure_sn == null ? "—" : `${Math.round(p.sure_sn)} s`,
+  }));
+}

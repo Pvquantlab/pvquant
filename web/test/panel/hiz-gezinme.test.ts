@@ -381,7 +381,7 @@ test("İstemci bayat-önce: X-Bayat işlenir, geri çekilmeli yeniden isteme, ç
 test("19.11 Bulgu 7: sürüm kayması — X-PVQ-Yazilim ilk görülenle kıyaslanır, sonraki sayfa geçişi bir kez yeniden yükler, Kabuk çipi", () => {
   const cl = oku("../../src/api/client.ts");
   assert.match(cl, /export function surumIsle\(s: string \| null\): void \{\n  if \(!s\) return;\n  if \(ilkSurum === null\) \{ ilkSurum = s; return; \}\n  if \(s !== ilkSurum && !yeniSurum\) \{ yeniSurum = true;/);
-  assert.equal((cl.match(/surumIsle\(y\.headers\.get\("x-pvq-yazilim"\)\)/g) ?? []).length, 3, "getir + gonder + damga yoklaması (boşta duran sekme)");
+  assert.equal((cl.match(/surumIsle\(y\.headers\.get\("x-pvq-yazilim"\)\)/g) ?? []).length, 4, "getir + gonder + damga yoklaması (boşta duran sekme) + 09.12 M3 tazeGetir (bellek dışı iş yoklaması)");
   assert.doesNotMatch(cl, /headers\.get\("x-pvq-surum"\)/, "X-PVQ-Surum KGÜP arşiv sürümüdür, kayma kıyasında kullanılmaz");
   const app = oku("../../src/App.tsx");
   assert.match(app, /const sayfaSec = useCallback\(\(s: SayfaId\) => \{\n    if \(yeniSurumVar\(\)\) \{[\s\S]{0,700}history\.replaceState\(history\.state, "", `#\$\{s\}[\s\S]{0,80}?\); window\.location\.reload\(\); return;/, "sayfa geçişinde tek sefer yeniden yükleme; hashchange üretmeden");

@@ -763,6 +763,7 @@ const olayOzeti = () => { for (const o of OLAYLAR) o.evre = olayEvre(o); const a
     gerekceler: [["kaynak_yetersizligi", "kaynak yetersizliği"], ["iklim_verim", "iklim / verim"], ["mucbir", "mücbir sebep"], ["dissal", "dışsal"], ["guvenlik", "güvenlik"]].map(([kod, etiket]) => ({ kod, etiket })),
     not: "Olay kaydı santralın kendi kaydıdır; TPYS Arıza ve Bakım bildirimi, Dâhilî Bilgi Platformu açıklaması ve TEİAŞ bildirimleri ayrıca yapılır." }; };
 // 08.12 M2: tarihsel meteo kaynak kaydı (apps/api/main.py /v1/meteo/kaynaklar ile aynı şekil); era5_land kimliksiz → pasif seçenek örneği
+const DENEYLER = {};   // 09.12 M3 sahte iş kaydı
 const METEO_KAYNAKLAR = { bilesenler: ["ghi", "temp", "wind"], otomatik_sira: { ghi: ["nwp_arsiv", "cams", "pvgis", "nasa_power"], temp: ["nwp_arsiv", "era5", "nasa_power"], wind: ["nwp_arsiv", "era5", "nasa_power"] },
   not: "Otomatik seçim bugünkü zincirdir; elle seçilen kaynak kapsamıyorsa başka kaynak konmaz, kalibrasyon yapılmaz. Kaynaklar arasında doğruluk üstünlüğü iddiası yoktur; karşılaştırma ayrı deney gerektirir.",
   kaynaklar: [
@@ -828,6 +829,34 @@ http.createServer((req, res) => {
   if (/^\/v1\/plants\/[^/]+\/rapor-gonderim\/dene$/.test(yol) && req.method === "POST") { req.on("data", () => {}); req.on("end", () => yanit(200, { durum: "gonderildi", donem: "2026-10", etiket: "Ekim 2026", alici: 1, zaman: "2026-11-02T04:55+03:00" })); return; }
   // v2.523 (P4a): sayaç izleme — GET özet, POST yükleme (yanıt sabit), PUT ayar (özet döner)
   // 08.12 M2 (Adaptif Meteoroloji): kaynak kaydı + kalibrasyon çalıştırma (sahte: plan geçerliyse 'ok' yanıtı, CDS anahtarsız kaynak seçildiyse 'atlandi')
+  // 09.12 M3: rapor-only karşılaştırma işi — başlat (202) → 2 adım «calisiyor» → bitti; iptal → «iptal» (tamamlanan planlar)
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/deney$/.test(yol) && req.method === "POST") {
+    let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }
+      if (rolOku() === "viewer") return yanit(403, { detail: "editor/admin gerekli" });
+      if (!b.onay) return yanit(400, { detail: "onay gerekli" });
+      const planlar = (b.planlar && b.planlar.length ? b.planlar : [{}]).map((x) => ({ ghi: "otomatik", temp: "otomatik", wind: "otomatik", ...x }));
+      if (planlar.length > 4) return yanit(422, { detail: "en çok 4 plan" });
+      const id = "d" + Math.random().toString(36).slice(2, 8); DENEYLER[id] = { t0: Date.now(), planlar, iptal: false, plant: yol.split("/")[3] };
+      yanit(202, { deney_id: id, durum: "calisiyor" }); });
+    return;
+  }
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/deney\/[^/]+\/iptal$/.test(yol) && req.method === "POST") {
+    const id = yol.split("/")[6]; const d = DENEYLER[id]; req.on("data", () => {}); req.on("end", () => { if (!d) return yanit(404, { detail: "yok" }); d.iptal = true; yanit(200, { iptal: true, durum: "iptal" }); }); return;
+  }
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/deney\/[^/]+$/.test(yol) && req.method === "GET") {
+    const id = yol.split("/")[6]; const d = DENEYLER[id]; if (!d) return yanit(404, { detail: "karşılaştırma yok" });
+    const gecen = (Date.now() - d.t0) / 1000; const n = d.planlar.length; const adim = Math.min(n, Math.floor(gecen / 2) + 1); const bitti = d.iptal || gecen > 2 * n + 1;
+    const met = (w, m) => ({ n: 412, wmape_pct: w, mae_kw: m, rmse_kw: m * 1.4, mbe_kw: (w - 20) / 10 });
+    const planSon = (p, i) => { const temp = p.temp === "otomatik" ? "era5" : p.temp; const ghi = p.ghi === "otomatik" ? "cams" : p.ghi; const wind = p.wind === "otomatik" ? temp : p.wind;
+      const yok = temp === "pvgis" && i > 0; const w = 18 + i * 1.7; return { plan: p, uygulandi: !yok, neden: yok ? "meteo alınamadı: dönem 2023 sonrasını kapsamıyor" : null, meteo: null,
+        kaynaklar: yok ? null : { ghi, temp, wind }, kapsama: yok ? null : { ghi: 0.99, temp: 1, wind: 1 }, eta_bos: 0.9 - i * 0.01, bg: 0.3, egitim_saat: 2100, sapma_pct: 1.2 + i,
+        kabul: yok ? null : { gecti: w < 20.5, sebep: w < 20.5 ? "kabul şartları sağlandı" : `holdout WMAPE %${w.toFixed(1)} > önceki aktif + 3 pt` }, dogrulama: yok ? null : met(w - 0.8, 41 + i), holdout: yok ? null : met(w, 43 + i), kendi_holdout: yok ? null : met(w, 43 + i), sure_sn: 9 + i * 3 }; };
+    const tamam = d.iptal ? adim - 1 : n; const planlar = d.planlar.map((p, i) => (i < tamam ? planSon(p, i) : { plan: p, uygulandi: false, neden: "iptal edildi", meteo: null, kaynaklar: null, kapsama: null, eta_bos: null, bg: null, egitim_saat: null, sapma_pct: null, kabul: null, dogrulama: null, holdout: null, kendi_holdout: null, sure_sn: null }));
+    const sonuc = bitti ? { rapor: true, yazma: "hayır — kayıt yok, şampiyon değişmez, kaynak terfisi yok", pencere: { sinif: "tarihsel" }, planlar, ortak_saat: { dogrulama: 398, holdout: 412 },
+      dilimler: { egitim: { bas: "2025-01-01T00:00:00+00:00", bit: "2025-06-27T00:00:00+00:00", saat: 4200 }, dogrulama: { bas: "2025-06-27T00:00:00+00:00", bit: "2025-08-24T00:00:00+00:00", saat: 1400 }, holdout: { bas: "2025-08-24T00:00:00+00:00", bit: "2025-10-22T23:00:00+00:00", saat: 1400 } },
+      esik_kw: 1, sure_sn: 9 + (n - 1) * 3, not: "Metrikler ORTAK saatlerde; kabul = Mod B kapısı. Sayısal fark üstünlük iddiası değildir." } : null;
+    return yanit(200, { deney_id: id, plant_id: d.plant, durum: bitti ? (d.iptal ? "iptal" : "bitti") : "calisiyor", ilerleme: { adim, toplam: n, mesaj: bitti ? "bitti" : `plan ${adim}/${n}: ${adim % 2 ? "meteo alınıyor" : "uydurma ve tahmin"}` }, sonuc, hata: null, sure_sn: Math.round(gecen) });
+  }
   if (yol === "/v1/meteo/kaynaklar") return yanit(200, METEO_KAYNAKLAR);
   if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/calistir$/.test(yol) && req.method === "POST") {
     let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }

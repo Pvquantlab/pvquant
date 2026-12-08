@@ -452,6 +452,21 @@ export interface KalibrasyonCalistirSonuc {
   hibrit: { gecti: boolean; sebep: string | null } | null; artefakt: unknown; eta_bos: number | null; bg: number | null; n_valid_hours: number | null; uyarilar: string[];
 }
 
+/** 09.12 M3 — rapor-only kaynak karşılaştırması: iş durumu + rapor (deney_service.karsilastir ile birebir). */
+export interface DeneyMetrik { n: number; wmape_pct: number | null; mae_kw: number | null; rmse_kw: number | null; mbe_kw: number | null }
+export interface DeneyPlanSonucu {
+  plan: MeteoPlan; uygulandi: boolean; neden: string | null; meteo: { kaynak: string | null; etiket: string | null; kunye: MeteoKunye["kunye"] } | null;
+  kaynaklar: Record<MeteoBilesen, string | null> | null; kapsama: Record<MeteoBilesen, number | null> | null;
+  eta_bos: number | null; bg: number | null; egitim_saat: number | null; sapma_pct: number | null;
+  kabul: { gecti: boolean; sebep: string | null } | null; dogrulama: DeneyMetrik | null; holdout: DeneyMetrik | null; kendi_holdout: DeneyMetrik | null; sure_sn: number | null;
+}
+export interface DeneyRapor {
+  rapor: true; yazma: string; pencere: { sinif?: string } | null; planlar: DeneyPlanSonucu[]; ortak_saat: { dogrulama?: number; holdout?: number };
+  dilimler: Record<"egitim" | "dogrulama" | "holdout", { bas: string; bit: string; saat: number }> | null; esik_kw: number; sure_sn: number | null; not: string;
+  hata?: string; uygulanan_plan?: number;
+}
+export interface DeneyDurum { deney_id: string; plant_id: string; durum: "calisiyor" | "bitti" | "hata" | "iptal"; ilerleme: { adim: number; toplam: number; mesaj: string }; sonuc: DeneyRapor | null; hata: string | null; sure_sn: number }
+
 /** /saat-ay-matrisi yaniti — apps/api/main.py v2.121 ile birebir. */
 export interface SaatAyMatrisi {
   saatler: string[]; hucreler: (number | null)[][];

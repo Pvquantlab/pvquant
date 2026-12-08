@@ -1,4 +1,4 @@
-import type { FinansRisk, SayacRevizyonlar, YenidenUretim, KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi, PortfoyGenelT, PortfoyProgramT, PortfoyNetlesmeT, PortfoyUyelikT, PortfoySantralProgramiT, PortfoyKararYaniti , MeteoKaynaklar, MeteoPlan, KalibrasyonCalistirSonuc } from "./types";
+import type { FinansRisk, SayacRevizyonlar, YenidenUretim, KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi, PortfoyGenelT, PortfoyProgramT, PortfoyNetlesmeT, PortfoyUyelikT, PortfoySantralProgramiT, PortfoyKararYaniti , MeteoKaynaklar, MeteoPlan, KalibrasyonCalistirSonuc, DeneyDurum } from "./types";
 import { donemSecenekleri } from "../lib/donem";   // 16.11: ısıtma — Finansal etki varsayılan dönemi
 import { damgaYay } from "../shell/damgaOlay";   // 18.11 bayat-önce: taze yanıt gelince açık sayfa yenilenir
 import { ornekOzet, ornekTahmin, ornekKarne, ornekAylik, ornekBagimsiz, ornekFinansalEtki } from "./ornek";
@@ -302,6 +302,20 @@ export function hataDurumu(e: unknown): number | undefined { const d = (e as { d
 export function hataDetayi(e: unknown): string | undefined { const d = (e as { detay?: unknown } | null)?.detay; return typeof d === "string" && d ? d : undefined; }
 
 /** v2.264: JSON gövdeli POST/DELETE — getir'in 401 sözleşmesi; 4xx'te sunucunun detail'i Error olur. */
+/** 09.12 M3: bellek DIŞI GET — iş durumu yoklaması gibi her çağrıda taze yanıt gereken uçlar için (getir 10 dk bellekler). */
+async function tazeGetir<T>(yol: string): Promise<T> {
+  const jeton = localStorage.getItem("pvq_token");
+  const y = await fetch(`${TABAN}${yol}`, { cache: "no-store", headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) } });
+  surumIsle(y.headers.get("x-pvq-yazilim"));
+  if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<T>(() => {}); }
+  if (!y.ok) {
+    let mesaj = `${y.status} ${yol}`;
+    try { const g = (await y.json()) as { detail?: unknown }; mesaj = detayMesaji(g.detail, mesaj); } catch { /* gövde yok */ }
+    throw Object.assign(new Error(mesaj), { durum: y.status });
+  }
+  return (await y.json()) as T;
+}
+
 async function gonder<T>(yol: string, method: "POST" | "DELETE" | "PUT" | "PATCH", govde?: unknown): Promise<T> {
   const jeton = localStorage.getItem("pvq_token");
   const y = await fetch(`${TABAN}${yol}`, {
@@ -1196,6 +1210,11 @@ export const api = {
   sensorlerAyarla: (p: string, sensorler: Sensor[]): Promise<Sensorler> => gonder(`/v1/plants/${p}/sensorler`, "PUT", { sensorler }),
   /** 08.12 M2: aktif kalibrasyon özeti (ağdan; meteo künyesi dâhil). Kayıt yoksa null. */
   kalibrasyonOzeti: async (p: string): Promise<KalibrasyonOzeti | null> => { if (TABAN == null) return null; const v = await getir<KalibrasyonOzeti | { yok: true }>(`/v1/plants/${p}/kalibrasyon`); return (v as { yok?: boolean }).yok === true ? null : (v as KalibrasyonOzeti); },
+  /** 09.12 M3: rapor-only kaynak karşılaştırması — başlat (202, {deney_id}) / durum / iptal. Kayıt yazmaz. */
+  deneyBaslat: (p: string, govde: { planlar: MeteoPlan[]; pencere: "otomatik" | "operasyonel" | "tarihsel"; onay: true }): Promise<{ deney_id: string; durum: string }> =>
+    gonder(`/v1/plants/${p}/kalibrasyon/deney`, "POST", govde),
+  deneyDurum: (p: string, id: string): Promise<DeneyDurum> => tazeGetir<DeneyDurum>(`/v1/plants/${p}/kalibrasyon/deney/${id}`),   // bellek dışı: ilerleme her yoklamada taze
+  deneyIptal: (p: string, id: string): Promise<{ iptal: boolean; durum: string }> => gonder(`/v1/plants/${p}/kalibrasyon/deney/${id}/iptal`, "POST"),
   /** 08.12 M2 (Adaptif Meteoroloji): tarihsel meteo kaynak kaydı (yetenek matrisi, kullanılabilirlik, lisans) — bellekten/önbellek dışı, küçük. */
   meteoKaynaklar: async (): Promise<MeteoKaynaklar | null> => { if (TABAN == null) return null; try { return await getir<MeteoKaynaklar>(`/v1/meteo/kaynaklar`); } catch { return null; } },
   /** 08.12 M2: seçilen kaynak planıyla kalibrasyon çalıştır (editor/admin, açık onay; sunucu planı doğrular; elle plan kapsamıyorsa 'atlandi'). */

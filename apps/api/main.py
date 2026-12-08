@@ -901,6 +901,51 @@ def kalibrasyon_calistir_uc(plant_id: str, p: KalibrasyonCalistirIstek, claims=D
             "eta_bos": r.get("eta_bos"), "bg": r.get("bg"), "n_valid_hours": r.get("n_valid_hours"), "uyarilar": r.get("warnings") or []}
 
 
+class DeneyIstek(BaseModel):
+    planlar: list[MeteoPlanIstek] = Field(default_factory=list)
+    pencere: Literal["otomatik", "operasyonel", "tarihsel"] = "otomatik"
+    onay: bool = False
+
+
+@app.post("/v1/plants/{plant_id}/kalibrasyon/deney", status_code=202)
+def deney_baslat_uc(plant_id: str, p: DeneyIstek, claims=Depends(yazma_yetkisi())):
+    """09.12 M3: RAPOR-ONLY kaynak karşılaştırması (editor/admin, açık onay, en çok 4 plan). Arka planda koşar; kayıt yazmaz; ilerleme GET ile."""
+    from pvquant.services import deney_isleri, deney_service
+    if not p.onay:
+        raise HTTPException(400, "onay gerekli: karşılaştırma ancak açık onayla çalıştırılır")
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    try:
+        planlar = deney_service.plan_listesi([x.model_dump() for x in p.planlar])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    plant = dict(row) if not isinstance(row, dict) else row
+    plant.setdefault("tenant_id", claims["tenant_id"])
+    try:
+        return deney_isleri.baslat(claims["tenant_id"], plant, planlar, pencere=p.pencere)
+    except deney_isleri.SinirAsimiError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@app.get("/v1/plants/{plant_id}/kalibrasyon/deney/{deney_id}")
+def deney_durum_uc(plant_id: str, deney_id: str, claims=Depends(gecerli_kullanici)):
+    from pvquant.services import deney_isleri
+    d = deney_isleri.durum(claims["tenant_id"], deney_id)
+    if d is None or d["plant_id"] != plant_id:
+        raise HTTPException(404, "karşılaştırma yok")
+    return d
+
+
+@app.post("/v1/plants/{plant_id}/kalibrasyon/deney/{deney_id}/iptal")
+def deney_iptal_uc(plant_id: str, deney_id: str, claims=Depends(yazma_yetkisi())):
+    from pvquant.services import deney_isleri
+    d = deney_isleri.durum(claims["tenant_id"], deney_id)
+    if d is None or d["plant_id"] != plant_id:
+        raise HTTPException(404, "karşılaştırma yok")
+    return {"iptal": deney_isleri.iptal(claims["tenant_id"], deney_id), "durum": deney_isleri.durum(claims["tenant_id"], deney_id)["durum"]}
+
+
 @app.get("/v1/plants/{plant_id}/saat-ay-matrisi")
 def saat_ay_matrisi_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «saat-ay-matrisi» + değişim damgası; üretici aşağıda."""

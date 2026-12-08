@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+from pathlib import Path
 
 import pandas as pd
 
@@ -97,6 +99,41 @@ def meteo_plan_ayristir(metin: str | None) -> dict | None:
     return out
 
 
+def deney_calistir(a) -> int:
+    """M3: rapor-only karşılaştırma (DB'den SCADA ya da --scada-dosya ile dosyadan); JSON rapor; çıkış 0."""
+    import pandas as pd
+
+    from pvquant.services import deney_service
+    planlar = [meteo_plan_ayristir(x) if x.strip() not in ("otomatik", "") else {} for x in a.deney.split(";")]
+    scada = None
+    plant = None
+    if a.scada_dosya:
+        from pvquant.io.scada import SCADAData
+        from pvquant.services import calib_service as cs
+        plant = json.loads(Path(a.plant_json).read_text()) if a.plant_json else None
+        if plant is None:
+            raise SystemExit("--scada-dosya için --plant-json gerekir")
+        plant.setdefault("id", "dosya")
+        plant.setdefault("tenant_id", "dosya")
+        plant.setdefault("name", "Dosya GES")
+        df = pd.read_csv(a.scada_dosya, index_col=0, parse_dates=True)
+        df.index = pd.DatetimeIndex(df.index)
+        df.index = df.index.tz_localize("UTC") if df.index.tz is None else df.index.tz_convert("UTC")
+        df = cs._kalibrasyon_izgarasi(df, plant)
+        _o = lambda k: df[k] if k in df.columns and df[k].notna().any() else None   # noqa: E731
+        scada = SCADAData(power_kw=df["power_kw"], energy_kwh=_o("energy_kwh"), poa_irradiance=_o("poa_wm2"), temp_ambient=_o("t_air"),
+                          temp_module=_o("t_module"), wind_speed=_o("wind_ms"), plant_name=plant["name"], timestep_minutes=60)
+    else:
+        plant = santral_getir(a.plant)
+        if plant is None:
+            print(json.dumps({"durum": "error", "mesaj": "santral yok"}, ensure_ascii=False))
+            return 1
+    r = deney_service.karsilastir(plant["tenant_id"], plant, planlar, pencere=a.pencere, scada=scada, pb={"sinif": "dosya" if scada is not None else a.pencere},
+                                  ilerleme=lambda ad, t, m: print(f"[deney] {ad}/{t} {m}", file=sys.stderr))
+    print(json.dumps(r, ensure_ascii=False, indent=1, default=str))
+    return 0
+
+
 def kos(plant: dict, bayat_yoksay: bool, pencere: str = "otomatik", meteo_dosya: str | None = None, meteo_plan: dict | None = None) -> dict:
     """Worker `aylik_kalibrasyon` ile aynı akış; yazar. `pencere`: otomatik|operasyonel|tarihsel; `meteo_dosya`: yalnız yerel doğrulama."""
     from pvquant.services import calib_service, ingest_service
@@ -126,8 +163,13 @@ def main() -> int:
     p.add_argument("--bayat-yoksay", action="store_true", help="tazelik eşiğine takılma (elle kalibrasyon)")
     p.add_argument("--pencere", choices=("otomatik", "operasyonel", "tarihsel"), default="otomatik", help="08.12: tarihsel = kesim öncesi ölçüm + dış meteo zinciri (CAMS)")
     p.add_argument("--meteo-dosya", dest="meteo_dosya", default=None, help="YALNIZ yerel doğrulama: Open-Meteo arşiv JSON dosyasından meteo")
+    p.add_argument("--deney", default=None, help="09.12 M3: RAPOR-ONLY kaynak karşılaştırması; planlar ';' ile: 'otomatik;temp=era5;temp=nasa_power' (en çok 4); kayıt yazmaz")
+    p.add_argument("--scada-dosya", dest="scada_dosya", default=None, help="YALNIZ yerel doğrulama: ölçüm CSV'si (ts,power_kw[,poa_wm2,t_air]); --deney ile; santral künyesi --plant-json")
+    p.add_argument("--plant-json", dest="plant_json", default=None, help="YALNIZ yerel doğrulama: santral künyesi JSON (name,lat,lon,capacity_kwp,tilt,azimuth,ac_limit_kw,tz)")
     p.add_argument("--meteo-plan", dest="meteo_plan", default=None, help="08.12 M2: elle kaynak planı 'ghi=cams,temp=era5_land,wind=nasa_power' (eksik bileşen otomatik); kapsamıyorsa atlandi")
     a = p.parse_args()
+    if a.deney is not None:
+        return deney_calistir(a)
     plant = santral_getir(a.plant)
     if plant is None:
         print(json.dumps({"durum": "error", "mesaj": "santral yok ya da arşivli/pasif kiracı"}, ensure_ascii=False))
