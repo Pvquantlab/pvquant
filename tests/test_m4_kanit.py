@@ -126,9 +126,12 @@ def test_api_kanit_kapilari_ve_kayit(istemci, monkeypatch):
 
 def test_api_oneri_ve_kanit_listesi(istemci, monkeypatch):
     c, _ = istemci
-    monkeypatch.setattr(ks, "_bolge_satirlari_oku", lambda b: [])
+    gelen = {}
+    monkeypatch.setattr(ks, "_kiraci_bolge_satirlari_oku", lambda t, b: gelen.update(t=t, b=b) or [])
+    monkeypatch.setattr(ks, "_bolge_satirlari_oku", lambda b: (_ for _ in ()).throw(AssertionError("kiracılar arası okuma KAPALI olmalı")))
     r = c.get("/v1/plants/p1/meteo/oneri").json()
     assert r["durum"] == "kanit_yetersiz" and r["mesaj"] == "Kanıt yetersiz — varsayılan kaynak zinciri" and r["bolge"] == "İç Anadolu" and "yaklaşık" in r["bolge_notu"]
+    assert gelen == {"t": "t", "b": "İç Anadolu"} and ks.KIRACILAR_ARASI is False and "kapalı" in r["kapsam"]
     assert c.get("/v1/plants/p1/meteo/oneri?bilesen=nem").status_code == 422
     monkeypatch.setattr(ks, "kendi_kanitlari", lambda t, p: [{"id": "k1", "deney_id": "d1"}])
     assert c.get("/v1/plants/p1/meteo/kanit").json() == {"kanitlar": [{"id": "k1", "deney_id": "d1"}]}

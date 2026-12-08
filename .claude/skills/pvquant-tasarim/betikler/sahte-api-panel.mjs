@@ -872,7 +872,7 @@ http.createServer((req, res) => {
     if (plant === "a3") return yanit(200, { durum: "oneri", aday: "era5_land", bolge: "İç Anadolu", bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", bilesen: "temp", n_deney: 4, n_santral: 4, esik,
       adaylar: { era5_land: { n_santral: 4, n_deney: 4, medyan_fark_pt: 1.3, tutarlilik: 1, yeterli: true } },
       mesaj: "Bu bölgede 4 santral / 4 deneyde temp kaynağı «era5_land», otomatik seçime göre kaynak-seçim doğrulamasında medyan 1.3 puan daha düşük WMAPE verdi (tutarlılık %100). Bu bir gözlemdir, üstünlük iddiası değildir; otomatik varsayılan değişmez." });
-    return yanit(200, { durum: "kanit_yetersiz", mesaj: "Kanıt yetersiz — varsayılan kaynak zinciri", bolge: "İç Anadolu", bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", bilesen: "temp", n_deney: KANITLAR.size, n_santral: KANITLAR.size ? 1 : 0, adaylar: {}, esik });
+    return yanit(200, { durum: "kanit_yetersiz", mesaj: "Kanıt yetersiz — varsayılan kaynak zinciri", bolge: "İç Anadolu", bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", kapsam: "yalnız bu hesabın kanıtları (kiracılar arası toplulaştırma, rıza geri çekme desteklenene kadar kapalı)", bilesen: "temp", n_deney: KANITLAR.size, n_santral: KANITLAR.size ? 1 : 0, adaylar: {}, esik });
   }
   if (/^\/v1\/plants\/[^/]+\/meteo\/kanit$/.test(yol)) return yanit(200, { kanitlar: [] });
   if (yol === "/v1/meteo/kaynaklar") return yanit(200, METEO_KAYNAKLAR);

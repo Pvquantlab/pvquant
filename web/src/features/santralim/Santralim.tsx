@@ -1636,7 +1636,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
         sag={kalOz?.meteo?.kunye ? <span className="cip"><Meta items={[`ışınım: ${kunyeSatirlari(kalOz.meteo, mkay?.kaynaklar ?? [])[0]?.gerceklesen ?? "—"}`, kalOz.pencere?.sinif === "tarihsel" ? "geçmiş dönem" : "işletme dönemi"]} /></span>
           : <span className="cip">{kalOz === undefined ? "yükleniyor" : "kaynak bilgisi yok"}</span>}>
         {(() => { const o = oneriMetni(oneri === undefined ? null : oneri, mkay?.kaynaklar ?? []); return (
-          <dl className="kunye" style={{ margin: "0 0 10px" }}><div><dt>{o.baslik}</dt><dd>{oneri === undefined ? <span className="kunye-not">yükleniyor</span> : <>{o.metin}{oneri?.bolge_notu ? <span className="kunye-not"> · {oneri.bolge_notu}; öneri yalnız anonim paylaşıma açık kanıtlardan, kiracı ya da santral kimliği olmadan</span> : null}</>}</dd></div></dl>); })()}
+          <dl className="kunye" style={{ margin: "0 0 10px" }}><div><dt>{o.baslik}</dt><dd>{oneri === undefined ? <span className="kunye-not">yükleniyor</span> : <>{o.metin}{oneri?.bolge_notu ? <span className="kunye-not"> · {oneri.bolge_notu}; kapsam: {oneri.kapsam ?? "—"}</span> : null}</>}</dd></div></dl>); })()}
         {kalOz?.meteo ? (
           <>
             <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Son kalibrasyon {kalOz.tarih ? gunKisa(kalOz.tarih) : "—"} · {kalOz.meteo.uygulandi ? "seçilen kaynaklar uygulandı" : `uygulanmadı: ${kalOz.meteo.neden ?? "—"}`}</p>

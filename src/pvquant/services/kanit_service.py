@@ -30,6 +30,9 @@ ESIK = {
 }
 BOLGELER = ("Marmara", "Ege", "Akdeniz", "İç Anadolu", "Karadeniz", "Doğu Anadolu", "Güneydoğu Anadolu")
 VARSAYILAN_MESAJ = "Kanıt yetersiz — varsayılan kaynak zinciri"
+# 09.12 dağıtım kararı: rıza GERİ ÇEKME henüz desteklenmediği (kayıt yalnız ekleme) için kiracılar arası toplulaştırma KAPALI — öneri yalnız kiracının
+# KENDİ kanıtlarından hesaplanır. Rızalı satırlar yazılmaya devam eder (ileride geri çekme kaydıyla açılabilir). Açmak = kod değişikliği + ayrı yetki.
+KIRACILAR_ARASI = False
 
 
 def bolge_bul(lat: float, lon: float) -> str | None:
@@ -191,12 +194,24 @@ def oneri_hesapla(satirlar: list[dict], bilesen: str = "temp", esik: dict | None
     return out
 
 
-def oneri(plant: dict, bilesen: str = "temp") -> dict:
-    """Santralın bölgesi için öneri (anonim paylaşılan satırlar); bölge yoksa kanıt yetersiz."""
+def _kiraci_bolge_satirlari_oku(tenant_id, bolge: str) -> list[dict]:
+    """Kiracının kendi satırları (RLS), bölgeye göre; `oneri_hesapla` şekliyle (santral kimliği md5)."""
+    with tenant_baglami(tenant_id) as s:
+        rows = s.execute(text("SELECT md5(plant_id::text) AS santral_h, deney_id, created_at, mevsim, dogrulama_bas, dogrulama_bit, plan, kaynaklar, kapsama, dogrulama, n_dogrulama"
+                              " FROM meteo_deneyleri WHERE bolge=:b ORDER BY created_at DESC"), {"b": bolge}).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def oneri(plant: dict, bilesen: str = "temp", tenant_id=None) -> dict:
+    """Santralın (yaklaşık) bölgesi için öneri. KIRACILAR_ARASI=False iken yalnız kiracının kendi kanıtları (rıza geri çekme desteklenene kadar);
+    True iken anonim paylaşılan satırlar. Bölge yoksa kanıt yetersiz."""
     b = bolge_bul(plant.get("lat"), plant.get("lon"))
+    kapsam = "anonim paylaşıma açık kanıtlar (kiracılar arası, kimliksiz)" if KIRACILAR_ARASI else "yalnız bu hesabın kanıtları (kiracılar arası toplulaştırma, rıza geri çekme desteklenene kadar kapalı)"
     if not b:
-        return {"durum": "kanit_yetersiz", "mesaj": VARSAYILAN_MESAJ, "bolge": None, "bilesen": bilesen, "n_deney": 0, "n_santral": 0, "adaylar": {}, "esik": ESIK}
-    r = oneri_hesapla(_bolge_satirlari_oku(b), bilesen)
+        return {"durum": "kanit_yetersiz", "mesaj": VARSAYILAN_MESAJ, "bolge": None, "bilesen": bilesen, "n_deney": 0, "n_santral": 0, "adaylar": {}, "esik": ESIK, "kapsam": kapsam}
+    satirlar = _bolge_satirlari_oku(b) if KIRACILAR_ARASI else (_kiraci_bolge_satirlari_oku(tenant_id, b) if tenant_id else [])
+    r = oneri_hesapla(satirlar, bilesen)
     r["bolge"] = b
     r["bolge_notu"] = "bölge koordinat kutularıyla yaklaşık belirlenir"
+    r["kapsam"] = kapsam
     return r

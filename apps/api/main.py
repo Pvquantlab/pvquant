@@ -980,7 +980,7 @@ def meteo_oneri_uc(plant_id: str, bilesen: Literal["temp", "wind", "ghi"] = "tem
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
-    return kanit_service.oneri(dict(row) if not isinstance(row, dict) else row, bilesen)
+    return kanit_service.oneri(dict(row) if not isinstance(row, dict) else row, bilesen, tenant_id=claims["tenant_id"])
 
 
 @app.get("/v1/plants/{plant_id}/meteo/kanit")
