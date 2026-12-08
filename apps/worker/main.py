@@ -108,6 +108,17 @@ def golge_tahmin(plant):
     return golge_service.golge_motoru_calistir(plant)
 
 
+def sabah_tahmin_ve_golge():
+    """08.12.2026 (gölge zamanlama düzeltmesi, D5 bulgusu): yayın koşusu (sabah_tahmin) → aynı tetikte HEMEN ARDINDAN gölge turu,
+    yalnız golge_etkin=acik iken (bayrak koşu anında okunur; kapalıyken jobs_log'a satır düşmez). Daha önce yalnız tam_tur() içindeydi,
+    zamanlayıcıda yoktu → gölge pilotu hiç koşmadı. TEK cron işi: ayrı tetik/çift koşu yok. _logla santral başına hatayı yutar (bir
+    santralin yayın hatası gölgeyi durdurmaz); gölge motoru yayın koşusu yoksa 'atlandi', aynı NWP yayını için ikinci satır yazmaz
+    (golge_tekrar_var). Müşteri koşusu (etiket 'yayin') hiçbir biçimde değişmez."""
+    _logla("sabah_tahmin", sabah_tahmin)()
+    if golge_service.golge_ayarlari()["etkin"]:
+        _logla("golge_tahmin", golge_tahmin)()
+
+
 def kova_etiketle(ufuk_s: "pd.Series") -> "pd.Series":
     """v2.70: ufuk saatini kovaya esle — 16g ufkuyla dorduncu kova dogdu.
     Eski '72+' kovasi 168 saatlik ufukta fiilen 72-168 idi; 16g kosulari
@@ -1021,11 +1032,9 @@ def tam_tur():
     _logla("gunluk_beklenti", gunluk_beklenti)()        # v2.205
     _logla("iklim_yakalama", iklim_yakalama)()          # v2.359 (yalnız beklentisi olmayan santral)
     _logla("rapor_alanlari", rapor_alanlari)()          # v2.103 (B1+B5)
-    _logla("sabah_tahmin", sabah_tahmin)()
     # Faz 1 gölge motoru (28.11.2026): varsayılan KAPALI — golge_etkin=acik değilse ne koşar ne jobs_log satırı düşer.
     # Açıkken yayın koşusundan SONRA, aynı NWP yayınıyla A/B/C gölge koşuları etiket='golge' (müşteri yüzeyleri dışlar).
-    if golge_service.golge_ayarlari()["etkin"]:
-        _logla("golge_tahmin", golge_tahmin)()
+    sabah_tahmin_ve_golge()   # 08.12: zamanlayıcıyla aynı sarmal (yayın → gölge)
     _logla("alarm", alarm_tara)()
 
 
@@ -1229,7 +1238,7 @@ if __name__ == "__main__":
     sch = BlockingScheduler(timezone="UTC", job_defaults=dict(coalesce=True, misfire_grace_time=3600, max_instances=1))
     sch.add_job(_logla_tek("gece_meteo", gece_meteo), "cron",   # v2.268: tahminden 1 saat önce; 25.10 O5: küresel iş TEK satır
                 hour=(cfg.worker_hour_forecast - 1) % 24, minute=0)
-    sch.add_job(_logla("sabah_tahmin", sabah_tahmin), "cron", hour=cfg.worker_hour_forecast, minute=0)
+    sch.add_job(sabah_tahmin_ve_golge, "cron", hour=cfg.worker_hour_forecast, minute=0, id="sabah_tahmin")   # 08.12: yayın → gölge (bayrak açıksa) tek işte
     if cfg.gun_ici_guncelleme:                                              # v2.276: gün içi koşular (ICON taze)
         sch.add_job(_logla("gun_ici_tahmin", gun_ici_tahmin), "cron", hour=cfg.gun_ici_saatler, minute=30)
     sch.add_job(_logla_tek("gece_piyasa", gece_piyasa), "cron", hour=cfg.worker_hour_skill, minute=15)   # v2.258; 25.10 O5: tek satır
@@ -1299,5 +1308,6 @@ if __name__ == "__main__":
     _nabiz()                                                             # açılışta ilk nabız: tablo boş kalmaz
     print(f"PVQuant worker basladi (UTC cron: {cfg.worker_hour_skill:02d}:30 skill /"
           f" {cfg.worker_hour_forecast:02d}:00 tahmin / {cfg.worker_hour_alarm:02d}:00 alarm /"
-          f" ay-{cfg.worker_day_calibration} {cfg.worker_hour_calibration:02d}:00 kal.)")
+          f" ay-{cfg.worker_day_calibration} {cfg.worker_hour_calibration:02d}:00 kal. /"
+          f" gölge: {'acik' if golge_service.golge_ayarlari()['etkin'] else 'kapali'} (yayın ardından))")
     sch.start()
