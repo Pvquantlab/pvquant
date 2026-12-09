@@ -30,7 +30,7 @@ sql.golge_c=1
 sql.golge_job=1
 sql.golge_c_sebep=
 sql.golge_ilk=2026-12-09 02:00:00+00
-sql.politika=51
+sql.politika=53
 sql.kosu_toplam=950|2026-12-09 02:00:00+00
 sql.nabiz_yas_dk=3
 """
@@ -268,7 +268,7 @@ def test_bash_sozdizimi_ve_ornek_conf():
     for f in [*(OPS / "kontrol").glob("*.sh"), OPS / "kur.sh"]:
         assert subprocess.run(["bash", "-n", str(f)]).returncode == 0, f
     conf = (OPS / "ops.env.ornek").read_text()
-    for k in ("BEKLENEN_ALEMBIC=v2682_meteo_deneyleri", "POLITIKA_ASGARI=51", "ARDISIK=2", "TEKILLEME_SAAT=6"):
+    for k in ("BEKLENEN_ALEMBIC=v2682_meteo_deneyleri", "POLITIKA_ASGARI=53", "ARDISIK=2", "TEKILLEME_SAAT=6"):
         assert k in conf
     assert "sk-ant" not in conf and "@" not in conf
 

@@ -1,6 +1,6 @@
 -- PVQuant OPS D5 (SALT-OKUNUR). Değişkenler: :sha (kısa HEAD), :golge_santral (uuid), :baslangic (timestamptz).
 -- Çıktı satırları `sql.<ad>=<deger>`; değerlendirme degerlendir.py'de. pvq_ops rolü RLS'e tabidir: kiracı politikası
--- için sahte tenant bağlamı SET LOCAL ile verilir; ops için ayrıca `USING (true)` SELECT politikası vardır (pvq_ops_rol.sql).
+-- için sahte tenant bağlamı SET LOCAL ile verilir; ops için ayrıca `USING (true)` SELECT politikaları vardır (mod_c_aktivasyon, forecast_runs, ml_models; pvq_ops_rol.sql).
 START TRANSACTION READ ONLY;
 SET LOCAL app.tenant_id = '00000000-0000-0000-0000-000000000000';
 SET LOCAL statement_timeout = '60s';
