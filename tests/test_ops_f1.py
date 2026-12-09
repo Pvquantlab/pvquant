@@ -311,3 +311,32 @@ def test_systemd_analyze_verify(tmp_path):
     assert p.returncode == 0 and not ciddi, p.stdout + p.stderr
     tak = subprocess.run(["systemd-analyze", "calendar", "--iterations=2", "*-*-* 05:23:00 Europe/Istanbul"], capture_output=True, text=True)
     assert tak.returncode == 0 and "05:23:00" in tak.stdout
+
+
+def test_kaldir_sh_geri_donus(tmp_path):
+    """kur.sh → kaldir.sh: birimler/kod/ayar gider, veri varsayılan kalır; --veri ile veri de gider; idempotent."""
+    shim = tmp_path / "shim"
+    shim.mkdir()
+    for ad in ("useradd", "userdel", "systemctl", "systemd-analyze", "docker", "flock", "timeout", "openssl", "git"):
+        _shim(shim, ad, 'echo "[shim] $0 $*"\n')
+    _shim(shim, "getent", "exit 2\n")
+    _shim(shim, "install", 'args=(); while [ $# -gt 0 ]; do case "$1" in -o|-g) shift 2;; *) args+=("$1"); shift;; esac; done; /usr/bin/install "${args[@]}"\n')
+    (tmp_path / "pvq").mkdir()
+    (tmp_path / "pvq" / "docker-compose.yml").write_text("services: {}\n")
+    (tmp_path / "systemd").mkdir()
+    env = {**os.environ, "PATH": f"{shim}:{os.environ['PATH']}", "KUR_ROOT_KONTROL": "0", "KUR_SAAT_KONTROL": "0",
+           "OPS_KOD": str(tmp_path / "opt"), "OPS_KOK": str(tmp_path / "var"), "OPS_CONF_DIZIN": str(tmp_path / "etc"),
+           "SYSTEMD_DIZIN": str(tmp_path / "systemd"), "PVQ_DIZIN": str(tmp_path / "pvq")}
+    assert subprocess.run(["bash", str(OPS / "kur.sh")], env=env, capture_output=True, text=True).returncode == 0
+    (tmp_path / "var" / "rapor" / "x.md").write_text("veri")
+    kuru = subprocess.run(["bash", str(OPS / "kaldir.sh"), "--kuru", "--rol"], env=env, capture_output=True, text=True)
+    assert kuru.returncode == 0 and "[kuru] psql" in kuru.stdout and (tmp_path / "opt").exists()
+    k = subprocess.run(["bash", str(OPS / "kaldir.sh")], env=env, capture_output=True, text=True)
+    assert k.returncode == 0, k.stderr + k.stdout
+    assert not (tmp_path / "opt").exists() and not (tmp_path / "etc").exists() and not list((tmp_path / "systemd").iterdir())
+    assert (tmp_path / "var" / "rapor" / "x.md").exists() and "DB rolü korunuyor" in k.stdout
+    k2 = subprocess.run(["bash", str(OPS / "kaldir.sh"), "--veri"], env=env, capture_output=True, text=True)
+    assert k2.returncode == 0 and not (tmp_path / "var").exists()
+    kaldir_sql = (OPS / "sql" / "pvq_ops_rol_kaldir.sql").read_text()
+    assert "DROP POLICY IF EXISTS p_mod_c_aktivasyon_ops" in kaldir_sql and "DROP ROLE pvq_ops" in kaldir_sql
+    assert not any(k in kaldir_sql.upper() for k in ("DROP TABLE", "TRUNCATE", "DELETE FROM"))

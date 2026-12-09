@@ -14,4 +14,6 @@ Mimari: `~/Desktop/PVQuant-Faz3-Toplayici-DSG/14_OPERASYON_AJANI_MIMARISI.md`. F
 Kurulum (root, korunan saat 04:00–08:30 TSİ dışında, ayrı yetkiyle): dizini sunucuya kopyala → `bash ops/kur.sh --kuru` → `bash ops/kur.sh --rol --prova`.
 Yerel D5 görevi iki ardışık PASS/PASS eşleşmesine kadar KALIR.
 
+Geri dönüş: `bash ops/kaldir.sh --kuru` → `bash ops/kaldir.sh [--rol] [--kullanici] [--veri]` (timer'lar/kod/ayar kalkar; çalışma verisi varsayılan korunur; canlı servisler/şema dokunulmaz).
+
 Testler: `pytest tests/test_ops_f1.py` (sahte docker/curl/git/openssl ile uçtan uca; değerlendirme çekirdeği; tekilleme; kurucu kuru koşu).
