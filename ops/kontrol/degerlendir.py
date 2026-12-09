@@ -236,7 +236,7 @@ def kimlik_degerlendir(o: dict, b: Bulgular, simdi: datetime) -> None:
                 kalan = (bitis - simdi).days
                 uy = int(k.get("uyari_gun", 14))
                 b.ekle(f"kimlik_{k['ad'][:40]}", "FAIL" if kalan < 0 else ("BULGU" if kalan < uy else "PASS"), f"{kalan} gün ({k['bitis']})", f"≥ {uy} gün")
-        except (ValueError, KeyError, TypeError) as e:
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
             b.ekle("kimlik_kaydi", "BULGU", f"okunamadı: {type(e).__name__}", "geçerli JSON listesi")
     else:
         b.ekle("kimlik_kaydi", "BULGU", "yok", str(kayit) or "KIMLIK_DOSYA")

@@ -69,7 +69,7 @@ def test_ci_degerlendir(tmp_path):
 
 
 def test_kimlik_degerlendir(tmp_path):
-    kayit = tmp_path / "kimlik.json"
+    kayit = tmp_path / "kimlik_kaydi.json"   # bulgu çıktısı tmp/kimlik.json ile çakışmasın
     kayit.write_text(json.dumps([{"ad": "Anthropic", "bitis": "2027-06-30", "uyari_gun": 21}, {"ad": "PAT", "bitis": "2026-12-28", "uyari_gun": 14}, {"ad": "Eski", "bitis": "2026-12-01", "uyari_gun": 7}, {"ad": "CDS", "bitis": "bilinmiyor", "not": "teyit gerekir"}, {"ad": "Yerel", "bitis": "suresiz"}]))
     defter = tmp_path / "defter.json"
     defter.write_text(json.dumps({"ay": "2026-12", "cagri": 20, "giris_token": 100000, "cikis_token": 20000, "usd": 33.0, "son_hata": None}))
