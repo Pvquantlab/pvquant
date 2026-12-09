@@ -229,6 +229,9 @@ def kimlik_degerlendir(o: dict, b: Bulgular, simdi: datetime) -> None:
     if kayit.is_file():
         try:
             for k in json.loads(kayit.read_text()):
+                if k.get("bitis") in (None, "", "bilinmiyor", "suresiz"):   # tarih uydurulmaz: açıkça bilinmiyor/süresiz işaretlenir
+                    b.ekle(f"kimlik_{k['ad'][:40]}", "BILGI", "süresiz" if k.get("bitis") == "suresiz" else "bitiş BİLİNMİYOR", k.get("not", "sağlayıcıdan teyit gerekir"))
+                    continue
                 bitis = datetime.fromisoformat(k["bitis"]).replace(tzinfo=timezone.utc)
                 kalan = (bitis - simdi).days
                 uy = int(k.get("uyari_gun", 14))

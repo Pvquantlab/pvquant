@@ -70,13 +70,14 @@ def test_ci_degerlendir(tmp_path):
 
 def test_kimlik_degerlendir(tmp_path):
     kayit = tmp_path / "kimlik.json"
-    kayit.write_text(json.dumps([{"ad": "Anthropic", "bitis": "2027-06-30", "uyari_gun": 21}, {"ad": "PAT", "bitis": "2026-12-28", "uyari_gun": 14}, {"ad": "Eski", "bitis": "2026-12-01", "uyari_gun": 7}]))
+    kayit.write_text(json.dumps([{"ad": "Anthropic", "bitis": "2027-06-30", "uyari_gun": 21}, {"ad": "PAT", "bitis": "2026-12-28", "uyari_gun": 14}, {"ad": "Eski", "bitis": "2026-12-01", "uyari_gun": 7}, {"ad": "CDS", "bitis": "bilinmiyor", "not": "teyit gerekir"}, {"ad": "Yerel", "bitis": "suresiz"}]))
     defter = tmp_path / "defter.json"
     defter.write_text(json.dumps({"ay": "2026-12", "cagri": 20, "giris_token": 100000, "cikis_token": 20000, "usd": 33.0, "son_hata": None}))
     olcum = f"kimlik_dosya={kayit}\ndosya=anthropic.key|1|640|106\ndosya=github.token|0||0\ndefter={defter}\nsert_gun=70\n"
     h, b, _ = _deg("kimlik", olcum, tmp_path)
     assert h == "FAIL" and b["kimlik_Eski"]["hukum"] == "FAIL" and b["kimlik_PAT"]["hukum"] == "BULGU" and b["kimlik_Anthropic"]["hukum"] == "PASS"
     assert b["anahtar_anthropic.key_izin"]["hukum"] == "PASS" and b["anahtar_github.token"]["hukum"] == "BILGI"
+    assert b["kimlik_CDS"]["hukum"] == "BILGI" and "BİLİNMİYOR" in b["kimlik_CDS"]["deger"] and b["kimlik_Yerel"]["deger"] == "süresiz"   # tarih uydurulmaz
     assert b["api_kullanim_ay"]["hukum"] == "BULGU" and "33.00 $ / 40 $" in b["api_kullanim_ay"]["deger"]
     h, b, _ = _deg("kimlik", olcum.replace("|640|", "|644|"), tmp_path)
     assert b["anahtar_anthropic.key_izin"]["hukum"] == "FAIL"
