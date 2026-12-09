@@ -1,0 +1,10 @@
+[Unit]
+Description=PVQuant OPS sağlık — her 15 dakika
+
+[Timer]
+OnCalendar=*:00/15
+Persistent=false
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
