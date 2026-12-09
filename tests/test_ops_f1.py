@@ -269,3 +269,45 @@ def test_bash_sozdizimi_ve_ornek_conf():
     for k in ("BEKLENEN_ALEMBIC=v2682_meteo_deneyleri", "POLITIKA_ASGARI=51", "ARDISIK=2", "TEKILLEME_SAAT=6"):
         assert k in conf
     assert "sk-ant" not in conf and "@" not in conf
+
+
+# ---------- yalnız Linux (CI): gerçek flock / timeout / systemd-analyze ----------
+LINUX = sys.platform.startswith("linux")
+
+
+@pytest.mark.skipif(not LINUX, reason="gerçek flock yalnız Linux'ta")
+def test_kilit_gercek_flock_ikinci_ornek_cikar(tmp_path):
+    env = {**os.environ, "OPS_KOK": str(tmp_path / "kok"), "OPS_CONF": str(tmp_path / "yok.env"), "PVQ_DIZIN": str(tmp_path)}
+    ortak = OPS / "kontrol" / "ortak.sh"
+    tutan = subprocess.Popen(["bash", "-c", f'. "{ortak}"; kilit deneme; echo tutuyor; sleep 4'], env=env, stdout=subprocess.PIPE, text=True)
+    assert tutan.stdout.readline().strip() == "tutuyor"
+    ikinci = subprocess.run(["bash", "-c", f'. "{ortak}"; kilit deneme; echo ALINDI'], env=env, capture_output=True, text=True, timeout=10)
+    tutan.terminate()
+    tutan.wait(timeout=10)
+    assert ikinci.returncode == 0 and "zaten çalışıyor" in ikinci.stdout and "ALINDI" not in ikinci.stdout
+    ucuncu = subprocess.run(["bash", "-c", f'. "{ortak}"; kilit deneme; echo ALINDI'], env=env, capture_output=True, text=True, timeout=10)
+    assert "ALINDI" in ucuncu.stdout   # kilit serbest kalınca alınır
+
+
+@pytest.mark.skipif(not LINUX, reason="GNU timeout/date yalnız Linux'ta")
+def test_gercek_timeout_ve_date_d():
+    p = subprocess.run(["bash", "-c", "timeout 1 sleep 5; echo rc=$?"], capture_output=True, text=True, timeout=10)
+    assert "rc=124" in p.stdout
+    # saglik.sh sertifika hesabı GNU date -d ile çalışır (openssl notAfter biçimi)
+    p = subprocess.run(["bash", "-c", "date -u -d 'Mar  9 00:00:00 2027 GMT' +%s"], capture_output=True, text=True)
+    assert p.returncode == 0 and int(p.stdout) > 1_800_000_000
+
+
+@pytest.mark.skipif(not LINUX or subprocess.run(["bash", "-c", "command -v systemd-analyze"], capture_output=True).returncode != 0,
+                    reason="systemd-analyze yalnız Linux/systemd'de")
+def test_systemd_analyze_verify(tmp_path):
+    """Birimler gerçek systemd doğrulayıcısından geçer (ExecStart yolu repo kopyasına çevrilir; prefix kurulum gibi)."""
+    for ad in ("pvq-d5.service", "pvq-saglik.service", "pvq-d5.timer", "pvq-saglik.timer"):
+        metin = (OPS / "systemd" / ad).read_text().replace("/opt/pvquant-ops/kontrol", str(OPS / "kontrol"))
+        (tmp_path / ad).write_text(metin)
+    p = subprocess.run(["systemd-analyze", "verify", *(str(tmp_path / ad) for ad in ("pvq-d5.service", "pvq-saglik.service", "pvq-d5.timer", "pvq-saglik.timer"))],
+                       capture_output=True, text=True, timeout=60)
+    ciddi = [s for s in (p.stdout + p.stderr).splitlines() if "Failed" in s or "error" in s.lower() or "not executable" in s]
+    assert p.returncode == 0 and not ciddi, p.stdout + p.stderr
+    tak = subprocess.run(["systemd-analyze", "calendar", "--iterations=2", "*-*-* 05:23:00 Europe/Istanbul"], capture_output=True, text=True)
+    assert tak.returncode == 0 and "05:23:00" in tak.stdout
