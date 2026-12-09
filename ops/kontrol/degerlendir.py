@@ -116,6 +116,9 @@ def d5_degerlendir(o: dict, b: Bulgular) -> None:
     pol = sayi(o, "sql.politika")
     b.kosul("politika_sayisi", pol is not None and pol >= int(esik("POLITIKA_ASGARI")), pol if pol is not None else "yok", f"≥ {esik('POLITIKA_ASGARI')}")
     b.ekle("kosu_toplam", "BILGI", tek(o, "sql.kosu_toplam", "yok"), "artmalı")
+    sd = tek(o, "son_dagitim_sha")
+    if sd:
+        b.kosul("son_dagitim_kaydi", sd == tek(o, "sha")[:7], f"kayıt {sd} / HEAD {tek(o, 'sha')[:7]}", "eşit (farklıysa kayıt dışı sürüm değişimi)", zayif=True)
     for s in ("api", "worker"):
         b.kosul(f"env_{s}_musteri_kapali", tek(o, f"env_{s}_PVQUANT_MOD_C_MUSTERI") == "kapali", tek(o, f"env_{s}_PVQUANT_MOD_C_MUSTERI", "yok"), "kapali")
         b.kosul(f"env_{s}_golge_acik", tek(o, f"env_{s}_PVQUANT_GOLGE_ETKIN") == "acik", tek(o, f"env_{s}_PVQUANT_GOLGE_ETKIN", "yok"), "acik", zayif=True)

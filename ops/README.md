@@ -1,4 +1,4 @@
-# PVQuant Operasyon Ajanı — F1+F2+F3 (sunucu tarafı D5, sağlık, gölge/CI/kimlik, günlük rapor, olay açıklaması)
+# PVQuant Operasyon Ajanı — F1–F4 (sunucu tarafı D5, sağlık, gölge/CI/kimlik, günlük rapor, olay açıklaması, ön-onaylı dağıtım yürütücüsü)
 
 Mimari: `~/Desktop/PVQuant-Faz3-Toplayici-DSG/14_OPERASYON_AJANI_MIMARISI.md`. F1 ve F2'nin kontrolleri **deterministiktir**. Yapay zekâ (F2 günlük özet, F3 olay açıklaması) yalnız `pvqops` kullanıcısında `ai/rapor_yaz.py` ile çalışır: sanitize bulgu özetini okur, METİN yazar; docker/DB/ssh/GitHub yetkisi yoktur; çıktısı hiçbir yerde yürütülmez.
 
@@ -19,3 +19,11 @@ Yerel D5 görevi iki ardışık PASS/PASS eşleşmesine kadar KALIR.
 Geri dönüş: `bash ops/kaldir.sh --kuru` → `bash ops/kaldir.sh [--rol] [--kullanici] [--veri]` (timer'lar/kod/ayar kalkar; çalışma verisi varsayılan korunur; canlı servisler/şema dokunulmaz).
 
 Testler: `pytest tests/test_ops_f1.py tests/test_ops_f2f3.py` (sahte docker/curl/git/openssl ile uçtan uca; değerlendirme çekirdeği; tekilleme; kurucu kuru koşu).
+
+## F4 — ön-onaylı dağıtım yürütücüsü (`kontrol/dagit.sh`, `pvq-dagit.timer` 15 dk) — VARSAYILAN KURU
+
+- **Onay:** insan yazımı tek kullanımlık JSON (`onay.ornek.json`) → `/etc/pvquant-ops/onay/<ad>.onay.json` (root 600). Alanlar: `onay_id` (benzersiz), `pr`, `sha` (40 hex), `dal`, `imajlar`, `goc:false` (göçlü dağıtım kapsam DIŞI), `beklenen_canli_sha`, `pencere_bas/bit` (saat dilimli, ≤ 6 sa), `geri_donus_izni`, `yetki_metni`. Birden çok onay dosyası = belirsiz = DUR.
+- **Kapılar** (`dagitim_kapilari.py`, deterministik): biçim/kapsam, tek kullanım + SHA yeniden oynatma yok, pencere, korunan saat 03:00–08:30 TSİ, sunucu HEAD = beklenen canlı, dal, künye, HTTPS, koşan iş yok, worker nabzı, son sağlık PASS, alembic değişikliği yok, disk, CI test+web yeşil, yayın dalı = SHA, koşan Dağıtım yok, dispatch jetonu (gerçek kipte). Sonra: yedek boyut + sha256 + `pg_restore -l` ≥ 90 TABLE DATA, `:canli-<önceki>` etiketleri. Dağıtım sonrası D4 kapıları; DUR → `geri_donus_izni` ile `geri_don.sh` tek deneme (imajla; şema/.env dokunulmaz).
+- **Yürütme:** mevcut `dagitim.yml` dispatch (REST, `github-dispatch.token` root 600, actions:write); sunucu tarafı `pvquant-dagit` HEAD=SHA kapısı korunur. Koşu ≤ 30 dk beklenir (sınırlı). Her onay gerçek kipte TEK kez tüketilir (`onay/kullanildi/`); süresi geçen `onay/suresi-gecti/`. Sicil: `durum/dagitim.sicil.jsonl`; son başarı `durum/dagitim.son.json` (D5 bununla HEAD'i karşılaştırır).
+- **Kuru kip (DAGITIM_KURU=1):** yalnız kapılar + «DEVAM edilecekti / DUR» raporu (onay başına sonuç değişiminde bir mektup); onay tüketilmez. Gözlem dönemi: gerçek kipe geçiş ayrı yetki.
+- **Yapay zekâ izolasyonu:** `dagit.sh` `ai_kopru`/`olay_acikla` işlevlerini kaldırır, `ai/` dizinini okumaz; onay dizini ve dispatch jetonu root 600/700 (pvqops erişemez). Model çıktısı hiçbir kapıya girdi değildir.

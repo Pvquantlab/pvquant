@@ -7,6 +7,7 @@ kilit d5
 GUN="$OPS_KOK/bulgu/$BUGUN_TSI"; mkdir -p "$GUN"; OLCUM="$GUN/d5.olcum"; : > "$OLCUM"
 SHA="$(git -C "$PVQ_DIZIN" rev-parse --short HEAD)"; olc sha "$SHA"
 olc dal "$(git -C "$PVQ_DIZIN" branch --show-current)"
+olc son_dagitim_sha "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("sha","")[:7])' "$OPS_KOK/durum/dagitim.son.json" 2>/dev/null || true)"   # F4 kaydı varsa HEAD ile karşılaştırılır
 olc baslangic "${D5_BASLANGIC:-$(date -u +%F) 01:50:00+00}"
 konteynerler; https_olc
 for s in api worker; do   # bayrak DEĞERLERİ (sır değil) + sır UZUNLUKLARI (değer asla)

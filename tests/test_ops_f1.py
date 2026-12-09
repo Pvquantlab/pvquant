@@ -225,7 +225,7 @@ def test_kur_sh_kuru_ve_gercek_prefix(tmp_path):
     assert gercek.returncode == 0, gercek.stderr + gercek.stdout
     assert (tmp_path / "opt" / "kontrol" / "d5.sh").exists() and (tmp_path / "etc" / "ops.env").exists()
     birimler = sorted(p.name for p in (tmp_path / "systemd").iterdir())
-    assert len(birimler) == 12 and {"pvq-d5.service", "pvq-d5.timer", "pvq-saglik.service", "pvq-saglik.timer", "pvq-rapor.timer", "pvq-golge.timer", "pvq-ci.timer", "pvq-kimlik.timer"} <= set(birimler)
+    assert len(birimler) == 14 and {"pvq-d5.service", "pvq-d5.timer", "pvq-saglik.service", "pvq-saglik.timer", "pvq-rapor.timer", "pvq-golge.timer", "pvq-ci.timer", "pvq-kimlik.timer", "pvq-dagit.timer"} <= set(birimler)
     assert (tmp_path / "opt" / "ai" / "rapor_yaz.py").exists() and (tmp_path / "etc" / "kimlik.json").exists() and "anthropic.key YOK" in gercek.stdout
     assert "DB rolü atlandı" in gercek.stdout and "enable --now pvq-d5.timer pvq-saglik.timer pvq-golge.timer pvq-ci.timer pvq-kimlik.timer pvq-rapor.timer" in gercek.stdout
     assert oct((tmp_path / "var" / "durum").stat().st_mode & 0o777) == "0o700"
