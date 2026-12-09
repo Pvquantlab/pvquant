@@ -10,4 +10,4 @@ if [ "$KURU" = "--kuru" ]; then echo "[kuru] docker tag pvquant-{api,worker,web}
 for s in api worker web; do docker tag "pvquant-$s:canli-$ONCEKI" "pvquant-$s:latest"; done
 compose up -d --no-build api worker web
 sleep "${D4_BEKLEME_SN:-15}"; OLCUM="$OPS_KOK/durum/geri_don.olcum"; : > "$OLCUM"; https_olc 2>/dev/null || true
-echo "geri dönüş: imajlar :canli-$ONCEKI → :latest, konteynerler yeniden başlatıldı; künye $(timeout 20 curl -sI "$SITE/v1/health" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-pvq-yazilim"{print $2}') (beklenen …g$ONCEKI); git HEAD $(git -C "$PVQ_DIZIN" rev-parse --short HEAD) — kod ağacı ile çalışan imaj FARKLI: insan incelemesi gerekir"
+echo "geri dönüş: imajlar :canli-$ONCEKI → :latest, konteynerler yeniden başlatıldı; künye $(timeout 20 curl -sI "$SITE/v1/healthz" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-pvq-yazilim"{print $2}') (beklenen …g$ONCEKI); git HEAD $(git -C "$PVQ_DIZIN" rev-parse --short HEAD) — kod ağacı ile çalışan imaj FARKLI: insan incelemesi gerekir"

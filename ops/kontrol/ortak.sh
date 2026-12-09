@@ -29,8 +29,8 @@ sql_salt_okunur() {  # sql_salt_okunur <dosya.sql> [psql -v değişkenleri...] �
 konteynerler() { compose ps --format '{{.Service}} {{.State}} {{.Health}}' | while read -r s st h; do olc konteyner "$s $st ${h:-}"; done; }
 https_olc() {
   local kod kunye
-  kod="$(timeout 20 curl -s -o /dev/null -w '%{http_code}' "$SITE/v1/health" || echo 0)"; olc http_kod "$kod"
-  kunye="$(timeout 20 curl -sI "$SITE/v1/health" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-pvq-yazilim"{print $2}')"; olc kunye "${kunye:-}"
+  kod="$(timeout 20 curl -s -o /dev/null -w '%{http_code}' "$SITE/v1/healthz" || echo 0)"; olc http_kod "$kod"
+  kunye="$(timeout 20 curl -sI "$SITE/v1/healthz" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-pvq-yazilim"{print $2}')"; olc kunye "${kunye:-}"
 }
 gunluk_hata() {  # gunluk_hata <servis> <since> — yalnız SAYI yazılır (günlük metni dışarı sızmaz)
   local n; n="$(compose logs --since "$2" --no-color "$1" 2>&1 | grep -ciE 'error|traceback|exception' || true)"; olc "hata_$1" "${n:-0}"
