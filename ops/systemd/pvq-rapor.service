@@ -1,0 +1,16 @@
+[Unit]
+Description=PVQuant Operasyon Ajanı — günlük Türkçe operasyon raporu (deterministik + bütçeli yapay zekâ özeti)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pvquant-ops/kontrol/rapor.sh
+EnvironmentFile=-/etc/pvquant-ops/ops.env
+TimeoutStartSec=600
+Nice=10
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/var/lib/pvquant-ops
+NoNewPrivileges=yes

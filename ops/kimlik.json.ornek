@@ -1,0 +1,6 @@
+[
+  {"ad": "Anthropic API anahtarı (PVQuant-Operations)", "bitis": "2027-06-30", "uyari_gun": 21},
+  {"ad": "GitHub ince-taneli PAT (salt-okunur, isteğe bağlı)", "bitis": "2027-03-09", "uyari_gun": 14},
+  {"ad": "CDS (ERA5) API jetonu", "bitis": "2027-12-31", "uyari_gun": 30},
+  {"ad": "SMTP parolası", "bitis": "2027-12-31", "uyari_gun": 30}
+]

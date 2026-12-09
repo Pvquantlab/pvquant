@@ -49,3 +49,23 @@ hata_yakala() {  # ERR tuzağı: betik hatası bulgu olur ve tek mektupla bildir
   printf '{"kontrol":"betik_hata","hukum":"FAIL","deger":"%s satır %s kod %s","zaman":"%s"}\n' "$ad" "$satir" "$kod" "$(date -u +%FT%TZ)" >> "$OPS_KOK/bulgu/$BUGUN_TSI/$ad.hata.jsonl" 2>/dev/null || true
   printf 'Operasyon Ajanı betik hatası: %s satır %s çıkış kodu %s (%s). Ayrıntı: journalctl -u pvq-%s\n' "$ad" "$satir" "$kod" "$SIMDI_TSI" "$ad" | posta_gonder "[PVQuant OPS] $ad betik hatası" || true
 }
+
+# ---- F2/F3: yapay zekâ köprüsü (root → pvqops). Model çıktısı yalnız METİN olarak eklenir; hiçbir şey yürütülmez. ----
+ai_kopru() {  # ai_kopru <rapor|olay> <ozet.json> <cikti.md> ; 0 = özet yazıldı, 2 = atlandı (kapalı/bütçe/anahtar yok), 3/4 = hata/ret
+  local kip="$1" ozet="$2" cikti="$3" rc=0 ai="$OPS_KOK/ai"
+  [ "${AI_ETKIN:-1}" = 1 ] || { echo "$(date -u +%FT%TZ) $kip atlandı: AI_ETKIN=0" >> "$OPS_KOK/durum/ai.log"; printf '## Yapay zekâ özeti (%s)\n\n_Kapalı (AI_ETKIN=0); deterministik rapor geçerlidir._\n' "$kip" > "$cikti"; return 2; }
+  mkdir -p "$ai"; install -m 640 -o root -g "${OPS_KULLANICI:-pvqops}" "$ozet" "$ai/girdi-$kip.json"
+  rm -f "$ai/cikti-$kip.md"
+  timeout "${AI_ZAMAN_ASIMI_SN_DIS:-170}" runuser -u "${OPS_KULLANICI:-pvqops}" -- python3 "$OPS_KOD/ai/rapor_yaz.py" --kip "$kip" --ozet "$ai/girdi-$kip.json" --cikti "$ai/cikti-$kip.md" --defter "$ai/defter.json" --conf "$OPS_CONF" > "$ai/son-$kip.json" 2>>"$OPS_KOK/durum/ai.log" || rc=$?
+  if [ "$rc" = 0 ] && [ -s "$ai/cikti-$kip.md" ]; then sanitize < "$ai/cikti-$kip.md" > "$cikti"; return 0; fi
+  echo "$(date -u +%FT%TZ) $kip rc=$rc $(head -c 200 "$ai/son-$kip.json" 2>/dev/null | sanitize)" >> "$OPS_KOK/durum/ai.log"
+  printf '## Yapay zekâ özeti (%s)\n\n_Üretilemedi (kod %s; deterministik rapor geçerlidir). Ayrıntı: durum/ai.log_\n' "$kip" "$rc" > "$cikti"
+  return "${rc:-3}"
+}
+olay_acikla() {  # olay_acikla <saglik|d5> <karar.json> <rapor.md> — F3: FAIL mektubuna sanitize bağlamlı açıklama ekler (yalnız metin)
+  local kaynak="$1" karar="$2" rapor="$3" gun="$OPS_KOK/bulgu/$BUGUN_TSI"
+  [ "${AI_OLAY_ETKIN:-1}" = 1 ] || return 0
+  python3 "$OPS_KOD/kontrol/degerlendir.py" olay --bulgu-dizin "$OPS_KOK/bulgu" --gun "$BUGUN_TSI" --karar "$karar" --kaynak "$kaynak" --bulgu "$gun/olay-$kaynak.json" --durum "$OPS_KOK/durum" >/dev/null || return 0
+  ai_kopru olay "$gun/olay-$kaynak.json" "$gun/olay-$kaynak.md" || true
+  { printf '\n'; cat "$gun/olay-$kaynak.md"; } >> "$rapor"
+}

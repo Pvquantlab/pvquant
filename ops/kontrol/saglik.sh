@@ -15,5 +15,8 @@ for s in api worker; do gunluk_hata "$s" 15m; done
 python3 "$OPS_KOD/kontrol/degerlendir.py" saglik --olcum "$OLCUM" --bulgu "$GUN/saglik.jsonl" --rapor "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md" --durum "$OPS_KOK/durum" > "$OPS_KOK/durum/saglik.karar.json" || true
 GONDER="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["gonder"], d["hukum"], d["konu"], sep="\n")' "$OPS_KOK/durum/saglik.karar.json")"
 G="$(printf '%s\n' "$GONDER" | sed -n 1p)"; HUKUM="$(printf '%s\n' "$GONDER" | sed -n 2p)"; KONU="$(printf '%s\n' "$GONDER" | sed -n 3p)"
-[ "$G" = "True" ] && { posta_gonder "$KONU" < "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md" || true; }
+if [ "$G" = "True" ]; then
+  [ "$HUKUM" = "FAIL" ] && olay_acikla saglik "$OPS_KOK/durum/saglik.karar.json" "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md"   # F3: yalnız FAIL mektubunda
+  posta_gonder "$KONU" < "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md" || true
+fi
 echo "saglik $SIMDI_TSI $HUKUM gonder=$G"; [ "$HUKUM" = "FAIL" ] && exit 1 || exit 0

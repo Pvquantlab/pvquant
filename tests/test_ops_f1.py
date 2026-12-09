@@ -207,7 +207,7 @@ def test_saglik_sh_uctan_uca_pass_mektup_yok(tmp_path):
 def test_kur_sh_kuru_ve_gercek_prefix(tmp_path):
     shim = tmp_path / "shim"
     shim.mkdir()
-    for ad in ("useradd", "systemctl", "systemd-analyze", "docker", "flock", "timeout", "openssl", "git"):
+    for ad in ("useradd", "systemctl", "systemd-analyze", "docker", "flock", "timeout", "openssl", "git", "runuser"):
         _shim(shim, ad, 'echo "[shim] $0 $*"\n')
     _shim(shim, "getent", "exit 2\n")   # kullanıcı yok → useradd çağrılır
     _shim(shim, "install", 'args=(); while [ $# -gt 0 ]; do case "$1" in -o|-g) shift 2;; *) args+=("$1"); shift;; esac; done; /usr/bin/install "${args[@]}"\n')
@@ -224,8 +224,10 @@ def test_kur_sh_kuru_ve_gercek_prefix(tmp_path):
     gercek = subprocess.run(["bash", str(OPS / "kur.sh")], env=env, capture_output=True, text=True)
     assert gercek.returncode == 0, gercek.stderr + gercek.stdout
     assert (tmp_path / "opt" / "kontrol" / "d5.sh").exists() and (tmp_path / "etc" / "ops.env").exists()
-    assert sorted(p.name for p in (tmp_path / "systemd").iterdir()) == ["pvq-d5.service", "pvq-d5.timer", "pvq-saglik.service", "pvq-saglik.timer"]
-    assert "DB rolü atlandı" in gercek.stdout and "enable --now pvq-d5.timer pvq-saglik.timer" in gercek.stdout
+    birimler = sorted(p.name for p in (tmp_path / "systemd").iterdir())
+    assert len(birimler) == 12 and {"pvq-d5.service", "pvq-d5.timer", "pvq-saglik.service", "pvq-saglik.timer", "pvq-rapor.timer", "pvq-golge.timer", "pvq-ci.timer", "pvq-kimlik.timer"} <= set(birimler)
+    assert (tmp_path / "opt" / "ai" / "rapor_yaz.py").exists() and (tmp_path / "etc" / "kimlik.json").exists() and "anthropic.key YOK" in gercek.stdout
+    assert "DB rolü atlandı" in gercek.stdout and "enable --now pvq-d5.timer pvq-saglik.timer pvq-golge.timer pvq-ci.timer pvq-kimlik.timer pvq-rapor.timer" in gercek.stdout
     assert oct((tmp_path / "var" / "durum").stat().st_mode & 0o777) == "0o700"
     tekrar = subprocess.run(["bash", str(OPS / "kur.sh")], env=env, capture_output=True, text=True)   # idempotent
     assert tekrar.returncode == 0 and "var, korunuyor" in tekrar.stdout
@@ -317,7 +319,7 @@ def test_kaldir_sh_geri_donus(tmp_path):
     """kur.sh → kaldir.sh: birimler/kod/ayar gider, veri varsayılan kalır; --veri ile veri de gider; idempotent."""
     shim = tmp_path / "shim"
     shim.mkdir()
-    for ad in ("useradd", "userdel", "systemctl", "systemd-analyze", "docker", "flock", "timeout", "openssl", "git"):
+    for ad in ("useradd", "userdel", "systemctl", "systemd-analyze", "docker", "flock", "timeout", "openssl", "git", "runuser"):
         _shim(shim, ad, 'echo "[shim] $0 $*"\n')
     _shim(shim, "getent", "exit 2\n")
     _shim(shim, "install", 'args=(); while [ $# -gt 0 ]; do case "$1" in -o|-g) shift 2;; *) args+=("$1"); shift;; esac; done; /usr/bin/install "${args[@]}"\n')

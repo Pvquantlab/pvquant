@@ -12,8 +12,8 @@ for a in "$@"; do case "$a" in --kuru) KURU=1;; --rol) ROL=1;; --kullanici) KUL=
 c() { if [ "$KURU" = 1 ]; then echo "[kuru] $*"; else "$@"; fi; }
 [ "${KUR_ROOT_KONTROL:-1}" = 1 ] && [ "$(id -u)" != 0 ] && { echo "root gerekir"; exit 1; }
 echo "== timer/servisler"
-for u in pvq-d5.timer pvq-saglik.timer; do c systemctl disable --now "$u" 2>/dev/null || true; done
-for f in pvq-d5.service pvq-d5.timer pvq-saglik.service pvq-saglik.timer; do [ -e "$SYSTEMD_DIZIN/$f" ] && c rm -f "$SYSTEMD_DIZIN/$f" || true; done
+for u in pvq-d5.timer pvq-saglik.timer pvq-golge.timer pvq-ci.timer pvq-kimlik.timer pvq-rapor.timer; do c systemctl disable --now "$u" 2>/dev/null || true; done
+for f in "$SYSTEMD_DIZIN"/pvq-*.service "$SYSTEMD_DIZIN"/pvq-*.timer; do [ -e "$f" ] && c rm -f "$f" || true; done
 c systemctl daemon-reload
 echo "== kod ($OPS_KOD) ve ayar ($OPS_CONF_DIZIN)"; [ -d "$OPS_KOD" ] && c rm -rf "$OPS_KOD" || true; [ -d "$OPS_CONF_DIZIN" ] && c rm -rf "$OPS_CONF_DIZIN" || true
 if [ "$VERI" = 1 ]; then echo "== çalışma verisi siliniyor ($OPS_KOK)"; [ -d "$OPS_KOK" ] && c rm -rf "$OPS_KOK" || true; else echo "== çalışma verisi korunuyor ($OPS_KOK)"; fi

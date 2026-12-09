@@ -20,5 +20,6 @@ done
 sql_salt_okunur "$OPS_KOD/kontrol/d5.sql" -v sha="$SHA" -v golge_santral="${GOLGE_SANTRAL:-5405d559-cafa-467c-9309-ddedda485319}" -v baslangic="$(awk -F= '$1=="baslangic"{print substr($0,11)}' "$OLCUM")" >> "$OLCUM" || olc sql_hata "psql başarısız"
 python3 "$OPS_KOD/kontrol/degerlendir.py" d5 --olcum "$OLCUM" --bulgu "$GUN/d5.json" --rapor "$OPS_KOK/rapor/$BUGUN_TSI-d5.md" --durum "$OPS_KOK/durum" > "$GUN/d5.karar.json" || true   # çıkış kodu hükmü yansıtır; karar JSON okunur
 HUKUM="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hukum"])' "$GUN/d5.karar.json")"
+[ "$HUKUM" = "FAIL" ] && olay_acikla d5 "$GUN/d5.karar.json" "$OPS_KOK/rapor/$BUGUN_TSI-d5.md"   # F3
 posta_gonder "[PVQuant OPS] D5 $BUGUN_TSI: $HUKUM ($SHA)" < "$OPS_KOK/rapor/$BUGUN_TSI-d5.md" || true
 echo "D5 $BUGUN_TSI $HUKUM"; [ "$HUKUM" = "FAIL" ] && exit 1 || exit 0
