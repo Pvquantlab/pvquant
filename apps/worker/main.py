@@ -431,6 +431,9 @@ def gece_meteo(_plant=None):
     rapor = acik_nwp.kosu_cek_ve_arsivle(noktalar, gefs=True)   # v2.273: üyeler de
     print("gece_meteo:", rapor)
     gece_meteo._son = bugun
+    # 10.12.2026: eksik kaynak jobs_log.detail'e düşsün (ICON v1 geçişi 7 gün fark edilmedi: iş «ok», ICON sessizce yoktu)
+    return f"kosu {rapor.get('kosu')}; satir {rapor.get('satir')}; modeller {rapor.get('modeller')}; icon {rapor.get('icon') or 'EKSİK'}" + \
+        (f"; hata: {' | '.join(rapor['hata'])}" if rapor.get("hata") else "")
 
 
 def gun_ici_tahmin(plant):
@@ -446,7 +449,8 @@ def gun_ici_tahmin(plant):
     damga = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H")
     if getattr(gun_ici_tahmin, "_son", None) != damga:   # ICON tazeleme saatte bir, santral döngüsünde tek sefer
         noktalar = [(float(p["lat"]), float(p["lon"])) for p in _tum_santraller()]
-        print("gun_ici_tazele:", acik_nwp.gun_ici_tazele(noktalar))
+        rp = acik_nwp.gun_ici_tazele(noktalar)
+        print(("gun_ici_tazele:" if rp.get("durum") == "ok" else "gun_ici_tazele UYARI (arşiv tazelenmedi):"), rp)   # 10.12: boş tazeleme «başarı» değil
         gun_ici_tahmin._son = damga
     forecast_service.uret_ve_kaydet(plant["tenant_id"], plant, etiket="gun_ici")
 

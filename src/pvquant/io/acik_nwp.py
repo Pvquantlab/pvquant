@@ -127,12 +127,14 @@ def ecmwf_noktalar(dosya: Path, noktalar: list[tuple[float, float]]) -> dict[tup
 
 
 # ----------------------------------------------------------------------------- ICON-EU -------------------------
-def icon_indir(dizin: Path | None = None, kosu: pd.Timestamp | None = None) -> tuple[Path, pd.Timestamp]:
+def icon_indir(dizin: Path | None = None, kosu: pd.Timestamp | None = None) -> tuple[Path, pd.Timestamp, "object"]:
+    """10.12.2026 (DWD v1): (koşu dizini, koşu, IndirmeRaporu). Eksik dosyalar raporda sayılır; hiç dosya yoksa dizin boştur
+    (icon_noktalar boş döner → çağıran ICON'u «eksik» yazar, künyeye koymaz)."""
     from pvquant.ext.kaynak import nwp_icon
     dizin = dizin or _dizin()
     kosu = kosu or nwp_icon.son_kosu()
-    nwp_icon.indir(dizin, kosu=kosu, timeout=120.0)
-    return dizin / f"icon_eu_{kosu.strftime('%Y%m%d%H')}", kosu
+    rapor = nwp_icon.indir(dizin, kosu=kosu, timeout=120.0)
+    return rapor.dizin, kosu, rapor
 
 
 def icon_aralik_saatlik(dir_son: pd.Series, dif_son: pd.Series, lat: float, lon: float) -> pd.DataFrame:
@@ -155,24 +157,18 @@ def icon_aralik_saatlik(dir_son: pd.Series, dif_son: pd.Series, lat: float, lon:
 
 
 def icon_noktalar(kosu_dizini: Path, noktalar: list[tuple[float, float]]) -> dict[tuple[float, float], pd.DataFrame]:
-    """Her GRIB dosyasını BİR kez açıp tüm noktaları çıkarır (santral başına 558 açılış yerine 558 toplam)."""
-    import xarray as xr
-    from pvquant.ext.kaynak.nwp_icon import PARAMLAR, ortalamadan_aralik
-    from pvquant.ext.kaynak.ortak import gunes_konumu, ruzgar_hizi
-    seriler: dict[tuple, dict[str, dict]] = {_nokta_anahtar(*n): {k: {} for k in PARAMLAR} for n in noktalar}
-    for kucuk, buyuk in PARAMLAR.items():
-        for f in sorted(Path(kosu_dizini).glob(f"*_{buyuk}.grib2")):
-            ds = xr.open_dataset(f, engine="cfgrib", backend_kwargs={"indexpath": ""})
-            var = list(ds.data_vars)[0]
-            gecerli = pd.Timestamp(ds.valid_time.values).tz_localize("UTC")
-            for lat, lon in noktalar:
-                n = ds[var].sel(latitude=lat, longitude=lon, method="nearest")
-                seriler[_nokta_anahtar(lat, lon)][kucuk][gecerli] = float(n.values)
-            ds.close()
+    """Her GRIB dosyasını BİR kez açıp tüm noktaları çıkarır. 10.12.2026: ICON doğal ızgarası — en yakın hücre nwp_icon.seriler_oku
+    (CLAT/CLON önbelleği) ile; hücre sayısı uyuşmazsa IzgaraUyumsuz yükselir (çağıran ICON'u eksik sayar). Veri yoksa {}."""
+    from pvquant.ext.kaynak.nwp_icon import ortalamadan_aralik, seriler_oku
+    from pvquant.ext.kaynak.ortak import ruzgar_hizi
+    noktalar = [_nokta_anahtar(*n) for n in noktalar]
+    if not any(Path(kosu_dizini).glob("*.grib2")):
+        return {}
+    seriler, _ = seriler_oku(kosu_dizini, noktalar)
     out = {}
     for (lat, lon), S0 in seriler.items():
         S = {k: pd.Series(v).sort_index() for k, v in S0.items()}
-        if S["aswdir_s"].empty:
+        if S["aswdir_s"].empty or len(S["aswdir_s"]) < 2:
             continue
         idx = S["aswdir_s"].index
         dir_ = ortalamadan_aralik(S["aswdir_s"]); dif = ortalamadan_aralik(S["aswdifd_s"].reindex(idx).ffill())
@@ -299,9 +295,16 @@ def kosu_cek_ve_arsivle(noktalar: list[tuple[float, float]], dizin: Path | None 
             rapor["hata"].append(f"ecmwf: {type(ex).__name__}: {ex}")
     if icon:
         try:
-            kd, i_kosu = icon_indir(dizin); i_df = icon_noktalar(kd, noktalar); rapor["icon"] = i_kosu.isoformat()
+            kd, i_kosu, i_rapor = icon_indir(dizin); i_df = icon_noktalar(kd, noktalar)
+            rapor["icon_indirme"] = i_rapor.ozet()
+            if not i_df:   # 10.12.2026: veri yoksa ICON katkı vermedi → künyeye girmez, koşu zamanı ECMWF'den; sessiz «başarı» yok
+                rapor["hata"].append(f"icon eksik: {i_rapor.ozet()} — nokta verisi yok, harman ICON'suz")
+                i_df, i_kosu = None, None
+            else:
+                rapor["icon"] = i_kosu.isoformat()
         except Exception as ex:   # noqa: BLE001
             rapor["hata"].append(f"icon: {type(ex).__name__}: {ex}")
+            i_df, i_kosu = None, None
     if e_df is None and i_df is None:
         raise RuntimeError("açık NWP: iki kaynak da alınamadı — " + "; ".join(rapor["hata"]))
     kosu = max(k for k in (e_kosu, i_kosu) if k is not None)
@@ -323,7 +326,8 @@ def kosu_cek_ve_arsivle(noktalar: list[tuple[float, float]], dizin: Path | None 
         if e is None and i is None:
             continue
         satirlar += satirlar_uret(harmanla(e, i, lat, lon, gfs=g_kontrol.get((lat, lon))), KAYNAK, kosu, lat, lon)
-    rapor["satir"] = _arsive_yaz(satirlar); rapor["kosu"] = kosu.isoformat(); rapor["modeller"] = 2 + (1 if g_kontrol else 0)
+    rapor["satir"] = _arsive_yaz(satirlar); rapor["kosu"] = kosu.isoformat()
+    rapor["modeller"] = sum(1 for x in (e_df, i_df) if x) + (1 if g_kontrol else 0)   # 10.12: yalnız gerçekten katkı veren modeller
     # v2.597 (F4-B): bileşen künyesi — hangi model hangi koşu zamanıyla harmana girdi (nokta başına; GFS kontrol üyesi varsa onun koşusu)
     bilesenler_ortak = {k: v.isoformat() for k, v in (("ECMWF IFS", e_kosu), ("ICON-EU", i_kosu)) if v is not None}
     kunyeler = []
@@ -662,9 +666,18 @@ def gun_ici_tazele(noktalar: list[tuple[float, float]], dizin: Path | None = Non
     Arşivde omurga yoksa ICON tek başına (5 gün) yazılır — dürüst: ufuk kısalır."""
     dizin = dizin or _dizin()
     noktalar = sorted({_nokta_anahtar(*n) for n in noktalar})
-    kd, i_kosu = icon_indir(dizin)
-    i_df = icon_noktalar(kd, noktalar)
-    rapor: dict = {"icon": i_kosu.isoformat(), "noktalar": len(noktalar), "satir": 0, "hata": []}
+    rapor: dict = {"icon": None, "noktalar": len(noktalar), "satir": 0, "hata": [], "durum": "yazilmadi"}
+    try:
+        kd, i_kosu, i_rapor = icon_indir(dizin)
+        rapor["icon_indirme"] = i_rapor.ozet()
+        i_df = icon_noktalar(kd, noktalar)
+    except Exception as ex:   # noqa: BLE001 — 10.12.2026: sessiz 0 satır yerine koşu düzeyinde teşhis
+        rapor["hata"].append(f"icon: {type(ex).__name__}: {ex}")
+        return rapor
+    if not i_df:
+        rapor["hata"].append(f"ICON eksik: {i_rapor.ozet()} — arşiv tazelenmedi")
+        return rapor
+    rapor["icon"] = i_kosu.isoformat()
     satirlar = []
     for lat, lon in noktalar:
         i = i_df.get((lat, lon))
@@ -675,5 +688,6 @@ def gun_ici_tazele(noktalar: list[tuple[float, float]], dizin: Path | None = Non
             rapor["hata"].append(f"{lat},{lon}: arşiv zaten {e_kosu.isoformat()} — ICON {i_kosu.isoformat()} daha eski/aynı, atlandı"); continue
         satirlar += satirlar_uret(harmanla(e, i, lat, lon), KAYNAK, i_kosu, lat, lon)
     rapor["satir"] = _arsive_yaz(satirlar)
+    rapor["durum"] = "ok" if rapor["satir"] > 0 else "yazilmadi"
     eski_temizle(dizin, get_settings().nwp_kosu_tut)
     return rapor
