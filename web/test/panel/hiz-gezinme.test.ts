@@ -34,7 +34,7 @@ test("Santralim: her veri efekti yarış korumalı, ikincil kartlar özet gelinc
   assert.match(s, /const \[altRef, altGorunur\] = useGorunur<HTMLElement>\(\);/);
   assert.equal((s.match(/if \(!santralGorunur\) return;/g) ?? []).length, 3, "santral bölümü kapısı");   // v2.641 (02A-B10): gölge görünümü ayrı efekt (ölçüm sınırı seçilince yalnız o yeniden çekilir)
   assert.equal((s.match(/if \(!ayarGorunur\) return;/g) ?? []).length, 3, "ayarlar kapısı");
-  assert.equal((s.match(/if \(!altGorunur\) return;/g) ?? []).length, 6, "sayfa altı kapısı");   // 08.12 M2: +2 (meteo kaynak kaydı, kalibrasyon özeti); 09.12 M4: +1 (bölgesel öneri) — görünürlük kapılı, sayfa açılışında istek yok
+  assert.equal((s.match(/if \(!altGorunur\) return;/g) ?? []).length, 7, "sayfa altı kapısı");   // 08.12 M2: +2 (meteo kaynak kaydı, kalibrasyon özeti); 09.12 M4: +1 (bölgesel öneri); 10.12 M5: +1 (literatür katmanı) — görünürlük kapılı, sayfa açılışında istek yok
   for (const uc of ["api.pr(plantId)", "api.saglik(plantId)", "api.sensorler(plantId)", "api.dengesizlik(plantId, 14)"])
     assert.ok(s.includes(uc), `ilk ekran ucu hemen: ${uc}`);
   assert.match(s, /<section className="bolum" ref=\{santralRef\}>/); assert.match(s, /<div ref=\{ayarRef\}>/); assert.match(s, /<section className="bolum" ref=\{altRef\}>/);

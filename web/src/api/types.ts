@@ -469,6 +469,20 @@ export interface DeneyDurum { deney_id: string; plant_id: string; durum: "calisi
 
 /** 09.12 M4 — kanıt tabanı ve bölgesel öneri (kanit_service ile birebir). */
 export interface KanitSonucu { eklenen: number; atlanan_duplike: number; bolge: string | null; deney_id: string }
+/** 10.12 M5 — literatür danışma katmanı (apps/api/main.py /meteo/literatur ↔ atlas_service.oneri ile birebir). Ampirik M4 kanıtından AYRI. */
+export interface MeteoLiteraturBilesen {
+  bilesen: MeteoBilesen; parametre: "ghi" | "t2m" | "ws10"; degerlendirme: string | null; onerilen: string; onerilen_ad: string;
+  oneri_turu: "karsilastirmali" | "en_iyi_dogrulanmis" | "dolayli" | "yok"; kanit_kaynagi: "literatur";
+  guven: "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT" | null; guven_etiketi: string | null; n_bagimsiz_kanit: number;
+  sinanan_urun_surumleri: string[]; onerilen_urun_surum: string | null; sebep: string; kullanilabilir: boolean | null; kaynak_eksik: string | null;
+  kisitlar: string[]; celiskiler: string[]; ozet_bagimli: boolean;
+  atiflar: { kanit_id: string | null; baslik: string | null; yazarlar: string[]; yil: number | null; doi: string | null; url: string | null; erisim: string | null; atif_dogrulama: string | null }[];
+}
+export interface MeteoLiteratur {
+  katman: "literatur"; otomatik_plan_degisti: false; yuklendi: boolean; atlas_surum: string; atlas_tarih: string | null; atlas_sha256: string | null; atlas_adi?: string;
+  bolge: string | null; bolge_slug: string | null; bolge_notu: string; bolge_sinirlamasi?: string | null; nitelik?: string | null; aciklama: string; hata: string | null;
+  bilesenler: Record<MeteoBilesen, MeteoLiteraturBilesen>; kaynak_plani: MeteoPlan;
+}
 export interface MeteoOneri {
   durum: "kanit_yetersiz" | "oneri"; mesaj: string; bolge: string | null; bolge_notu?: string; kapsam?: string; bilesen: string; n_deney: number; n_santral: number; aday?: string; not?: string;
   adaylar: Record<string, { n_santral: number; n_deney: number; medyan_fark_pt: number; tutarlilik: number; yeterli: boolean }>;

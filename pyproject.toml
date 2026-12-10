@@ -31,6 +31,7 @@ dependencies = [
     "pydantic>=2.10",
     "pydantic-settings>=2.1",
     "fastapi>=0.110",
+    "jsonschema>=4.18",   # 10.12 M5: literatür atlası şema doğrulaması (fail-closed)
     "uvicorn[standard]>=0.27",
     "httpx>=0.26",
     "python-multipart>=0.0.9",
@@ -84,6 +85,9 @@ Issues = "https://github.com/Pvquantlab/pvquant/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+pvquant = ["veri/meteo_atlas/*.json", "veri/meteo_atlas/SHA256SUMS"]   # 10.12 M5: sürümlü atlas verisi + şema
 
 [tool.ruff]
 line-length = 100

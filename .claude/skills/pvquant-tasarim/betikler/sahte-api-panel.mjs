@@ -63,7 +63,7 @@ function forecast(hours) {
 }
 /** 15.11.2026: örnek API santral kimliğini yok sayıp her santrale Edikli özetini döndürüyordu (Santralim'de başlık/sayılar yanlış santral).
  *  Özet artık Portföy tablosundaki santralla eşleşir: ad, güç, konum, bugün/yarın, son ölçüm; öbür seriler güç oranıyla ölçeklenir. */
-const KONUM_ORNEK = { a1: [38.41, 34.61], a2: [39.93, 32.85], a3: [37.72, 33.55], a4: [37.05, 35.32], a5: [39.74, -105.18] };
+const KONUM_ORNEK = { a1: [38.41, 34.61], a2: [38.42, 27.14], a3: [37.72, 33.55], a4: [37.05, 35.32], a5: [39.74, -105.18] };   // 10.12 M5: a2 SİMÜLE Ege (İzmir) — literatür önerisi ekranı için; gerçek Format Lab konumu değil
 function summaryIcin(id) {
   const taban = summary(); const st = PORTFOY.santraller.find((x) => x.id === id);
   if (!st || id === "a1") return taban;
@@ -876,6 +876,36 @@ http.createServer((req, res) => {
   }
   if (/^\/v1\/plants\/[^/]+\/meteo\/kanit$/.test(yol)) return yanit(200, { kanitlar: [] });
   if (yol === "/v1/meteo/kaynaklar") return yanit(200, METEO_KAYNAKLAR);
+  // 10.12 M5: literatür danışma katmanı (apps/api/main.py /meteo/literatur ile aynı şekil; atlas v1.0.1 SİMÜLE özet — gerçek veri sunucuda paketli JSON)
+  if (/^\/v1\/plants\/[^/]+\/meteo\/literatur$/.test(yol)) {
+    const id = yol.split("/")[3]; const [lat, lon] = KONUM_ORNEK[id] ?? [null, null];
+    const bolge = lat == null ? null : (lat <= 40.6 && lon <= 29.3 ? "Ege" : lat >= 40.6 && lon <= 31.5 ? "Marmara" : lat <= 37.6 && lon > 29.3 && lon <= 36.6 ? "Akdeniz" : lon >= 42.0 ? "Doğu Anadolu" : lat <= 38.0 && lon >= 36.6 ? "Güneydoğu Anadolu" : lat >= 40.6 ? "Karadeniz" : "İç Anadolu");
+    const ege = bolge === "Ege"; const era5Hazir = METEO_KAYNAKLAR.kaynaklar.find((k) => k.anahtar === "era5").kullanilabilir;
+    const bil = (b, parametre, guven, n, onerilen, tur, sebep, kisitlar, atiflar, surum) => ({ bilesen: b, parametre, degerlendirme: `${(bolge ?? "x").toLowerCase().replace("ı", "i").replace(/ /g, "_")}.${parametre}`, onerilen, onerilen_ad: onerilen === "otomatik" ? "Otomatik seçim" : METEO_KAYNAKLAR.kaynaklar.find((k) => k.anahtar === onerilen).ad, oneri_turu: tur, kanit_kaynagi: "literatur", guven, guven_etiketi: { MEDIUM: "Orta", LOW: "Düşük", INSUFFICIENT: "Yetersiz" }[guven], n_bagimsiz_kanit: n, sinanan_urun_surumleri: surum ? [surum] : [], onerilen_urun_surum: onerilen === "otomatik" ? null : "ERA5 tek seviye (IFS Cy41r2), 0,25°, saatlik; CDS nokta zaman serisi", sebep, kullanilabilir: onerilen === "otomatik" ? null : era5Hazir, kaynak_eksik: null, kisitlar, celiskiler: [], ozet_bagimli: false, atiflar });
+    const tk = { kanit_id: "tulgerkara2024", baslik: "Evaluation of ERA5 and MERRA-2 Reanalysis Datasets over the Aegean Region, Türkiye", yazarlar: ["Tulger Kara, G.", "Elbir, T."], yil: 2024, doi: "10.21205/deufmd.2024267602", url: "https://doi.org/10.21205/deufmd.2024267602", erisim: "acik_tam_metin", atif_dogrulama: "DOGRULANDI" };
+    const yz = { kanit_id: "yilmaz2022", baslik: "ERA5 2 m sıcaklığının Türkiye'de 1773 MGM istasyonuyla saatlik doğrulaması", yazarlar: ["Yılmaz, M."], yil: 2022, doi: "10.1002/joc.7677", url: "https://doi.org/10.1002/joc.7677", erisim: "acik_tam_metin", atif_dogrulama: "DOGRULANDI" };
+    const otomatik = (b, parametre, guven, n, kis) => bil(b, parametre, guven, n, "otomatik", "yok", guven === "INSUFFICIENT" ? "Kanıt yetersiz — otomatik seçim önerilir" : "Düşük kanıt düzeyi — otomatik seçim önerilir", kis, [], null);
+    const bilesenler = ege ? {
+      ghi: otomatik("ghi", "ghi", "LOW", 1, ["Tek doğrudan kanıt aylık ve tek istasyonludur (Uşak); PVGIS-SARAH3 Ege'de sınanmamıştır (sürüm uyumsuz)."]),
+      temp: bil("temp", "t2m", "MEDIUM", 2, "era5", "en_iyi_dogrulanmis", "Bölgede yer ölçümüyle doğrudan doğrulanmış en güçlü kaynak; öteki kaynaklara üstünlüğü kanıtlanmadı.", ["Yanlılık yönü iki çalışmada çelişkili; MERRA-2 RMSE'de eşdeğer; ERA5-Land ve NASA POWER Ege'de aynı referansla sınanmadı."], [tk, yz], "ERA5 0,25° saatlik (tulgerkara2024; yilmaz2022)"),
+      wind: bil("wind", "ws10", "MEDIUM", 1, "era5", "karsilastirmali", "Bölge içinde aynı çalışmada, aynı referansla başka bir ürüne karşı daha iyi bulundu; PVQuant kaynakları arasında üstünlük kanıtı değildir.", ["Tek bölgesel çalışma (n = 1); mutlak beceri zayıf (RMSE ortalama rüzgârın ~%78'i); 10 m → modül yüksekliği dönüşümü yapılmamış."], [tk], "ERA5 0,25° saatlik u10/v10 (tulgerkara2024)"),
+    } : {
+      ghi: otomatik("ghi", "ghi", "INSUFFICIENT", 0, ["Bu bölgede PVQuant ışınım kaynaklarını yer ölçümüyle doğrulayan yayın bulunmadı."]),
+      temp: otomatik("temp", "t2m", "LOW", 1, ["Tek ulusal çalışma; bölgesel değerler yaklaşık okunmuştur; ERA5-Land/NASA POWER aynı referansla sınanmadı."]),
+      wind: otomatik("wind", "ws10", "INSUFFICIENT", 0, ["Bölge içinde ERA5 rüzgâr doğrulaması yok."]),
+    };
+    if (ege && !era5Hazir) for (const b of ["temp", "wind"]) bilesenler[b] = { ...bilesenler[b], onerilen: "otomatik", onerilen_ad: "Otomatik seçim", sebep: "Literatürün desteklediği kaynak (ERA5) bu ortamda kullanılamıyor — otomatik seçim önerilir", kullanilabilir: null, kaynak_eksik: "era5" };
+    return yanit(200, { katman: "literatur", otomatik_plan_degisti: false, yuklendi: true, atlas_surum: "1.0.1", atlas_tarih: "2026-12-10", atlas_sha256: "a10f19ee5114dcd44bae977e5cf46162aa323b170154e2e71c5bc9f5cc1a39a3", atlas_adi: "Türkiye Meteoroloji Atlası v1.0.1",
+      bolge, bolge_slug: bolge ? bolge.toLowerCase() : null, bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir; sınır illerinde yanılabilir", bolge_sinirlamasi: ege ? "Fethiye/Dalaman sınır istasyonları Ege kanıtı sayılmaz (coğrafi atama sınırlaması)." : null,
+      nitelik: "Literatür temelli danışma önerisi. PVQuant ampirik kanıtından (M3/M4) ayrıdır; aktif kaynak planını otomatik değiştirmez.",
+      aciklama: "Literatür temelli öneriler, mevcut akademik çalışmaların bölgesel bulgularına dayanır. Santrale özgü üretim performansında üstünlük garantisi vermez ve aktif kaynak planını kendiliğinden değiştirmez.", hata: null,
+      bilesenler, kaynak_plani: { ghi: bilesenler.ghi.onerilen, temp: bilesenler.temp.onerilen, wind: bilesenler.wind.onerilen } });
+  }
+  // 09.12 M4 (sahte): ampirik bölgesel öneri — kanıt yetersiz
+  if (/^\/v1\/plants\/[^/]+\/meteo\/oneri$/.test(yol)) {
+    const id = yol.split("/")[3]; const [lat, lon] = KONUM_ORNEK[id] ?? [null, null]; const bolge = lat == null ? null : (lat <= 40.6 && lon <= 29.3 ? "Ege" : lat <= 37.6 && lon > 29.3 && lon <= 36.6 ? "Akdeniz" : "İç Anadolu");
+    return yanit(200, { durum: "kanit_yetersiz", mesaj: "Kanıt yetersiz — varsayılan kaynak zinciri", bolge, bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", kapsam: "yalnız bu hesabın kanıtları (kiracılar arası toplulaştırma kapalı)", bilesen: url.searchParams.get("bilesen") ?? "temp", n_deney: 0, n_santral: 0, adaylar: {}, esik: { asgari_santral: 3, asgari_deney: 3, asgari_fark_pt: 1.0, asgari_tutarlilik: 0.75 } });
+  }
   if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/calistir$/.test(yol) && req.method === "POST") {
     let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }
       if (rolOku() === "viewer") return yanit(403, { detail: "editor/admin gerekli" });

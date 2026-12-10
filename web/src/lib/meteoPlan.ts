@@ -96,3 +96,37 @@ export function oneriMetni(o: MeteoOneri | null | undefined, kaynaklar: MeteoKay
   const ad = (k?: string) => (k ? (kaynaklar.find((x) => x.anahtar === k)?.ad ?? k) : "");
   return { baslik: `Bölgesel öneri · ${b}`, metin: o.mesaj.replace(`«${o.aday}»`, `«${ad(o.aday)}»`), durum: "oneri" };
 }
+
+
+/** 10.12 M5 — literatür danışma katmanı yardımcıları (SAF). Yalnız bekleyen UI seçimi için plan üretir; kaydetmez, kalibrasyon başlatmaz.
+ *  Kural: yüklenmemiş/geçersiz katman → otomatik; her bileşende tam BİR seçenek «Önerilen» etiketi alır (otomatik ya da desteklenen kaynak). */
+import type { MeteoLiteratur, MeteoLiteraturBilesen } from "../api/types";
+export function literaturPlani(l: MeteoLiteratur | null | undefined): MeteoPlan {
+  if (!l || !l.yuklendi || !l.kaynak_plani) return PLAN_OTOMATIK;
+  return { ghi: l.kaynak_plani.ghi || OTOMATIK, temp: l.kaynak_plani.temp || OTOMATIK, wind: l.kaynak_plani.wind || OTOMATIK };
+}
+export function onerilenMi(l: MeteoLiteratur | null | undefined, bilesen: MeteoBilesen, anahtar: string): boolean { return literaturPlani(l)[bilesen] === anahtar; }
+export function planEsitMi(a: MeteoPlan, b: MeteoPlan): boolean { return a.ghi === b.ghi && a.temp === b.temp && a.wind === b.wind; }
+/** Kart üstü tek satır: «ışınım otomatik · sıcaklık ERA5 (Orta, 2 kanıt) · rüzgar ERA5 (Orta, 1 kanıt)». Üstünlük sözcüğü yok. */
+export function literaturOzeti(l: MeteoLiteratur | null | undefined, kaynaklar: MeteoKaynak[]): string {
+  if (!l) return "Literatür katmanı alınamadı — otomatik seçim";
+  if (!l.yuklendi) return `Literatür katmanı kullanılamıyor — otomatik seçim${l.hata ? ` (${l.hata})` : ""}`;
+  const ad = (k: string) => (k === OTOMATIK ? "otomatik" : (kaynaklar.find((x) => x.anahtar === k)?.ad.split(" (")[0] ?? k));
+  return (["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => {
+    const x = l.bilesenler[b];
+    const ek = x.onerilen === OTOMATIK ? "" : ` (${x.guven_etiketi ?? "—"}, ${x.n_bagimsiz_kanit} kanıt)`;
+    return `${BILESEN_ETIKETI[b].toLocaleLowerCase("tr")} ${ad(x.onerilen)}${ek}`;
+  }).join(" · ");
+}
+export interface LiteraturSatiri { bilesen: string; onerilen: string; kanitKaynagi: string; guven: string; n: string; sebep: string; kisitlar: string[]; atiflar: { metin: string; url: string | null; dogrulandi: boolean }[]; kullanilabilir: boolean | null }
+export function literaturSatirlari(l: MeteoLiteratur | null | undefined, kaynaklar: MeteoKaynak[]): LiteraturSatiri[] {
+  if (!l) return [];
+  const ad = (k: string) => (k === OTOMATIK ? "Otomatik seçim" : (kaynaklar.find((x) => x.anahtar === k)?.ad ?? k));
+  return (["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => {
+    const x: MeteoLiteraturBilesen = l.bilesenler[b];
+    return { bilesen: BILESEN_ETIKETI[b], onerilen: ad(x.onerilen), kanitKaynagi: "Literatür temelli öneri", guven: x.guven_etiketi ?? "—",
+      n: String(x.n_bagimsiz_kanit), sebep: x.sebep, kisitlar: x.kisitlar.slice(0, 2), kullanilabilir: x.kullanilabilir,
+      atiflar: x.atiflar.map((a) => ({ metin: `${a.yazarlar.join(", ")}${a.yil ? ` (${a.yil})` : ""}${a.baslik ? `. ${a.baslik}` : ""}${a.doi ? ` DOI ${a.doi}` : ""}`,
+        url: a.doi ? `https://doi.org/${a.doi}` : a.url, dogrulandi: (a.atif_dogrulama ?? "").startsWith("DOGRULANDI") })) };
+  });
+}

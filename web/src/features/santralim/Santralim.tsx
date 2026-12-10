@@ -18,8 +18,8 @@ import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, 
 import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
 import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
-import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, DeneyDurum, MeteoOneri, KanitSonucu } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney; 09.12 M4 kanıt
-import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler, planOzeti, deneySatirlari, metrikMetni, oneriMetni } from "../../lib/meteoPlan";   // 08.12 M2 + 09.12 M3 + M4
+import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, DeneyDurum, MeteoOneri, KanitSonucu, MeteoLiteratur } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney; 09.12 M4 kanıt
+import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler, planOzeti, deneySatirlari, metrikMetni, oneriMetni, literaturPlani, onerilenMi, planEsitMi, literaturOzeti, literaturSatirlari } from "../../lib/meteoPlan";   // 08.12 M2 + 09.12 M3 + M4
 
 /** 29.10 dil turu — alarm kuralı adları ve açıklamaları (arka uç KURAL_ETIKET ile aynı; sunucu etiket göndermese de kod görünmez).
  *  test/panel/alarm-sozluk.test.ts arka uçla kıyaslar. */
@@ -504,6 +504,9 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const [kSonuc, setKSonuc] = useState<KanitSonucu | null>(null);
   const [kHata, setKHata] = useState<string | null>(null);
   const [oneri, setOneri] = useState<MeteoOneri | null | undefined>(undefined);
+  // 10.12 M5: literatür danışma katmanı — salt-okunur; santral/sayfa değişiminde bekleyen seçime DOKUNMAZ (yalnız etiket + açık düğme)
+  const [lit, setLit] = useState<MeteoLiteratur | null | undefined>(undefined);
+  useEffect(() => { if (!altGorunur) return; setLit(undefined); api.meteoLiteratur(plantId).then((v) => { if (plantRef.current === plantId) setLit(v); }).catch(() => { if (plantRef.current === plantId) setLit(null); }); }, [plantId, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!altGorunur) return; setOneri(undefined); api.meteoOneri(plantId).then((v) => { if (plantRef.current === plantId) setOneri(v); }).catch(() => { if (plantRef.current === plantId) setOneri(null); }); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setKSonuc(null); setKHata(null); setKOnay(false); }, [dId]);
   const kanitGonder = () => {
@@ -1635,8 +1638,35 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
       <Kart baslik="Hava verisi kaynakları" alt="Kalibrasyonda kullanılan geçmiş ışınım, sıcaklık ve rüzgar verisinin kaynağı. Otomatik seçim bugünkü sırayı izler; elle seçilen kaynak dönemi kapsamıyorsa yerine başka kaynak konmaz, kalibrasyon yapılmaz."
         sag={kalOz?.meteo?.kunye ? <span className="cip"><Meta items={[`ışınım: ${kunyeSatirlari(kalOz.meteo, mkay?.kaynaklar ?? [])[0]?.gerceklesen ?? "—"}`, kalOz.pencere?.sinif === "tarihsel" ? "geçmiş dönem" : "işletme dönemi"]} /></span>
           : <span className="cip">{kalOz === undefined ? "yükleniyor" : "kaynak bilgisi yok"}</span>}>
-        {(() => { const o = oneriMetni(oneri === undefined ? null : oneri, mkay?.kaynaklar ?? []); return (
-          <dl className="kunye" style={{ margin: "0 0 10px" }}><div><dt>{o.baslik}</dt><dd>{oneri === undefined ? <span className="kunye-not">yükleniyor</span> : <>{o.metin}{oneri?.bolge_notu ? <span className="kunye-not"> · {oneri.bolge_notu}; kapsam: {oneri.kapsam ?? "—"}</span> : null}</>}</dd></div></dl>); })()}
+        {(() => { const o = oneriMetni(oneri === undefined ? null : oneri, mkay?.kaynaklar ?? []); const ky = mkay?.kaynaklar ?? []; const bolge = lit?.bolge ?? oneri?.bolge ?? null; return (
+          <>
+            {/* 10.12 M5: iki kanıt kaynağı AYRI satırlarda — literatür (atlas) ve santrale özgü ampirik (M4); birleştirme/sıralama yok */}
+            <dl className="kunye" style={{ margin: "0 0 10px" }}>
+              <div><dt>Bölge</dt><dd>{lit === undefined && oneri === undefined ? <span className="kunye-not">yükleniyor</span> : <>{bolge ? `${bolge} (yaklaşık)` : "belirlenemedi"}{lit?.bolge_sinirlamasi ? <span className="kunye-not"> · {lit.bolge_sinirlamasi}</span> : null}</>}</dd></div>
+              <div><dt>Literatür temelli öneri</dt><dd>{lit === undefined ? <span className="kunye-not">yükleniyor</span> : <>{literaturOzeti(lit, ky)}{lit?.yuklendi ? <span className="kunye-not"> · {lit.atlas_adi ?? `Türkiye Meteoroloji Atlası v${lit.atlas_surum}`}</span> : null}</>}</dd></div>
+              <div><dt>Santrale özgü performans kanıtı</dt><dd>{oneri === undefined ? <span className="kunye-not">yükleniyor</span> : <>{o.metin}{oneri?.kapsam ? <span className="kunye-not"> · kapsam: {oneri.kapsam}</span> : null}</>}</dd></div>
+            </dl>
+            <Katla ozet="Bilimsel dayanaklar ve sınırlamalar" not={lit?.yuklendi ? `${lit.atlas_adi ?? "Türkiye Meteoroloji Atlası"} · ${lit.atlas_tarih ?? ""}` : "literatür katmanı yok"}>
+              {lit?.yuklendi ? (
+                <>
+                  <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>{lit.aciklama}</p>
+                  <table className="veri" aria-label="Literatür temelli öneri dayanakları">
+                    <thead><tr><th>Veri</th><th>Önerilen</th><th>Kanıt kaynağı</th><th>Bilimsel kanıt düzeyi</th><th>Bağımsız kanıt sayısı</th><th>Gerekçe</th></tr></thead>
+                    <tbody>{literaturSatirlari(lit, ky).map((r) => (
+                      <tr key={r.bilesen}><td>{r.bilesen}</td><td>{r.onerilen}{r.kullanilabilir === false ? <span className="kunye-not"> · bu ortamda kullanılamıyor</span> : null}</td><td>{r.kanitKaynagi}</td><td>{r.guven}</td><td className="mono">{r.n}</td><td className="soluk">{r.sebep}</td></tr>))}
+                    </tbody>
+                  </table>
+                  <ul className="tanim-listesi" style={{ margin: "8px 0 0" }}>
+                    {literaturSatirlari(lit, ky).flatMap((r) => [
+                      ...r.kisitlar.map((k, i) => <li key={`${r.bilesen}-k${i}`} className="soluk t-ikincil">{r.bilesen}: {k}</li>),
+                      ...r.atiflar.map((a, i) => <li key={`${r.bilesen}-a${i}`} className="t-ikincil">{r.bilesen} · {a.url ? <a href={a.url} target="_blank" rel="noopener noreferrer">{a.metin}</a> : a.metin}{a.dogrulandi ? "" : " (atıf içeriği doğrulanamadı)"}</li>),
+                    ])}
+                  </ul>
+                  <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>Santrale özgü performans kanıtı (karşılaştırma deneyleri) ayrı satırda gösterilir; iki kanıt kaynağı birleştirilmez ve sıralanmaz. Atlas sürümü {lit.atlas_surum}{lit.atlas_sha256 ? ` · sağlama ${lit.atlas_sha256.slice(0, 12)}` : ""}.</p>
+                </>
+              ) : <p className="soluk" style={{ margin: 0 }}>{lit === undefined ? "yükleniyor" : literaturOzeti(lit, ky)}</p>}
+            </Katla>
+          </>); })()}
         {kalOz?.meteo ? (
           <>
             <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Son kalibrasyon {kalOz.tarih ? gunKisa(kalOz.tarih) : "—"} · {kalOz.meteo.uygulandi ? "seçilen kaynaklar uygulandı" : `uygulanmadı: ${kalOz.meteo.neden ?? "—"}`}</p>
@@ -1659,13 +1689,18 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                   {(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => (
                     <label key={b} className="girdi-etiket">{BILESEN_ETIKETI[b]}
                       <select className="girdi" value={plan[b]} aria-label={`${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { setPlan({ ...plan, [b]: e.target.value }); setOnayAdimi(false); setKalSonuc(null); }}>
-                        <option value="otomatik">otomatik ({mkay.otomatik_sira[b].map((k) => mkay.kaynaklar.find((x) => x.anahtar === k)?.ad.split(" (")[0] ?? k).join(" → ")})</option>
-                        {secenekler(mkay.kaynaklar, b).map((o) => <option key={o.anahtar} value={o.anahtar} disabled={o.pasif}>{o.ad}{o.pasif ? ` — ${o.neden ?? "kullanılamaz"}` : ""}</option>)}
+                        <option value="otomatik">{onerilenMi(lit, b, "otomatik") ? "Otomatik — Önerilen" : "Otomatik"} ({mkay.otomatik_sira[b].map((k) => mkay.kaynaklar.find((x) => x.anahtar === k)?.ad.split(" (")[0] ?? k).join(" → ")})</option>
+                        {secenekler(mkay.kaynaklar, b).map((o) => <option key={o.anahtar} value={o.anahtar} disabled={o.pasif}>{o.ad}{onerilenMi(lit, b, o.anahtar) ? " — Önerilen" : ""}{o.pasif ? ` — ${o.neden ?? "kullanılamaz"}` : ""}</option>)}
                       </select></label>))}
                   <label className="girdi-etiket">Dönem
                     <select className="girdi" value={donem} aria-label="Kalibrasyon dönemi" onChange={(e) => { setDonem(e.target.value as typeof donem); setOnayAdimi(false); }}>
                       <option value="otomatik">otomatik</option><option value="operasyonel">işletme dönemi (kendi arşivi)</option><option value="tarihsel">geçmiş dönem (dış kaynaklar)</option>
                     </select></label>
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>   {/* 10.12 M5: yalnız bekleyen seçim; kayıt/kalibrasyon/dış istek yok */}
+                  <button type="button" className="dugme" disabled={!lit?.yuklendi || planEsitMi(plan, literaturPlani(lit)) || kalKosuyor} onClick={() => { setPlan(literaturPlani(lit)); setOnayAdimi(false); setKalSonuc(null); }}>Önerilen kaynakları seç</button>
+                  <button type="button" className="dugme" disabled={planOtomatikMi(plan) || kalKosuyor} onClick={() => { setPlan(PLAN_OTOMATIK); setOnayAdimi(false); setKalSonuc(null); }}>Otomatik seçime dön</button>
+                  <span className="soluk t-ikincil">Seçim yalnız bu ekranda bekler; kalibrasyon ayrıca onaylanır.</span>
                 </div>
                 {planHatalari.length > 0 && <ul className="tanim-listesi" role="alert" style={{ margin: "8px 0 0" }}>{planHatalari.map((h) => <li key={h} className="kunye-uyari">{h}</li>)}</ul>}
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>

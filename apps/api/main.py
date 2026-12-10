@@ -983,6 +983,19 @@ def meteo_oneri_uc(plant_id: str, bilesen: Literal["temp", "wind", "ghi"] = "tem
     return kanit_service.oneri(dict(row) if not isinstance(row, dict) else row, bilesen, tenant_id=claims["tenant_id"])
 
 
+@app.get("/v1/plants/{plant_id}/meteo/literatur")
+def meteo_literatur_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
+    """10.12 M5: literatür temelli danışma katmanı (Türkiye Meteoroloji Atlası, sürümlü ve paketlenmiş). SALT-OKUNUR; kiracı santralı; M4 ile
+    AYNI bölge çözücüsü. Atlas doğrulanamazsa katman kapalı («otomatik»), kaynak seçimi/kalibrasyon etkilenmez. Yazma yok, plan değişmez,
+    M4 ampirik önerisiyle (/meteo/oneri) birleştirilmez; iki kanıt kaynağı ayrı yanıtlarda kalır."""
+    from pvquant.services import atlas_service
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    kullanilabilir = {k["anahtar"]: bool(k["kullanilabilir"]) for k in _meteo_kaynaklari_yaniti()["kaynaklar"]}
+    return atlas_service.oneri(dict(row) if not isinstance(row, dict) else row, kullanilabilir)
+
+
 @app.get("/v1/plants/{plant_id}/meteo/kanit")
 def meteo_kanit_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
     """09.12 M4: kiracının kendi kanıt satırları (izlenebilirlik)."""
