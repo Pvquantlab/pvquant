@@ -75,7 +75,7 @@ def test_ozet_holdout_alanlari_ve_eski_kayit(monkeypatch):
     assert o2["mape_holdout"] is None and o2["holdout_not"] is None and o2["degerlendirme"] is None
     src = open(cs.__file__, encoding="utf-8").read()
     i_cr = src.index("    cr = calibrate_from_scada(\n        scada=scada, historical_meteo=meteo, plant=_plant_spec(plant),")
-    i_h = src.index("holdout = _kronolojik_holdout(scada, meteo, _plant_spec(plant))")
+    i_h = src.index("holdout = _kronolojik_holdout(scada, meteo, _plant_spec(plant), kirpma_pw=kirpma_pw)")   # B4: kırpma kıyası parametresi
     assert i_cr < i_h and "except Exception as e:   # ölçüm yardımcı; kalibrasyonu düşürmez" in src   # üretim uydurması önce, holdout sonra ve korumalı
 
 

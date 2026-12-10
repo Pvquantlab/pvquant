@@ -45,7 +45,7 @@ def test_hesap_durumu_saf():
     assert fe.hesap_durumu(u_tam, {"epias_saat": 0, "senaryo_saat": 24}, None) == "senaryo"
     assert fe.hesap_durumu(u_tam, {"epias_saat": 24, "senaryo_saat": 0}, {"pozisyon": {}}) == "senaryo"
     assert fe.hesap_durumu({"gerceklesen": {"saat": 0, "beklenen_saat": 24}}, {"epias_saat": 24, "senaryo_saat": 0}, None) == "hesaplanamadi"
-    assert fe.CIKTI_SURUMU == "1.1" and set(fe.HESAP_DURUMLARI) == {"tam", "kismi", "senaryo", "hesaplanamadi"}
+    assert fe.CIKTI_SURUMU == "1.2" and set(fe.HESAP_DURUMLARI) == {"tam", "kismi", "senaryo", "hesaplanamadi"}
 
 
 # ───────────────────────────────────────────── DB: fiyat sürümü ─────────────────────────────────────────────
@@ -69,6 +69,10 @@ def test_db_fiyat_surumu_yalniz_ekleme_ve_itibariyle():
         ps.kaydet(pd.DataFrame({"ptf": [1000.0, 1150.0, 1200.0], "smf": [900.0, 950.0, 1000.0], "yon": ["acik", "fazla", "dengede"], "kaynak": "epias"}, index=idx))
         with sistem_baglami() as s:
             assert s.execute(text("SELECT count(*) FROM piyasa_fiyat_surum WHERE ts_utc >= :a"), {"a": bas}).scalar() == 6
+            # C6 tanı (01.12.2026): tam koşuda 1× guncel['ptf'] senaryo (2651,81) döndü = piyasa_fiyat satırları okuma anında yoktu; izole/4 sıra
+            # koşuda yeniden üretilemedi. Bu assert hatayı KAYNAĞINDA yakalar (güncel tablo mu, sürüm tablosu mu, okuma mu) — skip/retry YOK.
+            guncel_n = s.execute(text("SELECT count(*), string_agg(DISTINCT kaynak, ',') FROM piyasa_fiyat WHERE ts_utc >= :a"), {"a": bas}).first()
+            assert guncel_n[0] == 3, f"piyasa_fiyat güncel satırları kaydet sonrası yok/eksik: {tuple(guncel_n)} (eşzamanlı silme/temizlik şüphesi)"
         guncel = ps.fiyatlar(idx)
         eski = ps.fiyatlar(idx, itibariyle=t1)
         assert list(guncel["ptf"]) == [1000.0, 1150.0, 1200.0] and list(guncel["kaynak"]) == ["epias"] * 3
@@ -138,7 +142,7 @@ def test_db_fem_deterministik_girdi_referanslari_ve_fiyat_surumu(santral):
     o2 = fe.ozet(tid, plant, "2097-06-01", bugun=bugun)
     assert _karsilastirilabilir(o1) == _karsilastirilabilir(o2)   # aynı girdi → bayt eşit sonuç (hesap zamanı hariç)
     m = o1["meta"]
-    assert m["cikti_surumu"] == "1.1" and m["hesap_durumu"] == "tam" and m["fiyat"]["sha16"] == m["girdi"]["fiyat"]["sha16"] and m["fiyat"]["itibariyle"] is None
+    assert m["cikti_surumu"] == "1.2" and m["hesap_durumu"] == "tam" and m["fiyat"]["sha16"] == m["girdi"]["fiyat"]["sha16"] and m["fiyat"]["itibariyle"] is None
     g = m["girdi"]
     assert g["sha16"] == o2["meta"]["girdi"]["sha16"] and len(g["sha16"]) == 16
     assert g["olcum"]["saat"] == 24 and g["olcum"]["son_alinma"].startswith("2097-06-03T10:00") and g["olcum"]["kaynaklar"] == ["scada_dosya"] and g["olcum"]["sinir"] == "plant_gross_ac"
@@ -163,7 +167,7 @@ def test_db_fem_deterministik_girdi_referanslari_ve_fiyat_surumu(santral):
     assert o5["meta"]["girdi"]["fiyat"]["sha16"] == g["fiyat"]["sha16"] and o5["meta"]["fiyat"]["itibariyle"] is not None
     assert o5["gelir"]["bilesenler"][0]["tutar_tl"] == o1["gelir"]["bilesenler"][0]["tutar_tl"] and o5["toplam"]["tutar_tl"] == o1["toplam"]["tutar_tl"]
     ge = fe.gecmis(tid, plant["id"], "2097-06-01")
-    assert ge[0]["girdi_sha16"] == g["sha16"] and ge[0]["hesap_durumu"] == "tam" and ge[0]["cikti_surumu"] == "1.1"
+    assert ge[0]["girdi_sha16"] == g["sha16"] and ge[0]["hesap_durumu"] == "tam" and ge[0]["cikti_surumu"] == "1.2"
 
 
 def test_portfoy_finans_dsg_sonucu_bir_kez(monkeypatch):
@@ -174,12 +178,13 @@ def test_portfoy_finans_dsg_sonucu_bir_kez(monkeypatch):
     monkeypatch.setattr(pfs.pt, "santraller", lambda *a, **k: [{"id": "p1", "name": "A", "capacity_kwp": 100.0, "tz": TZ, "params_json": {}}])
     monkeypatch.setattr(pfs.fe, "son", lambda *a, **k: {"kayitli": True, "id": "k1", "bilesenler": [], "uretim": {"planlanan": {"mwh": 1.0}, "gerceklesen": {"mwh": 1.0}, "sapma": {"mwh": 0.0, "pct": 0.0}},
                                                         "uzlastirma": {"santral_tasir": True}, "toplam": {"tutar_tl": 10.0, "nitelik": "hesaplanan", "giren": 1, "eksik": 0}, "donem": {},
-                                                        "meta": {"segment": "lisansli_serbest", "hesap_durumu": "kismi", "girdi": {"sha16": "abc"}}})
+                                                        "mercekler": {"nakit": {"bilesenler": [], "toplam": {"tutar_tl": 10.0, "nitelik": "hesaplanan", "giren": 1, "eksik": 0}}},   # Faz 3 tur 2 (FD-02): kayıtlı sonuç nakit merceği taşımalı, aksi eski biçim → yeniden hesap
+                                                        "meta": {"segment": "lisansli_serbest", "hesap_durumu": "kismi", "girdi": {"sha16": "abc"}, "cikti_surumu": "1.2"}})
     monkeypatch.setattr(pfs.sd, "donem", lambda *a, **k: sayac.__setitem__("sd", sayac["sd"] + 1) or {"durum": "ok"})
     monkeypatch.setattr(pfs.pv, "uyelik_anlik", lambda *a, **k: []); monkeypatch.setattr(pfs.pv, "sozlesme_anlik", lambda *a, **k: [])
     dsg = {"durum": "ok", "meta": {"hesap_durumu": "senaryo", "fiyat": {"sha16": "f1"}}, "dsg": {}, "perspektifler": {}, "uyeler": []}
     monkeypatch.setattr(pfs.pf, "birlestir", lambda *a, **k: {"toplam": {"tutar_tl": 10.0, "nitelik": "hesaplanan"}})   # saf birleştirme ayrı testlerde; burada çağrı sayısı ve meta
     out = pfs.donem("t", "p", "2026-10", bugun=date(2026, 11, 12), dsg_sonuc=dsg)
-    assert sayac["sd"] == 0 and out["meta"]["cikti_surumu"] == "1.1" and out["meta"]["hesap_durumu"] == "senaryo"
+    assert sayac["sd"] == 0 and out["meta"]["cikti_surumu"] == "1.2" and out["meta"]["hesap_durumu"] == "senaryo"
     assert out["meta"]["girdi"]["santraller"]["A"] == {"kaynak": "kayıtlı", "kayit_id": "k1", "girdi_sha16": "abc", "hesap_durumu": "kismi", "hata": None}
     assert out["meta"]["girdi"]["dsg_fiyat"]["sha16"] == "f1" and len(out["meta"]["girdi"]["sha16"]) == 16

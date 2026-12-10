@@ -115,8 +115,12 @@ def run_hybrid_training(
     historical_meteo,
     plant_ctx: dict,
     plant_name: str = "Santral",
+    sabit_fizik: Optional[dict] = None,
 ) -> HybridUIResult:
     """Hibrit modeli eğitir; UI'nın 'Hibritle iyileştir' butonu bunu çağırır.
+
+    07.12.2026 (B/C ayrışması): `sabit_fizik={"eta_bos","bg",...}` verildiyse HybridResidualModel fizik parametrelerini yeniden
+    uydurmaz; servis edilen Mod B kalibrasyonunu taban alır (bkz. hybrid_residual.calibrate).
 
     Meteo paylaşımı: HistoricalData.data'ya ghi/t_air/wind_speed kolonları
     historical_meteo'dan REINDEX ile enjekte edilir — HybridResidualModel
@@ -146,7 +150,7 @@ def run_hybrid_training(
 
         profil = _plant_profile(plant_ctx, plant_name)
         model = HybridResidualModel(profil)
-        model.calibrate(HistoricalData(plant_id=profil.plant_id, data=df))
+        model.calibrate(HistoricalData(plant_id=profil.plant_id, data=df), sabit_fizik=sabit_fizik)
 
         r = dict(getattr(model, "_training_report", {}) or {})
 

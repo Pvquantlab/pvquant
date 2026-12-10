@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pvquant.meteo_atlas.oneri_matrisi/1.0.1",
+  "title": "PVQuant Türkiye Meteoroloji Atlası — literatür öneri matrisi v1.0.1",
+  "type": "object",
+  "required": [
+    "sema",
+    "surum",
+    "tarih",
+    "nitelik",
+    "danisma",
+    "degerlendirmeler",
+    "kaynak_planlari",
+    "kaynaklar",
+    "otomatik_zincir"
+  ],
+  "properties": {
+    "sema": {
+      "const": "pvquant.meteo_atlas.oneri_matrisi"
+    },
+    "surum": {
+      "const": "1.0.1"
+    },
+    "danisma": {
+      "type": "object",
+      "required": [
+        "otomatik_plan_degistirmez",
+        "ampirik_kanittan_ayri"
+      ],
+      "properties": {
+        "otomatik_plan_degistirmez": {
+          "const": true
+        },
+        "ampirik_kanittan_ayri": {
+          "const": true
+        }
+      }
+    },
+    "degerlendirmeler": {
+      "type": "array",
+      "minItems": 21,
+      "maxItems": 21,
+      "items": {
+        "$ref": "#/$defs/degerlendirme"
+      }
+    },
+    "kaynak_planlari": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "required": [
+          "bolge",
+          "ghi",
+          "t2m",
+          "ws10"
+        ],
+        "properties": {
+          "bolge": {
+            "$ref": "#/$defs/bolge"
+          },
+          "ghi": {
+            "$ref": "#/$defs/plan"
+          },
+          "t2m": {
+            "$ref": "#/$defs/plan"
+          },
+          "ws10": {
+            "$ref": "#/$defs/plan"
+          }
+        }
+      }
+    },
+    "kaynaklar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kanit_id"
+        ],
+        "properties": {
+          "kanit_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+$"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "bolge": {
+      "enum": [
+        "marmara",
+        "ege",
+        "akdeniz",
+        "ic_anadolu",
+        "karadeniz",
+        "dogu_anadolu",
+        "guneydogu_anadolu"
+      ]
+    },
+    "plan": {
+      "enum": [
+        "cams",
+        "era5",
+        "era5_land",
+        "nasa_power",
+        "pvgis",
+        "nwp_arsiv",
+        "otomatik_zincir"
+      ]
+    },
+    "degerlendirme": {
+      "type": "object",
+      "required": [
+        "kimlik",
+        "bolge",
+        "parametre",
+        "en_iyi_veri_seti",
+        "onerilen_urun_surum",
+        "sinanan_urun_surumleri",
+        "oneri_turu",
+        "guven",
+        "guven_gerekcesi",
+        "bagimsiz_kanit_sayisi",
+        "bagimsiz_kanit_listesi",
+        "ozet_bagimli",
+        "kaynaklar",
+        "kisitlar",
+        "pvquant_baslangic_kaynagi",
+        "otomatik_plan_degisti"
+      ],
+      "properties": {
+        "kimlik": {
+          "type": "string",
+          "pattern": "^(marmara|ege|akdeniz|ic_anadolu|karadeniz|dogu_anadolu|guneydogu_anadolu)\\.(ghi|t2m|ws10)$"
+        },
+        "bolge": {
+          "$ref": "#/$defs/bolge"
+        },
+        "parametre": {
+          "enum": [
+            "ghi",
+            "t2m",
+            "ws10"
+          ]
+        },
+        "en_iyi_veri_seti": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oneri_turu": {
+          "enum": [
+            "karsilastirmali",
+            "en_iyi_dogrulanmis",
+            "dolayli",
+            "yok"
+          ]
+        },
+        "guven": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "INSUFFICIENT"
+          ]
+        },
+        "bagimsiz_kanit_sayisi": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bagimsiz_kanit_listesi": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kanit_id",
+              "duzey"
+            ],
+            "properties": {
+              "duzey": {
+                "enum": [
+                  "E1",
+                  "E2"
+                ]
+              }
+            }
+          }
+        },
+        "ozet_bagimli": {
+          "type": "boolean"
+        },
+        "kaynaklar": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kanit_id",
+              "kayit_var"
+            ],
+            "properties": {
+              "kayit_var": {
+                "const": true
+              }
+            }
+          }
+        },
+        "kisitlar": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pvquant_baslangic_kaynagi": {
+          "$ref": "#/$defs/plan"
+        },
+        "otomatik_plan_degisti": {
+          "const": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "guven": {
+                "enum": [
+                  "LOW",
+                  "INSUFFICIENT"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pvquant_baslangic_kaynagi": {
+                "const": "otomatik_zincir"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "guven": {
+                "const": "INSUFFICIENT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "alternatif_veri_seti": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "guven": {
+                "const": "MEDIUM"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "bagimsiz_kanit_sayisi": {
+                "minimum": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "guven": {
+                "const": "HIGH"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "bagimsiz_kanit_sayisi": {
+                "minimum": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "oneri_turu": {
+                "const": "karsilastirmali"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "karsilastirma"
+            ],
+            "properties": {
+              "karsilastirma": {
+                "type": "object",
+                "required": [
+                  "karsi_urun"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "en_iyi_veri_seti": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "oneri_turu": {
+                "const": "yok"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

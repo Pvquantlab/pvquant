@@ -1,0 +1,10 @@
+[Unit]
+Description=PVQuant OPS rapor — her gün 09:00 Europe/Istanbul
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 Europe/Istanbul
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

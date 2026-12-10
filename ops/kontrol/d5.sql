@@ -1,0 +1,24 @@
+-- PVQuant OPS D5 (SALT-OKUNUR). Değişkenler: :sha (kısa HEAD), :golge_santral (uuid), :baslangic (timestamptz).
+-- Çıktı satırları `sql.<ad>=<deger>`; değerlendirme degerlendir.py'de. pvq_ops rolü RLS'e tabidir: kiracı politikası
+-- için sahte tenant bağlamı SET LOCAL ile verilir; ops için ayrıca `USING (true)` SELECT politikaları vardır (mod_c_aktivasyon, forecast_runs, ml_models; pvq_ops_rol.sql).
+START TRANSACTION READ ONLY;
+SET LOCAL app.tenant_id = '00000000-0000-0000-0000-000000000000';
+SET LOCAL statement_timeout = '60s';
+SELECT 'sql.alembic=' || coalesce(string_agg(version_num, ','), '') FROM alembic_version;
+SELECT 'sql.yayin_kosu=' || count(*) FROM forecast_runs WHERE run_at > :'baslangic'::timestamptz AND etiket = 'yayin';
+SELECT 'sql.yayin_kunye_eski=' || count(*) FROM forecast_runs WHERE run_at > :'baslangic'::timestamptz AND etiket = 'yayin' AND coalesce(yazilim_surumu,'') NOT LIKE '%g' || :'sha';
+SELECT 'sql.yayin_c=' || count(*) FROM forecast_runs WHERE run_at > :'baslangic'::timestamptz AND etiket = 'yayin' AND mode = 'C';
+SELECT 'sql.musteri_c_toplam=' || count(*) FILTER (WHERE mode = 'C' AND coalesce(etiket,'') <> 'golge') FROM forecast_runs;
+SELECT 'sql.artefaktli_musteri=' || count(*) FILTER (WHERE (ml_model_id IS NOT NULL OR artefakt_sha16 IS NOT NULL) AND coalesce(etiket,'') <> 'golge') FROM forecast_runs;
+SELECT 'sql.aktivasyon=' || count(*) FROM mod_c_aktivasyon;
+SELECT 'sql.aktif_sampiyon=' || count(*) FROM ml_models WHERE active AND onay_durumu = 'sampiyon';
+SELECT 'sql.santral_yayin=' || count(*) FROM forecast_runs WHERE run_at > :'baslangic'::timestamptz AND etiket = 'yayin' AND plant_id = :'golge_santral'::uuid;
+SELECT 'sql.golge_ab=' || count(DISTINCT mode) FROM forecast_runs WHERE run_at > :'baslangic'::timestamptz AND etiket = 'golge' AND plant_id = :'golge_santral'::uuid AND mode IN ('A','B');
+SELECT 'sql.golge_c=' || count(*) FROM forecast_runs WHERE run_at > :'baslangic'::timestamptz AND etiket = 'golge' AND plant_id = :'golge_santral'::uuid AND mode = 'C';
+SELECT 'sql.golge_job=' || count(*) FROM jobs_log WHERE job = 'golge_tahmin' AND started > :'baslangic'::timestamptz;
+SELECT 'sql.golge_c_sebep=' || coalesce(string_agg(DISTINCT sonuc_json->>'golge_c', ','), '') FROM jobs_log WHERE job = 'golge_tahmin' AND started > :'baslangic'::timestamptz;
+SELECT 'sql.golge_ilk=' || coalesce(min(run_at)::text, '') FROM forecast_runs WHERE etiket = 'golge';
+SELECT 'sql.politika=' || count(*) FROM pg_policies;
+SELECT 'sql.kosu_toplam=' || count(*) || '|' || coalesce(max(run_at)::text, '') FROM forecast_runs;
+SELECT 'sql.nabiz_yas_dk=' || coalesce(round(extract(epoch FROM now() - max(zaman)) / 60)::text, '') FROM sistem_nabiz WHERE bilesen = 'worker';
+ROLLBACK;

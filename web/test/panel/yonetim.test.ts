@@ -24,7 +24,7 @@ test("platform istemcisi: ayrı jeton anahtarı, müşteri jetonuna dokunmaz", (
 });
 
 test("müşteri paneli: GelenTalepler ve başvuru uçları yok", () => {
-  const portfoy = oku("features/sayfalar/Portfoy.tsx");
+  const portfoy = oku("features/sayfalar/Portfoyler.tsx");   // Faz 3 tur 2 P7: Portfoy.tsx kaldırıldı; müşteri Portföy sayfası
   assert.doesNotMatch(portfoy, /<GelenTalepler/);
   assert.doesNotMatch(portfoy, /function GelenTalepler/);
   const client = oku("api/client.ts");
@@ -160,7 +160,7 @@ test("Faz 6: Ayarlar (kimlik kurulus) menüde ve App'te; Portföy yönetim kartl
   assert.match(kabuk, /ikiAdimKurulmali \? <IkiAdimKapisi onTamam=/);
   const app = oku("App.tsx");
   assert.match(app, /\{sayfa === "kurulus" && <Kurulus santralYenile=\{santralYenile\} \/>\}/);
-  const portfoy = oku("features/sayfalar/Portfoy.tsx");
+  const portfoy = oku("features/sayfalar/Portfoyler.tsx");   // Faz 3 tur 2 P7: Portfoy.tsx kaldırıldı
   for (const b of ["<DisErisim", "<SantralArsivi", "<Paylasimlar", "<HesapVeEkip", "function DisErisim", "function HesapVeEkip"]) assert.doesNotMatch(portfoy, new RegExp(b), b);
   const kurulus = oku("features/sayfalar/Kurulus.tsx");
   assert.match(oku("features/sayfalar/Paylasim.tsx"), /function Paylasimlar/);   // v2.608 (Faz 5 F5-A): paylaşım kendi sayfasında

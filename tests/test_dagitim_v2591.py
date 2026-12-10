@@ -44,11 +44,20 @@ def test_hatali_paylar_hesap_yok_ve_bos_durumlar():
     with pytest.raises(ValueError):
         dg.agirliklar(UY, "yok")
     assert dg.dagit(None, UY, "sapma")["nitelik"] == "eksik" and dg.dagit(GRUP, {}, "sapma")["satirlar"] == []
-    # ağırlık toplamı sıfır → eşit pay + not
+    # Faz 3 tur 2 PK-02: ağırlık toplamı sıfır → EŞİT PAYA DÜŞÜŞ YOK; grup tutarı ≠ 0 → «hesaplanamadı», dağıtılamayan ayrı; grup tutarı 0 → pay «—», dağıtılan 0
     uy0 = {a: {**v, "grup_payi_mwh": 0.0} for a, v in UY.items()}
     d0 = dg.dagit(GRUP, uy0, "sapma")
-    assert {s["santral"]: s["pay_pct"] for s in d0["satirlar"]} == {"A": 50.0, "B": 50.0} and any("eşit pay" in n for n in d0["notlar"])
-    assert dg.dagit(GRUP, UY, "ozel")["notlar"][-1].startswith("özel kuralda pay tablosu yok")
+    assert d0["durum"] == "hesaplanamadi" and d0["dagitilamayan_tl"] == GRUP and all(s["pay_pct"] is None and s["grup_payi_tl"] is None for s in d0["satirlar"])
+    assert {s["santral"]: s["edt_bireysel_tl"] for s in d0["satirlar"]} == {"A": -300.0, "B": 0.0} and not any("eşit pay uygulandı" in n for n in d0["notlar"])
+    d00 = dg.dagit(0.0, uy0, "sapma")
+    assert d00["durum"] == "ok" and all(s["pay_pct"] is None and s["grup_payi_tl"] == 0.0 for s in d00["satirlar"]) and d00["dagitilamayan_tl"] == 0.0
+    assert "pay tablosu yok" in dg.dagit(GRUP, UY, "ozel")["hata"] and dg.dagit(GRUP, UY, "ozel")["satirlar"] == []
+    # D-3: paylar plant_id anahtarlı; ad yedeği okumada
+    uyid = {"A": {**UY["A"], "plant_id": "11111111-1111-4111-8111-111111111111"}, "B": {**UY["B"], "plant_ids": ["22222222-2222-4222-8222-222222222222"]}}
+    dd = dg.dagit(GRUP, uyid, "sabit_pay", {"paylar": {"11111111-1111-4111-8111-111111111111": 0.7, "22222222-2222-4222-8222-222222222222": 0.3}})
+    assert {s["santral"]: s["pay_pct"] for s in dd["satirlar"]} == {"A": 70.0, "B": 30.0}
+    # PK-01: toplayıcıda sapma anahtarı Σ abs(e) (sapma_mwh 9/4), DSG'de grupta netleşen (6/4)
+    assert dg.agirliklar(UY, "sapma", tur="toplayici")[0]["A"] == pytest.approx(9 / 13) and dg.agirliklar(UY, "sapma")[0]["A"] == pytest.approx(0.6)
 
 
 def test_uc_perspektif_ve_nitelik():

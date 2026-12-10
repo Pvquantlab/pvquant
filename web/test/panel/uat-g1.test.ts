@@ -86,7 +86,7 @@ test("G2: SCADA metni koşullu, Portföy «tahmin hazır», dar sütun tablolar�
   assert.match(s, /\{!\(o\.saglik\?\.son_scada_iso && gunAnahtari\(Date\.parse\(o\.saglik\.son_scada_iso\), o\.tz\) === gunAnahtari\(Date\.now\(\), o\.tz\)\) && \([^\n]*\n\s*<p className="t-ikincil"[^>]*>\s*Gerçekleşen üretimi görmek için bugünün SCADA verisini yükleyin\./, "Y-2: bugün ölçüm varken metin yok (ham ISO + gunAnahtari)");
   assert.match(oku("../../src/api/client.ts"), /son_scada: trTarih\(sonScada\), son_scada_iso: sonScada \?\? null,/, "Y-2: uyarlaOzet ham ISO taşır");
   assert.match(oku("../../src/api/types.ts"), /son_scada_iso\?: string \| null;/);
-  const p = oku("../../src/features/sayfalar/Portfoy.tsx");
+  const p = oku("../../src/features/sayfalar/portfoy/KgupHazirlik.tsx");   // Faz 3 tur 2 P7: KGÜP hazırlık kartı Portfoy.tsx'ten Genel bakış'a taşındı (bileşen dosyası)
   assert.match(p, /\$\{sayiTr\(t\.program_yukumlu\)\} tahmin hazır`/, "Y-4: sayaç «tahmin hazır»");
   assert.match(p, /pr\.hazir === true \? \["rozet-ok", "tahmin hazır"\]/, "Y-4: satır rozeti «tahmin hazır»");
   assert.doesNotMatch(p, /\["rozet-ok", "hazır"\]/);
@@ -103,7 +103,7 @@ test("G2: SCADA metni koşullu, Portföy «tahmin hazır», dar sütun tablolar�
 });
 
 test("G2: iskelet yükseklikleri gerçek içerikle, kaydırma yeni içerikle aynı karede, 404/409/422 olumsuz bellek", () => {
-  assert.match(oku("../../src/features/sayfalar/FinansalEtki.tsx"), /\{\[0, 1, 2, 3, 4\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}/, "O-1: 5 «toplama girmeyen» iskelet satırı (QA: gerçek 4–6)");
+  assert.match(oku("../../src/features/sayfalar/finans/cerceve.tsx"), /\{\[0, 1, 2, 3, 4\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}/, "O-1: 5 «toplama girmeyen» iskelet satırı (QA: gerçek 4–6; Faz 2 UX: finans/cerceve.tsx)");
   assert.match(oku("../../src/features/sayfalar/Tahminler.tsx"), /nc === undefined \? <YerTutucu yukseklik=\{70\} \/>/, "O-1: 6 saat kartı iskeleti 70 px");
   assert.match(oku("../../src/features/sayfalar/Digerleri.tsx"), /<Kart baslik="Zamanlanmış gönderim"><YerTutucu yukseklik=\{250\} \/><\/Kart>/, "O-1: zamanlanmış gönderim iskeleti 250 px");
   const a = oku("../../src/App.tsx");
@@ -150,7 +150,7 @@ test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabak
   assert.match(t, /<span className="rozet rozet-notr rozet-kucuk" title=\{o\.not \?\? "Hafta sonuna denk geliyor/);
   assert.doesNotMatch(t, /o\.kaynak_turu === "mevzuat" \? "rozet-ok"/);
   assert.match(oku("../../src/features/santralim/Santralim.tsx"), /stroke="var\(--chart-p50-future\)"[^\n]*\n\s*strokeWidth=\{vurgu \? 2\.4 : 1\.4\}/, "U-3: profil tahmin mavisi");
-  for (const f of ["../../src/features/sayfalar/Takvim.tsx", "../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/Portfoyler.tsx", "../../src/features/sayfalar/Hakkinda.tsx", "../../src/features/sayfalar/Digerleri.tsx", "../../src/features/sayfalar/Mutabakat.tsx", "../../src/features/sayfalar/Dogruluk.tsx"])
+  for (const f of ["../../src/features/sayfalar/Takvim.tsx", "../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/finans/DonemSonucu.tsx", "../../src/features/sayfalar/finans/YarininRiski.tsx", "../../src/features/sayfalar/finans/MutabakatSekmesi.tsx", "../../src/features/sayfalar/finans/AbonelikDegeri.tsx", "../../src/features/sayfalar/finans/PortfoySonucu.tsx", "../../src/features/sayfalar/Portfoyler.tsx", "../../src/features/sayfalar/Hakkinda.tsx", "../../src/features/sayfalar/Digerleri.tsx", "../../src/features/sayfalar/Mutabakat.tsx", "../../src/features/sayfalar/Dogruluk.tsx"])
     assert.doesNotMatch(oku(f), /--amber-zemin|--amber-metin|--amber\b/, `amber jetonu durum için kullanılmaz: ${f}`);
   const d = oku("../../src/features/sayfalar/Digerleri.tsx");
   assert.match(d, /const enb = Math\.max\(1, Math\.max\(\.\.\.degerler\.map\(\(v\) => Math\.abs\(v \?\? 0\)\)\) \* 1\.2\);[\s\S]{0,300}const tepe = \(kat <= 1 \? 1 : kat <= 2 \? 2 : kat <= 5 \? 5 : 10\) \* us;/, "U-6: eksen ucu veriden");
@@ -161,7 +161,7 @@ test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabak
   assert.match(css, /\.plat-rozet-sari \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); \}/);
   assert.match(css, /\.ayar-durum\.uyari \{ color: var\(--uyari-metin\); \}/);
   assert.doesNotMatch(oku("../../src/features/sayfalar/Dogruluk.tsx"), /rozet-amber/);
-  for (const f of ["../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/Portfoyler.tsx"]) assert.match(oku(f), /eylem: "rozet-dikkat", oneri: "rozet-notr", bilgi: "rozet-notr"/, `${f}: eylem > öneri`);
+  for (const f of ["../../src/lib/finansMetin.ts", "../../src/lib/portfoyMetin.ts"]) assert.match(oku(f), /eylem: "rozet-dikkat", oneri: "rozet-notr", bilgi: "rozet-notr"/, `${f}: eylem > öneri`);   // Faz 2 UX: FEM sözlüğü lib/finansMetin.ts; Faz 3 tur 2 P7: Portföy sözlüğü lib/portfoyMetin.ts (Portfoyler.tsx kök yalnız durum)
   assert.doesNotMatch(oku("../../src/features/sayfalar/Mutabakat.tsx"), /\? "hata" : mesaj\.ton/, "QA İ-3: uyarı «hata» sınıfıyla basılmaz");
 });
 
@@ -170,7 +170,8 @@ test("G3-C: Cipler bileşeni ve beş çok bilgili çip, Santralim katlamaları, 
   const p = oku("../../src/features/sayfalar/parcalar.tsx");
   assert.match(p, /export function Cipler\(\{ items, title \}: \{ items: \(string \| false \| null \| undefined\)\[\]; title\?: string \}\)/);
   assert.match(p, /<span className="dugme-sira kart-arac" title=\{title\}>\{liste\.map\(\(x, i\) => <span key=\{i\} className="cip">\{x\}<\/span>\)\}<\/span>/);
-  for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 2], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
+  // Faz 2 UX (02.12.2026): Finansal etki sayfasında çip şeridi yok — rozet/çip azaltma (02 §7); özet metinleri ayrıntı summary satırında
+  for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 0], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
     assert.equal((oku(f).match(/<Cipler items=\{/g) ?? []).length, n, `${f}: ${n} Cipler`);
   const s = oku("../../src/features/santralim/Santralim.tsx");
   assert.match(s, /<Katla ozet="Saatlik kıyas tablosu" not=\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet rozetleri yukarıda`\}>/);
@@ -200,7 +201,7 @@ test("G4-A web: kapsama satırı KPI ile aynı payda; boş kümede yanıltıcı 
   assert.match(d, /alt=\{b \? `ölçülen \$\{sayiTr\(b\.olcum\.olculdu_saat\)\} \/ \$\{sayiTr\(b\.olcum\.beklenen_saat\)\} saat \(gece dahil tüm saatler\); \$\{b\.olcum\.sinir_etiketi\}` : undefined\}/);
   assert.match(oku("../../src/features/sayfalar/Kgup.tsx"), /rv\.saatler\.length === 0\s*\? <p className="soluk t-ikincil"[^>]*>Bugün için kalan üretim saati yok;/, "G4-10/Q-23");
   assert.match(oku("../../src/features/sayfalar/Sayac.tsx"), /r\.saat_tahmini \? yuzde\(r\.olc_fark_pct\) : r\.saat_ortak \? <span className="soluk">aynı<\/span> : "—"/, "G4-10/Q-17");
-  assert.match(oku("../../src/features/sayfalar/Portfoy.tsx"), /\$\{sayiTr\(\(p\?\.santraller \?\? \[\]\)\.filter\(\(r\) => r\.bugun_kwh == null \|\| r\.yarin_kwh == null\)\.length\)\} santralde tam gün tahmini yok; toplam gösterilmez/, "G4-10/Q-13");
+  // Faz 3 tur 2 P7: Q-13 pini (eski Portföy sayfasının kiracı geneli üretim KPI'sı) sayfayla birlikte kalktı; kiracı geneli «Tüm santrallerim» sanal portföyü sunucu tarafında sonra
 });
 
 test("G4-B web (K-A/K-B): bildirim muhatabı satırı, Plan dışı sözlükte, DSG kartı adlandırma + açıklama", () => {
@@ -212,10 +213,8 @@ test("G4-B web (K-A/K-B): bildirim muhatabı satırı, Plan dışı sözlükte, 
   assert.match(s, /KESINLIK_AD: Record<string, string> = \{ dogrulandi: "doğrulandı", kismen: "kısmen doğrulandı", dogrulanamadi: "doğrulanamadı" \}/);
   assert.match(oku("../../src/lib/durum.ts"), /plan_disi: \{ etiket: "Plan dışı", sinif: "rozet-notr" \}/, "plan dışı nötr rozet — uyarı/alarm değil");
   assert.match(oku("../../src/api/types.ts"), /export interface BildirimBilgisi \{ muhatap: string; muhatap_etiketi: string; kesinlik: string; dayanak: string; not: string \}/);
-  const p = oku("../../src/features/sayfalar/Portfoy.tsx");
-  assert.match(p, /MWh \$\{dsg\.gosterge === false \? "grup payı \(eşik sonrası\)" : "net sapma"\}/, "K-B adlandırma");
-  assert.match(p, /EDT ve KÜPST ayrı uzlaştırma kalemleridir, tek başına maliyetin toplamı değildir/, "K-B açıklama");
-  assert.doesNotMatch(p, /MWh net sapma`\}/, "eski etiket hesap modunda kalmaz");
+  // Faz 3 tur 2 P7: K-B pinleri (eski Portföy sayfası DSG kartı) sayfayla kalktı; DSG netleşmesi artık Portföy › Netleşme ve maliyet alanında (portfoy/NetlesmeMaliyet.tsx)
+  assert.match(oku("../../src/features/sayfalar/portfoy/NetlesmeMaliyet.tsx"), /dengesizlik tutarı santrallerin tek başına tutarlarının yerine geçer/, "K-B çift sayım koruması");
   const g = oku("../../src/features/genel/GenelBakis.tsx");
   assert.match(g, /MUTABAKAT_OZET\[r\.mutabakat_durum \?\? ""\] \?\? \(r\.mutabakat_durum === "saglikli" \? ", uzlaştırma belgeleri yüklü" : ""\)/, "«belgeler yüklü» yalnız sağlıklı boyutta (QA İ/Ö-14)");
   assert.match(g, /uygulanmiyor: "; uzlaştırma bildirimi bu santralde takip edilmiyor"/);

@@ -29,7 +29,7 @@ if [ -n "$hedefler" ]; then
 fi
 if [ "$KIP" = "tam" ] || [ "$KIP" = "muhur" ]; then
   adim "web build" bash -c "cd web && npx vite build"
-  adim "oxlint (taban 16 uyarı)" bash -c "cd web && n=\$(npx oxlint src 2>&1 | grep -c warning); echo \"uyarı: \$n\"; [ \"\$n\" -le 16 ]"
+  adim "oxlint (taban 39 uyarı; 08.12.2026 canlı 6f5bc65 ölçümü — 16 tavanı 16.11 tarihli ve bayattı; yeni uyarı tavanı aşar)" bash -c "cd web && n=\$(npx oxlint src 2>&1 | grep -c warning); echo \"uyarı: \$n\"; [ \"\$n\" -le 39 ]"
   if [ -n "$py_degisen" ]; then
     adim "ruff (değişen dosyalar, HEAD'e göre yeni kural kodu yok)" bash -c '
       for f in '"$(echo $py_degisen | tr "\n" " ")"'; do

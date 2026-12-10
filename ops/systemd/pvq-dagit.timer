@@ -1,0 +1,10 @@
+[Unit]
+Description=PVQuant OPS dağıtım yürütücüsü — her 15 dakika (onay dosyası yoksa anında çıkar)
+
+[Timer]
+OnCalendar=*:05/15
+Persistent=false
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

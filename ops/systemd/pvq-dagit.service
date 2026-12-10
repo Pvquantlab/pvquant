@@ -1,0 +1,16 @@
+[Unit]
+Description=PVQuant Operasyon Ajanı — ön-onaylı dağıtım yürütücüsü (varsayılan KURU; yapay zekâ girdisi yok)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pvquant-ops/kontrol/dagit.sh
+EnvironmentFile=-/etc/pvquant-ops/ops.env
+TimeoutStartSec=2700
+Nice=5
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/var/lib/pvquant-ops /opt/pvquant /etc/pvquant-ops/onay
+NoNewPrivileges=yes

@@ -1,0 +1,10 @@
+[Unit]
+Description=PVQuant OPS kimlik — Pazartesi 08:45 Europe/Istanbul
+
+[Timer]
+OnCalendar=Mon *-*-* 08:45:00 Europe/Istanbul
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

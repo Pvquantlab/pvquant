@@ -76,7 +76,7 @@ def test_t05_t06_sicil_metinleri():
     assert "01.11.2026 12:00" in ks.V100_DAYANAK and "94,00" in ks.V100_DAYANAK
     assert "hukuki dayanağı olmayan varsayım" in kr.BELIRSIZ_2027_GEREKCE and "14.11.2026" in kr.BELIRSIZ_2027_GEREKCE
     assert kr.BELIRSIZ_2027_GEREKCE is ks.BELIRSIZ_2027_GEREKCE
-    v100 = next(k for k in ks.SICIL if k.surum == "V100"); assert v100.dogrulama == "cikarim"   # durum değişmedi
+    v100 = next(k for k in ks.SICIL if k.surum == "V100"); assert v100.dogrulama == "dogrulandi"   # Faz 3 tur 2 (M-07): 14911 «doğrulandı» (02 R-23/R-31); metin aynı
     assert len(ks.sicil_sha16()) == 16
 
 

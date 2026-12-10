@@ -102,11 +102,11 @@ def test_onaysiz_veya_bozuk_dosya_pickle_yuklenmez(tmp_path):
     yol, sha = _dosya(tmp_path, pickle.dumps({"tur": "sahte"}))
     yukle, cagri = _sayac(_uyumlu_model())
     g = _girdi()
-    mb.ml_artefakti_sec(g, yol, mb.mod_c_aktivasyon(_ayar(mod_c_musteri="acik", mod_c_onayli_artefakt="baskasha0000000")), yukle=yukle, sha16=fs._artefakt_sha16)
+    mb.ml_artefakti_sec(g, yol, mb.mod_c_aktivasyon(_ayar(mod_c_musteri="acik", mod_c_onayli_artefakt="baskasha0000000")), yukle=yukle, sha16=fs._artefakt_sha16, santral_onay={"durum": "acik", "artefakt_sha16": sha})
     assert (g.mode, g.geri_dusus) == ("B", "hibrit_artefakt_onaysiz") and cagri == []
     bozuk, _ = _dosya(tmp_path, b"bu bir pickle degil")                                       # bozuk dosya: sha onaylı değil → açılmaz
     g = _girdi()
-    mb.ml_artefakti_sec(g, bozuk, mb.mod_c_aktivasyon(_ayar(mod_c_musteri="acik", mod_c_onayli_artefakt=sha)), yukle=fs._model_yukle, sha16=fs._artefakt_sha16)
+    mb.ml_artefakti_sec(g, bozuk, mb.mod_c_aktivasyon(_ayar(mod_c_musteri="acik", mod_c_onayli_artefakt=sha)), yukle=fs._model_yukle, sha16=fs._artefakt_sha16, santral_onay={"durum": "acik", "artefakt_sha16": sha})
     assert (g.mode, g.geri_dusus) == ("B", "hibrit_artefakt_onaysiz")
 
 
@@ -116,23 +116,26 @@ def test_onayli_ama_uyumsuz_b_onayli_uyumlu_c(tmp_path):
     # uyumsuz: sınıf adı farklı / sürüm farklı / özellik şeması farklı
     yukle, cagri = _sayac({"tur": "sahte"})
     g = _girdi()
-    mb.ml_artefakti_sec(g, yol, akt, yukle=yukle, sha16=fs._artefakt_sha16)
+    mb.ml_artefakti_sec(g, yol, akt, yukle=yukle, sha16=fs._artefakt_sha16, santral_onay={"durum": "acik", "artefakt_sha16": sha})
     assert (g.mode, g.geri_dusus) == ("B", "hibrit_artefakt_uyumsuz") and cagri == [yol]
     m = _uyumlu_model()
     m.MODEL_VERSION = "9.9.9"
     g = _girdi()
-    mb.ml_artefakti_sec(g, yol, akt, yukle=_sayac(m)[0], sha16=fs._artefakt_sha16)
+    mb.ml_artefakti_sec(g, yol, akt, yukle=_sayac(m)[0], sha16=fs._artefakt_sha16, santral_onay={"durum": "acik", "artefakt_sha16": sha})
     assert g.geri_dusus == "hibrit_artefakt_uyumsuz"
     m = _uyumlu_model()
     m._booster = _Booster(hr.FEATURE_COLUMNS[:-1])
     g = _girdi()
-    mb.ml_artefakti_sec(g, yol, akt, yukle=_sayac(m)[0], sha16=fs._artefakt_sha16)
+    mb.ml_artefakti_sec(g, yol, akt, yukle=_sayac(m)[0], sha16=fs._artefakt_sha16, santral_onay={"durum": "acik", "artefakt_sha16": sha})
     assert g.geri_dusus == "hibrit_artefakt_uyumsuz"
     assert mb.artefakt_uyumlu(_uyumlu_model()) == (True, None)
     # uyumlu + onaylı → C
     m = _uyumlu_model()
     g = _girdi()
     mb.ml_artefakti_sec(g, yol, akt, yukle=_sayac(m)[0], sha16=fs._artefakt_sha16)
+    assert (g.mode, g.geri_dusus) == ("B", "mod_c_santral_onaysiz")   # C2: santral onay kaydı yoksa C servis edilmez
+    g = _girdi()
+    mb.ml_artefakti_sec(g, yol, akt, yukle=_sayac(m)[0], sha16=fs._artefakt_sha16, santral_onay={"durum": "acik", "artefakt_sha16": sha})
     assert (g.mode, g.model is m, g.artefakt_sha16, g.geri_dusus) == ("C", True, sha, None)
 
 
@@ -157,9 +160,9 @@ def test_kalibrasyon_yazari_aktivasyon_notu_ve_kapi_degismedi():
     import inspect
 
     from pvquant.services import calib_service as cs
-    src = inspect.getsource(cs.kalibre_et)
+    src = inspect.getsource(cs.kalibre_et) + inspect.getsource(cs._hibrit_degerlendir) + inspect.getsource(cs._artefakt_yaz)   # 07.12 ayrışma: akış üç yardımcıya bölündü
     assert "musteri_aktivasyon" in src and "aylık kalibrasyon müşteri aktivasyonu vermez" in src
-    assert "INSERT INTO ml_models" in src and "active) VALUES(:t,:p,:y,:r,true)" in src         # yazıcı/ kayıt sözleşmesi değişmedi
+    assert "INSERT INTO ml_models" in src and "onay_durumu,holdout_json,kiyas_json,red_neden)" in src and "sampiyon_karari(" in src   # C2: değişmez kayıt + champion/challenger
     assert "gate_min_improvement_pct" in src and "gate_wmape_ceiling" in src                      # kapı eşikleri ayardan, dokunulmadı
     assert "kalibre_et(plant[\"tenant_id\"], plant, hibrit=True)" in (KOK / "apps/worker/main.py").read_text()   # zamanlı iş kapatılmadı
     assert "ml_artefakti_sec" in inspect.getsource(fs.girdileri_topla) and "_model_yukle(ml.artifact_path)" not in inspect.getsource(fs.girdileri_topla)

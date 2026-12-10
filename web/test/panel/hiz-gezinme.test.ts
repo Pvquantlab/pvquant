@@ -34,7 +34,7 @@ test("Santralim: her veri efekti yarış korumalı, ikincil kartlar özet gelinc
   assert.match(s, /const \[altRef, altGorunur\] = useGorunur<HTMLElement>\(\);/);
   assert.equal((s.match(/if \(!santralGorunur\) return;/g) ?? []).length, 3, "santral bölümü kapısı");   // v2.641 (02A-B10): gölge görünümü ayrı efekt (ölçüm sınırı seçilince yalnız o yeniden çekilir)
   assert.equal((s.match(/if \(!ayarGorunur\) return;/g) ?? []).length, 3, "ayarlar kapısı");
-  assert.equal((s.match(/if \(!altGorunur\) return;/g) ?? []).length, 3, "sayfa altı kapısı");
+  assert.equal((s.match(/if \(!altGorunur\) return;/g) ?? []).length, 7, "sayfa altı kapısı");   // 08.12 M2: +2 (meteo kaynak kaydı, kalibrasyon özeti); 09.12 M4: +1 (bölgesel öneri); 10.12 M5: +1 (literatür katmanı) — görünürlük kapılı, sayfa açılışında istek yok
   for (const uc of ["api.pr(plantId)", "api.saglik(plantId)", "api.sensorler(plantId)", "api.dengesizlik(plantId, 14)"])
     assert.ok(s.includes(uc), `ilk ekran ucu hemen: ${uc}`);
   assert.match(s, /<section className="bolum" ref=\{santralRef\}>/); assert.match(s, /<div ref=\{ayarRef\}>/); assert.match(s, /<section className="bolum" ref=\{altRef\}>/);
@@ -115,26 +115,28 @@ test("KGÜP: bayat-önce bellek, sürüm geçmişi yalnız açılınca, iki böl
 });
 
 // 18.11 DSG ve portföyler hız ve bütünlük turu — kaynak pinleri
-test("DSG ve portföyler: bayat-önce dokuz okuyucu, üyelik formu açılınca, sapma ozet=1, dört bölümlü akış, KPI 2×2 kapsayıcı kuralı, sayfaya özel iskelet", () => {
+// Faz 3 tur 2 P7 (04.12.2026): «DSG ve portföyler» sayfası dört alanlı «Portföy» sayfasına dönüştü (03 §2, 05 P7). Eski pinler (sekiz uç, dört bölüm, Sayfa kökü)
+// bilinçli olarak kalktı; yeni pinler: bayat-önce dört ALAN okuyucusu (başlangıç + efekt), sekme değişince yalnız o alanın ucu, ayniysaEskisi ile tazeleme, tek kapı yok,
+// yapılı iskelet (AlanIskeleti), kök ≤300 satır, ısıtma = liste + Genel bakış alanı.
+test("Portföy (dört alan): bayat-önce alan okuyucuları, sekmeye bağlı istek, ayniysaEskisi, yapılı iskelet, kök ≤300 satır, ısıtma genel alanı", () => {
   const s = oku("../../src/features/sayfalar/Portfoyler.tsx");
   assert.match(s, /useState<Yuk<PortfoyKisa\[\]>>\(\(\) => bellekten\.portfoyler\(\)\)/, "liste bellekten başlar");
-  for (const ad of ["portfoyDetay(secili)", "portfoylerTahmin(secili, 7)", "portfoySapma(secili, kod)", "portfoyRisk(secili, 2)", "portfoyDsgPerspektif(secili, kod)", "portfoyRevizyon(secili, hedef)", "portfoyFinans(secili, kod)"])
+  for (const ad of ["portfoyGenel(secili, kod)", "portfoyProgram(secili, \"yarin\")", "portfoyNetlesme(secili, kod, anahtar)", "portfoyUyelik(secili)"])
     assert.equal((s.split(`bellekten.${ad}`).length - 1), 2, `${ad}: başlangıç + efekt`);
-  assert.doesNotMatch(s, /setDetay\(undefined\); setTahmin\(undefined\)/, "santral/dönem geçişinde iskelete düşmez");
-  assert.match(s, /\{uyelikAcik && <UyelikFormu /, "üyelik formu (santral listesi isteği) yalnız açılınca");
-  assert.doesNotMatch(s, /SayfaIskeleti/, "genel iskelet yerine sayfaya özel");
-  // 18.11 yükleme düzeltmesi: çerçeve içerikle aynı kök ve çocuk konumları (ModulNotu + .akis), hedef gün düğmeleri aynı öğe; kart içi yer tutucular yapılı
-  assert.match(s, /if \(liste === undefined\) return <Sayfa baslik="Portföy yönetimi" alt=\{alt\} sag=\{secici\}><ModulNotu kod="portfoy_dsg" \/>\{portfoylerCercevesi\(hedefSeg\)\}<\/Sayfa>;/);
-  assert.doesNotMatch(s, /PortfoylerIskeleti|<YerTutucu yukseklik=\{(120|140|80)\} \/>/); assert.equal((s.match(/sag=\{hedefSeg\}/g) ?? []).length, 2);
-  assert.match(s, /sapma === undefined \? <TabloIskeleti sutunlar=\{KATKI_SUTUN\} satir=\{3\} \/>/); assert.match(s, /fin === undefined \? <TabloIskeleti sutunlar=\{FIN_SUTUN\} satir=\{5\} dar \/>/);
-  assert.match(s, /const KATKI_SUTUN: readonly IskeletSutun\[\] = \[\{ ad: "Santral", sol: true, tur: "metin" \}, \{ ad: "Kurulu güç \(kW\)" \}, \{ ad: "Program \(MWh\)" \}, \{ ad: "Gerçekleşen \(MWh\)" \}, \{ ad: "Sapma \(MWh\)" \}/);
-  assert.equal((s.match(/<section className="bolum">/g) ?? []).length, 4 + 3, "4 bölüm + çerçevede 3 (Kayıtlar seçili portföyü ister)");
-  for (const b of ["Dönem", "Önümüzdeki günler", "Üyelik ve finans", "Kayıtlar"]) assert.match(s, new RegExp(`<div className="ozet-bas">${b}<span className="sag">`), b);
-  assert.doesNotMatch(s, /ızgara-cift/, "çiftler .sira-2 (Santralim ile aynı)"); assert.equal((s.match(/<div className="sira-2">/g) ?? []).length, 2 + 2, "sayfa 2 + çerçeve 2");
+  for (const k of ['sekme !== "risk"', 'sekme !== "maliyet"', 'sekme !== "uyelik"']) assert.match(s, new RegExp(`if \\(!secili \\|\\| ${k.replace(/"/g, '"')}\\) return;`), `${k}: alan ucu yalnız o sekmede`);
+  assert.match(s, /ayniysaEskisi\(e \?\? undefined, v\)/, "taze yanıt bayatla aynıysa eski referans");
+  assert.doesNotMatch(s, /Promise\.all(Settled)?\(/, "tek kapı yok");
+  assert.match(s, /<AlanIskeleti santral=\{null\}/, "liste yoldayken yapılı iskelet");
+  assert.doesNotMatch(s, /SayfaIskeleti|<YerTutucu yukseklik=/, "genel iskelet yerine alan iskeleti");
+  assert.ok(s.split("\n").length <= 300, `Portfoyler.tsx kök ${s.split("\n").length} satır (≤300)`);
+  assert.match(oku("../../src/features/sayfalar/portfoy/ortak.tsx"), /santral için` : ""\} hazırlanıyor/, "iskelet durum satırı «N santral için hazırlanıyor»");
   const cl = oku("../../src/api/client.ts");
-  assert.match(cl, /sapma\?ozet=1\$\{donem \? `&donem=/, "sapma ozet=1 (saatlik liste gelmez)");
+  assert.match(cl, /sapma\?ozet=1\$\{donem \? `&donem=/, "sapma ozet=1 (eski uç korunur)");
   assert.match(cl, /portfoySapma: \(id: string, donem\?: string \| null\): PortfoySapmaT \| undefined => bellektenOku<PortfoySapmaT>\(`\/v1\/portfoyler\/\$\{id\}\/sapma\?ozet=1/, "bellek yolu api ile birebir");
-  assert.match(cl, /portfoyler: \(\) => \{ const pf = localStorage\.getItem\("pvq_portfoy"\);/, "ısıtma hatırlanan portföyün açılış uçlarını kapsar");
+  assert.match(cl, /portfoyler: \(\) => \{ const pf = localStorage\.getItem\("pvq_portfoy"\);/, "ısıtma hatırlanan portföyü kapsar");
+  assert.match(cl, /return pf \? \[api\.portfoyler\(\), api\.portfoyGenel\(pf, d\)\] : \[api\.portfoyler\(\)\];/, "ısıtma = liste + Genel bakış alanı (tek uç)");
+  for (const u of ["genel", "program", "netlesme", "uyelik", "santralProgrami"]) assert.match(cl, new RegExp(`pfAlanYolu\\.${u}\\(`), `${u}: api ve bellekten aynı yol kurucu`);
+  assert.equal((cl.match(/pfAlanYolu\.genel\(/g) ?? []).length, 2, "genel yolu api + bellekten");
   const css = oku("../../src/index.css");
   assert.match(css, /\.akis \.bolum \{ container-type: inline-size; \}/);
   assert.match(css, /@container \(min-width: 700px\) and \(max-width: 1000px\) \{ \.akis \.satir-4 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/);
@@ -230,27 +232,32 @@ test("Mutabakat: bayat-önce iki okuyucu (ortak yol kurucu), .akis dört bölüm
   assert.equal((cl.match(/saatlikKiyasYolu\(p, donem, uretim\)/g) ?? []).length, 2);
 });
 
-// 18.11 UI denetimi Grup 1 — Finansal etki: sonuç/senaryo bayat-önce (ortak yol kurucu), dört bölümlü akış, .sira-2 çiftler, sayfaya özel iskelet
-test("Finansal etki: bayat-önce (program ve senaryo yolu), .akis dört bölüm, yükleme çerçevesi gerçek başlıklarla (Parti 2)", () => {
+// 18.11 UI denetimi Grup 1 → Faz 2 UX (02.12.2026) — Finansal etki: bayat-önce (ortak yol kurucu) KORUNUR; kök ≤300 satır, bölümler finans/*; çerçeve sekme başına gerçek yapı
+test("Finansal etki: bayat-önce (program ve senaryo yolu), tek üst bölge kökü, yükleme çerçevesi gerçek başlıklarla (Faz 2 UX)", () => {
   const s = oku("../../src/features/sayfalar/FinansalEtki.tsx");
   assert.match(s, /const bellektekiSonuc = \(plantId: string, kod: string, uretim: string \| null, pozisyon: "program" \| "uretim"\) =>\n  pozisyon === "program" \? bellekten\.finansalEtki\(plantId, kod, uretim\) : bellekten\.finansalEtkiSenaryo\(plantId, kod, pozisyon, null, uretim\);/);
   assert.equal((s.split("bellektekiSonuc(plantId, kod, uretim, pozisyon)").length - 1), 2, "başlangıç + efekt (bileşen dışı saf yardımcı; efekt bağımlılığı yok)");
   assert.doesNotMatch(s, /setO\(undefined\)/, "geçişte iskelete düşmez"); assert.match(s, /setO\(\(e\) => e \?\? null\)/, "tazeleme düşerse bellekteki kalır");
-  // 18.11 yükleme düzeltmesi: tek <Sayfa> kökü — çerçeve / hata / içerik aynı konumda (seçiciler ve kartlar yeniden takılmaz; odak düşmez)
-  assert.equal((s.match(/<Sayfa baslik="Finansal etki"/g) ?? []).length, 1, "tek Sayfa kökü");
-  assert.match(s, /\{o === undefined \? cerceve\(kod, gecmisDetay\) : o === null \? <FinansalEtkiHata kodu=\{hataKodu\} \/> : icerik\(o, plantId, gecmisDetay\)\}/);
+  // Faz 2 UX: tek üst bölge (FemUst) + tek panel kökü — çerçeve / hata / içerik aynı konumda; abonelik değeri veri beklemez
+  assert.equal((s.match(/<FemUst /g) ?? []).length, 1, "tek üst bölge kökü"); assert.doesNotMatch(s, /<Sayfa baslik=/, "Sayfa bileşeni yerine FEM üst bölgesi");
+  assert.match(s, /\{sekme === "model" \? <AbonelikDegeri plantId=\{plantId\} o=\{o\} \/> : o === undefined \? cerceve\(kod, gecmisDetay, sekme\) : o === null \? <FinansalEtkiHata kodu=\{hataKodu\} \/> : icerik\(o, ctx, sekme\)\}/);
   assert.doesNotMatch(s, /FinansalEtkiCerceve|SayfaIskeleti|ızgara-cift|iskelet-kpi|iskelet-kart/);
-  assert.match(s, /^function icerik\(o: FinansalEtkiT, plantId: string, gecmisDetay: React\.ReactNode\) \{/m, "içerik düz işlev (bileşen değil): öğe türleri çerçeveyle aynı");
-  assert.match(s, /^function cerceve\(kod: string, gecmisDetay: React\.ReactNode\) \{/m);
-  assert.equal((s.match(/\{gecmisDetay\}/g) ?? []).length, 2, "kayıtlı sürümler alanı iki durumda aynı öğe"); assert.equal((s.match(/\{NASIL_DETAY\}/g) ?? []).length, 2);
-  // yapılı iskelet: bileşen tablosu gerçek başlık satırı (BILESEN_BASLIK sayfa + çerçeve), 3 toplanan + Toplam + grup + 4 toplanmayan satır; künyeler koşulsuz etiketlerle
-  assert.equal((s.match(/\{BILESEN_BASLIK\}/g) ?? []).length, 2, "başlık satırı tek kaynaktan");
-  assert.match(s, /\{\[0, 1, 2\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}\s*<tr style=\{\{ fontWeight: 600 \}\}><td style=\{sol\}>Toplam<\/td>/);
-  assert.match(s, /Toplama girmeyen satırlar<\/td><\/tr>\s*\{\[0, 1, 2, 3, 4\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}/);
-  assert.match(s, /<KunyeIskeleti etiketler=\{HESAP_ETIKET\} \/>/); assert.match(s, /<KunyeIskeleti etiketler=\{DUSUKLUK_ETIKET\} \/>/);
-  assert.match(s, /const HESAP_ETIKET = \["Dönem", "Hesap durumu", "Üretim girdisi", "Program", "Fiyat", "Uzlaştırma kuralı", "Satış tarifesi", "Piyasa pozisyonu", "Hesap sözlüğü"\] as const;/, "yalnız koşulsuz künye satırları");
-  assert.doesNotMatch(s, /<YerTutucu yukseklik=\{(900|120|300|600|350|820)\} \/>/, "tek gri blok kalmadı");
-  assert.equal((s.match(/<KpiIskeleti [^>]*ikinci \/>/g) ?? []).length, 2, "ikinci değer satırı olan iki KPI");
+  assert.match(s, /^function icerik\(o: FinansalEtkiT, ctx: Baglam, sekme: Sekme\) \{/m, "içerik düz işlev (bileşen değil)");
+  assert.ok(s.split("\n").length <= 300, "kök dosya ≤300 satır (Faz 2 UX 04 §2)");
+  assert.doesNotMatch(s, /aria-pressed/, "kökte aria-pressed yok (sekmeler role=tab aria-selected)");
+  const c = oku("../../src/features/sayfalar/finans/cerceve.tsx");
+  assert.match(c, /^export function cerceve\(kod: string, gecmisDetay: ReactNode, sekme: FemSekmeKodu = "ozet"\) \{/m);
+  assert.match(c, /\n  const donem = donemEtiket\(kod\);/, "çerçeve dönem etiketi gerçek");
+  // yapılı iskelet: kalemler tablosu gerçek başlık satırı, 3 toplanan + Toplam + grup + 5 toplanmayan satır
+  assert.match(c, /\{\[0, 1, 2\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}\s*<tr className="fem-toplam-satir"><td style=\{sol\}>Toplam<\/td>/);
+  assert.match(c, /Toplama girmeyen kalemler<\/td><\/tr>\s*\{\[0, 1, 2, 3, 4\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}/);
+  assert.match(c, /<KunyeIskeleti etiketler=\{HESAP_ETIKET\} \/>/); assert.match(c, /<KunyeIskeleti etiketler=\{KOKEN_ETIKET\} \/>/);
+  assert.equal((c.match(/\{gecmisDetay\}/g) ?? []).length, 1, "kayıtlı sürümler alanı çerçevede de aynı öğe");
+  const mu = oku("../../src/features/sayfalar/finans/MutabakatSekmesi.tsx");
+  assert.equal((mu.match(/\{ctx\.gecmisDetay\}/g) ?? []).length, 1);
+  const ortak = oku("../../src/features/sayfalar/finans/ortak.tsx");
+  assert.match(ortak, /export const HESAP_ETIKET = \["Dönem", "Hesap durumu", "Üretim girdisi", "Program", "Fiyat", "Uzlaştırma kuralı", "Satış tarifesi", "Piyasa pozisyonu", "Hesap sözlüğü"\] as const;/, "yalnız koşulsuz satırlar");
+  assert.doesNotMatch(s + c, /<YerTutucu yukseklik=\{(900|120|300|600|350|820)\} \/>/, "tek gri blok kalmadı");
   // hata türü ayrımı: geçersiz dönem / sunucu / ağ; bellekte sonuç varsa hata görünmez
   assert.match(s, /\(h: unknown\) => \{ if \(acik\) \{ setO\(\(e\) => e \?\? null\); setHataKodu\(hataKoduOku\(h\)\); \} \}/);
   assert.match(s, /const gecersiz = kodu === "400" \|\| kodu === "404" \|\| kodu === "422";/);
@@ -264,19 +271,15 @@ test("Finansal etki: bayat-önce (program ve senaryo yolu), .akis dört bölüm,
   // sayfa geçişinde kaydırma başa (ÖLÇÜLDÜ: Genel bakış 401 px kaydırılmışken Finansal etki 401 px'te açılıyordu)
   const app = oku("../../src/App.tsx");
   assert.match(app, /const sayfaSec = useCallback\(\(s: SayfaId\) => \{\n    if \(yeniSurumVar\(\)\) \{[\s\S]{0,700}?\n    \}\n/);   // 19.11 Bulgu 7: sürüm kayması kapısı başa
-  assert.match(app, /useLayoutEffect\(\(\) => \{ window\.scrollTo\(0, 0\); \}, \[sayfa, bekleyen\]\);/);   // G2 O-2 (21.11): kaydırma yeni içerik/iskeletle aynı karede (sayfaSec'te eşzamanlı değil)
-  assert.equal((s.match(/<section className="bolum">/g) ?? []).length, 4 + 4, "4 bölüm + çerçevede 4 (aynı yapı)");
-  // 18.11 Parti 2: çerçeve gerçek yapıyı taşır — kart başlık/açıklamaları KART sabitinden (sayfa 6 + çerçeve 6), dört KPI etiketi bilgiyle, gövdeler boyutlu yer tutucu
-  assert.equal((s.match(/baslik=\{KART\.\w+\.baslik\} alt=\{KART\.\w+\.alt\}/g) ?? []).length, 12, "6 kart × (sayfa + çerçeve)");
-  assert.equal((s.match(/<KpiIskeleti /g) ?? []).length, 4); assert.doesNotMatch(s, /KpiYerTutucu/, "KPI iskeleti ortak (parcalar)");
-  assert.match(s, /const donem = donemEtiket\(kod\);[\s\S]{0,400}<div className="ozet-bas">Dönem<span className="sag">\{donem\}<\/span><\/div>/, "çerçeve dönem etiketi gerçek");
+  assert.match(app, /useLayoutEffect\(\(\) => \{ window\.scrollTo\(0, 0\); \}, \[sayfa, bekleyen\]\);/);   // G2 O-2 (21.11): kaydırma yeni içerik/iskeletle aynı karede
+  assert.match(app, /<FinansalEtki plantId=\{plantId\} santraller=\{santraller\} onSantral=\{santralSec\} \/>/, "Faz 2 UX: santral seçici üst bölgede");
+  // çerçeve ve sayfa aynı KART sözlüğünden başlık basar (ortak.tsx); dört sekmenin çerçevesi gerçek bölüm yapısında
+  for (const k of ["neden", "adimlar", "resmi", "koken", "sicil", "hesap", "surum", "saatlik", "secenek", "ufuk", "basabas"]) assert.match(c, new RegExp(`baslik=\\{KART\\.${k}\\.baslik\\}`), `çerçeve: ${k}`);
   assert.match(s, /\{!gecmisAcik \? null : gecmis === undefined \? <YerTutucu yukseklik=\{48\} \/>/, "kapalı details içinde yer tutucu yok");
-  assert.doesNotMatch(s, /role="status"[^>]*>\s*<section className="bolum">\s*<div className="ozet-bas">Dönem<span className="sag">yükleniyor…/, "eski gri iskelet kalmadı");
-  for (const b of ["Dönem", "Karşılaştırma ve eylem", "Düşüklük ve ileriye", "Hesap"]) assert.match(s, new RegExp(`<div className="ozet-bas">${b}<span className="sag">`), b);
-  assert.equal((s.match(/alt=\{SAYFA_ALT\}/g) ?? []).length, 1, "tek Sayfa kökü: açıklama bir kez");
   const cl = oku("../../src/api/client.ts");
   assert.equal((cl.match(/finansalEtkiYolu\(p, donem, uretim/g) ?? []).length, 2, "api.finansalEtki ve bellekten.finansalEtki aynı yolu kurar");
   assert.equal((cl.match(/finansalEtkiSenaryoYolu\(p, donem, pozisyon, sabitMwh, uretim\)/g) ?? []).length, 2);
+  assert.equal((cl.match(/portfoyFinansalEtkiYolu\(donem\)/g) ?? []).length, 2, "Faz 2 UX: api.portfoyFinansalEtki ve bellekten.portfoyFinansalEtki aynı yolu kurar");
 });
 
 // 18.11 UI denetimi Grup 2 — 375 px: kart başlığı müşteri yüzünde de sarar; etiket + girdi kapsayıcıdan taşmaz (genel kural)
@@ -314,9 +317,9 @@ test("Gezinme Parti A: soğuk parçada hedef başlıklı iskelet aynı karede, E
   assert.match(app, /const ad = sayfa === "santralim" \? santralAd : GECIS_BASLIK\[sayfa\] \?\? SAYFALAR\.find/);
   // geçiş iskeletinin başlığı sayfanın gerçek h1'i ile aynı (yan menü adından farklı olanlar haritada; harita sayfa dosyasıyla uyumlu)
   const harita = /const GECIS_BASLIK[^\n]*= \{([^}]*)\}/.exec(app)![1];
-  const DOSYA: Record<string, string> = { dogruluk: "Dogruluk.tsx", kgup: "Kgup.tsx", portfoyler: "Portfoyler.tsx" };
+  const DOSYA: Record<string, string> = { dogruluk: "Dogruluk.tsx", kgup: "Kgup.tsx" };   // Faz 3 tur 2 P7: Portföy h1 «Portföy» = yan menü adı, haritadan çıktı
   const girdiler = [...harita.matchAll(/(\w+): "([^"]+)"/g)];
-  assert.equal(girdiler.length, 3);
+  assert.equal(girdiler.length, 2);
   for (const [, id, baslik] of girdiler) assert.ok(oku(`../../src/features/sayfalar/${DOSYA[id]}`).includes(`baslik="${baslik}"`), `${id}: sayfa h1 «${baslik}» değil`);
   assert.match(app, /setSecili\(s\); seciliRef\.current = s;/);
   assert.match(app, /if \(h\.sayfa && h\.sayfa !== sayfa\) sayfaSec\(h\.sayfa\);/, "hash yolu da aynı geçiş");
@@ -378,7 +381,7 @@ test("İstemci bayat-önce: X-Bayat işlenir, geri çekilmeli yeniden isteme, ç
 test("19.11 Bulgu 7: sürüm kayması — X-PVQ-Yazilim ilk görülenle kıyaslanır, sonraki sayfa geçişi bir kez yeniden yükler, Kabuk çipi", () => {
   const cl = oku("../../src/api/client.ts");
   assert.match(cl, /export function surumIsle\(s: string \| null\): void \{\n  if \(!s\) return;\n  if \(ilkSurum === null\) \{ ilkSurum = s; return; \}\n  if \(s !== ilkSurum && !yeniSurum\) \{ yeniSurum = true;/);
-  assert.equal((cl.match(/surumIsle\(y\.headers\.get\("x-pvq-yazilim"\)\)/g) ?? []).length, 3, "getir + gonder + damga yoklaması (boşta duran sekme)");
+  assert.equal((cl.match(/surumIsle\(y\.headers\.get\("x-pvq-yazilim"\)\)/g) ?? []).length, 4, "getir + gonder + damga yoklaması (boşta duran sekme) + 09.12 M3 tazeGetir (bellek dışı iş yoklaması)");
   assert.doesNotMatch(cl, /headers\.get\("x-pvq-surum"\)/, "X-PVQ-Surum KGÜP arşiv sürümüdür, kayma kıyasında kullanılmaz");
   const app = oku("../../src/App.tsx");
   assert.match(app, /const sayfaSec = useCallback\(\(s: SayfaId\) => \{\n    if \(yeniSurumVar\(\)\) \{[\s\S]{0,700}history\.replaceState\(history\.state, "", `#\$\{s\}[\s\S]{0,80}?\); window\.location\.reload\(\); return;/, "sayfa geçişinde tek sefer yeniden yükleme; hashchange üretmeden");
