@@ -14,12 +14,60 @@ from collections import Counter
 ARTEFAKT_YAS_UYARI_GUN = 90      # calib sistem_service.KALIBRASYON_YAS_UYARI_GUN ile aynı (B3)
 BOZULMA_PT = 5.0                 # GOLGE_ESIKLER.sapma_tavan ile aynı büyüklük: 7 g WMAPE − 30 g WMAPE
 PENCERE_KISA_GUN, PENCERE_UZUN_GUN = 7, 30
+KISA_ASGARI_GUN, TABAN_ASGARI_GUN = 3, 10   # 10.12.2026 Karapınar bulgusu: A→B mod geçişinde taban n=1 kaldı; kıyas ancak yeterli FARKLI günle
+PICP_HEDEF = 0.80                           # PICP80 belirsizliği için binom p (eşik DEĞİL; kapsama_hukmu eşikleri aynen)
 HATA_ISLERI = ("golge_tahmin", "aylik_kalibrasyon", "kalibrasyon_yeniden_deneme", "mod_c_izleme", "haftalik_golge_raporu")
 
 
 def _ort(xs):
     xs = [float(x) for x in xs if x is not None and x == x]
     return (sum(xs) / len(xs)) if xs else None
+
+
+def _gun_ort(satirlar) -> dict:
+    """Aynı güne birden çok satır düşerse (yeniden hesap) gün ortalaması; dönen {date: mape} — n = FARKLI gün sayısı."""
+    top: dict = {}
+    for r in satirlar:
+        top.setdefault(r["date"], []).append(float(r["mape"]))
+    return {g: sum(v) / len(v) for g, v in top.items()}
+
+
+def _aralik(gunler) -> str | None:
+    return f"{min(gunler):%d.%m}–{max(gunler):%d.%m}" if gunler else None
+
+
+def _bozulma_orneklemi(kisa_r, uzun_r, mod) -> dict:
+    """10.12.2026 düzeltmesi: kıyaslamalı bozulma ancak yeterli örneklemle. n = farklı geçerli gün; pencereler kesişmez (kisa ≥ kisa_bas > uzun);
+    aynı servis modu (mod). Yetersizse hüküm «Ölçülemedi — yetersiz örneklem»; mutlak WMAPE/PICP/işletme uyarıları etkilenmez."""
+    kg, ug = {r["date"] for r in kisa_r}, {r["date"] for r in uzun_r}
+    ortusme = sorted(kg & ug)
+    n7, n30 = len(kg), len(ug)
+    neden = []
+    if n7 < KISA_ASGARI_GUN:
+        neden.append(f"n7={n7} < {KISA_ASGARI_GUN}")
+    if n30 < TABAN_ASGARI_GUN:
+        neden.append(f"n30={n30} < {TABAN_ASGARI_GUN}")
+    if ortusme:
+        neden.append(f"pencereler kesişiyor ({len(ortusme)} gün)")
+    yeterli = not neden
+    return {"mod": mod, "n7": n7, "n30": n30, "kisa_aralik": _aralik(kg), "uzun_aralik": _aralik(ug), "asgari_n7": KISA_ASGARI_GUN,
+            "asgari_n30": TABAN_ASGARI_GUN, "ortusme_gun": len(ortusme), "yeterli": yeterli,
+            "not": None if yeterli else "Ölçülemedi — yetersiz örneklem (" + "; ".join(neden) + ")"}
+
+
+def _picp_orneklemi(picp_r) -> dict:
+    """PICP80 örneklem büyüklüğü ve binom belirsizliği (p=0,80; SS = sqrt(p(1−p)/n) × 100 pt). Eşik değişmez; yalnız rapor."""
+    n_gun = len(picp_r)
+    saatler = [int(r["ic_bant_n"]) for r in picp_r if r.get("ic_bant_n") is not None]
+    n_saat = sum(saatler) if saatler and len(saatler) == n_gun else None   # gün başına bant saati bilinmiyorsa uydurma yok
+    ss = round(((PICP_HEDEF * (1 - PICP_HEDEF)) / n_saat) ** 0.5 * 100.0, 1) if n_saat else None
+    return {"n_gun": n_gun, "n_saat": n_saat, "belirsizlik_pt": ss}
+
+
+def _picp_metni(o: dict) -> str:
+    if o["n_saat"]:
+        return f"n={o['n_saat']} sa/{o['n_gun']} g, ±{o['belirsizlik_pt']:.1f} pt"
+    return f"n={o['n_gun']} g, saat sayısı bilinmiyor"
 
 
 def hesapla(simdi: dt.datetime, santraller: list[dict], kosular: list[dict], artefaktlar: dict, onaylar: dict, skill: list[dict],
@@ -45,19 +93,23 @@ def hesapla(simdi: dt.datetime, santraller: list[dict], kosular: list[dict], art
         # doğruluk bozulması: servis edilen baskın mod için 7 g vs önceki 30 g skill_daily mape (0-24 kovası satırları çağıran süzer)
         sk = [r for r in skill if str(r["plant_id"]) == pid]
         baskin = modlar.most_common(1)[0][0] if modlar else None
-        kisa = [r["mape"] for r in sk if r.get("mode") == baskin and r["date"] >= kisa_bas.date()]
-        uzun = [r["mape"] for r in sk if r.get("mode") == baskin and uzun_bas.date() <= r["date"] < kisa_bas.date()]
-        w7, w30 = _ort(kisa), _ort(uzun)
-        bozulma = (w7 - w30) if (w7 is not None and w30 is not None) else None
-        picp80 = _ort([r.get("picp80") for r in sk if r["date"] >= kisa_bas.date()])
+        kisa_r = [r for r in sk if r.get("mode") == baskin and r["date"] >= kisa_bas.date() and r.get("mape") is not None]
+        uzun_r = [r for r in sk if r.get("mode") == baskin and uzun_bas.date() <= r["date"] < kisa_bas.date() and r.get("mape") is not None]
+        w7, w30 = _ort(_gun_ort(kisa_r).values()), _ort(_gun_ort(uzun_r).values())
+        orneklem = _bozulma_orneklemi(kisa_r, uzun_r, baskin)
+        bozulma = (w7 - w30) if (orneklem["yeterli"] and w7 is not None and w30 is not None) else None
+        bozulma_durum = ("bozulma" if (bozulma is not None and bozulma > BOZULMA_PT) else "normal") if orneklem["yeterli"] else "olculemedi"
+        picp_r = [r for r in sk if r["date"] >= kisa_bas.date() and r.get("picp80") is not None]
+        picp80 = _ort([r["picp80"] for r in picp_r])
         picp50 = _ort([r.get("picp50") for r in sk if r["date"] >= kisa_bas.date()])
         kaps = kapsama_hukmu(None if picp80 is None else picp80 * 100.0, None if picp50 is None else picp50 * 100.0)
+        picp_orn = _picp_orneklemi(picp_r)
         hat = {h["job"]: int(h["n"]) for h in hatalar if str(h.get("plant_id")) == pid}
         ard = int(ardisik.get(pid, 0) or 0)
         s = {"id": pid, "ad": ad, "kalibrasyon_mod": p.get("kalib_mode"), "servis_modlari_7g": dict(modlar), "geri_dusus_7g": dict(geri),
              "artefakt": ({"onay_durumu": art.get("onay_durumu"), "sha16": art.get("sha16"), "yas_gun": yas} if art else None),
-             "santral_onay": onay, "wmape_7g": w7, "wmape_30g": w30, "bozulma_pt": bozulma, "picp80_7g": picp80, "picp50_7g": picp50,
-             "kapsama": kaps, "hata_24s": hat, "golge_ardisik_hata": ard}
+             "santral_onay": onay, "wmape_7g": w7, "wmape_30g": w30, "bozulma_pt": bozulma, "bozulma_durum": bozulma_durum, "bozulma_orneklem": orneklem,
+             "picp80_7g": picp80, "picp50_7g": picp50, "picp80_orneklem": picp_orn, "kapsama": kaps, "hata_24s": hat, "golge_ardisik_hata": ard}
         out.append(s)
 
         def _u(kod, seviye, metin, _p8=p8, _ad=ad):
@@ -65,10 +117,11 @@ def hesapla(simdi: dt.datetime, santraller: list[dict], kosular: list[dict], art
                              "metin": f"{_ad}: {metin}"[:160]})
         if yas is not None and yas > ARTEFAKT_YAS_UYARI_GUN:
             _u("artefakt_yasi", "dikkat", f"aktif hibrit artefakt {yas} g (> {ARTEFAKT_YAS_UYARI_GUN})")
-        if bozulma is not None and bozulma > BOZULMA_PT:
-            _u("bozulma", "dikkat", f"Mod {baskin} 7 g WMAPE %{w7:.1f} − 30 g %{w30:.1f} = +{bozulma:.1f} pt (> {BOZULMA_PT:g})")
+        if bozulma_durum == "bozulma":
+            _u("bozulma", "dikkat", f"Mod {baskin} 7 g WMAPE %{w7:.1f} − 30 g %{w30:.1f} = +{bozulma:.1f} pt (> {BOZULMA_PT:g}; "
+                                    f"n7={orneklem['n7']} {orneklem['kisa_aralik']}, n30={orneklem['n30']} {orneklem['uzun_aralik']})")
         if kaps["picp80_durum"] in ("dar", "genis"):
-            _u("kapsama", "dikkat", f"PICP80 7 g %{picp80 * 100:.0f} {kaps['picp80_durum']} (hedef 75–85)")
+            _u("kapsama", "dikkat", f"PICP80 7 g %{picp80 * 100:.0f} {kaps['picp80_durum']} (hedef 75–85; {_picp_metni(picp_orn)})")
         if p.get("kalib_mode") == "C" and modlar and modlar.get("C", 0) == 0:
             _u("c_servis_edilmiyor", "bilgi", f"kalibrasyon C, servis {dict(modlar)}; nedenler {dict(geri) or '—'}")
         if "C" in modlar and (not onay or onay.get("durum") != "acik"):
@@ -101,7 +154,7 @@ def calistir(simdi: dt.datetime | None = None) -> dict:
         onaylar = {str(r["plant_id"]): {"durum": r["durum"], "artefakt_sha16": r["artefakt_sha16"]} for r in s.execute(text(
             "SELECT DISTINCT ON (plant_id) plant_id, durum, artefakt_sha16 FROM mod_c_aktivasyon ORDER BY plant_id, created_at DESC, id DESC")).mappings().all()}
         skill = [dict(r) for r in s.execute(text(
-            "SELECT plant_id, date, mode, mape, picp80, picp50 FROM skill_daily WHERE horizon_bucket = '0-24' AND date >= :a"),
+            "SELECT plant_id, date, mode, mape, picp80, picp50, ic_bant_n FROM skill_daily WHERE horizon_bucket = '0-24' AND date >= :a"),
             {"a": (simdi - dt.timedelta(days=PENCERE_KISA_GUN + PENCERE_UZUN_GUN)).date()}).mappings().all()]
         hatalar = [dict(r) for r in s.execute(text(
             "SELECT job, plant_id, count(*) AS n FROM jobs_log WHERE status = 'error' AND started >= :a AND job = ANY(:j) GROUP BY job, plant_id"),
