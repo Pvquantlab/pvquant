@@ -63,7 +63,7 @@ test("M4: öneri metni — yetersizse sabit cümle, öneriyse gözlem dili ve ka
 
 // 10.12 M5 — literatür danışma katmanı yardımcıları: yüklenmemiş → otomatik; Ege → era5 temp/wind; bileşen başına tek «Önerilen»; özet/satır metinleri üstünlük sözcüğü içermez
 import { literaturPlani, onerilenMi, planEsitMi, literaturOzeti, literaturSatirlari } from "../src/lib/meteoPlan.ts";
-import type { MeteoLiteratur, MeteoLiteraturBilesen, MeteoKaynak } from "../src/api/types.ts";
+import type { MeteoLiteratur, MeteoLiteraturBilesen } from "../src/api/types.ts";
 const bil = (b: "ghi" | "temp" | "wind", onerilen: string, guven: MeteoLiteraturBilesen["guven"], n: number, sebep: string): MeteoLiteraturBilesen => ({
   bilesen: b, parametre: b === "ghi" ? "ghi" : b === "temp" ? "t2m" : "ws10", degerlendirme: `ege.${b}`, onerilen, onerilen_ad: onerilen === "otomatik" ? "Otomatik seçim" : "ERA5 (Copernicus CDS, nokta serisi)",
   oneri_turu: onerilen === "otomatik" ? "yok" : "en_iyi_dogrulanmis", kanit_kaynagi: "literatur", guven, guven_etiketi: { HIGH: "Yüksek", MEDIUM: "Orta", LOW: "Düşük", INSUFFICIENT: "Yetersiz" }[guven ?? "LOW"], n_bagimsiz_kanit: n,
