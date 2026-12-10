@@ -9,6 +9,23 @@ import type { EChartsOption } from "echarts";
 /** 24.10 performans turu: grafik GÖRÜNÜR OLUNCA (ya da 240 px yaklaşınca) başlatılır — Santralim/Doğruluk'ta ekran
  *  altındaki 3–8 grafik sayfa açılışında tuval kurup çizmiyor (4× CPU'da 266 ms uzun görev ölçüldü). Kap yüksekliği
  *  baştan ayrılır (düzen kayması yok); IntersectionObserver yoksa eski davranış (hemen). Veri/option aynı. */
+/** Aşama 1.1 yazı tipi tutarlılığı (07.12.2026): ECharts, fontFamily verilmeyen her metni (ipucu, lejant, eksen adı, işaret etiketi)
+ *  kendi varsayılanı «sans-serif» ile çizer — panelde Helvetica/Arial'a düşüyordu (ölçüldü: Doğruluk histogram ipucu, Santralim aylık sütun
+ *  ipucu). Kök textStyle ve ipucu textStyle ailesi tek jetondan (--font) gelir; option'ın kendi fontFamily'si varsa aynen kalır, boyut/ağırlık/renk
+ *  dokunulmaz. --font okunamazsa (test/SSR) option değişmez. */
+function aileyleBirlestir(option: EChartsOption): EChartsOption {
+  if (typeof document === "undefined") return option;
+  const aile = getComputedStyle(document.documentElement).getPropertyValue("--font").trim();
+  if (!aile) return option;
+  const o = option as EChartsOption & { textStyle?: Record<string, unknown>; tooltip?: Record<string, unknown> | Record<string, unknown>[] };
+  const kok = { ...o, textStyle: { fontFamily: aile, ...(o.textStyle ?? {}) } };
+  if (o.tooltip && !Array.isArray(o.tooltip)) {
+    const ts = (o.tooltip.textStyle as Record<string, unknown> | undefined) ?? {};
+    kok.tooltip = { ...o.tooltip, textStyle: { fontFamily: aile, ...ts } };
+  }
+  return kok as EChartsOption;
+}
+
 export function EChart({ option, height = 300, ariaLabel }:
   { option: EChartsOption; height?: number; ariaLabel?: string }) {
   const kutuRef = useRef<HTMLDivElement | null>(null);
@@ -43,7 +60,7 @@ export function EChart({ option, height = 300, ariaLabel }:
   }, [gorunur, kut]);
 
   useEffect(() => {
-    grafikRef.current?.setOption(option, { notMerge: true });
+    grafikRef.current?.setOption(aileyleBirlestir(option), { notMerge: true });
   }, [option, gorunur, kut]);
 
   return <div ref={kutuRef} role="img" aria-label={ariaLabel}

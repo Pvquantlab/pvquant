@@ -284,15 +284,14 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
               {(hesap?.firma ?? "").split(/\s+/).slice(0, 2).map((k) => k[0] ?? "").join("").toUpperCase() || "·"}
             </div>
             <div style={{ minWidth: 0 }}>
-              <div className="t-ikincil" style={{ color: "var(--metin)", fontWeight: 600 }}>{hesap?.firma ?? "—"}</div>
-              <div className="t-ikincil" style={{ color: "var(--yan-metin)" }}>
+              <div className="t-ikincil hesap-ad">{hesap?.firma ?? "—"}</div>
+              <div className="t-ikincil hesap-rol">
                 {hesap ? ({ admin: "Yönetici", editor: "Editör", viewer: "İzleyici" }[hesap.rol] ?? hesap.rol) : "—"}
               </div>
             </div>
           </div>
           {onCikis && (
-            <button className="t-ikincil" onClick={onCikis}
-              style={{ marginTop: 4, background: "none", border: "none", padding: "6px 0", minHeight: 28, color: "var(--yan-metin)", cursor: "pointer", fontFamily: "var(--display)", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            <button className="t-ikincil hesap-cikis" onClick={onCikis}>
               Çıkış yap
             </button>
           )}
@@ -309,9 +308,9 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
               <path d="M3 5.5h14M3 10h14M3 14.5h14" />
             </svg>
           </button>
-          <div className="t-ikincil" style={{ color: "var(--ikincil)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            Panel<span className="ust-yol-ayrac" aria-hidden="true">/</span><b style={{ color: "var(--metin)" }}>{santral}</b>
-            <span className="mono ust-tarih" style={{ color: "var(--soluk)", marginLeft: 14 }}>{bugun}</span>
+          <div className="t-ikincil ust-yol">
+            Panel<span className="ust-yol-ayrac" aria-hidden="true">/</span><b>{santral}</b>
+            <span className="mono ust-tarih">{bugun}</span>
           </div>
           <div className="ust-arac">
             <button className="arama"
@@ -407,9 +406,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
           return (
             <div className="telemetri">
               <span>
-                <i className="nokta-isik" aria-hidden="true"
-                   style={{ background: sg.son_scada === null
-                     ? "var(--soluk)" : gecikti ? "var(--uyari)" : "var(--basari)" }} />
+                <i className={"nokta-isik " + (sg.son_scada === null ? "nokta-isik--yok" : gecikti ? "nokta-isik--gecikti" : "nokta-isik--saglikli")} aria-hidden="true" />
                 {/* 23.10 yedinci tur: «son yükleme» → «son veri» (alan = son ÖLÇÜM zaman damgası); tarih ve
                     gecikme uyarısı ayrı dilimler, orta nokta yok */}
                 {sg.son_scada === null
@@ -520,7 +517,7 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
       <div className="palet palet-genis" role="dialog" aria-label="Yeni santral bağla"
            onClick={(e) => e.stopPropagation()}>
         <div className="palet-govde" style={{ padding: "16px 18px" }}>
-          <div className="t-kart" style={{ fontWeight: 600, marginBottom: 4 }}>Yeni santral bağla</div>
+          <div className="form-baslik">Yeni santral bağla</div>
           <p className="soluk t-ikincil" style={{ margin: "0 0 12px" }}>
             Temel bilgiler yeterli; eğim, AC sınırı ve diğer ayarlar sonra Santralim sayfasından düzenlenir.
             Tahmin, SCADA verisi yüklenmeden fiziksel modelle başlar.</p>

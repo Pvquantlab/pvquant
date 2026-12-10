@@ -140,7 +140,7 @@ test("G3-A: saatlik grafik sürekli ızgara (eksik saat null, veri uydurmaz), g�
 // ---------------------------------------------------------------- G3-B (UAT video O-9/U-3/U-16/U-17/U-6, 21.11): renk sözleşmesi + eksen ölçeği ------
 test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabakat'ta tanımsız jeton yok, senaryo/hafta sonu/mevzuat nötr, 7g profili mavi", () => {
   const css = oku("../../src/index.css");
-  assert.match(css, /\.rozet-dikkat \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); \}/);
+  assert.match(css, /\.rozet-dikkat \{ background: var\(--uyari-amber-zemin\); color: var\(--uyari-amber-metin\); \}/);   // 07.12.2026 Paket 1 (Aşama 2.9 B + jetonlar.md sözleşmesi): dikkat = UYARI AMBERİ (ayrı jeton); grafik amberi (--amber-zemin) hâlâ yasak
   assert.doesNotMatch(css, /\.rozet-dikkat \{ background: var\(--amber-zemin\)/);
   const m = oku("../../src/features/sayfalar/Mutabakat.tsx");
   assert.doesNotMatch(m, /amber-koyu|#8a5a00|ton=\{[^}]*"amber"/, "Mutabakat: tanımsız --amber-koyu ve ton=amber kalmadı");
@@ -158,7 +158,7 @@ test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabak
   assert.match(d, /\$\{sayiTr\(x\.ort_hata_kw, tepe < 10 \? 1 : 0\)\} kW/, "QA İ-4: ipucu ondalığı eksenle aynı");
   // QA İ-6: Sayaç, Olay kaydı, kota rozeti, ölü rozet-amber; İ-1/İ-3
   for (const f of ["../../src/features/sayfalar/Sayac.tsx", "../../src/features/sayfalar/Olaylar.tsx"]) assert.doesNotMatch(oku(f), /var\(--amber|"amber"|\{amber\}/, `${f}: amber durum rengi değil`);
-  assert.match(css, /\.plat-rozet-sari \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); \}/);
+  assert.match(css, /\.plat-rozet-sari \{ background: var\(--uyari-amber-zemin\); color: var\(--uyari-amber-metin\); \}/);   // 07.12.2026 Paket 1: kota dikkat rozeti de uyarı amberi (grafik amberi değil)
   assert.match(css, /\.ayar-durum\.uyari \{ color: var\(--uyari-metin\); \}/);
   assert.doesNotMatch(oku("../../src/features/sayfalar/Dogruluk.tsx"), /rozet-amber/);
   for (const f of ["../../src/lib/finansMetin.ts", "../../src/lib/portfoyMetin.ts"]) assert.match(oku(f), /eylem: "rozet-dikkat", oneri: "rozet-notr", bilgi: "rozet-notr"/, `${f}: eylem > öneri`);   // Faz 2 UX: FEM sözlüğü lib/finansMetin.ts; Faz 3 tur 2 P7: Portföy sözlüğü lib/portfoyMetin.ts (Portfoyler.tsx kök yalnız durum)
