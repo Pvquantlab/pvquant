@@ -41,14 +41,25 @@ def imza(satir: dict) -> str:
 def izleme_sinyalleri(s, simdi: dt.datetime, pencere_saat: int = 26) -> list[dict]:
     """C4: son `mod_c_izleme` koşusunun (pencere içinde) yapılı uyarıları → aynı sinyal biçimi (imza hazır: mod_c_izleme|santral8|kod).
     Sonuç okunamaz / alan yoksa boş (sessiz değil: izleme işi kendi satırını yazar). Tekilleme `karar` içinde (TEKRAR_SAAT) — çift uyarı yok."""
+    return _izleme_oku(s, simdi, pencere_saat) or []
+
+
+def _izleme_oku(s, simdi: dt.datetime, pencere_saat: int = 26) -> list[dict] | None:
+    """13.12 K-3: None = izleme sonucu BİLİNMİYOR (son satır `_logla_tek` istisna satırı → sonuc_json NULL, pencerede satır yok ya da okunamadı);
+    [] = başarılı koşu, uyarı yok. Bilinmeyen durum «uyarılar çözüldü» sayılmaz (bkz. karar)."""
     try:
         r = s.execute(text("SELECT sonuc_json FROM jobs_log WHERE job = 'mod_c_izleme' AND started >= :s - (:h * interval '1 hour') "
                            "ORDER BY started DESC LIMIT 1"), {"s": simdi, "h": pencere_saat}).scalar()
     except Exception:
-        return []
+        return None
     if not r:
-        return []
-    d = r if isinstance(r, dict) else (json.loads(r) if isinstance(r, str) else {})
+        return None
+    try:
+        d = r if isinstance(r, dict) else (json.loads(r) if isinstance(r, str) else None)
+    except ValueError:
+        return None
+    if not isinstance(d, dict):
+        return None
     out = []
     for u in (d.get("uyarilar") or []) if isinstance(d, dict) else []:
         if not isinstance(u, dict) or not u.get("imza") or u.get("seviye") == "bilgi":   # bilgi düzeyi e-posta üretmez (günlükte kalır)
@@ -58,8 +69,9 @@ def izleme_sinyalleri(s, simdi: dt.datetime, pencere_saat: int = 26) -> list[dic
     return out
 
 
-def sinyaller(s, simdi: dt.datetime, pencere_saat: int = PENCERE_SAAT) -> list[dict]:
-    """Son pencere içindeki başarısız işler (kendisi hariç); imza başına tek satır (en yeni). C4: + mod_c_izleme uyarıları (aynı tekilleme)."""
+def sinyaller(s, simdi: dt.datetime, pencere_saat: int = PENCERE_SAAT, durum: dict | None = None) -> list[dict]:
+    """Son pencere içindeki başarısız işler (kendisi hariç); imza başına tek satır (en yeni). C4: + mod_c_izleme uyarıları (aynı tekilleme).
+    `durum` verilirse `durum['izleme_bilinen']` yazılır (K-3)."""
     rows = s.execute(text(
         "SELECT job, plant_id, started, detail FROM jobs_log WHERE status = 'error' AND job <> :kendi "
         "AND started >= :s - (:h * interval '1 hour') ORDER BY started DESC"), {"kendi": JOB_ADI, "s": simdi, "h": pencere_saat}).mappings().all()
@@ -69,7 +81,10 @@ def sinyaller(s, simdi: dt.datetime, pencere_saat: int = PENCERE_SAAT) -> list[d
         if k not in out:
             out[k] = {"imza": k, "job": r["job"], "tur": "hata", "plant": str(r["plant_id"] or "-")[:8],
                       "zaman": r["started"].isoformat() if r["started"] else None, "metin": _suz(r["detail"])}
-    for g in izleme_sinyalleri(s, simdi):
+    izl = _izleme_oku(s, simdi)
+    if durum is not None:
+        durum["izleme_bilinen"] = izl is not None
+    for g in izl or []:
         out.setdefault(g["imza"], g)
     return list(out.values())
 
@@ -82,11 +97,23 @@ def onceki_durum(s) -> dict:
     if not r:
         return {"aktif": [], "gonderim": {}}
     d = r if isinstance(r, dict) else json.loads(r)
-    return {"aktif": list(d.get("aktif") or []), "gonderim": dict(d.get("gonderim") or {})}
+    out = {"aktif": list(d.get("aktif") or []), "gonderim": dict(d.get("gonderim") or {})}
+    if "izleme_aktif" in d:   # 13.12 K-3: yoksa karar biçimden türetir (göç öncesi durum)
+        out["izleme_aktif"] = list(d.get("izleme_aktif") or [])
+    return out
 
 
-def karar(sinyal: list[dict], onceki: dict, simdi: dt.datetime, tekrar_saat: int = TEKRAR_SAAT) -> dict:
-    """SAF. Döner: gonderilecek (yeni/tekrar süresi dolmuş imzalar), duzeldi (bool), yeni durum."""
+def _izleme_imzasi_mi(imza: str) -> bool:
+    """Göç öncesi durumda (izleme_aktif yok) türetme: izleme uyarısı `mod_c_izleme|<santral8>|<kod>`; izleme işinin kendi hata satırı
+    santralsiz (`mod_c_izleme|-|<hata türü>`) — o bir başarısız iştir, taşınmaz."""
+    p = str(imza).split("|")
+    return len(p) == 3 and p[0] == "mod_c_izleme" and p[1] != "-"
+
+
+def karar(sinyal: list[dict], onceki: dict, simdi: dt.datetime, tekrar_saat: int = TEKRAR_SAAT, izleme_bilinen: bool = True) -> dict:
+    """SAF. Döner: gonderilecek (yeni/tekrar süresi dolmuş imzalar), duzeldi (bool), yeni durum.
+    13.12 K-3: izleme sonucu bilinmiyorsa önceki izleme imzaları aktif TAŞINIR (gönderilmez; metinleri yok) → sahte «düzeldi» yok;
+    tekilleme zamanları korunur. Gerçek düzelme yalnız başarılı izleme koşusu uyarısız dönünce."""
     gonderim = dict(onceki.get("gonderim") or {})
     gonderilecek = []
     for sg in sinyal:
@@ -98,6 +125,13 @@ def karar(sinyal: list[dict], onceki: dict, simdi: dt.datetime, tekrar_saat: int
         if son_z is None or (simdi - son_z) >= dt.timedelta(hours=tekrar_saat):
             gonderilecek.append(sg)
     aktif = [sg["imza"] for sg in sinyal]
+    izleme_aktif = [sg["imza"] for sg in sinyal if sg.get("tur") == "izleme"]
+    if not izleme_bilinen:
+        once = onceki.get("izleme_aktif")
+        once = list(once) if once is not None else [i for i in (onceki.get("aktif") or []) if _izleme_imzasi_mi(i)]
+        for i in once:
+            if i not in aktif:
+                aktif.append(i); izleme_aktif.append(i)
     duzeldi = bool(onceki.get("aktif")) and not aktif
     # tekilleme sözlüğü: aktif olmayan ve tekrar süresi geçmiş kayıtlar düşer (sınırsız büyümesin)
     for k in list(gonderim):
@@ -106,7 +140,7 @@ def karar(sinyal: list[dict], onceki: dict, simdi: dt.datetime, tekrar_saat: int
                 del gonderim[k]
         except ValueError:
             del gonderim[k]
-    return {"gonderilecek": gonderilecek, "duzeldi": duzeldi, "aktif": aktif, "gonderim": gonderim}
+    return {"gonderilecek": gonderilecek, "duzeldi": duzeldi, "aktif": aktif, "izleme_aktif": izleme_aktif, "gonderim": gonderim}
 
 
 def _satir(g: dict) -> str:
@@ -139,11 +173,13 @@ def calistir(simdi: dt.datetime | None = None, *, gonder=None, kime: str | None 
     gonder = gonder or posta_service.gonder
     kime = (kime if kime is not None else os.environ.get("PVQ_ALARM_TO", "")).strip()
     baglam = baglam or sistem_baglami
+    izl: dict = {}
     with baglam() as s:
-        sg = sinyaller(s, simdi)
+        sg = sinyaller(s, simdi, durum=izl)
         onceki = onceki_durum(s)
-    k = karar(sg, onceki, simdi)
-    sonuc = {"durum": "ok", "aktif": k["aktif"], "gonderim": k["gonderim"], "gonderilen": 0, "sinyal": len(sg)}
+    k = karar(sg, onceki, simdi, izleme_bilinen=izl.get("izleme_bilinen", True))
+    sonuc = {"durum": "ok", "aktif": k["aktif"], "izleme_aktif": k["izleme_aktif"], "gonderim": k["gonderim"], "gonderilen": 0, "sinyal": len(sg),
+             "izleme_durumu": "ok" if izl.get("izleme_bilinen", True) else "bilinmiyor"}
     if not kime or not posta_service.yapilandirildi():
         sonuc["durum"] = "atlandi"
         sonuc["neden"] = "PVQ_ALARM_TO ya da PVQ_SMTP_HOST tanımsız — uyarı kanalı yok"
