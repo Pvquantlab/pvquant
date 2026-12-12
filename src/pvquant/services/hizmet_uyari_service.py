@@ -53,8 +53,8 @@ def izleme_sinyalleri(s, simdi: dt.datetime, pencere_saat: int = 26) -> list[dic
     for u in (d.get("uyarilar") or []) if isinstance(d, dict) else []:
         if not isinstance(u, dict) or not u.get("imza") or u.get("seviye") == "bilgi":   # bilgi düzeyi e-posta üretmez (günlükte kalır)
             continue
-        out.append({"imza": str(u["imza"]), "job": "mod_c_izleme", "plant": str(u.get("plant") or "-")[:8], "zaman": u.get("zaman"),
-                    "metin": _suz(f"[{u.get('seviye')}] {u.get('metin')}")})
+        out.append({"imza": str(u["imza"]), "job": "mod_c_izleme", "tur": "izleme", "plant": str(u.get("plant") or "-")[:8], "zaman": u.get("zaman"),
+                    "metin": _suz(f"[{u.get('seviye')}] {u.get('metin')}")})   # 12.12 D-1: «tur» — job adı ayırt etmez (izleme işinin kendi error satırı da mod_c_izleme)
     return out
 
 
@@ -67,15 +67,18 @@ def sinyaller(s, simdi: dt.datetime, pencere_saat: int = PENCERE_SAAT) -> list[d
     for r in rows:
         k = imza(r)
         if k not in out:
-            out[k] = {"imza": k, "job": r["job"], "plant": str(r["plant_id"] or "-")[:8], "zaman": r["started"].isoformat() if r["started"] else None,
-                      "metin": _suz(r["detail"])}
+            out[k] = {"imza": k, "job": r["job"], "tur": "hata", "plant": str(r["plant_id"] or "-")[:8],
+                      "zaman": r["started"].isoformat() if r["started"] else None, "metin": _suz(r["detail"])}
     for g in izleme_sinyalleri(s, simdi):
         out.setdefault(g["imza"], g)
     return list(out.values())
 
 
 def onceki_durum(s) -> dict:
-    r = s.execute(text("SELECT sonuc_json FROM jobs_log WHERE job = :j ORDER BY started DESC LIMIT 1"), {"j": JOB_ADI}).scalar()
+    """Son DURUM TAŞIYAN koşu (12.12 D-2): `_logla_tek` istisnada sonuc_json=NULL yazar; o satır okunursa tekilleme sıfırlanır (imzalar erken
+    yeniden gider, «düzeldi» mektubu kaybolur). NULL satırlar atlanır; 'atlandi' satırları aktif/gonderim taşıdığı için okunmaya devam eder."""
+    r = s.execute(text("SELECT sonuc_json FROM jobs_log WHERE job = :j AND sonuc_json IS NOT NULL ORDER BY started DESC LIMIT 1"),
+                  {"j": JOB_ADI}).scalar()
     if not r:
         return {"aktif": [], "gonderim": {}}
     d = r if isinstance(r, dict) else json.loads(r)
@@ -106,12 +109,25 @@ def karar(sinyal: list[dict], onceki: dict, simdi: dt.datetime, tekrar_saat: int
     return {"gonderilecek": gonderilecek, "duzeldi": duzeldi, "aktif": aktif, "gonderim": gonderim}
 
 
+def _satir(g: dict) -> str:
+    return f"- {g['job']} | santral {g['plant']} | {g['zaman']} | {g['metin']}"
+
+
 def _govde(gonderilecek: list[dict], simdi: dt.datetime) -> tuple[str, str]:
-    n = len(gonderilecek)
-    konu = f"{KONU_ONEK} {n} başarısız iş ({simdi.astimezone(dt.timezone.utc).strftime('%d.%m %H:%M')} UTC)"
-    satirlar = [f"- {g['job']} | santral {g['plant']} | {g['zaman']} | {g['metin']}" for g in gonderilecek]
-    govde = ("PVQuant worker: son 2 saatte başarısız iş(ler) var. Ayrıntı: jobs_log / Hizmet sağlığı sayfası.\n\n" + "\n".join(satirlar)
-             + f"\n\nAynı hata {TEKRAR_SAAT} saat boyunca yeniden bildirilmez; düzelince tek «düzeldi» mektubu gelir.")
+    """12.12 D-1: başarısız işler ile izleme uyarıları AYRI sayılır ve ayrı bölümde yazılır (eski metin izleme uyarılarını da «son 2 saatte
+    başarısız iş» diye etiketliyordu). Sıfır olan parça konuya yazılmaz; satır biçimi ve sır süzgeci aynı."""
+    izleme = [g for g in gonderilecek if g.get("tur") == "izleme"]
+    hata = [g for g in gonderilecek if g.get("tur") != "izleme"]
+    parca = ([f"{len(hata)} başarısız iş"] if hata else []) + ([f"{len(izleme)} izleme uyarısı"] if izleme else [])
+    konu = f"{KONU_ONEK} {' + '.join(parca)} ({simdi.astimezone(dt.timezone.utc).strftime('%d.%m %H:%M')} UTC)"
+    bolum = []
+    if hata:
+        bolum.append(f"Başarısız işler (son {PENCERE_SAAT} saat, jobs_log status='error'):\n" + "\n".join(_satir(g) for g in hata))
+    if izleme:
+        bolum.append("İzleme uyarıları (son mod_c_izleme koşusu; günde bir kez 06:45 UTC yenilenir, koşul sürdükçe "
+                     f"{TEKRAR_SAAT} saatte bir hatırlatılır; zaman = izleme koşusunun anı):\n" + "\n".join(_satir(g) for g in izleme))
+    govde = ("PVQuant worker uyarısı. Ayrıntı: jobs_log / Hizmet sağlığı sayfası.\n\n" + "\n\n".join(bolum)
+             + f"\n\nAynı uyarı {TEKRAR_SAAT} saat boyunca yeniden bildirilmez; tümü düzelince tek «düzeldi» mektubu gelir.")
     return konu, govde
 
 
@@ -142,7 +158,8 @@ def calistir(simdi: dt.datetime | None = None, *, gonder=None, kime: str | None 
         sonuc["gonderilen"] = len(k["gonderilecek"])
         sonuc["durum"] = "uyari_gonderildi"
     elif k["duzeldi"]:
-        if not gonder(kime, f"{KONU_ONEK} düzeldi — başarısız iş kalmadı", "PVQuant worker: önceki turdaki başarısız işler artık yok."):
+        if not gonder(kime, f"{KONU_ONEK} düzeldi — aktif uyarı kalmadı",
+                      "PVQuant worker: önceki turdaki başarısız işler ve izleme uyarıları artık aktif değil."):   # 12.12 D-1
             raise RuntimeError("düzelme e-postası gönderilemedi")
         sonuc["gonderilen"] = 1
         sonuc["durum"] = "duzeldi"
