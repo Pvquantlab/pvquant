@@ -58,6 +58,20 @@ def test_url_ve_dosya_adi():
     assert ni.dosya_url("ASWDIR_S", KOSU, 3) == "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/ASWDIR_S/r/2026-12-10T03%3A00/s/PT003H00M.grib2"
     assert ni.yerel_ad("CLCT", 81) == "PT081H00M_CLCT.grib2" and ni.ADIMLAR[:3] == [0, 1, 2] and ni.ADIMLAR[-1] == 120 and 79 not in ni.ADIMLAR
     assert ni.son_kosu(pd.Timestamp("2026-12-10 09:30", tz="UTC")) == pd.Timestamp("2026-12-10 03:00", tz="UTC")
+    # 12.12.2026 DWD v1 dizin listesi: 00Z/06Z PT000–PT120 saatlik (ADIMLAR alt kümesi mevcut), 21Z PT000–PT051
+    assert ni.beklenen_adimlar(pd.Timestamp("2026-12-12 00:00", tz="UTC")) == ni.ADIMLAR and max(ni.ADIMLAR) == 120
+    assert ni.beklenen_adimlar(pd.Timestamp("2026-12-11 21:00", tz="UTC")) == list(range(52))
+    assert ni.beklenen_adimlar(pd.Timestamp("2026-12-10 03:00", tz="UTC")) == ni.ARA_ADIMLAR
+
+
+def test_ara_kosu_sahte_eksik_uretmez_ve_tam_bayragi(tmp_path, istemci):
+    k21 = pd.Timestamp("2026-12-11 21:00", tz="UTC")
+    istemci.var = {ni.dosya_url("CLCT", k21, a) for a in range(52)}
+    r = ni.indir(tmp_path, k21, paramlar={"clct": "CLCT"})
+    assert r.istek == 52 and r.toplam_eksik == 0 and r.tam and "ICON 2026-12-11T21:00:00+00:00: tam" in r.ozet()   # 52–120 istenmez
+    istemci.var.discard(ni.dosya_url("CLCT", k21, 51))
+    r2 = ni.indir(tmp_path / "b", k21, paramlar={"clct": "CLCT"})
+    assert not r2.tam and r2.eksik == {"CLCT": 1} and ": EKSİK," in r2.ozet()                                         # eksik tam sayılmaz
 
 
 def test_indir_404_sayilir_sessiz_gecilmez(tmp_path, istemci):

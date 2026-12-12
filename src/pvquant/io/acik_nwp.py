@@ -348,7 +348,7 @@ def kosu_cek_ve_arsivle(noktalar: list[tuple[float, float]], dizin: Path | None 
         for lat, lon in noktalar:
             try:
                 rp = gefs_cek_ve_arsivle(lat, lon, dizin, kosu=g_kosu.get((lat, lon)))
-                rapor["gefs"][f"{lat},{lon}"].update({k: v for k, v in rp.items() if k != "kontrol"})
+                rapor["gefs"].setdefault(f"{lat},{lon}", {}).update({k: v for k, v in rp.items() if k != "kontrol"})   # kontrol düştüyse anahtar yok
             except Exception as ex:   # noqa: BLE001
                 rapor["hata"].append(f"gefs üyeler {lat},{lon}: {type(ex).__name__}: {ex}")
     eski_temizle(dizin, get_settings().nwp_kosu_tut)

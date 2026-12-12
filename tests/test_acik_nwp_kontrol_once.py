@@ -28,7 +28,8 @@ def sahne(monkeypatch, tmp_path):
     e_kosu, i_kosu, g_kosu = pd.Timestamp("2026-12-09 12:00", tz="UTC"), pd.Timestamp("2026-12-09 21:00", tz="UTC"), pd.Timestamp("2026-12-09 18:00", tz="UTC")
     monkeypatch.setattr(acik_nwp, "ecmwf_indir", lambda dizin=None, kosu=None: (olay.append(("ecmwf",)), (tmp_path / "e.grib2", e_kosu))[1])
     monkeypatch.setattr(acik_nwp, "ecmwf_noktalar", lambda dosya, noktalar: {n: _df("2026-12-09 12:00", 15 * 24) for n in noktalar})
-    monkeypatch.setattr(acik_nwp, "icon_indir", lambda dizin=None, kosu=None: (olay.append(("icon",)), (tmp_path / "icon", i_kosu))[1])
+    from pvquant.ext.kaynak.nwp_icon import IndirmeRaporu   # RC: #88 v1 adaptörü icon_indir üçlü döner
+    monkeypatch.setattr(acik_nwp, "icon_indir", lambda dizin=None, kosu=None: (olay.append(("icon",)), (tmp_path / "icon", i_kosu, IndirmeRaporu(tmp_path / "icon", i_kosu)))[1])
     monkeypatch.setattr(acik_nwp, "icon_noktalar", lambda kd, noktalar: {n: _df("2026-12-09 21:00", 5 * 24, 320.0) for n in noktalar})
 
     def gefs_indir(lat, lon, dizin=None, kosu=None, uyeler=None, adimlar=None):

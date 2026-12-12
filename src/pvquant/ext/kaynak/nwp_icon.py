@@ -24,7 +24,8 @@ from .ortak import MeteoCerceve, ruzgar_hizi
 KOK = "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p"
 PARAMLAR = {"aswdir_s": "ASWDIR_S", "aswdifd_s": "ASWDIFD_S", "t_2m": "T_2M", "u_10m": "U_10M", "v_10m": "V_10M", "clct": "CLCT"}
 IZGARA_PARAMLAR = ("CLAT", "CLON")
-ADIMLAR = list(range(0, 79)) + list(range(81, 121, 3))   # 00/06/12/18Z 120 s; ara koşular (03/09/15/21Z) daha kısa → eksikler raporlanır
+ADIMLAR = list(range(0, 79)) + list(range(81, 121, 3))   # ana koşular 00/06/12/18Z: 0–120 s (DWD v1 saatlik yayımlar; bu alt küme hepsi mevcut)
+ARA_ADIMLAR = list(range(0, 52))                         # ara koşular 03/09/15/21Z: 0–51 s saatlik (12.12.2026 dizin listesiyle doğrulandı)
 IZGARA_DOSYA = "icon-eu-izgara.npz"                     # acik_nwp.eski_temizle 'icon_eu_*' kalıbıyla eşleşmez → kalıcı
 ALAN_DISI_KM = 25.0                                     # ICON-EU hücre aralığı ~6,5 km; en yakın hücre bundan uzaksa nokta ALAN DIŞIDIR (veri verilmez)
 
@@ -45,9 +46,14 @@ class IndirmeRaporu:
     def toplam_eksik(self) -> int:
         return sum(self.eksik.values())
 
+    @property
+    def tam(self) -> bool:
+        """Beklenen (koşuya göre) tüm dosyalar var mı — eksik girdi «tam» raporlanmaz."""
+        return bool(self.dosyalar) and self.toplam_eksik == 0
+
     def ozet(self) -> str:
         e = ", ".join(f"{k} {v}" for k, v in self.eksik.items() if v) or "yok"
-        return f"ICON {self.kosu.isoformat()}: {len(self.dosyalar)} dosya, eksik {e}, istek {self.istek}"
+        return f"ICON {self.kosu.isoformat()}: {'tam' if self.tam else 'EKSİK'}, {len(self.dosyalar)} dosya, eksik {e}, istek {self.istek}"
 
 
 def son_kosu(simdi: pd.Timestamp | None = None, gecikme_saat: int = 4) -> pd.Timestamp:
@@ -55,6 +61,12 @@ def son_kosu(simdi: pd.Timestamp | None = None, gecikme_saat: int = 4) -> pd.Tim
     t = t.tz_localize("UTC") if t.tz is None else t.tz_convert("UTC")
     saat = (t.hour // 3) * 3
     return t.floor("D") + pd.Timedelta(hours=saat)
+
+
+def beklenen_adimlar(kosu: pd.Timestamp) -> list[int]:
+    """Koşu saatine göre DWD'nin gerçekten yayımladığı adımlar (12.12.2026 v1 dizin listesi: 00Z/06Z PT000–PT120 saatlik, 21Z PT000–PT051).
+    Ara koşuda 52–120 istenseydi her gece/gün içi koşuda ~250 sahte «eksik» ve boş istek üretilirdi."""
+    return ADIMLAR if kosu.tz_convert("UTC").hour % 6 == 0 else ARA_ADIMLAR
 
 
 def kosu_yolu(kosu: pd.Timestamp) -> str:
@@ -91,7 +103,7 @@ def indir(hedef_dizin: str | Path, kosu: pd.Timestamp | None = None, adimlar: li
     with httpx.Client(timeout=timeout, follow_redirects=True) as c:
         for buyuk in (paramlar or PARAMLAR).values():
             rapor.eksik[buyuk] = 0
-            for s in (adimlar or ADIMLAR):
+            for s in (adimlar or beklenen_adimlar(kosu)):
                 yol = hedef / yerel_ad(buyuk, s)
                 if yol.exists():
                     rapor.dosyalar.append(yol); continue
