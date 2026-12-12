@@ -75,7 +75,10 @@ def sinyaller(s, simdi: dt.datetime, pencere_saat: int = PENCERE_SAAT) -> list[d
 
 
 def onceki_durum(s) -> dict:
-    r = s.execute(text("SELECT sonuc_json FROM jobs_log WHERE job = :j ORDER BY started DESC LIMIT 1"), {"j": JOB_ADI}).scalar()
+    """Son DURUM TAŞIYAN koşu (12.12 D-2): `_logla_tek` istisnada sonuc_json=NULL yazar; o satır okunursa tekilleme sıfırlanır (imzalar erken
+    yeniden gider, «düzeldi» mektubu kaybolur). NULL satırlar atlanır; 'atlandi' satırları aktif/gonderim taşıdığı için okunmaya devam eder."""
+    r = s.execute(text("SELECT sonuc_json FROM jobs_log WHERE job = :j AND sonuc_json IS NOT NULL ORDER BY started DESC LIMIT 1"),
+                  {"j": JOB_ADI}).scalar()
     if not r:
         return {"aktif": [], "gonderim": {}}
     d = r if isinstance(r, dict) else json.loads(r)

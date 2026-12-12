@@ -145,3 +145,66 @@ def test_t7_metin_degisikligi_durumu_degistirmez(kanal):
     assert r["aktif"] == k["aktif"] and r["gonderilen"] == len(k["gonderilecek"]) == 3
     assert r["gonderim"] == {g["imza"]: SIMDI.isoformat() for g in k["gonderilecek"]}
     assert {g["tur"] for g in sg} == {"hata", "izleme"} and all(set(g) >= {"imza", "job", "plant", "zaman", "metin", "tur"} for g in sg)
+
+
+def test_t8_onceki_durum_sorgusu_null_satiri_atlar():
+    """D-2 sözleşmesi (sahte oturum): sorgu sonuc_json IS NOT NULL süzgeci taşır; durum yoksa boş başlar."""
+    oturum = _Oturum()
+    assert h.onceki_durum(oturum) == {"aktif": [], "gonderim": {}}
+    assert "sonuc_json IS NOT NULL" in oturum.sorgular[-1] and "job = :j" in oturum.sorgular[-1]
+
+
+# ---------------------------------------------------------------- T9/T10: gerçek DB (CI servis DB'si, sistem bağlamı) --------------
+def _db_satirlari(isaret, satirlar):
+    from sqlalchemy import text
+
+    from pvquant.db import sistem_baglami
+    with sistem_baglami() as s:
+        for job, bas, durum, sj in satirlar:
+            s.execute(text("INSERT INTO jobs_log(job, started, finished, status, detail, sonuc_json) VALUES(:j, :b, :b, :d, :det, CAST(:sj AS jsonb))"),
+                      {"j": job, "b": bas, "d": durum, "det": f"{isaret}: test", "sj": (json.dumps(sj) if sj is not None else None)})
+
+
+def _db_temizle(isaret):
+    from sqlalchemy import text
+
+    from pvquant.db import sistem_baglami
+    with sistem_baglami() as s:
+        s.execute(text("DELETE FROM jobs_log WHERE detail LIKE :m"), {"m": f"{isaret}%"})
+
+
+@pytest.fixture
+def db_kanal(monkeypatch):
+    from pvquant.services import posta_service
+    monkeypatch.setattr(posta_service, "yapilandirildi", lambda: True)
+    kutu = []
+    isaret = f"D2-TEST-{uuid.uuid4().hex[:10]}"
+    simdi = dt.datetime.now(dt.timezone.utc).replace(microsecond=0) + dt.timedelta(days=400)   # gelecek: başka testlerin satırları pencereye girmez
+    yield kutu, (lambda kime, konu, govde, html=None: kutu.append((konu, govde)) or True), isaret, simdi
+    _db_temizle(isaret)
+
+
+def test_t9_db_error_null_satiri_tekillemeyi_sifirlamaz(db_kanal):
+    from pvquant.db import sistem_baglami
+    kutu, gonder, isaret, simdi = db_kanal
+    imza = f"d2_test_isi|-|{isaret}"
+    _db_satirlari(isaret, [
+        ("hizmet_uyari", simdi - dt.timedelta(hours=2), "ok", {"durum": "uyari_gonderildi", "aktif": [imza], "gonderim": {imza: (simdi - dt.timedelta(hours=2)).isoformat()}}),
+        ("hizmet_uyari", simdi - dt.timedelta(hours=1), "error", None),        # _logla_tek istisna satırı: sonuc_json NULL
+        ("d2_test_isi", simdi - dt.timedelta(minutes=20), "error", None),       # hata sürüyor (aynı imza)
+    ])
+    r = h.calistir(simdi, gonder=gonder, kime="ops@ornek.test", baglam=sistem_baglami)
+    assert r["aktif"] == [imza] and r["gonderilen"] == 0 and r["durum"] == "ok" and kutu == []   # eski kod: durum sıfırlanır → erken yeniden gönderim
+    assert r["gonderim"][imza] == (simdi - dt.timedelta(hours=2)).isoformat()
+
+
+def test_t10_db_duzelme_gonderimi_dusunce_sonraki_turda_yeniden(db_kanal):
+    from pvquant.db import sistem_baglami
+    kutu, gonder, isaret, simdi = db_kanal
+    imza = f"d2_test_isi|-|{isaret}"
+    _db_satirlari(isaret, [
+        ("hizmet_uyari", simdi - dt.timedelta(hours=2), "ok", {"durum": "uyari_gonderildi", "aktif": [imza], "gonderim": {imza: (simdi - dt.timedelta(hours=3)).isoformat()}}),
+        ("hizmet_uyari", simdi - dt.timedelta(hours=1), "error", None),        # «düzeldi» gönderimi düştü (RuntimeError → NULL)
+    ])
+    r = h.calistir(simdi, gonder=gonder, kime="ops@ornek.test", baglam=sistem_baglami)
+    assert r["durum"] == "duzeldi" and r["gonderilen"] == 1 and len(kutu) == 1 and "düzeldi" in kutu[0][0]   # eski kod: mektup kaybolurdu
