@@ -97,7 +97,7 @@ def onceki_durum(s) -> dict:
     if not r:
         return {"aktif": [], "gonderim": {}}
     d = r if isinstance(r, dict) else json.loads(r)
-    out = {"aktif": list(d.get("aktif") or []), "gonderim": dict(d.get("gonderim") or {})}
+    out = {"aktif": list(d.get("aktif") or []), "gonderim": dict(d.get("gonderim") or {}), "ilk": dict(d.get("ilk") or {})}
     if "izleme_aktif" in d:   # 13.12 K-3: yoksa karar biçimden türetir (göç öncesi durum)
         out["izleme_aktif"] = list(d.get("izleme_aktif") or [])
     return out
@@ -115,6 +115,7 @@ def karar(sinyal: list[dict], onceki: dict, simdi: dt.datetime, tekrar_saat: int
     13.12 K-3: izleme sonucu bilinmiyorsa önceki izleme imzaları aktif TAŞINIR (gönderilmez; metinleri yok) → sahte «düzeldi» yok;
     tekilleme zamanları korunur. Gerçek düzelme yalnız başarılı izleme koşusu uyarısız dönünce."""
     gonderim = dict(onceki.get("gonderim") or {})
+    ilk_once = dict(onceki.get("ilk") or {})
     gonderilecek = []
     for sg in sinyal:
         son = gonderim.get(sg["imza"])
@@ -123,7 +124,8 @@ def karar(sinyal: list[dict], onceki: dict, simdi: dt.datetime, tekrar_saat: int
         except ValueError:
             son_z = None
         if son_z is None or (simdi - son_z) >= dt.timedelta(hours=tekrar_saat):
-            gonderilecek.append(sg)
+            # 13.12 D-1b: tekilleme kaydı varsa bu bir HATIRLATMA; ilk bildirim zamanı yalnız kayıtlıysa yazılır (uydurulmaz)
+            gonderilecek.append({**sg, "hatirlatma": son is not None, "onceki_gonderim": son, "ilk_gonderim": ilk_once.get(sg["imza"])})
     aktif = [sg["imza"] for sg in sinyal]
     izleme_aktif = [sg["imza"] for sg in sinyal if sg.get("tur") == "izleme"]
     if not izleme_bilinen:
@@ -140,11 +142,32 @@ def karar(sinyal: list[dict], onceki: dict, simdi: dt.datetime, tekrar_saat: int
                 del gonderim[k]
         except ValueError:
             del gonderim[k]
-    return {"gonderilecek": gonderilecek, "duzeldi": duzeldi, "aktif": aktif, "izleme_aktif": izleme_aktif, "gonderim": gonderim}
+    ilk = {k: v for k, v in ilk_once.items() if k in gonderim}   # D-1b: ilk bildirim zamanı tekilleme kaydıyla birlikte yaşar, birlikte düşer
+    return {"gonderilecek": gonderilecek, "duzeldi": duzeldi, "aktif": aktif, "izleme_aktif": izleme_aktif, "gonderim": gonderim, "ilk": ilk}
+
+
+def _utc(iso: str | None) -> str | None:
+    try:
+        return dt.datetime.fromisoformat(iso).astimezone(dt.timezone.utc).strftime("%d.%m %H:%M UTC") if iso else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _etiket(g: dict) -> str:
+    """13.12 D-1b: ilk bildirim «yeni»; tekrar «hatırlatma (ilk: …)». İlk zaman kayıtlı değilse (D-1b öncesi durum) uydurulmaz:
+    yalnız doğrulanmış önceki gönderim zamanı yazılır."""
+    if "hatirlatma" not in g:
+        return ""
+    if not g["hatirlatma"]:
+        return " | yeni"
+    ilk, onc = _utc(g.get("ilk_gonderim")), _utc(g.get("onceki_gonderim"))
+    if ilk:
+        return f" | hatırlatma (ilk: {ilk})"
+    return f" | hatırlatma (ilk bildirim zamanı kayıtlı değil; önceki: {onc})" if onc else " | hatırlatma (ilk bildirim zamanı kayıtlı değil)"
 
 
 def _satir(g: dict) -> str:
-    return f"- {g['job']} | santral {g['plant']} | {g['zaman']} | {g['metin']}"
+    return f"- {g['job']} | santral {g['plant']} | {g['zaman']} | {g['metin']}{_etiket(g)}"
 
 
 def _govde(gonderilecek: list[dict], simdi: dt.datetime) -> tuple[str, str]:
@@ -178,7 +201,7 @@ def calistir(simdi: dt.datetime | None = None, *, gonder=None, kime: str | None 
         sg = sinyaller(s, simdi, durum=izl)
         onceki = onceki_durum(s)
     k = karar(sg, onceki, simdi, izleme_bilinen=izl.get("izleme_bilinen", True))
-    sonuc = {"durum": "ok", "aktif": k["aktif"], "izleme_aktif": k["izleme_aktif"], "gonderim": k["gonderim"], "gonderilen": 0, "sinyal": len(sg),
+    sonuc = {"durum": "ok", "aktif": k["aktif"], "izleme_aktif": k["izleme_aktif"], "gonderim": k["gonderim"], "ilk": k["ilk"], "gonderilen": 0, "sinyal": len(sg),
              "izleme_durumu": "ok" if izl.get("izleme_bilinen", True) else "bilinmiyor"}
     if not kime or not posta_service.yapilandirildi():
         sonuc["durum"] = "atlandi"
@@ -191,6 +214,8 @@ def calistir(simdi: dt.datetime | None = None, *, gonder=None, kime: str | None 
         zaman = simdi.isoformat()
         for g in k["gonderilecek"]:
             sonuc["gonderim"][g["imza"]] = zaman
+            if not g.get("hatirlatma"):
+                sonuc["ilk"][g["imza"]] = zaman   # D-1b: yalnız gerçekten ilk gönderimde yazılır
         sonuc["gonderilen"] = len(k["gonderilecek"])
         sonuc["durum"] = "uyari_gonderildi"
     elif k["duzeldi"]:
