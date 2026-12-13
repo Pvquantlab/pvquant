@@ -162,10 +162,16 @@ def test_db_tarihsel_pencere_kalibrasyon_yazilir_kunyeli(monkeypatch):
         with tenant_baglami(tid) as s:
             q = s.execute(text("SELECT quality_json FROM calibrations WHERE plant_id=:p AND active"), {"p": plant["id"]}).scalar()
         assert q["pencere"]["sinif"] == "tarihsel" and q["meteo_kaynak"] == "sentetik-test" and q["kapi"]["gecti"] is True and q["kapi"]["challenger_notu"] is None
-        # ikinci koşu: aynı kaynak → challenger kıyası uygulanır (önceki holdout okunur); farklı kaynak etiketi → kıyas atlanır ve künyeye yazılır
+        # ikinci koşu, farklı kaynak etiketi (13.12 K-2): kayıtlı holdout'lar karşılaştırılmaz; devir ORTAK kesim-sonrası holdout'ta kıyaslanır.
+        # Bu sentetik ölçüm tümüyle kesim ÖNCESİ → ortak dilim 0 saat → devir DOĞRULANAMAZ: kayıt yazılmaz, ilk (şampiyon) kalibrasyon korunur.
         md2 = dataclasses.replace(meteo, kaynak="cams", nwp_model="CAMS")
         r2 = cs.kalibre_et(tid, plant, hibrit=False, pencere="tarihsel", meteo_getir=lambda p, idx: md2)
-        assert r2["pencere"]["meteo_kaynak"] == "cams" and (r2.get("challenger_notu") or r2["kapi_kaydi"].get("challenger_notu")) and "karşılaştırılamaz" in (r2.get("challenger_notu") or r2["kapi_kaydi"]["challenger_notu"])
+        assert r2["pencere"]["meteo_kaynak"] == "cams" and r2["mode"] == "atlandi" and "devir doğrulanamadı" in r2["kapi"] and "0 saat < 72" in r2["kapi"]
+        k2 = r2["kapi_kaydi"]
+        assert k2["kiyas_turu"] == "ortak_holdout" and k2["kaynak_farki"]["onceki"]["meteo_kaynak"] == "sentetik-test" and k2["kaynak_farki"]["aday"]["meteo_kaynak"] == "cams"
+        assert k2["ortak_holdout"]["sampiyon_wmape_pct"] is None and "yetersiz" in k2["ortak_holdout"]["not"]
+        with tenant_baglami(tid) as s:   # şampiyon korunur: aktif kayıt hâlâ ilk kalibrasyon
+            assert str(s.execute(text("SELECT id FROM calibrations WHERE plant_id=:p AND active"), {"p": plant["id"]}).scalar()) == str(r["calibration_id"])
     finally:
         try:
             next(gen)
