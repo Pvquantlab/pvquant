@@ -68,8 +68,53 @@ def sozlesme_suz(z: dict | None, gorur: bool) -> dict | None:
 
 
 # ---------------------------------------------------------------- genel bakış
-def _eylemler(tenant_id, portfoy_id) -> tuple[list[dict], str | None]:
-    """Revizyon servisinden en çok 3 eylem (YAPILACAK › ÖNERİ › BİLGİ). Hesaplanamazsa boş + neden (uydurulmaz)."""
+ARA_YARIN_AZAMI_YAS_SAAT = 30.0   # 14.12 P-B: yayın sonrası kayıt bir sonraki güne dek; damga eşleşmezse yaşa bakılmaz, canlı hesap
+YARIN_KOD_EKI = "|program"        # tur='tahmin' kaydında kod = <bugün>|program (gece işinin kural='son' kaydıyla karışmaz)
+EYLEM_KOD_EKI = "|yarin"          # tur='revizyon' kaydında kod = <bugün>|yarin — yazıcı ve okuyucu AYNI anahtarı türetir (rv.oneriler gün alanı «şimdi»ye bağlı; gece işi kaydıyla karışmaz)
+
+
+def yayin_damgasi(tenant_id, portfoy_id, bugun: date) -> str | None:
+    """14.12 P-B (SAF-ımsı, tek hafif sorgu): portföy üyelerinin EN SON tahmin koşusu (02:00 UTC yayın ya da gün içi 09:30/15:30 UTC) zamanı — ISO.
+    Ara kaydın damgası bununla birebir değilse kayıt kullanılmaz (yeni yayın → canlı hesap). Hesaplanamazsa None (kayıt kullanılmaz)."""
+    try:
+        from sqlalchemy import text
+        from pvquant.db import tenant_baglami
+        ids = [str(p["id"]) for p in pt.santraller(tenant_id, portfoy_id, bugun)]
+        if not ids:
+            return None
+        with tenant_baglami(tenant_id) as s:
+            r = s.execute(text("SELECT max(run_at) FROM forecast_runs WHERE plant_id = ANY(CAST(:ids AS uuid[]))"), {"ids": ids}).scalar()
+        return r.isoformat() if r is not None else None
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def _ara_kayit(tenant_id, portfoy_id, tur: str, kod: str, damga: str | None) -> dict | None:
+    """14.12 P-B: taze (≤30 sa) ve yayın damgası birebir eşleşen `portfoy_sonuc` kaydı; aksi hâlde None (kesin olmayan, bayat ya da farklı
+    yayına ait kayıt servis edilmez — güvenli geri dönüş canlı hesaptır)."""
+    if not damga:
+        return None
+    try:
+        r = pv.son_sonuc(tenant_id, portfoy_id, tur, kod, azami_yas_saat=ARA_YARIN_AZAMI_YAS_SAAT)
+    except Exception:   # noqa: BLE001
+        return None
+    if not r or (r.get("meta_json") or {}).get("yayin_damgasi") != damga:
+        return None
+    o = r.get("sonuc_json") or {}
+    return o if o.get("durum") == "ok" else None
+
+
+def _eylemler_cikar(o: dict) -> list[dict]:
+    return sorted(o.get("oneriler") or [], key=lambda e: EYLEM_SIRA.get(e.get("tur"), 9))[:3]
+
+
+def _eylemler(tenant_id, portfoy_id, bugun: date | None = None, damga: str | None = None) -> tuple[list[dict], str | None]:
+    """Revizyon servisinden en çok 3 eylem (YAPILACAK › ÖNERİ › BİLGİ). Hesaplanamazsa boş + neden (uydurulmaz).
+    14.12 P-B: yayın sonrası yazılan `revizyon` kaydı (kod = yarın, damga eşleşir) varsa oradan — aynı fonksiyonun (rv.oneriler) saklanmış çıktısı."""
+    if bugun is not None:
+        o = _ara_kayit(tenant_id, portfoy_id, "revizyon", bugun.isoformat() + EYLEM_KOD_EKI, damga if damga is not None else yayin_damgasi(tenant_id, portfoy_id, bugun))
+        if o is not None:
+            return _eylemler_cikar(o), None
     try:
         from pvquant.services import portfoy_revizyon_service as rv
         o = rv.oneriler(tenant_id, portfoy_id, "yarin")
@@ -77,23 +122,63 @@ def _eylemler(tenant_id, portfoy_id) -> tuple[list[dict], str | None]:
         return [], f"eylemler hesaplanamadı: {type(ex).__name__}"
     if o.get("durum") != "ok":
         return [], o.get("not") or o.get("durum")
-    on = sorted(o.get("oneriler") or [], key=lambda e: EYLEM_SIRA.get(e.get("tur"), 9))
-    return on[:3], None
+    return _eylemler_cikar(o), None
 
 
-def _yarin(tenant_id, portfoy_id, bugun: date) -> dict:
-    """KPI: yarın beklentisi — program kuralı bandı (ZR-12) ve etiketi (sınanan banda ait)."""
-    try:
-        o = pt.saatlik(tenant_id, portfoy_id, kural="program", bugun=bugun)
-    except Exception as ex:   # noqa: BLE001
-        return {"p50": None, "p10": None, "p90": None, "dogrulama": None, "neden": f"{type(ex).__name__}"}
-    if o.get("durum") != "ok":
-        return {"p50": None, "p10": None, "p90": None, "dogrulama": None, "neden": o.get("not") or o.get("durum")}
+def _yarin_cikar(o: dict, bugun: date, kaynak: str) -> dict:
     yarin = (bugun + timedelta(days=1)).isoformat()
     g = next((x for x in o.get("gunluk") or [] if x["gun"] == yarin), None)
     b = o.get("belirsizlik") or {}
     return {"p50": (g or {}).get("p50_mwh"), "p10": (g or {}).get("p10_mwh"), "p90": (g or {}).get("p90_mwh"), "dogrulama": b.get("durum"), "dogrulama_ad": b.get("durum_ad"),
-            "kural": o.get("kural"), "neden": None if g else "yarın için tahmin saati yok"}
+            "kural": o.get("kural"), "neden": None if g else "yarın için tahmin saati yok", "kaynak": kaynak}
+
+
+def _yarin(tenant_id, portfoy_id, bugun: date, damga: str | None = None) -> dict:
+    """KPI: yarın beklentisi — program kuralı bandı (ZR-12) ve etiketi (sınanan banda ait).
+    14.12 P-B: yayın sonrası yazılan `tahmin` kaydı (kod = <bugün>|program, yayın damgası eşleşir) varsa oradan (`kaynak=ara_kayit`); yoksa canlı."""
+    o = _ara_kayit(tenant_id, portfoy_id, "tahmin", bugun.isoformat() + YARIN_KOD_EKI, damga if damga is not None else yayin_damgasi(tenant_id, portfoy_id, bugun))
+    if o is not None:
+        return _yarin_cikar(o, bugun, "ara_kayit")
+    try:
+        o = pt.saatlik(tenant_id, portfoy_id, kural="program", bugun=bugun)
+    except Exception as ex:   # noqa: BLE001
+        return {"p50": None, "p10": None, "p90": None, "dogrulama": None, "neden": f"{type(ex).__name__}", "kaynak": "canli"}
+    if o.get("durum") != "ok":
+        return {"p50": None, "p10": None, "p90": None, "dogrulama": None, "neden": o.get("not") or o.get("durum"), "kaynak": "canli"}
+    return _yarin_cikar(o, bugun, "canli")
+
+
+def yayin_sonrasi_ara_yaz(tenant_id, portfoy_id, bugun: date) -> dict:
+    """14.12 P-B: yayın (02:00 UTC) ya da gün içi (09:30/15:30 UTC) tahmin koşusundan HEMEN SONRA, Genel bakış ek parçasının iki canlı hesabını
+    (yarın beklentisi `pt.saatlik(kural=program)`, eylemler `rv.oneriler`) bir kez hesaplayıp `portfoy_sonuc`a yazar; meta `yayin_damgasi` o anki
+    en son koşu zamanıdır — okuyucu yalnız damga birebir eşleşirse kullanır. Aynı fonksiyonlar, aynı sayılar; sayı uydurulmaz (hesaplanamayan yazılmaz)."""
+    from pvquant.services import portfoy_revizyon_service as rv
+    damga = yayin_damgasi(tenant_id, portfoy_id, bugun)
+    out = {"damga": damga, "tahmin": None, "revizyon": None}
+    if not damga:
+        return {**out, "not": "yayın koşusu yok"}
+    yarin = (bugun + timedelta(days=1)).isoformat()
+    try:
+        t = pt.saatlik(tenant_id, portfoy_id, kural="program", bugun=bugun)
+        if t.get("durum") == "ok" and (t.get("pencere") or {}).get("n_saat"):
+            pv.sonuc_kaydet(tenant_id, portfoy_id, "tahmin", {"kod": bugun.isoformat() + YARIN_KOD_EKI, "bas": bugun.isoformat(), "bit": yarin}, t,
+                            {"yayin_damgasi": damga, "kural": "program", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
+            out["tahmin"] = "yazıldı"
+        else:
+            out["tahmin"] = f"atlandı: {t.get('not') or t.get('durum')}"
+    except Exception as e:   # noqa: BLE001 — bir parçanın hatası diğerini düşürmez; günlüğe
+        out["tahmin"] = f"hata: {type(e).__name__}"
+    try:
+        o = rv.oneriler(tenant_id, portfoy_id, "yarin")
+        if o.get("durum") == "ok":
+            pv.sonuc_kaydet(tenant_id, portfoy_id, "revizyon", {"kod": bugun.isoformat() + EYLEM_KOD_EKI, "bas": o.get("gun") or yarin, "bit": o.get("gun") or yarin}, o,
+                            {"yayin_damgasi": damga, "hedef": "yarin", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
+            out["revizyon"] = "yazıldı"
+        else:
+            out["revizyon"] = f"atlandı: {o.get('not') or o.get('durum')}"
+    except Exception as e:   # noqa: BLE001
+        out["revizyon"] = f"hata: {type(e).__name__}"
+    return out
 
 
 def _gunluk(s: dict) -> list[dict]:
@@ -111,18 +196,33 @@ def _gunluk(s: dict) -> list[dict]:
     return out
 
 
+PARCALAR = ("hafif", "ek")   # 14.12 P-A: Genel bakış iki aşamalı — hafif (kpi/finans/üretim/santraller; yarın ve eylemler yok) + ek (yarın + eylemler)
+YARIN_BEKLIYOR = {"p50": None, "p10": None, "p90": None, "dogrulama": None, "neden": "yükleniyor", "bekliyor": True}
+
+
 @_io.kapsamli   # 07.12 İ-6: alan isteği boyunca aynı okuma bir kez
-def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit", bugun: date | None = None, claims: dict | None = None) -> dict:
+def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit", bugun: date | None = None, claims: dict | None = None,
+          parca: str | None = None) -> dict:
     """03 §4.6 `GET /v1/portfoyler/{id}/genel`: kpi, finans (kapanış kaydı önce — pfs.donem), uretim, gunluk, santraller, eylemler (≤3), meta.
-    `gorunum` nakit | performans (mercek eşitliği yalnız PTF rejiminde — NS-08; iki görünüm ayrı toplam, fark açıklanır)."""
+    `gorunum` nakit | performans (mercek eşitliği yalnız PTF rejiminde — NS-08; iki görünüm ayrı toplam, fark açıklanır).
+    14.12 P-A `parca`: None = tam yanıt (ısıtıcı ve eski istemci); 'hafif' = ağır canlı hesaplar (yarın beklentisi `_yarin`, eylemler `_eylemler`)
+    hariç, yerine `kpi.yarin.bekliyor=True` ve boş eylemler + not; 'ek' = yalnız o iki alan. Sayılar ve formüller parçaya göre değişmez."""
     if gorunum not in GORUNUMLER:
         raise ValueError("gorunum " + "|".join(GORUNUMLER))
+    if parca is not None and parca not in PARCALAR:
+        raise ValueError("parca " + "|".join(PARCALAR))
     bugun = bugun or pd.Timestamp.now(tz=fn.IST_AD).date()
     dn = fn.donem_cozumle(donem, bugun, tz=fn.IST_AD)
     try:
         p_bilgi = pv.portfoy(tenant_id, portfoy_id, min(dn["bit"] - timedelta(days=1), bugun))
     except pv.PortfoyHatasi:
         return {"durum": "portfoy_yok", "not": "Portföy bulunamadı."}
+    if parca == "ek":
+        damga = yayin_damgasi(tenant_id, portfoy_id, bugun)   # P-B: tek sorgu, iki okumada ortak
+        eylemler, eylem_notu = _eylemler(tenant_id, portfoy_id, bugun, damga)
+        return {"durum": "ok", "portfoy_id": str(portfoy_id), "kpi": {"yarin": _yarin(tenant_id, portfoy_id, bugun, damga)}, "eylemler": eylemler, "eylem_notu": eylem_notu,
+                "meta": {"surum": SURUM, "parca": "ek", "yayin_damgasi": damga}}
+    _damga = None if parca == "hafif" else yayin_damgasi(tenant_id, portfoy_id, bugun)   # P-B: tam yanıtta yarın+eylemler ara kaydı için
     f = pfs.donem(tenant_id, portfoy_id, dn["kod"], bugun=bugun)
     s = sp.donem(tenant_id, portfoy_id, dn["kod"], bugun=bugun)
     uyeler = {u["plant_id"]: u for u in (p_bilgi.get("uyeler") or [])}
@@ -140,7 +240,12 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
                "nitelik": net.get("nitelik") or top.get("nitelik"), "rejimler": f.get("rejimler"), "kapsam": f.get("kapsam"), "bakislar": f.get("bakislar"), "eski_bicim": f.get("eski_bicim"),
                "toplama_girmeyen": f.get("toplama_girmeyen"), "hesap_durumu": (f.get("meta") or {}).get("hesap_durumu"),
                # 08.12 T3: kapanış kaydı `kapanis_kaydi` ile gelince `kayitli=True` taşır (kapanis bayrağı meta_json sütununda kalıyordu → etiket hep «donem» idi)
-               "kaynak": "kapanis" if (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) else "donem",
+               # 14.12 P-A: üç kaynak — kapanis (KESİN), ara_kayit (gece hesabı, kesin değil), donem (anında hesap, kesin değil); `kesin` yalnız kapanışta True
+               "kaynak": ("ara_kayit" if f.get("ara") else ("kapanis" if (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) else "donem")),
+               "kesin": bool(not f.get("ara") and (f.get("kayitli") or (f.get("meta") or {}).get("kapanis"))),
+               "hesap_zamani": ((f.get("kayit") or {}).get("hesap_zamani").isoformat() if hasattr((f.get("kayit") or {}).get("hesap_zamani"), "isoformat")
+                                else (f.get("kayit") or {}).get("hesap_zamani")),
+               "ara_not": f.get("ara_not"),
                "isaret": fn.ISARET_KURALI, "not": ("İki görünümün toplamı yalnız PTF rejiminde ve dengesizlik santraldeyken eşittir (NS-08); aksi durumda ayrı toplam, fark netleşme payıdır."
                                                   if gorunum == "performans" else None)}
     ozet = (s.get("ozet") or {}) if s.get("durum") == "ok" else {}
@@ -149,7 +254,8 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
     kapasite_kwp = float(sum((_f(u.get("capacity_kwp")) or 0.0) for u in uyeler.values()))
     tam = ((s.get("kapsama") or {}).get("oran_pct")) if s.get("durum") == "ok" else None
     bak = (f.get("bakislar") or {}) if f.get("durum") == "ok" else {}
-    kpi = {"kurulu_mw": _r(kapasite_kwp / 1000.0, 3), "santral": len(uyeler), "tam_veri_pct": tam, "yarin": _yarin(tenant_id, portfoy_id, bugun),
+    kpi = {"kurulu_mw": _r(kapasite_kwp / 1000.0, 3), "santral": len(uyeler), "tam_veri_pct": tam,
+           "yarin": (dict(YARIN_BEKLIYOR) if parca == "hafif" else _yarin(tenant_id, portfoy_id, bugun, _damga)),   # P-A: hafif parçada canlı tahmin okunmaz; P-B: ara kayıt
            "sapma": {"mwh": sap.get("mwh"), "pct": sap.get("pct"), "karsit_mwh": ((s.get("katkilar") or {}).get("karsit_sapma_mwh") if s.get("durum") == "ok" else None)},
            "dengesizlik": {"tl": bak.get("portfoy_dengesizlik_tl") if bak else (((f.get("net") or {}).get("tutar_tl")) if f.get("durum") == "ok" and p_bilgi["tur"] != "dsg" else None),
                            "tek_basina_tl": (bak.get("tek_basina_H_tl") if bak else None), "etiket": "DSG içinde" if bak else "tek başına"}}
@@ -168,14 +274,15 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
     tek = [x["tek_basina_tl"] for x in santraller if x.get("tek_basina_tl") is not None]
     kpi["dengesizlik"]["santral_toplami_tl"] = _r(sum(tek), 2) if tek else None   # 06.12 K-2: tablo «Portföy» satırı = satır toplamı (dönem), finans kartındaki santral toplamıyla aynı
     kpi["dengesizlik"]["santral_toplami_kismi"] = bool(tek) and len(tek) < len(santraller)
-    eylemler, eylem_notu = _eylemler(tenant_id, portfoy_id)
+    eylemler, eylem_notu = ([], "Öneriler ayrı yükleniyor") if parca == "hafif" else _eylemler(tenant_id, portfoy_id, bugun, _damga)   # P-A / P-B
     gunluk = _gunluk(s) if s.get("durum") == "ok" else []
     return {"durum": "ok", "portfoy_id": str(portfoy_id), "portfoy": {"ad": p_bilgi["ad"], "tur": p_bilgi["tur"], "dsg_kodu": p_bilgi.get("dsg_kodu")},
             "donem": {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in dn.items() if k != "izgara"}, "kpi": kpi, "finans": fin,
             "finans_durumu": f.get("durum"), "finans_notu": f.get("not"), "uretim": {"program_mwh": prog.get("mwh"), "gerceklesen_mwh": ger.get("mwh"), "sapma_mwh": sap.get("mwh"), "saat": ozet.get("saat")},
-            "sapma_durumu": s.get("durum"), "gunluk": gunluk, "santraller": santraller, "eylemler": eylemler, "eylem_notu": eylem_notu,
+            "sapma_durumu": s.get("durum"), "sapma_kaynak": ("ara_kayit" if s.get("ara") else "donem"), "sapma_not": s.get("ara_not"),   # 14.12 P-A
+            "gunluk": gunluk, "santraller": santraller, "eylemler": eylemler, "eylem_notu": eylem_notu,
             "kural_durumu": "belirsiz_2027" if belirsiz else "gecerli", "belirsiz_gerekce": kr.BELIRSIZ_2027_GEREKCE if belirsiz else None,
-            "meta": {"surum": SURUM, "gorunum": gorunum, "finans_meta": (f.get("meta") if f.get("durum") == "ok" else None), "sapma_meta": (s.get("meta") if s.get("durum") == "ok" else None),
+            "meta": {"surum": SURUM, "gorunum": gorunum, "parca": parca, "finans_meta": (f.get("meta") if f.get("durum") == "ok" else None), "sapma_meta": (s.get("meta") if s.get("durum") == "ok" else None),
                      "kaynaklar": {"finans": "portfoy_finans_service.donem (kapanış kaydı önce; Faz 2 motoru)", "sapma": "portfoy_sapma_service.donem", "yarin": "portfoy_tahmin_service.saatlik (program kuralı)"},
                      "isaret": fn.ISARET_KURALI}}
 

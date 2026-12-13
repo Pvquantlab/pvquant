@@ -1103,13 +1103,16 @@ export interface PortfoyGenelSantral { plant_id: string; ad: string | null; kati
   tek_basina_tl: number | null; nitelik: FinansNitelik | null; rejim?: string | null; olculen_saat: number | null; beklenen_saat: number | null; hata?: string | null; uyelik_durumu: OnayDurumu | null; dogrulama?: UyelikDogrulama | null; segment?: string | null }
 export interface PortfoyGunlukSeyir { gun: string; program_mwh: number | null; gerceklesen_mwh: number | null; sapma_mwh: number | null; saat: number; eksik: boolean }
 export interface PortfoyGenelKpi { kurulu_mw: number | null; santral: number; tam_veri_pct: number | null;
-  yarin: { p50: number | null; p10: number | null; p90: number | null; dogrulama: BelirsizlikDurum | null; dogrulama_ad?: string | null; kural?: string | null; neden: string | null };
+  yarin: { p50: number | null; p10: number | null; p90: number | null; dogrulama: BelirsizlikDurum | null; dogrulama_ad?: string | null; kural?: string | null; neden: string | null;
+    /** 14.12 P-A: hafif parçada canlı tahmin okunmaz; `ek` parçası gelince dolar */ bekliyor?: boolean };
   sapma: { mwh: number | null; pct: number | null; karsit_mwh: number | null }; dengesizlik: { tl: number | null; tek_basina_tl: number | null; etiket: string; santral_toplami_tl?: number | null; santral_toplami_kismi?: boolean } }
 export interface PortfoyGenelFinans { gorunum: "nakit" | "performans"; kismi: { etiket: string; santraller: string[] } | null; kural_durumu: KuralDurumu; satis: PortfoyKalem | null; kalemler: PortfoyKalem[];
+  /** 14.12 P-A: `kesin` yalnız kapanışta true; ara_kayit = gece hesabı (kesinleşmedi) */
+  kesin?: boolean; hesap_zamani?: string | null; ara_not?: string | null;
   net: { tutar_tl: number | null; nitelik: FinansNitelik | null; etiket?: string | null }; toplam: { tutar_tl: number | null; nitelik: FinansNitelik | null }; nitelik: FinansNitelik | null;
   rejimler: Record<string, { tutar_tl: number; santral: number; nitelik: string | null }> | null;
   kapsam: { santral_saat_kapsam: number; santral_saat_beklenen: number; santral_saat_kapsama_pct: number | null; saat_tamlik?: { tam_santral: number; kismi_santral: string[]; etiket: string } } | null;
-  bakislar: PortfoyBakislar | null; toplama_girmeyen: string[] | null; hesap_durumu: string | null; kaynak: "kapanis" | "donem"; isaret?: string; not: string | null }
+  bakislar: PortfoyBakislar | null; toplama_girmeyen: string[] | null; hesap_durumu: string | null; kaynak: "kapanis" | "ara_kayit" | "donem"; /* 14.12 P-A: ara_kayit */ isaret?: string; not: string | null }
 export interface PortfoyGenelT { durum: string; not?: string; portfoy_id?: string; portfoy?: PortfoyAlanPortfoy; donem?: PortfoyAlanDonem; kpi?: PortfoyGenelKpi; finans?: PortfoyGenelFinans | null; finans_durumu?: string; finans_notu?: string | null;
   uretim?: { program_mwh: number | null; gerceklesen_mwh: number | null; sapma_mwh: number | null; saat: number | null }; sapma_durumu?: string; gunluk?: PortfoyGunlukSeyir[]; santraller?: PortfoyGenelSantral[];
   eylemler?: PortfoyOneri[]; eylem_notu?: string | null; kural_durumu?: KuralDurumu; belirsiz_gerekce?: string | null; meta?: Record<string, unknown> }

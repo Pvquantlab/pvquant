@@ -131,6 +131,42 @@ def sabah_tahmin_ve_golge():
     _logla("sabah_tahmin", sabah_tahmin)()
     if golge_service.golge_ayarlari()["etkin"]:
         _logla("golge_tahmin", golge_tahmin)()
+    _logla_tek("portfoy_yayin_ara", portfoy_yayin_ara)()   # 14.12 P-B: yayın damgasıyla portföy yarın/eylem ara kayıtları (Genel bakış ek parçası)
+
+
+def gun_ici_tahmin_ve_portfoy():
+    """14.12 P-B: gün içi koşusu (09:30/15:30 UTC) → portföy yarın/eylem ara kayıtları yeni yayın damgasıyla yenilenir (aynı cron slotu, tek iş)."""
+    _logla("gun_ici_tahmin", gun_ici_tahmin)()
+    _logla_tek("portfoy_yayin_ara", portfoy_yayin_ara)()
+
+
+def portfoy_yayin_ara(bugun=None):
+    """14.12 P-B: kiracı × portföy için `portfoy_alan_service.yayin_sonrasi_ara_yaz` — yarın beklentisi (kural=program) ve eylemler, yayın damgasıyla.
+    Okuyucu yalnız damga eşleşirse kullanır; hesaplanamayan yazılmaz. Sonuç sözlüğü (P9)."""
+    from zoneinfo import ZoneInfo
+
+    from pvquant.services import portfoy_alan_service as pa
+    from pvquant.services import portfoy_varlik_service as pv
+    bugun = bugun or dt.datetime.now(ZoneInfo(PIYASA_TZ)).date()
+    with sistem_baglami() as s:
+        kiracilar = [str(r[0]) for r in s.execute(text("SELECT id FROM tenants WHERE status = 'active'"))]
+    yazilan, atlanan, hatali = 0, 0, []
+    for tid in kiracilar:
+        try:
+            portfoyler = pv.portfoyler(tid, tarih=bugun)
+        except Exception as e:   # noqa: BLE001
+            hatali.append(f"{tid[:8]} liste {type(e).__name__}"); continue
+        for pf in portfoyler:
+            try:
+                r = pa.yayin_sonrasi_ara_yaz(tid, str(pf["id"]), bugun)
+                if r.get("tahmin") == "yazıldı" or r.get("revizyon") == "yazıldı":
+                    yazilan += 1
+                else:
+                    atlanan += 1
+            except Exception as e:   # noqa: BLE001 — bir portföy diğerlerini düşürmez
+                hatali.append(f"{pf.get('ad', '?')[:20]} {type(e).__name__}")
+    durum = "ok" if yazilan else "atlandi"
+    return {"durum": durum, "yazilan": yazilan, "atlanan": atlanan, "hatali": hatali[:5], "gun": bugun.isoformat()}
 
 
 def kova_etiketle(ufuk_s: "pd.Series") -> "pd.Series":
@@ -575,13 +611,21 @@ def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
     except TypeError:   # eski imza (kural parametresi yok) — P4 öncesi
         pass
     donemler = [(bugun - dt.timedelta(days=1)).isoformat(), fn.donem_kodu(bugun, "ay")]
+    # 14.12 P-A (portföy soğuk açılış): önceki ayın KAPANIŞ kaydı henüz yoksa (hesap durumu eksik) o ay için de her gece `finans` (ARA) kaydı yazılır —
+    # Genel bakış kapanış yerine TAZE ara kaydı okur (kesin değil, etiketli); formül/eşik aynı (`pfs.donem(kapanis_oku=False)`). Kapanış oluşunca durur.
+    onceki = fn.donem_kodu((bugun.replace(day=1) - dt.timedelta(days=1)), "ay")
+    kapanis_var = pv.son_sonuc(tid, pid, "kapanis", onceki, azami_yas_saat=None) is not None
+    donemler.append(onceki)   # sapma (ara) kaydı her gece; finans (ara) yalnız kapanış yokken (aşağıda)
+    hesaplar: dict[str, tuple[dict, dict | None]] = {}
     for kod in donemler:
-        o = sp.donem(tid, pid, kod, bugun=bugun)
+        o = sp.donem(tid, pid, kod, bugun=bugun, kayit_oku=False)   # P-A: gece işi daima hesaplar (ara kaydı okumaz)
         if o.get("durum") == "ok" and o["ozet"]["gerceklesen"]["saat"]:
             pv.sonuc_kaydet(tid, pid, "sapma", {"kod": kod, "bas": o["donem"]["bas"], "bit": o["donem"]["bit"]}, o, {**o["meta"], "kapsama": o["kapsama"]})
             parca.append(f"sapma {kod}: {o['ozet']['program_sapma']['mwh']} MWh")
         else:
             parca.append(f"sapma {kod}: ölçüm yok, atlandı")
+        if kod == onceki and kapanis_var:   # P-A: kapanış varsa önceki ayın finansı kapanıştan servis edilir — yeniden hesaplanmaz
+            continue
         d = None
         if pf["tur"] == "dsg":   # v2.601 (F4-G): DSG dönemi BİR kez hesaplanır; finans satırı aynı sonucu kullanır
             d = sd.donem(tid, pid, kod, bugun=bugun)
@@ -591,6 +635,7 @@ def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
             else:
                 parca.append(f"dsg {kod}: {d.get('durum') or 'veri yok'}, atlandı")
         f = pfs.donem(tid, pid, kod, bugun=bugun, dsg_sonuc=d, kapanis_oku=False)
+        hesaplar[kod] = (f, d)   # P-A: kapanış denemesi aynı hesabı yeniden yapmaz
         if f.get("durum") == "ok" and f["toplam"]["tutar_tl"] is not None:
             pv.sonuc_kaydet(tid, pid, "finans", {"kod": kod, "bas": f["donem"]["bas"], "bit": f["donem"]["bit"]}, f, f["meta"])
             parca.append(f"finans {kod}: {f['toplam']['tutar_tl']} TL ({f['toplam']['nitelik']}; {f['meta']['hesap_durumu']})")
@@ -601,10 +646,12 @@ def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
     # için kayıt HİÇ oluşmuyor ve Genel bakış o ayın FEM'ini her soğuk açılışta anında hesaplıyordu (yerel ölçüm 5–12 s). Kayıt yoksa her gece denenir;
     # varsa dokunulmaz (idempotent). Hesap yolu, eşikler ve sonuç aynı (`pfs.donem(kapanis_oku=False)`).
     if True:
-        onceki = fn.donem_kodu((bugun.replace(day=1) - dt.timedelta(days=1)), "ay")
-        if pv.son_sonuc(tid, pid, "kapanis", onceki, azami_yas_saat=None) is None:
-            d_on = sd.donem(tid, pid, onceki, bugun=bugun) if pf["tur"] == "dsg" else None
-            fk = pfs.donem(tid, pid, onceki, bugun=bugun, dsg_sonuc=d_on, kapanis_oku=False)
+        if not kapanis_var:
+            if onceki in hesaplar:   # P-A: döngüde hesaplandı (ara kaydı yazıldı) — aynı sonuç kapanış adayı
+                fk, d_on = hesaplar[onceki]
+            else:
+                d_on = sd.donem(tid, pid, onceki, bugun=bugun) if pf["tur"] == "dsg" else None
+                fk = pfs.donem(tid, pid, onceki, bugun=bugun, dsg_sonuc=d_on, kapanis_oku=False)
             if fk.get("durum") == "ok" and fk["toplam"]["tutar_tl"] is not None and fk["meta"].get("hesap_durumu") in ("tam", "kismi"):
                 pv.sonuc_kaydet(tid, pid, "kapanis", {"kod": onceki, "bas": fk["donem"]["bas"], "bit": fk["donem"]["bit"]}, fk, {**fk["meta"], "kapanis": True})
                 parca.append(f"kapanis {onceki}: {fk['toplam']['tutar_tl']} TL ({fk['meta']['hesap_durumu']})")
@@ -1285,7 +1332,7 @@ if __name__ == "__main__":
                 hour=(cfg.worker_hour_forecast - 1) % 24, minute=0)
     sch.add_job(sabah_tahmin_ve_golge, "cron", hour=cfg.worker_hour_forecast, minute=0, id="sabah_tahmin")   # 08.12: yayın → gölge (bayrak açıksa) tek işte
     if cfg.gun_ici_guncelleme:                                              # v2.276: gün içi koşular (ICON taze)
-        sch.add_job(_logla("gun_ici_tahmin", gun_ici_tahmin), "cron", hour=cfg.gun_ici_saatler, minute=30)
+        sch.add_job(gun_ici_tahmin_ve_portfoy, "cron", hour=cfg.gun_ici_saatler, minute=30, id="gun_ici_tahmin")   # P-B: gün içi → portföy ara kaydı aynı işte
     sch.add_job(_logla_tek("gece_piyasa", gece_piyasa), "cron", hour=cfg.worker_hour_skill, minute=15)   # v2.258; 25.10 O5: tek satır
     sch.add_job(_logla_tek("gece_abonelik", gece_abonelik), "cron", hour=cfg.worker_hour_skill, minute=12)   # v2.609 (F6-C): abonelik durumları (03:12 TSİ)
     sch.add_job(_logla_tek("gece_kural_sicili", gece_kural_sicili), "cron", hour=cfg.worker_hour_skill, minute=8)   # v2.600 (F4-F): sicil anlık görüntüsü (sha yeni ise), FEM'den önce

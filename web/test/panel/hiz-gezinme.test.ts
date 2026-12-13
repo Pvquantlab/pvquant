@@ -134,9 +134,9 @@ test("Portföy (dört alan): bayat-önce alan okuyucuları, sekmeye bağlı iste
   assert.match(cl, /sapma\?ozet=1\$\{donem \? `&donem=/, "sapma ozet=1 (eski uç korunur)");
   assert.match(cl, /portfoySapma: \(id: string, donem\?: string \| null\): PortfoySapmaT \| undefined => bellektenOku<PortfoySapmaT>\(`\/v1\/portfoyler\/\$\{id\}\/sapma\?ozet=1/, "bellek yolu api ile birebir");
   assert.match(cl, /portfoyler: \(\) => \{ const pf = localStorage\.getItem\("pvq_portfoy"\);/, "ısıtma hatırlanan portföyü kapsar");
-  assert.match(cl, /return pf \? \[api\.portfoyler\(\), api\.portfoyGenel\(pf, d\)\] : \[api\.portfoyler\(\)\];/, "ısıtma = liste + Genel bakış alanı (tek uç)");
+  assert.match(cl, /return pf \? \[api\.portfoyler\(\), api\.portfoyGenelHafif\(pf, d\), api\.portfoyGenelEk\(pf, d\)\] : \[api\.portfoyler\(\)\];/, "ısıtma = liste + Genel bakış hafif + ek (14.12 P-A)");
   for (const u of ["genel", "program", "netlesme", "uyelik", "santralProgrami"]) assert.match(cl, new RegExp(`pfAlanYolu\\.${u}\\(`), `${u}: api ve bellekten aynı yol kurucu`);
-  assert.equal((cl.match(/pfAlanYolu\.genel\(/g) ?? []).length, 2, "genel yolu api + bellekten");
+  assert.equal((cl.match(/pfAlanYolu\.genel\(/g) ?? []).length, 4, "genel yolu api (tam, hafif, ek) + bellekten — 14.12 P-A iki aşamalı");
   const css = oku("../../src/index.css");
   assert.match(css, /\.akis \.bolum \{ container-type: inline-size; \}/);
   assert.match(css, /@container \(min-width: 700px\) and \(max-width: 1000px\) \{ \.akis \.satir-4 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/);

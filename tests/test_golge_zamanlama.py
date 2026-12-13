@@ -17,18 +17,20 @@ def _kayitci(kayit: list):
 def test_bayrak_acik_sira_yayin_sonra_golge(monkeypatch):
     kayit: list = []
     monkeypatch.setattr(wm, "_logla", _kayitci(kayit))
+    monkeypatch.setattr(wm, "_logla_tek", _kayitci(kayit))   # 14.12 P-B: yayın → gölge → portföy ara kaydı (küresel, _logla_tek)
     monkeypatch.setattr(wm.golge_service, "golge_ayarlari", lambda ayar=None: {"etkin": True})
     wm.sabah_tahmin_ve_golge()
-    assert [j for j, _ in kayit] == ["sabah_tahmin", "golge_tahmin"]
-    assert kayit[0][1] is wm.sabah_tahmin and kayit[1][1] is wm.golge_tahmin
+    assert [j for j, _ in kayit] == ["sabah_tahmin", "golge_tahmin", "portfoy_yayin_ara"]
+    assert kayit[0][1] is wm.sabah_tahmin and kayit[1][1] is wm.golge_tahmin and kayit[2][1] is wm.portfoy_yayin_ara
 
 
 def test_bayrak_kapali_golge_yok(monkeypatch):
     kayit: list = []
     monkeypatch.setattr(wm, "_logla", _kayitci(kayit))
+    monkeypatch.setattr(wm, "_logla_tek", _kayitci(kayit))
     monkeypatch.setattr(wm.golge_service, "golge_ayarlari", lambda ayar=None: {"etkin": False})
     wm.sabah_tahmin_ve_golge()
-    assert [j for j, _ in kayit] == ["sabah_tahmin"]
+    assert [j for j, _ in kayit] == ["sabah_tahmin", "portfoy_yayin_ara"]   # gölge kapalı; portföy ara kaydı yayından bağımsız sürer
 
 
 def test_hata_yalitimi_gercek_logla(monkeypatch):
@@ -55,6 +57,7 @@ def test_hata_yalitimi_gercek_logla(monkeypatch):
     monkeypatch.setattr(wm, "sabah_tahmin", _sabah)
     monkeypatch.setattr(wm, "golge_tahmin", lambda plant: golge_cagri.append(plant["id"]) or {"durum": "ok", "modlar": {}})
     monkeypatch.setattr(wm, "traceback", type("T", (), {"print_exc": staticmethod(lambda: None)}))
+    monkeypatch.setattr(wm, "_logla_tek", lambda job, fn: (lambda: None))   # 14.12 P-B: küresel portföy ara kaydı bu testin konusu değil
     wm.sabah_tahmin_ve_golge()
     assert golge_cagri == ["p1", "p2"]
     ozet = [(r["j"], r["p"], r["s"]) for r in satirlar]

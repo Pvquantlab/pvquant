@@ -214,6 +214,10 @@ def _yanit_isiticisini_baslat() -> None:
         **{f"portfoy/genel?donem=None&gorunum=nakit&bugun={{bugun}}|{_pa().gorunurluk_sinifi({'role': rol})}":
            (lambda t, pf, rol=rol: _pf_gorunur({"role": rol}, _pa().genel(t, pf, None, "nakit", None, {"role": rol})), yanit_onbellegi.VARSAYILAN_TTL_SN)
            for rol in ("admin", "viewer")},
+        # 14.12 P-A: iki aşamalı Genel bakış — panel artık hafif + ek ister; iki parça da ısıtılır (anahtar uçla birebir: &parca=…|sınıf)
+        **{f"portfoy/genel?donem=None&gorunum=nakit&bugun={{bugun}}&parca={parca}|{_pa().gorunurluk_sinifi({'role': rol})}":
+           (lambda t, pf, rol=rol, parca=parca: _pf_gorunur({"role": rol}, _pa().genel(t, pf, None, "nakit", None, {"role": rol}, parca=parca)), yanit_onbellegi.VARSAYILAN_TTL_SN)
+           for rol in ("admin", "viewer") for parca in ("hafif", "ek")},
     }, kayit_k={
         # 18.11 gezinme (Parti B #3): Portföy (GENEL BAKIŞ) sayfasının beş ucu — kiracı damgasıyla; anahtarlar uç sarmalıyla ve sayfanın ilk çağrısıyla birebir
         "portfoy?bugun={bugun}": (lambda t, _p: _ps().ozet(t), 300),
@@ -5221,15 +5225,18 @@ def portfoy_gecmis_kayit(portfoy_id: str, kayit_id: str, claims=Depends(gecerli_
 
 # ---------------------------------------------------------------- Faz 3 tur 2 P6 — alan uçları (03 §4.6): tek istekte alanın bütün verisi
 @app.get("/v1/portfoyler/{portfoy_id}/genel")
-def portfoy_alan_genel(portfoy_id: str, donem: str | None = None, gorunum: str = "nakit", bugun: str | None = None, claims=Depends(gecerli_kullanici)):
-    """Genel bakış: kpi, finans (kapanış kaydı önce), uretim, gunluk, santraller, eylemler (≤3). gorunum nakit | performans (mercek eşitliği yalnız PTF rejiminde, NS-08)."""
+def portfoy_alan_genel(portfoy_id: str, donem: str | None = None, gorunum: str = "nakit", bugun: str | None = None, parca: str | None = None, claims=Depends(gecerli_kullanici)):
+    """Genel bakış: kpi, finans (kapanış kaydı önce), uretim, gunluk, santraller, eylemler (≤3). gorunum nakit | performans (mercek eşitliği yalnız PTF rejiminde, NS-08).
+    14.12 P-A `parca`: hafif (yarın/eylemler hariç, hızlı) | ek (yalnız yarın + eylemler) | yok = tam yanıt. Önbellek anahtarı parçayı içerir."""
     pa = _pa()
     if gorunum not in pa.GORUNUMLER:
         raise HTTPException(422, "gorunum " + "|".join(pa.GORUNUMLER))
+    if parca is not None and parca not in pa.PARCALAR:
+        raise HTTPException(422, "parca " + "|".join(pa.PARCALAR))
     _pf_kapi(claims, portfoy_id)
     try:
-        return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/genel?donem={donem}&gorunum={gorunum}&bugun={_pf_gun(bugun)}",
-                                             lambda: _pf_gorunur(claims, pa.genel(claims["tenant_id"], portfoy_id, donem, gorunum, _pv_gun(bugun), claims)), sinif=_pf_sinif(claims))
+        return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/genel?donem={donem}&gorunum={gorunum}&bugun={_pf_gun(bugun)}" + (f"&parca={parca}" if parca else ""),
+                                             lambda: _pf_gorunur(claims, pa.genel(claims["tenant_id"], portfoy_id, donem, gorunum, _pv_gun(bugun), claims, parca=parca)), sinif=_pf_sinif(claims))
     except ValueError as e:
         raise HTTPException(422, str(e))
 
