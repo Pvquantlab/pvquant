@@ -100,7 +100,10 @@ def test_challenger_kiyasi_farkli_kaynakta_atlanir_kapilar_aynen(monkeypatch):
                                                                               validation_before=SimpleNamespace(total_deviation_pct=5.0, mape_pct=12.0, wmape_pct=12.0)))
     r = cs.kalibre_et("t", PLANT, hibrit=False, pencere="tarihsel")
     assert r["mode"] == "atlandi" and "kelepçe" in r["kapi"]                                      # diğer kapılar aynen (serbest geçiş yok)
-    assert r["kapi_kaydi"]["onceki_aktif_holdout_wmape_pct"] is None and "karşılaştırılamaz" in r["kapi_kaydi"]["challenger_notu"]
+    # 13.12 K-2: farklı kaynakta kayıtlı holdout kıyası yine atlanır (önceki None); artık devir kıyası ORTAK holdout'ta yapılır (kiyas_turu),
+    # bu senaryoda kelepçe kapısı önce düştüğü için kıyasa gelinmez (challenger_notu None) — bkz. tests/test_k2_devir_kiyasi.py
+    assert r["kapi_kaydi"]["onceki_aktif_holdout_wmape_pct"] is None and r["kapi_kaydi"]["challenger_notu"] is None
+    assert r["kapi_kaydi"]["kiyas_turu"] == "ortak_holdout" and r["kapi_kaydi"]["kaynak_farki"]["onceki"]["meteo_kaynak"] == "acik-nwp"
     assert r["kapi_kaydi"]["pencere"]["sinif"] == "tarihsel" and r["kapi_kaydi"]["pencere"]["meteo_kaynak"] == "cams"
     monkeypatch.setattr(cs, "calibrate_from_scada", lambda **kw: SimpleNamespace(eta_bos=0.9, bg=0.3, warnings=[], n_valid_hours=360, plant=None,
                                                                               validation_after=SimpleNamespace(total_deviation_pct=1.0, mape_pct=9.0, wmape_pct=9.0),

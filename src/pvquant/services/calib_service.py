@@ -288,6 +288,20 @@ def onceki_aktif_meteo_kaynagi(tenant_id, plant_id) -> dict | None:
         return None
 
 
+def onceki_aktif_parametreler(tenant_id, plant_id) -> dict | None:
+    """13.12.2026 K-2: aktif (şampiyon) kalibrasyonun fizik parametreleri (params_json.eta_bos, .bg) — ortak holdout'ta yeniden skorlamak için;
+    okunamazsa/eksikse None (kıyas yapılamaz → devir doğrulanamaz)."""
+    try:
+        with tenant_baglami(tenant_id) as s:
+            r = s.execute(text("SELECT params_json FROM calibrations WHERE plant_id=:p AND active LIMIT 1"), {"p": plant_id}).first()
+        pj = (r.params_json if r is not None else None) or {}
+        if not isinstance(pj, dict) or pj.get("eta_bos") is None or pj.get("bg") is None:
+            return None
+        return {"eta_bos": float(pj["eta_bos"]), "bg": float(pj["bg"])}
+    except Exception:
+        return None
+
+
 def _meteo(plant, df_index, meteo_plan: dict | None = None):
     """Kalibrasyon dönemi meteosu. 08.12 M2: `meteo_plan` ({ghi,temp,wind}: 'otomatik' | kaynak anahtarı) verilirse ve otomatik değilse
     `meteo_motoru.getir` doğrudan çağrılır (bileşen bağımsız elle seçim; seçilen kaynak kapsamıyorsa None → OpenMeteoError, sessiz ikame YOK).
@@ -387,7 +401,7 @@ HOLDOUT_ASGARI_SAAT = 72     # holdout diliminde bundan az geçerli saat varsa m
 
 
 def _kronolojik_holdout(scada, meteo, plant_spec, *, threshold_kw: float = 1.0, pay: float = HOLDOUT_PAY, asgari_saat: int = HOLDOUT_ASGARI_SAAT,
-                        temizle: bool = True, kirpma_pw=None) -> dict:
+                        temizle: bool = True, kirpma_pw=None, sampiyon_params: dict | None = None, ortak_kesim=None) -> dict:
     """Faz 0 P0-04 (karar C4-1, 21.11.2026). ÜRETİM PARAMETRELERİNE DOKUNMAZ: pencere zaman sırasıyla (1−pay)/pay bölünür, ilk dilimle
     İKİNCİ (atılacak) bir uydurma yapılır, son dilimde `validate` koşulur. Dönen MAPE/WMAPE örneklem dışıdır; `kalibre_et`'in tüm
     pencereyle uydurduğu η_BoS/BG değişmez (bu fonksiyon girdilerini değiştirmez, çıktısı yalnız quality_json'a yazılır).
@@ -446,6 +460,11 @@ def _kronolojik_holdout(scada, meteo, plant_spec, *, threshold_kw: float = 1.0, 
         out["wmape_holdout_nwp_poa_pct"] = wm
     # B4 (kırpma): AC tavanında kırpılmış saatler uydurmaya girmez; holdout'ta tavanla KIYAS için geri eklenir (tahmin tavanı modelliyorsa
     # metrik yakın kalır; ac_limit_kw tanımsızsa tahmin tavanı bilemez → uyarı).
+    # 13.12.2026 K-2 (devir kıyası): şampiyon parametreleri verildiyse aday (eğitim dilimi uydurması, cr_e) ve şampiyon AYNI holdout satırlarında,
+    # AYNI meteoyla ve yalnız KESİM SONRASI (kendi NWP arşivi; sızıntısız) dilimde skorlanır — kaynak/pencere farklı olsa da kıyas elma/elma.
+    # Üretim parametreleri (cr) değişmez; eşik/tolerans burada uygulanmaz (yalnız ölçüm), karar kalibre_et'te MOD_B_CHALLENGER_TOLERANS_PT ile.
+    if sampiyon_params is not None:
+        out["ortak_holdout"] = _ortak_holdout_skoru(pred, gercek, ortak, meteo, plant_spec, scada, sampiyon_params, ortak_kesim, threshold_kw, asgari_saat)
     out["holdout_kirpma_saat"] = 0
     out["wmape_holdout_kirpma_dahil_pct"] = None
     if kirpma_pw is not None and len(kirpma_pw):
@@ -463,6 +482,39 @@ def _kronolojik_holdout(scada, meteo, plant_spec, *, threshold_kw: float = 1.0, 
                 out["kirpma_uyari"] = (f"AC tavanı (ac_limit_kw) tanımsız; holdout'ta {len(ortak_k)} kırpılmış saat var — tahmin tavanı modelleyemez, "
                                        "tavan saatlerinde fazla tahmin beklenir")
     return out
+
+
+def _ortak_holdout_skoru(pred_aday, gercek, ortak, meteo, plant_spec, scada, sampiyon_params: dict, ortak_kesim, threshold_kw: float, asgari_saat: int) -> dict:
+    """13.12.2026 K-2 (SAF). Adayın holdout tahmini (`pred_aday`, eğitim dilimi uydurması) ile şampiyonun (eta_bos/bg) AYNI meteo ve AYNI
+    gerçekleşen satırlarında, `ortak_kesim` (varsayılan NWP arşiv kesimi) SONRASI dilimde WMAPE'si. Dilim < asgari_saat → skor yok + sebep
+    (sayı uydurulmaz). Şampiyon kendi eğitim dönemiyle örtüşen saatlerde avantajlı olabilir (örneklem içi) — kıyas bu yüzden adaya karşı
+    MUHAFAZAKÂRDIR: yanlış pozitif devir üretmez."""
+    from dataclasses import replace as _rep
+    from pvquant.io.acik_nwp import ARSIV_KESIM_UTC
+    from pvquant.pipeline.forecast import forecast_7day
+    from pvquant.validation.metrics import validate
+    kesim = pd.Timestamp(ARSIV_KESIM_UTC if ortak_kesim is None else ortak_kesim)
+    kesim = kesim.tz_localize("UTC") if kesim.tzinfo is None else kesim.tz_convert("UTC")
+    bos = {"aday_wmape_pct": None, "sampiyon_wmape_pct": None, "saat": 0, "bas": None, "bit": None, "kesim_utc": kesim.isoformat(),
+           "sampiyon_eta_bos": sampiyon_params.get("eta_bos"), "sampiyon_bg": sampiyon_params.get("bg"), "not": None}
+    try:
+        ix = pd.DatetimeIndex(ortak)
+        ix_pc = ix[ix >= kesim]
+        if len(ix_pc) < asgari_saat:
+            return {**bos, "saat": int(len(ix_pc)), "not": f"ortak kesim-sonrası holdout yetersiz ({len(ix_pc)} saat < {asgari_saat})"}
+        spec_s = _rep(plant_spec, eta_bos=float(sampiyon_params["eta_bos"]), bifacial_gain_geometric=float(sampiyon_params["bg"]))
+        pred_s = forecast_7day(meteo, spec_s, measured_poa=scada.poa_irradiance).hourly["p_ac_kw"]
+        g = gercek.loc[ix_pc]
+        rep_a = validate(pred_aday.loc[ix_pc], g, threshold=threshold_kw)
+        rep_s = validate(pred_s.loc[ix_pc], g, threshold=threshold_kw)
+        if int(rep_a.n_samples) < asgari_saat or int(rep_s.n_samples) < asgari_saat:
+            return {**bos, "saat": int(min(rep_a.n_samples, rep_s.n_samples)), "not": f"ortak dilimde geçerli (gündüz) saat yetersiz (< {asgari_saat})"}
+        def _f(v):
+            return None if v is None or v != v else float(v)
+        return {**bos, "aday_wmape_pct": _f(getattr(rep_a, "wmape_pct", None)), "sampiyon_wmape_pct": _f(getattr(rep_s, "wmape_pct", None)),
+                "saat": int(rep_a.n_samples), "bas": ix_pc.min().isoformat(), "bit": ix_pc.max().isoformat()}
+    except Exception as e:   # ölçüm yardımcı; kalibrasyonu düşürmez, ama devir DOĞRULANAMAMIŞ sayılır
+        return {**bos, "not": f"ortak holdout hesaplanamadı: {type(e).__name__}: {e}"[:200]}
 
 
 def kimliklenebilirlik_kunyesi(plant_spec, poa_kaynagi: str, kirpma_saat: int, ac_limit_kw) -> tuple[dict, list[str]]:
@@ -717,8 +769,13 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
         fit_bg=True, fit_eta_bos=True, clean_outliers=True,
     )
     _uretim_sure = round(_time.perf_counter() - _t0, 2)
+    # B2 champion + 08.12 kaynak/sınıf + 13.12 K-2 şampiyon parametreleri — holdout'tan ÖNCE okunur (ortak holdout kıyası için)
+    _onceki = onceki_aktif_holdout(tenant_id, plant["id"])   # B2: champion
+    _onceki_k = onceki_aktif_meteo_kaynagi(tenant_id, plant["id"]) if _onceki is not None else None
+    _kaynak_farkli = bool(_onceki is not None and _onceki_k and (_onceki_k.get("meteo_kaynak") != pb.get("meteo_kaynak") or _onceki_k.get("sinif") != pb.get("sinif")))
+    _sampiyon_params = onceki_aktif_parametreler(tenant_id, plant["id"]) if _kaynak_farkli else None
     try:   # Faz 0 P0-04 (C4-1): örneklem dışı ölçüm — üretim uydurması (cr) yukarıda tamamlandı, buradan etkilenmez
-        holdout = _kronolojik_holdout(scada, meteo, _plant_spec(plant), kirpma_pw=kirpma_pw)
+        holdout = _kronolojik_holdout(scada, meteo, _plant_spec(plant), kirpma_pw=kirpma_pw, sampiyon_params=_sampiyon_params)
     except Exception as e:   # ölçüm yardımcı; kalibrasyonu düşürmez
         holdout = {"mape_holdout_pct": None, "wmape_holdout_pct": None, "holdout_saat": None, "holdout_egitim_saat": None, "holdout_bas": None,
                    "holdout_bit": None, "holdout_pay": HOLDOUT_PAY, "holdout_sure_sn": None, "holdout_not": f"hesaplanamadı: {type(e).__name__}"}
@@ -730,23 +787,37 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
         "n_valid_hours": cr.n_valid_hours, "meteo": None,   # M2: aşağıda doldurulur
     }
     # ── 1. G2-C1 (C2-8) / B2: Mod B kalite kapısı ÖNCE — düşerse HİÇBİR kalibrasyon kaydı yazılmaz (mevcut aktif kalibrasyon korunur), sebep döner.
-    _onceki = onceki_aktif_holdout(tenant_id, plant["id"])   # B2: champion
-    # 08.12 tarihsel kalibrasyon: challenger kıyası yalnız AYNI meteo kaynağı ve pencere sınıfıyla uydurulmuş holdout'lar arasında anlamlıdır
-    # (CAMS şampiyon ↔ kendi-NWP aday elma/armut). Kaynak farklıysa kıyas ATLANIR (serbest geçiş değil: tavan, sapma, holdout süresi kapıları aynen),
-    # sebep künyeye yazılır. Eşik gevşetilmez.
-    _onceki_k = onceki_aktif_meteo_kaynagi(tenant_id, plant["id"]) if _onceki is not None else None
-    challenger_notu = None
-    if _onceki is not None and _onceki_k and (_onceki_k.get("meteo_kaynak") != pb.get("meteo_kaynak") or _onceki_k.get("sinif") != pb.get("sinif")):
-        challenger_notu = (f"challenger kıyası atlandı: önceki aktif ({_onceki_k.get('sinif')}, {_onceki_k.get('meteo_kaynak')}) ile aday "
-                           f"({pb.get('sinif')}, {pb.get('meteo_kaynak')}) farklı meteo kaynağı/pencere — holdout'lar karşılaştırılamaz; tavan kapıları aynen")
-        _onceki = None
+    # 08.12 tarihsel kalibrasyon: kayıtlı holdout'lar yalnız AYNI meteo kaynağı ve pencere sınıfı arasında kıyaslanır (CAMS şampiyon ↔ kendi-NWP aday
+    # elma/armut). 13.12 K-2 (devir kıyası): kaynak/sınıf FARKLIYSA kıyas atlanmaz — aday ve şampiyon AYNI kesim-sonrası holdout satırlarında, aynı
+    # meteoyla yeniden skorlanır (ortak_holdout) ve AYNI toleransla (MOD_B_CHALLENGER_TOLERANS_PT) karşılaştırılır; skor üretilemediyse devir
+    # DOĞRULANAMAMIŞ sayılır ve kayıt yazılmaz (mevcut şampiyon korunur). Tavan, sapma, holdout süresi kapıları her durumda aynen; eşik gevşetilmez.
+    challenger_notu, kiyas_turu, oh = None, ("kayitli_holdout" if _onceki is not None else "yok"), None
+    kaynak_farki = None
+    if _kaynak_farkli:
+        kaynak_farki = {"onceki": {"sinif": _onceki_k.get("sinif"), "meteo_kaynak": _onceki_k.get("meteo_kaynak")},
+                        "aday": {"sinif": pb.get("sinif"), "meteo_kaynak": pb.get("meteo_kaynak")}}
+        oh = holdout.get("ortak_holdout") if isinstance(holdout, dict) else None
+        _onceki = None   # kayıtlı holdout'lar karşılaştırılamaz; kıyas aşağıda ortak dilimde
+        kiyas_turu = "ortak_holdout"
     kapi_ok, kapi_neden = mod_b_kapisi(cr.n_valid_hours, holdout.get("wmape_holdout_pct"), getattr(cr.validation_after, "total_deviation_pct", None),
                                        onceki_holdout_wmape_pct=_onceki, eta_bos=cr.eta_bos, holdout_saat=holdout.get("holdout_saat"),
                                        holdout_gun=holdout_gun_sayisi(holdout))
+    if kapi_ok and _kaynak_farkli:   # K-2: diğer kapılar geçtiyse devir kıyası (son kapı sırası B2 ile aynı: challenger en son)
+        if oh and oh.get("aday_wmape_pct") is not None and oh.get("sampiyon_wmape_pct") is not None:
+            a, sm = float(oh["aday_wmape_pct"]), float(oh["sampiyon_wmape_pct"])
+            challenger_notu = (f"devir kıyası (ortak kesim-sonrası holdout, {int(oh.get('saat') or 0)} saat): aday %{a:.1f} vs şampiyon %{sm:.1f} "
+                               f"[{kaynak_farki['onceki']['sinif']}/{kaynak_farki['onceki']['meteo_kaynak']} → {kaynak_farki['aday']['sinif']}/{kaynak_farki['aday']['meteo_kaynak']}]")
+            if a > sm + MOD_B_CHALLENGER_TOLERANS_PT:
+                kapi_ok, kapi_neden = False, f"challenger (ortak holdout) %{a:.1f} > şampiyon %{sm:.1f} + {MOD_B_CHALLENGER_TOLERANS_PT:g} pt — devir reddedildi, şampiyon korunur"
+        else:
+            sebep = (oh or {}).get("not") or "şampiyon parametreleri okunamadı"
+            challenger_notu = f"devir doğrulanamadı: {sebep}"
+            kapi_ok, kapi_neden = False, f"devir doğrulanamadı (farklı kaynak/pencere, ortak holdout skoru yok): {sebep} — kayıt yazılmadı, şampiyon korunur"
     sonuc["meteo"] = meteo_kunye
     kapi_kaydi = {"gecti": kapi_ok, "sebep": kapi_neden, "onceki_aktif_holdout_wmape_pct": _onceki,
                   "tavan_pct": MOD_B_HOLDOUT_WMAPE_TAVAN_PCT, "challenger_tolerans_pt": MOD_B_CHALLENGER_TOLERANS_PT,
-                  "challenger_notu": challenger_notu, "pencere": pb}
+                  "challenger_notu": challenger_notu, "pencere": pb,
+                  "kiyas_turu": kiyas_turu, "ortak_holdout": oh, "kaynak_farki": kaynak_farki}   # 13.12 K-2
     gate, hyb, res, artefakt = None, None, None, None
     if not kapi_ok:
         atl = {"mode": "atlandi", "kapi": kapi_neden, "kapi_kaydi": kapi_kaydi, "calibration_id": None, "gate": None, "eta_bos": cr.eta_bos, "bg": cr.bg,
