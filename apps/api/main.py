@@ -831,9 +831,18 @@ def _kalibrasyon_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     """v2.122 — aktif kalibrasyon ozeti; kayit yoksa 200 + {yok: true} (icat yok; 19.11 Bulgu 4: 404 degil)."""
     from pvquant.services import calib_service
     k = calib_service.kalibrasyon_ozeti(claims["tenant_id"], plant_id)
+    # 13.12 K-3: pencere durumu (otomatik sınıf + işletme dönemi örneklem ilerlemesi) kayıt olsun olmasın döner — yeni müşteri ilk günden görür
+    pd_ = None
+    try:   # bilgi amaçlı: santral/ölçüm okunamazsa özet düşmez, alan None kalır (panel «—»)
+        row = plant_service.getir(claims["tenant_id"], plant_id)
+        if row is not None:
+            plant = dict(row); plant.setdefault("tenant_id", claims["tenant_id"])
+            pd_ = calib_service.pencere_durumu(claims["tenant_id"], plant)
+    except Exception as e:   # noqa: BLE001
+        pd_ = {"hata": f"{type(e).__name__}: {e}"[:160]}
     if k is None:
-        return {"yok": True, "mesaj": "aktif kalibrasyon yok"}   # 19.11 Bulgu 4: iş gereği boşluk 404 değil
-    return k
+        return {"yok": True, "mesaj": "aktif kalibrasyon yok", "pencere_durumu": pd_}   # 19.11 Bulgu 4: iş gereği boşluk 404 değil
+    return {**k, "pencere_durumu": pd_}
 
 
 # ── 08.12.2026 M2 (Adaptif Meteoroloji): kaynak kaydı + elle/otomatik kaynak planıyla kalibrasyon çalıştırma ──────────────────────────────

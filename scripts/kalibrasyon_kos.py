@@ -57,7 +57,9 @@ def pencere_bilgisi(plant: dict) -> dict:
         n = int(df["power_kw"].dropna().shape[0]) if df is not None and len(df) and "power_kw" in df.columns else 0
         _, pb = calib_service.pencere_sec(ingest_service.scada_oku(plant["tenant_id"], plant["id"]), plant, "otomatik")
         return {"saat": n, "kesim_utc": str(ARSIV_KESIM_UTC), "otomatik_secim": pb,
-                "not": ("kesim öncesi veri yalnız tarihsel pencerede (dış meteo zinciri: CAMS e-postası) kullanılır; kesim sonrası ≥500 temiz gündüz saati olunca operasyonel" if n < 500 else "yeterli")}
+                "not": ("kesim öncesi veri yalnız tarihsel pencerede (dış meteo zinciri: CAMS e-postası) kullanılır; kesim sonrası ≥100 temiz gündüz saati olunca "
+                        "otomatik seçim operasyonel (Mod B kapısı ayrıca holdout ve tavan ister; 500 = hibrit/Mod C eğitim asgarisi)"
+                        if n < calib_service.MOD_B_ASGARI_SAAT else "operasyonel pencere örneklemi yeterli (kapı ayrıca holdout/tavan ister)")}
     except Exception as e:   # bilgi amaçlı; aracı düşürmez
         return {"saat": None, "hata": f"{type(e).__name__}: {e}"[:120]}
 

@@ -18,7 +18,7 @@ import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, 
 import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
 import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
-import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, DeneyDurum, MeteoOneri, KanitSonucu, MeteoLiteratur } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney; 09.12 M4 kanıt
+import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, PencereDurumu, DeneyDurum, MeteoOneri, KanitSonucu, MeteoLiteratur } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney; 09.12 M4 kanıt
 import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler, planOzeti, deneySatirlari, metrikMetni, oneriMetni, literaturPlani, onerilenMi, planEsitMi, literaturOzeti, literaturSatirlari } from "../../lib/meteoPlan";   // 08.12 M2 + 09.12 M3 + M4
 
 /** 29.10 dil turu — alarm kuralı adları ve açıklamaları (arka uç KURAL_ETIKET ile aynı; sunucu etiket göndermese de kod görünmez).
@@ -52,6 +52,8 @@ const SENSOR_DURUM: Record<string, string> = { gecti: "Vadesi geçti", yaklasiyo
 const KAL_DURUM: Record<string, string> = { gecti: "kalibrasyon vadesi geçti", yaklasiyor: "kalibrasyon vadesi yaklaşıyor", uygun: "kalibrasyon uygun", tarih_yok: "kalibrasyon tarihi yok" };
 type SensorForm = { tur: string; olcum: string; marka_model: string; seri_no: string; sinif: string; kalibrasyon_tarihi: string; periyot: string };
 const SENSOR_FORM_BOS: SensorForm = { tur: "piranometre", olcum: "poa", marka_model: "", seri_no: "", sinif: "", kalibrasyon_tarihi: "", periyot: "24" };
+/** 13.12 K-3: pencere sınıfı etiketi — iki sınıf ayrı adlandırılır, doğruluk/üstünlük iddiası yok. */
+const pencereEtiketi = (sinif: string) => sinif === "tarihsel" ? "tarihsel kalibrasyon (geçmiş dönem, dış meteo zinciri)" : sinif === "operasyonel" ? "operasyonel kalibrasyon (işletme dönemi, kendi hava tahmini arşivi)" : sinif;
 const gunKisa = (iso: string) => tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso.slice(0, 10) + "T00:00:00"));
 const anKisa = (iso: string) => tarihBicimi("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));   // v2.557: çekiş/alınma anı (yerel saat)
 /** 08.11 inceleme II (faz 4): bağlantı sınaması durum adları — anlık sonuç ve kalıcı «son sınama» satırı aynı sözlüğü kullanır */
@@ -457,6 +459,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   // 08.12 M2 (Adaptif Meteoroloji): hava verisi kaynak seçimi + kalibrasyonu çalıştırma (editor/admin; açık onay; sunucu planı doğrular)
   const [mkay, setMkay] = useState<MeteoKaynaklar | null | undefined>(undefined);
   const [kalOz, setKalOz] = useState<KalibrasyonOzeti | null | undefined>(undefined);
+  const [pencereDurumu, setPencereDurumu] = useState<PencereDurumu | null | undefined>(undefined);   // 13.12 K-3: kayıt olmasa da döner
   const [plan, setPlan] = useState<MeteoPlan>(PLAN_OTOMATIK);
   const [donem, setDonem] = useState<"otomatik" | "operasyonel" | "tarihsel">("otomatik");
   const [onayAdimi, setOnayAdimi] = useState(false);
@@ -465,6 +468,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const [kalHata, setKalHata] = useState<string | null>(null);
   useEffect(() => { if (!altGorunur) return; api.meteoKaynaklar().then(setMkay).catch(() => setMkay(null)); }, [altGorunur]);
   useEffect(() => { if (!altGorunur) return; setKalOz(undefined); api.kalibrasyonOzeti(plantId).then((v) => { if (plantRef.current === plantId) setKalOz(v); }).catch(() => { if (plantRef.current === plantId) setKalOz(null); }); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!altGorunur) return; setPencereDurumu(undefined); api.kalibrasyonPencere(plantId).then((v) => { if (plantRef.current === plantId) setPencereDurumu(v); }).catch(() => { if (plantRef.current === plantId) setPencereDurumu(null); }); }, [plantId, altGorunur]);   // 13.12 K-3
   useEffect(() => { setPlan(PLAN_OTOMATIK); setDonem("otomatik"); setOnayAdimi(false); setKalSonuc(null); setKalHata(null); }, [plantId]);
   const planHatalari = mkay ? planDogrula(plan, mkay.kaynaklar) : [];
   const kalCalistir = () => {
@@ -1667,6 +1671,22 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               ) : <p className="soluk" style={{ margin: 0 }}>{lit === undefined ? "yükleniyor" : literaturOzeti(lit, ky)}</p>}
             </Katla>
           </>); })()}
+        {/* 13.12 K-3 (onboarding kalibrasyon mimarisi): tarihsel (geçmiş dönem, dış meteo zinciri) ile operasyonel (işletme dönemi, kendi NWP) pencere
+            AYRI gösterilir; «işletme dönemi ölçümü» yalnız ÖRNEKLEM ilerlemesidir — Mod B kaydı ayrıca holdout ve tavan kapılarına bağlıdır; uygunluk ya da
+            doğruluk iddiası yok, kalibrasyon mantığı/eşik değişmez. Kayıt yoksa da görünür (yeni müşteri ilk günden). */}
+        <dl className="kunye" style={{ margin: "0 0 10px" }} aria-label="Kalibrasyon penceresi">
+          <div><dt>Son kalibrasyon penceresi</dt><dd>{kalOz === undefined ? <span className="kunye-not">yükleniyor</span>
+            : kalOz === null ? <>aktif kalibrasyon kaydı yok<span className="kunye-not"> · tahmin kalibrasyonsuz (Mod A) servis edilir</span></>
+            : kalOz.pencere?.sinif ? <>{pencereEtiketi(kalOz.pencere.sinif)}{kalOz.pencere.meteo_kaynak ? <span className="kunye-not"> · kaynak: {kalOz.pencere.meteo_kaynak}</span> : null}</>
+            : <>{kalOz.mode}<span className="kunye-not"> · eski kayıt, pencere sınıfı yazılmamış</span></>}</dd></div>
+          <div><dt>İşletme dönemi ölçümü</dt><dd>{pencereDurumu === undefined ? <span className="kunye-not">yükleniyor</span>
+            : !pencereDurumu || pencereDurumu.hata ? <>—<span className="kunye-not"> · hesaplanamadı</span></>
+            : <>{sayiTr(pencereDurumu.n_gunduz_operasyonel ?? 0)} / {sayiTr(pencereDurumu.asgari_gunduz_saat ?? 0)} temiz gündüz saati
+              <span className="kunye-not"> · hava tahmini arşivi başlangıcı {pencereDurumu.kesim_utc ? gunKisa(pencereDurumu.kesim_utc.replace(" ", "T")) : "—"} sonrası · {pencereDurumu.orneklem_tamam ? "asgari örneklem tamam" : "örneklem birikiyor"} · uygunluk iddiası değil (örneklem dışı doğrulama ve tavan kapıları ayrı)</span></>}</dd></div>
+          <div><dt>Otomatik pencere seçimi</dt><dd>{pencereDurumu === undefined ? <span className="kunye-not">yükleniyor</span>
+            : !pencereDurumu || pencereDurumu.hata ? "—"
+            : <>{pencereDurumu.sinif_otomatik ? pencereEtiketi(pencereDurumu.sinif_otomatik) : "—"}{pencereDurumu.kesim_oncesi_olcum ? <span className="kunye-not"> · kesim öncesi geçmiş ölçüm var</span> : <span className="kunye-not"> · kesim öncesi ölçüm yok</span>}</>}</dd></div>
+        </dl>
         {kalOz?.meteo ? (
           <>
             <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Son kalibrasyon {kalOz.tarih ? gunKisa(kalOz.tarih) : "—"} · {kalOz.meteo.uygulandi ? "seçilen kaynaklar uygulandı" : `uygulanmadı: ${kalOz.meteo.neden ?? "—"}`}</p>
