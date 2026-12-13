@@ -50,7 +50,14 @@ export function Portfoyler() {
   useEffect(() => {   // Genel bakış alanı + üst şerit (kurulu güç, santral sayısı) her sekmede
     if (!secili) return; localStorage.setItem("pvq_portfoy", secili);
     let acik = true; setGenel(bellekten.portfoyGenel(secili, kod));
-    yukle(api.portfoyGenel(secili, kod), setGenel, () => acik);
+    // 14.12 P-A: iki aşamalı — hafif parça (kpi/finans/üretim/santraller) önce çizilir; ek parça (yarın beklentisi + eylemler) gelince birleştirilir.
+    // Hafif yanıt tam yanıtın alt kümesidir (aynı sayılar); ek gelmeden «yükleniyor» görünür, sayı uydurulmaz.
+    yukle(api.portfoyGenelHafif(secili, kod), setGenel, () => acik);
+    api.portfoyGenelEk(secili, kod).then((ek) => {
+      if (!acik || !ek || ek.durum !== "ok") return;
+      setGenel((e) => (e && e.durum === "ok" ? { ...e, kpi: e.kpi ? { ...e.kpi, yarin: ek.kpi?.yarin ?? e.kpi.yarin } : e.kpi, eylemler: ek.eylemler ?? e.eylemler, eylem_notu: ek.eylem_notu ?? null,
+                                               meta: { ...(e.meta ?? {}), parca: "tam" } } : e));
+    }, () => { if (acik) setGenel((e) => (e && e.durum === "ok" ? { ...e, eylem_notu: "Öneriler alınamadı; sayfayı yenileyin.", meta: { ...(e.meta ?? {}), parca: "hafif_hata" } } : e)); });
     return () => { acik = false; };
   }, [secili, kod, yenile]);
   useEffect(() => {

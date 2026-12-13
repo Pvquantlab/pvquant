@@ -551,13 +551,21 @@ def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
     except TypeError:   # eski imza (kural parametresi yok) — P4 öncesi
         pass
     donemler = [(bugun - dt.timedelta(days=1)).isoformat(), fn.donem_kodu(bugun, "ay")]
+    # 14.12 P-A (portföy soğuk açılış): önceki ayın KAPANIŞ kaydı henüz yoksa (hesap durumu eksik) o ay için de her gece `finans` (ARA) kaydı yazılır —
+    # Genel bakış kapanış yerine TAZE ara kaydı okur (kesin değil, etiketli); formül/eşik aynı (`pfs.donem(kapanis_oku=False)`). Kapanış oluşunca durur.
+    onceki = fn.donem_kodu((bugun.replace(day=1) - dt.timedelta(days=1)), "ay")
+    kapanis_var = pv.son_sonuc(tid, pid, "kapanis", onceki, azami_yas_saat=None) is not None
+    donemler.append(onceki)   # sapma (ara) kaydı her gece; finans (ara) yalnız kapanış yokken (aşağıda)
+    hesaplar: dict[str, tuple[dict, dict | None]] = {}
     for kod in donemler:
-        o = sp.donem(tid, pid, kod, bugun=bugun)
+        o = sp.donem(tid, pid, kod, bugun=bugun, kayit_oku=False)   # P-A: gece işi daima hesaplar (ara kaydı okumaz)
         if o.get("durum") == "ok" and o["ozet"]["gerceklesen"]["saat"]:
             pv.sonuc_kaydet(tid, pid, "sapma", {"kod": kod, "bas": o["donem"]["bas"], "bit": o["donem"]["bit"]}, o, {**o["meta"], "kapsama": o["kapsama"]})
             parca.append(f"sapma {kod}: {o['ozet']['program_sapma']['mwh']} MWh")
         else:
             parca.append(f"sapma {kod}: ölçüm yok, atlandı")
+        if kod == onceki and kapanis_var:   # P-A: kapanış varsa önceki ayın finansı kapanıştan servis edilir — yeniden hesaplanmaz
+            continue
         d = None
         if pf["tur"] == "dsg":   # v2.601 (F4-G): DSG dönemi BİR kez hesaplanır; finans satırı aynı sonucu kullanır
             d = sd.donem(tid, pid, kod, bugun=bugun)
@@ -567,6 +575,7 @@ def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
             else:
                 parca.append(f"dsg {kod}: {d.get('durum') or 'veri yok'}, atlandı")
         f = pfs.donem(tid, pid, kod, bugun=bugun, dsg_sonuc=d, kapanis_oku=False)
+        hesaplar[kod] = (f, d)   # P-A: kapanış denemesi aynı hesabı yeniden yapmaz
         if f.get("durum") == "ok" and f["toplam"]["tutar_tl"] is not None:
             pv.sonuc_kaydet(tid, pid, "finans", {"kod": kod, "bas": f["donem"]["bas"], "bit": f["donem"]["bit"]}, f, f["meta"])
             parca.append(f"finans {kod}: {f['toplam']['tutar_tl']} TL ({f['toplam']['nitelik']}; {f['meta']['hesap_durumu']})")
@@ -577,10 +586,12 @@ def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
     # için kayıt HİÇ oluşmuyor ve Genel bakış o ayın FEM'ini her soğuk açılışta anında hesaplıyordu (yerel ölçüm 5–12 s). Kayıt yoksa her gece denenir;
     # varsa dokunulmaz (idempotent). Hesap yolu, eşikler ve sonuç aynı (`pfs.donem(kapanis_oku=False)`).
     if True:
-        onceki = fn.donem_kodu((bugun.replace(day=1) - dt.timedelta(days=1)), "ay")
-        if pv.son_sonuc(tid, pid, "kapanis", onceki, azami_yas_saat=None) is None:
-            d_on = sd.donem(tid, pid, onceki, bugun=bugun) if pf["tur"] == "dsg" else None
-            fk = pfs.donem(tid, pid, onceki, bugun=bugun, dsg_sonuc=d_on, kapanis_oku=False)
+        if not kapanis_var:
+            if onceki in hesaplar:   # P-A: döngüde hesaplandı (ara kaydı yazıldı) — aynı sonuç kapanış adayı
+                fk, d_on = hesaplar[onceki]
+            else:
+                d_on = sd.donem(tid, pid, onceki, bugun=bugun) if pf["tur"] == "dsg" else None
+                fk = pfs.donem(tid, pid, onceki, bugun=bugun, dsg_sonuc=d_on, kapanis_oku=False)
             if fk.get("durum") == "ok" and fk["toplam"]["tutar_tl"] is not None and fk["meta"].get("hesap_durumu") in ("tam", "kismi"):
                 pv.sonuc_kaydet(tid, pid, "kapanis", {"kod": onceki, "bas": fk["donem"]["bas"], "bit": fk["donem"]["bit"]}, fk, {**fk["meta"], "kapanis": True})
                 parca.append(f"kapanis {onceki}: {fk['toplam']['tutar_tl']} TL ({fk['meta']['hesap_durumu']})")

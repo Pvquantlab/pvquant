@@ -198,7 +198,7 @@ function finansalEtkiYolu(p: string, donem?: string | null, uretim?: string | nu
 const portfoyFinansalEtkiYolu = (donem?: string | null): string => `/v1/portfoy/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`;   // Faz 2 UX: api + bellekten aynı yol
 /** Faz 3 tur 2 P6 (04.12.2026): portföy ALAN uçları — yol kurucu TEK yerde (api.* ve bellekten.* birebir aynı dizgiyi kurar). Sorgu sırası sabit (bellek anahtarı). */
 export const pfAlanYolu = {
-  genel: (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit") => `/v1/portfoyler/${id}/genel?gorunum=${gorunum}${donem ? `&donem=${encodeURIComponent(donem)}` : ""}`,
+  genel: (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit", parca?: "hafif" | "ek") => `/v1/portfoyler/${id}/genel?gorunum=${gorunum}${donem ? `&donem=${encodeURIComponent(donem)}` : ""}${parca ? `&parca=${parca}` : ""}`,
   program: (id: string, hedef: "yarin" | "bugun" = "yarin") => `/v1/portfoyler/${id}/program?hedef=${hedef}`,
   netlesme: (id: string, donem?: string | null, anahtar?: string | null) => `/v1/portfoyler/${id}/netlesme${[donem ? `donem=${encodeURIComponent(donem)}` : "", anahtar ? `anahtar=${encodeURIComponent(anahtar)}` : ""].filter(Boolean).map((q, i) => (i ? "&" : "?") + q).join("")}`,
   uyelik: (id: string) => `/v1/portfoyler/${id}/uyelik`,
@@ -1429,6 +1429,9 @@ export const api = {
   portfoyFinans: async (id: string, donem?: string | null): Promise<PortfoyFinansT | null> => { if (TABAN == null) return null; return getir<PortfoyFinansT>(`/v1/portfoyler/${id}/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`); },
   // Faz 3 tur 2 P6/P7 (04.12.2026): dört ALAN ucu (tek istekte alanın bütün verisi) + senaryo santral programı (yalnız okur; KGÜP sayfası taslak olarak açar) + onay akışı
   portfoyGenel: async (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): Promise<PortfoyGenelT | null> => { if (TABAN == null) return null; return getir<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum)); },
+  /** 14.12 P-A: iki aşamalı Genel bakış — hafif (yarın/eylemler hariç, hızlı) + ek (yalnız yarın + eylemler); sayfa önce hafifi çizer, ek gelince birleştirir. */
+  portfoyGenelHafif: async (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): Promise<PortfoyGenelT | null> => { if (TABAN == null) return null; return getir<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum, "hafif")); },
+  portfoyGenelEk: async (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): Promise<PortfoyGenelT | null> => { if (TABAN == null) return null; return getir<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum, "ek")); },
   portfoyProgram: async (id: string, hedef: "yarin" | "bugun" = "yarin"): Promise<PortfoyProgramT | null> => { if (TABAN == null) return null; return getir<PortfoyProgramT>(pfAlanYolu.program(id, hedef)); },
   portfoyNetlesme: async (id: string, donem?: string | null, anahtar?: string | null): Promise<PortfoyNetlesmeT | null> => { if (TABAN == null) return null; return getir<PortfoyNetlesmeT>(pfAlanYolu.netlesme(id, donem, anahtar)); },
   portfoyUyelik: async (id: string): Promise<PortfoyUyelikT | null> => { if (TABAN == null) return null; return getir<PortfoyUyelikT>(pfAlanYolu.uyelik(id)); },
@@ -1456,7 +1459,7 @@ const ISITMA: Record<string, (p: string) => Promise<unknown>[]> = {
   finans: (p) => [api.finansalEtki(p, donemSecenekleri("ay")[1]?.kod ?? donemSecenekleri("ay")[0].kod)],   // FinansalEtki.tsx varsayılanı: son tam ay
   // 18.11 DSG ve portföyler: liste + hatırlanan portföyün (pvq_portfoy) açılış uçları, sayfanın varsayılan dönemiyle (geçen ay) — ilk tıklamada bellekten
   portfoyler: () => { const pf = localStorage.getItem("pvq_portfoy"); const d = donemSecenekleri("ay")[1]?.kod ?? donemSecenekleri("ay")[0].kod;
-    return pf ? [api.portfoyler(), api.portfoyGenel(pf, d)] : [api.portfoyler()]; },   // Faz 3 tur 2 P7: açılış = liste + Genel bakış alanı (tek uç)
+    return pf ? [api.portfoyler(), api.portfoyGenelHafif(pf, d), api.portfoyGenelEk(pf, d)] : [api.portfoyler()]; /* 14.12 P-A: sayfa hafif+ek ister; ısıtma aynı iki parça */ },   // Faz 3 tur 2 P7: açılış = liste + Genel bakış alanı (tek uç)
   // 16.11 operasyon: sayfaların açılış çağrılarıyla aynı yollar
   sayac: (p) => [api.sayac(p)],
   veri: (p) => [api.epiasUretim(p), api.isler()],

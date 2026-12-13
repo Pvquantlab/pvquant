@@ -46,7 +46,7 @@ export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<Por
             <Etiket>{donemAd} portföy net etkisi{tur !== "analitik" ? ", santraller toplamı görünümü" : ""}</Etiket>
             {f ? <>
               <p className="pf-deger">{net == null ? <span className="pf-deger-yok">Hesaplanmadı</span> : <>{tlTam(net)}<small>TL</small></>}</p>
-              <div className="pf-nitelik-satir"><FinansHapi n={f.nitelik} />{eksikSantral.length > 0 && <Hap sinif="dikkat">Kısmi: {eksikSantral.join(", ")}</Hap>}<span>{f.kaynak === "kapanis" ? "kapanış kaydından" : "dönem hesabı"}; EPİAŞ bildirimiyle karşılaştırılmadı</span></div>
+              <div className="pf-nitelik-satir"><FinansHapi n={f.nitelik} />{eksikSantral.length > 0 && <Hap sinif="dikkat">Kısmi: {eksikSantral.join(", ")}</Hap>}<span>{f.kaynak === "kapanis" ? "kapanış kaydından (kesin)" : f.kaynak === "ara_kayit" ? "gece hesabından (ara, kesinleşmedi)" : "dönem hesabı"}; EPİAŞ bildirimiyle karşılaştırılmadı</span></div>
               {tur !== "analitik" && <p className="pf-cumle">{tur === "dsg" ? "DSG içi" : "Toplayıcı düzeyindeki"} dengesizlik tutarı santrallerin tek başına tutarlarının yerine geçer; ikisi birlikte toplanmaz.</p>}
               <div className="pf-kalemler">
                 {satis && <div className="pf-kalem"><span className="pf-ad">{KALEM_AD[satis.kod] ?? satis.ad}</span><span className="pf-tutar">{tlTam(satis.tutar_tl)} TL</span></div>}
@@ -73,6 +73,7 @@ export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<Por
       </Bolum>
       <Bolum baslik="Sıradaki adımlar" alt="en çok üç, öncelik sırasıyla" id="pf-adimlar">
         {g.eylemler && g.eylemler.length > 0 ? <Yuzey><ol className="pf-eylemler">{g.eylemler.slice(0, 3).map((e, i) => <Eylem key={e.kod} e={e} ana={i === 0} git={git} />)}</ol></Yuzey>
+          : g.meta?.parca === "hafif" ? <Yuzey><Bos baslik="Öneriler yükleniyor"><p>Yarın beklentisi ve eylemler ayrı yükleniyor.</p></Bos></Yuzey>   /* 14.12 P-A: ek parça gelmeden «yok» denmez */
           : <Yuzey><Bos baslik="Önerilen adım yok"><p>{g.eylem_notu ?? "Bu dönem için eylem gerektiren bir durum bulunmadı."}</p></Bos></Yuzey>}
       </Bolum>
       <Bolum baslik="Günlük seyir" alt={`${donemAd}, MWh`} id="pf-gunluk">

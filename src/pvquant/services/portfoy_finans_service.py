@@ -18,12 +18,33 @@ SURUM = pf.SURUM
 
 
 def kapanis_kaydi(tenant_id, portfoy_id, donem_kodu: str) -> dict | None:
-    """Faz 3 tur 2 P1 (F-05, E-07): kapanmış ay için gece işinin yazdığı `portfoy_sonuc(tur='kapanis')` kaydı (en yüksek revizyon); yaş sınırı yok."""
+    """Faz 3 tur 2 P1 (F-05, E-07): kapanmış ay için gece işinin yazdığı `portfoy_sonuc(tur='kapanis')` kaydı (en yüksek revizyon); yaş sınırı yok.
+    14.12 P-A: `kesin=True` — kapanış tek KESİN kaynaktır (ara kaydı kesin değildir)."""
     r = pv.son_sonuc(tenant_id, portfoy_id, "kapanis", donem_kodu, azami_yas_saat=None)
     if not r:
         return None
     out = dict(r["sonuc_json"] or {})
-    out["kayitli"] = True; out["kayit"] = {"id": r["id"], "hesap_zamani": r["hesap_zamani"], "tur": "kapanis", "revizyon_no": r.get("revizyon_no"), "neden": r.get("neden")}
+    out["kayitli"] = True; out["kesin"] = True
+    out["kayit"] = {"id": r["id"], "hesap_zamani": r["hesap_zamani"], "tur": "kapanis", "revizyon_no": r.get("revizyon_no"), "neden": r.get("neden")}
+    return out
+
+
+ARA_KAYIT_AZAMI_YAS_SAAT = 30.0   # 14.12 P-A: gece işi (04:05 TSİ) kaydı ertesi gece yenilenene dek taze sayılır; daha eskisi okunmaz (bayat değer servis edilmez)
+ARA_KAYIT_NOTU = "Gece hesabı (ara kayıt): kesinleşmemiş dönem sonucu; bugünün saatleri dâhil değildir, kapanış kaydı ayrıdır."
+
+
+def ara_kaydi(tenant_id, portfoy_id, donem_kodu: str, azami_yas_saat: float | None = ARA_KAYIT_AZAMI_YAS_SAAT) -> dict | None:
+    """14.12.2026 P-A (portföy soğuk açılış): gece işinin (`_portfoy_isi`, `pfs.donem(kapanis_oku=False)`) aynı dönem için yazdığı
+    `portfoy_sonuc(tur='finans')` kaydı — AYNI hesap yolu, AYNI formül/eşikler; yalnız önceden hesaplanmış. Kapanış DEĞİLDİR: `kesin=False`,
+    `ara=True`, `ara_not` taşır; `azami_yas_saat`ten eski kayıt okunmaz (bayat/eksik değer kesin gibi servis edilmez → None, anında hesap sürer)."""
+    r = pv.son_sonuc(tenant_id, portfoy_id, "finans", donem_kodu, azami_yas_saat=azami_yas_saat)
+    if not r:
+        return None
+    out = dict(r["sonuc_json"] or {})
+    if out.get("durum") != "ok":
+        return None
+    out["kayitli"] = True; out["ara"] = True; out["kesin"] = False; out["ara_not"] = ARA_KAYIT_NOTU
+    out["kayit"] = {"id": r["id"], "hesap_zamani": r["hesap_zamani"], "tur": "finans", "revizyon_no": r.get("revizyon_no"), "neden": r.get("neden")}
     return out
 
 
@@ -44,6 +65,13 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
             k = kapanis_kaydi(tenant_id, portfoy_id, dn["kod"])
             if k and k.get("durum") == "ok" and (k.get("meta") or {}).get("gorunum", "santraller") == gorunum:
                 return k
+        except Exception:   # noqa: BLE001
+            pass
+    if kapanis_oku and not taze:   # 14.12 P-A: kapanış yoksa (süren ay ya da kapanışı henüz üretilememiş ay) TAZE gece kaydı — ara, kesin değil
+        try:
+            a = ara_kaydi(tenant_id, portfoy_id, dn["kod"])
+            if a and (a.get("meta") or {}).get("gorunum", "santraller") == gorunum:
+                return a
         except Exception:   # noqa: BLE001
             pass
     plants = pt.santraller(tenant_id, portfoy_id, uyelik_tarihi)

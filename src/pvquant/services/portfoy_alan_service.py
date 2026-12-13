@@ -111,18 +111,31 @@ def _gunluk(s: dict) -> list[dict]:
     return out
 
 
+PARCALAR = ("hafif", "ek")   # 14.12 P-A: Genel bakış iki aşamalı — hafif (kpi/finans/üretim/santraller; yarın ve eylemler yok) + ek (yarın + eylemler)
+YARIN_BEKLIYOR = {"p50": None, "p10": None, "p90": None, "dogrulama": None, "neden": "yükleniyor", "bekliyor": True}
+
+
 @_io.kapsamli   # 07.12 İ-6: alan isteği boyunca aynı okuma bir kez
-def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit", bugun: date | None = None, claims: dict | None = None) -> dict:
+def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit", bugun: date | None = None, claims: dict | None = None,
+          parca: str | None = None) -> dict:
     """03 §4.6 `GET /v1/portfoyler/{id}/genel`: kpi, finans (kapanış kaydı önce — pfs.donem), uretim, gunluk, santraller, eylemler (≤3), meta.
-    `gorunum` nakit | performans (mercek eşitliği yalnız PTF rejiminde — NS-08; iki görünüm ayrı toplam, fark açıklanır)."""
+    `gorunum` nakit | performans (mercek eşitliği yalnız PTF rejiminde — NS-08; iki görünüm ayrı toplam, fark açıklanır).
+    14.12 P-A `parca`: None = tam yanıt (ısıtıcı ve eski istemci); 'hafif' = ağır canlı hesaplar (yarın beklentisi `_yarin`, eylemler `_eylemler`)
+    hariç, yerine `kpi.yarin.bekliyor=True` ve boş eylemler + not; 'ek' = yalnız o iki alan. Sayılar ve formüller parçaya göre değişmez."""
     if gorunum not in GORUNUMLER:
         raise ValueError("gorunum " + "|".join(GORUNUMLER))
+    if parca is not None and parca not in PARCALAR:
+        raise ValueError("parca " + "|".join(PARCALAR))
     bugun = bugun or pd.Timestamp.now(tz=fn.IST_AD).date()
     dn = fn.donem_cozumle(donem, bugun, tz=fn.IST_AD)
     try:
         p_bilgi = pv.portfoy(tenant_id, portfoy_id, min(dn["bit"] - timedelta(days=1), bugun))
     except pv.PortfoyHatasi:
         return {"durum": "portfoy_yok", "not": "Portföy bulunamadı."}
+    if parca == "ek":
+        eylemler, eylem_notu = _eylemler(tenant_id, portfoy_id)
+        return {"durum": "ok", "portfoy_id": str(portfoy_id), "kpi": {"yarin": _yarin(tenant_id, portfoy_id, bugun)}, "eylemler": eylemler, "eylem_notu": eylem_notu,
+                "meta": {"surum": SURUM, "parca": "ek"}}
     f = pfs.donem(tenant_id, portfoy_id, dn["kod"], bugun=bugun)
     s = sp.donem(tenant_id, portfoy_id, dn["kod"], bugun=bugun)
     uyeler = {u["plant_id"]: u for u in (p_bilgi.get("uyeler") or [])}
@@ -140,7 +153,12 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
                "nitelik": net.get("nitelik") or top.get("nitelik"), "rejimler": f.get("rejimler"), "kapsam": f.get("kapsam"), "bakislar": f.get("bakislar"), "eski_bicim": f.get("eski_bicim"),
                "toplama_girmeyen": f.get("toplama_girmeyen"), "hesap_durumu": (f.get("meta") or {}).get("hesap_durumu"),
                # 08.12 T3: kapanış kaydı `kapanis_kaydi` ile gelince `kayitli=True` taşır (kapanis bayrağı meta_json sütununda kalıyordu → etiket hep «donem» idi)
-               "kaynak": "kapanis" if (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) else "donem",
+               # 14.12 P-A: üç kaynak — kapanis (KESİN), ara_kayit (gece hesabı, kesin değil), donem (anında hesap, kesin değil); `kesin` yalnız kapanışta True
+               "kaynak": ("ara_kayit" if f.get("ara") else ("kapanis" if (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) else "donem")),
+               "kesin": bool(not f.get("ara") and (f.get("kayitli") or (f.get("meta") or {}).get("kapanis"))),
+               "hesap_zamani": ((f.get("kayit") or {}).get("hesap_zamani").isoformat() if hasattr((f.get("kayit") or {}).get("hesap_zamani"), "isoformat")
+                                else (f.get("kayit") or {}).get("hesap_zamani")),
+               "ara_not": f.get("ara_not"),
                "isaret": fn.ISARET_KURALI, "not": ("İki görünümün toplamı yalnız PTF rejiminde ve dengesizlik santraldeyken eşittir (NS-08); aksi durumda ayrı toplam, fark netleşme payıdır."
                                                   if gorunum == "performans" else None)}
     ozet = (s.get("ozet") or {}) if s.get("durum") == "ok" else {}
@@ -149,7 +167,8 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
     kapasite_kwp = float(sum((_f(u.get("capacity_kwp")) or 0.0) for u in uyeler.values()))
     tam = ((s.get("kapsama") or {}).get("oran_pct")) if s.get("durum") == "ok" else None
     bak = (f.get("bakislar") or {}) if f.get("durum") == "ok" else {}
-    kpi = {"kurulu_mw": _r(kapasite_kwp / 1000.0, 3), "santral": len(uyeler), "tam_veri_pct": tam, "yarin": _yarin(tenant_id, portfoy_id, bugun),
+    kpi = {"kurulu_mw": _r(kapasite_kwp / 1000.0, 3), "santral": len(uyeler), "tam_veri_pct": tam,
+           "yarin": (dict(YARIN_BEKLIYOR) if parca == "hafif" else _yarin(tenant_id, portfoy_id, bugun)),   # P-A: hafif parçada canlı tahmin okunmaz
            "sapma": {"mwh": sap.get("mwh"), "pct": sap.get("pct"), "karsit_mwh": ((s.get("katkilar") or {}).get("karsit_sapma_mwh") if s.get("durum") == "ok" else None)},
            "dengesizlik": {"tl": bak.get("portfoy_dengesizlik_tl") if bak else (((f.get("net") or {}).get("tutar_tl")) if f.get("durum") == "ok" and p_bilgi["tur"] != "dsg" else None),
                            "tek_basina_tl": (bak.get("tek_basina_H_tl") if bak else None), "etiket": "DSG içinde" if bak else "tek başına"}}
@@ -168,14 +187,15 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
     tek = [x["tek_basina_tl"] for x in santraller if x.get("tek_basina_tl") is not None]
     kpi["dengesizlik"]["santral_toplami_tl"] = _r(sum(tek), 2) if tek else None   # 06.12 K-2: tablo «Portföy» satırı = satır toplamı (dönem), finans kartındaki santral toplamıyla aynı
     kpi["dengesizlik"]["santral_toplami_kismi"] = bool(tek) and len(tek) < len(santraller)
-    eylemler, eylem_notu = _eylemler(tenant_id, portfoy_id)
+    eylemler, eylem_notu = ([], "Öneriler ayrı yükleniyor") if parca == "hafif" else _eylemler(tenant_id, portfoy_id)   # P-A
     gunluk = _gunluk(s) if s.get("durum") == "ok" else []
     return {"durum": "ok", "portfoy_id": str(portfoy_id), "portfoy": {"ad": p_bilgi["ad"], "tur": p_bilgi["tur"], "dsg_kodu": p_bilgi.get("dsg_kodu")},
             "donem": {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in dn.items() if k != "izgara"}, "kpi": kpi, "finans": fin,
             "finans_durumu": f.get("durum"), "finans_notu": f.get("not"), "uretim": {"program_mwh": prog.get("mwh"), "gerceklesen_mwh": ger.get("mwh"), "sapma_mwh": sap.get("mwh"), "saat": ozet.get("saat")},
-            "sapma_durumu": s.get("durum"), "gunluk": gunluk, "santraller": santraller, "eylemler": eylemler, "eylem_notu": eylem_notu,
+            "sapma_durumu": s.get("durum"), "sapma_kaynak": ("ara_kayit" if s.get("ara") else "donem"), "sapma_not": s.get("ara_not"),   # 14.12 P-A
+            "gunluk": gunluk, "santraller": santraller, "eylemler": eylemler, "eylem_notu": eylem_notu,
             "kural_durumu": "belirsiz_2027" if belirsiz else "gecerli", "belirsiz_gerekce": kr.BELIRSIZ_2027_GEREKCE if belirsiz else None,
-            "meta": {"surum": SURUM, "gorunum": gorunum, "finans_meta": (f.get("meta") if f.get("durum") == "ok" else None), "sapma_meta": (s.get("meta") if s.get("durum") == "ok" else None),
+            "meta": {"surum": SURUM, "gorunum": gorunum, "parca": parca, "finans_meta": (f.get("meta") if f.get("durum") == "ok" else None), "sapma_meta": (s.get("meta") if s.get("durum") == "ok" else None),
                      "kaynaklar": {"finans": "portfoy_finans_service.donem (kapanış kaydı önce; Faz 2 motoru)", "sapma": "portfoy_sapma_service.donem", "yarin": "portfoy_tahmin_service.saatlik (program kuralı)"},
                      "isaret": fn.ISARET_KURALI}}
 
