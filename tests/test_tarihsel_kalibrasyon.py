@@ -100,7 +100,10 @@ def test_challenger_kiyasi_farkli_kaynakta_atlanir_kapilar_aynen(monkeypatch):
                                                                               validation_before=SimpleNamespace(total_deviation_pct=5.0, mape_pct=12.0, wmape_pct=12.0)))
     r = cs.kalibre_et("t", PLANT, hibrit=False, pencere="tarihsel")
     assert r["mode"] == "atlandi" and "kelepçe" in r["kapi"]                                      # diğer kapılar aynen (serbest geçiş yok)
-    assert r["kapi_kaydi"]["onceki_aktif_holdout_wmape_pct"] is None and "karşılaştırılamaz" in r["kapi_kaydi"]["challenger_notu"]
+    # 13.12 K-2: farklı kaynakta kayıtlı holdout kıyası yine atlanır (önceki None); artık devir kıyası ORTAK holdout'ta yapılır (kiyas_turu),
+    # bu senaryoda kelepçe kapısı önce düştüğü için kıyasa gelinmez (challenger_notu None) — bkz. tests/test_k2_devir_kiyasi.py
+    assert r["kapi_kaydi"]["onceki_aktif_holdout_wmape_pct"] is None and r["kapi_kaydi"]["challenger_notu"] is None
+    assert r["kapi_kaydi"]["kiyas_turu"] == "ortak_holdout" and r["kapi_kaydi"]["kaynak_farki"]["onceki"]["meteo_kaynak"] == "acik-nwp"
     assert r["kapi_kaydi"]["pencere"]["sinif"] == "tarihsel" and r["kapi_kaydi"]["pencere"]["meteo_kaynak"] == "cams"
     monkeypatch.setattr(cs, "calibrate_from_scada", lambda **kw: SimpleNamespace(eta_bos=0.9, bg=0.3, warnings=[], n_valid_hours=360, plant=None,
                                                                               validation_after=SimpleNamespace(total_deviation_pct=1.0, mape_pct=9.0, wmape_pct=9.0),
@@ -159,10 +162,16 @@ def test_db_tarihsel_pencere_kalibrasyon_yazilir_kunyeli(monkeypatch):
         with tenant_baglami(tid) as s:
             q = s.execute(text("SELECT quality_json FROM calibrations WHERE plant_id=:p AND active"), {"p": plant["id"]}).scalar()
         assert q["pencere"]["sinif"] == "tarihsel" and q["meteo_kaynak"] == "sentetik-test" and q["kapi"]["gecti"] is True and q["kapi"]["challenger_notu"] is None
-        # ikinci koşu: aynı kaynak → challenger kıyası uygulanır (önceki holdout okunur); farklı kaynak etiketi → kıyas atlanır ve künyeye yazılır
+        # ikinci koşu, farklı kaynak etiketi (13.12 K-2): kayıtlı holdout'lar karşılaştırılmaz; devir ORTAK kesim-sonrası holdout'ta kıyaslanır.
+        # Bu sentetik ölçüm tümüyle kesim ÖNCESİ → ortak dilim 0 saat → devir DOĞRULANAMAZ: kayıt yazılmaz, ilk (şampiyon) kalibrasyon korunur.
         md2 = dataclasses.replace(meteo, kaynak="cams", nwp_model="CAMS")
         r2 = cs.kalibre_et(tid, plant, hibrit=False, pencere="tarihsel", meteo_getir=lambda p, idx: md2)
-        assert r2["pencere"]["meteo_kaynak"] == "cams" and (r2.get("challenger_notu") or r2["kapi_kaydi"].get("challenger_notu")) and "karşılaştırılamaz" in (r2.get("challenger_notu") or r2["kapi_kaydi"]["challenger_notu"])
+        assert r2["pencere"]["meteo_kaynak"] == "cams" and r2["mode"] == "atlandi" and "devir doğrulanamadı" in r2["kapi"] and "0 saat < 72" in r2["kapi"]
+        k2 = r2["kapi_kaydi"]
+        assert k2["kiyas_turu"] == "ortak_holdout" and k2["kaynak_farki"]["onceki"]["meteo_kaynak"] == "sentetik-test" and k2["kaynak_farki"]["aday"]["meteo_kaynak"] == "cams"
+        assert k2["ortak_holdout"]["sampiyon_wmape_pct"] is None and "yetersiz" in k2["ortak_holdout"]["not"]
+        with tenant_baglami(tid) as s:   # şampiyon korunur: aktif kayıt hâlâ ilk kalibrasyon
+            assert str(s.execute(text("SELECT id FROM calibrations WHERE plant_id=:p AND active"), {"p": plant["id"]}).scalar()) == str(r["calibration_id"])
     finally:
         try:
             next(gen)
