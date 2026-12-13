@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const oku = (yol: string) => readFileSync(new URL(yol, import.meta.url), "utf8");
+const blokMetni = (s: string) => s.slice(s.indexOf('aria-label="Kalibrasyon penceresi"'), s.indexOf("{kalOz?.meteo ? (")).replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
 
 test("tip + istemci: PencereDurumu ve kalibrasyonPencere aynı uçtan, yok:true durumunda da okunur", () => {
   const t = oku("../../src/api/types.ts");
@@ -25,9 +26,10 @@ test("Santralim: üç satır, iki sınıf ayrı adlandırılır, örneklem ilerl
   assert.match(s, /<dl className="kunye" style=\{\{ margin: "0 0 10px" \}\} aria-label="Kalibrasyon penceresi">/);
   for (const dt of ["Son kalibrasyon penceresi", "İşletme dönemi ölçümü", "Otomatik pencere seçimi"]) assert.match(s, new RegExp(`<dt>${dt}</dt>`), dt);
   // iki sınıf ayrı ve açık adlarla; «üstünlük»/«garanti» dili yok
-  assert.match(s, /sinif === "tarihsel" \? "tarihsel kalibrasyon \(geçmiş dönem, dış meteo zinciri\)" : sinif === "operasyonel" \? "operasyonel kalibrasyon \(işletme dönemi, kendi NWP arşivi\)"/);
+  assert.match(s, /sinif === "tarihsel" \? "tarihsel kalibrasyon \(geçmiş dönem, dış meteo zinciri\)" : sinif === "operasyonel" \? "operasyonel kalibrasyon \(işletme dönemi, kendi hava tahmini arşivi\)"/);
   assert.match(s, /temiz gündüz saati/);
-  assert.match(s, /uygunluk iddiası değil \(holdout ve tavan kapıları ayrı\)/);
+  assert.match(s, /uygunluk iddiası değil \(örneklem dışı doğrulama ve tavan kapıları ayrı\)/);
+  assert.doesNotMatch(blokMetni(s), /\bNWP\b|holdout/, "görünür metinde iç terim yok (dil.test ile uyumlu)");
   assert.match(s, /"asgari örneklem tamam" : "örneklem birikiyor"/);
   assert.doesNotMatch(s, /Mod B'ye uygun|Mod B uygun|garanti|üstün doğruluk/);
   // kayıt yokken Mod A servisi açıkça söylenir, «—» uydurma değil

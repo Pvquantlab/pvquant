@@ -53,7 +53,7 @@ const KAL_DURUM: Record<string, string> = { gecti: "kalibrasyon vadesi geçti", 
 type SensorForm = { tur: string; olcum: string; marka_model: string; seri_no: string; sinif: string; kalibrasyon_tarihi: string; periyot: string };
 const SENSOR_FORM_BOS: SensorForm = { tur: "piranometre", olcum: "poa", marka_model: "", seri_no: "", sinif: "", kalibrasyon_tarihi: "", periyot: "24" };
 /** 13.12 K-3: pencere sınıfı etiketi — iki sınıf ayrı adlandırılır, doğruluk/üstünlük iddiası yok. */
-const pencereEtiketi = (sinif: string) => sinif === "tarihsel" ? "tarihsel kalibrasyon (geçmiş dönem, dış meteo zinciri)" : sinif === "operasyonel" ? "operasyonel kalibrasyon (işletme dönemi, kendi NWP arşivi)" : sinif;
+const pencereEtiketi = (sinif: string) => sinif === "tarihsel" ? "tarihsel kalibrasyon (geçmiş dönem, dış meteo zinciri)" : sinif === "operasyonel" ? "operasyonel kalibrasyon (işletme dönemi, kendi hava tahmini arşivi)" : sinif;
 const gunKisa = (iso: string) => tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso.slice(0, 10) + "T00:00:00"));
 const anKisa = (iso: string) => tarihBicimi("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));   // v2.557: çekiş/alınma anı (yerel saat)
 /** 08.11 inceleme II (faz 4): bağlantı sınaması durum adları — anlık sonuç ve kalıcı «son sınama» satırı aynı sözlüğü kullanır */
@@ -1682,7 +1682,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
           <div><dt>İşletme dönemi ölçümü</dt><dd>{pencereDurumu === undefined ? <span className="kunye-not">yükleniyor</span>
             : !pencereDurumu || pencereDurumu.hata ? <>—<span className="kunye-not"> · hesaplanamadı</span></>
             : <>{sayiTr(pencereDurumu.n_gunduz_operasyonel ?? 0)} / {sayiTr(pencereDurumu.asgari_gunduz_saat ?? 0)} temiz gündüz saati
-              <span className="kunye-not"> · NWP arşiv kesimi {pencereDurumu.kesim_utc ? gunKisa(pencereDurumu.kesim_utc.replace(" ", "T")) : "—"} sonrası · {pencereDurumu.orneklem_tamam ? "asgari örneklem tamam" : "örneklem birikiyor"} · uygunluk iddiası değil (holdout ve tavan kapıları ayrı)</span></>}</dd></div>
+              <span className="kunye-not"> · hava tahmini arşivi başlangıcı {pencereDurumu.kesim_utc ? gunKisa(pencereDurumu.kesim_utc.replace(" ", "T")) : "—"} sonrası · {pencereDurumu.orneklem_tamam ? "asgari örneklem tamam" : "örneklem birikiyor"} · uygunluk iddiası değil (örneklem dışı doğrulama ve tavan kapıları ayrı)</span></>}</dd></div>
           <div><dt>Otomatik pencere seçimi</dt><dd>{pencereDurumu === undefined ? <span className="kunye-not">yükleniyor</span>
             : !pencereDurumu || pencereDurumu.hata ? "—"
             : <>{pencereDurumu.sinif_otomatik ? pencereEtiketi(pencereDurumu.sinif_otomatik) : "—"}{pencereDurumu.kesim_oncesi_olcum ? <span className="kunye-not"> · kesim öncesi geçmiş ölçüm var</span> : <span className="kunye-not"> · kesim öncesi ölçüm yok</span>}</>}</dd></div>
