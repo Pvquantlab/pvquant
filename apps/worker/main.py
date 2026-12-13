@@ -117,6 +117,42 @@ def sabah_tahmin_ve_golge():
     _logla("sabah_tahmin", sabah_tahmin)()
     if golge_service.golge_ayarlari()["etkin"]:
         _logla("golge_tahmin", golge_tahmin)()
+    _logla_tek("portfoy_yayin_ara", portfoy_yayin_ara)()   # 14.12 P-B: yayın damgasıyla portföy yarın/eylem ara kayıtları (Genel bakış ek parçası)
+
+
+def gun_ici_tahmin_ve_portfoy():
+    """14.12 P-B: gün içi koşusu (09:30/15:30 UTC) → portföy yarın/eylem ara kayıtları yeni yayın damgasıyla yenilenir (aynı cron slotu, tek iş)."""
+    _logla("gun_ici_tahmin", gun_ici_tahmin)()
+    _logla_tek("portfoy_yayin_ara", portfoy_yayin_ara)()
+
+
+def portfoy_yayin_ara(bugun=None):
+    """14.12 P-B: kiracı × portföy için `portfoy_alan_service.yayin_sonrasi_ara_yaz` — yarın beklentisi (kural=program) ve eylemler, yayın damgasıyla.
+    Okuyucu yalnız damga eşleşirse kullanır; hesaplanamayan yazılmaz. Sonuç sözlüğü (P9)."""
+    from zoneinfo import ZoneInfo
+
+    from pvquant.services import portfoy_alan_service as pa
+    from pvquant.services import portfoy_varlik_service as pv
+    bugun = bugun or dt.datetime.now(ZoneInfo(PIYASA_TZ)).date()
+    with sistem_baglami() as s:
+        kiracilar = [str(r[0]) for r in s.execute(text("SELECT id FROM tenants WHERE status = 'active'"))]
+    yazilan, atlanan, hatali = 0, 0, []
+    for tid in kiracilar:
+        try:
+            portfoyler = pv.portfoyler(tid, tarih=bugun)
+        except Exception as e:   # noqa: BLE001
+            hatali.append(f"{tid[:8]} liste {type(e).__name__}"); continue
+        for pf in portfoyler:
+            try:
+                r = pa.yayin_sonrasi_ara_yaz(tid, str(pf["id"]), bugun)
+                if r.get("tahmin") == "yazıldı" or r.get("revizyon") == "yazıldı":
+                    yazilan += 1
+                else:
+                    atlanan += 1
+            except Exception as e:   # noqa: BLE001 — bir portföy diğerlerini düşürmez
+                hatali.append(f"{pf.get('ad', '?')[:20]} {type(e).__name__}")
+    durum = "ok" if yazilan else "atlandi"
+    return {"durum": durum, "yazilan": yazilan, "atlanan": atlanan, "hatali": hatali[:5], "gun": bugun.isoformat()}
 
 
 def kova_etiketle(ufuk_s: "pd.Series") -> "pd.Series":
@@ -1255,7 +1291,7 @@ if __name__ == "__main__":
                 hour=(cfg.worker_hour_forecast - 1) % 24, minute=0)
     sch.add_job(sabah_tahmin_ve_golge, "cron", hour=cfg.worker_hour_forecast, minute=0, id="sabah_tahmin")   # 08.12: yayın → gölge (bayrak açıksa) tek işte
     if cfg.gun_ici_guncelleme:                                              # v2.276: gün içi koşular (ICON taze)
-        sch.add_job(_logla("gun_ici_tahmin", gun_ici_tahmin), "cron", hour=cfg.gun_ici_saatler, minute=30)
+        sch.add_job(gun_ici_tahmin_ve_portfoy, "cron", hour=cfg.gun_ici_saatler, minute=30, id="gun_ici_tahmin")   # P-B: gün içi → portföy ara kaydı aynı işte
     sch.add_job(_logla_tek("gece_piyasa", gece_piyasa), "cron", hour=cfg.worker_hour_skill, minute=15)   # v2.258; 25.10 O5: tek satır
     sch.add_job(_logla_tek("gece_abonelik", gece_abonelik), "cron", hour=cfg.worker_hour_skill, minute=12)   # v2.609 (F6-C): abonelik durumları (03:12 TSİ)
     sch.add_job(_logla_tek("gece_kural_sicili", gece_kural_sicili), "cron", hour=cfg.worker_hour_skill, minute=8)   # v2.600 (F4-F): sicil anlık görüntüsü (sha yeni ise), FEM'den önce
