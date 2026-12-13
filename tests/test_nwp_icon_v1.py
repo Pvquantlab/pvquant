@@ -236,4 +236,5 @@ def test_gun_ici_tazele_izgara_uyumsuzlugu_teshis(gece, monkeypatch):
 
 def test_worker_eksik_kaynak_detayi():
     src = Path("apps/worker/main.py").read_text()
-    assert "icon {rapor.get('icon') or 'EKSİK'}" in src and "gun_ici_tazele UYARI (arşiv tazelenmedi)" in src
+    # Faz 9 P9 (v2683): gece_meteo metin yerine sonuç sözlüğü döner — eksik ICON `icon_eksik` alanında sorgulanabilir
+    assert '"icon_eksik": not rapor.get("icon")' in src and "gun_ici_tazele UYARI (arşiv tazelenmedi)" in src

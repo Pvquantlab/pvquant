@@ -398,7 +398,8 @@ def test_dis_api_anahtar_kapsam_matrisi(iki_kiraci):
 def test_db_pvq_app_baglamindan_rlssiz_tablolar(iki_kiraci):
     """E-B1 (K3 şüphelerinin K1 sınaması, Ş-A1..A5): kiracı A bağlamında (SET ROLE pvq_app + app.tenant_id=A) RLS'siz tablolar B'nin
     satırlarını gösterir mi / değiştirilebilir mi? İşlem GERİ ALINIR (yan etkisiz). Sonuçlar raporlanır; doğrudan API sızıntısı DEĞİL
-    (uygulama WHERE süzgeci var) — savunma derinliği eksiği. Beklenen (bulgu F9-E01): users ve tenants B'yi gösterir."""
+    (uygulama WHERE süzgeci var) — savunma derinliği eksiği. Bulgu F9-E01 (users/tenants B'yi gösterirdi) Faz 9 P3 göçüyle (v2683,
+    13.12.2026) KAPANDI: users/tenants/kullanim_sayac RLS + FORCE; beklenen artık B görünmez ve güncellenemez."""
     from sqlalchemy import text
 
     from pvquant.db import SessionLocal
@@ -433,7 +434,8 @@ def test_db_pvq_app_baglamindan_rlssiz_tablolar(iki_kiraci):
     _yaz_csv("db_pvq_app_rlssiz.csv", [{"kontrol": a, "sonuc": v} for a, v in sonuc.items()])
     print("\n", sonuc)
     assert sonuc["plants_B_gorunur"] == 0 and sonuc["portfoy_B_gorunur"] == 0        # RLS'li tablolar: yalıtım çalışıyor
-    assert sonuc["users_B_gorunur"] == 1 and sonuc["tenants_B_gorunur"] == 1          # F9-E01: RLS'siz (belgeler; K3 → K1)
+    assert sonuc["users_B_gorunur"] == 0 and sonuc["tenants_B_gorunur"] == 0          # F9-E01 → P3 (v2683): RLS devrede
+    assert sonuc["users_B_guncellenebilir"] == 0                                        # B'nin kullanıcı satırı A bağlamından güncellenemez
 
 
 DEGISMEZ_NIYETLI = ["kgup_surum", "uzlastirma_bildirimi", "uzlastirma_saatlik", "canli_ornek", "sayac_yukleme", "kaynak_saatlik", "edge_alim",
@@ -464,5 +466,7 @@ def test_pvq_api_degismez_tablolarda_tekil_yetkiler():
     print("\n", satir)
     sozluk = {r["tablo"]: r for r in satir}
     assert sozluk["denetim_izi"]["update"] == 0 and sozluk["denetim_izi"]["delete"] == 0
+    # Faz 9 P4 (v2683, 13.12.2026): F9-E02'nin 12 tablosu dâhil, var olan HER yalnız-ekleme tablosunda pvq_api UPDATE/DELETE yok
+    assert [t for t, r in sozluk.items() if r["var"] and (r["update"] or r["delete"])] == []
     for t in ("forecast_runs", "forecast_values"):
         assert sozluk[t]["tetikleyici"] >= 1 or (sozluk[t]["update"] == 0 and sozluk[t]["delete"] == 0)
