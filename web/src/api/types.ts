@@ -426,6 +426,18 @@ export interface KalibrasyonOzeti {
   /** 08.12.2026 M2 (Adaptif Meteoroloji): meteo künyesi — istenen plan + gerçekleşen kaynaklar/kapsama/geri dönüş/atıf; eski kayıtlarda yok */
   meteo?: MeteoKunye | null;
   pencere?: { sinif?: string; meteo_kaynak?: string | null; nwp_model?: string | null; tarihsel_denendi_hata?: string | null } | null;
+  /** 13.12.2026 K-3: otomatik pencere sınıfı + işletme dönemi örneklem ilerlemesi (kayıt olmasa da döner); uygunluk iddiası değil */
+  pencere_durumu?: PencereDurumu | null;
+}
+
+/** 13.12.2026 K-3 — `calib_service.pencere_durumu_ozeti`: işletme dönemi (NWP arşiv kesimi sonrası) temiz gündüz saati ve Mod B ASGARİ örneklemi.
+ *  `ilerleme_pct` yalnız örneklem ilerlemesidir; Mod B kaydı ayrıca holdout ve tavan kapılarına bağlıdır. `hata` doluysa diğer alanlar yoktur. */
+export interface PencereDurumu {
+  sinif_otomatik?: "tarihsel" | "operasyonel" | string;
+  kesim_utc?: string | null; kesim_oncesi_olcum?: boolean;
+  n_gunduz_operasyonel?: number; n_gunduz_toplam?: number; asgari_gunduz_saat?: number;
+  orneklem_tamam?: boolean; ilerleme_pct?: number | null; not?: string;
+  hata?: string;
 }
 
 /** 08.12 M2 — kaynak planı: bileşen başına 'otomatik' ya da kaynak anahtarı (meteo_motoru.KAYIT). */

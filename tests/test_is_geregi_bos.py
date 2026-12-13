@@ -17,7 +17,9 @@ def test_kalibrasyon_kayit_yoksa_200_yok(monkeypatch):
     try:
         r = TestClient(api_main.app).get(f"/v1/plants/{PLANT}/kalibrasyon")
         assert r.status_code == 200, r.text
-        assert r.json() == {"yok": True, "mesaj": "aktif kalibrasyon yok"}
+        g = r.json()
+        assert {k: v for k, v in g.items() if k != "pencere_durumu"} == {"yok": True, "mesaj": "aktif kalibrasyon yok"}
+        assert "pencere_durumu" in g   # 13.12 K-3: kayıt yokken de pencere durumu alanı (DB yoksa {'hata': …}; uydurma yok)
     finally:
         api_main.app.dependency_overrides.pop(gecerli_kullanici, None)
     assert "HTTPException(404" not in inspect.getsource(api_main._kalibrasyon_uret)

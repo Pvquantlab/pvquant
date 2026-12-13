@@ -26,11 +26,22 @@ yeni mekanizma icat edilmez. Üretimde her yazma işlemi yetki ve iz (denetim iz
 | Dosya (CSV/XLSX) | **Santralim → Veri yükle** → önizleme (`preview_file`: kodlama, ayraç, başlık satırı, sütun eşleme, zaman damgası konvansiyonu) → onay → kayıt (`yukle_ve_kaydet`) | Şablon: `Time, Active Power(kW), [POA Irradiance(W/m2)], [Ambient Temperature(°C)], [Wind Speed(m/s)]`; kaynak saat dilimi ve damga tipi (aralık başı/sonu) sorulur; 5/15 dk veri saate toplanır (`kapsama_dk`) |
 | Bulut bağlayıcı | FusionSolar, Sungrow iSolarCloud, SolarEdge (OAuth), Growatt, Solis — `bulut_kimlik` (sırlar kasada, KEK) → saatlik çekim işi | Hesap yetkisi müşteriden; ilk çekimde geçmiş pencere |
 | Canlı (edge) | Modbus TCP / SunSpec / IEC 60870-5-104 — `edge_toplayici` + profil | Sahada toplayıcı kurulumu ister |
-- Hazır ölçütü: `veri_ozeti` → ≥ 60 gün ve ≥ 500 temiz gündüz saati (Mod B kapısı), son ölçüm ≤ 30 gün (tazelik), sayaç/EPİAŞ varsa uzlaştırma serisiyle tutarlı.
-- **Kalibrasyon penceresi (önemli):** kalibrasyon yalnız **NWP arşiv kesimi (02.10.2026 06:00 UTC) sonrası** ölçümü kullanır (G2-C1: tahminle aynı NWP
-  kaynağı). Kesim öncesi geçmiş veri içe alınır, karne/veri kalitesi/FEM için kullanılır ama kalibrasyona GİRMEZ. Yeni müşteri yalnız geçmiş veri getirirse
-  Mod B kalibrasyonu için kesim sonrası ≥500 temiz gündüz saati (~2 ay) birikmesi gerekir; o sürede tahmin Mod A (kalibrasyonsuz) servis edilir.
-  `kalibrasyon_kos.py --plant <id>` çıktısındaki `veri.pencere.saat` bunu gösterir (08.12 prova bulgusu; eskiden boş pencere çöküyordu, artık açık sebep).
+- Hazır ölçütü: `veri_ozeti` → ≥ 60 gün ölçüm, son ölçüm ≤ 30 gün (tazelik), sayaç/EPİAŞ varsa uzlaştırma serisiyle tutarlı. Kalibrasyon örneklemi
+  (13.12 K-1 düzeltmesi; eski metin «≥500 temiz gündüz saati (Mod B kapısı)» diyordu, 500 Mod C/hibrit eşiğidir):
+  - **Mod B (fizik kalibrasyonu, `calib_service.mod_b_kapisi`):** ≥ **100** temizlenmiş gündüz saati (`MOD_B_ASGARI_SAAT`) **ve** örneklem dışı holdout
+    (≥ 72 saat, ≥ 10 takvim günü) **ve** tavanlar (holdout WMAPE ≤ 35, |toplam sapma| ≤ 30, varsa önceki aktif holdout + 3 pt). Asgari saat tek başına
+    uygunluk demek değildir; kapı üçünü birden ister.
+  - **Mod C / hibrit artık modeli (`hybrid_residual`):** ≥ **500** temiz gündüz saati (eğitim asgarisi) + ≥ 30 gün gölge pilotu + aktivasyon yetkisi;
+    müşteriye KAPALI (PVQUANT_MOD_C_MUSTERI=kapali). Onboarding kararı değildir.
+- **Kalibrasyon penceresi (önemli):** iki pencere sınıfı vardır ve künyede ayrı yazılır (`pencere.sinif`):
+  - **Operasyonel (işletme dönemi):** yalnız **NWP arşiv kesimi (02.10.2026 06:00 UTC) sonrası** ölçüm, tahminle aynı kendi NWP kaynağı (G2-C1).
+  - **Tarihsel (geçmiş dönem):** tüm ölçüm; kesim öncesi meteo dış zincirden (CAMS → PVGIS ≤2023 → NASA POWER), kesim öncesi kendi NWP arşivi hiç okunmaz
+    (sızıntı yok). Otomatik seçim: kesim sonrası temiz gündüz saati < 100 **ve** kesim öncesi ölçüm varsa tarihsel; aksi hâlde operasyonel.
+  - Yalnız geçmiş veri getiren yeni müşteride **Mod A → B geçişi ilk gün mümkündür** (tarihsel pencere kapıdan geçerse); ~2 ay Mod A köprüsü ZORUNLU DEĞİLDİR
+    (eski metin 08.12 03:40'tan önceki duruma aitti). Kesim sonrası ≥100 gündüz saati birikince aylık iş otomatik olarak operasyonel pencereye geçer; farklı
+    kaynak/sınıf arasında challenger kıyası atlanır, tavanlar aynen uygulanır (K-2 kıyası ayrı karar).
+  - `kalibrasyon_kos.py --plant <id>` çıktısındaki `veri.pencere` bunu gösterir; panelde Santralim → «Hava verisi kaynakları» kartı «Kalibrasyon penceresi»
+    satırları (13.12 K-3): sınıf, kaynak ve işletme dönemi ölçümü n/100 (ilerleme = örneklem; uygunluk iddiası değil).
 - **Tarihsel pencere (08.12, dal `urun-tarihsel-kalibrasyon`):** yalnız geçmiş veri getiren müşteri için `--pencere tarihsel` (otomatik: kesim sonrası <100 gündüz
   saati ve kesim öncesi ölçüm varsa) — TÜM ölçüm, meteo dış zincirden (**CAMS Radiation**: `PVQUANT_CAMS_EMAIL`; yoksa PVGIS ≤2023 / NASA POWER). Kesim öncesi kendi
   NWP arşivi hiçbir zaman okunmaz. Kapılar aynı; künyede `pencere.sinif=tarihsel`, `meteo_kaynak=cams`. Challenger kıyası yalnız aynı kaynak/sınıf arasında (farklıysa

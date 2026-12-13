@@ -253,6 +253,28 @@ def pencere_sec(df: pd.DataFrame, plant: dict, pencere: str = "otomatik") -> tup
     return sec, bilgi
 
 
+def pencere_durumu_ozeti(bilgi: dict) -> dict:
+    """SAF (13.12.2026 K-3). `pencere_sec` bilgisini panelin «Kalibrasyon penceresi» satırlarına çevirir: otomatik sınıf, işletme dönemi
+    (kesim sonrası) temiz gündüz saati ve Mod B ASGARİ örneklemi (MOD_B_ASGARI_SAAT). İlerleme yalnız ÖRNEKLEM ilerlemesidir — Mod B kaydı
+    ayrıca holdout (≥72 sa / ≥10 gün) ve tavan kapılarına bağlıdır; bu sözlük uygunluk/doğruluk iddiası taşımaz. Eşik/kapı değişmez."""
+    n_op = int(bilgi.get("n_gunduz_operasyonel") or 0)
+    asgari = int(MOD_B_ASGARI_SAAT)
+    return {"sinif_otomatik": bilgi.get("sinif"), "kesim_utc": bilgi.get("kesim_utc"), "kesim_oncesi_olcum": bool(bilgi.get("kesim_oncesi_olcum")),
+            "n_gunduz_operasyonel": n_op, "n_gunduz_toplam": int(bilgi.get("n_gunduz_toplam") or 0), "asgari_gunduz_saat": asgari,
+            "orneklem_tamam": n_op >= asgari, "ilerleme_pct": int(min(100, round(100.0 * n_op / asgari))) if asgari else None,
+            "not": "asgari örneklem; Mod B kaydı ayrıca holdout (≥72 sa / ≥10 gün) ve tavan kapılarına bağlıdır — uygunluk iddiası değildir"}
+
+
+def pencere_durumu(tenant_id, plant: dict) -> dict:
+    """13.12.2026 K-3: santralın ölçümünden (scada_oku) otomatik pencere seçimi ve işletme dönemi örneklem ilerlemesi; salt okunur,
+    hesaplanamazsa {'hata': …} (panel «—» gösterir, uydurma yok)."""
+    try:
+        _, bilgi = pencere_sec(scada_oku(tenant_id, plant["id"]), plant, "otomatik")
+        return pencere_durumu_ozeti(bilgi)
+    except Exception as e:   # noqa: BLE001 — bilgi amaçlı; kalibrasyon özetini düşürmez
+        return {"hata": f"{type(e).__name__}: {e}"[:160]}
+
+
 def _scada_data(tenant_id, plant, *, kirpma_dondur: bool = False, pencere: str = "operasyonel"):
     df, pb = pencere_sec(scada_oku(tenant_id, plant["id"]), plant, pencere)   # G2-C1: operasyonel pencere arşiv kesiminden başlar; tarihsel = tüm ölçüm
     # v2.254 (Dalga 3.9): AC tavanında kırpılmış saatler kalibrasyona GİRMEZ — tavanlı güç DC fiziğini
