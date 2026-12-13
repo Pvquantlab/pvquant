@@ -70,6 +70,7 @@ def sozlesme_suz(z: dict | None, gorur: bool) -> dict | None:
 # ---------------------------------------------------------------- genel bakış
 ARA_YARIN_AZAMI_YAS_SAAT = 30.0   # 14.12 P-B: yayın sonrası kayıt bir sonraki güne dek; damga eşleşmezse yaşa bakılmaz, canlı hesap
 YARIN_KOD_EKI = "|program"        # tur='tahmin' kaydında kod = <bugün>|program (gece işinin kural='son' kaydıyla karışmaz)
+EYLEM_KOD_EKI = "|yarin"          # tur='revizyon' kaydında kod = <bugün>|yarin — yazıcı ve okuyucu AYNI anahtarı türetir (rv.oneriler gün alanı «şimdi»ye bağlı; gece işi kaydıyla karışmaz)
 
 
 def yayin_damgasi(tenant_id, portfoy_id, bugun: date) -> str | None:
@@ -111,8 +112,7 @@ def _eylemler(tenant_id, portfoy_id, bugun: date | None = None, damga: str | Non
     """Revizyon servisinden en çok 3 eylem (YAPILACAK › ÖNERİ › BİLGİ). Hesaplanamazsa boş + neden (uydurulmaz).
     14.12 P-B: yayın sonrası yazılan `revizyon` kaydı (kod = yarın, damga eşleşir) varsa oradan — aynı fonksiyonun (rv.oneriler) saklanmış çıktısı."""
     if bugun is not None:
-        yarin = (bugun + timedelta(days=1)).isoformat()
-        o = _ara_kayit(tenant_id, portfoy_id, "revizyon", yarin, damga if damga is not None else yayin_damgasi(tenant_id, portfoy_id, bugun))
+        o = _ara_kayit(tenant_id, portfoy_id, "revizyon", bugun.isoformat() + EYLEM_KOD_EKI, damga if damga is not None else yayin_damgasi(tenant_id, portfoy_id, bugun))
         if o is not None:
             return _eylemler_cikar(o), None
     try:
@@ -171,7 +171,7 @@ def yayin_sonrasi_ara_yaz(tenant_id, portfoy_id, bugun: date) -> dict:
     try:
         o = rv.oneriler(tenant_id, portfoy_id, "yarin")
         if o.get("durum") == "ok":
-            pv.sonuc_kaydet(tenant_id, portfoy_id, "revizyon", {"kod": o.get("gun") or yarin, "bas": o.get("gun") or yarin, "bit": o.get("gun") or yarin}, o,
+            pv.sonuc_kaydet(tenant_id, portfoy_id, "revizyon", {"kod": bugun.isoformat() + EYLEM_KOD_EKI, "bas": o.get("gun") or yarin, "bit": o.get("gun") or yarin}, o,
                             {"yayin_damgasi": damga, "hedef": "yarin", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
             out["revizyon"] = "yazıldı"
         else:

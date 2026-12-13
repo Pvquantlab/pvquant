@@ -44,7 +44,7 @@ def test_yarin_ve_eylemler_ara_kayittan_yoksa_canli(monkeypatch):
     import pvquant.services.portfoy_revizyon_service as rv
     monkeypatch.setattr(rv, "oneriler", lambda *a, **k: canli.append("oneriler") or ONERILER)
     def _son(tid, pid, tur, kod, azami_yas_saat=36.0):
-        return _kayit(SAATLIK) if (tur, kod) == ("tahmin", "2026-12-08|program") else (_kayit(ONERILER) if (tur, kod) == ("revizyon", "2026-12-09") else None)
+        return _kayit(SAATLIK) if (tur, kod) == ("tahmin", "2026-12-08|program") else (_kayit(ONERILER) if (tur, kod) == ("revizyon", "2026-12-08|yarin") else None)
     monkeypatch.setattr(pv, "son_sonuc", _son)
     y = pa._yarin(T, P, BUGUN, DAMGA)
     assert y["p50"] == 991.3 and y["p10"] == 800.0 and y["dogrulama"] == "dogrulandi" and y["kaynak"] == "ara_kayit" and y["kural"] == "program"
@@ -82,7 +82,7 @@ def test_yayin_sonrasi_ara_yaz_damgali_kayit_ve_atlama(monkeypatch):
     monkeypatch.setattr(pv, "sonuc_kaydet", lambda t, p, tur, donem, sonuc, meta, neden=None: yazilan.append((tur, donem["kod"], meta["yayin_damgasi"], meta["kaynak"])) or "id")
     r = pa.yayin_sonrasi_ara_yaz(T, P, BUGUN)
     assert r == {"damga": DAMGA, "tahmin": "yazıldı", "revizyon": "yazıldı"}
-    assert yazilan == [("tahmin", "2026-12-08|program", DAMGA, "yayin_sonrasi"), ("revizyon", "2026-12-09", DAMGA, "yayin_sonrasi")]
+    assert yazilan == [("tahmin", "2026-12-08|program", DAMGA, "yayin_sonrasi"), ("revizyon", "2026-12-08|yarin", DAMGA, "yayin_sonrasi")]
     yazilan.clear()
     monkeypatch.setattr(pa.pt, "saatlik", lambda *a, **k: {"durum": "ok", "pencere": {"n_saat": 0}})   # tahmin saati yok → yazılmaz (uydurma yok)
     monkeypatch.setattr(rv, "oneriler", lambda *a, **k: {"durum": "yok", "not": "üye yok"})
