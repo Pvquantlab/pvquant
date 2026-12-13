@@ -4360,6 +4360,7 @@ def scada_yukle(plant_id: str, dosya: UploadFile = File(...),
                 map_ghi: str | None = Form(None),
                 duplicate_policy: str | None = Form(None),   # v2.363: sum|mean
                 damga_tipi: str | None = Form(None),         # v2.599 (F4-D): aralik_basi (varsayılan) | aralik_sonu | anlik
+                sinir: str | None = Form(None),              # G4-P5 (26.11): ölçüm sınırı inverter_ac | plant_gross_ac | pcc_net | settlement; boş → künye beyanı
                 claims=Depends(yazma_yetkisi())):
     """v2.87 Faz 2: onayli kararla dogrula + kalicilastir. Kapasite/konum
     santral KAYDINDAN okunur (kunye tek gercek, formda tekrar yok).
@@ -4379,6 +4380,8 @@ def scada_yukle(plant_id: str, dosya: UploadFile = File(...),
     if damga_tipi is not None and damga_tipi not in _DT:
         raise HTTPException(422, "damga_tipi yalnız aralik_basi, aralik_sonu ya da anlik olabilir")
     damga = damga_tipi or "aralik_basi"
+    if sinir is not None and sinir not in ingest_service.OLCUM_SINIRLARI:   # G4-P5
+        raise HTTPException(422, "sinir yalnız inverter_ac, plant_gross_ac, pcc_net ya da settlement olabilir")
     tz = source_timezone or row["tz"]   # v2.91: bos ise santral kaydi konusur
     esleme = None
     if map_timestamp:
@@ -4410,7 +4413,7 @@ def scada_yukle(plant_id: str, dosya: UploadFile = File(...),
             claims["tenant_id"], plant_id, dosya.filename or yol,
             capacity_kwp=float(row["capacity_kwp"]),
             latitude=row["lat"], longitude=row["lon"],
-            source_timezone=tz, hazir_sonuc=res)
+            source_timezone=tz, hazir_sonuc=res, sinir=sinir)   # G4-P5
     except MappingFailedError as e:
         raise HTTPException(422, "otomatik esleme kurulamadi: "
                             f"{e} — simdilik Streamlit sihirbazini kullanin")
@@ -4436,7 +4439,7 @@ def scada_yukle(plant_id: str, dosya: UploadFile = File(...),
     finally:
         _os.unlink(yol)
     _denetim.kaydet("musteri", "scada_yukle", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="plant", nesne_id=plant_id,   # v2.602 (F4-H): dosya içeriği yazılmaz
-                    ayrinti={"dosya": dosya.filename, "damga_tipi": damga_tipi, "duplicate_policy": duplicate_policy,
+                    ayrinti={"dosya": dosya.filename, "damga_tipi": damga_tipi, "duplicate_policy": duplicate_policy, "sinir": (out or {}).get("sinir"),   # G4-P5
                              **{k: v for k, v in (out or {}).items() if isinstance(v, (int, str)) and k in ("batch_id", "parti_id", "satir", "yazilan", "ilk", "son", "rows_written", "n_satir")}})
     return {**out, "report": res.report.to_dict(),
             "transform": res.transform.to_dict()}
