@@ -22,7 +22,7 @@ REDAKSIYON = [
     (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "<eposta>"),
 ]
 ESIK_VARSAYILAN = {
-    "BEKLENEN_ALEMBIC": "v2682_meteo_deneyleri", "GOLGE_SART": "1", "POLITIKA_ASGARI": "50",
+    "BEKLENEN_ALEMBIC": "v2683_faz9_guvenlik", "GOLGE_SART": "1", "POLITIKA_ASGARI": "50",
     "NABIZ_ESIK_DK": "20", "DISK_ESIK": "85", "SERT_GUN": "14", "ARDISIK": "2", "TEKILLEME_SAAT": "6",
     "HATA_ESIK_D5": "0",
 }

@@ -30,7 +30,7 @@ RUNS = {"workflow_runs": [{"id": 1, "name": "Dağıtım", "status": "completed",
                           {"id": 2, "name": "CI", "status": "completed", "conclusion": "success", "head_sha": YENI, "head_branch": "faz2-bagimsiz-yayin", "created_at": "2026-12-09T00:03:18Z", "event": "pull_request"}]}
 CHECKRUNS = {"check_runs": [{"name": "test", "status": "completed", "conclusion": "success", "completed_at": "2026-12-09T00:16:00Z"}, {"name": "web", "status": "completed", "conclusion": "success", "completed_at": "2026-12-09T00:06:00Z"}]}
 DAL = {"name": "faz2-bagimsiz-yayin", "commit": {"sha": YENI}}
-CONF = "YAYIN_DALI=faz2-bagimsiz-yayin\nKORUNAN_SAATLER=03:00-08:30\nDAGITIM_PENCERE_AZAMI_SAAT=6\nBEKLENEN_ALEMBIC=v2682_meteo_deneyleri\nYEDEK_TABLO_ASGARI=90\n"
+CONF = "YAYIN_DALI=faz2-bagimsiz-yayin\nKORUNAN_SAATLER=03:00-08:30\nDAGITIM_PENCERE_AZAMI_SAAT=6\nBEKLENEN_ALEMBIC=v2683_faz9_guvenlik\nYEDEK_TABLO_ASGARI=90\n"
 
 
 def _kapi(tmp: Path, asama="on", onay=ONAY, olcum=OLCUM, runs=RUNS, checkruns=CHECKRUNS, dal=DAL, sicil=None, kuru="1", simdi=SIMDI, conf=CONF):
@@ -149,11 +149,11 @@ def test_yedek_ve_d4_kapilari(tmp_path):
         _, karar, dur, _, _ = _kapi(tmp_path, asama="yedek", olcum=yedek.replace(*deg))
         assert karar == "DUR" and dur == [kapi]
     d4 = (f"sunucu_sha={YENI}\nkunye=fable5-baslangic-520-g68f2dc5\nhttp_kod=200\nkonteyner=api running healthy\nkonteyner=caddy running\nkonteyner=db running healthy\n"
-          "konteyner=web running\nkonteyner=worker running\nhata_api=0\nhata_worker=0\nalembic=v2682_meteo_deneyleri\nmusteri=kapali\n")
+          "konteyner=web running\nkonteyner=worker running\nhata_api=0\nhata_worker=0\nalembic=v2683_faz9_guvenlik\nmusteri=kapali\n")
     _, karar, _, _, _ = _kapi(tmp_path, asama="d4", olcum=d4)
     assert karar == "DEVAM"
     for deg, kapi in ((("kunye=fable5-baslangic-520-g68f2dc5", "kunye=fable5-baslangic-517-g4a2bf87"), "d4_kunye"), (("hata_worker=0", "hata_worker=3"), "d4_hata_worker"),
-                      (("musteri=kapali", "musteri=acik"), "d4_musteri_kapali"), (("alembic=v2682_meteo_deneyleri", "alembic=v2683_x"), "d4_alembic"),
+                      (("musteri=kapali", "musteri=acik"), "d4_musteri_kapali"), (("alembic=v2683_faz9_guvenlik", "alembic=v2683_x"), "d4_alembic"),
                       (("konteyner=worker running", "konteyner=worker restarting"), "d4_konteyner_worker")):
         _, karar, dur, _, _ = _kapi(tmp_path, asama="d4", olcum=d4.replace(*deg))
         assert karar == "DUR" and kapi in dur
@@ -205,7 +205,7 @@ esac
 a="$*"
 case "$a" in
   *" ps "*) printf "api running healthy\ncaddy running \ndb running healthy\nweb running \nworker running \n";;
-  *"exec -T db psql"*) sql="$(cat)"; case "$sql" in *alembic_version*) echo v2682_meteo_deneyleri;; *) printf "kosan_is=0\nnabiz_yas_dk=3\n";; esac;;
+  *"exec -T db psql"*) sql="$(cat)"; case "$sql" in *alembic_version*) echo v2683_faz9_guvenlik;; *) printf "kosan_is=0\nnabiz_yas_dk=3\n";; esac;;
   *"exec -T api env"*|*"exec -T worker env"*) printf "PVQUANT_MOD_C_MUSTERI=kapali\n";;
   *"api python"*) { echo "KONU=$(printf '%s\n' "$a" | grep -oE 'KONU=[^ ]+.*' | sed 's/ api python.*//')"; cat; echo "---"; } >> "$SAHTE_POSTA"; echo "posta ok";;
   *" logs "*) :;;

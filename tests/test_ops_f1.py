@@ -16,7 +16,7 @@ OPS = KOK / "ops"
 DEGERLENDIR = OPS / "kontrol" / "degerlendir.py"
 SHA = "68f2dc5"
 
-SQL_PASS = """sql.alembic=v2682_meteo_deneyleri
+SQL_PASS = """sql.alembic=v2683_faz9_guvenlik
 sql.yayin_kosu=3
 sql.yayin_kunye_eski=0
 sql.yayin_c=0
@@ -71,7 +71,7 @@ def test_d5_pass(tmp_path):
     (("kunye=fable5-baslangic-518-g" + SHA, "kunye=fable5-baslangic-517-g4a2bf87"), "kunye"),
     (("sql.yayin_c=0", "sql.yayin_c=1"), "yayin_mode_c"),
     (("sql.aktivasyon=0", "sql.aktivasyon=1"), "mod_c_aktivasyon"),
-    (("sql.alembic=v2682_meteo_deneyleri", "sql.alembic=v2681_birlesme_modc_faz3"), "alembic"),
+    (("sql.alembic=v2683_faz9_guvenlik", "sql.alembic=v2681_birlesme_modc_faz3"), "alembic"),
     (("env_api_PVQUANT_MOD_C_MUSTERI=kapali", "env_api_PVQUANT_MOD_C_MUSTERI=acik"), "env_api_musteri_kapali"),
     (("sql.golge_ab=2", "sql.golge_ab=1"), "golge_ab"),
     (("sql.golge_job=1", "sql.golge_job=0"), "golge_job"),
@@ -268,7 +268,7 @@ def test_bash_sozdizimi_ve_ornek_conf():
     for f in [*(OPS / "kontrol").glob("*.sh"), OPS / "kur.sh"]:
         assert subprocess.run(["bash", "-n", str(f)]).returncode == 0, f
     conf = (OPS / "ops.env.ornek").read_text()
-    for k in ("BEKLENEN_ALEMBIC=v2682_meteo_deneyleri", "POLITIKA_ASGARI=53", "ARDISIK=2", "TEKILLEME_SAAT=6"):
+    for k in ("BEKLENEN_ALEMBIC=v2683_faz9_guvenlik", "POLITIKA_ASGARI=53", "ARDISIK=2", "TEKILLEME_SAAT=6"):
         assert k in conf
     assert "sk-ant" not in conf and "@" not in conf
 

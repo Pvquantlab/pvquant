@@ -376,7 +376,7 @@ def isler(aktor_id: str, *, saat: int = 48, yalniz_hata: bool = False, job: str 
     silinmiş santral/kiracı için ad None kalır (satır yine görünür)."""
     kosul, p = ["j.started >= now() - (:h * interval '1 hour')"], {"h": max(1, min(int(saat), 24 * 30)), "n": max(1, min(int(limit), 1000))}
     if yalniz_hata:
-        kosul.append("j.status <> 'ok'")
+        kosul.append("j.status NOT IN ('ok', 'atlandi')")   # Faz 9 P9: atlanan iş hata değil (G1 sınıflaması ile aynı)
     if job:
         kosul.append("j.job = :j"); p["j"] = job
     if tenant_id:
@@ -439,7 +439,7 @@ def santraller(aktor_id: str, *, sorunlu: bool = False) -> dict:
             "SELECT p.id, p.name, p.capacity_kwp, p.tz, p.created_at, p.params_json, t.id AS tenant_id, t.name AS kiraci, t.status AS kiraci_durum, "
             f"(SELECT max(ts_utc) FROM scada_hourly sh WHERE sh.plant_id = p.id AND {_ks.sql_kosulu('tazelik', 'sh')}) AS son_scada, "
             "(SELECT max(run_at) FROM forecast_runs r WHERE r.plant_id = p.id) AS son_kosu, "
-            "(SELECT max(started) FROM jobs_log j WHERE j.plant_id = p.id AND j.status <> 'ok') AS son_hata "
+            "(SELECT max(started) FROM jobs_log j WHERE j.plant_id = p.id AND j.status NOT IN ('ok', 'atlandi')) AS son_hata "   # Faz 9 P9
             "FROM plants p JOIN tenants t ON t.id = p.tenant_id WHERE NOT p.archived ORDER BY t.name, p.name")).mappings().all()
         # v2.515 (yönetim boşlukları #1): yarının (İstanbul) teslim günü için KGÜP arşivi — öneri sürümü, bildirilen, EAK. kgup_surum'u platform
         # bağlamı pvq_api ile okur (v2488: BYPASSRLS + varsayılan ayrıcalıklar; göç gerekmez); dosya baytı değil, yalnız sayaçlar.
