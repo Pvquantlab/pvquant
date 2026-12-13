@@ -51,6 +51,7 @@ def test_hata_yalitimi_gercek_logla(monkeypatch):
     def _sabah(plant):
         if plant["id"] == "p1":
             raise RuntimeError("NWP yok")
+        return {"durum": "ok", "kosu_id": "k2"}   # Faz 9 P9: iş sonuç sözlüğü döner (None artık 'atlandi' yazar)
     monkeypatch.setattr(wm, "sabah_tahmin", _sabah)
     monkeypatch.setattr(wm, "golge_tahmin", lambda plant: golge_cagri.append(plant["id"]) or {"durum": "ok", "modlar": {}})
     monkeypatch.setattr(wm, "traceback", type("T", (), {"print_exc": staticmethod(lambda: None)}))
