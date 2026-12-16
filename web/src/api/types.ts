@@ -69,8 +69,12 @@ export interface Hakkinda {
   urun: string; meteo_kaynak: string;
   kaynaklar: { kimlik: string; ad: string; kurum: string; lisans: string; lisans_url: string; veri_url: string; not: string;
     /** v2.535: lisans sayfasının son doğrulama tarihi (ISO) ve notu — yalnız gerçekten okunan sayfalar; yoksa null */
-    lisans_dogrulama?: string | null; lisans_notu?: string | null }[];
+    lisans_dogrulama?: string | null; lisans_notu?: string | null;
+    /** 16.12.2026 lisans turu: gerçek erişim yolu (CAMS → SoDa) ve ham serinin dışa verilemeyeceği işareti */
+    erisim?: string | null; ham_seri_disa_verilmez?: boolean }[];
   kunye: string; uyarilar: string[]; yontem: string;
+  /** 16.12.2026: lisans metinlerinin istediği bildirim cümleleri (Copernicus md.5 + sorumluluk reddi, NASA sürüm/erişim tarihi) */
+  bildirimler?: string[];
   /** v2.535: indirme işinin günlüğü — arşivdeki model tahmin saatinden ayrı: son başarılı, son deneme ve durumu */
   isler?: Record<string, { ad: string; son_basarili: string | null; son_deneme: string | null; son_durum: string | null; son_ayrinti: string | null }>;
   /** v2.295: mevzuat/standart dayanağı — madde referansları tek yerde. */
