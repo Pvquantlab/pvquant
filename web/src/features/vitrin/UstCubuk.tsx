@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
 import { GunesLogo } from "./GunesLogo";
 import { MenuIkon } from "./MenuIkon";
 import { Rozet, RozetTanimlari, type RozetGrubu, type RozetIkonu } from "./Rozet";
@@ -21,7 +22,7 @@ const PANELLER: readonly Panel[] = [
   {
     ad: "Ürün", genis: true, alt: ["Nasıl çalışır", "#katmanlar"], gruplar: [
       { ad: "Tahmin", rozet: "tahmin", ogeler: [
-        { ad: "Saatlik tahmin ve aralık", aciklama: "Her saat için tahmin ve iyimser–kötümser aralığı, 15 gün ileriye", ikon: "band" },
+        { ad: "Saatlik tahmin ve aralık", aciklama: `Her saat için tahmin ${UFUK_TAHMIN}; iyimser–kötümser aralık ${UFUK_BANT}`, ikon: "band" },
         { ad: "Santralım", aciklama: "Dün, bugün, yarın: anlık güç ve günün eğrisi tek ekranda", ikon: "santral" },
         { ad: "Aylık beklenti", aciklama: "İklim geçmişinden aylık üretim aralığı ve yıllık P50\u2060–\u2060P99", ikon: "aylik" },
       ] },

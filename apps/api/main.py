@@ -4482,7 +4482,21 @@ _RAPOR_MIME = {
 @app.get("/v1/plants/{plant_id}/runs")
 def kosu_listesi(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (17.11): koşu listesi damgaya bağlı (yeni koşu damgayı değiştirir); 300 s."""
-    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, "runs", lambda: _kosu_listesi_uret(plant_id=plant_id, claims=claims), ttl_sn=300)
+    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, "runs", lambda: _kosu_ufuk_ekle(_kosu_listesi_uret(plant_id=plant_id, claims=claims), claims["tenant_id"], plant_id), ttl_sn=300)   # G2-08
+
+
+def _kosu_ufuk_ekle(satirlar: list[dict], tenant_id, plant_id) -> list[dict]:
+    """G2-08 (16.12): koşu listesine bandın ve P50'nin gerçek ufkunu (saat) künyeden ekler; eski koşularda None.
+    Ayrı sorgu: `_kosu_listesi_uret` sözlüğüne dokunmadan (PR #100 ile çakışmasız), önbellek aynı anahtarda (300 s)."""
+    from pvquant.services.forecast_service import kosu_ufuk_kunyeleri
+    try:
+        uf = kosu_ufuk_kunyeleri(tenant_id, plant_id, n=max(len(satirlar), 1))
+    except Exception:   # künye okunamazsa liste bozulmaz; alanlar None kalır (uydurma yok)
+        uf = {}
+    for s in satirlar:
+        k = uf.get(s.get("run_at")) or {}
+        s["bant_ufuk_saat"] = k.get("bant_ufuk_saat"); s["tahmin_ufuk_saat"] = k.get("tahmin_ufuk_saat")
+    return satirlar
 
 
 def _kosu_listesi_uret(plant_id: str, claims=Depends(gecerli_kullanici)):

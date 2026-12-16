@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { TAHMIN_UFKU_GUN, UFUK_BANT } from "./ufuk";
 import { Meta } from "../../lib/Meta";
 import { hatiYenidenOlc, heroBekle, heroHazirOldu, levhalarBittiAbone, posterYavasMi, yavasKararKayittan } from "./heroHazir";
 import { keskinGLGerekli, keskinGLKur, keskinYazilimKayitli } from "./keskinGL";
@@ -170,7 +171,7 @@ export function Hero({ kabuk = false }: { kabuk?: boolean } = {}) {
       <div className="vt-kap vt-hero__ic">
         <div className="vt-hero__sol">
           <h1 className="vt-h1 vt-hero__baslik" id="vt-hero-baslik"><span className="vt-h1__vurgu">Güneş santraliniz için</span> saatlik üretim tahmini ve günlük doğruluk karnesi.</h1>
-          <p className="vt-giris vt-hero__giris">PVQuant, santralinizin saat saat ne üreteceğini 15 gün öncesinden söyler ve her saate bir iyimser–kötümser aralık ekler. Üretim programınız (KGÜP) teslim saatinden önce hazır olur; uzlaştırma kalemlerini (dengesizlik tutarı ve KGÜP sapması) yürürlükteki kuralla ayrı ayrı izlersiniz. Her tahmin, <a className="vt-bag vt-bag--metin" href="#karne">ertesi gün gerçekleşen üretimle karşılaştırılır</a>.</p>
+          <p className="vt-giris vt-hero__giris">PVQuant, santralinizin saat saat ne üreteceğini {TAHMIN_UFKU_GUN} güne dek önceden söyler ve {UFUK_BANT} için her saate bir iyimser–kötümser aralık ekler. Üretim programınız (KGÜP) teslim saatinden önce hazır olur; uzlaştırma kalemlerini (dengesizlik tutarı ve KGÜP sapması) yürürlükteki kuralla ayrı ayrı izlersiniz. Her tahmin, <a className="vt-bag vt-bag--metin" href="#karne">ertesi gün gerçekleşen üretimle karşılaştırılır</a>.</p>
           <div className="vt-eylemler vt-hero__eylem">
             <a className="vt-dugme vt-dugme--dolu vt-dugme--ok vt-dugme--buyuk" href="#basla">Karnenizi başlatın</a>
             <a className="vt-dugme vt-dugme--gece-cizgi vt-dugme--buyuk" href="/yontem#para">Uzlaştırma kalemleri nasıl hesaplanır</a>

@@ -339,6 +339,20 @@ def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | 
                         geri_dusus=geri_dusus, simdi=simdi, spec=spec, ham_fizik_ayri=_ham_ayri, konformal_kaynak=_konf)
 
 
+def bant_ufku_saat(h: pd.DataFrame, simdi) -> int | None:
+    """G2-08 (SAF, 16.12.2026). Belirsizlik bandının (p10 VE p90 dolu) koşu anından itibaren kaç saat ileriye uzandığı.
+    Bant hiç yoksa None. Tahmin ufku (`ufuk_saat`, P50) ile birlikte künyeye yazılır: müşteri yüzeyi «aralık ilk N saat/gün»
+    cümlesini bu değerden kurar; sabit bir süre garantisi verilmez (GEFS üye ufku − yayın yaşı ile değişir, C2-6)."""
+    if h is None or len(h) == 0 or "p10_kw" not in h or "p90_kw" not in h:
+        return None
+    dolu = h[h["p10_kw"].notna() & h["p90_kw"].notna()]
+    if dolu.empty:
+        return None
+    son = pd.Timestamp(dolu.index.max()); son = son.tz_localize("UTC") if son.tzinfo is None else son.tz_convert("UTC")
+    simdi = pd.Timestamp(simdi); simdi = simdi.tz_localize("UTC") if simdi.tzinfo is None else simdi.tz_convert("UTC")
+    return max(int((son - simdi).total_seconds() // 3600), 0)
+
+
 def _yas_saat(simdi, zaman) -> float | None:
     if zaman is None:
         return None
@@ -405,6 +419,7 @@ def arsive_yaz(tenant_id, plant: dict, meteo, sonuc: TahminSonucu, kalibrasyon_i
             "ensemble_yas_saat": _yas_saat(simdi, _g.ensemble_kosu_zamani),
             "eksik_saat": int(sonuc.n_eksik or 0), "bant_kaynagi": sonuc.bant.get("kaynak"), "sapma_aktif": bool(sonuc.sapma.get("aktif")),
             "geri_dusus": sonuc.geri_dusus,
+            "tahmin_ufuk_saat": ufuk_saat, "bant_ufuk_saat": bant_ufku_saat(h, simdi),   # G2-08: P50 ufku ve bandın gerçek ufku (iddia değil, ölçüm)
             "ham_fizik": ("ayri" if sonuc.ham_fizik_ayri else "esit"),   # B1 (v2674): ham_fizik_kw kalibre fizikten ayrı mı
             **bant_kunyesi(sonuc.mode, sonuc.ufuk, _ayar, sonuc.bant, getattr(sonuc, "konformal_kaynak", None)),   # B5+C1: bant etiketi, σ havuz, konformal katman
         }
@@ -597,3 +612,23 @@ def kosu_gecmisi(tenant_id, plant_id, n: int = 10):
             f"AND {golge_disi_sql('forecast_runs')} "   # G3 (26.11): gölge koşu müşteri geçmişinde görünmez (backtest vb. görünür kalır)
             "ORDER BY run_at DESC LIMIT :n"),
             {"p": plant_id, "n": n}).fetchall()
+
+
+def kosu_ufuk_kunyeleri(tenant_id, plant_id, n: int = 10) -> dict[str, dict]:
+    """G2-08 (16.12.2026). Son n yayımlanmış koşunun künyesinden bandın ve P50'nin gerçek ufku (saat); anahtar run_at ISO.
+    `kosu_gecmisi` ile aynı süzgeç (gölge dışı, değerleri yazılmış koşular). Alan yoksa (eski koşu) None — uydurulmaz."""
+    from sqlalchemy import text as _text
+    from pvquant.db import tenant_baglami as _tb
+    from pvquant.services.karne_kurali import golge_disi_sql
+
+    def _tam(v):
+        try:
+            return int(float(v)) if v not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
+    with _tb(tenant_id) as s:
+        satirlar = s.execute(_text(
+            "SELECT run_at, veri_kalitesi_json->>'bant_ufuk_saat' AS b, veri_kalitesi_json->>'tahmin_ufuk_saat' AS t FROM forecast_runs "
+            "WHERE plant_id=:p AND EXISTS (SELECT 1 FROM forecast_values v WHERE v.run_id = forecast_runs.id) "
+            f"AND {golge_disi_sql('forecast_runs')} ORDER BY run_at DESC LIMIT :n"), {"p": plant_id, "n": n}).fetchall()
+    return {r.run_at.isoformat(): {"bant_ufuk_saat": _tam(r.b), "tahmin_ufuk_saat": _tam(r.t)} for r in satirlar}
