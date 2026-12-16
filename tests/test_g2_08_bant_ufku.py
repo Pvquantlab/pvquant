@@ -46,7 +46,19 @@ def test_kunye_ve_runs_alanlari_statik_pin():
     """arsive_yaz künyeye iki alanı yazar; kosu_gecmisi SELECT ve /runs aynı adlarla taşır (DB'siz sözleşme pini)."""
     kaynak = inspect.getsource(fs.arsive_yaz)
     assert '"tahmin_ufuk_saat": ufuk_saat' in kaynak and '"bant_ufuk_saat": bant_ufku_saat(h, simdi)' in kaynak
-    sel = inspect.getsource(fs.kosu_gecmisi)
-    assert "veri_kalitesi_json->>'bant_ufuk_saat' AS bant_ufuk_saat" in sel and "AS tahmin_ufuk_saat" in sel
+    sel = inspect.getsource(fs.kosu_ufuk_kunyeleri)
+    assert "veri_kalitesi_json->>'bant_ufuk_saat' AS b" in sel and "golge_disi_sql" in sel   # gölge koşu sızmaz
     api = Path(__file__).resolve().parents[1].joinpath("apps/api/main.py").read_text(encoding="utf-8")
-    assert '"bant_ufuk_saat": _tam_sayi(getattr(r, "bant_ufuk_saat", None))' in api
+    assert "_kosu_ufuk_ekle(_kosu_listesi_uret(" in api and 's["bant_ufuk_saat"] = k.get("bant_ufuk_saat")' in api
+
+
+def test_kosu_ufuk_ekle_eski_kosuda_none(monkeypatch):
+    """API katmanı: künye yoksa alanlar None; künye okuması patlarsa liste bozulmaz."""
+    import importlib, sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    main = importlib.import_module("apps.api.main")
+    monkeypatch.setattr(fs, "kosu_ufuk_kunyeleri", lambda t, p, n=10: {"2026-12-16T02:00:00+00:00": {"bant_ufuk_saat": 206, "tahmin_ufuk_saat": 345}})
+    out = main._kosu_ufuk_ekle([{"run_at": "2026-12-16T02:00:00+00:00"}, {"run_at": "2026-12-15T02:00:00+00:00"}], "t", "p")
+    assert out[0]["bant_ufuk_saat"] == 206 and out[0]["tahmin_ufuk_saat"] == 345 and out[1]["bant_ufuk_saat"] is None
+    monkeypatch.setattr(fs, "kosu_ufuk_kunyeleri", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("db yok")))
+    assert main._kosu_ufuk_ekle([{"run_at": "x"}], "t", "p")[0]["tahmin_ufuk_saat"] is None

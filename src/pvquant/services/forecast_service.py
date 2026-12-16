@@ -581,7 +581,6 @@ def kosu_gecmisi(tenant_id, plant_id, n: int = 10):
         # temizler, suzgec gelecegi: yarim kalan kosular listeye sizmasin.
         return s.execute(_text(
             "SELECT run_at, mode, model, meteo_ozet_json->'bant' AS bant, meteo_ozet_json->'sapma' AS sapma, "
-            "veri_kalitesi_json->>'bant_ufuk_saat' AS bant_ufuk_saat, veri_kalitesi_json->>'tahmin_ufuk_saat' AS tahmin_ufuk_saat, "   # G2-08
             "COALESCE(etiket, meteo_ozet_json->>'etiket') AS etiket, nwp_kosu_zamani, nwp_bilesenler_json AS nwp_bilesenler, kalibrasyon_id FROM forecast_runs "   # G1: kalibrasyon_var için   # v2.605 (F4-K): hava tahmini kaynak zamanları
             "WHERE plant_id=:p "
             "AND EXISTS (SELECT 1 FROM forecast_values v "
@@ -589,3 +588,23 @@ def kosu_gecmisi(tenant_id, plant_id, n: int = 10):
             f"AND {golge_disi_sql('forecast_runs')} "   # G3 (26.11): gölge koşu müşteri geçmişinde görünmez (backtest vb. görünür kalır)
             "ORDER BY run_at DESC LIMIT :n"),
             {"p": plant_id, "n": n}).fetchall()
+
+
+def kosu_ufuk_kunyeleri(tenant_id, plant_id, n: int = 10) -> dict[str, dict]:
+    """G2-08 (16.12.2026). Son n yayımlanmış koşunun künyesinden bandın ve P50'nin gerçek ufku (saat); anahtar run_at ISO.
+    `kosu_gecmisi` ile aynı süzgeç (gölge dışı, değerleri yazılmış koşular). Alan yoksa (eski koşu) None — uydurulmaz."""
+    from sqlalchemy import text as _text
+    from pvquant.db import tenant_baglami as _tb
+    from pvquant.services.karne_kurali import golge_disi_sql
+
+    def _tam(v):
+        try:
+            return int(float(v)) if v not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
+    with _tb(tenant_id) as s:
+        satirlar = s.execute(_text(
+            "SELECT run_at, veri_kalitesi_json->>'bant_ufuk_saat' AS b, veri_kalitesi_json->>'tahmin_ufuk_saat' AS t FROM forecast_runs "
+            "WHERE plant_id=:p AND EXISTS (SELECT 1 FROM forecast_values v WHERE v.run_id = forecast_runs.id) "
+            f"AND {golge_disi_sql('forecast_runs')} ORDER BY run_at DESC LIMIT :n"), {"p": plant_id, "n": n}).fetchall()
+    return {r.run_at.isoformat(): {"bant_ufuk_saat": _tam(r.b), "tahmin_ufuk_saat": _tam(r.t)} for r in satirlar}
