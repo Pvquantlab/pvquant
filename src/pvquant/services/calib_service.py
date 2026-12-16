@@ -405,7 +405,10 @@ def tercihli_kalibre_et(tenant_id, plant: dict, hibrit: bool = False, **kw) -> d
     """Otomatik/aylık kalibrasyon: kayıtlı müşteri tercihi varsa onunla, yoksa otomatik zincirle `kalibre_et`. Sonuca
     `meteo_tercih_kaynagi` ('kayitli' | 'otomatik') eklenir — şeffaflık: istenen/kullanılan künyesi zaten kalibre_et'te."""
     t = meteo_tercihi_oku(plant)
-    r = kalibre_et(tenant_id, plant, hibrit, pencere=(t or {}).get("pencere") or "otomatik", meteo_plan=(t or {}).get("plan"), **kw)
+    if t is None:
+        r = kalibre_et(tenant_id, plant, hibrit, **kw)                       # tercih yok → çağrı imzası BİREBİR eski (sahte/kapalı kalibre_et'ler bozulmaz)
+    else:
+        r = kalibre_et(tenant_id, plant, hibrit, pencere=t["pencere"], meteo_plan=t["plan"], **kw)
     if isinstance(r, dict):
         r["meteo_tercih_kaynagi"] = "kayitli" if t else "otomatik"
         r["meteo_tercih"] = t

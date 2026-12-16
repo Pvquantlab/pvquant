@@ -40,8 +40,9 @@ def test_tercihli_kalibre_et_tercihi_gecirir_cekirdek_imzasi_ayni(monkeypatch):
     r = cs.tercihli_kalibre_et("t", _plant({"plan": {"ghi": "otomatik", "temp": "era5", "wind": "era5"}, "pencere": "tarihsel"}), hibrit=True)
     assert cagri == {"hibrit": True, "pencere": "tarihsel", "meteo_plan": {"ghi": "otomatik", "temp": "era5", "wind": "era5"}}
     assert r["meteo_tercih_kaynagi"] == "kayitli" and r["meteo_tercih"]["pencere"] == "tarihsel"
+    cagri.clear()
     r2 = cs.tercihli_kalibre_et("t", _plant(), hibrit=True)
-    assert cagri["pencere"] == "otomatik" and cagri["meteo_plan"] is None and r2["meteo_tercih_kaynagi"] == "otomatik"   # tercih yoksa birebir eski davranış
+    assert cagri == {"hibrit": True} and r2["meteo_tercih_kaynagi"] == "otomatik"   # tercih yoksa çağrı imzası BİREBİR eski (ek kwarg yok)
 
 
 def test_aylik_kalibrasyon_tercihli_yolu_kullanir():
