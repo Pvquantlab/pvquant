@@ -113,6 +113,7 @@ def d5_degerlendir(o: dict, b: Bulgular) -> None:
     b.kosul("artefaktli_musteri", sayi(o, "sql.artefaktli_musteri") == 0, tek(o, "sql.artefaktli_musteri", "yok"), "0")
     b.kosul("mod_c_aktivasyon", sayi(o, "sql.aktivasyon") == 0, tek(o, "sql.aktivasyon", "yok"), "0")
     b.ekle("aktif_sampiyon", "BILGI", tek(o, "sql.aktif_sampiyon", "yok"), "değişim izlenir")
+    b.ekle("konformal_qhat", "BILGI", tek(o, "sql.konformal_qhat", "yok"), "|ort q̂| ≤ 2 %kWp (tanı; G2-04 — üretimde uygulanmaz, kapı değil)")
     pol = sayi(o, "sql.politika")
     b.kosul("politika_sayisi", pol is not None and pol >= int(esik("POLITIKA_ASGARI")), pol if pol is not None else "yok", f"≥ {esik('POLITIKA_ASGARI')}")
     b.ekle("kosu_toplam", "BILGI", tek(o, "sql.kosu_toplam", "yok"), "artmalı")

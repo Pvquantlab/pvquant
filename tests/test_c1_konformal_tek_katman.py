@@ -73,6 +73,9 @@ def test_tahmin_uret_artefakt_ofseti_varsa_gece_qhat_uygulanmaz(monkeypatch):
     assert h["p25_kw"].isna().all() and h["p75_kw"].isna().all()                        # iç bant uydurulmadı
     k = fs.bant_kunyesi(s.mode, s.ufuk, s.konformal_ayar, s.bant, s.konformal_kaynak)
     assert k["bant_etiketi"] == "konformal_model" and k["ic_bant_kaynagi"] == "yok" and k["konformal_kaynak"]["katman"] == "model"
+    # G2-04: dürüst yöntem metaverisi — K3 ofseti görünür, gece düzeltmesi «uygulanmadı», yöntem/kaynak adı yok
+    assert k["konformal_durumu"] == "artefakt_k3" and k["konformal_ofset_kw"] == 15.0
+    assert "15 kW" in k["bant_yontemi"] and "gece düzeltmesi uygulanmadı" in k["bant_yontemi"]
 
 
 def test_tahmin_uret_eski_artefakt_gece_qhat_uygulanir(monkeypatch):
@@ -92,6 +95,7 @@ def test_mod_b_davranisi_degismez(monkeypatch):
     assert s.mode == "B" and s.konformal_ayar is None and s.konformal_kaynak["katman"] is None
     k = fs.bant_kunyesi(s.mode, s.ufuk, s.konformal_ayar, s.bant, s.konformal_kaynak)
     assert k["bant_etiketi"] == "nominal" and k["ic_bant_kaynagi"] == "yok"
+    assert k["konformal_durumu"] == "uygulanmadi" and k["konformal_ofset_kw"] is None and "ampirik kapsama düzeltmesi yok" in k["bant_yontemi"]   # G2-04
     assert fs.bant_kunyesi("C", None, GECE, {"kaynak": "model"})["bant_etiketi"] == "konformal_gece"   # eski çağrı biçimi (kaynak yok) geriye uyumlu
 
 

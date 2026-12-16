@@ -28,6 +28,7 @@ Kapsam: kalibrasyon → yönetişimli artefakt → onay → gölge → aktivasyo
 A. `scripts/uyari_kanali_test.py --gonder` (tek test e-postası) → kanal kanıtı.
 B. `scripts/kalibrasyon_kos.py --plant <Karapınar> --yaz` (DB sahibi URL ile api konteynerinde) → yönetişimli C artefaktı (`onay_durumu=beklemede`).
 C. Gölge A/B(/C): env bayrakları + `MOD_C_ONAYLI_ARTEFAKT=<sha16>` → `up -d api worker` → `durum` → `golge_hazirlik.hazir=true` → ertesi 02:00 UTC gölge koşuları; haftalık raporlar.
+C2. **Konformal katman eşdeğerliği (G2-04, 16.12.2026):** aktivasyondan önce gölge C ile canlı C aynı konformal katmanı kullanmalıdır — `forecast_runs.veri_kalitesi_json.konformal_kaynak.katman` gölge C'de ve D4-C künyesinde aynı (`model` = artefakt K3 ofseti; `gece` yalnız ofsetsiz artefakt). Not: `golge_girdi` canlı girdiyi kopyaladığından gece q̂ gölgede yüklenmez; ofseti 0 olan artefaktta gölge «nominal», canlı «gece» üretir → bu durumda aktivasyon DURUR (G2_04_GOLGE_C_KONFORMAL_BULGU §3).
 D. Ticari doğrulama (§6) sağlanınca: `mod_c_aktivasyon.py ac` + `MOD_C_MUSTERI=acik` → `up -d` → D4-C (künye C, `geri_dusus=None`) → 7 g izleme.
 E. Geri dönüş: `kapat` ya da `MOD_C_MUSTERI=kapali` → anında B (yeniden başlatma; göç yok).
 
