@@ -461,6 +461,9 @@ export interface KosuSatiri { run_at: string; mode: string; model: string;
   sapma?: { aktif: boolean; neden?: string | null; oran_genel?: number; n_gun?: number } | null;
   /** v2.276: koşu türü — 'gun_ici' (öğle/ikindi güncellemesi) | null (sabah) */
   etiket?: string | null;
+  /** G2-04 (16.12): uygulanan katmana göre dürüst bant yöntemi metni; konformal_durumu: uygulanmadi | artefakt_k3 | gece_qhat */
+  bant_yontemi?: string | null;
+  konformal_durumu?: string | null;
 }
 /** v2.240 — zil kapısı satırı (apps/api alarmlar ile birebir). */
 export interface AlarmSatiri {

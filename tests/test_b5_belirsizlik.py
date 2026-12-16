@@ -130,6 +130,13 @@ def test_bant_kunyesi_durust():
     assert fs.bant_kunyesi("C", yeni, None, {"kaynak": "model"})["bant_etiketi"] == "nominal_sigma_kova"   # C ama konformal ayar yok → ampirik düzeltme yok
     assert fs.bant_kunyesi("B", None, None, {"kaynak": "gefs", "uye": 31})["bant_etiketi"] == "ensemble_nominal"
     assert fs.bant_kunyesi("B", None, None, {"kaynak": "gefs", "uye": 31})["ic_bant_kaynagi"] == "gefs"
+    # G2-04 (16.12): bant_yontemi uygulanan katmanı söyler; müşteri yüzeyi için yöntem/kaynak adı taşımaz
+    e = fs.bant_kunyesi("B", yeni, None, {"kaynak": "gefs", "uye": 31})
+    assert e["konformal_durumu"] == "uygulanmadi" and "ufka göre genişleyen" in e["bant_yontemi"] and "düzeltmesi yok" in e["bant_yontemi"]
+    assert fs.bant_kunyesi("C", yeni, {"q": 1}, {"kaynak": "model"})["konformal_durumu"] == "gece_qhat"
+    for et in ("konformal_model", "konformal_gece", "ensemble_nominal", "nominal_sigma_kova", "nominal"):
+        m = fs.konformal_yontem_metni(et, True, 12.3)
+        assert m and not any(y in m for y in ("GEFS", "CQR", "NWP", "konformal", "sigma", "σ", "holdout"))
     karisik = {"sigma_kw": {}, "havuz": {"havuz": "karisik", "mode": None}}
     assert fs.bant_kunyesi("B", karisik, None, None)["ufuk_sigma_uyumlu"] is None
 

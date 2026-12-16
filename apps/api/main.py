@@ -4493,7 +4493,8 @@ def _kosu_listesi_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
         raise HTTPException(404, "santral yok")
     return [{"run_at": r.run_at.isoformat(), "mode": r.mode, "model": r.model, "bant": getattr(r, "bant", None),   # v2.273
              "sapma": getattr(r, "sapma", None), "etiket": getattr(r, "etiket", None),   # v2.274 / v2.276
-             "nwp_kosu_zamani": (r.nwp_kosu_zamani.isoformat() if getattr(r, "nwp_kosu_zamani", None) else None), "nwp_bilesenler": getattr(r, "nwp_bilesenler", None)}   # v2.605
+             "nwp_kosu_zamani": (r.nwp_kosu_zamani.isoformat() if getattr(r, "nwp_kosu_zamani", None) else None), "nwp_bilesenler": getattr(r, "nwp_bilesenler", None),   # v2.605
+             "bant_yontemi": getattr(r, "bant_yontemi", None), "konformal_durumu": getattr(r, "konformal_durumu", None)}   # G2-04 (16.12): uygulanan katmana göre dürüst bant yöntemi
             for r in kosu_gecmisi(claims["tenant_id"], plant_id, n=10)]
 
 

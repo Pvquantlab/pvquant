@@ -18,6 +18,13 @@ SELECT 'sql.golge_c=' || count(*) FROM forecast_runs WHERE run_at > :'baslangic'
 SELECT 'sql.golge_job=' || count(*) FROM jobs_log WHERE job = 'golge_tahmin' AND started > :'baslangic'::timestamptz;
 SELECT 'sql.golge_c_sebep=' || coalesce(string_agg(DISTINCT sonuc_json->>'golge_c', ','), '') FROM jobs_log WHERE job = 'golge_tahmin' AND started > :'baslangic'::timestamptz;
 SELECT 'sql.golge_ilk=' || coalesce(min(run_at)::text, '') FROM forecast_runs WHERE etiket = 'golge';
+-- G2-04 (16.12.2026) BİLGİ: gece CQR q̂ üretimde uygulanmaz (A/B okumaz; C'de artefakt K3 ofseti varsa atlanır) → yalnız tanı metriği.
+-- |ort q̂| ≤ 2 %kWp beklenir (G2_04_KONFORMAL_TASARIM §4 K1); > 3 %kWp 14 gece sürerse yeniden açma koşulu. Kapı DEĞİL.
+SELECT 'sql.konformal_qhat=' || coalesce(string_agg(ad || ':' || yuzde || '%kWp', ';' ORDER BY ad), 'yok') FROM (
+  SELECT p.name AS ad, round((100 * avg((s.value)::numeric) / NULLIF(p.capacity_kwp, 0))::numeric, 1) AS yuzde
+  FROM konformal_ayar k JOIN plants p ON p.id = k.plant_id, jsonb_each(k.q_hat_json) kv, jsonb_each_text(kv.value) s
+  WHERE k.aktif AND k.hesap_zamani > now() - interval '3 days' AND jsonb_typeof(kv.value) = 'object' AND s.key <> '_genel'
+  GROUP BY p.name, p.capacity_kwp) t;
 SELECT 'sql.politika=' || count(*) FROM pg_policies;
 SELECT 'sql.kosu_toplam=' || count(*) || '|' || coalesce(max(run_at)::text, '') FROM forecast_runs;
 SELECT 'sql.nabiz_yas_dk=' || coalesce(round(extract(epoch FROM now() - max(zaman)) / 60)::text, '') FROM sistem_nabiz WHERE bilesen = 'worker';

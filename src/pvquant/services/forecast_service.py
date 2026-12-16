@@ -240,8 +240,31 @@ def bant_kunyesi(mode, ufuk_ayar, konformal_ayar, bant, konformal_kaynak: dict |
     # C1: iç bant (P25–P75) yalnız GEFS üye kantillerinden gelir; A/B fizik bandı ve C hibrit kantilleri (0,1/0,5/0,9) iç kantil taşımaz —
     # uydurulmaz, künyede açıkça «yok» yazar (PICP50 bu koşularda ölçülemez).
     ic = "gefs" if (bant or {}).get("kaynak") == "gefs" else "yok"
+    # G2-04 kapanışı (16.12.2026): uygulanan katmana göre dürüst yöntem metaverisi. Konformal yalnız Mod C'de ve tek katman
+    # (C1 kuralı): artefakt K3 ofseti varsa gece q̂ atlanır; A/B'de konformal hiç uygulanmaz (gece q̂ yalnız tanı metriği).
+    ofset = kk.get("model_ofset_kw") if et == "konformal_model" else None
+    durum = {"konformal_model": "artefakt_k3", "konformal_gece": "gece_qhat"}.get(et, "uygulanmadi")
+    yontem = konformal_yontem_metni(et, bool(ufuk_ayar), ofset)
     return {"bant_etiketi": et, "ufuk_sigma_havuz": hv, "ufuk_sigma_uyumlu": uyum, "ic_bant_kaynagi": ic,
-            "konformal_kaynak": (konformal_kaynak if konformal_kaynak else None)}
+            "konformal_kaynak": (konformal_kaynak if konformal_kaynak else None),
+            "konformal_durumu": durum, "konformal_ofset_kw": (round(float(ofset), 1) if ofset is not None else None),
+            "bant_yontemi": yontem}
+
+
+def konformal_yontem_metni(bant_etiketi: str, ufuk_sigma_var: bool, ofset_kw=None) -> str:
+    """G2-04 (SAF). Müşteri yüzeyine uygun, yöntem/kaynak adı içermeyen bant açıklaması; yalnız gerçekten uygulanan katmanı söyler.
+    Konformal uygulanmadıysa açıkça «ampirik kapsama düzeltmesi yok» der (PICP iddiası yok)."""
+    if bant_etiketi == "konformal_model":
+        o = f" ({float(ofset_kw):.0f} kW)" if ofset_kw is not None else ""
+        return f"Hibrit kantil bandı + doğrulama diliminden öğrenilmiş kapsama ofseti{o}; gece düzeltmesi uygulanmadı (tek katman)"
+    if bant_etiketi == "konformal_gece":
+        return "Hibrit kantil bandı + gece öğrenilen ampirik kapsama düzeltmesi"
+    if bant_etiketi == "ensemble_nominal":
+        return ("Hava tahmini topluluk üyeleri bandı + ufka göre genişleyen belirsizlik; ampirik kapsama düzeltmesi yok"
+                if ufuk_sigma_var else "Hava tahmini topluluk üyeleri bandı; ampirik kapsama düzeltmesi yok")
+    if bant_etiketi == "nominal_sigma_kova":
+        return "Fizik bandı + ufka göre genişleyen belirsizlik; ampirik kapsama düzeltmesi yok"
+    return "Nominal bant; ampirik kapsama düzeltmesi yok"
 
 
 def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | None = None) -> TahminSonucu:
@@ -566,7 +589,8 @@ def kosu_gecmisi(tenant_id, plant_id, n: int = 10):
         # temizler, suzgec gelecegi: yarim kalan kosular listeye sizmasin.
         return s.execute(_text(
             "SELECT run_at, mode, model, meteo_ozet_json->'bant' AS bant, meteo_ozet_json->'sapma' AS sapma, "
-            "COALESCE(etiket, meteo_ozet_json->>'etiket') AS etiket, nwp_kosu_zamani, nwp_bilesenler_json AS nwp_bilesenler, kalibrasyon_id FROM forecast_runs "   # G1: kalibrasyon_var için   # v2.605 (F4-K): hava tahmini kaynak zamanları
+            "COALESCE(etiket, meteo_ozet_json->>'etiket') AS etiket, nwp_kosu_zamani, nwp_bilesenler_json AS nwp_bilesenler, kalibrasyon_id, "
+            "veri_kalitesi_json->>'bant_yontemi' AS bant_yontemi, veri_kalitesi_json->>'konformal_durumu' AS konformal_durumu FROM forecast_runs "   # G2-04: dürüst bant yöntemi   # G1: kalibrasyon_var için   # v2.605 (F4-K): hava tahmini kaynak zamanları
             "WHERE plant_id=:p "
             "AND EXISTS (SELECT 1 FROM forecast_values v "
             "  WHERE v.run_id = forecast_runs.id) "
