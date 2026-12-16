@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
 import { Rozet, type RozetGrubu, type RozetIkonu } from "./Rozet";
 import levhaFizik from "./varlik/adim-fizik.png";
 import levhaOgrenen from "./varlik/adim-ogrenen.png";
@@ -15,7 +16,7 @@ import { Levha } from "./Levha";
  *  üstünlük iddiası olmadan). Kart eylemlidir (vt-kart--bag, R21); "Panelde: …" satırı panel
  *  girişini açar (R18). Cümleler v2.383 vitrinindeki KATMANLAR'dan aynen. */
 const AYNA = [
-  ["Hava tahminini üretime kim çeviriyor?", "Her saat için iyimser, beklenen ve kötümser üretim; 15 gün ileriye."],
+  ["Hava tahminini üretime kim çeviriyor?", `Her saat için beklenen üretim ${UFUK_TAHMIN}; iyimser–kötümser aralık ${UFUK_BANT} için.`],
   ["Tahmin tuttu mu, kim ölçüyor?", "Her gece gerçekleşen üretimle karşılaştırılır; sonuç panelde gün gün birikir."],
   ["Programı hangi seviyeden vereceğinizi kim söylüyor?", "İyimser–kötümser aralıktan siz seçersiniz; gerçekleşmeyle fark her sabah karnede, uzlaştırma kalemleri yürürlükteki kuralla panelde."],
 ] as const;

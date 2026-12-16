@@ -316,6 +316,20 @@ def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | 
                         geri_dusus=geri_dusus, simdi=simdi, spec=spec, ham_fizik_ayri=_ham_ayri, konformal_kaynak=_konf)
 
 
+def bant_ufku_saat(h: pd.DataFrame, simdi) -> int | None:
+    """G2-08 (SAF, 16.12.2026). Belirsizlik bandının (p10 VE p90 dolu) koşu anından itibaren kaç saat ileriye uzandığı.
+    Bant hiç yoksa None. Tahmin ufku (`ufuk_saat`, P50) ile birlikte künyeye yazılır: müşteri yüzeyi «aralık ilk N saat/gün»
+    cümlesini bu değerden kurar; sabit bir süre garantisi verilmez (GEFS üye ufku − yayın yaşı ile değişir, C2-6)."""
+    if h is None or len(h) == 0 or "p10_kw" not in h or "p90_kw" not in h:
+        return None
+    dolu = h[h["p10_kw"].notna() & h["p90_kw"].notna()]
+    if dolu.empty:
+        return None
+    son = pd.Timestamp(dolu.index.max()); son = son.tz_localize("UTC") if son.tzinfo is None else son.tz_convert("UTC")
+    simdi = pd.Timestamp(simdi); simdi = simdi.tz_localize("UTC") if simdi.tzinfo is None else simdi.tz_convert("UTC")
+    return max(int((son - simdi).total_seconds() // 3600), 0)
+
+
 def _yas_saat(simdi, zaman) -> float | None:
     if zaman is None:
         return None
@@ -382,6 +396,7 @@ def arsive_yaz(tenant_id, plant: dict, meteo, sonuc: TahminSonucu, kalibrasyon_i
             "ensemble_yas_saat": _yas_saat(simdi, _g.ensemble_kosu_zamani),
             "eksik_saat": int(sonuc.n_eksik or 0), "bant_kaynagi": sonuc.bant.get("kaynak"), "sapma_aktif": bool(sonuc.sapma.get("aktif")),
             "geri_dusus": sonuc.geri_dusus,
+            "tahmin_ufuk_saat": ufuk_saat, "bant_ufuk_saat": bant_ufku_saat(h, simdi),   # G2-08: P50 ufku ve bandın gerçek ufku (iddia değil, ölçüm)
             "ham_fizik": ("ayri" if sonuc.ham_fizik_ayri else "esit"),   # B1 (v2674): ham_fizik_kw kalibre fizikten ayrı mı
             **bant_kunyesi(sonuc.mode, sonuc.ufuk, _ayar, sonuc.bant, getattr(sonuc, "konformal_kaynak", None)),   # B5+C1: bant etiketi, σ havuz, konformal katman
         }
@@ -566,6 +581,7 @@ def kosu_gecmisi(tenant_id, plant_id, n: int = 10):
         # temizler, suzgec gelecegi: yarim kalan kosular listeye sizmasin.
         return s.execute(_text(
             "SELECT run_at, mode, model, meteo_ozet_json->'bant' AS bant, meteo_ozet_json->'sapma' AS sapma, "
+            "veri_kalitesi_json->>'bant_ufuk_saat' AS bant_ufuk_saat, veri_kalitesi_json->>'tahmin_ufuk_saat' AS tahmin_ufuk_saat, "   # G2-08
             "COALESCE(etiket, meteo_ozet_json->>'etiket') AS etiket, nwp_kosu_zamani, nwp_bilesenler_json AS nwp_bilesenler, kalibrasyon_id FROM forecast_runs "   # G1: kalibrasyon_var için   # v2.605 (F4-K): hava tahmini kaynak zamanları
             "WHERE plant_id=:p "
             "AND EXISTS (SELECT 1 FROM forecast_values v "

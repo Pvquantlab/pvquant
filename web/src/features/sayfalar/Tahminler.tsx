@@ -61,7 +61,10 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
       const s = k[0]?.sapma;
       const sy = s?.aktif ? `; son ${sayiTr(s.n_gun ?? 0)} günün ölçümüyle ${yuzdeTr(((s.oran_genel ?? 1) - 1) * 100, 1)} düzeltildi` : "";
       const gi = k[0]?.etiket === "gun_ici" ? "; gün içi güncelleme (güncel bölgesel hava tahmini)" : "";
-      setBantYazisi((!b ? "" : b.kaynak === "gefs" ? `${sayiTr(b.uye ?? 0)} üyeli hava tahmini topluluğundan türetilen aralık` : "model aralığı") + sy + gi || null);
+      // G2-08: aralığın gerçek ufku künyeden (iddia değil, ölçüm); P50 daha ileri gidiyorsa açıkça söylenir
+      const bu = k[0]?.bant_ufuk_saat; const tu = k[0]?.tahmin_ufuk_saat;
+      const uf = bu != null ? `; aralık ilk ${sayiTr(Math.floor(bu / 24))} gün için${tu != null && tu > bu ? `, sonrasında yalnız beklenen üretim (bant yok)` : ""}` : "";
+      setBantYazisi((!b ? "" : b.kaynak === "gefs" ? `${sayiTr(b.uye ?? 0)} üyeli hava tahmini topluluğundan türetilen aralık` : "model aralığı") + sy + gi + uf || null);
     }, () => { if (acik) setBantYazisi(null); });
     return () => { acik = false; };
   }, [plantId, ds]);   // 26.10 eşzamanlama: damga değişince yeniden çekilir
@@ -202,7 +205,7 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
                       <td style={{ color: "var(--ikincil)" }}>
                         {g.p10Kwh !== null && g.p90Kwh !== null
                           ? `${sayiTr(g.p10Kwh)} – ${sayiTr(g.p90Kwh)}`
-                          : "—"}
+                          : <span className="soluk" title="Bu gün için belirsizlik aralığı yok: hava tahmini topluluğunun ufku aşıldı">Bant yok</span>}   {/* G2-08 */}
                       </td>
                     )}
                   </tr>

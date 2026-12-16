@@ -4485,6 +4485,14 @@ def kosu_listesi(plant_id: str, claims=Depends(gecerli_kullanici)):
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, "runs", lambda: _kosu_listesi_uret(plant_id=plant_id, claims=claims), ttl_sn=300)
 
 
+def _tam_sayi(v):
+    """G2-08: veri_kalitesi_json ->> metin döner; sayıya çevrilemezse None (uydurma yok)."""
+    try:
+        return int(float(v)) if v is not None and v != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _kosu_listesi_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     """v2.94: gecmis kosular — SPA'daki sabit ornegin yerine gercek tablo."""
     from pvquant.services.forecast_service import kosu_gecmisi
@@ -4493,6 +4501,7 @@ def _kosu_listesi_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
         raise HTTPException(404, "santral yok")
     return [{"run_at": r.run_at.isoformat(), "mode": r.mode, "model": r.model, "bant": getattr(r, "bant", None),   # v2.273
              "sapma": getattr(r, "sapma", None), "etiket": getattr(r, "etiket", None),   # v2.274 / v2.276
+             "bant_ufuk_saat": _tam_sayi(getattr(r, "bant_ufuk_saat", None)), "tahmin_ufuk_saat": _tam_sayi(getattr(r, "tahmin_ufuk_saat", None)),   # G2-08: bandın gerçek ufku
              "nwp_kosu_zamani": (r.nwp_kosu_zamani.isoformat() if getattr(r, "nwp_kosu_zamani", None) else None), "nwp_bilesenler": getattr(r, "nwp_bilesenler", None)}   # v2.605
             for r in kosu_gecmisi(claims["tenant_id"], plant_id, n=10)]
 

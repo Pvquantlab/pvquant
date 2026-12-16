@@ -7,9 +7,10 @@
  *  koşusu (python+web; "her sürümde tamamı koşar" sözünü ci.yml'deki iki iş birlikte tutar),
  *  forecast_horizon_days, alarm_service kuralları, BULGU_DEFTERI kayıtları. */
 import { Meta } from "../../lib/Meta";
+import { TAHMIN_UFKU_GUN, UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
 const RAKAMLAR = [
   ["900", "otomatik test", "testlerin tamamı her sürümde koşar", "#vt-dipnot-1", "sayım kuralı"],
-  ["15 gün", "tahmin ufku", "15 güne dek her saat için iyimser–kötümser aralık", "/yontem#yt-tanimlar", "aralığın tanımı"],
+  [`${TAHMIN_UFKU_GUN} gün`, "tahmin ufku", `saatlik tahmin ${UFUK_TAHMIN}; iyimser–kötümser aralık ${UFUK_BANT} için`, "/yontem#yt-tanimlar", "aralığın tanımı"],
   ["2 + 13", "alarm kuralı", "ikisi varsayılan izler; on üçü santrale göre açılır", "#isler", "operasyon nöbeti"]   /* 04.11 K-11: kural sayısı alarm_service.KURAL_ETIKET ile (2 varsayılan + 13 ek) */,
   ["32", "kapatılmış bulgu kaydı", "bulundu, düzeltildi, kayda geçti", "", ""],
 ] as const;

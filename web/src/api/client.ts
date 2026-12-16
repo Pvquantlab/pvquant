@@ -459,6 +459,9 @@ export interface KosuSatiri { run_at: string; mode: string; model: string;
   bant?: { kaynak: string; uye?: number; not?: string } | null;
   /** v2.274: sapma katmanı — aktifse oran_genel (ör. 0,95 = tahmin %5 yüksek kalıyordu) */
   sapma?: { aktif: boolean; neden?: string | null; oran_genel?: number; n_gun?: number } | null;
+  /** G2-08 (16.12): bandın (P10–P90) ve P50'nin koşu anından itibaren gerçek ufku, saat; bant yoksa null */
+  bant_ufuk_saat?: number | null;
+  tahmin_ufuk_saat?: number | null;
   /** v2.276: koşu türü — 'gun_ici' (öğle/ikindi güncellemesi) | null (sabah) */
   etiket?: string | null;
 }
