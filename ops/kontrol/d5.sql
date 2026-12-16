@@ -20,11 +20,15 @@ SELECT 'sql.golge_c_sebep=' || coalesce(string_agg(DISTINCT sonuc_json->>'golge_
 SELECT 'sql.golge_ilk=' || coalesce(min(run_at)::text, '') FROM forecast_runs WHERE etiket = 'golge';
 -- G2-04 (16.12.2026) BİLGİ: gece CQR q̂ üretimde uygulanmaz (A/B okumaz; C'de artefakt K3 ofseti varsa atlanır) → yalnız tanı metriği.
 -- |ort q̂| ≤ 2 %kWp beklenir (G2_04_KONFORMAL_TASARIM §4 K1); > 3 %kWp 14 gece sürerse yeniden açma koşulu. Kapı DEĞİL.
+-- En az yetki (§33 düzeltmesi): `plants` OKUNMAZ; santral etiketi plant_id öneki, kapasite son yayın koşusunun `kapasite_kwp`'si
+-- (forecast_runs ops politikası zaten var). konformal_ayar: yalnız sütun düzeyi SELECT (plant_id, q_hat_json, aktif, hesap_zamani) + `USING (aktif)`.
 SELECT 'sql.konformal_qhat=' || coalesce(string_agg(ad || ':' || yuzde || '%kWp', ';' ORDER BY ad), 'yok') FROM (
-  SELECT p.name AS ad, round((100 * avg((s.value)::numeric) / NULLIF(p.capacity_kwp, 0))::numeric, 1) AS yuzde
-  FROM konformal_ayar k JOIN plants p ON p.id = k.plant_id, jsonb_each(k.q_hat_json) kv, jsonb_each_text(kv.value) s
+  SELECT left(k.plant_id::text, 8) AS ad, round((100 * avg((s.value)::numeric) / NULLIF(r.kapasite_kwp, 0))::numeric, 1) AS yuzde
+  FROM konformal_ayar k
+  JOIN LATERAL (SELECT kapasite_kwp FROM forecast_runs fr WHERE fr.plant_id = k.plant_id AND fr.kapasite_kwp > 0 ORDER BY fr.run_at DESC LIMIT 1) r ON true,
+  jsonb_each(k.q_hat_json) kv, jsonb_each_text(kv.value) s
   WHERE k.aktif AND k.hesap_zamani > now() - interval '3 days' AND jsonb_typeof(kv.value) = 'object' AND s.key <> '_genel'
-  GROUP BY p.name, p.capacity_kwp) t;
+  GROUP BY k.plant_id, r.kapasite_kwp) t;
 SELECT 'sql.politika=' || count(*) FROM pg_policies;
 SELECT 'sql.kosu_toplam=' || count(*) || '|' || coalesce(max(run_at)::text, '') FROM forecast_runs;
 SELECT 'sql.nabiz_yas_dk=' || coalesce(round(extract(epoch FROM now() - max(zaman)) / 60)::text, '') FROM sistem_nabiz WHERE bilesen = 'worker';

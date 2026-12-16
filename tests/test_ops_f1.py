@@ -24,7 +24,7 @@ sql.musteri_c_toplam=0
 sql.artefaktli_musteri=0
 sql.aktivasyon=0
 sql.aktif_sampiyon=0
-sql.konformal_qhat=Karapınar RT-2579:-0.7%kWp;Kıvanç 2 GES:0.5%kWp
+sql.konformal_qhat=5405d559:-0.7%kWp;caf7b301:0.5%kWp
 sql.santral_yayin=1
 sql.golge_ab=2
 sql.golge_c=1
@@ -67,7 +67,7 @@ def test_d5_pass(tmp_path):
     assert b["hukum"] == "PASS" and {x["kontrol"] for x in b["bulgular"]} >= {"kunye", "alembic", "yayin_mode_c", "mod_c_aktivasyon", "golge_ab", "env_api_musteri_kapali"}
     assert "# PVQuant OPS D5 — PASS" in rapor and "golge_ilk_kosu" in rapor
     kq = next(x for x in b["bulgular"] if x["kontrol"] == "konformal_qhat")   # G2-04: tanı satırı BİLGİ, kapı değil
-    assert kq["hukum"] == "BILGI" and "Karapınar RT-2579:-0.7%kWp" in kq["deger"] and "kapı değil" in kq["beklenen"]
+    assert kq["hukum"] == "BILGI" and "5405d559:-0.7%kWp" in kq["deger"] and "kapı değil" in kq["beklenen"]
 
 
 @pytest.mark.parametrize("degisiklik, beklenen_fail", [

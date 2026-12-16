@@ -10,7 +10,7 @@ Mimari: `~/Desktop/PVQuant-Faz3-Toplayici-DSG/14_OPERASYON_AJANI_MIMARISI.md`. F
 | Zamanlayıcı | `pvq-d5` 05:23 · `pvq-saglik` 15 dk · `pvq-golge` 05:40 · `pvq-ci` 08:40 · `pvq-kimlik` Pzt 08:45 · `pvq-rapor` 09:00 (Europe/Istanbul) | systemd; `Persistent=false` yalnız sağlık |
 | Yapay zekâ | `/opt/pvquant-ops/ai/rapor_yaz.py` (pvqops) · `/var/lib/pvquant-ops/ai/{defter.json,girdi-*,cikti-*}` (pvqops 700) · anahtar `/etc/pvquant-ops/anthropic.key` 640 root:pvqops | bütçe: AI_GUNLUK_CAGRI 12, AI_AYLIK_USD 40, max_tokens 1500/1200, zaman aşımı 120 s, 2 yineleme; defter aşımında yalnız AI kapanır, deterministik rapor gider |
 | Kimlik kaydı | `/etc/pvquant-ops/kimlik.json` (`kimlik.json.ornek`) | operatör yazar: ad, bitiş, uyarı günü; değer yok |
-| DB | `pvq_ops` rolü (`sql/pvq_ops_rol.sql`): yalnız SELECT, 6 tablo, BYPASSRLS yok, `default_transaction_read_only` | `--rol` ile, DB sahibi onayı |
+| DB | `pvq_ops` rolü (`sql/pvq_ops_rol.sql`): yalnız SELECT, 6 tablo + `konformal_ayar` 4 sütun (16.12, D5 `konformal_qhat` BİLGİ), BYPASSRLS yok, `default_transaction_read_only`; RC3 dağıtımında `kur.sh --rol` yeniden koşar (idempotent) ve `kontrol/d5.sql` + `degerlendir.py` kopyalanır | `--rol` ile, DB sahibi onayı |
 | E-posta | api konteynerindeki `posta_service` + `PVQ_ALARM_TO` (mevcut SMTP) | sır konteyner dışına çıkmaz |
 
 Kurulum (root, korunan saat 04:00–08:30 TSİ dışında, ayrı yetkiyle): dizini sunucuya kopyala → `bash ops/kur.sh --kuru --rol` → `bash ops/kur.sh --rol --prova` → anahtarı `read -rs` ile `/etc/pvquant-ops/anthropic.key` (640 root:pvqops) olarak gir (kur.sh çıktısı komutu verir; değer hiçbir yere yazılmaz) → `systemctl start pvq-rapor.service` ile tek prova.
