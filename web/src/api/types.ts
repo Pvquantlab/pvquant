@@ -447,6 +447,8 @@ export interface PencereDurumu {
 /** 08.12 M2 — kaynak planı: bileşen başına 'otomatik' ya da kaynak anahtarı (meteo_motoru.KAYIT). */
 export type MeteoBilesen = "ghi" | "temp" | "wind";
 export interface MeteoPlan { ghi: string; temp: string; wind: string }
+/** M6 (16.12.2026): kalıcı müşteri tercihi — plan null = otomatik; aylık otomatik kalibrasyon bunu kullanır */
+export interface MeteoTercih { plan: MeteoPlan | null; pencere: "otomatik" | "operasyonel" | "tarihsel"; guncelleme: string | null; guncelleyen: string | null }
 export interface MeteoKunye {
   plan: MeteoPlan;
   uygulandi: boolean;

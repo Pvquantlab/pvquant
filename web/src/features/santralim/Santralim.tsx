@@ -3,7 +3,7 @@ import { ALARM_KURALI } from "../../lib/alarmSozluk";
 import type { ReactNode } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { useGorunur } from "../../lib/gorunur";
-import type { PrKarti, Saglik, AlarmKurallari, FizikTerimleri, FizikOnizleme, Kullanilabilirlik, Tarife, Yekdem, Sensorler, Sensor, Depolama, Kirlenme, VeriYolu, VeriYoluOzet, VeriYoluSinama, GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikSonuc, PilotDurum, EdgeToplayici, EdgeToplayiciYeni } from "../../api/types";
+import type { MeteoTercih, PrKarti, Saglik, AlarmKurallari, FizikTerimleri, FizikOnizleme, Kullanilabilirlik, Tarife, Yekdem, Sensorler, Sensor, Depolama, Kirlenme, VeriYolu, VeriYoluOzet, VeriYoluSinama, GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikSonuc, PilotDurum, EdgeToplayici, EdgeToplayiciYeni } from "../../api/types";
 import { SEGMENTLER } from "../../api/types";
 import type { BildirimBilgisi } from "../../api/types";   // G4-B (K-A)
 /** G4-B (K-A): bildirim kesinliği sözcükleri — «doğrulanamadı» kesin hüküm değildir. */
@@ -469,7 +469,19 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   useEffect(() => { if (!altGorunur) return; api.meteoKaynaklar().then(setMkay).catch(() => setMkay(null)); }, [altGorunur]);
   useEffect(() => { if (!altGorunur) return; setKalOz(undefined); api.kalibrasyonOzeti(plantId).then((v) => { if (plantRef.current === plantId) setKalOz(v); }).catch(() => { if (plantRef.current === plantId) setKalOz(null); }); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!altGorunur) return; setPencereDurumu(undefined); api.kalibrasyonPencere(plantId).then((v) => { if (plantRef.current === plantId) setPencereDurumu(v); }).catch(() => { if (plantRef.current === plantId) setPencereDurumu(null); }); }, [plantId, altGorunur]);   // 13.12 K-3
-  useEffect(() => { setPlan(PLAN_OTOMATIK); setDonem("otomatik"); setOnayAdimi(false); setKalSonuc(null); setKalHata(null); }, [plantId]);
+  // M6 (16.12): kayıtlı tercih varsa ekran onunla açılır (yoksa otomatik); kaydetme ayrı ve açık onaylı
+  const [tercih, setTercih] = useState<MeteoTercih | null | undefined>(undefined);
+  const [tercihDurum, setTercihDurum] = useState<string | null>(null);
+  useEffect(() => { setPlan(PLAN_OTOMATIK); setDonem("otomatik"); setOnayAdimi(false); setKalSonuc(null); setKalHata(null); setTercih(undefined); setTercihDurum(null);
+    api.meteoTercih(plantId).then((t) => { if (plantRef.current !== plantId) return; setTercih(t); if (t?.plan) setPlan(t.plan); if (t?.pencere) setDonem(t.pencere); }).catch(() => { if (plantRef.current === plantId) setTercih(null); }); }, [plantId]);
+  const tercihPlani: MeteoPlan = tercih?.plan ?? PLAN_OTOMATIK;
+  const tercihEsit = planEsitMi(plan, tercihPlani) && donem === (tercih?.pencere ?? "otomatik");
+  const tercihKaydet = (otomatik = false) => {
+    const govde = otomatik ? { plan: null, pencere: "otomatik" as const, onay: true as const } : { plan: planOtomatikMi(plan) ? null : plan, pencere: donem, onay: true as const };
+    setTercihDurum("kaydediliyor…");
+    api.meteoTercihKaydet(plantId, govde).then((t) => { setTercih(t); if (otomatik) { setPlan(PLAN_OTOMATIK); setDonem("otomatik"); } setTercihDurum(t.plan || t.pencere !== "otomatik" ? "tercih kaydedildi — aylık otomatik kalibrasyon bu seçimi kullanır" : "otomatik seçime dönüldü ve kaydedildi"); })
+      .catch((e) => setTercihDurum(`kaydedilemedi: ${String((e as Error).message ?? e)}`));
+  };
   const planHatalari = mkay ? planDogrula(plan, mkay.kaynaklar) : [];
   const kalCalistir = () => {
     if (!mkay || planHatalari.length) return;
@@ -1720,8 +1732,17 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>   {/* 10.12 M5: yalnız bekleyen seçim; kayıt/kalibrasyon/dış istek yok */}
                   <button type="button" className="dugme" disabled={!lit?.yuklendi || planEsitMi(plan, literaturPlani(lit)) || kalKosuyor} onClick={() => { setPlan(literaturPlani(lit)); setOnayAdimi(false); setKalSonuc(null); }}>Önerilen kaynakları seç</button>
                   <button type="button" className="dugme" disabled={planOtomatikMi(plan) || kalKosuyor} onClick={() => { setPlan(PLAN_OTOMATIK); setOnayAdimi(false); setKalSonuc(null); }}>Otomatik seçime dön</button>
-                  <span className="soluk t-ikincil">Seçim yalnız bu ekranda bekler; kalibrasyon ayrıca onaylanır.</span>
+                  <button type="button" className="dugme" disabled={tercih === undefined || tercihEsit || planHatalari.length > 0 || kalKosuyor} onClick={() => tercihKaydet(false)} title="Kayıtlı tercih aylık otomatik kalibrasyonda da kullanılır">Tercih olarak kaydet</button>
+                  {(tercih?.plan || (tercih?.pencere && tercih.pencere !== "otomatik")) && <button type="button" className="dugme" disabled={kalKosuyor} onClick={() => tercihKaydet(true)}>Kayıtlı tercihi sil (otomatik)</button>}
+                  <span className="soluk t-ikincil">Kaydetmeden yapılan seçim yalnız bu ekranda bekler; kalibrasyon ayrıca onaylanır.</span>
                 </div>
+                {/* M6 (16.12): şeffaflık — önerilen (literatür) · kayıtlı tercih · son kalibrasyonda gerçekten kullanılan (üçü ayrı kaynaktan okunur) */}
+                <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }} aria-label="Kaynak seçimi şeffaflığı">
+                  Önerilen: {lit?.yuklendi ? planOzeti(literaturPlani(lit), mkay.kaynaklar) : "literatür katmanı kapalı — otomatik"} ·
+                  Kayıtlı tercih: {tercih === undefined ? "…" : tercih?.plan ? `${planOzeti(tercih.plan, mkay.kaynaklar)} (dönem ${tercih.pencere})` : tercih?.pencere && tercih.pencere !== "otomatik" ? `otomatik kaynaklar, dönem ${tercih.pencere}` : "yok (otomatik)"} ·
+                  Son kalibrasyonda kullanılan: {kalOz?.meteo?.kunye?.bilesenler ? (["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => `${BILESEN_ETIKETI[b].toLocaleLowerCase("tr")} ${kalOz.meteo?.kunye?.bilesenler?.[b]?.kaynak ?? "—"}`).join(", ") : "kayıt yok"}
+                  {tercihDurum && <span role="status" style={{ marginLeft: 8 }}>{tercihDurum}</span>}
+                </p>
                 {planHatalari.length > 0 && <ul className="tanim-listesi" role="alert" style={{ margin: "8px 0 0" }}>{planHatalari.map((h) => <li key={h} className="kunye-uyari">{h}</li>)}</ul>}
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
                   {!onayAdimi

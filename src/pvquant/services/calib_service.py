@@ -357,6 +357,64 @@ def meteo_plani(meteo_plan):
     return Plan(**{k: (v or "otomatik") for k, v in meteo_plan.items()}).dogrula()
 
 
+# --- M6 (16.12.2026) Adaptif Meteoroloji: KALICI müşteri tercihi -------------------------------------------------------------
+# M2 planı yalnız tek koşu için gönderiliyordu; sayfa yenilenince ve aylık otomatik kalibrasyonda tercih kayboluyordu. Tercih
+# plants.params_json["meteo_tercih"] altında saklanır: {"plan": {ghi,temp,wind} | None (= otomatik), "pencere": otomatik|operasyonel|
+# tarihsel, "guncelleme": ISO, "guncelleyen": kullanıcı}. Çekirdek/eşik/kaynak sırası DEĞİŞMEZ: tercih yalnız kalibre_et'e geçen plan/pencere.
+METEO_TERCIH_ANAHTAR = "meteo_tercih"
+PENCERELER = ("otomatik", "operasyonel", "tarihsel")
+
+
+def meteo_tercihi_oku(plant: dict | None) -> dict | None:
+    """SAF. params_json'daki kayıtlı tercihi doğrulayıp döner; yoksa/bozuksa None (= otomatik; sessiz ikame değil, çağıran künyeye yazar)."""
+    pj = (plant or {}).get("params_json") if isinstance(plant, dict) else None
+    t = pj.get(METEO_TERCIH_ANAHTAR) if isinstance(pj, dict) else None
+    if not isinstance(t, dict):
+        return None
+    plan = t.get("plan")
+    try:
+        p = meteo_plani(plan) if plan else None
+    except ValueError:
+        return None
+    pencere = t.get("pencere") or "otomatik"
+    if pencere not in PENCERELER:
+        return None
+    sozluk = p.sozluk() if p is not None else None
+    if sozluk and all(v == "otomatik" for v in sozluk.values()):
+        sozluk = None
+    return {"plan": sozluk, "pencere": pencere, "guncelleme": t.get("guncelleme"), "guncelleyen": t.get("guncelleyen")}
+
+
+def meteo_tercihi_yaz(tenant_id, plant_id: str, plan: dict | None, pencere: str = "otomatik", *, aktor_id=None) -> dict:
+    """Tercihi doğrulayıp params_json'a yazar (plan None ve pencere otomatik → kayıt silinir = otomatiğe dön). ValueError → çağıran 422."""
+    import datetime as _dt
+    from pvquant.services import plant_service as _ps
+    if pencere not in PENCERELER:
+        raise ValueError(f"pencere geçersiz: {pencere!r} (izinli: {', '.join(PENCERELER)})")
+    p = meteo_plani(plan) if plan else None
+    sozluk = p.sozluk() if p is not None and not p.otomatik_mi else None
+    if sozluk is None and pencere == "otomatik":
+        _ps.params_birlestir(tenant_id, plant_id, **{METEO_TERCIH_ANAHTAR: None})
+        return {"plan": None, "pencere": "otomatik", "guncelleme": None, "guncelleyen": None}
+    kayit = {"plan": sozluk, "pencere": pencere, "guncelleme": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"), "guncelleyen": aktor_id}
+    _ps.params_birlestir(tenant_id, plant_id, **{METEO_TERCIH_ANAHTAR: kayit})
+    return kayit
+
+
+def tercihli_kalibre_et(tenant_id, plant: dict, hibrit: bool = False, **kw) -> dict:
+    """Otomatik/aylık kalibrasyon: kayıtlı müşteri tercihi varsa onunla, yoksa otomatik zincirle `kalibre_et`. Sonuca
+    `meteo_tercih_kaynagi` ('kayitli' | 'otomatik') eklenir — şeffaflık: istenen/kullanılan künyesi zaten kalibre_et'te."""
+    t = meteo_tercihi_oku(plant)
+    if t is None:
+        r = kalibre_et(tenant_id, plant, hibrit, **kw)                       # tercih yok → çağrı imzası BİREBİR eski (sahte/kapalı kalibre_et'ler bozulmaz)
+    else:
+        r = kalibre_et(tenant_id, plant, hibrit, pencere=t["pencere"], meteo_plan=t["plan"], **kw)
+    if isinstance(r, dict):
+        r["meteo_tercih_kaynagi"] = "kayitli" if t else "otomatik"
+        r["meteo_tercih"] = t
+    return r
+
+
 def _plant_spec(plant) -> PlantSpec:
     """Geriye uyumlu ad (v2.597): tek kaynak `plant_spec_service.plant_spec_kur`; kalibrasyonsuz spec."""
     return plant_spec_kur(plant)

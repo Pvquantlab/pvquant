@@ -863,6 +863,43 @@ class KalibrasyonCalistirIstek(BaseModel):
     onay: bool = False          # açık onay şart: UI «Onayla ve çalıştır» adımı; sahte/yanlışlıkla tetik yok
 
 
+class MeteoTercihIstek(BaseModel):
+    """M6 (16.12.2026): kalıcı kaynak tercihi — plan None/otomatik + pencere otomatik = kayıt silinir (otomatiğe dön)."""
+    plan: MeteoPlanIstek | None = None
+    pencere: Literal["otomatik", "operasyonel", "tarihsel"] = "otomatik"
+    onay: bool = False
+
+
+@app.get("/v1/plants/{plant_id}/meteo/tercih")
+def meteo_tercih_oku_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
+    """M6: kayıtlı tercih (yoksa plan None = otomatik). Önerilen (literatür) ve kullanılan (kalibrasyon özeti) ayrı uçlardadır."""
+    from pvquant.services import calib_service as _cs
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    t = _cs.meteo_tercihi_oku(dict(row) if not isinstance(row, dict) else row)
+    return t or {"plan": None, "pencere": "otomatik", "guncelleme": None, "guncelleyen": None}
+
+
+@app.put("/v1/plants/{plant_id}/meteo/tercih")
+def meteo_tercih_yaz_uc(plant_id: str, p: MeteoTercihIstek, claims=Depends(yazma_yetkisi())):
+    """M6: tercihi kaydet (editor/admin; açık onay). Aylık otomatik kalibrasyon bu tercihi kullanır; çekirdek/eşik değişmez."""
+    if not p.onay:
+        raise HTTPException(400, "onay gerekli: tercih ancak açık onayla kaydedilir")
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    from pvquant.services import calib_service as _cs
+    eski = _cs.meteo_tercihi_oku(dict(row) if not isinstance(row, dict) else row)
+    try:
+        yeni = _cs.meteo_tercihi_yaz(claims["tenant_id"], plant_id, p.plan.model_dump() if p.plan else None, p.pencere, aktor_id=claims["sub"])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    _denetim.kaydet("musteri", "meteo_tercih", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="plant", nesne_id=plant_id,
+                    ayrinti={"onceki": eski, "yeni": yeni})
+    return yeni
+
+
 def _meteo_kaynaklari_yaniti() -> dict:
     """Kaynak kaydı + ortamda kullanılabilirlik (kimlik var mı). Hiçbir sır yazılmaz; yalnız var/yok."""
     from pvquant.config import get_settings

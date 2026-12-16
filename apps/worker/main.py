@@ -991,7 +991,7 @@ def aylik_kalibrasyon(plant):
         # 26.11: None dönüş jobs_log'a boş 'ok' yazıyordu (01.11: Golden/Edikli iki boş ok) → yapılı 'atlandi' + neden (G1 sınıflaması)
         return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı: {neden}; mevcut ayar korunur", "mode": None, "neden": neden,
                 "hibrit_hata": None, "hibrit_gecti": False}
-    r = calib_service.kalibre_et(plant["tenant_id"], plant, hibrit=True)
+    r = calib_service.tercihli_kalibre_et(plant["tenant_id"], plant, hibrit=True)   # M6 (16.12): kayıtlı müşteri tercihi varsa onunla
     if not isinstance(r, dict):
         return None
     # 26.11: yapılı sonuç → jobs_log.sonuc_json (Sistem sağlığı / veri yolu regex yerine bunu okur); hibrit altyapı hatası
