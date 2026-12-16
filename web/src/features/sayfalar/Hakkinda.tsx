@@ -45,12 +45,18 @@ export function Hakkinda() {
                       <td style={sol}><a href={k.lisans_url} target="_blank" rel="noreferrer" style={bag}>{k.lisans}</a>
                         {/* v2.535: lisans sayfası son ne zaman okundu — kayıt yoksa açıkça «doğrulama kaydı yok» */}
                         <div className="soluk t-kucuk" style={{ marginTop: 2 }} title={k.lisans_notu ?? undefined}>{k.lisans_dogrulama ? `lisans sayfası doğrulandı ${gunTr(k.lisans_dogrulama)}` : "lisans sayfası doğrulama kaydı yok"}</div></td>
-                      <td className="soluk" style={sol}>{k.not}</td>
+                      <td className="soluk" style={sol}>{k.not}
+                        {/* 16.12.2026 lisans turu: erişim yolu ve ham seri kuralı yalnız burada (Anayasa istisnası) */}
+                        {k.erisim && <div className="soluk t-kucuk" style={{ marginTop: 2 }}>erişim: {k.erisim}</div>}
+                        {k.ham_seri_disa_verilmez && <div className="t-kucuk" style={{ marginTop: 2 }}>Ham seri müşteri yüzeyine verilmez; yalnız kalibrasyonda kullanılır.</div>}
+                      </td>
                     </tr>))}
                 </tbody>
               </table>
             </div>
             <p className="t-ikincil" style={{ margin: "12px 0 0", lineHeight: 1.55 }}>{h.yontem}</p>
+            {/* 16.12.2026: sağlayıcı lisanslarının istediği bildirim cümleleri — metin sunucudan, yalnız kullanılan kaynaklar için */}
+            {(h.bildirimler?.length ?? 0) > 0 && <ul className="not-listesi" style={{ margin: "8px 0 0" }}>{h.bildirimler!.map((b) => <li key={b} className="soluk t-ikincil">{b}</li>)}</ul>}
             {/* v2.569 (Faz 0 karne paketi): karne tanımı değişikliği tarihli ve açık — «geçmiş değişmez» ilkesinin tek istisnası burada yazılı */}
             <p className="soluk t-ikincil" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "90ch" }}>
               Karne tanımı 10 Kasım 2026'da düzeltildi: her saat için yalnızca en erken yayımlanan tahmin sınava girer; gün içi güncellemeler ve

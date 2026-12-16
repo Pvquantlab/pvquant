@@ -130,9 +130,12 @@ def hakkinda() -> dict:
                        "not": ACIKLAMA.get(k, atif.KAYNAKLAR[k].not_),
                        # v2.535: lisans sayfasının son doğrulama tarihi ve notu (yalnız gerçekten okunan sayfalar; yoksa None)
                        "lisans_dogrulama": (atif.LISANS_DOGRULAMA[k][0] if k in atif.LISANS_DOGRULAMA else None),
-                       "lisans_notu": (atif.LISANS_DOGRULAMA[k][1] if k in atif.LISANS_DOGRULAMA else None)}
+                       "lisans_notu": (atif.LISANS_DOGRULAMA[k][1] if k in atif.LISANS_DOGRULAMA else None),
+                       # 16.12.2026 lisans turu: gerçek erişim yolu (CAMS → SoDa) ve ham seri dışa verilmez işareti
+                       "erisim": atif.ERISIM.get(k), "ham_seri_disa_verilmez": k in atif.HAM_SERI_DISA_VERILMEZ}
                       for k in kull],
         "kunye": atif.kunye(kull), "uyarilar": atif.uyumluluk_denetimi(kull),
+        "bildirimler": atif.bildirimler(kull),   # 16.12.2026: Copernicus md.5 cümleleri + reddi, NASA sürüm/erişim tarihi
         "arsiv": {ARSIV_ETIKET.get(k, k): v for k, v in arsiv.items()},
         "isler": isler,   # v2.535: indirme işinin son başarılı koşusu / son denemesi (arşivdeki model koşu saatinden ayrı)
         "mevzuat": MEVZUAT,
@@ -143,5 +146,7 @@ def hakkinda() -> dict:
 def rapor_kunye_satiri() -> str:
     """Rapor künye sayfası için tek satır (PDF/HTML): kaynak adları + lisans."""
     kull = [k for k in kullanilan_kaynaklar() if k != "epias"]
+    bild = " ".join(atif.bildirimler(kull))   # 16.12.2026: rapor künyesinde de lisans bildirimleri
     return "Hava verisi: " + " · ".join(f"{atif.KAYNAKLAR[k].ad} ({atif.KAYNAKLAR[k].lisans})" for k in kull) + \
-        " · Gerçekleşme: santral SCADA'sı · Fizik modeli: pvlib. Veriler PVQuant tarafından işlenmiştir; kaynaklar bu ürünü desteklemez."
+        " · Gerçekleşme: santral SCADA'sı · Fizik modeli: pvlib. Veriler PVQuant tarafından işlenmiştir; kaynaklar bu ürünü desteklemez." + \
+        (f" {bild}" if bild else "")
