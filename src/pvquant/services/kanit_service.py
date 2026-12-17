@@ -26,10 +26,16 @@ ESIK = {
     "asgari_n_dogrulama": 72,     # kaynak-seçim doğrulama diliminde ortak eşik-üstü saat
     "asgari_fark_pt": 1.0,        # medyan WMAPE iyileşmesi (puan) — aday ↔ otomatik, aynı deney içinde eşleştirilmiş
     "asgari_tutarlilik": 0.75,    # deneylerin bu oranında aday daha iyi olmalı
-    "azami_pencere_fark_gun": 120 # karşılaştırılabilir doğrulama penceresi uzunluğu farkı (deneyler arası)
+    "azami_pencere_fark_gun": 120, # karşılaştırılabilir doğrulama penceresi uzunluğu farkı (deneyler arası)
+    # 17.12.2026 (Tur 1b bulgusu, FABLE_HANDOFF §40): bağımsız HOLDOUT kabul kapısı — aday yalnız doğrulama dilimiyle SEÇİLİR; dokunulmamış son dilim
+    # yalnız KABUL içindir (ayar/seçim seti değil). Doğrulamadaki iyileşme holdout'ta da korunmalı; holdout kanıtı eksikse kapalı (fail-closed).
+    "holdout_asgari_fark_pt": 0.0,    # medyan (otomatik − aday) holdout WMAPE farkı ≥ 0 (kötüleşme yok)
+    "holdout_asgari_tutarlilik": 0.75 # santrallerin bu oranında holdout farkı ≥ 0
 }
 BOLGELER = ("Marmara", "Ege", "Akdeniz", "İç Anadolu", "Karadeniz", "Doğu Anadolu", "Güneydoğu Anadolu")
 VARSAYILAN_MESAJ = "Kanıt yetersiz — varsayılan kaynak zinciri"
+# 17.12: meteo_motoru künyesindeki kaynak adları ile plan anahtarları arasındaki takma adlar (web/src/lib/meteoPlan.ts KAYNAK_ESADI ile aynı)
+KAYNAK_ESADI = {"era5-cds": "era5", "era5-land": "era5_land", "nasa-power": "nasa_power", "pvgis-sarah3": "pvgis", "nwp-arsiv": "nwp_arsiv", "acik-nwp": "nwp_arsiv"}
 # 09.12 dağıtım kararı: rıza GERİ ÇEKME henüz desteklenmediği (kayıt yalnız ekleme) için kiracılar arası toplulaştırma KAPALI — öneri yalnız kiracının
 # KENDİ kanıtlarından hesaplanır. Rızalı satırlar yazılmaya devam eder (ileride geri çekme kaydıyla açılabilir). Açmak = kod değişikliği + ayrı yetki.
 KIRACILAR_ARASI = False
@@ -129,7 +135,7 @@ def kendi_kanitlari(tenant_id, plant_id) -> list[dict]:
 def _bolge_satirlari_oku(bolge: str) -> list[dict]:
     """Kiracılar arası: yalnız anonim paylaşıma açık satırlar; kimlik alanları okunmaz (plant_id yalnız tekilleştirme için hash'lenir)."""
     with sistem_baglami() as s:
-        rows = s.execute(text("SELECT md5(plant_id::text) AS santral_h, deney_id, created_at, mevsim, dogrulama_bas, dogrulama_bit, plan, kaynaklar, kapsama, dogrulama, n_dogrulama"
+        rows = s.execute(text("SELECT md5(plant_id::text) AS santral_h, deney_id, created_at, mevsim, dogrulama_bas, dogrulama_bit, plan, kaynaklar, kapsama, dogrulama, holdout, kabul, n_dogrulama"
                               " FROM meteo_deneyleri WHERE bolge=:b AND anonim_paylasim ORDER BY created_at DESC"), {"b": bolge}).mappings().all()
     return [dict(r) for r in rows]
 
@@ -153,18 +159,38 @@ def oneri_hesapla(satirlar: list[dict], bilesen: str = "temp", esik: dict | None
             return (dt.datetime.fromisoformat(str(r["dogrulama_bit"])) - dt.datetime.fromisoformat(str(r["dogrulama_bas"]))).days
         except Exception:   # noqa: BLE001
             return None
+    def _reddedildi(r) -> bool:
+        k = r.get("kabul")
+        return isinstance(k, dict) and k.get("gecti") is False
+    def _kaynaklar_normal(r) -> dict | None:
+        """Fiilen kullanılan kaynak kümesi, takma adlar birleştirilmiş (era5-cds ≡ era5 …): duplike plan tespiti için."""
+        k = r.get("kaynaklar")
+        return {b: KAYNAK_ESADI.get(v, v) for b, v in k.items()} if isinstance(k, dict) and k else None
     adaylar: dict[str, list[tuple[float, str]]] = {}
+    holdout_ciftler: dict[str, list[tuple[float, str]]] = {}   # 17.12: yalnız KABUL için; seçimde kullanılmaz
     gunler = []
+    dislanan = {"reddedilen_santral": 0, "reddedilen_plan": 0, "duplike_plan": 0, "holdout_eksik": 0}
+    uygun_santraller: set[str] = set()
     for did, rows in deneyler.items():
         oto = next((r for r in rows if (r["plan"] or {}).get(bilesen) == "otomatik" and (r.get("dogrulama") or {}).get("wmape_pct") is not None), None)
         if oto is None:
             continue
+        if _reddedildi(oto):            # 17.12: otomatik planı Mod B kapısından geçmeyen santral kanıta girmez (paydalar dâhil)
+            dislanan["reddedilen_santral"] += 1
+            continue
+        uygun_santraller.add(oto["santral_h"])
         g = _gun(oto)
         if g is not None:
             gunler.append(g)
         for r in rows:
             k = (r["plan"] or {}).get(bilesen)
             if k in (None, "otomatik"):
+                continue
+            if _reddedildi(r):
+                dislanan["reddedilen_plan"] += 1
+                continue
+            if _kaynaklar_normal(r) is not None and _kaynaklar_normal(r) == _kaynaklar_normal(oto):   # 17.12: fiilen aynı kaynak kümesi → sahte kanıt üretmez
+                dislanan["duplike_plan"] += 1
                 continue
             m, mo = r.get("dogrulama") or {}, oto.get("dogrulama") or {}
             kap, kapo = (r.get("kapsama") or {}).get(bilesen), (oto.get("kapsama") or {}).get(bilesen)
@@ -173,7 +199,13 @@ def oneri_hesapla(satirlar: list[dict], bilesen: str = "temp", esik: dict | None
             if kap is None or kapo is None or kap < e["asgari_kapsama"] or kapo < e["asgari_kapsama"]:
                 continue
             adaylar.setdefault(k, []).append((float(mo["wmape_pct"]) - float(m["wmape_pct"]), r["santral_h"]))
-    out = {"durum": "kanit_yetersiz", "mesaj": VARSAYILAN_MESAJ, "bilesen": bilesen, "n_deney": len(deneyler), "n_santral": len(en_yeni), "esik": e, "adaylar": {}}
+            h, ho = r.get("holdout") or {}, oto.get("holdout") or {}
+            if h.get("wmape_pct") is not None and ho.get("wmape_pct") is not None and (h.get("n") or 0) >= e["asgari_n_dogrulama"] and (ho.get("n") or 0) >= e["asgari_n_dogrulama"]:
+                holdout_ciftler.setdefault(k, []).append((float(ho["wmape_pct"]) - float(h["wmape_pct"]), r["santral_h"]))
+            else:
+                dislanan["holdout_eksik"] += 1
+    out = {"durum": "kanit_yetersiz", "mesaj": VARSAYILAN_MESAJ, "bilesen": bilesen, "n_deney": len(deneyler), "n_santral": len(uygun_santraller),
+           "n_santral_toplam": len(en_yeni), "dislanan": dislanan, "esik": e, "adaylar": {}}
     if gunler and (max(gunler) - min(gunler)) > e["azami_pencere_fark_gun"]:
         out["not"] = "doğrulama pencereleri karşılaştırılabilir uzunlukta değil"
     for k, ciftler in adaylar.items():
@@ -181,15 +213,29 @@ def oneri_hesapla(satirlar: list[dict], bilesen: str = "temp", esik: dict | None
         farklar = [f for f, _ in ciftler]
         tutar = sum(1 for f in farklar if f > 0) / len(farklar)
         med = statistics.median(farklar)
+        dogrulama_yeterli = bool(santral_sayisi >= e["asgari_santral"] and len(farklar) >= e["asgari_deney"] and med >= e["asgari_fark_pt"] and tutar >= e["asgari_tutarlilik"]
+                                 and "not" not in out)
+        # 17.12: bağımsız holdout KABULÜ — kapalı varsayılan (holdout kanıtı yoksa/eksikse yeterli olamaz)
+        hc = holdout_ciftler.get(k, [])
+        h_santral = len({s for _, s in hc}); h_farklar = [f for f, _ in hc]
+        h_med = (statistics.median(h_farklar) if h_farklar else None)
+        h_tutar = (sum(1 for f in h_farklar if f >= 0) / len(h_farklar) if h_farklar else None)
+        holdout_yeterli = bool(h_farklar and h_santral >= e["asgari_santral"] and h_med >= e["holdout_asgari_fark_pt"] and h_tutar >= e["holdout_asgari_tutarlilik"])
+        red = None
+        if dogrulama_yeterli and not holdout_yeterli:
+            red = ("holdout kanıtı eksik" if not h_farklar or h_santral < e["asgari_santral"] else "holdout'ta iyileşme korunmadı")
         out["adaylar"][k] = {"n_santral": santral_sayisi, "n_deney": len(farklar), "medyan_fark_pt": round(med, 2), "tutarlilik": round(tutar, 2),
-                             "yeterli": bool(santral_sayisi >= e["asgari_santral"] and len(farklar) >= e["asgari_deney"] and med >= e["asgari_fark_pt"] and tutar >= e["asgari_tutarlilik"]
-                                            and "not" not in out)}
+                             "dogrulama_yeterli": dogrulama_yeterli,
+                             "holdout_n_santral": h_santral, "holdout_medyan_fark_pt": (round(h_med, 2) if h_med is not None else None),
+                             "holdout_tutarlilik": (round(h_tutar, 2) if h_tutar is not None else None), "holdout_yeterli": holdout_yeterli,
+                             "red_sebebi": red, "yeterli": bool(dogrulama_yeterli and holdout_yeterli)}
     yeterli = [k for k, v in out["adaylar"].items() if v["yeterli"]]
     if yeterli:
-        k = max(yeterli, key=lambda x: out["adaylar"][x]["medyan_fark_pt"])
+        k = max(yeterli, key=lambda x: out["adaylar"][x]["medyan_fark_pt"])   # seçim yalnız doğrulama dilimiyle; holdout yalnız kabul
         v = out["adaylar"][k]
         out.update(durum="oneri", aday=k, mesaj=(f"Bu bölgede {v['n_santral']} santral / {v['n_deney']} deneyde {bilesen} kaynağı «{k}», otomatik seçime göre kaynak-seçim "
-                                                 f"doğrulamasında medyan {v['medyan_fark_pt']:.1f} puan daha düşük WMAPE verdi (tutarlılık %{v['tutarlilik']*100:.0f}). "
+                                                 f"doğrulamasında medyan {v['medyan_fark_pt']:.1f} puan daha düşük WMAPE verdi (tutarlılık %{v['tutarlilik']*100:.0f}); "
+                                                 f"dokunulmamış holdout bunu korudu (medyan {v['holdout_medyan_fark_pt']:+.1f} puan, tutarlılık %{v['holdout_tutarlilik']*100:.0f}). "
                                                  "Bu bir gözlemdir, üstünlük iddiası değildir; otomatik varsayılan değişmez."))
     return out
 
@@ -197,7 +243,7 @@ def oneri_hesapla(satirlar: list[dict], bilesen: str = "temp", esik: dict | None
 def _kiraci_bolge_satirlari_oku(tenant_id, bolge: str) -> list[dict]:
     """Kiracının kendi satırları (RLS), bölgeye göre; `oneri_hesapla` şekliyle (santral kimliği md5)."""
     with tenant_baglami(tenant_id) as s:
-        rows = s.execute(text("SELECT md5(plant_id::text) AS santral_h, deney_id, created_at, mevsim, dogrulama_bas, dogrulama_bit, plan, kaynaklar, kapsama, dogrulama, n_dogrulama"
+        rows = s.execute(text("SELECT md5(plant_id::text) AS santral_h, deney_id, created_at, mevsim, dogrulama_bas, dogrulama_bit, plan, kaynaklar, kapsama, dogrulama, holdout, kabul, n_dogrulama"
                               " FROM meteo_deneyleri WHERE bolge=:b ORDER BY created_at DESC"), {"b": bolge}).mappings().all()
     return [dict(r) for r in rows]
 
