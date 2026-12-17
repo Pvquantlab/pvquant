@@ -351,11 +351,12 @@ def _yagis_kar(md, plant, start: str, end: str):
         return md
     try:
         spec = _plant_spec(plant)
-        istenen = (getattr(spec, "soiling_model", "none") != "none") or (getattr(spec, "kar_model", "none") != "none")
+        kirlenme = getattr(spec, "soiling_model", "none") == "kimber"
+        kar = getattr(spec, "kar_model", "none") == "nrel"
     except Exception:   # noqa: BLE001
-        istenen = False
+        kirlenme = kar = False
     from pvquant.io import meteo_motoru
-    return meteo_motoru.yagis_kar_ekle(md, plant["lat"], plant["lon"], start, end, istenen=istenen)
+    return meteo_motoru.yagis_kar_ekle(md, plant["lat"], plant["lon"], start, end, kirlenme=kirlenme, kar=kar)
 
 
 def meteo_plani(meteo_plan):
