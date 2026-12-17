@@ -239,3 +239,55 @@ def getir(lat: float, lon: float, start: str, end: str, plan: Plan | None = None
             etiket += " + sıcaklık: {t} / rüzgar: {w}".format(t=kunye["bilesenler"]["temp"]["kaynak"], w=kunye["bilesenler"]["wind"]["kaynak"])
     kunye["atif"] = sorted({KAYIT[k].atif for k in {ghi_k, *[v["kaynak"] for v in kunye["bilesenler"].values() if v["kaynak"] in KAYIT]} if KAYIT[k].atif})
     return ai._md(df, lat, lon, kaynak_id, etiket, kunye=kunye)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# 17.12.2026 — isteğe bağlı yağış/kar zenginleştirmesi (Kimber kirlenme / NREL kar). GHI/sıcaklık/rüzgar seçimine DOKUNMAZ;
+# yalnız santral künyesi soiling_model/kar_model istediğinde çağrılır. Model BAŞINA girdi doğrulanır: kirlenme → precipitation
+# kapsaması, kar → snowfall kapsaması; girdisi olmayan model `girdi_yok` (sessizce pasif kalmaz, künyeden okunur), istenmeyen
+# model `istenmedi`. Kaynak: ERA5-Land ARCO tp/sf (CDS anahtarı). Yalnız istenen ve girdisi olan modelin serisi çerçeveye eklenir.
+def _model_kunye(istenen: bool, kaps: float | None, toplam: float | None) -> dict:
+    if not istenen:
+        return {"istenen": False, "durum": "istenmedi"}
+    if not kaps:
+        return {"istenen": True, "durum": "girdi_yok", "kapsama": kaps}
+    return {"istenen": True, "durum": "aktif", "kapsama": kaps, "toplam": toplam}
+
+
+def yagis_kar_ekle(md, lat: float, lon: float, start: str, end: str, *, kirlenme: bool = False, kar: bool = False):
+    import dataclasses
+    from pvquant.config import get_settings
+    kunye = dict(md.kunye or {})
+    if not (kirlenme or kar):
+        kunye["yagis_kar"] = {"durum": "istenmedi", "kaynak": None, "kirlenme": _model_kunye(False, None, None), "kar": _model_kunye(False, None, None)}
+        return dataclasses.replace(md, kunye=kunye)
+    s = get_settings()
+
+    def _yok(neden: str, kaynak=None):
+        kunye["yagis_kar"] = {"durum": "girdi_yok", "kaynak": kaynak, "neden": neden[:160],
+                              "kirlenme": _model_kunye(kirlenme, None, None), "kar": _model_kunye(kar, None, None)}
+        return dataclasses.replace(md, kunye=kunye)
+    if not getattr(s, "cds_key", None):
+        return _yok("CDS anahtarı tanımlı değil (PVQUANT_CDS_KEY)")
+    try:
+        from pvquant.ext.kaynak import era5_land
+        from pvquant.io import arsiv_isinim as ai
+        df = era5_land.yagis_kar_serisi(lat, lon, start, end, dizin=ai._yedek_dizin("era5_land"), url=s.cds_url, key=s.cds_key)
+    except Exception as e:   # noqa: BLE001 — erişim/ayrıştırma hatası: uydurma yok, görünür
+        return _yok(f"{type(e).__name__}: {e}", kaynak="era5_land")
+    idx = md.ghi.index
+    yagis = df["precipitation"].reindex(idx)          # hizalama: eksik saat NaN kalır (sıfır değil); geçerli sıfır korunur
+    karr = df["snowfall"].reindex(idx)
+    kaps_y, kaps_k = _kapsama(yagis), _kapsama(karr)
+    k_kir = _model_kunye(kirlenme, kaps_y, round(float(yagis.sum()), 1) if kaps_y else None)
+    k_kar = _model_kunye(kar, kaps_k, round(float(karr.sum()), 1) if kaps_k else None)
+    aktif = [ad for ad, k in (("kirlenme", k_kir), ("kar", k_kar)) if k["durum"] == "aktif"]
+    from pvquant.ext.tahmin.kirlenme import TETIK_ESIGI_CM_SAAT
+    kunye["yagis_kar"] = {"durum": ("aktif" if aktif else "girdi_yok"), "aktif_modeller": aktif, "kaynak": "era5_land",
+                          "isleme_surumu": df.attrs.get("isleme_surumu"), "varsayim": df.attrs.get("varsayim"), "kirlenme": k_kir, "kar": k_kar,
+                          # §48: sözleşme/parametre künyesi (değerler değişmez; tüketici ikinci kaydırma yapmaz, ρ/eşik izlenebilir)
+                          "damga_sozlesmesi": df.attrs.get("damga_sozlesmesi"), "ham_damga": df.attrs.get("ham_damga"), "kaydirma_saat": df.attrs.get("kaydirma_saat"),
+                          "kar_yogunlugu_kg_m3": df.attrs.get("kar_yogunlugu_kg_m3"), "tetik_esigi_cm_saat": TETIK_ESIGI_CM_SAAT}
+    return dataclasses.replace(md, kunye=kunye,
+                               precipitation=(yagis.astype(float) if k_kir["durum"] == "aktif" else md.precipitation),
+                               snowfall=(karr.astype(float) if k_kar["durum"] == "aktif" else md.snowfall))

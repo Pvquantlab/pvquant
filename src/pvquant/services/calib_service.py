@@ -336,11 +336,27 @@ def _meteo(plant, df_index, meteo_plan: dict | None = None):
         md = meteo_motoru.getir(plant["lat"], plant["lon"], start, end, plan=plan)
         if md is None:
             raise OpenMeteoError(f"elle seçilen meteo kaynakları {start}..{end} dönemini kapsamıyor (plan {plan.sozluk()}); başka kaynak konmadı")
-        return md
-    return OpenMeteoClient().get_historical(
+        return _yagis_kar(md, plant, start, end)
+    md = OpenMeteoClient().get_historical(
         latitude=plant["lat"], longitude=plant["lon"],
         start_date=start, end_date=end,
     )
+    return _yagis_kar(md, plant, start, end)
+
+
+def _yagis_kar(md, plant, start: str, end: str):
+    """17.12.2026: santral künyesi kirlenme (Kimber) ya da kar (NREL) modeli istiyorsa ERA5-Land yağış/kar serileri eklenir; istemiyorsa
+    künye «istenmedi». Kaynak seçimi/çekirdek değişmez; girdi yoksa model pasif kalır ve künye bunu söyler (girdi_yok)."""
+    if md is None or getattr(md, "kunye", None) is None:
+        return md
+    try:
+        spec = _plant_spec(plant)
+        kirlenme = getattr(spec, "soiling_model", "none") == "kimber"
+        kar = getattr(spec, "kar_model", "none") == "nrel"
+    except Exception:   # noqa: BLE001
+        kirlenme = kar = False
+    from pvquant.io import meteo_motoru
+    return meteo_motoru.yagis_kar_ekle(md, plant["lat"], plant["lon"], start, end, kirlenme=kirlenme, kar=kar)
 
 
 def meteo_plani(meteo_plan):

@@ -230,9 +230,12 @@ def _apply_fizik_terimleri(poa, plant, meteo, times):
     return irradiance.POAComponents(global_=yeni_global, beam=beam, sky_diffuse=sky, ground_diffuse=gnd, aoi=poa.aoi), meta
 
 
-def _apply_kirlenme(poa, plant, meteo):
+def _apply_kirlenme(poa, plant, meteo, surface_tilt=None):
     """v2.256 — kirlenme (Kimber) ve kar (NREL) çarpanı (pvquant.ext.tahmin.kirlenme). Yağış/kar serisi
-    meteoda yoksa ilgili terim ATLANIR (uydurma yok); çarpan yalnız POA global'e uygulanır."""
+    meteoda yoksa ilgili terim ATLANIR (uydurma yok); çarpan yalnız POA global'e uygulanır.
+    17.12.2026 (§46): TEK uygulama noktası — kalibrasyon da forecast_7day üzerinden geçer (çift çarpan yok). `surface_tilt`:
+    izleyicide saatlik yüzey eğimi serisi (gece 0 = düz park; kayma yok), sabitte None → plant.tilt. Kar: NREL (pvlib) tetik eşiği
+    1 cm/sa taze kar, kayma ∝ sin(eğim) — izleyicide sabit plant.tilt=0 kullanmak örtüyü kalıcı kılıyordu (Tur 1c §45)."""
     from pvquant.ext.tahmin import kirlenme as kr
     idx = poa.global_.index
     carpan = pd.Series(1.0, index=idx)
@@ -246,7 +249,8 @@ def _apply_kirlenme(poa, plant, meteo):
     if plant.kar_model == "nrel" and getattr(meteo, "snowfall", None) is not None:
         kar = meteo.snowfall.reindex(idx).fillna(0.0).astype(float)
         if (kar > 0).any():
-            ortu = kr.kar_ortusu(kar, poa.global_, meteo.temp_air.reindex(idx), plant.tilt)
+            egim = plant.tilt if surface_tilt is None else pd.Series(surface_tilt, index=idx).astype(float).fillna(0.0)
+            ortu = kr.kar_ortusu(kar, poa.global_, meteo.temp_air.reindex(idx), egim)
             carpan = carpan * (1.0 - ortu["kayip_orani"].reindex(idx).fillna(0.0).clip(0, 1))
     yeni = (poa.global_ * carpan).clip(lower=0.0); yeni.name = poa.global_.name
     return irradiance.POAComponents(global_=yeni, beam=poa.beam, sky_diffuse=poa.sky_diffuse, ground_diffuse=poa.ground_diffuse, aoi=poa.aoi)
@@ -386,7 +390,7 @@ def forecast_7day(
         poa, fizik_meta = _apply_fizik_terimleri(poa, plant, meteo, times)
     # --- 3.6. Kirlenme / kar (v2.256, ★): POA global çarpanı — varsayılan kapalı ---
     if plant.soiling_model != "none" or plant.kar_model != "none":
-        poa = _apply_kirlenme(poa, plant, meteo)
+        poa = _apply_kirlenme(poa, plant, meteo, surface_tilt=(_tilt if plant.izleyici == "tek_eksen" else None))
     if plant.is_bifacial:
         bf_params = bifacial.SimpleBifacialParams(
             bg=plant.bifacial_gain_geometric,
