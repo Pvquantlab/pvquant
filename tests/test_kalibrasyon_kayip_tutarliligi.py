@@ -42,26 +42,24 @@ def test_birikim_hizala_ozdes_ve_eksik_damga():
 
 
 def test_birikim_hizala_oransal_dagitim_kutle_ve_sizinti_yok():
-    """1 sa → 15 dk: saatlik [2,3,1,4] mm → her çeyrek v/4; toplam 10 mm korunur; kütle kaynak aralığı (t−1h, t] içinde kalır; NaN saat → 4 NaN çeyrek."""
-    src = pd.Series([2.0, 3.0, 1.0, 4.0, np.nan, 0.0], index=_idx(6, bas="2026-01-10 01:00"))            # damga aralığı bitirir: 01:00 → (00:00, 01:00]
-    tgt = pd.date_range("2026-01-10 00:00", "2026-01-10 06:00", freq="15min", tz="UTC")
+    """1 sa → 15 dk (aralık BAŞI): saatlik [2,3,1,4] mm (damga 01..04) → her çeyrek v/4; toplam 10 mm; kütle [t, t+1h) içinde; NaN saat → 4 NaN çeyrek."""
+    src = pd.Series([2.0, 3.0, 1.0, 4.0, np.nan, 0.0], index=_idx(6, bas="2026-01-10 01:00"))            # 01:00 damgası → [01:00, 02:00)
+    tgt = pd.date_range("2026-01-10 00:00", "2026-01-10 07:00", freq="15min", tz="UTC")
     h = _birikim_hizala(src, tgt)
-    assert np.isnan(h.loc["2026-01-10 00:00"])                                               # 00:00 damgası (23:00, 00:00] aralığı → kaynak yok
-    ceyrek = h.loc["2026-01-10 00:15":"2026-01-10 01:00"]
-    assert list(ceyrek.round(6)) == [0.5] * 4                                                 # 2 mm → 4 × 0,5 (ileriye/geriye sızmaz)
-    assert h.loc["2026-01-10 01:15":"2026-01-10 04:00"].sum() == pytest.approx(8.0) and h.loc["2026-01-10 00:15":"2026-01-10 04:00"].sum() == pytest.approx(10.0)
-    assert h.loc["2026-01-10 04:15":"2026-01-10 05:00"].isna().all()                          # NaN saat → eksik, sıfır değil
-    assert (h.loc["2026-01-10 05:15":"2026-01-10 06:00"] == 0.0).all()                        # geçerli sıfır
-    assert h.notna().sum() == 20                                                              # 5 geçerli saat × 4
+    assert h.loc["2026-01-10 00:00":"2026-01-10 00:45"].isna().all()                          # 00:xx: kaynak yok (uç tekrarı yok)
+    assert list(h.loc["2026-01-10 01:00":"2026-01-10 01:45"].round(6)) == [0.5] * 4            # 2 mm → 4 × 0,5, kendi saatinde
+    assert h.loc["2026-01-10 01:00":"2026-01-10 04:45"].sum() == pytest.approx(10.0)
+    assert h.loc["2026-01-10 05:00":"2026-01-10 05:45"].isna().all()                          # NaN saat → eksik, sıfır değil
+    assert (h.loc["2026-01-10 06:00":"2026-01-10 06:45"] == 0.0).all() and np.isnan(h.loc["2026-01-10 07:00"])   # geçerli sıfır; kapsam dışı NaN
+    assert h.notna().sum() == 20
 
 
 def test_birikim_hizala_aralik_toplami_ve_nan_katilik():
-    """15 dk → 1 sa: (T−1h, T] toplamı; pencerede NaN → NaN; kaynak olmayan pencere NaN."""
-    src = pd.Series([0.5, 0.5, 1.0, 0.0, 0.0, np.nan, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0], index=pd.date_range("2026-01-10 00:15", periods=12, freq="15min", tz="UTC"))
+    """15 dk → 1 sa (aralık BAŞI): [T, T+1h) toplamı; pencerede NaN → NaN; kaynak olmayan pencere NaN."""
+    src = pd.Series([0.5, 0.5, 1.0, 0.0, 0.0, np.nan, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0], index=pd.date_range("2026-01-10 01:00", periods=12, freq="15min", tz="UTC"))
     tgt = pd.date_range("2026-01-10 00:00", periods=5, freq="h", tz="UTC")
     h = _birikim_hizala(src, tgt)
     assert np.isnan(h.iloc[0]) and h.iloc[1] == pytest.approx(2.0) and np.isnan(h.iloc[2]) and h.iloc[3] == pytest.approx(4.0) and np.isnan(h.iloc[4])
-    assert src.dropna().sum() == pytest.approx(6.0)                                           # toplam: 2 + (eksik) + 4
 
 
 def test_align_meteo_yagis_kar_kunye_korunur_ve_surekli_seriler_eski_gibi():
@@ -69,7 +67,7 @@ def test_align_meteo_yagis_kar_kunye_korunur_ve_surekli_seriler_eski_gibi():
     tgt = pd.date_range(md.ghi.index[0], md.ghi.index[-1], freq="15min", tz="UTC")
     a = _align_meteo_to_scada(md, tgt)
     assert a.precipitation is not None and a.snowfall is not None and len(a.precipitation) == len(tgt)
-    assert a.precipitation.sum() == pytest.approx(md.precipitation.iloc[1:].sum()) and a.snowfall.sum() == pytest.approx(md.snowfall.iloc[1:].sum())  # ilk damga aralığı hedef dışında
+    assert a.precipitation.sum() == pytest.approx(md.precipitation.sum()) and a.snowfall.sum() == pytest.approx(md.snowfall.sum())   # aralık başı: tüm saatler hedef içinde (son saatin 3 çeyreği hedef indekste yok → son değer/4 eksik)
     assert a.kunye["yagis_kar"] == {"durum": "aktif"} and a.kunye["hizalama"]["birikim"] == "oransal_dagitim" and a.kaynak == "cams"
     assert a.ghi.loc[md.ghi.index[50]] == pytest.approx(md.ghi.iloc[50])                        # sürekli seriler: tam saatte eski değer (interpolasyon davranışı değişmedi)
     b = _align_meteo_to_scada(_meteo(yagis=False, kunye=False), md.ghi.index)

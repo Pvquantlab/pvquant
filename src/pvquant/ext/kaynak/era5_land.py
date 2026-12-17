@@ -110,7 +110,8 @@ def zaman_serisi(lat: float, lon: float, start: str, end: str, *, dizin: str | P
 DEGISKENLER_YAGIS = ("total_precipitation", "snowfall")
 KAR_YOGUNLUGU_KG_M3 = 100.0
 SU_YOGUNLUGU_KG_M3 = 1000.0
-YAGIS_ISLEME_SURUMU = "arco-saatlik-v2"   # v1 (fcdf4cd) çift fark alıyordu; önbellek adı ve künye bu sürümü taşır
+YAGIS_ISLEME_SURUMU = "arco-saatlik-v3"   # v1 (fcdf4cd) çift fark; v2 (1b4f7fb) aralık SONU etiketi; v3 (§48) aralık BAŞI — künye/attrs taşır
+DAMGA_SOZLESMESI = "aralik_basi"            # PVQuant çerçevesi: damga = aralığın başı, değer [t, t+Δt) (era5.py ssrd, Open-Meteo ghi ile aynı)
 
 
 def saatlik_miktar(s: pd.Series) -> pd.Series:
@@ -151,21 +152,28 @@ def oku_yagis_kar(dosya: str | Path) -> pd.DataFrame:
     tp, sf = sq("tp"), sq("sf")
     tp = tp[~tp.index.duplicated(keep="last")]; sf = sf[~sf.index.duplicated(keep="last")]
     df = yagmur_ve_kar(saatlik_miktar(tp), saatlik_miktar(sf))
-    df.attrs.update(kaynak="era5_land", atif=KAYNAKLAR["era5_land"].ad, isleme_surumu=YAGIS_ISLEME_SURUMU,
-                    varsayim=f"ARCO saatlik de-akümüle girdi (fark alınmadı); kar derinliği: su eşdeğeri × ρ_su/ρ_kar "
-                             f"(ρ_kar={KAR_YOGUNLUGU_KG_M3:.0f} kg/m³ ⇒ 1 mm = {SU_YOGUNLUGU_KG_M3 / KAR_YOGUNLUGU_KG_M3 / 10:.1f} cm); yağmur = tp − sf")
+    # §48 (17.12.2026): ERA5-Land tp/sf(t) = (t−1 sa, t] toplamı (aralık SONU). PVQuant sözleşmesi aralık BAŞI → damga TAM BİR KEZ, burada,
+    # bir saat geri alınır (era5.py ssrd ile aynı kural). Kaydırma yalnız bu fonksiyonda; attrs damga_sozlesmesi="aralik_basi" ikinci kaydırmayı önler.
+    adim = pd.Series(df.index).diff().dropna().median() if len(df) > 1 else pd.Timedelta(hours=1)
+    df.index = df.index - adim
+    df.attrs.update(kaynak="era5_land", atif=KAYNAKLAR["era5_land"].ad, isleme_surumu=YAGIS_ISLEME_SURUMU, damga_sozlesmesi=DAMGA_SOZLESMESI,
+                    ham_damga="aralik_sonu", kaydirma_saat=-round(adim.total_seconds() / 3600, 4),
+                    kar_yogunlugu_kg_m3=KAR_YOGUNLUGU_KG_M3,
+                    varsayim=f"ARCO saatlik de-akümüle girdi (fark alınmadı); damga aralık sonundan başına −{adim.total_seconds() / 3600:g} sa; "
+                             f"kar derinliği: su eşdeğeri × ρ_su/ρ_kar (ρ_kar={KAR_YOGUNLUGU_KG_M3:.0f} kg/m³ ⇒ 1 mm = {SU_YOGUNLUGU_KG_M3 / KAR_YOGUNLUGU_KG_M3 / 10:.1f} cm); yağmur = tp − sf")
     return df
 
 
 def yagis_kar_serisi(lat: float, lon: float, start: str, end: str, *, dizin: str | Path, url: str | None = None, key: str | None = None) -> pd.DataFrame:
-    """Nokta × aralık önbelleği (`<dizin>/era5land_yk2_<la>_<lo>_<a>_<b>.nc`; sıcaklık/rüzgar önbelleğinden ve v1 (`era5land_yk_`) adından AYRI —
-    v1 işleme sürümünün dosyaları yeniden kullanılmaz). Tek CDS isteği."""
+    """Nokta × aralık HAM önbelleği (`<dizin>/era5land_yk2_<la>_<lo>_<a>_<b>.nc`; sıcaklık/rüzgar önbelleğinden ve v1 (`era5land_yk_`) adından AYRI).
+    Ham CDS yanıtı v2'den beri aynı sözleşme (ARCO saatlik, aralık sonu) → dosya yeniden kullanılır; işleme (fark yok, −Δt etiket, birim) her okumada
+    yeniden yapılır, işlenmiş çıktı diske yazılmaz → bayat işlenmiş önbellek yok; `attrs.isleme_surumu` tüketiciye sürümü söyler. Tek CDS isteği."""
     a, b = pd.Timestamp(start).date(), pd.Timestamp(end).date()
     la, lo = round(float(lat), 3), round(float(lon), 3)
     dosya = Path(dizin) / f"era5land_yk2_{la}_{lo}_{a}_{b}.nc"
     if not dosya.exists():
         indir(dosya, la, lo, str(a), str(b), degiskenler=DEGISKENLER_YAGIS, url=url, key=key, dataset=DATASET)
     df = oku_yagis_kar(dosya)
-    out = df.loc[str(a):str(b)]
+    out = df.loc[str(a):str(b)]            # aralık başı etiketiyle: a 00:00 … b 23:00 − Δt (b günü son saati bir sonraki günün 00 UTC damgasını gerektirir)
     out.attrs.update(df.attrs)
     return out

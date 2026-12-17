@@ -62,10 +62,12 @@ def test_oku_yagis_kar_netcdf_saatlik_girdi_ve_eksik_degisken(tmp_path):
     _nc(tmp_path / "yk.nc", idx, tp=tp, sf=sf)
     df = el.oku_yagis_kar(tmp_path / "yk.nc")
     assert df.index.tz is not None and list(df.columns) == ["precipitation", "snowfall"]
+    assert df.index[0] == idx[0] - pd.Timedelta(hours=1)                                     # §48: aralık sonu → başı, tek kaydırma (−1 sa)
     assert df["precipitation"].iloc[0] == pytest.approx(1.2, abs=1e-3) and df["snowfall"].iloc[0] == 0.0      # ilk saat NaN değil, fark yok
     assert df["precipitation"].iloc[5] == pytest.approx(0.3, abs=1e-3) and df["snowfall"].iloc[5] == pytest.approx(0.2, abs=1e-3)
     assert np.isnan(df["precipitation"].iloc[3]) and df["snowfall"].iloc[3] == pytest.approx(0.2, abs=1e-3)  # eksik tp → yağmur NaN, kar korunur
-    assert df.attrs["isleme_surumu"] == "arco-saatlik-v2" and "fark alınmadı" in df.attrs["varsayim"] and "ρ_kar=100" in df.attrs["varsayim"]
+    assert df.attrs["isleme_surumu"] == "arco-saatlik-v3" and df.attrs["damga_sozlesmesi"] == "aralik_basi" and df.attrs["kaydirma_saat"] == -1.0
+    assert "fark alınmadı" in df.attrs["varsayim"] and "ρ_kar=100" in df.attrs["varsayim"]
     _nc(tmp_path / "eksik.nc", idx, tp=tp)
     with pytest.raises(ValueError, match="sf"):
         el.oku_yagis_kar(tmp_path / "eksik.nc")
@@ -114,13 +116,14 @@ def test_yagis_kar_ekle_hizalama_eksik_sifir_degil_model_basina_dogrulama(monkey
     monkeypatch.setattr("pvquant.io.arsiv_isinim._yedek_dizin", lambda ad: "/tmp/yok")
     idx = _idx(24)                                                                        # yalnız ilk gün → ikinci gün eksik
     df = pd.DataFrame({"precipitation": [0.0] * 23 + [3.0], "snowfall": [np.nan] * 24}, index=idx)   # kar girdisi tamamen eksik
-    df.attrs.update(varsayim="v", isleme_surumu="arco-saatlik-v2")
+    df.attrs.update(varsayim="v", isleme_surumu="arco-saatlik-v3", damga_sozlesmesi="aralik_basi", kar_yogunlugu_kg_m3=100.0)
     monkeypatch.setattr(el, "yagis_kar_serisi", lambda *a, **k: df)
     r = mm.yagis_kar_ekle(md, 37.7, 33.5, "2025-01-01", "2025-01-02", kirlenme=True, kar=True)
     y = r.precipitation
     assert len(y) == 48 and y.iloc[23] == 3.0 and y.iloc[0] == 0.0 and np.isnan(y.iloc[30])   # geçerli sıfır korunur; 2. gün NaN (eksik ≠ sıfır)
     k = r.kunye["yagis_kar"]
-    assert k["durum"] == "aktif" and k["aktif_modeller"] == ["kirlenme"] and k["kaynak"] == "era5_land" and k["isleme_surumu"] == "arco-saatlik-v2"
+    assert k["durum"] == "aktif" and k["aktif_modeller"] == ["kirlenme"] and k["kaynak"] == "era5_land" and k["isleme_surumu"] == "arco-saatlik-v3"
+    assert k["damga_sozlesmesi"] == "aralik_basi" and k["kar_yogunlugu_kg_m3"] == 100.0 and k["tetik_esigi_cm_saat"] == 1.0
     assert k["kirlenme"] == {"istenen": True, "durum": "aktif", "kapsama": pytest.approx(0.5), "toplam": 3.0}
     assert k["kar"]["durum"] == "girdi_yok" and r.snowfall is None                        # kar istendi ama girdisi yok → seri eklenmez, künye söyler
     r2 = mm.yagis_kar_ekle(md, 37.7, 33.5, "2025-01-01", "2025-01-02", kar=True)          # yalnız kar istendi, yağmur var ama istenmedi

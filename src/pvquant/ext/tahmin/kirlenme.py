@@ -28,8 +28,11 @@ def soiling_kimber(yagis_mm: pd.Series, gunluk_kayip: float = 0.0015, tavan: flo
                                 rain_accum_period=24)
 
 
+TETIK_ESIGI_CM_SAAT = 1.0   # NREL tam örtü tetiği (pvlib threshold_snowfall); 17.12.2026 §48: künyeye yazılır, değer değişmedi
+
+
 def kar_ortusu(kar_yagisi_cm_saat: pd.Series, poa: pd.Series, temp_air: pd.Series, tilt, hucre_sayisi_yukseklik: int = 12,
-               esik_cm_saat: float = 1.0) -> pd.DataFrame:
+               esik_cm_saat: float = TETIK_ESIGI_CM_SAAT) -> pd.DataFrame:
     """NREL kar modeli: örtü oranı (0–1) ve DC kayıp oranı. Kar yağışı ≥ eşik (1 cm/sa taze kar) → tam örtü; kayma ışınım+sıcaklıkla,
     miktar ∝ sin(eğim) × Δt. `tilt`: sabit derece ya da zaman serisi (izleyici saatlik yüzey eğimi; 17.12.2026 §46). Kar derinliği girdisi
     cm/sa taze kar — ERA5-Land su eşdeğerinden yoğunluk varsayımıyla türetilir (era5_land.KAR_YOGUNLUGU_KG_M3=100 ⇒ 1 mm = 1 cm)."""

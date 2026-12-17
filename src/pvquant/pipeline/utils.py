@@ -93,14 +93,14 @@ def _detect_timestep_minutes(index: pd.DatetimeIndex) -> int:
 
 # --- Faz 1.6 Adim 3.1: Meteo Alignment [BEGIN] ---
 def _birikim_hizala(s: pd.Series | None, target_index: pd.DatetimeIndex) -> pd.Series | None:
-    """17.12.2026 (FABLE_HANDOFF §46) — ARALIK TOPLAMI (birikim) serisini hedef indekse hizalar; yağış mm/aralık, kar cm/aralık.
-    Değer, damgasının BİTİRDİĞİ aralığa aittir (ERA5/Open-Meteo sözleşmesi: t damgası (t−Δt, t]). Doğrusal interpolasyon YAPILMAZ
-    (birikimde değer interpolasyonu kütleyi bozar ve komşu saatten sızdırır).
+    """17.12.2026 (FABLE_HANDOFF §46/§48) — ARALIK TOPLAMI (birikim) serisini hedef indekse hizalar; yağış mm/aralık, kar cm/aralık.
+    SÖZLEŞME (PVQuant, aralık BAŞI): damga t'deki değer [t, t+Δt) aralığına aittir — ghi ile aynı (era5.py ssrd, Open-Meteo ghi, era5_land tp/sf
+    §48'de buna çekilir). Doğrusal interpolasyon YAPILMAZ (değer interpolasyonu kütleyi bozar ve komşu aralıktan sızdırır).
       • aynı adım → reindex (özdeş; eksik damga NaN)
-      • kaynak kaba, hedef ince (1 sa → 15 dk) → oransal dağıtım: hedef adım, içine düştüğü kaynak aralığının değerinin (Δt_hedef/Δt_kaynak) katı;
-        kütle kaynak aralığı içinde kalır (öne/arkaya sızmaz); kaynak NaN → o aralığın tüm hedef adımları NaN; sıfır sıfır kalır
-      • kaynak ince, hedef kaba (15 dk → 1 sa) → (T−Δt_hedef, T] içindeki kaynak değerlerinin toplamı; pencerede NaN varsa NaN (eksik ≠ sıfır)
-    Hedef, kaynak aralığının dışında → NaN (uç değer tekrarı yok)."""
+      • kaynak kaba, hedef ince (1 sa → 15 dk / 5 dk) → oransal dağıtım: hedef adım T, içine düştüğü kaynak aralığı [t_j, t_j+Δt_k)'nin değerinin
+        (Δt_hedef/Δt_kaynak) katını alır; kütle kaynak aralığı içinde kalır; kaynak NaN → o aralığın tüm hedef adımları NaN; sıfır sıfır kalır
+      • kaynak ince, hedef kaba (15 dk → 1 sa) → [T, T+Δt_hedef) içindeki kaynak değerlerinin toplamı; pencerede NaN varsa NaN (eksik ≠ sıfır)
+    Hedef, kaynak kapsamı dışında → NaN (uç değer tekrarı yok)."""
     if s is None:
         return None
     s = s[~s.index.duplicated(keep="first")].sort_index()
@@ -109,29 +109,29 @@ def _birikim_hizala(s: pd.Series | None, target_index: pd.DatetimeIndex) -> pd.S
     src_dt, tgt_dt = _detect_timestep_hours(s.index), _detect_timestep_hours(target_index)
     if abs(src_dt - tgt_dt) < 1e-9:
         return s.reindex(target_index)
-    if src_dt > tgt_dt:   # oransal dağıtım
+    if src_dt > tgt_dt:   # oransal dağıtım — T ∈ [t_j, t_j + Δt_k)
         src_idx = s.index
-        j = np.searchsorted(src_idx.values, target_index.values, side="left")        # ilk kaynak damgası ≥ T → (t_{j-1}, t_j] aralığı
-        gecerli = j < len(src_idx)
+        j = np.searchsorted(src_idx.values, target_index.values, side="right") - 1      # son kaynak damgası ≤ T
+        gecerli = j >= 0
         jj = np.clip(j, 0, len(src_idx) - 1)
-        aralik_bas = src_idx[jj] - pd.Timedelta(hours=src_dt)
-        icinde = gecerli & (target_index.values > aralik_bas.values)
+        aralik_son = (src_idx[jj] + pd.Timedelta(hours=src_dt)).values
+        icinde = gecerli & (target_index.values < aralik_son)
         out = pd.Series(np.nan, index=target_index, dtype=float)
         deger = np.asarray(s.values, dtype=float)[jj] * (tgt_dt / src_dt)
         out[icinde] = deger[icinde]
         return out
-    # toplama (kaynak ince)
-    k = np.searchsorted(target_index.values, s.index.values, side="left")           # kaynak damgası t → T_k ≥ t (t > T_{k-1})
-    gecerli = k < len(target_index)
-    pencere_bas = (target_index[np.clip(k, 0, len(target_index) - 1)] - pd.Timedelta(hours=tgt_dt)).values
-    gecerli &= s.index.values > pencere_bas
-    g = pd.DataFrame({"k": k[gecerli], "v": np.asarray(s.values, dtype=float)[gecerli]})
+    # toplama (kaynak ince) — t ∈ [T_k, T_k + Δt_hedef)
+    k = np.searchsorted(target_index.values, s.index.values, side="right") - 1           # son hedef damgası ≤ t
+    gecerli = k >= 0
+    kk = np.clip(k, 0, len(target_index) - 1)
+    pencere_son = (target_index[kk] + pd.Timedelta(hours=tgt_dt)).values
+    gecerli &= s.index.values < pencere_son
+    g = pd.DataFrame({"k": kk[gecerli], "v": np.asarray(s.values, dtype=float)[gecerli]})
     top = g.groupby("k")["v"].agg(toplam=lambda v: v.sum(min_count=1), eksik=lambda v: v.isna().any())
     out = pd.Series(np.nan, index=target_index, dtype=float)
     vals = top["toplam"].where(~top["eksik"])
     out.iloc[top.index.values] = vals.values
     return out
-
 
 def _align_meteo_to_scada(
     meteo: MeteoData,
@@ -229,7 +229,7 @@ def _align_meteo_to_scada(
         longitude=meteo.longitude,
         timezone=meteo.timezone,
         kaynak=meteo.kaynak, nwp_model=meteo.nwp_model,   # v2.268: etiket kaybolmasın
-        # 17.12.2026 (§46): yağış/kar ARALIK TOPLAMI olarak hizalanır (interpolasyon yok); künye ve koşu bilgisi korunur —
+        # 17.12.2026 (§46/§48): yağış/kar ARALIK TOPLAMI olarak, aralık BAŞI sözleşmesiyle hizalanır (interpolasyon yok); künye korunur —
         # aksi hâlde kalibrasyon içindeki forecast_7day kirlenme/kar çarpanını göremez (eğitim ≠ tahmin fiziği).
         precipitation=_birikim_hizala(getattr(meteo, "precipitation", None), target_index),
         snowfall=_birikim_hizala(getattr(meteo, "snowfall", None), target_index),

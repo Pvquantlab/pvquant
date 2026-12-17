@@ -282,8 +282,12 @@ def yagis_kar_ekle(md, lat: float, lon: float, start: str, end: str, *, kirlenme
     k_kir = _model_kunye(kirlenme, kaps_y, round(float(yagis.sum()), 1) if kaps_y else None)
     k_kar = _model_kunye(kar, kaps_k, round(float(karr.sum()), 1) if kaps_k else None)
     aktif = [ad for ad, k in (("kirlenme", k_kir), ("kar", k_kar)) if k["durum"] == "aktif"]
+    from pvquant.ext.tahmin.kirlenme import TETIK_ESIGI_CM_SAAT
     kunye["yagis_kar"] = {"durum": ("aktif" if aktif else "girdi_yok"), "aktif_modeller": aktif, "kaynak": "era5_land",
-                          "isleme_surumu": df.attrs.get("isleme_surumu"), "varsayim": df.attrs.get("varsayim"), "kirlenme": k_kir, "kar": k_kar}
+                          "isleme_surumu": df.attrs.get("isleme_surumu"), "varsayim": df.attrs.get("varsayim"), "kirlenme": k_kir, "kar": k_kar,
+                          # §48: sözleşme/parametre künyesi (değerler değişmez; tüketici ikinci kaydırma yapmaz, ρ/eşik izlenebilir)
+                          "damga_sozlesmesi": df.attrs.get("damga_sozlesmesi"), "ham_damga": df.attrs.get("ham_damga"), "kaydirma_saat": df.attrs.get("kaydirma_saat"),
+                          "kar_yogunlugu_kg_m3": df.attrs.get("kar_yogunlugu_kg_m3"), "tetik_esigi_cm_saat": TETIK_ESIGI_CM_SAAT}
     return dataclasses.replace(md, kunye=kunye,
                                precipitation=(yagis.astype(float) if k_kir["durum"] == "aktif" else md.precipitation),
                                snowfall=(karr.astype(float) if k_kar["durum"] == "aktif" else md.snowfall))
