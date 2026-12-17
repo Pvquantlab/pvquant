@@ -34,10 +34,13 @@ def test_satirlar_hazirla_izlenebilir_ve_duplike_anahtari():
     assert ks.satirlar_hazirla("t", plant, {"hata": "yetersiz"}, deney_id="d", onay_veren="u", anonim_paylasim=True, yazilim_surumu="g") == []
 
 
-def _satir(santral, deney, temp, wmape, n=300, kap=1.0, created="2025-09-01", dbas="2025-06-27T00:00:00+00:00", dbit="2025-08-24T00:00:00+00:00"):
+def _satir(santral, deney, temp, wmape, n=300, kap=1.0, created="2025-09-01", dbas="2025-06-27T00:00:00+00:00", dbit="2025-08-24T00:00:00+00:00",
+           holdout=None, kabul=True):
+    """17.12 (holdout kapısı): holdout verilmezse doğrulama ile aynı fark korunmuş sayılır (wmape+5); kabul=False → Mod B kapısından geçmemiş plan."""
     return {"santral_h": santral, "deney_id": deney, "created_at": created, "mevsim": "yaz", "dogrulama_bas": dbas, "dogrulama_bit": dbit,
             "plan": {"ghi": "otomatik", "temp": temp, "wind": "otomatik"}, "kaynaklar": {"ghi": "cams", "temp": temp if temp != "otomatik" else "era5", "wind": "era5"},
-            "kapsama": {"ghi": 1.0, "temp": kap, "wind": kap}, "dogrulama": {"n": n, "wmape_pct": wmape}, "n_dogrulama": n}
+            "kapsama": {"ghi": 1.0, "temp": kap, "wind": kap}, "dogrulama": {"n": n, "wmape_pct": wmape}, "n_dogrulama": n,
+            "holdout": ({"n": n, "wmape_pct": wmape + 5.0} if holdout is None else holdout), "kabul": {"gecti": kabul, "sebep": None}}
 
 
 def test_oneri_kanit_yetersiz_varsayilan():
