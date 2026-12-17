@@ -491,7 +491,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
 /** v2.302 — yeni santral formu: künyenin zorunlu çekirdeği (ad, konum, kurulu güç) + isteğe bağlı
  *  eğim/azimut/AC tavanı. Panel tipi müşteri diliyle (tek/çift yüzlü); ayrıntılar sonra Santralım'dan. */
 function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: string) => void }) {
-  const [g, setG] = useState({ name: "", lat: "", lon: "", capacity_kwp: "", tilt: "", azimuth: "", ac_limit_kw: "", panel_tech: "bifacial", tz: "Europe/Istanbul" });
+  const [g, setG] = useState({ name: "", lat: "", lon: "", capacity_kwp: "", tilt: "", azimuth: "", ac_limit_kw: "", panel_tech: "", tz: "Europe/Istanbul" });   // 17.12 §52: panel tipi açık seçim (sessiz «bifacial» yok)
   const [hata, setHata] = useState<string | null>(null);
   const [mesgul, setMesgul] = useState(false);
   // 19.11 (canlı özellik testi, Bulgu 6): Escape = Vazgeç (⌘K paleti ve vitrin üst çubuğuyla tutarlı); gönderim sürerken kapanmaz
@@ -503,7 +503,9 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
   const al = (k: keyof typeof g) => (e: { target: { value: string } }) => setG({ ...g, [k]: e.target.value });
   const say = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
   const gonderF = async () => {
-    setHata(null); setMesgul(true);
+    setHata(null);
+    if (!g.panel_tech) { setHata("Panel tipini seçin (tek yüzlü / çift yüzlü) — varsayılan atanmaz."); return; }
+    setMesgul(true);
     try {
       const r = await api.santralEkle({
         name: g.name.trim(), lat: Number(g.lat.replace(",", ".")), lon: Number(g.lon.replace(",", ".")),
@@ -535,7 +537,8 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
             <label className="girdi-etiket">Kurulu güç (kWp)
               <input className="girdi" style={{ width: 110 }} inputMode="decimal" value={g.capacity_kwp} onChange={al("capacity_kwp")} /></label>
             <label className="girdi-etiket">Panel tipi
-              <select className="girdi" value={g.panel_tech} onChange={al("panel_tech")}>
+              <select className="girdi" value={g.panel_tech} onChange={al("panel_tech")} required>
+                <option value="">seçiniz (zorunlu)</option>
                 <option value="bifacial">çift yüzlü</option>
                 <option value="monofacial">tek yüzlü</option>
               </select></label>

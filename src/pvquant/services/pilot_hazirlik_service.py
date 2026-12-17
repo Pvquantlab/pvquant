@@ -20,7 +20,7 @@ import pandas as pd
 from pvquant.services.plant_spec_service import params_json
 
 SURUM = "2026-12-17"
-ALANLAR = ("panel_tipi", "bifasiyal", "izleyici", "ac_siniri_kw", "olcum_siniri", "devreye_alma_tarihi")
+ALANLAR = ("panel_tipi", "bifasiyal", "izleyici", "ac_siniri_kw", "olcum_siniri", "devreye_alma_tarihi")   # durumlar: DURUMLAR (§52)
 ETIKET = {"panel_tipi": "Panel tipi", "bifasiyal": "Bifasiyal (çift yüzlü)", "izleyici": "İzleyici (takip sistemi)", "ac_siniri_kw": "AC sınırı",
           "olcum_siniri": "Ölçüm sınırı", "devreye_alma_tarihi": "Devreye alma tarihi"}
 MIN_AY, MIN_GUN_AY = 3, 15
@@ -29,46 +29,96 @@ KIS_ILKBAHAR = {11, 12, 1, 2, 3, 4}
 
 
 # ------------------------------------------------------------------ A) künye tamlığı (SAF) ------------------------------------------------------------------
+PANEL_TIPLERI = ("monofacial", "bifacial")
+IZLEYICILER = ("sabit", "tek_eksen")
+DURUMLAR = ("dogrulandi", "eski", "beyan", "varsayilan", "eksik")
+
+
+def _normalize(ad: str, v):
+    """Onay değeri ile etkin değer aynı biçimde karşılaştırılır (sayı → float, metin → kırpılmış küçük harf, bool → bool, tarih → ISO)."""
+    if v is None or v == "":
+        return None
+    if ad == "bifasiyal":
+        return bool(v) if isinstance(v, bool) else str(v).strip().lower() in ("1", "true", "evet", "bifacial")
+    if ad == "ac_siniri_kw":
+        return round(float(v), 3)
+    if ad == "devreye_alma_tarihi":
+        return date.fromisoformat(str(v)[:10]).isoformat()
+    return str(v).strip().lower()
+
+
+def etkin_degerler(plant: dict, kunye: dict | None) -> dict:
+    """Her alanın ETKİN değeri + kaynağı + bağımsız belgeli doğrulama bayrağı. Tarihli künye (santral_kunye) plants kolonunun ÖNÜNDEDİR."""
+    pj = params_json(plant); kunye = kunye or {}
+    k_dogru = str(kunye.get("dogrulama") or "") in ("belgeli", "dogrulandi")
+    pt = plant.get("panel_tech")
+    pt_kaynak = pj.get("panel_tech_kaynak")   # 17.12 §52: «beyan» (istemci gönderdi) | «varsayilan» (eski API varsayılanı) | None (eski kayıt, bilinmiyor)
+    out = {
+        "panel_tipi": {"deger": pt, "kaynak": "plants.panel_tech", "belgeli": False, "varsayilan": None,
+                       "not": ("eski kayıt: API varsayılanı «bifacial» ile elle seçim ayırt edilemez; onay değerle verilmeli" if (pt and pt_kaynak is None)
+                               else "API varsayılanıyla yazılmış; açık seçim gerekir" if pt_kaynak == "varsayilan" else "istemci beyanı")},
+        "bifasiyal": {"deger": (None if pt is None else pt == "bifacial"), "kaynak": "panel tipinden türetilir", "belgeli": False, "varsayilan": None,
+                      "not": "bifasiyal kazanç (BG) yalnız bifasiyalde uydurulur (§43); panel tipi değişirse onayı eskir"},
+        "izleyici": {"deger": pj.get("izleyici"), "kaynak": "params_json.izleyici", "belgeli": False, "varsayilan": "sabit",
+                     "not": "yokken sabit eğim varsayılır; onay için gerçek değer yazılmalı"},
+        "ac_siniri_kw": {"deger": (kunye.get("ac_kw") if kunye.get("ac_kw") is not None else plant.get("ac_limit_kw")),
+                         "kaynak": ("santral_kunye.ac_kw" if kunye.get("ac_kw") is not None else "plants.ac_limit_kw"),
+                         "belgeli": bool(k_dogru and kunye.get("ac_kw") is not None), "varsayilan": None, "not": "kırpma ve AC aşımı taraması buna dayanır; değer tarihli santral bilgilerinden değiştirilir"},
+        "olcum_siniri": {"deger": kunye.get("olcum_siniri") or pj.get("olcum_siniri"), "kaynak": "santral_kunye.olcum_siniri", "belgeli": bool(k_dogru and kunye.get("olcum_siniri")),
+                         "varsayilan": None, "not": "inverter_ac | plant_gross_ac | pcc_net | settlement — karne ve FEM buna göre okunur"},
+        "devreye_alma_tarihi": {"deger": pj.get("devreye_alma_tarihi"), "kaynak": "params_json.devreye_alma_tarihi", "belgeli": False, "varsayilan": None,
+                                "not": "kalibrasyon penceresi bu tarihten önce başlamamalı; rampa taraması (B) bağımsız kanıt verir"},
+    }
+    return out
+
+
 def kunye_tamlik(plant: dict, kunye: dict | None = None) -> dict:
-    """SAF. `plant` = plants satırı (dict), `kunye` = santral_kunye.guncel() (None olabilir)."""
+    """SAF. Durum kuralları (17.12 §52 — onay bütünlüğü):
+      dogrulandi : bağımsız belgeli doğrulama (tarihli künye belgeli/doğrulandı) YA DA değerli onay (kunye_onay[alan].deger) == etkin değer (normalize)
+      eski       : değerli onay var ama etkin değer değişmiş (bağımlı alan dâhil: panel tipi değişince bifasiyal onayı da eskir)
+      beyan      : değer var, geçerli onay yok (eski kayıt onayı değer kanıtı taşımıyorsa da beyan — sessizce doğrulanmaz)
+      varsayilan : değer yok, model varsayılanla çalışıyor (izleyici → sabit)
+      eksik      : değer yok ve varsayılan yok
+    Null/eksik değer hiçbir zaman doğrulanmış sayılmaz."""
     pj = params_json(plant)
     onay = dict(pj.get("kunye_onay") or {})
-    kunye = kunye or {}
-    k_dogru = str(kunye.get("dogrulama") or "") in ("belgeli", "dogrulandi")
-
-    def alan(ad, deger, *, varsayilan=None, kaynak=None, kunye_onayli=False, not_=None):
-        if ad in onay and onay[ad].get("onay"):
-            durum = "dogrulandi"; kaynak = kaynak or "müşteri/operatör onayı"
-        elif kunye_onayli and deger is not None:
-            durum = "dogrulandi"; kaynak = kaynak or f"tarihli santral bilgileri ({kunye.get('dogrulama')})"
-        elif deger is not None:
-            durum = "beyan"
-        elif varsayilan is not None:
-            durum = "varsayilan"; deger = varsayilan
+    etkin = etkin_degerler(plant, kunye)
+    alanlar = {}
+    for ad, e in etkin.items():
+        deger = e["deger"]; o = onay.get(ad) or {}
+        kayit = {"etiket": ETIKET[ad], "deger": deger, "durum": None, "kaynak": e["kaynak"], "not": e["not"], "onay": None}
+        if o.get("onay"):
+            kayit["onay"] = {"kim": o.get("kim"), "zaman": o.get("zaman"), "deger": o.get("deger", None), "degerli": "deger" in o}
+        if e["belgeli"]:
+            kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} (tarihli santral bilgileri: {kunye.get('dogrulama')})"
+        elif deger is None:
+            if e["varsayilan"] is not None:
+                kayit["durum"] = "varsayilan"; kayit["deger"] = e["varsayilan"]; kayit["varsayilan_mi"] = True
+            else:
+                kayit["durum"] = "eksik"
+            if o.get("onay"):
+                kayit["not"] = (kayit["not"] or "") + "; mevcut onay değersiz alana uygulanmaz"
+        elif o.get("onay") and "deger" in o and o.get("deger") is not None:
+            try:
+                ayni = _normalize(ad, o["deger"]) == _normalize(ad, deger)
+            except (TypeError, ValueError):
+                ayni = False
+            if ayni:
+                kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} (onay: {o.get('kim') or '—'} {o.get('zaman') or ''})".strip()
+            else:
+                kayit["durum"] = "eski"; kayit["not"] = f"onaylanan değer «{o['deger']}» ≠ etkin «{deger}» — onay eskidi, yeniden onay gerekir"
+        elif o.get("onay"):
+            kayit["durum"] = "beyan"; kayit["not"] = "eski onay değer kanıtı taşımıyor — sessizce doğrulanmaz, yeniden onay gerekir"
         else:
-            durum = "eksik"
-        return {"etiket": ETIKET[ad], "deger": deger, "durum": durum, "kaynak": kaynak, "not": not_}
-
-    pt = plant.get("panel_tech")
-    alanlar = {
-        "panel_tipi": alan("panel_tipi", pt, kaynak="plants.panel_tech", not_="API varsayılanı «bifacial» ile elle seçim ayırt edilemez; onay gerekir"),
-        "bifasiyal": alan("bifasiyal", (None if pt is None else (pt == "bifacial")), kaynak="panel tipinden türetilir",
-                          not_="bifasiyal kazanç (BG) yalnız bifasiyalde uydurulur (§43)"),
-        "izleyici": alan("izleyici", pj.get("izleyici"), varsayilan="sabit", kaynak="params_json.izleyici",
-                         not_=("izleyicide eğim/azimut saatlik türetilir" if pj.get("izleyici") == "tek_eksen" else "yokken sabit eğim varsayılır")),
-        "ac_siniri_kw": alan("ac_siniri_kw", (kunye.get("ac_kw") if kunye.get("ac_kw") is not None else plant.get("ac_limit_kw")),
-                             kaynak=("santral_kunye.ac_kw" if kunye.get("ac_kw") is not None else "plants.ac_limit_kw"), kunye_onayli=k_dogru and kunye.get("ac_kw") is not None,
-                             not_="kırpma (clipping) ve AC aşımı taraması buna dayanır"),
-        "olcum_siniri": alan("olcum_siniri", kunye.get("olcum_siniri") or pj.get("olcum_siniri"), kaynak="santral_kunye.olcum_siniri",
-                             kunye_onayli=k_dogru and bool(kunye.get("olcum_siniri")), not_="inverter_ac | plant_gross_ac | pcc_net | settlement — karne ve FEM buna göre okunur"),
-        "devreye_alma_tarihi": alan("devreye_alma_tarihi", pj.get("devreye_alma_tarihi"), kaynak="params_json.devreye_alma_tarihi",
-                                    not_="kalibrasyon penceresi bu tarihten önce başlamamalı; rampa taraması (B) bağımsız kanıt verir"),
-    }
-    sayim = {d: sum(1 for a in alanlar.values() if a["durum"] == d) for d in ("dogrulandi", "beyan", "varsayilan", "eksik")}
-    kabul = sayim["eksik"] == 0 and sayim["varsayilan"] == 0 and sayim["beyan"] == 0
+            kayit["durum"] = "beyan"
+        alanlar[ad] = kayit
+    sayim = {d: sum(1 for a in alanlar.values() if a["durum"] == d) for d in DURUMLAR}
+    kabul = all(a["durum"] == "dogrulandi" for a in alanlar.values())
     return {"surum": SURUM, "alanlar": alanlar, "sayim": sayim, "kabul": kabul,
-            "kabul_satiri": ("☑ santral bilgileri tam ve onaylı" if kabul else f"☐ santral bilgileri: {sayim['eksik']} eksik, {sayim['varsayilan']} varsayılan, {sayim['beyan']} onaysız beyan"),
-            "not": "yalnız görünürlük; santral davranışı değişmez. Onay: PUT /v1/plants/{id}/pilot-hazirlik/onay"}
+            "kabul_satiri": ("☑ santral bilgileri tam ve onaylı" if kabul else
+                             f"☐ santral bilgileri: {sayim['eksik']} eksik, {sayim['varsayilan']} varsayılan, {sayim['beyan']} onaysız beyan, {sayim['eski']} eskimiş onay"),
+            "yazilabilir": {"panel_tipi": list(PANEL_TIPLERI), "izleyici": list(IZLEYICILER), "devreye_alma_tarihi": "ISO tarih"},
+            "not": "yalnız görünürlük; santral davranışı değişmez. Onay alan bazında ve değere bağlıdır: PUT /v1/plants/{id}/pilot-hazirlik/onay"}
 
 
 # ------------------------------------------------------- B) devreye alma rampası / kapasite basamağı (SAF) -------------------------------------------------------
@@ -153,25 +203,46 @@ def degerlendir(tenant_id, plant: dict) -> dict:
 
 
 def onayla(tenant_id, plant: dict, *, alanlar: list[str], aktor: str | None, degerler: dict | None = None) -> dict:
-    """Açık onay: params_json.kunye_onay[alan] = {onay, kim, zaman}; isteğe bağlı değer yazımı yalnız devreye_alma_tarihi (ISO tarih) ve
-    izleyici ('sabit'|'tek_eksen'). Başka alan değeri burada DEĞİŞTİRİLMEZ (AC/ölçüm sınırı tarihli künyeden; panel tipi santral ayarından)."""
+    """Alan bazında, DEĞERE BAĞLI onay (17.12 §52). Sıra: (1) izin verilen değerler yazılır — panel_tipi → plant_service.guncelle (denetim izi),
+    izleyici / devreye_alma_tarihi → params_json; (2) etkin değerler yeniden okunur; (3) her onaylanan alan için etkin değer None ya da
+    varsayılan ise REDDEDİLİR (eksik/varsayılan onaylanamaz); (4) kunye_onay[alan] = {onay, deger (normalize), kim, zaman}. Bağımlı alan:
+    panel_tipi onayı bifasiyal onayını da yazar (türetilmiş değerle). AC sınırı / ölçüm sınırı değeri burada yazılmaz (tarihli künye)."""
     from pvquant.services import plant_service
     kotu = [a for a in alanlar if a not in ALANLAR]
     if kotu:
         raise ValueError(f"bilinmeyen alan: {kotu}")
-    yaz = {}
+    yaz_pj, yaz_plant = {}, {}
     for k, v in (degerler or {}).items():
         if k == "devreye_alma_tarihi":
-            yaz[k] = date.fromisoformat(str(v)).isoformat()
+            yaz_pj[k] = date.fromisoformat(str(v)).isoformat()
         elif k == "izleyici":
-            if v not in ("sabit", "tek_eksen"):
+            if v not in IZLEYICILER:
                 raise ValueError("izleyici sabit|tek_eksen")
-            yaz[k] = v
+            yaz_pj[k] = v
+        elif k == "panel_tipi":
+            if v not in PANEL_TIPLERI:
+                raise ValueError("panel_tipi monofacial|bifacial")
+            yaz_plant["panel_tech"] = v; yaz_pj["panel_tech_kaynak"] = "beyan"
         else:
             raise ValueError(f"bu uçtan yazılamaz: {k}")
-    pj = params_json(plant)
+    if yaz_plant:
+        plant_service.guncelle(tenant_id, plant["id"], aktor_id=aktor, **yaz_plant)
+    if yaz_pj:
+        plant_service.params_birlestir(tenant_id, plant["id"], **yaz_pj)
+    guncel = plant_service.getir(tenant_id, plant["id"]) or plant
+    try:
+        from pvquant.services import santral_kunye_service as sk
+        kunye = sk.guncel(tenant_id, plant["id"])
+    except Exception:   # noqa: BLE001
+        kunye = None
+    etkin = etkin_degerler(dict(guncel), kunye)
+    pj = params_json(guncel)
     onay = dict(pj.get("kunye_onay") or {})
     z = datetime.utcnow().isoformat(timespec="seconds") + "Z"
-    for a in alanlar:
-        onay[a] = {"onay": True, "kim": aktor, "zaman": z}
-    return plant_service.params_birlestir(tenant_id, plant["id"], kunye_onay=onay, **yaz)
+    hedef = set(alanlar) | ({"bifasiyal"} if "panel_tipi" in alanlar else set())
+    for a in hedef:
+        deger = etkin[a]["deger"]
+        if deger is None:
+            raise ValueError(f"{a}: değer yok — eksik/varsayılan alan onaylanamaz; önce gerçek değeri girin")
+        onay[a] = {"onay": True, "deger": _normalize(a, deger), "kim": aktor, "zaman": z}
+    return plant_service.params_birlestir(tenant_id, plant["id"], kunye_onay=onay)

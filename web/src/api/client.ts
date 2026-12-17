@@ -1233,7 +1233,7 @@ export const api = {
   meteoTercihKaydet: (p: string, govde: { plan: MeteoPlan | null; pencere: "otomatik" | "operasyonel" | "tarihsel"; onay: true }): Promise<MeteoTercih> => gonder(`/v1/plants/${p}/meteo/tercih`, "PUT", govde),
   /** 17.12 (§51): pilot hazırlığı — künye tamlığı + devreye alma rampası (yalnız rapor); onay: alanları «doğrulandı» işaretler (editör/yönetici). */
   pilotHazirlik: async (p: string): Promise<PilotHazirlik | null> => { if (TABAN == null) return null; try { return await getir<PilotHazirlik>(`/v1/plants/${p}/pilot-hazirlik`); } catch { return null; } },
-  pilotHazirlikOnay: (p: string, govde: { alanlar: string[]; onay: true; degerler?: Record<string, string> }): Promise<{ kunye_onay: Record<string, unknown> }> => gonder(`/v1/plants/${p}/pilot-hazirlik/onay`, "PUT", govde),
+  pilotHazirlikOnay: (p: string, govde: { alanlar: string[]; onay: true; degerler?: Record<string, string> }): Promise<{ kunye_onay: Record<string, unknown>; panel_tech?: string | null }> => gonder(`/v1/plants/${p}/pilot-hazirlik/onay`, "PUT", govde),
   meteoKaynaklar: async (): Promise<MeteoKaynaklar | null> => { if (TABAN == null) return null; try { return await getir<MeteoKaynaklar>(`/v1/meteo/kaynaklar`); } catch { return null; } },
   /** 08.12 M2: seçilen kaynak planıyla kalibrasyon çalıştır (editor/admin, açık onay; sunucu planı doğrular; elle plan kapsamıyorsa 'atlandi'). */
   kalibrasyonCalistir: (p: string, govde: { meteo_plan: MeteoPlan | null; pencere: "otomatik" | "operasyonel" | "tarihsel"; hibrit: boolean; onay: true }): Promise<KalibrasyonCalistirSonuc> =>

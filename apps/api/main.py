@@ -449,7 +449,7 @@ class PlantIstek(BaseModel):
     capacity_kwp: float
     tilt: float | None = None
     azimuth: float | None = None
-    panel_tech: str = "bifacial"
+    panel_tech: str | None = None      # 17.12 §52: varsayılan YOK — gönderilmezse NULL (eksik) yazılır; eski istemciler göndermeye devam eder (geriye uyumlu)
     ac_limit_kw: float | None = None   # v2.302: kabuk formu AC tavanını da alır
 
 
@@ -465,7 +465,12 @@ def plant_ekle(p: PlantIstek, claims=Depends(yazma_yetkisi()), _kapi=Depends(kot
     except Exception:
         raise HTTPException(422, "saat dilimi geçersiz (IANA adı bekleniyor, ör. Europe/Istanbul)")
     try:
+        if p.panel_tech is not None and p.panel_tech not in ("monofacial", "bifacial"):
+            raise HTTPException(422, "panel_tech monofacial|bifacial (ya da boş: sonradan onayla girilir)")
         pid = plant_service.olustur(claims["tenant_id"], **p.model_dump())
+        # 17.12 §52: panel tipinin kaynağı — istemci gönderdiyse «beyan», göndermediyse NULL kalır (eksik; sessiz «bifacial» varsayımı yok)
+        if p.panel_tech is not None:
+            plant_service.params_birlestir(claims["tenant_id"], pid, panel_tech_kaynak="beyan")
     except ValueError as e:   # v2.302: yinelenen ad insan diliyle döner (500 değil)
         raise HTTPException(422, str(e))
     _denetim.kaydet("musteri", "santral_ekle", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="plant", nesne_id=pid,   # v2.602 (F4-H)
@@ -911,7 +916,9 @@ def pilot_hazirlik_onay_uc(plant_id: str, p: PilotOnayIstek, claims=Depends(yazm
         pj = _ph.onayla(claims["tenant_id"], dict(row), alanlar=p.alanlar, aktor=str(claims.get("sub") or claims.get("email") or ""), degerler=p.degerler)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    return {"kunye_onay": pj.get("kunye_onay"), "devreye_alma_tarihi": pj.get("devreye_alma_tarihi"), "izleyici": pj.get("izleyici")}
+    guncel = plant_service.getir(claims["tenant_id"], plant_id) or row
+    return {"kunye_onay": pj.get("kunye_onay"), "devreye_alma_tarihi": pj.get("devreye_alma_tarihi"), "izleyici": pj.get("izleyici"),
+            "panel_tech": dict(guncel).get("panel_tech"), "panel_tech_kaynak": pj.get("panel_tech_kaynak")}
 
 
 @app.put("/v1/plants/{plant_id}/meteo/tercih")
