@@ -71,7 +71,13 @@ def test_onayla_deger_yazar_null_reddeder_bagimli_alan_ve_yasak_alan(monkeypatch
     def guncelle(t, p, aktor_id=None, **k): durum["plant"].update({"panel_tech": k["panel_tech"]}); durum.setdefault("guncelle", []).append(k)
     def birlestir(t, p, **k): durum["plant"]["params_json"] = {**durum["plant"]["params_json"], **k}; return durum["plant"]["params_json"]
     monkeypatch.setattr(plant_service, "getir", getir); monkeypatch.setattr(plant_service, "guncelle", guncelle); monkeypatch.setattr(plant_service, "params_birlestir", birlestir)
-    monkeypatch.setattr(sk, "guncel", lambda t, p: None)
+    kunye = {"deger": None}
+    monkeypatch.setattr(sk, "guncel", lambda t, p: kunye["deger"])
+    monkeypatch.setattr(sk, "ilk_surum", lambda t, p, **k: 1)
+    def yeni_surum(t, p, *, gecerli_bas, aktor_id=None, kaynak="beyan", dogrulama="beyan", belge_adi=None, notlar=None, **alanlar):   # v2694: devreye alma tarihli künyeye
+        kunye["deger"] = {"devreye_alma_tarihi": alanlar["devreye_alma_tarihi"], "dogrulama": dogrulama, "gecerli_bas": str(gecerli_bas)}
+        durum["plant"]["params_json"]["isletmeye_giris"] = alanlar["devreye_alma_tarihi"]; return kunye["deger"]
+    monkeypatch.setattr(sk, "yeni_surum", yeni_surum)
     with pytest.raises(ValueError, match="onaylanamaz"):
         ph.onayla("t", durum["plant"], alanlar=["panel_tipi"], aktor="u")                                      # değer yok → red
     with pytest.raises(ValueError, match="onaylanamaz"):
@@ -79,9 +85,10 @@ def test_onayla_deger_yazar_null_reddeder_bagimli_alan_ve_yasak_alan(monkeypatch
     pj = ph.onayla("t", durum["plant"], alanlar=["panel_tipi", "izleyici", "devreye_alma_tarihi"], aktor="u",
                    degerler={"panel_tipi": "bifacial", "izleyici": "sabit", "devreye_alma_tarihi": "2025-03-01"})
     assert durum["guncelle"] == [{"panel_tech": "bifacial"}] and pj["panel_tech_kaynak"] == "beyan"              # mevcut mekanizma: plant_service.guncelle (denetim izi)
+    assert pj["isletmeye_giris"] == "2025-03-01" and kunye["deger"]["devreye_alma_tarihi"] == "2025-03-01"         # v2694: tarihli künye + eski alan çift yazımı
     on = pj["kunye_onay"]
     assert on["panel_tipi"]["deger"] == "bifacial" and on["bifasiyal"]["deger"] is True and on["izleyici"]["deger"] == "sabit" and on["devreye_alma_tarihi"]["deger"] == "2025-03-01"
-    assert ph.kunye_tamlik(durum["plant"])["alanlar"]["bifasiyal"]["durum"] == "dogrulandi"
+    assert ph.kunye_tamlik(durum["plant"], kunye["deger"])["alanlar"]["bifasiyal"]["durum"] == "dogrulandi"
     for kotu in ({"ac_siniri_kw": 5}, {"panel_tipi": "x"}, {"izleyici": "y"}):
         with pytest.raises(ValueError):
             ph.onayla("t", durum["plant"], alanlar=list(kotu), aktor="u", degerler=kotu)

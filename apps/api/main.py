@@ -633,6 +633,7 @@ class KunyeIstek(BaseModel):
     epias_santral_id: str | None = None
     sayac_kimligi: str | None = None
     olcum_siniri: str | None = None
+    devreye_alma_tarihi: str | None = None   # v2694 (§53): devreye alma / işletmeye giriş (YYYY-MM-DD); gecerli_bas ile karıştırılmaz
     kaynak: str = "beyan"
     dogrulama: str = "beyan"
     belge_adi: str | None = None

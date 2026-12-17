@@ -47,6 +47,16 @@ def _normalize(ad: str, v):
     return str(v).strip().lower()
 
 
+def _devreye_alan(plant: dict, kunye: dict | None) -> dict:
+    """v2694 (§53): tarihli künye → eski P3a alanı (isletmeye_giris) → ara anahtar; çelişki görünür; tarih uydurulmaz."""
+    from pvquant.services.santral_kunye_service import devreye_alma
+    d = devreye_alma(plant, kunye)
+    not_ = "kalibrasyon penceresi bu tarihten önce başlamamalı (tavsiye; otomatik kırpma yok); rampa taraması (B) bağımsız kanıt verir"
+    if d.get("not"):
+        not_ = d["not"] + "; " + not_
+    return {"deger": d["deger"], "kaynak": d["kaynak"] or "yok", "belgeli": d["belgeli"], "varsayilan": None, "not": not_, "celiski": d.get("celiski")}
+
+
 def etkin_degerler(plant: dict, kunye: dict | None) -> dict:
     """Her alanın ETKİN değeri + kaynağı + bağımsız belgeli doğrulama bayrağı. Tarihli künye (santral_kunye) plants kolonunun ÖNÜNDEDİR."""
     pj = params_json(plant); kunye = kunye or {}
@@ -66,8 +76,7 @@ def etkin_degerler(plant: dict, kunye: dict | None) -> dict:
                          "belgeli": bool(k_dogru and kunye.get("ac_kw") is not None), "varsayilan": None, "not": "kırpma ve AC aşımı taraması buna dayanır; değer tarihli santral bilgilerinden değiştirilir"},
         "olcum_siniri": {"deger": kunye.get("olcum_siniri") or pj.get("olcum_siniri"), "kaynak": "santral_kunye.olcum_siniri", "belgeli": bool(k_dogru and kunye.get("olcum_siniri")),
                          "varsayilan": None, "not": "inverter_ac | plant_gross_ac | pcc_net | settlement — karne ve FEM buna göre okunur"},
-        "devreye_alma_tarihi": {"deger": pj.get("devreye_alma_tarihi"), "kaynak": "params_json.devreye_alma_tarihi", "belgeli": False, "varsayilan": None,
-                                "not": "kalibrasyon penceresi bu tarihten önce başlamamalı; rampa taraması (B) bağımsız kanıt verir"},
+        "devreye_alma_tarihi": _devreye_alan(plant, kunye),
     }
     return out
 
@@ -117,7 +126,7 @@ def kunye_tamlik(plant: dict, kunye: dict | None = None) -> dict:
     return {"surum": SURUM, "alanlar": alanlar, "sayim": sayim, "kabul": kabul,
             "kabul_satiri": ("☑ santral bilgileri tam ve onaylı" if kabul else
                              f"☐ santral bilgileri: {sayim['eksik']} eksik, {sayim['varsayilan']} varsayılan, {sayim['beyan']} onaysız beyan, {sayim['eski']} eskimiş onay"),
-            "yazilabilir": {"panel_tipi": list(PANEL_TIPLERI), "izleyici": list(IZLEYICILER), "devreye_alma_tarihi": "ISO tarih"},
+            "yazilabilir": {"panel_tipi": list(PANEL_TIPLERI), "izleyici": list(IZLEYICILER), "devreye_alma_tarihi": "ISO tarih → tarihli santral bilgisi (santral_kunye) sürümü"},
             "not": "yalnız görünürlük; santral davranışı değişmez. Onay alan bazında ve değere bağlıdır: PUT /v1/plants/{id}/pilot-hazirlik/onay"}
 
 
@@ -211,10 +220,10 @@ def onayla(tenant_id, plant: dict, *, alanlar: list[str], aktor: str | None, deg
     kotu = [a for a in alanlar if a not in ALANLAR]
     if kotu:
         raise ValueError(f"bilinmeyen alan: {kotu}")
-    yaz_pj, yaz_plant = {}, {}
+    yaz_pj, yaz_plant, yaz_kunye = {}, {}, {}
     for k, v in (degerler or {}).items():
         if k == "devreye_alma_tarihi":
-            yaz_pj[k] = date.fromisoformat(str(v)).isoformat()
+            yaz_kunye[k] = date.fromisoformat(str(v)).isoformat()   # v2694: tarihli künyeye (santral_kunye) yazılır; isletmeye_giris çift yazım
         elif k == "izleyici":
             if v not in IZLEYICILER:
                 raise ValueError("izleyici sabit|tek_eksen")
@@ -229,6 +238,12 @@ def onayla(tenant_id, plant: dict, *, alanlar: list[str], aktor: str | None, deg
         plant_service.guncelle(tenant_id, plant["id"], aktor_id=aktor, **yaz_plant)
     if yaz_pj:
         plant_service.params_birlestir(tenant_id, plant["id"], **yaz_pj)
+    if yaz_kunye:
+        from pvquant.services import santral_kunye_service as sk
+        if sk.guncel(tenant_id, plant["id"]) is None:
+            sk.ilk_surum(tenant_id, plant["id"], dc_kwp=plant.get("capacity_kwp"), ac_kw=plant.get("ac_limit_kw"), aktor_id=aktor)
+        sk.yeni_surum(tenant_id, plant["id"], gecerli_bas=date.today(), aktor_id=aktor, kaynak="beyan", dogrulama="beyan",
+                      notlar="pilot hazırlığı onayı: devreye alma tarihi", **yaz_kunye)
     guncel = plant_service.getir(tenant_id, plant["id"]) or plant
     try:
         from pvquant.services import santral_kunye_service as sk
