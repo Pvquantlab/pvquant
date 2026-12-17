@@ -132,6 +132,8 @@ import { Cubuklar } from "./Cubuklar";
 const EAK_KAYNAK_ETIKET: Record<string, string> = { kurulu_guc: "kurulu güç", ac_tavani: "AC sınırı", eak_alani: "EAK alanı", gecici: "geçici kısıt", olay: "olay kaydı" };
 const PILOT_DURUM: Record<string, string> = { dogrulandi: "doğrulandı", eski: "onay eskidi", beyan: "beyan (onaysız)", varsayilan: "varsayılan", eksik: "eksik" };
 const PILOT_ALAN_ETIKET: Record<string, string> = { panel_tipi: "Panel tipi", bifasiyal: "Bifasiyal", izleyici: "İzleyici", ac_siniri_kw: "AC sınırı", olcum_siniri: "Ölçüm sınırı", devreye_alma_tarihi: "Devreye alma tarihi" };
+/** §54: değer eski params alanından (isletmeye_giris / ara anahtar) geliyorsa — tarihli kayda taşıma yalnız açık onayla, otomatik değil. */
+function eskiAlanMi(a: { deger: unknown; kaynak: string | null }): boolean { return a.deger != null && !!a.kaynak && a.kaynak.startsWith("params_json."); }
 const PILOT_GUVEN: Record<string, string> = { yuksek: "yüksek", orta: "orta", dusuk: "düşük" };
 function eakKaynakEtiketi(kaynak: string): string { return kaynak.split("+").map((p) => EAK_KAYNAK_ETIKET[p] ?? p).join(" + "); }
 function eakGucMetni(mw: number): string { return mw >= 1 ? `${sayiTr(mw, 2)} MW` : `${sayiTr(Math.round(mw * 1000))} kW`; }
@@ -933,6 +935,16 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               ? <><span className="kunye-durum eksik">Tanımlı değil</span><span className="kunye-not">santral ayarlarından girilir</span></>
               : <span className="kunye-sayi">{sayiTr(o.ac_tavani_kw)} kW</span>}</dd></div>
             <div><dt>Eğim / azimut</dt><dd><span className="kunye-sayi">{o.egim_azimut}</span></dd></div>
+            {/* 17.12 (§54): devreye alma / işletmeye giriş tarihi — etkin kaynak, onay durumu, çelişki (pilot hazırlığı verisinden; yalnız bilgi) */}
+            <div><dt>Devreye alma tarihi</dt>
+              <dd>{pilotHaz === undefined ? <span className="kunye-not">yükleniyor…</span>
+                : !pilotHaz?.kunye.alanlar.devreye_alma_tarihi ? <span className="kunye-durum eksik">Okunamadı</span>
+                : (() => { const a = pilotHaz.kunye.alanlar.devreye_alma_tarihi; return a.deger == null
+                    ? <><span className="kunye-durum eksik">Bilinmiyor</span><span className="kunye-not">tarih uydurulmaz; pilot hazırlığı kartından girilir</span></>
+                    : <><span className="kunye-sayi">{String(a.deger)}</span>{" "}
+                        <span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eski" ? "rozet-uyari" : "rozet-notr"}`} title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span>
+                        {a.kaynak && <span className="kunye-not">{a.kaynak}</span>}
+                        {a.celiski && a.celiski.length > 0 && <span className="kunye-not rozet-uyari" style={{ padding: "0 4px" }}>çelişki: {a.celiski.join(", ")} — tarihli kayıt geçerli</span>}</>; })()}</dd></div>
             <div><dt>Saat dilimi</dt><dd><span className="kunye-sayi">{o.tz}</span></dd></div>
             <div><dt>Son veri</dt>
               <dd>{s.son_scada == null
@@ -1009,10 +1021,12 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                               <option value="">panel tipi seçin</option><option value="monofacial">tek yüzlü</option><option value="bifacial">çift yüzlü</option></select>}
                             {yazilabilir && ad === "izleyici" && <select className="girdi" value={girdi} onChange={(e) => setPilotGirdi({ ...pilotGirdi, [ad]: e.target.value })}>
                               <option value="">izleyici seçin</option><option value="sabit">sabit eğim</option><option value="tek_eksen">tek eksenli izleyici</option></select>}
-                            {yazilabilir && ad === "devreye_alma_tarihi" && <input className="girdi" type="date" value={girdi} onChange={(e) => setPilotGirdi({ ...pilotGirdi, [ad]: e.target.value })} />}
+                            {yazilabilir && ad === "devreye_alma_tarihi" && <input className="girdi" type="date" value={girdi || (eskiAlanMi(a) ? String(a.deger) : "")} onChange={(e) => setPilotGirdi({ ...pilotGirdi, [ad]: e.target.value })} />}
                             {" "}
                             {yazilabilir
-                              ? <button type="button" className="dugme" disabled={mesgul || !girdi} onClick={() => pilotOnayla(ad, girdi)}>Değeri kaydet ve onayla</button>
+                              ? <button type="button" className="dugme" disabled={mesgul || !(girdi || (ad === "devreye_alma_tarihi" && eskiAlanMi(a)))}
+                                  onClick={() => pilotOnayla(ad, girdi || String(a.deger))}>
+                                  {ad === "devreye_alma_tarihi" && eskiAlanMi(a) && !girdi ? "Eski kaydı tarihli bilgiye taşı ve onayla" : "Değeri kaydet ve onayla"}</button>
                               : (a.durum === "beyan" || a.durum === "eski") && a.deger != null
                                 ? <button type="button" className="dugme" disabled={mesgul} onClick={() => pilotOnayla(ad)}>Bu değer doğru, onayla</button>
                                 : <span>değer tarihli santral bilgilerinden girilir</span>}

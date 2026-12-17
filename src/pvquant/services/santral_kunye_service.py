@@ -267,8 +267,41 @@ def sozluk() -> dict:
             "olcum_sinirlari": list(OLCUM_SINIRLARI), "kaynaklar": list(KAYNAKLAR), "dogrulamalar": list(DOGRULAMALAR)}
 
 
+# ---- alan bazında belge durumu (saf, §54) --------------------------------------------------------------------------------
+def alan_belgeleri(tarihce: list[dict] | None) -> dict:
+    """SAF. `dogrulama` satır düzeyindedir (sürümün tamamı için). Bir alanın belgeli sayılması için: o alanın DEĞERİNİ en son değiştiren
+    (ya da ilk kez dolduran) sürümün dogrulama'sı belgeli/doğrulandı olmalı ve değer o sürümden beri değişmemiş olmalı. Böylece yalnız
+    devreye alma tarihini «beyan» olarak ekleyen yeni sürüm, önceki belgeli AC/ölçüm sınırını DÜŞÜRMEZ (§54 madde 3). Girdi: `tarihce()`
+    (yeniden eskiye) ya da herhangi sıra; çıktı: alan → {{deger, dogrulama, belge_adi, gecerli_bas, kunye_id}} (yalnız dolu alanlar)."""
+    if not tarihce:
+        return {}
+    sirali = sorted(tarihce, key=lambda r: (str(r.get("gecerli_bas") or ""), int(r.get("id") or 0)))   # eskiden yeniye
+    out: dict = {}
+    onceki: dict = {}
+    for r in sirali:
+        for k in ALANLAR:
+            v = r.get(k)
+            if v is None:
+                continue
+            if k not in onceki or onceki[k] != v:
+                out[k] = {"deger": v, "dogrulama": r.get("dogrulama") or "beyan", "belge_adi": r.get("belge_adi"), "gecerli_bas": r.get("gecerli_bas"), "kunye_id": r.get("id")}
+            onceki[k] = v
+    return out
+
+
+def alan_belgeli(alan: str, kunye: dict | None, tarihce: list[dict] | None = None) -> bool:
+    """SAF. Tarihçe verilmişse alan bazında (bkz. alan_belgeleri); verilmemişse satır düzeyi (eski davranış)."""
+    k = kunye or {}
+    if k.get(alan) is None:
+        return False
+    if tarihce:
+        b = alan_belgeleri(tarihce).get(alan)
+        return bool(b and b["dogrulama"] in ("belgeli", "dogrulandi") and str(b["deger"]) == str(k.get(alan)))
+    return str(k.get("dogrulama") or "") in ("belgeli", "dogrulandi")
+
+
 # ---- devreye alma tarihi (saf, v2694 §53) ------------------------------------------------------------------------------
-def devreye_alma(plant: dict, kunye: dict | None) -> dict:
+def devreye_alma(plant: dict, kunye: dict | None, tarihce: list[dict] | None = None) -> dict:
     """SAF. Deterministik öncelik: tarihli künye (güncel sürüm) `devreye_alma_tarihi` → params_json.isletmeye_giris (v2.518 P3a, /kunye-tarihler)
     → params_json.devreye_alma_tarihi (PR #111 ara anahtar). Çelişki: tarihli değer varken eski alan farklıysa raporlanır; tarihli kazanır.
     Hiçbir yerde tarih UYDURULMAZ; hepsi yoksa deger None. Sürüm geçerliliği (gecerli_bas) ile ilgisi yok."""
@@ -281,7 +314,7 @@ def devreye_alma(plant: dict, kunye: dict | None) -> dict:
         except ValueError:
             return None
     tarihli = _iso(k.get("devreye_alma_tarihi")); eski = _iso(pj.get("isletmeye_giris")); ara = _iso(pj.get("devreye_alma_tarihi"))
-    belgeli = bool(tarihli and str(k.get("dogrulama") or "") in ("belgeli", "dogrulandi"))
+    belgeli = bool(tarihli) and alan_belgeli("devreye_alma_tarihi", k, tarihce)
     if tarihli:
         celiski = [f"{ad}={v}" for ad, v in (("isletmeye_giris", eski), ("params.devreye_alma_tarihi", ara)) if v and v != tarihli]
         return {"deger": tarihli, "kaynak": "santral_kunye.devreye_alma_tarihi", "belgeli": belgeli, "celiski": celiski or None,

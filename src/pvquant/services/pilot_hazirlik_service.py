@@ -47,20 +47,22 @@ def _normalize(ad: str, v):
     return str(v).strip().lower()
 
 
-def _devreye_alan(plant: dict, kunye: dict | None) -> dict:
-    """v2694 (§53): tarihli künye → eski P3a alanı (isletmeye_giris) → ara anahtar; çelişki görünür; tarih uydurulmaz."""
+def _devreye_alan(plant: dict, kunye: dict | None, tarihce: list[dict] | None = None) -> dict:
+    """v2694 (§53): tarihli künye → eski P3a alanı (isletmeye_giris) → ara anahtar; çelişki görünür; tarih uydurulmaz. §54: belge alan bazında."""
     from pvquant.services.santral_kunye_service import devreye_alma
-    d = devreye_alma(plant, kunye)
+    d = devreye_alma(plant, kunye, tarihce)
     not_ = "kalibrasyon penceresi bu tarihten önce başlamamalı (tavsiye; otomatik kırpma yok); rampa taraması (B) bağımsız kanıt verir"
     if d.get("not"):
         not_ = d["not"] + "; " + not_
     return {"deger": d["deger"], "kaynak": d["kaynak"] or "yok", "belgeli": d["belgeli"], "varsayilan": None, "not": not_, "celiski": d.get("celiski")}
 
 
-def etkin_degerler(plant: dict, kunye: dict | None) -> dict:
-    """Her alanın ETKİN değeri + kaynağı + bağımsız belgeli doğrulama bayrağı. Tarihli künye (santral_kunye) plants kolonunun ÖNÜNDEDİR."""
+def etkin_degerler(plant: dict, kunye: dict | None, tarihce: list[dict] | None = None) -> dict:
+    """Her alanın ETKİN değeri + kaynağı + bağımsız belgeli doğrulama bayrağı. Tarihli künye (santral_kunye) plants kolonunun ÖNÜNDEDİR.
+    §54: belge bayrağı ALAN BAZINDA (santral_kunye_service.alan_belgeli; tarihçe verilmezse satır düzeyi) — yalnız devreye alma tarihi ekleyen
+    «beyan» sürüm, önceki belgeli AC / ölçüm sınırını düşürmez."""
+    from pvquant.services.santral_kunye_service import alan_belgeli
     pj = params_json(plant); kunye = kunye or {}
-    k_dogru = str(kunye.get("dogrulama") or "") in ("belgeli", "dogrulandi")
     pt = plant.get("panel_tech")
     pt_kaynak = pj.get("panel_tech_kaynak")   # 17.12 §52: «beyan» (istemci gönderdi) | «varsayilan» (eski API varsayılanı) | None (eski kayıt, bilinmiyor)
     out = {
@@ -73,15 +75,15 @@ def etkin_degerler(plant: dict, kunye: dict | None) -> dict:
                      "not": "yokken sabit eğim varsayılır; onay için gerçek değer yazılmalı"},
         "ac_siniri_kw": {"deger": (kunye.get("ac_kw") if kunye.get("ac_kw") is not None else plant.get("ac_limit_kw")),
                          "kaynak": ("santral_kunye.ac_kw" if kunye.get("ac_kw") is not None else "plants.ac_limit_kw"),
-                         "belgeli": bool(k_dogru and kunye.get("ac_kw") is not None), "varsayilan": None, "not": "kırpma ve AC aşımı taraması buna dayanır; değer tarihli santral bilgilerinden değiştirilir"},
-        "olcum_siniri": {"deger": kunye.get("olcum_siniri") or pj.get("olcum_siniri"), "kaynak": "santral_kunye.olcum_siniri", "belgeli": bool(k_dogru and kunye.get("olcum_siniri")),
+                         "belgeli": alan_belgeli("ac_kw", kunye, tarihce), "varsayilan": None, "not": "kırpma ve AC aşımı taraması buna dayanır; değer tarihli santral bilgilerinden değiştirilir"},
+        "olcum_siniri": {"deger": kunye.get("olcum_siniri") or pj.get("olcum_siniri"), "kaynak": "santral_kunye.olcum_siniri", "belgeli": alan_belgeli("olcum_siniri", kunye, tarihce),
                          "varsayilan": None, "not": "inverter_ac | plant_gross_ac | pcc_net | settlement — karne ve FEM buna göre okunur"},
-        "devreye_alma_tarihi": _devreye_alan(plant, kunye),
+        "devreye_alma_tarihi": _devreye_alan(plant, kunye, tarihce),
     }
     return out
 
 
-def kunye_tamlik(plant: dict, kunye: dict | None = None) -> dict:
+def kunye_tamlik(plant: dict, kunye: dict | None = None, tarihce: list[dict] | None = None) -> dict:
     """SAF. Durum kuralları (17.12 §52 — onay bütünlüğü):
       dogrulandi : bağımsız belgeli doğrulama (tarihli künye belgeli/doğrulandı) YA DA değerli onay (kunye_onay[alan].deger) == etkin değer (normalize)
       eski       : değerli onay var ama etkin değer değişmiş (bağımlı alan dâhil: panel tipi değişince bifasiyal onayı da eskir)
@@ -91,7 +93,7 @@ def kunye_tamlik(plant: dict, kunye: dict | None = None) -> dict:
     Null/eksik değer hiçbir zaman doğrulanmış sayılmaz."""
     pj = params_json(plant)
     onay = dict(pj.get("kunye_onay") or {})
-    etkin = etkin_degerler(plant, kunye)
+    etkin = etkin_degerler(plant, kunye, tarihce)
     alanlar = {}
     for ad, e in etkin.items():
         deger = e["deger"]; o = onay.get(ad) or {}
@@ -99,7 +101,7 @@ def kunye_tamlik(plant: dict, kunye: dict | None = None) -> dict:
         if o.get("onay"):
             kayit["onay"] = {"kim": o.get("kim"), "zaman": o.get("zaman"), "deger": o.get("deger", None), "degerli": "deger" in o}
         if e["belgeli"]:
-            kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} (tarihli santral bilgileri: {kunye.get('dogrulama')})"
+            kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} (tarihli santral bilgileri: belgeli/doğrulanmış sürüm)"
         elif deger is None:
             if e["varsayilan"] is not None:
                 kayit["durum"] = "varsayilan"; kayit["deger"] = e["varsayilan"]; kayit["varsayilan_mi"] = True
@@ -192,12 +194,12 @@ def degerlendir(tenant_id, plant: dict) -> dict:
     from pvquant.services import santral_kunye_service as sk
     from pvquant.services.ingest_service import scada_oku
     try:
-        kunye = sk.guncel(tenant_id, plant["id"])
+        kunye = sk.guncel(tenant_id, plant["id"]); tarihce = sk.tarihce(tenant_id, plant["id"])
     except Exception as e:   # noqa: BLE001 — künye tablosu yoksa/erişilemezse tamlık yine hesaplanır
-        kunye = None; kunye_hata = f"{type(e).__name__}"
+        kunye = None; tarihce = None; kunye_hata = f"{type(e).__name__}"
     else:
         kunye_hata = None
-    tam = kunye_tamlik(plant, kunye)
+    tam = kunye_tamlik(plant, kunye, tarihce)
     if kunye_hata:
         tam["not"] += f"; tarihli künye okunamadı ({kunye_hata})"
     try:
@@ -217,6 +219,7 @@ def onayla(tenant_id, plant: dict, *, alanlar: list[str], aktor: str | None, deg
     varsayılan ise REDDEDİLİR (eksik/varsayılan onaylanamaz); (4) kunye_onay[alan] = {onay, deger (normalize), kim, zaman}. Bağımlı alan:
     panel_tipi onayı bifasiyal onayını da yazar (türetilmiş değerle). AC sınırı / ölçüm sınırı değeri burada yazılmaz (tarihli künye)."""
     from pvquant.services import plant_service
+    from pvquant.services import santral_kunye_service as sk
     kotu = [a for a in alanlar if a not in ALANLAR]
     if kotu:
         raise ValueError(f"bilinmeyen alan: {kotu}")
@@ -239,18 +242,23 @@ def onayla(tenant_id, plant: dict, *, alanlar: list[str], aktor: str | None, deg
     if yaz_pj:
         plant_service.params_birlestir(tenant_id, plant["id"], **yaz_pj)
     if yaz_kunye:
-        from pvquant.services import santral_kunye_service as sk
         if sk.guncel(tenant_id, plant["id"]) is None:
             sk.ilk_surum(tenant_id, plant["id"], dc_kwp=plant.get("capacity_kwp"), ac_kw=plant.get("ac_limit_kw"), aktor_id=aktor)
+        eski_pj = params_json(plant)
+        tasima = str(eski_pj.get("isletmeye_giris") or "")[:10] == yaz_kunye["devreye_alma_tarihi"]
         sk.yeni_surum(tenant_id, plant["id"], gecerli_bas=date.today(), aktor_id=aktor, kaynak="beyan", dogrulama="beyan",
-                      notlar="pilot hazırlığı onayı: devreye alma tarihi", **yaz_kunye)
+                      notlar=("pilot hazırlığı onayı: eski alandan (isletmeye_giris) açık onayla tarihli kayda taşındı" if tasima else "pilot hazırlığı onayı: devreye alma tarihi"),
+                      **yaz_kunye)   # §54: otomatik geri dolum YOK — yalnız yetkili kullanıcının açık onayıyla; önceki sürüm tarihçede kalır
     guncel = plant_service.getir(tenant_id, plant["id"]) or plant
     try:
-        from pvquant.services import santral_kunye_service as sk
         kunye = sk.guncel(tenant_id, plant["id"])
     except Exception:   # noqa: BLE001
         kunye = None
-    etkin = etkin_degerler(dict(guncel), kunye)
+    try:
+        tarihce_son = sk.tarihce(tenant_id, plant["id"]) if yaz_kunye or kunye else None
+    except Exception:   # noqa: BLE001
+        tarihce_son = None
+    etkin = etkin_degerler(dict(guncel), kunye, tarihce_son)
     pj = params_json(guncel)
     onay = dict(pj.get("kunye_onay") or {})
     z = datetime.utcnow().isoformat(timespec="seconds") + "Z"

@@ -1156,7 +1156,7 @@ export interface PortfoyKararYaniti { id?: string; onay_durumu?: OnayDurumu; gec
 /** 17.12.2026 (§51) — pilot alım sertleştirme: künye tamlığı + devreye alma rampası (apps/api/main.py /pilot-hazirlik ↔ pilot_hazirlik_service). */
 export type KunyeDurum = "dogrulandi" | "eski" | "beyan" | "varsayilan" | "eksik";
 export interface KunyeAlan { etiket: string; deger: string | number | boolean | null; durum: KunyeDurum; kaynak: string | null; not: string | null;
-  onay?: { kim: string | null; zaman: string | null; deger: unknown; degerli: boolean } | null; varsayilan_mi?: boolean }
+  onay?: { kim: string | null; zaman: string | null; deger: unknown; degerli: boolean } | null; varsayilan_mi?: boolean; celiski?: string[] | null }
 export interface PilotHazirlik {
   surum: string;
   kunye: { alanlar: Record<string, KunyeAlan>; sayim: Record<KunyeDurum, number>; kabul: boolean; kabul_satiri: string; not: string;
