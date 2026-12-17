@@ -470,7 +470,10 @@ def plant_ekle(p: PlantIstek, claims=Depends(yazma_yetkisi()), _kapi=Depends(kot
         pid = plant_service.olustur(claims["tenant_id"], **p.model_dump())
         # 17.12 §52: panel tipinin kaynağı — istemci gönderdiyse «beyan», göndermediyse NULL kalır (eksik; sessiz «bifacial» varsayımı yok)
         if p.panel_tech is not None:
-            plant_service.params_birlestir(claims["tenant_id"], pid, panel_tech_kaynak="beyan")
+            try:
+                plant_service.params_birlestir(claims["tenant_id"], pid, panel_tech_kaynak="beyan")
+            except Exception as e:   # noqa: BLE001 — kaynak künyesi yardımcı bilgidir; santral kaydını düşürmez (yoksa tamlık «beyan (kaynak bilinmiyor)» der)
+                print("[pilot][panel_tech_kaynak] yazılamadı:", type(e).__name__)
     except ValueError as e:   # v2.302: yinelenen ad insan diliyle döner (500 değil)
         raise HTTPException(422, str(e))
     _denetim.kaydet("musteri", "santral_ekle", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="plant", nesne_id=pid,   # v2.602 (F4-H)
