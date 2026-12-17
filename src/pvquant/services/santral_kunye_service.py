@@ -269,8 +269,9 @@ def sozluk() -> dict:
 
 # ---- alan bazında belge durumu (saf, §54) --------------------------------------------------------------------------------
 def alan_belgeleri(tarihce: list[dict] | None) -> dict:
-    """SAF. `dogrulama` satır düzeyindedir (sürümün tamamı için). Bir alanın belgeli sayılması için: o alanın DEĞERİNİ en son değiştiren
-    (ya da ilk kez dolduran) sürümün dogrulama'sı belgeli/doğrulandı olmalı ve değer o sürümden beri değişmemiş olmalı. Böylece yalnız
+    """SAF. `dogrulama` satır düzeyindedir (sürümün tamamı için). Bir alanın belgeli sayılması için: değerin son değişiminden (ya da ilk
+    dolduruluşundan) bu yana aynı değeri taşıyan sürümler arasında en az biri belgeli/doğrulanmış olmalı (en güçlü dogrulama alınır; değer
+    değişince sıfırlanır). Böylece yalnız
     devreye alma tarihini «beyan» olarak ekleyen yeni sürüm, önceki belgeli AC/ölçüm sınırını DÜŞÜRMEZ (§54 madde 3). Girdi: `tarihce()`
     (yeniden eskiye) ya da herhangi sıra; çıktı: alan → {{deger, dogrulama, belge_adi, gecerli_bas, kunye_id}} (yalnız dolu alanlar)."""
     if not tarihce:
@@ -278,13 +279,17 @@ def alan_belgeleri(tarihce: list[dict] | None) -> dict:
     sirali = sorted(tarihce, key=lambda r: (str(r.get("gecerli_bas") or ""), int(r.get("id") or 0)))   # eskiden yeniye
     out: dict = {}
     onceki: dict = {}
+    GUC = {"beyan": 0, "belgeli": 1, "dogrulandi": 2}
     for r in sirali:
+        dog = r.get("dogrulama") or "beyan"
         for k in ALANLAR:
             v = r.get(k)
             if v is None:
                 continue
-            if k not in onceki or onceki[k] != v:
-                out[k] = {"deger": v, "dogrulama": r.get("dogrulama") or "beyan", "belge_adi": r.get("belge_adi"), "gecerli_bas": r.get("gecerli_bas"), "kunye_id": r.get("id")}
+            if k not in onceki or str(onceki[k]) != str(v):      # değer değişti (ya da ilk kez doldu): belge durumu bu sürümden başlar
+                out[k] = {"deger": v, "dogrulama": dog, "belge_adi": r.get("belge_adi"), "gecerli_bas": r.get("gecerli_bas"), "kunye_id": r.get("id")}
+            elif GUC.get(dog, 0) > GUC.get(out[k]["dogrulama"], 0):   # aynı değeri yeniden beyan eden daha güçlü (belgeli/doğrulanmış) sürüm belgeyi yükseltir
+                out[k].update(dogrulama=dog, belge_adi=r.get("belge_adi"), gecerli_bas=r.get("gecerli_bas"), kunye_id=r.get("id"))
             onceki[k] = v
     return out
 

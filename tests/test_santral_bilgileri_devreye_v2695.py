@@ -28,6 +28,11 @@ def test_alan_belgeleri_degeri_degistiren_surumun_dogrulamasi():
     V3 = {**V2, "id": 3, "gecerli_bas": "2025-12-18", "ac_kw": 850.0}                        # AC değeri beyan sürümde değişti → belge düşer
     assert sk.alan_belgeli("ac_kw", V3, [V3, V2, V1]) is False and sk.alan_belgeli("olcum_siniri", V3, [V3, V2, V1]) is True
     assert sk.alan_belgeleri(None) == {} and sk.alan_belgeleri([]) == {}
+    # CI bulgusu: ilk sürüm (kayit/beyan) aynı AC değerini taşırken SONRAKİ belgeli sürüm aynı değeri yeniden beyan eder → belgeli (değer değişmedi)
+    V0 = {"id": 0, "gecerli_bas": "2000-01-01", "dc_kwp": 1000.0, "ac_kw": 800.0, "olcum_siniri": None, "devreye_alma_tarihi": None, "dogrulama": "beyan", "belge_adi": None}
+    V1b = {**V1, "gecerli_bas": "2025-01-01"}
+    b2 = sk.alan_belgeleri([V2, V1b, V0]); assert b2["ac_kw"]["dogrulama"] == "belgeli" and b2["ac_kw"]["kunye_id"] == 1 and b2["dc_kwp"]["dogrulama"] == "belgeli"
+    assert sk.alan_belgeli("ac_kw", V2, [V2, V1b, V0]) is True
 
 
 def test_madde3_tarih_only_surum_belgeli_ac_ve_olcum_sinirini_korur():
