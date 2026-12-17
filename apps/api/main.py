@@ -881,6 +881,39 @@ def meteo_tercih_oku_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
     return t or {"plan": None, "pencere": "otomatik", "guncelleme": None, "guncelleyen": None}
 
 
+@app.get("/v1/plants/{plant_id}/pilot-hazirlik")
+def pilot_hazirlik_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
+    """17.12.2026 (§51, pilot alım sertleştirme): künye tamlığı (dogrulandi/beyan/varsayilan/eksik) + devreye alma rampası/kapasite basamağı
+    (yalnız tavsiye). Yalnız okur; santral davranışı/kalibrasyon değişmez."""
+    from pvquant.services import pilot_hazirlik_service as _ph
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    return _ph.degerlendir(claims["tenant_id"], dict(row))
+
+
+class PilotOnayIstek(BaseModel):
+    alanlar: list[str]
+    onay: bool
+    degerler: dict | None = None   # yalnız devreye_alma_tarihi (ISO) ve izleyici (sabit|tek_eksen)
+
+
+@app.put("/v1/plants/{plant_id}/pilot-hazirlik/onay")
+def pilot_hazirlik_onay_uc(plant_id: str, p: PilotOnayIstek, claims=Depends(yazma_yetkisi())):
+    """Künye alanlarını açık onayla «doğrulandı» işaretler (params_json.kunye_onay); AC/ölçüm sınırı/panel tipi değerleri burada değişmez."""
+    from pvquant.services import pilot_hazirlik_service as _ph
+    if not p.onay:
+        raise HTTPException(422, "onay=true gerekli")
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    try:
+        pj = _ph.onayla(claims["tenant_id"], dict(row), alanlar=p.alanlar, aktor=str(claims.get("sub") or claims.get("email") or ""), degerler=p.degerler)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    return {"kunye_onay": pj.get("kunye_onay"), "devreye_alma_tarihi": pj.get("devreye_alma_tarihi"), "izleyici": pj.get("izleyici")}
+
+
 @app.put("/v1/plants/{plant_id}/meteo/tercih")
 def meteo_tercih_yaz_uc(plant_id: str, p: MeteoTercihIstek, claims=Depends(yazma_yetkisi())):
     """M6: tercihi kaydet (editor/admin; açık onay). Aylık otomatik kalibrasyon bu tercihi kullanır; çekirdek/eşik değişmez."""

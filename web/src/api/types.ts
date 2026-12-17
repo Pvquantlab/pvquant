@@ -1152,3 +1152,15 @@ export interface PortfoyUyelikT { durum: string; not?: string; portfoy_id?: stri
   sozlesme_gorunur: boolean; hazirlik: PortfoyHazirlik[]; gecmis: PortfoyGecmisKaydi[]; meta?: Record<string, unknown> }
 /** Karar/kapatma yanıtı: güncellenen kayıt (onay_durumu) + varsa kapanış revizyonu özeti. */
 export interface PortfoyKararYaniti { id?: string; onay_durumu?: OnayDurumu; gecmis_duzeltme?: unknown; [k: string]: unknown }
+
+/** 17.12.2026 (§51) — pilot alım sertleştirme: künye tamlığı + devreye alma rampası (apps/api/main.py /pilot-hazirlik ↔ pilot_hazirlik_service). */
+export type KunyeDurum = "dogrulandi" | "beyan" | "varsayilan" | "eksik";
+export interface KunyeAlan { etiket: string; deger: string | number | boolean | null; durum: KunyeDurum; kaynak: string | null; not: string | null }
+export interface PilotHazirlik {
+  surum: string;
+  kunye: { alanlar: Record<string, KunyeAlan>; sayim: Record<KunyeDurum, number>; kabul: boolean; kabul_satiri: string; not: string };
+  rampa: { durum: "rampa" | "basamak" | "temiz" | "yetersiz_veri" | "hata"; guven: "yuksek" | "orta" | "dusuk" | null; mesaj: string | null;
+           onerilen_pencere_bas: string | null; kapasite_kaynagi?: string; not?: string;
+           kanit?: { aylik?: Record<string, { gun: number; tepe_p95_kw: number; oran: number }>; referans_oran?: number; basamaklar?: { ay: string; onceki_oran: number; yeni_oran: number; yon: string }[] } };
+  zaman: string;
+}

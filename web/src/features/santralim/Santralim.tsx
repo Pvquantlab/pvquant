@@ -3,7 +3,7 @@ import { ALARM_KURALI } from "../../lib/alarmSozluk";
 import type { ReactNode } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { useGorunur } from "../../lib/gorunur";
-import type { MeteoTercih, PrKarti, Saglik, AlarmKurallari, FizikTerimleri, FizikOnizleme, Kullanilabilirlik, Tarife, Yekdem, Sensorler, Sensor, Depolama, Kirlenme, VeriYolu, VeriYoluOzet, VeriYoluSinama, GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikSonuc, PilotDurum, EdgeToplayici, EdgeToplayiciYeni } from "../../api/types";
+import type { PilotHazirlik, MeteoTercih, PrKarti, Saglik, AlarmKurallari, FizikTerimleri, FizikOnizleme, Kullanilabilirlik, Tarife, Yekdem, Sensorler, Sensor, Depolama, Kirlenme, VeriYolu, VeriYoluOzet, VeriYoluSinama, GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikSonuc, PilotDurum, EdgeToplayici, EdgeToplayiciYeni } from "../../api/types";
 import { SEGMENTLER } from "../../api/types";
 import type { BildirimBilgisi } from "../../api/types";   // G4-B (K-A)
 /** G4-B (K-A): bildirim kesinliği sözcükleri — «doğrulanamadı» kesin hüküm değildir. */
@@ -130,6 +130,8 @@ import { Cubuklar } from "./Cubuklar";
  *  Santralin beyan ettiği türde tek durum kodu (baglanti_durumu) gösterilir; diğer türlerde tür etiketi kalır. */
 // v2.640: EAK kaynağı müşteri etiketi (iç kod «kurulu_guc» mesaja sızıyordu) ve MW altı güçte kW gösterimi («0,00 MW» yerine «2 kW»)
 const EAK_KAYNAK_ETIKET: Record<string, string> = { kurulu_guc: "kurulu güç", ac_tavani: "AC sınırı", eak_alani: "EAK alanı", gecici: "geçici kısıt", olay: "olay kaydı" };
+const PILOT_DURUM: Record<string, string> = { dogrulandi: "doğrulandı", beyan: "beyan (onaysız)", varsayilan: "varsayılan", eksik: "eksik" };
+const PILOT_GUVEN: Record<string, string> = { yuksek: "yüksek", orta: "orta", dusuk: "düşük" };
 function eakKaynakEtiketi(kaynak: string): string { return kaynak.split("+").map((p) => EAK_KAYNAK_ETIKET[p] ?? p).join(" + "); }
 function eakGucMetni(mw: number): string { return mw >= 1 ? `${sayiTr(mw, 2)} MW` : `${sayiTr(Math.round(mw * 1000))} kW`; }
 
@@ -459,6 +461,15 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   // 08.12 M2 (Adaptif Meteoroloji): hava verisi kaynak seçimi + kalibrasyonu çalıştırma (editor/admin; açık onay; sunucu planı doğrular)
   const [mkay, setMkay] = useState<MeteoKaynaklar | null | undefined>(undefined);
   const [kalOz, setKalOz] = useState<KalibrasyonOzeti | null | undefined>(undefined);
+  // 17.12 (§51) pilot alım sertleştirme: künye tamlığı + devreye alma rampası (yalnız rapor); onay açık ve kullanıcı eylemiyle
+  const [pilotHaz, setPilotHaz] = useState<PilotHazirlik | null | undefined>(undefined);
+  const [pilotOnayDurum, setPilotOnayDurum] = useState<string | null>(null);
+  useEffect(() => { setPilotHaz(undefined); setPilotOnayDurum(null); api.pilotHazirlik(plantId).then((v) => { if (plantRef.current === plantId) setPilotHaz(v); }).catch(() => { if (plantRef.current === plantId) setPilotHaz(null); }); }, [plantId]);
+  const pilotOnayla = (alanlar: string[]) => {
+    setPilotOnayDurum("kaydediliyor…");
+    api.pilotHazirlikOnay(plantId, { alanlar, onay: true }).then(() => api.pilotHazirlik(plantId)).then((v) => { if (plantRef.current !== plantId) return; setPilotHaz(v); setPilotOnayDurum("onay kaydedildi"); })
+      .catch((e: unknown) => { if (plantRef.current === plantId) setPilotOnayDurum(`onay kaydedilemedi: ${e instanceof Error ? e.message : String(e)}`); });
+  };
   const [pencereDurumu, setPencereDurumu] = useState<PencereDurumu | null | undefined>(undefined);   // 13.12 K-3: kayıt olmasa da döner
   const [plan, setPlan] = useState<MeteoPlan>(PLAN_OTOMATIK);
   const [donem, setDonem] = useState<"otomatik" | "operasyonel" | "tarihsel">("otomatik");
@@ -971,6 +982,36 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
             Model en güncel verinizle en iyi sonucu verir. Yeni SCADA dosyanızı
             yükleyin; tahmin o gece gerçekleşenle yeniden karşılaştırılır ve doğruluk karneniz büyür.
           </p>
+        </Kart>
+        {/* 17.12 (§51): pilot hazırlığı — santral bilgilerinin durumu (doğrulandı / beyan / varsayılan / eksik) + devreye alma rampası (tavsiye) */}
+        <Kart baslik="Pilot hazırlığı: santral bilgileri ve devreye alma" alt="Santral bilgilerinin onay durumu ve ölçüm serisinde şüpheli devreye alma / kapasite değişikliği imzası. Yalnız bilgi; veri ve kalibrasyon değişmez.">
+          {pilotHaz === undefined ? <YerTutucu yukseklik={120} /> : pilotHaz == null ? <p className="kunye-not">Pilot hazırlık bilgisi bu kez okunamadı.</p> : (
+            <>
+              <dl className="kunye">
+                {Object.entries(pilotHaz.kunye.alanlar).map(([ad, a]) => (
+                  <div key={ad}><dt>{a.etiket}</dt>
+                    <dd>{a.deger == null
+                      ? <span className="kunye-durum eksik">Eksik</span>
+                      : <span className="kunye-sayi">{typeof a.deger === "boolean" ? (a.deger ? "evet" : "hayır") : String(a.deger)}</span>}
+                      {" "}<span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eksik" ? "rozet-uyari" : "rozet-notr"}`}
+                        title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span>
+                      {a.kaynak && <span className="kunye-not">{a.kaynak}</span>}</dd></div>
+                ))}
+                <div><dt>Devreye alma / kapasite</dt>
+                  <dd>{pilotHaz.rampa.durum === "temiz" ? <span className="kunye-durum">İmza yok</span>
+                    : pilotHaz.rampa.durum === "yetersiz_veri" ? <span className="kunye-durum eksik">Yetersiz veri</span>
+                    : pilotHaz.rampa.durum === "hata" ? <span className="kunye-durum eksik">Okunamadı</span>
+                    : <span className="rozet rozet-kucuk rozet-uyari">{pilotHaz.rampa.durum === "rampa" ? "Şüpheli devreye alma rampası" : "Kapasite basamağı"}{pilotHaz.rampa.guven ? ` · güven ${PILOT_GUVEN[pilotHaz.rampa.guven]}` : ""}</span>}
+                    {pilotHaz.rampa.mesaj && <span className="kunye-not">{pilotHaz.rampa.mesaj}</span>}
+                    {pilotHaz.rampa.onerilen_pencere_bas && <span className="kunye-not">Önerilen kalibrasyon penceresi başlangıcı: <span className="kunye-sayi">{pilotHaz.rampa.onerilen_pencere_bas}</span> (tavsiye; otomatik uygulanmaz)</span>}</dd></div>
+              </dl>
+              <p className="kunye-dip">{pilotHaz.kunye.kabul_satiri}. Değerleri «Santral ayarları» ve tarihli santral bilgilerinden düzeltin; doğruysa onaylayın.
+                {" "}<button type="button" className="dugme" disabled={pilotOnayDurum === "kaydediliyor…"}
+                  onClick={() => pilotOnayla(Object.entries(pilotHaz.kunye.alanlar).filter(([, a]) => a.durum === "beyan" || a.durum === "varsayilan").map(([ad]) => ad))}>
+                  Beyan/varsayılan alanları doğru olarak onayla</button>
+                {pilotOnayDurum && <span className="kunye-not"> {pilotOnayDurum}</span>}</p>
+            </>
+          )}
         </Kart>
         </div>
         <div className="kart-sutunu">
