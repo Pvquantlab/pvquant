@@ -73,6 +73,12 @@ def test_teknik_kaynak_korunur_bilgi_kaybi_yok():
     bos = sk.devreye_alma({"params_json": {}}, None); assert bos["kaynak"] is None and bos["teknik_kaynak"] is None and "varsayılmaz" in bos["not"]
 
 
+def test_eski_onay_mesaji_insan_dili():
+    a = ph.kunye_tamlik(*SENARYOLAR["eski_onay"][:2])["alanlar"]
+    assert a["panel_tipi"]["durum"] == "eski" and "«çift yüzlü»" in a["panel_tipi"]["not"] and "«tek yüzlü»" in a["panel_tipi"]["not"]
+    assert a["bifasiyal"]["durum"] == "eski" and "«evet»" in a["bifasiyal"]["not"] and "«hayır»" in a["bifasiyal"]["not"]
+
+
 def test_once_sonra_ornek_metinler():
     """§62 bulguları: önce «plants.panel_tech», «params_json.izleyici», «santral_kunye.olcum_siniri», kaynak «yok»; sonra insan dili."""
     a = ph.kunye_tamlik(_plant())["alanlar"]

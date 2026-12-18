@@ -58,6 +58,20 @@ def _devreye_alan(plant: dict, kunye: dict | None, tarihce: list[dict] | None = 
     return {"deger": d["deger"], "kaynak": d["kaynak"], "teknik_kaynak": d.get("teknik_kaynak"), "belgeli": d["belgeli"], "varsayilan": None, "not": not_, "celiski": d.get("celiski")}
 
 
+OLCUM_ETIKET = {"inverter_ac": "evirici AC çıkışı", "plant_gross_ac": "santral brüt AC", "pcc_net": "bağlantı noktası net", "settlement": "uzlaştırma sayacı"}
+PANEL_ETIKET = {"monofacial": "tek yüzlü", "bifacial": "çift yüzlü"}
+IZLEYICI_ETIKET = {"sabit": "sabit eğim", "tek_eksen": "tek eksenli izleyici"}
+DEGER_ETIKET = {**OLCUM_ETIKET, **PANEL_ETIKET, **IZLEYICI_ETIKET, True: "evet", False: "hayır"}
+
+
+def _etiket(v) -> str:
+    """§63: müşteri metninde değer kodunun insan dili karşılığı (kod API alanında korunur)."""
+    try:
+        return DEGER_ETIKET.get(v, str(v)) if not isinstance(v, (dict, list)) else str(v)
+    except TypeError:
+        return str(v)
+
+
 def etkin_degerler(plant: dict, kunye: dict | None, tarihce: list[dict] | None = None) -> dict:
     """Her alanın ETKİN değeri + kaynağı + bağımsız belgeli doğrulama bayrağı. Tarihli künye (santral_kunye) plants kolonunun ÖNÜNDEDİR.
     §54: belge bayrağı ALAN BAZINDA (santral_kunye_service.alan_belgeli; tarihçe verilmezse satır düzeyi) — yalnız devreye alma tarihi ekleyen
@@ -66,9 +80,6 @@ def etkin_degerler(plant: dict, kunye: dict | None, tarihce: list[dict] | None =
     pj = params_json(plant); kunye = kunye or {}
     pt = plant.get("panel_tech")
     pt_kaynak = pj.get("panel_tech_kaynak")   # 17.12 §52: «beyan» (istemci gönderdi) | «varsayilan» (eski API varsayılanı) | None (eski kayıt, bilinmiyor)
-    OLCUM_ETIKET = {"inverter_ac": "evirici AC çıkışı", "plant_gross_ac": "santral brüt AC", "pcc_net": "bağlantı noktası net", "settlement": "uzlaştırma sayacı"}
-    PANEL_ETIKET = {"monofacial": "tek yüzlü", "bifacial": "çift yüzlü"}
-    IZLEYICI_ETIKET = {"sabit": "sabit eğim", "tek_eksen": "tek eksenli izleyici"}
     out = {
         "panel_tipi": {"deger": pt, "deger_etiketi": PANEL_ETIKET.get(pt or ""), "kaynak": "Santral ayarları", "teknik_kaynak": "plants.panel_tech", "belgeli": False, "varsayilan": None,
                        "not": ("Kayıt sırasında seçilmemiş olabilir (eski kayıt); doğru panel tipini seçip onaylayın" if (pt and pt_kaynak is None)
@@ -125,7 +136,7 @@ def kunye_tamlik(plant: dict, kunye: dict | None = None, tarihce: list[dict] | N
             if ayni:
                 kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} — onaylandı ({(o.get('zaman') or '')[:10] or 'tarih yok'})"; kayit["onaylayan"] = o.get("kim")
             else:
-                kayit["durum"] = "eski"; kayit["not"] = f"Onaylanan değer «{o['deger']}» ile kayıtlı değer «{deger}» farklı; onay yenilenmeli"
+                kayit["durum"] = "eski"; kayit["not"] = f"Onaylanan değer «{_etiket(o['deger'])}» ile kayıtlı değer «{_etiket(deger)}» farklı; onay yenilenmeli"
         elif o.get("onay"):
             kayit["durum"] = "beyan"; kayit["not"] = "Önceki onay değer içermiyor; yeniden onay gerekir"
         else:
