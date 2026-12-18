@@ -1,5 +1,5 @@
 /** Ornek veri — Konya GES'in 30 Tem 2026 kosusundan. API baglanana kadar. */
-import type { SantralOzeti, TahminSerisi, Karne } from "./types";
+import type { FinansRisk, SantralOzeti, TahminSerisi, Karne } from "./types";
 
 const PROFIL = [0, 0, 0, 0, 0, 40, 300, 900, 1500, 1620, 2600, 3300,
                 3560, 3560, 3560, 3400, 2900, 2100, 1300, 500, 60, 0, 0, 0];
@@ -110,6 +110,34 @@ export const ornekBagimsiz = {
 const _fb = (kod: string, ad: string, tutar: number | null, nitelik: string, kaynak: string, toplanir = true, kapsam: number | null = 720, beklenen: number | null = 744, notlar: string[] = []) => ({
   kod, ad, tutar_tl: tutar, alacak_tl: tutar == null ? null : Math.max(tutar, 0), borc_tl: tutar == null ? null : Math.max(-tutar, 0), nitelik, nitelik_ad: ({ resmi: "resmî", hesaplanan: "hesaplanan", sozlesme_tahmini: "sözleşme tahmini", senaryo: "senaryo", eksik: "eksik" } as Record<string, string>)[nitelik],
   kaynak, kapsam_saat: kapsam, beklenen_saat: beklenen, kapsam_orani: kapsam == null || !beklenen ? null : +(kapsam / beklenen).toFixed(4), kural_surumu: kod === "dengesizlik" || kod === "kupst" ? "edt-2026-V100-edta_ayrik" : null, dayanak: null, toplanir, notlar });
+/** F2 (02.12.2026): temsili risk yanıtı — kapı geçmiş varsayımıyla, sayılar temsilidir (örnek kip); nitelik senaryo. */
+export function ornekFinansRisk(plantId: string): FinansRisk {
+  const bas = "2026-12-03";
+  const saat = (h: number) => `${bas}T${String(h).padStart(2, "0")}:00:00+03:00`;
+  const p50 = [0, 0, 0, 0, 0, 0, 0.1, 0.6, 1.4, 2.1, 2.6, 2.9, 3.0, 2.8, 2.4, 1.7, 0.9, 0.3, 0, 0, 0, 0, 0, 0];
+  const saatlik = p50.map((v, h) => ({ zaman: saat(h), program_mwh: v, p10_mwh: +(v * 0.7).toFixed(3), p90_mwh: +(v * 1.3).toFixed(3), bildirilen_mwh: v ? +(v * 0.98).toFixed(3) : null,
+    beklenen_tl: v ? -Math.round(v * 118) : 0, p90_tl: v ? -Math.round(v * 310) : 0, kupst_tl: v ? -Math.round(v * 31) : 0, kayip_tl: v ? -Math.round(v * 87) : 0, ptf: 2651.81, fiyat_kaynak: h < 24 ? "epias_gop" : "senaryo" }));
+  const gun = (t: string, e: number) => ({ tarih: t, program_mwh: 20.8, program_kaynak: "son_tahmin" as const, bant_mwh: { p10: 14.6, p50: 20.8, p90: 27.0 }, saat: 24, bant_saat: 24,
+    beklenen_tl: e, kantil_tl: { p10: Math.round(e * 2.6), p50: Math.round(e * 0.9), p90: Math.round(e * 0.2) }, edt_kayip_tl: Math.round(e * 0.74), kupst_tl: Math.round(e * 0.26) });
+  return { plant_id: plantId, surum: "f2-risk-1.0", nitelik: "senaryo", ufuk: { bas, bit: "2026-12-06", gun: 3 },
+    kapi: { durum: "dogrulandi", durum_ad: "doğrulandı", picp80: 81.4, n_gun: 30, n_saat: 318, kabul_araligi: [75, 85], gecti: true, neden: null, pencere_gun: 30 }, kalibre: true,
+    kosu: { run_id: "ornek-kosu", run_at: "2026-12-02T06:05:00+03:00", model: "fizik", mode: "B" }, bant_hata: null,
+    fiyat: { kaynak_saat: { epias_gop: 24, senaryo: 48 }, spread: { acik: 0.12, fazla: 0.09 }, spread_kaynak: "gecmis" }, yon: { kaynak: "gecmis", gun: 30 },
+    kesim: { teslim_gunu: bas, zaman: "2026-12-02T15:30:00+03:00", gecti: false, sonraki_zaman: "2026-12-03T15:30:00+03:00", dayanak: "DUY m.69(1); RG 17.12.2024-32755" },
+    varsayimlar: [{ kod: "yon", metin: "Sistem yönü: son 30 günün saat başına EPİAŞ yön sıklığı" }, { kod: "smf", metin: "SMF senaryosu: PTF·(1 ± yayılım); yayılım son 30 günün ortancası (açık +12%, fazla −9%)" },
+      { kod: "ptf", metin: "PTF: gün öncesi piyasası yayımlanmışsa EPİAŞ D-1 PTF (epias_gop), yoksa EPDK yıllık ortalama senaryo fiyatı" },
+      { kod: "bant", metin: "Gerçekleşen üretim senaryoları tahmin bandının kantil fonksiyonundan, gün içi ρ=0,5 korelasyonlu kopulayla; saatlik kantiller toplanmaz" },
+      { kod: "kupst", metin: "KÜPST: yürürlükteki m/n ve taban (kural sicili); BUDÜP = program, UEÇM = 0 (SCADA varsayımı)" }],
+    n_senaryo: 400, seed: 0, kural_surumu: "edt-2026-V100-edta_ayrik+kupst-14907",
+    gunler: [gun(bas, -2460), gun("2026-12-04", -2910), gun("2026-12-05", -1980)], saatlik,
+    donem: { beklenen_tl: -7350, kantil_tl: { p10: -19100, p50: -6600, p90: -1500 } },
+    kgup_senaryolari: { durum: "ok", p50: { etiket: "P50 programı", beklenen_tl: -7350, kantil_tl: { p10: -19100, p50: -6600, p90: -1500 } },
+      tau_kural: { etiket: "kural τ* (KÜPST'siz, yöne ve teslim gününe bağlı)", tau_ort: 0.43, beklenen_tl: -7120 }, tau_senaryo: { etiket: "KÜPST'lü kantil (senaryo taraması)", tau: 0.45, beklenen_tl: -7040 },
+      bildirilen: { etiket: "bildirilen KGÜP", beklenen_tl: -7410, saat: 24 },
+      fark: { p50_eksi_tau_senaryo_tl: 310, p50_eksi_tau_kural_tl: 230, etiket: "senaryo farkı", not: "Aynı senaryo kümesinde iki programın beklenen maliyet farkı; kazanç vaadi değildir. Artı = kantil programı daha düşük maliyetli." } },
+    notlar: ["Senaryo hesabıdır; EPİAŞ uzlaştırma sonucu ya da vaat değildir. Eksi tutar santralin ödeyeceği beklenen maliyettir (artı = lehte).", "Bildirim yalnız KGÜP sayfasında yapılır; bu sekme program önermez, maliyet dağılımını gösterir."] };
+}
+
 export const ornekFinansalEtki = (kod = "2026-10") => {
   const b = [
     _fb("satis_geliri", "Enerji satışı", 2396400, "sozlesme_tahmini", "gerçekleşen üretim × tarife (sabit fiyat)", true, 720, 744, ["Satış geliri santral ayarlarındaki tarifeyle gerçekleşen üretimin çarpımıdır; fatura ya da EPİAŞ uzlaştırma sonucu değildir."]),
@@ -126,7 +154,7 @@ export const ornekFinansalEtki = (kod = "2026-10") => {
   return {
     donem: { tur: "ay", kod, bas: "2026-10-01", bit: "2026-11-01", etiket: "Ekim 2026", kirpildi: false, gun: 31, saat: 744, tz: "Europe/Istanbul" }, kayitli: true, hesap_zamani: "2026-11-01T00:55:00+00:00",
     uretim: { planlanan: { mwh: 1240.5, saat: 744, kaynak: "karisik", kaynak_etiket: "bildirilen KGÜP ve PVQuant önerisi", bildirilen_saat: 600, oneri_saat: 144, yok_saat: 0, tamamlanan_saat: 24 },
-      gerceklesen: { mwh: 1198.2, saat: 720, beklenen_saat: 744, secim: "scada", secim_etiket: "SCADA ölçümü", sinir: "plant_gross_ac", sinir_etiket: "tesis brüt AC (SCADA)", kaynak_saat: { scada: 720 }, kapsama: { beklenen_saat: 744, olculdu_saat: 720, kapsama_pct: 96.8, dislanan: { eksik: 19, "bayrak:frozen_value": 5 } } },
+      gerceklesen: { mwh: 1198.2, saat: 720, beklenen_saat: 744, secim: "scada", secim_etiket: "SCADA ölçümü", sinir: "plant_gross_ac", sinir_etiket: "tesis brüt AC (SCADA)", kaynak_saat: { scada: 720 , kaynak_kod: "scada", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)", ayar_etiketi: "SCADA ölçümü"}, kapsama: { beklenen_saat: 744, olculdu_saat: 720, kapsama_pct: 96.8, dislanan: { eksik: 19, "bayrak:frozen_value": 5 } } },
       tahmin: { mwh: 1251.0, saat: 744, etiket: "gün öncesi tahmin (P50)" }, sapma: { mwh: -42.3, pct: -3.41, yon: "eksik", ortak_saat: 720, etiket: "gerçekleşen − program (artı = fazla üretim)", tahmine_gore_mwh: -52.8, tahmin_ortak_saat: 720 },
       notlar: ["24 saatte ölçüm yok; bu saatler 0 sayılmadı, toplamlara girmedi.", "Program 600 saatte bildirilen KGÜP, 144 saatte PVQuant önerisinden kuruldu."] },
     gelir: { bilesenler: [b[0]], toplam: { ...toplam, tutar_tl: 2396400, alacak_tl: 2396400, giren: ["satis_geliri"] }, tarife: { tip: "sabit", etiket: "sabit fiyat", ortalama_fiyat_tl_mwh: 2000 }, uretim_mwh: 1198.2, fiyat: { epias_saat: 720, senaryo_saat: 0 }, resmi: null, fark_tl: null, fark_etiket: null,
@@ -141,14 +169,26 @@ export const ornekFinansalEtki = (kod = "2026-10") => {
       bilesenler: [b[4], b[5]], notlar: ["Üretim düşüklüğü, hava tahmini girdili fizik beklentisi ile gerçekleşen arasındaki farkın neden sınıflarıdır; TL karşılığı gelir kaybı tahminidir, uzlaştırma kalemi değildir.", "Program ile gerçekleşen arasındaki fark tahmin hatasıdır; mali karşılığı enerji dengesizlik satırındadır, burada ikinci kez sayılmaz."] },
     maruziyet: { program_mwh: 286.4, saat: 168, kaynak: { bildirilen: 24, son_tahmin: 144 }, gecmis_gun: 30, oran_tl_mwh: { p25: -73.4, p50: -48.9, p75: -21.0 }, aralik_tl: { p25: -21000, p50: -14000, p75: -6000 }, nitelik: "senaryo",
       notlar: ["İleriye dönük maruziyet senaryodur: gelecek günlerin programı × son dönemde planlanan MWh başına gerçekleşen net uzlaştırma tutarının dağılımı (çeyrekler)."], bilesenler: [b[6]], ufuk: { bas: "2026-11-02", bit: "2026-11-09", gun: 7, gecmis_gun_pencere: 30 } },
-    bilesenler: b, toplam, toplam_etiket: "enerji satışı + dengesizlik + KGÜP sapma tutarı (net; resmî satırlar, DSG, göstergeler, üretim düşüklüğü ve maruziyet toplama girmez)",
+    bilesenler: b, toplam, toplam_etiket: "nakit merceği (C1): pozisyon × fiyat + EDT(+) − EDT(−) − KÜPST (net; resmî satırlar, DSG, referans gelir, kayıp, göstergeler, üretim düşüklüğü ve maruziyet toplama girmez)",
+    // F0/F1 (02.12.2026): mercekler TEMSİLİ — sabit tarife rejimi: nakit = UEVM×tarife + EDT − KÜPST (sorumlu beyanı yok → senaryo); performans = UEVM×PTF referansı − kayıp − KÜPST (bilgi)
+    mercekler: {
+      nakit: { bilesenler: [{ ...b[0], taban: "uevm_tarife" }, { ...dengesizlik, nitelik: "senaryo", nitelik_ad: "senaryo", taban: "edt_brut", notlar: [...dengesizlik.notlar, "Dengesizlik sorumlusu beyan edilmedi; santral varsayımıyla senaryo (doğrulanmadı)."] }, { ...b[2] }],
+        toplam: { ...toplam, nitelik: "senaryo", nitelik_ad: "senaryo" }, etiket: "nakit (C1): pozisyon × fiyat + EDT(+) − EDT(−) − KÜPST" },
+      performans: { bilesenler: [_fb("satis_geliri_uevm", "Referans gelir (UEVM × PTF)", 2515200, "senaryo", "gerçekleşen (UEVM) × PTF — performans merceği referansı", true, 712, 744), 
+        _fb("dengesizlik_kaybi", "Dengesizlik kaybı (referansa göre)", -47900, "senaryo", "UEVM×PTF − (pozisyon×PTF + EDT) (dengesizlik.saatlik)", true, 712, 744, ["Performans merceği (C2): referans gelir UEVM × PTF'den düşülür; brüt EDT ile aynı toplama girmez."]), { ...b[2] }],
+        toplam: { ...toplam, tutar_tl: 2458400, alacak_tl: 2458400, borc_tl: 0, nitelik: "senaryo", nitelik_ad: "senaryo", giren: ["satis_geliri_uevm", "dengesizlik_kaybi", "kupst"] }, etiket: "performans (C2): referans gelir (UEVM × PTF) − dengesizlik kaybı − KÜPST" },
+      varsayilan: "nakit", rejim: "sabit", dengesizlik_sorumlusu: { sorumlu: "beyan_yok", kaynak: "beyan yok — santral varsayımıyla senaryo", dogrulandi: false },
+      notlar: ["sabit rejimi: nakit = UEVM×tarife + EDT (sorumlu: beyan_yok) − KÜPST; performans merceği PTF referanslı bilgi görünümüdür."] },
+    basabas: { kayip_mwh_basina_tl: 39.98, kayip_tl: -47900, gerceklesen_mwh: 1198.2, kapsam_saat: 712, beklenen_saat: 744, nitelik: "senaryo", kaynak: "dengesizlik.saatlik kayıp (C2) / gerçekleşen üretim",
+    not: "Birim maliyet varsayılanı: bu dönemde referansa göre dengesizlik kaybının gerçekleşen MWh başına değeri; senaryodur, model katkısı kanıtı değildir." },   // F4a: 47.900 / 1.198,2
+  uyarilar: [{ kod: "dengesizlik_sorumlusu_beyan_yok", seviye: "uyari", metin: "sabit rejiminde dengesizlik tutarını kimin taşıdığı beyan edilmedi; santral varsayımıyla senaryo hesaplandı (NOT VERIFIED). Santral ayarlarında dengesizlik_sorumlusu (santral | karsi_taraf) beyan edin." }],
     oneriler: [
       { kod: "bildirim_yok", tur: "eylem", tur_ad: "eylem", metin: "Resmî uzlaştırma bildirimi yüklendiğinde hesaplanan tutar ile bildirilen tutar karşılaştırılabilir; EPYS'den indirdiğiniz dosyayı Mutabakat sayfasına yükleyin.", sayfa: "mutabakat", dayanak: null },
       { kod: "sozlesme_esigi", tur: "bilgi", tur_ad: "bilgi", metin: "Kullanılabilirlik sözleşme eşiği girilmediğinden sözleşme açığı hesaplanmadı; O&M sözleşmenizdeki eşiği Santral ayarlarına girebilirsiniz.", sayfa: "santralim", dayanak: null },
       { kod: "maruziyet", tur: "bilgi", tur_ad: "bilgi", metin: "Gelecek 7 günün programı için tahmini net uzlaştırma aralığı -21.000 … -6.000 TL (senaryo). Program düzeltmesi bu aralığı değiştirebilir; gerçekleşen tutar piyasa fiyatına ve sapmaya bağlıdır.", sayfa: "tahminler", dayanak: null },
       { kod: "dsg_kodu", tur: "bilgi", tur_ad: "bilgi", metin: "DSG kodu girilmediğinden DSG içi netleşme hesaplanmadı; Dengeden Sorumlu Grup üyeliğiniz varsa kodu Santral ayarlarına girin.", sayfa: "santralim", dayanak: null }],
     meta: { hesap_zamani: "2026-11-01T00:55:00+00:00", sozluk_surumu: "2026-11-11", yazilim_surumu: "v2.584-ornek", uretim_girdisi: "scada", pencere_gun: 44, segment: "lisansli_serbest", pozisyon: { kaynak: "program", sabit_mwh: null },
-      kural_surumu: "edt-2026-V100-edta_ayrik", fiyat: { epias_saat: 712, senaryo_saat: 0 }, program_kaynak: { kaynak: "karisik", bildirilen_saat: 600, oneri_saat: 144, tamamlanan_saat: 24 }, tarife: { tip: "sabit", sha: "3b8f6bc9000ebbd5" }, bildirim: null, senaryo: null,
+      kural_surumu: "edt-2026-V100-edta_ayrik", fiyat: { epias_saat: 712, senaryo_saat: 0 }, program_kaynak: { kaynak: "karisik", bildirilen_saat: 600, oneri_saat: 144, tamamlanan_saat: 24 }, tarife: { tip: "sabit", sha: "3b8f6bc9000ebbd5" }, bildirim: null, rejim: "sabit", dengesizlik_sorumlusu: { sorumlu: "beyan_yok", kaynak: "beyan yok — santral varsayımıyla senaryo", dogrulandi: false }, cikti_surumu: "1.2", hesap_durumu: "kismi", senaryo: null,
       isaret: "artı = santral lehine (alacak), eksi = santral aleyhine (borç)" },
   };
 };

@@ -281,6 +281,9 @@ class HybridResidualModel:
         # mod_c_bekcisi artefaktı uyumsuz sayar (sessiz özellik kayması yerine Mod B'ye açık düşüş). Denklem değişmez.
         self.kt_referans: Optional[str] = None
         self._bolme: Optional[dict] = None   # Faz 1 K1–K3: kronolojik kesimler (künye)
+        # 07.12.2026 (B/C ayrışması): eğitimde η_BoS/BG servis edilen Mod B kalibrasyonundan SABİTLENDİYSE burada tutulur
+        # ({eta_bos, bg, kalibrasyon_id}); None = eski davranış (fizik yeniden uydurulur). Künye/bekçi bağ denetimi bunu okur.
+        self.kalibrasyon_baglami: Optional[dict] = None
 
     # ------------------------------------------------------------------
     # Protocol: predict
@@ -455,7 +458,7 @@ class HybridResidualModel:
     # Protocol: calibrate
     # ------------------------------------------------------------------
 
-    def calibrate(self, historical: HistoricalData) -> CalibrationParams:
+    def calibrate(self, historical: HistoricalData, sabit_fizik: Optional[dict] = None) -> CalibrationParams:
         """İki aşamalı kalibrasyon: (1) fizik fit, (2) rezidüel LGBM.
 
         Aşama 1 mevcut calibrate_from_scada akışını (η_BoS, BG, POA-bin
@@ -580,12 +583,22 @@ class HybridResidualModel:
             plant_name=self.plant_profile.name,
             timestep_minutes=60,
         )
+        # 07.12.2026 (B/C ayrışması): `sabit_fizik={"eta_bos","bg",...}` verildiyse fizik parametreleri YENİDEN UYDURULMAZ — servis edilen
+        # Mod B kalibrasyonunun η_BoS/BG değerleri plant spec'e yazılır ve fit_* kapatılır (calibrate_from_scada bu değerleri aynen taşır,
+        # doğrulama metriklerini yine hesaplar). Böylece rezidüel modeli, müşteriye servis edilen fiziğin rezidüelini öğrenir; şampiyon
+        # değişince artefakt bağı kopar (bekçi B'ye düşer). Denklemler, LightGBM ve eşikler değişmez.
+        _sabit = dict(sabit_fizik or {})
+        if _sabit:
+            from pvquant.pipeline.calibration import _clone_plant
+            self._base._plant_spec = _clone_plant(self._base._plant_spec, eta_bos=float(_sabit["eta_bos"]),
+                                                  bifacial_gain_geometric=float(_sabit["bg"]))
+        self.kalibrasyon_baglami = (dict(_sabit) or None)
         cal_result = calibrate_from_scada(
             scada=scada_obj,
             historical_meteo=hist_meteo,
             plant=self._base._plant_spec,
-            fit_bg=True,
-            fit_eta_bos=True,
+            fit_bg=not _sabit,
+            fit_eta_bos=not _sabit,
             ghi_bias_bins=self.plant_profile.ghi_bias_bins,
             ghi_bias_corrections=self.plant_profile.ghi_bias_corrections,
         )

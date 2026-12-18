@@ -1283,13 +1283,15 @@ export function Raporlar({ plantId }: { plantId: string }) {
           </p>
         ) : (
           <table className="veri">
-            <thead><tr><th>Tahmin tarihi</th><th>Tahmin modu</th><th>Model</th></tr></thead>
+            <thead><tr><th>Tahmin tarihi</th><th>Tahmin modu</th><th>Model</th><th>Bant yöntemi</th></tr></thead>
             <tbody>
               {kosular.map((r) => (
                 <tr key={r.run_at}>
                   <td className="mono">{tarihTr(r.run_at)}</td>
                   <td title={`Mod ${r.mode}`}>{MOD_AD[r.mode] ?? `Mod ${r.mode}`}</td>
                   <td>{MODEL_AD[r.model] ?? "Model"}</td>
+                  {/* G2-04 (16.12): yalnız gerçekten uygulanan katman yazılır; eski koşularda alan yoksa tire */}
+                  <td className="t-ikincil" title={r.bant_yontemi ?? undefined}>{r.bant_yontemi ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

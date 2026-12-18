@@ -124,7 +124,7 @@ _EDT_KAYITLARI: tuple[KuralKaydi, ...] = (
                {"k": {"acik": 0.06, "fazla": 0.03, "dengede": 0.03}, "l": {"acik": 0.03, "fazla": 0.06, "dengede": 0.03}, "B": 100.0, "AFL_dali": True},
                "DUY", "DUY m.110(1)-(2) (RG 29.12.2025-33122 Md.17); Karar 14030", "29.12.2025-33122", "dogrulandi", EDT_2026_DAYANAK, rejim="2026", degisiklik="edt-2025"),
     KuralKaydi("edt.V", "V150", "V başlangıç değeri (TL/MWh)", date(2026, 1, 1), date(2026, 11, 1), 150.0, "DUY", "DUY m.110(1) (RG 29.12.2025-33122 Md.17)", "29.12.2025-33122", "dogrulandi", V150_DAYANAK, rejim="2026"),
-    KuralKaydi("edt.V", "V100", "V = 100 TL/MWh", date(2026, 11, 1), None, 100.0, "KARAR_14911", "Karar 14911 (RG 19.10.2026-33405)", "19.10.2026-33405", "cikarim", V100_DAYANAK, rejim="2026", degisiklik="V150"),
+    KuralKaydi("edt.V", "V100", "V = 100 TL/MWh", date(2026, 11, 1), None, 100.0, "KARAR_14911", "Karar 14911 (RG 19.10.2026-33405)", "19.10.2026-33405", "dogrulandi", V100_DAYANAK, rejim="2026", degisiklik="V150"),
     KuralKaydi("edt.B", "B100", "B (fazla üretimde borç parametresi, TL/MWh)", date(2026, 1, 1), None, 100.0, "DUY", "DUY m.110(2) (RG 29.12.2025-33122 Md.17)", "29.12.2025-33122", "dogrulandi", "B başlangıç 100 TL/MWh", rejim="2026"),
     KuralKaydi("edt.toplama", "edta_net", "Aylık toplama: EDTA net, EDTB netlenmiş", date(2026, 1, 1), date(2026, 10, 19), "edta_net", "DUY", "DUY m.110 (RG 29.12.2025-33122 Md.17)", "29.12.2025-33122", "dogrulandi", TOPLAMA_NET_DAYANAK, rejim="2026"),
     KuralKaydi("edt.toplama", "edta_ayrik", "Aylık toplama: EDTA/EDTB dönem bazlı max/min (B borcu alacakla netleşmez)", date(2026, 10, 19), None, "edta_ayrik", "DUY", "DUY m.110 (RG 19.10.2026-33405 Md.22)", "19.10.2026-33405", "dogrulandi", TOPLAMA_AYRIK_DAYANAK, rejim="2026", degisiklik="edta_net"),
@@ -146,7 +146,7 @@ _KUPST_KAYITLARI: tuple[KuralKaydi, ...] = (
                "Karar 13025 Md.2(1)(c) YEK satırı, Md.3(1) (RG 17.12.2024-32755 s.3); taban DUY m.110(3)", LISANSLI, degisiklik="kupst-11589"),
     KuralKaydi("kupst", "kupst-14029", "KÜPST m/n (Karar 14029; arıza ≥30 → n 0,08)", date(2026, 1, 1), date(2026, 11, 1), _K(0.08, 0.05, 0.08, 30), "KARAR_14029", "Karar 14029 Md.2(1)(ç), Md.3(1)", "29.12.2025-33122", "dogrulandi",
                "Karar 14029 Md.2(1)(ç), Md.3(1) (RG 29.12.2025-33122)", LISANSLI, degisiklik="kupst-13025"),
-    KuralKaydi("kupst", "kupst-14907", "KÜPST m/n (Karar 14907; net sapma)", date(2026, 11, 1), None, _K(0.08, 0.05, 0.08, 30), "KARAR_14907", "Karar 14907 Md.1(1), Md.2(1)(f), Md.3(1)(b)", "19.10.2026-33405", "cikarim",
+    KuralKaydi("kupst", "kupst-14907", "KÜPST m/n (Karar 14907; net sapma)", date(2026, 11, 1), None, _K(0.08, 0.05, 0.08, 30), "KARAR_14907", "Karar 14907 Md.1(1), Md.2(1)(f), Md.3(1)(b)", "19.10.2026-33405", "dogrulandi",
                "Karar 14907 Md.1(1) net sapma, Md.2(1)(f), Md.3(1)(b) (RG 19.10.2026-33405); Md.7 «takip eden fatura dönemi» → 1.11.2026 çıkarım", LISANSLI, degisiklik="kupst-14029"),
     # iletime bağlı lisanssız
     KuralKaydi("kupst", "kupst-2025-iletim-belirsiz", "KÜPST m/n (iletime bağlı lisanssız, 2025 ve öncesi)", BASLANGIC, date(2026, 1, 1), _K(None, None), "KARAR_13025", "Karar 13025 Md.4 / DUY m.110(6)", "17.12.2024-32755", "dogrulanamadi",
@@ -154,7 +154,7 @@ _KUPST_KAYITLARI: tuple[KuralKaydi, ...] = (
                "yükümlülük hukuken RG 21.1.2025-32789 m.69(10), fiilen TPYS 11.03.2025", ("lisanssiz_iletim",)),
     KuralKaydi("kupst", "kupst-14029-iletim", "KÜPST m/n (iletime bağlı lisanssız, Karar 14029)", date(2026, 1, 1), date(2026, 11, 1), _K(0.20, 0.02), "KARAR_14029", "Karar 14029 Md.2(1)(c), Md.3(1)", "29.12.2025-33122", "dogrulandi",
                "Karar 14029 Md.2(1)(c), Md.3(1) (RG 29.12.2025-33122; 14907 Md.6 ile 1.11.2026'da kalktı)", ("lisanssiz_iletim",), degisiklik="kupst-2025-iletim-belirsiz"),
-    KuralKaydi("kupst", "kupst-14907-iletim", "KÜPST m/n (iletime bağlı lisanssız, Karar 14907)", date(2026, 11, 1), None, _K(0.20, 0.02), "KARAR_14907", "Karar 14907 Md.2(1)(c), Md.3(1)(d)", "19.10.2026-33405", "cikarim",
+    KuralKaydi("kupst", "kupst-14907-iletim", "KÜPST m/n (iletime bağlı lisanssız, Karar 14907)", date(2026, 11, 1), None, _K(0.20, 0.02), "KARAR_14907", "Karar 14907 Md.2(1)(c), Md.3(1)(d)", "19.10.2026-33405", "dogrulandi",
                "Karar 14907 Md.2(1)(c), Md.3(1)(d); Md.1(3) brüt; LÜY 5(1)(ç),(d),(e) tesislerine uygulanmaz (Md.5 — santral ayarı «LÜY istisnası»)", ("lisanssiz_iletim",), degisiklik="kupst-14029-iletim"),
     KuralKaydi("kupst", "kupst-14907-luy-istisna", "KÜPST uygulanmaz (LÜY m.5(1)(ç),(d),(e) istisnası)", date(2026, 11, 1), None, _K(0.0, 0.0), "KARAR_14907", "Karar 14907 Md.5", "19.10.2026-33405", "yorum",
                "Karar 14907 Md.5: LÜY m.5(1)(ç),(d),(e) kapsamındaki iletime bağlı tesislere karar uygulanmaz (santral ayarı)", ("lisanssiz_iletim",), kosul="luy_istisna"),
@@ -184,7 +184,7 @@ _DSG_KAYITLARI: tuple[KuralKaydi, ...] = (
                "DUY m.111(5), RG 17.12.2024-32755 Md.24 (%10; yürürlük 1.1.2025)", degisiklik="dsg-esik-yok"),
     KuralKaydi("dsg.esik", "dsg-5", "DSG üye dengesizlik oranı eşiği %5", date(2026, 1, 1), date(2027, 1, 1), 0.05, "KARAR_13869", "Karar 13869 (RG 18.10.2025-33051)", "18.10.2025-33051", "yorum",
                "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)", degisiklik="dsg-10"),
-    KuralKaydi("dsg.esik", "dsg-5-2027-varsayim", "DSG üye eşiği 2027 (karar bekleniyor; %5 varsayıldı)", date(2027, 1, 1), None, 0.05, "KARAR_13869", "Karar 13869; DUY m.111(5) yıllık düşürme", "18.10.2025-33051", "varsayim",
+    KuralKaydi("dsg.esik", "dsg-5-2027-varsayim", "DSG üye eşiği 2027 (%5 sürer — yorum: Karar 13869 süresiz, yıllık düşürme kararı yok)", date(2027, 1, 1), None, 0.05, "KARAR_13869", "Karar 13869; DUY m.111(5) yıllık düşürme", "18.10.2025-33051", "yorum",
                "Karar 13869 yürürlükte (süre sınırı yok, %5); DUY m.111(5) uyarınca yıllık düşürme kararı en geç 1.12.2026'da alınır, "
                "RG yayımı Aralık sonuna sarkabilir; yön riski aşağı — %5 VARSAYILDI", degisiklik="dsg-5"),
 )

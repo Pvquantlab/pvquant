@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, ayniysaEskisi, bellekten, hataDurumu, hataDetayi } from "../../api/client";
-import type { KgupRevizyon, KgupOnizleme, KgupSurum, KgupKiyas } from "../../api/types";
+import type { KgupRevizyon, KgupOnizleme, KgupSurum, KgupKiyas, PortfoySantralProgramiT } from "../../api/types";
 import { Kart, Sayfa, sayiTr } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { Meta } from "../../lib/Meta";
@@ -82,6 +82,7 @@ export function Kgup({ plantId }: { plantId: string }) {
       <div className="akis">
       <section className="bolum">
       <div className="ozet-bas">Yarın<span className="sag">teslim günü programı</span></div>
+      <PortfoyTaslagi plantId={plantId} />
       <Kart baslik="Program dosyası — yarının saatlik programı; bildirim beyanı ve kıyas"
         sag={<span className="cip">{kgup ? <Meta items={[`teslim günü ${new Date(kgup.teslim.hedef_gun + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}`, `teyit ${kgup.teslim.teyit_saati.slice(0, 5)}`]} /> : kgup === undefined ? "hesaplanıyor" : kgupNeden ? (kgupNeden.durum === 422 ? "dosya üretilemedi" : "alınamadı") : "tahmin bekleniyor"}</span>}>   {/* QA İ-3: çip gövdeyle çelişmez */}
         {kgup === undefined ? (
@@ -258,6 +259,35 @@ export function Kgup({ plantId }: { plantId: string }) {
       </div>
     </Sayfa>
   );
+}
+
+/** Faz 3 tur 2 P7 (04.12.2026): Portföy › Risk ve program'dan gelen `#kgup/<santral>?portfoy=<id>&senaryo=<kod>` sorgusu — seçili senaryonun santral programı
+ *  yalnız ÖNİZLEME olarak yüklenir (api.portfoySenaryoSantralProgrami, salt okur): kaydedilmez, indirilmez, bildirilmez; «taslak — bildirilmedi» etiketi. */
+function portfoySorgusu(): { portfoy: string; senaryo: string } | null {
+  const q = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+  const portfoy = q.get("portfoy"), senaryo = q.get("senaryo");
+  return portfoy && senaryo && /^[A-Za-z0-9_-]{1,64}$/.test(portfoy) && /^[a-z_]{1,32}$/.test(senaryo) ? { portfoy, senaryo } : null;
+}
+function PortfoyTaslagi({ plantId }: { plantId: string }) {
+  const [sorgu] = useState(portfoySorgusu);
+  const [v, setV] = useState<PortfoySantralProgramiT | null | undefined>(() => (sorgu ? bellekten.portfoySenaryoSantralProgrami(sorgu.portfoy, sorgu.senaryo) : null));
+  useEffect(() => { if (!sorgu) return; let acik = true; api.portfoySenaryoSantralProgrami(sorgu.portfoy, sorgu.senaryo).then((r) => { if (acik) setV(r); }, () => { if (acik) setV(null); }); return () => { acik = false; }; }, [sorgu]);
+  if (!sorgu) return null;
+  const s = v && v.durum === "ok" ? v.santraller?.find((x) => x.plant_id === plantId) ?? null : null;
+  return (   // Yarın bölümünün içinde (ayrı bölüm açmaz; iki bölümlü akış pini korunur)
+      <Kart baslik={`Portföy senaryosu, taslak program — ${v?.ad ?? "portföy senaryosu"}`} alt="Portföy sayfasından açıldı; bu santralin saatlik taslağı. Kaydedilmez ve bildirilmez; bildirim yalnız yukarıdaki dosya ile ve sizin elinizle."
+        sag={<span className="rozet rozet-notr rozet-kucuk">taslak, bildirilmedi</span>}>
+        {v === undefined ? <p className="soluk t-ikincil" style={{ margin: 0 }}>Senaryo programı yükleniyor…</p>
+          : v === null ? <p className="soluk t-ikincil" style={{ margin: 0 }}>Senaryo programı alınamadı; Portföy sayfasından yeniden açın.</p>
+          : v.durum !== "ok" ? <p className="soluk t-ikincil" style={{ margin: 0 }}>Bu senaryo için program yok: {v.neden ?? "aralık doğrulanmadı"}.</p>
+          : !s ? <p className="soluk t-ikincil" style={{ margin: 0 }}>Seçili santral bu portföy senaryosunda yer almıyor.</p>
+          : <>
+            <p className="t-ikincil" style={{ margin: "0 0 8px" }}>{new Date((v.gun ?? "") + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long" })} için toplam <b>{s.toplam_mwh == null ? "—" : sayiTr(s.toplam_mwh, 1)} MWh</b>; saatler yerel.</p>
+            <div className="grafik-kaydir"><table className="veri sayisal dar"><thead><tr><th>Saat</th><th>Taslak (MWh)</th></tr></thead>
+              <tbody>{s.saatlik.map((h) => <tr key={h.saat}><td>{String(new Date(h.saat).getHours()).padStart(2, "0")}:00</td><td>{h.mwh == null ? "—" : sayiTr(h.mwh, 3)}</td></tr>)}</tbody></table></div>
+            <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>{v.yazma ?? "Taslaktır; bildirim yalnız KGÜP sayfasında kullanıcı eliyle."} <a href="#portfoyler">Portföy sayfasına dön</a></p>
+          </>}
+      </Kart>);
 }
 
 /** 17.11 — gövde iskeletleri: gerçek yerleşimin kalıbı (ölçüm 1440 px: program gövdesi ~340 px = özet satırı 29 + düğme kümesi 61 + not 40 +

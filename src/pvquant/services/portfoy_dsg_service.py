@@ -43,7 +43,9 @@ def _sozlesme_sec(tenant_id, portfoy_id, tarih: date) -> dict | None:
 
 
 def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = None, bugun: date | None = None, tarih: date | None = None,
-          anahtar: str | None = None) -> dict:
+          anahtar: str | None = None, tur_motoru: str | None = None) -> dict:
+    """Faz 3 tur 2 P6: `tur_motoru="toplayici"` → toplayıcı portföyü aynı çekirdekle ama EŞİKSİZ (bütün sapma tek birimde netleşir, DUY m.110(6)),
+    KÜPST UEVÇB bazında, dağılım anahtarı Σ|e| (PK-01). Varsayılan: yalnız DSG."""
     bugun = bugun or pd.Timestamp.now(tz=fn.IST_AD).date()
     with_tz = fn.IST_AD
     dn = fn.donem_cozumle(kod, bugun, tz=with_tz)
@@ -51,7 +53,8 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
         p_bilgi = pv.portfoy(tenant_id, portfoy_id, tarih or min(dn["bit"] - timedelta(days=1), bugun))
     except pv.PortfoyHatasi:
         return {"durum": "portfoy_yok", "not": "Portföy bulunamadı."}
-    if p_bilgi["tur"] != "dsg":
+    toplayici = tur_motoru == "toplayici" and p_bilgi["tur"] == "toplayici"   # yalnız açık istekle (alan ucu); eski /dsg ucu toplayıcıda dsg_degil döner
+    if p_bilgi["tur"] != "dsg" and not toplayici:
         return {"durum": "dsg_degil", "portfoy_id": str(portfoy_id), "tur": p_bilgi["tur"], "not": "Bu portföy bir DSG değil; DSG netleşmesi yalnız DSG türündeki portföyler için hesaplanır."}
     uyelik_tarihi = tarih or min(dn["bit"] - timedelta(days=1), bugun)
     plants = pt.santraller(tenant_id, portfoy_id, uyelik_tarihi)
@@ -78,21 +81,28 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
     cekirdek_anahtar = yontem if yontem in ("sapma", "esit", "uretim") else "sapma"   # çekirdek yalnız üç anahtarı bilir; sabit/özel dağılım saf modülde
     kb = ds.katilimci_birlestir(programlar, kodlar, pozisyonlar, segmentler, ariza, luy)
     dsg = ds.dsg_hesapla_df(kb["programlar"], fiyat, segmentler=kb["segmentler"], ariza_sayilari=kb["ariza"], dagitim_anahtari=cekirdek_anahtar,
-                            luy_istisnalar=kb["luy"], pozisyonlar=kb["pozisyonlar"])
+                            luy_istisnalar=kb["luy"], pozisyonlar=kb["pozisyonlar"], esik_oran=(float("nan") if toplayici else None))
     dog = {p["name"]: p["uyelik"]["dogrulama"] for p in plants}
     for yeni, adlar in kb["ad_haritasi"].items():   # birleşik üyenin doğrulaması = en zayıf
         dog[yeni] = "dogrulandi" if all(dog.get(a) == "dogrulandi" for a in adlar) else "beyan"
     uy = dsg.get("uyeler") or {}
+    pid_ad = {p["name"]: str(p["id"]) for p in plants}
     dag_girdi = {a: {"edt_tek_tl": v.get("edt_tek_tl"), "edt_bireysel_tl": v.get("edt_bireysel_tl"), "kupst_tl": v.get("kupst_tl"), "grup_payi_mwh": v.get("grup_payi_mwh"),
-                     "uretim_mwh": _uretim_mwh(kb["programlar"].get(a)), "sapma_mwh": v.get("sapma_mwh")} for a, v in uy.items()}
-    dagilim = dg.dagit(dsg.get("edt_grup_tl"), dag_girdi, yontem, (soz or {}).get("parametreler_json") or {}, soz)
+                     "uretim_mwh": _uretim_mwh(kb["programlar"].get(a)), "sapma_mwh": v.get("sapma_mwh"),
+                     "plant_ids": [pid_ad[x] for x in kb["ad_haritasi"].get(a, [a]) if x in pid_ad]} for a, v in uy.items()}   # D-3: paylar plant_id anahtarlı
+    onay = {p["name"]: p["uyelik"].get("onay_durumu", "onaylandi") for p in plants}   # onay sütunu yoksa (eski kayıt okuma) etiket yalnız sözleşmeye bakar
+    hepsi_onayli = all(onay.get(x) == "onaylandi" for a in uy for x in kb["ad_haritasi"].get(a, [a])) if uy else None
+    dagilim = dg.dagit(dsg.get("edt_grup_tl"), dag_girdi, yontem, (soz or {}).get("parametreler_json") or {}, soz, tur=("toplayici" if toplayici else "dsg"), uyelikler_onayli=hepsi_onayli)
     per = dg.perspektifler(dsg, dagilim, dog, fiyat_ozeti["senaryo_saat"])
+    bakislar = _bakislar(kb["programlar"], fiyat, dsg, kb["segmentler"], kb["ariza"], kb["luy"], kb["pozisyonlar"], izgara)   # Faz 3 tur 2 P1: NS-01..04
     son_gun = dn["bit"] - timedelta(days=1)
     k_son = kr.kural(son_gun)
     kural = {"esik": dsg.get("esik"), "esik_kaynak": dsg.get("esik_kaynak"), "dsg_dayanak": k_son.dsg_dayanak, "gecici_m39": kr.gecici_m39_notu(son_gun),
              "belirsiz_2027": bool(k_son.belirsiz_2027 or kr.kural(dn["bas"]).belirsiz_2027), "belirsiz_gerekce": kr.BELIRSIZ_2027_GEREKCE if (k_son.belirsiz_2027 or kr.kural(dn["bas"]).belirsiz_2027) else None}
     uyelik_degisti = any((p["uyelik"]["gecerli_bas"] or "0001-01-01") > dn["bas"].isoformat() for p in plants)
     notlar = [NOT_HESAP, dagilim["notlar"][0]]
+    if toplayici:
+        notlar.append("Toplayıcı portföyü: üye eşiği yok, bütün sapma portföy biriminde netleşir (DUY m.110(6)); KÜPST santral (UEVÇB) bazında; dağılım anahtarı santralin bütün |sapma|sı (PK-01).")
     if kb["gruplar"]:
         notlar.append(NOT_B9)
     if uyelik_degisti:
@@ -105,8 +115,10 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
             "donem": _d(dn), "tz": tz, "uyelik_tarihi": uyelik_tarihi.isoformat(), "santral": len(plants), "hesaba_giren": len(uy), "disi": dsg.get("disi") or [], "hatalar": hatalar,
             "uyeler": [{"santral": p["name"], "kapasite_kwp": p["capacity_kwp"], "segment": segmentler.get(p["name"]), **p["uyelik"], "program": kaynak.get(p["name"])} for p in plants],
             "katilimci_gruplari": kb["gruplar"], "dsg": {k: dsg.get(k) for k in ("n_saat", "edt_tek_tl", "edt_dsg_tl", "edt_grup_tl", "edt_bireysel_tl", "netlesme_farki_tl", "kupst_uye_tl",
-                                                                                   "hesaplanamayan_saat", "sapma_net_mwh", "sapma_ayri_mwh", "uretim_mwh", "dagitim_anahtari", "not")},
-            "perspektifler": per, "sozlesme": ({k: soz.get(k) for k in ("id", "tur", "gecerli_bas", "gecerli_bit", "dagitim_yontemi", "dogrulama", "belge_adi", "dagilim_etiketi", "taraf_a_ad", "taraf_b_ad")} if soz else None),
+                                                                                   "hesaplanamayan_saat", "sapma_net_mwh", "sapma_ayri_mwh", "uretim_mwh", "dagitim_anahtari", "not",
+                                                                                   "dagitilamayan_tl", "dagitim_hesaplanamayan_saat", "uyarilar", "ph_kaynak")},
+            "uye_detay": {a: {k: v.get(k) for k in ("kupst_uevcb", "santraller", "dagitim_durumu", "ph_kaynak", "pay_pct")} for a, v in uy.items()},
+            "perspektifler": per, "bakislar": bakislar, "sozlesme": ({k: soz.get(k) for k in ("id", "tur", "gecerli_bas", "gecerli_bit", "dagitim_yontemi", "dogrulama", "belge_adi", "dagilim_etiketi", "taraf_a_ad", "taraf_b_ad")} if soz else None),
             "yontem": yontem, "yontem_ad": dg.YONTEM_AD.get(yontem, yontem), "kural": kural, "fiyat": fiyat_ozeti, "notlar": notlar,
             "meta": {"surum": SURUM, **_kss.meta_damgasi(), "uretim_girdisi": uretim or "santral ayarı", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, uyelik_tarihi),
                      "sozlesme_anlik": pv.sozlesme_anlik(tenant_id, portfoy_id, uyelik_tarihi), "uyelik_pencerede_degisti": bool(uyelik_degisti), "isaret": fn.ISARET_KURALI,
@@ -116,6 +128,54 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
                      "hesap_durumu": ("hesaplanamadi" if not uy else "senaryo" if fiyat_ozeti["epias_saat"] == 0 and fiyat_ozeti["senaryo_saat"] else
                                       "kismi" if (fiyat_ozeti["senaryo_saat"] or hatalar or dsg.get("hesaplanamayan_saat")) else "tam"),
                      "cikti_surumu": "1.1"}}
+
+
+def _bakislar(programlar: dict, fiyat: pd.DataFrame, dsg: dict, segmentler: dict, ariza: dict, luy: dict, pozisyonlar: dict, izgara: pd.DatetimeIndex) -> dict:
+    """Faz 3 tur 2 P1 (ZR-03, 02 §7.1 NS-01…NS-04). Ortak saat kümesi H = bütün (hesaba giren) üyelerde program ∧ ölçüm ∧ fiyat olan saatler; DSG çekirdeği zaten
+    H üzerinde çalışır (kesişim), dolayısıyla `edt_tek_tl` ve `edt_dsg_tl` aynı saat kümesindedir. H dışı saatler: ölçümü olan üye o saatte TEK BAŞINA
+    dengesizlik tutarıyla sayılır (aynı saatlik çekirdek `dengesizlik.saatlik`, üyenin kendi pozisyonu ve segmentiyle), netleşme varsayılmaz; ölçümü olmayan
+    üye o saatte hesaba girmez ve kapsamda «eksik» yazılır. Sıfır uydurulmaz. Formül yok; saf çekirdek yeniden kullanılır."""
+    from pvquant.ext.turkiye import dengesizlik as d
+    uyeler = list((dsg.get("uyeler") or {}).keys())
+    gecerli = {}
+    for ad in uyeler:
+        df = programlar.get(ad)
+        if df is None or df.empty:
+            gecerli[ad] = pd.DatetimeIndex([], tz="UTC"); continue
+        x = df.dropna(subset=["gercek_kw", "kgup_kw"])
+        i = pd.DatetimeIndex(pd.to_datetime(x["ts_utc"], utc=True))
+        f = fiyat.reindex(i)
+        gecerli[ad] = i[f["ptf"].notna().values & f["smf"].notna().values] if len(i) else i
+    H = None
+    for ad in uyeler:
+        H = gecerli[ad] if H is None else H.intersection(gecerli[ad])
+    H = H if H is not None else pd.DatetimeIndex([], tz="UTC")
+    h_disi_tl = 0.0; h_disi_saat = 0; h_disi_uye: dict = {}; eksik_saat: dict = {}
+    for ad in uyeler:
+        disi = gecerli[ad].difference(H)
+        eksik_saat[ad] = int(len(izgara) - len(gecerli[ad]))
+        if len(disi) == 0:
+            h_disi_uye[ad] = 0.0; continue
+        df = programlar[ad].dropna(subset=["gercek_kw", "kgup_kw"]).set_index(pd.to_datetime(programlar[ad].dropna(subset=["gercek_kw", "kgup_kw"])["ts_utc"], utc=True))
+        K = df["kgup_kw"].astype(float).loc[disi] / 1000.0; G = df["gercek_kw"].astype(float).loc[disi] / 1000.0
+        f = fiyat.reindex(disi); yon, _ = ds._yon_ve_kaynak(f)
+        poz = (pozisyonlar or {}).get(ad)
+        poz = poz.reindex(disi) if poz is not None else None
+        try:
+            sa = d.saatlik(K, G, f["ptf"].astype(float), f["smf"].astype(float), yon=yon, segment=segmentler.get(ad), ariza_sayisi=int((ariza or {}).get(ad) or 0),
+                           luy_istisna=bool((luy or {}).get(ad)), pozisyon_mwh=poz)
+            t = float(pd.to_numeric(sa["edt_net"], errors="coerce").sum(skipna=True))
+        except Exception:   # noqa: BLE001 — bir üyenin H dışı saati hesaplanamazsa o saatler kapsamda eksik kalır (0 yazılmaz)
+            t = 0.0; eksik_saat[ad] += int(len(disi)); disi = disi[:0]
+        h_disi_uye[ad] = round(t, 2); h_disi_tl += t; h_disi_saat += int(len(disi))
+    tek_H = dsg.get("edt_tek_tl"); kural_H = dsg.get("edt_dsg_tl")
+    fark = None if tek_H is None or kural_H is None else round(float(kural_H) - float(tek_H), 2)
+    return {"saat_kumesi": {"h_saat": int(len(H)), "h_disi_saat": h_disi_saat, "beklenen_saat": int(len(izgara)), "eksik_saat": eksik_saat, "h_disi_uye": h_disi_uye},
+            "tek_basina_H_tl": (round(float(tek_H), 2) if tek_H is not None else None), "kural_H_tl": (round(float(kural_H), 2) if kural_H is not None else None),
+            "netlesme_farki_H_tl": fark, "h_disi_tek_basina_tl": round(h_disi_tl, 2) if uyeler else None,
+            "portfoy_dengesizlik_tl": (round(float(kural_H) + h_disi_tl, 2) if kural_H is not None else None),
+            "not": ("Tek başına ve DSG içi tutarlar aynı saat kümesinde (H); H dışı saatlerde ölçümü olan üye tek başına sayılır, netleşme varsayılmaz; "
+                    "ölçümü olmayan üye o saatte hesaba girmez (sıfır uydurulmaz). Netleşme farkı yalnız H'de ve bilgi satırıdır.")}
 
 
 def _uretim_mwh(df: pd.DataFrame | None) -> float | None:

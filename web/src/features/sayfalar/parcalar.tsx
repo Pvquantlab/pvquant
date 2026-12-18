@@ -43,8 +43,10 @@ export function BilgiliEtiket({ metin, bilgi }: { metin: string; bilgi: string }
   return <>{bas}<span style={{ whiteSpace: "nowrap" }}>{son}<Bilgi metin={bilgi} /></span></>;
 }
 
-export function Kpi({ etiket, deger, birim, alt, ton, ikinci, bilgi }:
+export function Kpi({ etiket, deger, birim, alt, ton, ikinci, bilgi, birincil }:
   { etiket: string; deger: string; birim?: string; alt?: ReactNode;
+    /** F2/F1 kabul (02.12.2026): sayfanın karar KPI'sı — ızgarada iki sütun, değer --t-kpi-birincil */
+    birincil?: boolean;
     /** 29.10: etiketin yanında bilgi simgesi (kısa açıklama) */
     bilgi?: string;
     ton?: "amber" | "uyari";
@@ -63,7 +65,7 @@ export function Kpi({ etiket, deger, birim, alt, ton, ikinci, bilgi }:
         background: "linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%)" }
     : undefined;
   return (
-    <div className="kpi" style={st}>
+    <div className={birincil ? "kpi birincil" : "kpi"} style={st}>
       <div className="kpi-et">{bilgi ? <BilgiliEtiket metin={etiket} bilgi={bilgi} /> : etiket}</div>
       {/* 22.10 tek tasarım sistemi: KPI değeri .kpi-dg (Inter Tight 500, tabular) — mono sınıfı kalktı */}
       <div className="kpi-dg"

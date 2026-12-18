@@ -14,13 +14,17 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 @contextmanager
-def tenant_baglami(tenant_id: str):
+def tenant_baglami(tenant_id: str, kullanici_id=None):
     """Her is birimi bu blok icinde kosar; RLS bu degiskeni okur.
-    KURAL: services/ icindeki her fonksiyon session'i BURADAN alir."""
+    KURAL: services/ icindeki her fonksiyon session'i BURADAN alir.
+    Faz 3 tur 2 (04.12.2026, D-8): `kullanici_id` verilirse `app.user_id` de kurulur — onay/oluşturan tetikleyicileri (portfoy_uyelik, ticari_sozlesme)
+    aktörü istek gövdesinden değil oturumdan okur."""
     s = SessionLocal()
     try:
         s.execute(text("SET LOCAL ROLE pvq_app"))
         s.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant_id)})
+        if kullanici_id:
+            s.execute(text("SELECT set_config('app.user_id', :u, true)"), {"u": str(kullanici_id)})
         yield s
         s.commit()
     except Exception:

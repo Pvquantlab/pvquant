@@ -11,13 +11,16 @@ const gruplarKaynak = oku("shell/gruplar.ts");
 const gruplar = [...gruplarKaynak.matchAll(/\{ id: "([a-z]+)", ad: "([^"]+)", sayfalar: \[([^\]]+)\] \}/g)].map((m) => ({ id: m[1], ad: m[2], sayfalar: m[3].split(",").map((s) => s.trim().replace(/"/g, "")) }));
 
 test("her sayfa kimliği tam bir grupta; grup listesi brief düzeninde", () => {
-  assert.ok(idler.length >= 19, `SAYFALAR ${idler.length}`);
+  assert.ok(idler.length >= 18, `SAYFALAR ${idler.length}`);   // Faz 3 tur 2 P7 (04.12.2026): «portfoy» (Portfoy.tsx) kalktı; tek «Portföy» = portfoyler
   assert.deepEqual(gruplar.map((g) => g.ad), ["Genel bakış", "Üretim", "Piyasa ve finans", "Operasyon", "Yönetim"]);
   const sayim = new Map<string, number>();
   for (const g of gruplar) for (const s of g.sayfalar) sayim.set(s, (sayim.get(s) ?? 0) + 1);
   for (const id of idler) assert.equal(sayim.get(id), 1, `${id} tam bir grupta olmalı`);
   for (const [id] of sayim) assert.ok(idler.includes(id), `${id} SAYFALAR'da yok`);
+  assert.deepEqual(gruplar[0].sayfalar, ["genel"]);   // Faz 3 tur 2 P7: Genel bakış grubunda yalnız genel (K-2: tek nav öğesi «Portföy»)
   assert.deepEqual(gruplar[2].sayfalar, ["kgup", "portfoyler", "mutabakat", "finans"]);
+  assert.match(kabuk, /\{ id: "portfoyler", ad: "Portföy", yuz: "acik" \}/, "görünen ad «Portföy», kimlik korunur");
+  assert.doesNotMatch(kabuk, /id: "portfoy",/, "eski Portföy sayfası nav'da yok");
   assert.deepEqual(gruplar[4].sayfalar, ["raporlar", "paylasim", "kurulus", "hakkinda"]);
 });
 
@@ -27,7 +30,7 @@ test("App her kimliği çizer; santralsız sayfalar kapıdan muaf; KGÜP ve Payl
   assert.match(app, /hashBaglanti\(\)\.sayfa \?\? "genel"/);
   assert.match(app, /!plantId && !SANTRALSIZ\.includes\(sayfa\) && <SantralYok \/>/);
   const santralsiz = /SANTRALSIZ: SayfaId\[\] = \[([^\]]+)\]/.exec(gruplarKaynak)![1].split(",").map((s) => s.trim().replace(/"/g, ""));
-  assert.deepEqual(santralsiz, ["portfoy", "portfoyler", "kurulus", "paylasim", "hakkinda"]);
+  assert.deepEqual(santralsiz, ["portfoyler", "kurulus", "paylasim", "hakkinda"]);   // Faz 3 tur 2 P7: «portfoy» kalktı
   for (const id of santralsiz) assert.ok(idler.includes(id), `${id} SAYFALAR'da yok`);
   assert.match(app, /<Tahminler plantId=\{plantId\} kgupGit=/);
   assert.match(app, /sayfa === "kgup" && <Kgup plantId=/);

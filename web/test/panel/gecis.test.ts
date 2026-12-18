@@ -18,7 +18,7 @@ const SAYFALAR = {
   "features/sayfalar/Digerleri.tsx": { bellekten: "bellekten.kalibrasyon(", yerTutucu: true },
   "features/sayfalar/Aylik.tsx": { bellekten: "bellekten.aylik(", yerTutucu: true },
   "features/sayfalar/Tahminler.tsx": { bellekten: "bellekten.tahmin(", yerTutucu: true },
-  "features/sayfalar/Portfoy.tsx": { bellekten: "bellektenOku", yerTutucu: true },
+  "features/sayfalar/Portfoyler.tsx": { bellekten: "bellekten.portfoyGenel(", yerTutucu: true },   // Faz 3 tur 2 P7: Portfoy.tsx kaldırıldı; dört alanlı Portföy sayfası bayat-önce + AlanIskeleti
   "features/santralim/Santralim.tsx": { bellekten: "bellekten.ozet(", yerTutucu: false },   // istekleri zaten bağımsız; yalnız bayat-önce
   "features/sayfalar/Hakkinda.tsx": { bellekten: 'bellektenOku<HakkindaT>("/v1/hakkinda")', yerTutucu: true },
   "features/genel/GenelBakis.tsx": { bellekten: "bellekten.genelBakis(", yerTutucu: false },   // v2.608 (Faz 5 F5-B): tek uç, yolda parça yok; yalnız bayat-önce
@@ -35,9 +35,9 @@ test("veri sayfaları bellekten (bayat-önce) başlar ve yoldaki veri için YerT
   for (const [yol, b] of Object.entries(SAYFALAR)) {
     const k = yorumsuz(oku(yol));
     assert.ok(k.includes(b.bellekten), `${yol}: ${b.bellekten} ile başlangıç durumu bellekten okunmalı`);
-    if (b.yerTutucu) assert.match(k, /<YerTutucu yukseklik=\{\d+\} \/>|<(Tablo|Kunye|Satirlar|Metin|Grafik|Liste|Kpi)Iskeleti /, `${yol}: yoldaki veri için yer tutucu ya da yapılı iskelet`);   // 18.11: yapılı iskelet parçaları da yer tutucudur
+    if (b.yerTutucu) assert.match(k, /<YerTutucu yukseklik=\{\d+\} \/>|<(Tablo|Kunye|Satirlar|Metin|Grafik|Liste|Kpi|Alan)Iskeleti /, `${yol}: yoldaki veri için yer tutucu ya da yapılı iskelet`);   // 18.11: yapılı iskelet parçaları da yer tutucudur
     // taze yanıt bayatla birebir aynıysa eski referans korunur → grafik seçenekleri yeniden kurulmaz (4× CPU bulgusu)
-    if (yol !== "features/sayfalar/Portfoy.tsx") assert.ok(k.includes("ayniysaEskisi("), `${yol}: tazeleme ayniysaEskisi ile`);
+    assert.ok(k.includes("ayniysaEskisi("), `${yol}: tazeleme ayniysaEskisi ile`);   // Faz 3 tur 2 P7: istisna (Portfoy.tsx) kalktı
   }
 });
 

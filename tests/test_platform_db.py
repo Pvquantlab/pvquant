@@ -304,7 +304,7 @@ def test_faz6_kurulus_politikasi(temiz):
     pid = ps.ilk_sahip_olustur(f"sahip7-{e}@pvq.test", "cok-gizli-parola-123")
     y = ps.kiraci_olustur(pid, f"Firma7 {e}", f"admin7-{e}@musteri.test", rol="sahip")
     tid, uid = y["tenant_id"], y["user_id"]
-    assert kr.ayarlar(tid) == {"yonetici_2fa_zorunlu": False, "iki_adimsiz_yonetici": 1}
+    assert kr.ayarlar(tid) == {"yonetici_2fa_zorunlu": False, "iki_adimsiz_yonetici": 1, "fem_sorumlu_kaynagi": "beyan"}   # Faz 3 tur 2 (F-07): bayrak varsayılan beyan
     assert au.oturum_durumu(uid)["iki_adim_kurulmali"] is False
     assert kr.ayar_guncelle(tid, yonetici_2fa_zorunlu=True)["yonetici_2fa_zorunlu"] is True
     assert au.oturum_durumu(uid)["iki_adim_kurulmali"] is True                               # önbellek düşürüldü, DB'den

@@ -61,7 +61,6 @@ const Aylik = tembel(() => import("./features/sayfalar/Aylik").then((m) => m.Ayl
 const VeriYukleme = tembel(() => import("./features/sayfalar/Digerleri").then((m) => m.VeriYukleme));
 const Kalibrasyon = tembel(() => import("./features/sayfalar/Digerleri").then((m) => m.Kalibrasyon));
 const Raporlar = tembel(() => import("./features/sayfalar/Digerleri").then((m) => m.Raporlar));
-const Portfoy = tembel(() => import("./features/sayfalar/Portfoy").then((m) => m.Portfoy));
 const Kurulus = tembel(() => import("./features/sayfalar/Kurulus").then((m) => m.Kurulus));   // 26.10 Faz 6
 const Hakkinda = tembel(() => import("./features/sayfalar/Hakkinda").then((m) => m.Hakkinda));
 /** 24.10 performans turu: panel açılınca öteki sayfa parçaları BOŞ ZAMANDA sırayla indirilir — ilk ziyarette
@@ -71,7 +70,7 @@ const Hakkinda = tembel(() => import("./features/sayfalar/Hakkinda").then((m) =>
  *  başlığı 150–180 ms). Artık HER sayfanın parçası (SAYFALAR ile aynı kaynaktan; test pini) yan menü sırasıyla + ECharts
  *  (grafik sayfaları artık onu beklemez, ama görünür grafik gelince hazır olsun diye Santralim'den hemen sonra). */
 const PARCALAR: Record<SayfaId, { onYukle: () => Promise<unknown>; hazirMi: () => boolean }> = {
-  genel: GenelBakis, portfoy: Portfoy, santralim: Santralim, tahminler: Tahminler, aylik: Aylik, dogruluk: Dogruluk,
+  genel: GenelBakis, santralim: Santralim, tahminler: Tahminler, aylik: Aylik, dogruluk: Dogruluk,
   kalibrasyon: Kalibrasyon, veri: VeriYukleme, raporlar: Raporlar, kgup: Kgup, portfoyler: Portfoyler, mutabakat: Mutabakat,
   finans: FinansalEtki, sayac: Sayac, olaylar: Olaylar, takvim: Takvim, paylasim: Paylasim, kurulus: Kurulus, hakkinda: Hakkinda,
 };
@@ -93,7 +92,7 @@ function parcalariOnyukle() {
 /** 18.11 gezinme (Parti A #1): parça inerken içerik alanı — hedef sayfanın gerçek başlığı + genel iskelet (sayfaya özel iskelet
  *  parçanın içinde; o gelince yerine oturur). Başlık çubuğu yok (bas={false}): başlık zaten gerçek. Parça inince sayfa bileşeni
  *  tembel() sayesinde eşzamanlı çizilir — yeni Suspense sınırı askıya almaz, boş kare yok. */
-const GECIS_BASLIK: Partial<Record<SayfaId, string>> = { dogruluk: "Doğruluk karnesi", kgup: "Üretim programı (KGÜP)", portfoyler: "Portföy yönetimi" };   // h1'i yan menü adından farklı sayfalar (test: sayfa dosyasında aynı metin); Santralim'in h1'i santral adı
+const GECIS_BASLIK: Partial<Record<SayfaId, string>> = { dogruluk: "Doğruluk karnesi", kgup: "Üretim programı (KGÜP)" };   // Faz 3 tur 2 P7: Portföy h1 = yan menü adı   // h1'i yan menü adından farklı sayfalar (test: sayfa dosyasında aynı metin); Santralim'in h1'i santral adı
 function GecisIskeleti({ sayfa, santralAd }: { sayfa: SayfaId; santralAd: string }) {
   const ad = sayfa === "santralim" ? santralAd : GECIS_BASLIK[sayfa] ?? SAYFALAR.find((s) => s.id === sayfa)?.ad ?? "";
   return <Sayfa baslik={ad}><SayfaIskeleti kpi={4} kart={2} bas={false} /></Sayfa>;
@@ -117,7 +116,7 @@ function SantralYok() {
 
 /** v2.525 (B16): «#takvim/<santral>» → {sayfa, santral}; bilinmeyen sayfa adı yok sayılır */
 function hashBaglanti(): { sayfa?: SayfaId; santral?: string } {
-  const h = window.location.hash.replace(/^#\/?/, "");
+  const h = window.location.hash.replace(/^#\/?/, "").split("?")[0];   // Faz 3 tur 2 P7: #kgup/<santral>?portfoy=&senaryo= — sorgu sayfaya kalır (Kgup önizleme)
   if (!h) return {};
   const [sayfa, santral] = h.split("/");
   const bilinen = SAYFALAR.some((s) => s.id === sayfa);
@@ -266,7 +265,6 @@ export default function App() {
           santral eklemenin ikinci yolu orada. */}
       {/* v2.608 (F5-A): santral seçimi gerektirmeyen sayfalar kapıdan muaf */}
       {!plantId && !SANTRALSIZ.includes(sayfa) && <SantralYok />}
-      {sayfa === "portfoy" && <Portfoy onSec={(id) => { santralSec(id); sayfaSec("santralim"); }} />}
       {sayfa === "portfoyler" && <Portfoyler />}   {/* v2.595 (Faz 3 F3-H): santral seçimi gerektirmez */}
       {sayfa === "kurulus" && <Kurulus santralYenile={santralYenile} />}   {/* 26.10 Faz 6 */}
       {plantId && sayfa === "genel" && <GenelBakis plantId={plantId} git={sayfaSec} />}   {/* v2.608 (Faz 5 F5-B) */}
@@ -282,7 +280,7 @@ export default function App() {
       {plantId && sayfa === "takvim" && <Takvim plantId={plantId} />}
       {plantId && sayfa === "olaylar" && <Olaylar plantId={plantId} />}
       {plantId && sayfa === "mutabakat" && <Mutabakat plantId={plantId} />}
-      {plantId && sayfa === "finans" && <FinansalEtki plantId={plantId} />}
+      {plantId && sayfa === "finans" && <FinansalEtki plantId={plantId} santraller={santraller} onSantral={santralSec} />}
       {plantId && sayfa === "sayac" && <Sayac plantId={plantId} />}
       {plantId && sayfa === "aylik" && <Aylik plantId={plantId} />}
       {plantId && sayfa === "raporlar" && <Raporlar plantId={plantId} />}

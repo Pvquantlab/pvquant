@@ -17,7 +17,7 @@ export function ModulNotu({ kod }: { kod: string }) {
   const m = a?.moduller?.[kod];
   if (!a || !m || m.dahil) return null;
   return (
-    <p className="form-not" style={{ margin: "0 0 12px" }}>
+    <p className="form-not modul-notu" style={{ margin: "0 0 8px" }}>   {/* 06.12 İ-7: tam işlevli sayfada tek satır, sessiz; hak bilgisi ve bağlantı korunur */}
       <b>{m.ad}</b> {a.plan.baslik} planına dâhil değil{a.zorlama === "zorla" ? "; bu sayfa kısıtlı" : "; sayfa bilgi amaçlı çalışmaya devam ediyor"}.{" "}
       {rolum() === "viewer" ? <span>Planınız Ayarlar › Aboneliğiniz'de; talebi kuruluşunuzun editör ya da yönetici yetkili kullanıcısı gönderir.</span>
         : <a href="#kurulus">Teklif ya da yükseltme talebi için Ayarlar › Aboneliğiniz.</a>}

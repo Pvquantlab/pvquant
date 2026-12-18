@@ -124,7 +124,7 @@ def test_uc_envanteri_sayilari_ve_kimliksiz_liste_sabit():
                 kimliksiz.add((m, p))
     _yaz_csv("uc_kapilari.csv", satirlar)
     assert kimliksiz == KIMLIKSIZ_BEKLENEN
-    assert sum(sayac.values()) == 254   # 253 + GET /v1/sureklilik (G5-P1); 247 + /v1/readyz (P8) + GET /eak (v2.640) + POST alarm-kurallari/deneme (v2.641) + PUT /santral-sinifi (C1) + POST /yonetim/iki-adim/kurtarma-yenile + /yeniden-kur (A3, platform kapısı)
+    assert sum(sayac.values()) == 279   # 277 + 17.12 §51 pilot alım sertleştirme: GET pilot-hazirlik (viewer, salt-okunur), PUT pilot-hazirlik/onay (editor, açık onay); 275 + 16.12 M6 (kalıcı tercih): GET meteo/tercih (viewer), PUT meteo/tercih (editor); 274 + 10.12 M5 (literatür katmanı): GET meteo/literatur (viewer, salt-okunur); 271 + 09.12 M4 (kanıt tabanı): POST deney/{id}/kanit (editor), GET meteo/oneri, GET meteo/kanit (viewer);  268 + 09.12 M3 (rapor-only karşılaştırma): POST kalibrasyon/deney (editor), GET deney/{id} (viewer), POST deney/{id}/iptal (editor);  266 + 08.12 M2 (Adaptif Meteoroloji): GET /v1/meteo/kaynaklar (viewer), POST kalibrasyon/calistir (editor, yazma_yetkisi);  257 + Faz 3 tur 2 (04.12): /genel, /program, /netlesme, /uyelik, /senaryo/{kod}/santral-programi, uyeler/{uid}/kapat, uyeler/{uid}/karar, sozlesmeler/{sid}/karar (viewer/editor), finansal-etki/sorumlu-karsilastirma (admin);  254 + F2/F3 (02.12): GET finans/risk, GET finansal-etki/{id}/yeniden-uretim, GET sayac/revizyonlar (viewer);  253 + GET /v1/sureklilik (G5-P1); 247 + /v1/readyz (P8) + GET /eak (v2.640) + POST alarm-kurallari/deneme (v2.641) + PUT /santral-sinifi (C1) + POST /yonetim/iki-adim/kurtarma-yenile + /yeniden-kur (A3, platform kapısı)
     assert sayac.get("api_anahtari") == 16 and sayac.get("toplayici") == 1 and sayac.get("platform") == 37   # A3 (21.11): +2 platform ucu (kurtarma-yenile, yeniden-kur)
 
 
@@ -398,7 +398,8 @@ def test_dis_api_anahtar_kapsam_matrisi(iki_kiraci):
 def test_db_pvq_app_baglamindan_rlssiz_tablolar(iki_kiraci):
     """E-B1 (K3 şüphelerinin K1 sınaması, Ş-A1..A5): kiracı A bağlamında (SET ROLE pvq_app + app.tenant_id=A) RLS'siz tablolar B'nin
     satırlarını gösterir mi / değiştirilebilir mi? İşlem GERİ ALINIR (yan etkisiz). Sonuçlar raporlanır; doğrudan API sızıntısı DEĞİL
-    (uygulama WHERE süzgeci var) — savunma derinliği eksiği. Beklenen (bulgu F9-E01): users ve tenants B'yi gösterir."""
+    (uygulama WHERE süzgeci var) — savunma derinliği eksiği. Bulgu F9-E01 (users/tenants B'yi gösterirdi) Faz 9 P3 göçüyle (v2683,
+    13.12.2026) KAPANDI: users/tenants/kullanim_sayac RLS + FORCE; beklenen artık B görünmez ve güncellenemez."""
     from sqlalchemy import text
 
     from pvquant.db import SessionLocal
@@ -433,7 +434,8 @@ def test_db_pvq_app_baglamindan_rlssiz_tablolar(iki_kiraci):
     _yaz_csv("db_pvq_app_rlssiz.csv", [{"kontrol": a, "sonuc": v} for a, v in sonuc.items()])
     print("\n", sonuc)
     assert sonuc["plants_B_gorunur"] == 0 and sonuc["portfoy_B_gorunur"] == 0        # RLS'li tablolar: yalıtım çalışıyor
-    assert sonuc["users_B_gorunur"] == 1 and sonuc["tenants_B_gorunur"] == 1          # F9-E01: RLS'siz (belgeler; K3 → K1)
+    assert sonuc["users_B_gorunur"] == 0 and sonuc["tenants_B_gorunur"] == 0          # F9-E01 → P3 (v2683): RLS devrede
+    assert sonuc["users_B_guncellenebilir"] == 0                                        # B'nin kullanıcı satırı A bağlamından güncellenemez
 
 
 DEGISMEZ_NIYETLI = ["kgup_surum", "uzlastirma_bildirimi", "uzlastirma_saatlik", "canli_ornek", "sayac_yukleme", "kaynak_saatlik", "edge_alim",
@@ -464,5 +466,7 @@ def test_pvq_api_degismez_tablolarda_tekil_yetkiler():
     print("\n", satir)
     sozluk = {r["tablo"]: r for r in satir}
     assert sozluk["denetim_izi"]["update"] == 0 and sozluk["denetim_izi"]["delete"] == 0
+    # Faz 9 P4 (v2683, 13.12.2026): F9-E02'nin 12 tablosu dâhil, var olan HER yalnız-ekleme tablosunda pvq_api UPDATE/DELETE yok
+    assert [t for t, r in sozluk.items() if r["var"] and (r["update"] or r["delete"])] == []
     for t in ("forecast_runs", "forecast_values"):
         assert sozluk[t]["tetikleyici"] >= 1 or (sozluk[t]["update"] == 0 and sozluk[t]["delete"] == 0)

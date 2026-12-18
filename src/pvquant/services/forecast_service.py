@@ -105,6 +105,8 @@ class TahminSonucu:
     geri_dusus: str | None
     simdi: pd.Timestamp
     spec: object = None                          # v2.597 künye: kullanılan PlantSpec (spec_json)
+    ham_fizik_ayri: bool = False                 # B1 (v2674): ham fizik kalibre fizikten ayrı hesaplandı mı (kalibrasyon varsa)
+    konformal_kaynak: dict | None = None         # C1: hangi konformal katman uygulandı (model | gece | None) ve neden
 
 
 def girdileri_topla(tenant_id, plant: dict, days: int) -> TahminGirdisi:
@@ -120,17 +122,28 @@ def girdileri_topla(tenant_id, plant: dict, days: int) -> TahminGirdisi:
             "WHERE plant_id=:p AND active "
             "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).first()
         ml = s.execute(text(
-            "SELECT id, artifact_path FROM ml_models "
+            "SELECT id, artifact_path, artefakt_sha16, "
+            " training_report_json->'kalibrasyon_baglami'->>'kalibrasyon_id' AS bagli_kalibrasyon_id FROM ml_models "   # 07.12 ayrışma: eğitim bağı
             "WHERE plant_id=:p AND active "
             "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).first()
+        aday_var = bool(s.execute(text("SELECT 1 FROM ml_models WHERE plant_id=:p AND onay_durumu='aday' LIMIT 1"), {"p": plant["id"]}).first()) if ml is None else False
     g = TahminGirdisi(mode=(cal.mode if cal else "A"), kalibrasyon_id=(cal.id if cal else None),
                       kalibrasyon_params=(cal.params_json if cal else None), kalibrasyon_zamani=(cal.created_at if cal else None))
-    if g.mode == "C":
+    # 07.12 ayrışma: C adaylığı = kalibrasyon kaydı mode 'C' YA DA onaylı (active) artefakt var (şampiyon kalibrasyon mode 'B' olsa da);
+    # nihai karar bekçide (küresel kesici → sha → santral onayı → kalibrasyon bağı → pickle → kod uyumu), aksi B. Kalibrasyonsuz (A) santralda C yok.
+    if cal is not None and (g.mode == "C" or ml is not None or aday_var):
         # Faz 1 Mod C bekçisi (27.11.2026): aktivasyon = ayar `mod_c_musteri=acik` ∧ artefakt sha16 onay listesinde ∧ kodla uyumlu;
         # aksi B + geri_dusus (mod_c_kapali | hibrit_artefakt_yok [v2.80 vakası] | hibrit_artefakt_onaysiz | hibrit_artefakt_uyumsuz).
         # Onaysız dosya için pickle yüklenmez. Kalibrasyon kaydı/kapı değişmez; yalnız servis kararı.
+        from pvquant.services.mod_c_aktivasyon_service import son_onay
         from pvquant.services.mod_c_bekcisi import ml_artefakti_sec
-        ml_artefakti_sec(g, (ml.artifact_path if ml else None), yukle=_model_yukle, sha16=_artefakt_sha16)
+        try:
+            _onay = son_onay(tenant_id, plant["id"])   # C2: santral kapsamlı, tam artefakta bağlı onay kaydı (yoksa None → B)
+        except Exception:   # tablo/okuma hatası → fail-closed (B); hata yutulmaz, künye santral_onaysiz der
+            _onay = None
+        ml_artefakti_sec(g, (ml.artifact_path if ml else None), yukle=_model_yukle, sha16=_artefakt_sha16, santral_onay=_onay,
+                         bagli_kalibrasyon_id=(ml.bagli_kalibrasyon_id if ml else None), aktif_kalibrasyon_id=str(cal.id),   # 07.12: bağ ≠ aktif → B
+                         aday_var=aday_var)
         if g.mode == "C":
             g.ml_model_id = ml.id
     g.uyeler, g.ensemble_kosu_zamani = _es.uyeler_getir(plant, days)
@@ -179,6 +192,81 @@ def tavan_bekcisi(h: pd.DataFrame, tavan_kw: float | None) -> pd.DataFrame:
     return h
 
 
+def konformal_katman_sec(mode, model, gece_ayar) -> tuple[dict | None, dict]:
+    """C1 (SAF, 01.12.2026). Mod C bandında TEK konformal düzeltme: hibrit artefakt, eğitimde doğrulama diliminden öğrenilen konformal
+    ofseti (K3, `conformal_offset_kw`) kendi kantillerine zaten uyguluyorsa gece CQR q̂'sı (`konformal_ayar`) UYGULANMAZ; artefaktta
+    ofset yok/0 ise (eski artefakt) gece q̂ eski davranışla uygulanır. A/B'de gece q̂ zaten okunmaz (None). models_v2 sözleşmesi
+    değişmez: ofset artefaktın `conformal_offset_kw` alanından YALNIZ OKUNUR (save_ml_layer payload'ındaki adla aynı; ModelMetadata'da
+    bu alan yok); okunamazsa None = «bilinmiyor» → eski davranış.
+    Döner (uygulanacak gece ayarı | None, kaynak künyesi)."""
+    k = {"katman": None, "model_ofset_kw": None, "gece_qhat_mevcut": bool(gece_ayar and gece_ayar.get("q_hat")), "neden": None}
+    if mode != "C" or model is None:
+        k["neden"] = "mod C değil" if mode != "C" else "model yok"
+        return None, k
+    try:
+        ofs2 = getattr(model, "_conformal_offset_kw", None)
+        ofs = None if ofs2 is None else float(ofs2)
+    except (TypeError, ValueError):
+        ofs = None
+    k["model_ofset_kw"] = ofs
+    if ofs is not None and ofs != 0.0:
+        k["katman"], k["neden"] = "model", "artefakt ofseti (K3, doğrulama dilimi) uygulanmış; gece q̂ atlandı (çift düzeltme yok)"
+        return None, k
+    if k["gece_qhat_mevcut"]:
+        k["katman"], k["neden"] = "gece", "artefakt ofseti yok/0; gece CQR q̂ uygulanır"
+        return gece_ayar, k
+    k["neden"] = "ne artefakt ofseti ne gece q̂ — ham kantil (nominal)"
+    return None, k
+
+
+def bant_kunyesi(mode, ufuk_ayar, konformal_ayar, bant, konformal_kaynak: dict | None = None) -> dict:
+    """B5 (SAF). Bant etiketi: Mod C + konformal ayar → «konformal» (ampirik kapsama düzeltmesi var); GEFS üye bandı → «ensemble_nominal»;
+    σ(kova) katmanı uygulandı → «nominal_sigma_kova» (yalnız genişletir, ampirik kapsama hedefi yok); aksi «nominal» (model bandı).
+    ufuk_sigma_havuz: σ ayarının öğrenildiği mod/kalibrasyon künyesi (B5 öncesi ayarda yok → None); ufuk_sigma_uyumlu: havuz modu = servis modu
+    (bilinmiyorsa None). Mod B bandı ampirik olarak KALİBRE DEĞİLDİR; bu alan müşteri yüzeyinde «nominal» diye okunur."""
+    kk = konformal_kaynak or {}
+    if mode == "C" and kk.get("katman") == "model":
+        et = "konformal_model"          # C1: artefakt ofseti (K3); gece q̂ uygulanmadı
+    elif mode == "C" and (kk.get("katman") == "gece" or (konformal_ayar and not kk)):
+        et = "konformal_gece"           # C1: gece CQR q̂ (eski «konformal»)
+    elif (bant or {}).get("kaynak") == "gefs":
+        et = "ensemble_nominal"
+    elif ufuk_ayar:
+        et = "nominal_sigma_kova"
+    else:
+        et = "nominal"
+    hv = (ufuk_ayar or {}).get("havuz") if isinstance(ufuk_ayar, dict) else None
+    uyum = None if not hv or hv.get("havuz") != "tek_mod" else (hv.get("mode") == mode)
+    # C1: iç bant (P25–P75) yalnız GEFS üye kantillerinden gelir; A/B fizik bandı ve C hibrit kantilleri (0,1/0,5/0,9) iç kantil taşımaz —
+    # uydurulmaz, künyede açıkça «yok» yazar (PICP50 bu koşularda ölçülemez).
+    ic = "gefs" if (bant or {}).get("kaynak") == "gefs" else "yok"
+    # G2-04 kapanışı (16.12.2026): uygulanan katmana göre dürüst yöntem metaverisi. Konformal yalnız Mod C'de ve tek katman
+    # (C1 kuralı): artefakt K3 ofseti varsa gece q̂ atlanır; A/B'de konformal hiç uygulanmaz (gece q̂ yalnız tanı metriği).
+    ofset = kk.get("model_ofset_kw") if et == "konformal_model" else None
+    durum = {"konformal_model": "artefakt_k3", "konformal_gece": "gece_qhat"}.get(et, "uygulanmadi")
+    yontem = konformal_yontem_metni(et, bool(ufuk_ayar), ofset)
+    return {"bant_etiketi": et, "ufuk_sigma_havuz": hv, "ufuk_sigma_uyumlu": uyum, "ic_bant_kaynagi": ic,
+            "konformal_kaynak": (konformal_kaynak if konformal_kaynak else None),
+            "konformal_durumu": durum, "konformal_ofset_kw": (round(float(ofset), 1) if ofset is not None else None),
+            "bant_yontemi": yontem}
+
+
+def konformal_yontem_metni(bant_etiketi: str, ufuk_sigma_var: bool, ofset_kw=None) -> str:
+    """G2-04 (SAF). Müşteri yüzeyine uygun, yöntem/kaynak adı içermeyen bant açıklaması; yalnız gerçekten uygulanan katmanı söyler.
+    Konformal uygulanmadıysa açıkça «ampirik kapsama düzeltmesi yok» der (PICP iddiası yok)."""
+    if bant_etiketi == "konformal_model":
+        o = f" ({float(ofset_kw):.0f} kW)" if ofset_kw is not None else ""
+        return f"Hibrit kantil bandı + doğrulama diliminden öğrenilmiş kapsama ofseti{o}; gece düzeltmesi uygulanmadı (tek katman)"
+    if bant_etiketi == "konformal_gece":
+        return "Hibrit kantil bandı + gece öğrenilen ampirik kapsama düzeltmesi"
+    if bant_etiketi == "ensemble_nominal":
+        return ("Hava tahmini topluluk üyeleri bandı + ufka göre genişleyen belirsizlik; ampirik kapsama düzeltmesi yok"
+                if ufuk_sigma_var else "Hava tahmini topluluk üyeleri bandı; ampirik kapsama düzeltmesi yok")
+    if bant_etiketi == "nominal_sigma_kova":
+        return "Fizik bandı + ufka göre genişleyen belirsizlik; ampirik kapsama düzeltmesi yok"
+    return "Nominal bant; ampirik kapsama düzeltmesi yok"
+
+
 def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | None = None) -> TahminSonucu:
     """SAF (v2.597): fizik → (hibrit) → ensemble bandı → ufuk → sapma → konformal → kırpma → bekçi. DB yok, ağ yok, saat yok
     (`simdi` dışarıdan; verilmezse koşu anı). Zincir sırası ve her katmanın koşulu v2.252–v2.378 ile birebir.
@@ -196,6 +284,13 @@ def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | 
     fr = forecast_7day(meteo, spec)
     h = fr.hourly.rename(columns={"p_ac_kw": "p50_kw"})
     h["physics_kw"] = h["p50_kw"]; h["ml_kw"] = None
+    # B1 (v2674, 01.12): KALİBRASYONSUZ fizik referansı (Mod A eşdeğeri) — aynı meteo, aynı santral, kalibrasyon parametresi YOK.
+    # physics_kw anlamı değişmez (kalibre fizik, katman öncesi). Kalibrasyon yoksa ikisi aynıdır; ek hesap yapılmaz.
+    _ham_ayri = girdi.kalibrasyon_params is not None
+    if _ham_ayri:
+        h["ham_fizik_kw"] = forecast_7day(meteo, plant_spec_kur(plant, None)).hourly["p_ac_kw"].reindex(h.index)
+    else:
+        h["ham_fizik_kw"] = h["physics_kw"]
     h["p10_kw"] = None; h["p90_kw"] = None
     h["p25_kw"] = None; h["p75_kw"] = None   # v2.204: ic bant — A/B'de yok
     konformal_ayar = girdi.konformal_ayar
@@ -234,12 +329,28 @@ def tahmin_uret(plant: dict, meteo, girdi: TahminGirdisi, simdi: pd.Timestamp | 
     h = _sp.uygula_df(h, _sapma, plant.get("tz") or "UTC")
     h = tavan_bekcisi(h, ac_tavani(plant))   # G2-A1: sapma sonrası fiziksel tavan — hiçbir kantil AC sınırını aşamaz; AC sınırı yoksa dokunmaz
     # v2.252 (Dalga 2.7, ★ onaylı): konformal bant kalibrasyonu — ham kantiller saklanır, servis edilen bant q̂ ile düzeltilir.
+    # C1 (01.12.2026): TEK konformal katman — artefakt ofseti (K3) uygulanmışsa gece q̂ atlanır (çift düzeltme yok); künyeye yazılır.
+    konformal_ayar, _konf = konformal_katman_sec(mode, (girdi.model if mode == "C" else None), konformal_ayar)
     h = _kf.uygula_df(h, konformal_ayar, tavan, run_at=simdi)   # v2.296: kova = koşu anına göre ufuk
     h, _n_eksik = eksik_saatleri_kirp(h)   # v2.378: NaN ufuk kuyruğu koşuyu öldürmez
     kosu_cercevesi_denetle(h)   # v2.176: run açılmadan önce
     return TahminSonucu(h=h, mode=mode, model_adi=("hybrid_residual" if mode == "C" else "barhdadi_bennis"), ml_model_id=ml_id,
                         bant=_bant, sapma=_sapma, ufuk=girdi.ufuk_ayar, konformal_ayar=konformal_ayar, n_eksik=_n_eksik,
-                        geri_dusus=geri_dusus, simdi=simdi, spec=spec)
+                        geri_dusus=geri_dusus, simdi=simdi, spec=spec, ham_fizik_ayri=_ham_ayri, konformal_kaynak=_konf)
+
+
+def bant_ufku_saat(h: pd.DataFrame, simdi) -> int | None:
+    """G2-08 (SAF, 16.12.2026). Belirsizlik bandının (p10 VE p90 dolu) koşu anından itibaren kaç saat ileriye uzandığı.
+    Bant hiç yoksa None. Tahmin ufku (`ufuk_saat`, P50) ile birlikte künyeye yazılır: müşteri yüzeyi «aralık ilk N saat/gün»
+    cümlesini bu değerden kurar; sabit bir süre garantisi verilmez (GEFS üye ufku − yayın yaşı ile değişir, C2-6)."""
+    if h is None or len(h) == 0 or "p10_kw" not in h or "p90_kw" not in h:
+        return None
+    dolu = h[h["p10_kw"].notna() & h["p90_kw"].notna()]
+    if dolu.empty:
+        return None
+    son = pd.Timestamp(dolu.index.max()); son = son.tz_localize("UTC") if son.tzinfo is None else son.tz_convert("UTC")
+    simdi = pd.Timestamp(simdi); simdi = simdi.tz_localize("UTC") if simdi.tzinfo is None else simdi.tz_convert("UTC")
+    return max(int((son - simdi).total_seconds() // 3600), 0)
 
 
 def _yas_saat(simdi, zaman) -> float | None:
@@ -308,6 +419,9 @@ def arsive_yaz(tenant_id, plant: dict, meteo, sonuc: TahminSonucu, kalibrasyon_i
             "ensemble_yas_saat": _yas_saat(simdi, _g.ensemble_kosu_zamani),
             "eksik_saat": int(sonuc.n_eksik or 0), "bant_kaynagi": sonuc.bant.get("kaynak"), "sapma_aktif": bool(sonuc.sapma.get("aktif")),
             "geri_dusus": sonuc.geri_dusus,
+            "tahmin_ufuk_saat": ufuk_saat, "bant_ufuk_saat": bant_ufku_saat(h, simdi),   # G2-08: P50 ufku ve bandın gerçek ufku (iddia değil, ölçüm)
+            "ham_fizik": ("ayri" if sonuc.ham_fizik_ayri else "esit"),   # B1 (v2674): ham_fizik_kw kalibre fizikten ayrı mı
+            **bant_kunyesi(sonuc.mode, sonuc.ufuk, _ayar, sonuc.bant, getattr(sonuc, "konformal_kaynak", None)),   # B5+C1: bant etiketi, σ havuz, konformal katman
         }
         run_id = s.execute(text(
             "INSERT INTO forecast_runs(tenant_id,plant_id,run_at,mode,model,"
@@ -344,6 +458,7 @@ def arsive_yaz(tenant_id, plant: dict, meteo, sonuc: TahminSonucu, kalibrasyon_i
                      "p25": _f(v["p25_kw"]), "p75": _f(v["p75_kw"]),  # v2.204
                      "p10h": _f(v["p10_ham_kw"]), "p90h": _f(v["p90_ham_kw"]),  # v2.252
                      "ph": _f(v["physics_kw"]),
+                     "hf": _f(v.get("ham_fizik_kw")),   # B1 (v2674): kalibrasyonsuz fizik referansı
                      "ml": _f(v["ml_kw"]),
                      # A1 (v2.650): ensemble HAM PV bandı — katman öncesi üye kantilleri; yoksa NULL (0 değil)
                      "e10": _f(v.get("ens_p10_kw")), "e25": _f(v.get("ens_p25_kw")),
@@ -352,8 +467,8 @@ def arsive_yaz(tenant_id, plant: dict, meteo, sonuc: TahminSonucu, kalibrasyon_i
         s.execute(text(
             "INSERT INTO forecast_values(tenant_id,run_id,plant_id,ts_utc,"
             " p50_kw,p10_kw,p90_kw,p25_kw,p75_kw,physics_kw,ml_kw,p10_ham_kw,p90_ham_kw,"
-            " ens_p10_kw,ens_p25_kw,ens_p75_kw,ens_p90_kw,ens_yayilim_kw) "
-            "VALUES(:t,:r,:p,:ts,:p50,:p10,:p90,:p25,:p75,:ph,:ml,:p10h,:p90h,:e10,:e25,:e75,:e90,:eyay)"), satirlar)
+            " ens_p10_kw,ens_p25_kw,ens_p75_kw,ens_p90_kw,ens_yayilim_kw,ham_fizik_kw) "
+            "VALUES(:t,:r,:p,:ts,:p50,:p10,:p90,:p25,:p75,:ph,:ml,:p10h,:p90h,:e10,:e25,:e75,:e90,:eyay,:hf)"), satirlar)
         # v2.176 son-bekçi: commit'ten önce, aynı işlemde sayım. Tutmazsa
         # raise → tenant_baglami rollback → run da values da gitmez. Bu,
         # mekanizma-bağımsız garanti: hangi yoldan gelirse gelsin (sessiz
@@ -407,7 +522,7 @@ def son_kosu(tenant_id, plant_id) -> pd.DataFrame | None:
         if not run: return None
         return pd.read_sql(text(
             "SELECT ts_utc,p50_kw,p10_kw,p90_kw,p25_kw,p75_kw,"  # v2.204
-            "physics_kw,ml_kw "
+            "physics_kw,ml_kw,ham_fizik_kw "
             "FROM forecast_values WHERE run_id=:r ORDER BY ts_utc"),
             s.connection(), params={"r": run.id},
             index_col="ts_utc", parse_dates=["ts_utc"])
@@ -425,7 +540,7 @@ def yayimlanmis_kosu(tenant_id, plant_id, hedef, yayin_oncesi=None) -> dict | No
             "r.ml_model_id, r.artefakt_sha16, r.konformal_hesap_zamani, r.ensemble_kosu_zamani, r.yazilim_surumu, r.ufuk_saat, r.cozunurluk_dk, "
             "r.kapasite_kwp, r.veri_kalitesi_json, r.spec_json, r.bant_json, "
             "f.p50_kw, f.p10_kw, f.p90_kw, f.p25_kw, f.p75_kw, f.physics_kw, f.ml_kw, f.p10_ham_kw, f.p90_ham_kw, "
-            "f.ens_p10_kw, f.ens_p25_kw, f.ens_p75_kw, f.ens_p90_kw, f.ens_yayilim_kw "   # A1-K1 (25.11): ham ensemble PV bandı (göç v2650; eski koşularda NULL)
+            "f.ens_p10_kw, f.ens_p25_kw, f.ens_p75_kw, f.ens_p90_kw, f.ens_yayilim_kw, f.ham_fizik_kw "   # A1-K1 (25.11): ham ensemble PV bandı (göç v2650; eski koşularda NULL); B1 (v2674): ham fizik
             "FROM forecast_values f JOIN forecast_runs r ON r.id = f.run_id "
             f"WHERE f.plant_id = :p AND f.ts_utc = :h AND r.run_at <= :y AND {yayin_kosu_sql('r')} "
             "ORDER BY r.run_at DESC LIMIT 1"), {"p": plant_id, "h": hedef.to_pydatetime(), "y": yo.to_pydatetime()}).mappings().first()
@@ -443,7 +558,7 @@ def yayimlanmis_kosu(tenant_id, plant_id, hedef, yayin_oncesi=None) -> dict | No
                      "veri_kalitesi": r["veri_kalitesi_json"], "spec": r["spec_json"],
                      "bant": r["bant_json"]},   # A1-K1: {kaynak, uye, ...} — v2650 öncesi koşularda None (iddia yok)
             "deger": {k: _f(r[k]) for k in ("p50_kw", "p10_kw", "p90_kw", "p25_kw", "p75_kw", "physics_kw", "ml_kw", "p10_ham_kw", "p90_ham_kw",
-                                            *ENS_KOLONLAR)}}
+                                            *ENS_KOLONLAR, "ham_fizik_kw")}}
 
 
 def aylik_beklenti(tenant_id, plant_id) -> dict:
@@ -489,10 +604,31 @@ def kosu_gecmisi(tenant_id, plant_id, n: int = 10):
         # temizler, suzgec gelecegi: yarim kalan kosular listeye sizmasin.
         return s.execute(_text(
             "SELECT run_at, mode, model, meteo_ozet_json->'bant' AS bant, meteo_ozet_json->'sapma' AS sapma, "
-            "COALESCE(etiket, meteo_ozet_json->>'etiket') AS etiket, nwp_kosu_zamani, nwp_bilesenler_json AS nwp_bilesenler, kalibrasyon_id FROM forecast_runs "   # G1: kalibrasyon_var için   # v2.605 (F4-K): hava tahmini kaynak zamanları
+            "COALESCE(etiket, meteo_ozet_json->>'etiket') AS etiket, nwp_kosu_zamani, nwp_bilesenler_json AS nwp_bilesenler, kalibrasyon_id, "
+            "veri_kalitesi_json->>'bant_yontemi' AS bant_yontemi, veri_kalitesi_json->>'konformal_durumu' AS konformal_durumu FROM forecast_runs "   # G2-04: dürüst bant yöntemi   # G1: kalibrasyon_var için   # v2.605 (F4-K): hava tahmini kaynak zamanları
             "WHERE plant_id=:p "
             "AND EXISTS (SELECT 1 FROM forecast_values v "
             "  WHERE v.run_id = forecast_runs.id) "
             f"AND {golge_disi_sql('forecast_runs')} "   # G3 (26.11): gölge koşu müşteri geçmişinde görünmez (backtest vb. görünür kalır)
             "ORDER BY run_at DESC LIMIT :n"),
             {"p": plant_id, "n": n}).fetchall()
+
+
+def kosu_ufuk_kunyeleri(tenant_id, plant_id, n: int = 10) -> dict[str, dict]:
+    """G2-08 (16.12.2026). Son n yayımlanmış koşunun künyesinden bandın ve P50'nin gerçek ufku (saat); anahtar run_at ISO.
+    `kosu_gecmisi` ile aynı süzgeç (gölge dışı, değerleri yazılmış koşular). Alan yoksa (eski koşu) None — uydurulmaz."""
+    from sqlalchemy import text as _text
+    from pvquant.db import tenant_baglami as _tb
+    from pvquant.services.karne_kurali import golge_disi_sql
+
+    def _tam(v):
+        try:
+            return int(float(v)) if v not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
+    with _tb(tenant_id) as s:
+        satirlar = s.execute(_text(
+            "SELECT run_at, veri_kalitesi_json->>'bant_ufuk_saat' AS b, veri_kalitesi_json->>'tahmin_ufuk_saat' AS t FROM forecast_runs "
+            "WHERE plant_id=:p AND EXISTS (SELECT 1 FROM forecast_values v WHERE v.run_id = forecast_runs.id) "
+            f"AND {golge_disi_sql('forecast_runs')} ORDER BY run_at DESC LIMIT :n"), {"p": plant_id, "n": n}).fetchall()
+    return {r.run_at.isoformat(): {"bant_ufuk_saat": _tam(r.b), "tahmin_ufuk_saat": _tam(r.t)} for r in satirlar}

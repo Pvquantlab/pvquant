@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from pvquant.db import sistem_baglami
+from pvquant.db import bakim_baglami, sistem_baglami
 from pvquant.services import sayac_service as ss
 
 IST = ZoneInfo("Europe/Istanbul")
@@ -35,7 +35,7 @@ def kiraci():
         s.execute(text("INSERT INTO plants(id, tenant_id, name, capacity_kwp, ac_limit_kw, lat, lon, tz, params_json) "
                        "VALUES(:p, :t, 'Sayaç GES', 1200, 1000, 37.0, 32.0, 'Europe/Istanbul', '{\"segment\": \"lisanssiz_dagitim\"}')"), {"p": pid, "t": tid})
     yield tid, {"id": pid, "name": "Sayaç GES", "capacity_kwp": 1200.0, "ac_limit_kw": 1000.0, "params_json": {"segment": "lisanssiz_dagitim"}}
-    with sistem_baglami() as s:
+    with bakim_baglami() as s:   # Faz 9 P4 (v2683): yalnız-ekleme tablolar — temizlik DB sahibiyle (bakim_baglami)
         for t in ("sayac_saatlik", "sayac_yukleme", "olay", "scada_hourly", "ingestion_batches"):
             s.execute(text(f"DELETE FROM {t} WHERE tenant_id=:t"), {"t": tid})
         s.execute(text("DELETE FROM plants WHERE id=:p"), {"p": pid})

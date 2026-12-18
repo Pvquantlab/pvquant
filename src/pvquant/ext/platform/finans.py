@@ -120,7 +120,14 @@ ISARET_ESLEMESI: dict[str, tuple[int, str]] = {
     "kullanilabilirlik.acik_tl": (-1, "sözleşme eşiği açığı, kıyas tabanı (alacak değil)"),
     "sayac.bedel_toplam_tl": (-1, "Karar 14909 bedel göstergesi, varsayımsal"),
     "dengesizlik.teminat_tl": (-1, "teminat göstergesi (maliyet değil, bağlanan tutar)"),
+    # F0 (02.12.2026, K1): nakit (C1) ve performans (C2) mercekleri
+    "dengesizlik.pozisyon_gelir_tl": (+1, "pozisyon × PTF (GÖP satışı; nakit merceği geliri)"),
+    "dengesizlik.kayip_tl": (-1, "referansa göre dengesizlik kaybı: UEVM×PTF − (pozisyon×PTF + EDT), artı = kayıp"),
 }
+
+# F0 (K1): bileşen tabanları — aynı toplamda bulunamayacak çiftler (çift sayım). «uevm_ptf» geliri (UEVM × PTF) ile brüt EDT aynı sapma
+# hacmini iki kez değerler; «pozisyon» geliri (pozisyon × fiyat) ile referansa göre kayıp da aynı şeyi iki kez düşer.
+TABAN_CAKISMA = (({"uevm_ptf"}, {"edt_brut"}), ({"pozisyon_ptf", "pozisyon_tarife"}, {"kayip"}))
 
 
 def fem_isareti(kaynak_alan: str, deger) -> float | None:
@@ -169,6 +176,7 @@ class Bilesen:
     dayanak: str | None = None
     toplanir: bool = True
     notlar: list[str] = field(default_factory=list)
+    taban: str | None = None   # F0 (K1): gelir/kalem tabanı — uevm_ptf | uevm_tarife | pozisyon_ptf | pozisyon_tarife | edt_brut | kayip | None
 
     def __post_init__(self) -> None:
         self.nitelik = Nitelik(self.nitelik)
@@ -192,7 +200,7 @@ class Bilesen:
         d = {"kod": self.kod, "ad": self.ad, "tutar_tl": _yuvarla(self.tutar_tl), "alacak_tl": _yuvarla(self.alacak_tl), "borc_tl": _yuvarla(self.borc_tl),
              "nitelik": self.nitelik.value, "nitelik_ad": NITELIK_AD[self.nitelik], "kaynak": self.kaynak, "kapsam_saat": self.kapsam_saat,
              "beklenen_saat": self.beklenen_saat, "kapsam_orani": self.kapsam_orani(), "kural_surumu": self.kural_surumu, "dayanak": self.dayanak,
-             "toplanir": self.toplanir, "notlar": list(self.notlar)}
+             "toplanir": self.toplanir, "notlar": list(self.notlar), "taban": self.taban}
         return d
 
 
@@ -202,6 +210,10 @@ def toplam(bilesenler: list[Bilesen]) -> dict:
     kodlar = [b.kod for b in bilesenler if b.toplanir]
     if len(kodlar) != len(set(kodlar)):
         raise ValueError("aynı bileşen kodu toplamda iki kez: " + ", ".join(sorted({k for k in kodlar if kodlar.count(k) > 1})))
+    tabanlar = {b.taban for b in bilesenler if b.toplanir and b.taban}
+    for a, c in TABAN_CAKISMA:   # F0 (K1) bekçisi: UEVM×PTF geliri + brüt EDT ya da pozisyon geliri + kayıp aynı toplama giremez
+        if tabanlar & a and tabanlar & c:
+            raise ValueError(f"çift sayım: {sorted(tabanlar & a)} ile {sorted(tabanlar & c)} aynı toplamda bulunamaz (K1; nakit ya da performans merceği seçilir)")
     giren = [b for b in bilesenler if b.toplanir and b.nitelik != Nitelik.EKSIK and b.tutar_tl is not None]
     eksik = [b.kod for b in bilesenler if b.toplanir and (b.nitelik == Nitelik.EKSIK or b.tutar_tl is None)]
     net = sum(b.tutar_tl for b in giren) if giren else None

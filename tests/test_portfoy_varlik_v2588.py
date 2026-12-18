@@ -69,32 +69,32 @@ def test_db_zamanli_uyelik_cakisma_izolasyon_denetim(kiraci):
         pv.portfoy_ekle(tid, "DSG-1", "dsg", "2026-01-01")   # DSG kodu yok
     d1 = pv.portfoy_ekle(tid, "DSG-1", "dsg", "2026-01-01", dsg={"dsg_kodu": "DSG-1", "yonetici_kurulus_id": k_dsg}, aktor=AKTOR)
     d2 = pv.portfoy_ekle(tid, "DSG-2", "dsg", "2026-01-01", dsg={"dsg_kodu": "DSG-2"}, aktor=AKTOR)
-    tp = pv.portfoy_ekle(tid, "Toplayıcı portföyü", "toplayici", "2026-01-01", "2026-12-31", kurulus_id=k_top, toplayici={"sorumluluk": {"kgup": True}}, aktor=AKTOR)
+    tp = pv.portfoy_ekle(tid, "Toplayıcı portföyü", "toplayici", "2026-01-01", "2027-01-01", kurulus_id=k_top, toplayici={"sorumluluk": {"kgup": True}}, aktor=AKTOR)   # Faz 3 tur 2: bitiş ay başı (hariç sınır)
     # zamanlı üyelik: A → DSG-1 (1.1–30.6), sonra DSG-2 (1.7–)
     u1 = pv.uyelik_ekle(tid, d1, pl["A"], "2026-01-01", aktor=AKTOR)
     with pytest.raises(pv.PortfoyHatasi, match="başka bir DSG"):
         pv.uyelik_ekle(tid, d2, pl["A"], "2026-05-01")   # açık uçlu DSG-1 ile çakışır
     with pytest.raises(pv.PortfoyHatasi, match="çakışan"):
         pv.uyelik_ekle(tid, d1, pl["A"], "2026-03-01")   # aynı portföyde ikinci üyelik
-    pv.uyelik_kapat(tid, u1, "2026-06-30", aktor=AKTOR)
+    pv.uyelik_kapat(tid, u1, "2026-07-01", aktor=AKTOR)   # Faz 3 tur 2 (D-2, 03 §3.3): kapanış ay başı, hariç sınır (30 Haziran sonu = 2026-07-01)
     u2 = pv.uyelik_ekle(tid, d2, pl["A"], "2026-07-01", dogrulama="dogrulandi", belge_adi="dsg-uyelik.pdf", belge_sha256="ab" * 32, aktor=AKTOR)
     with pytest.raises(pv.PortfoyHatasi, match="belge adı"):
         pv.uyelik_ekle(tid, d2, pl["B"], "2026-07-01", dogrulama="belgeli")
     with pytest.raises(pv.PortfoyHatasi, match="dengesizlik sorumluluğu"):
         pv.uyelik_ekle(tid, d2, pl["C"], "2026-07-01")   # lisanssız dağıtım DSG'ye giremez
     with pytest.raises(pv.PortfoyHatasi, match="toplayıcı portföyüne giremez"):
-        pv.uyelik_ekle(tid, tp, pl["A"], "2026-08-01", "2026-12-31")   # DSG üyesi toplayıcıya giremez
-    pv.uyelik_ekle(tid, tp, pl["B"], "2026-01-01", "2026-12-31", aktor=AKTOR)
+        pv.uyelik_ekle(tid, tp, pl["A"], "2026-08-01", "2027-01-01")   # DSG üyesi toplayıcıya giremez
+    pv.uyelik_ekle(tid, tp, pl["B"], "2026-01-01", "2027-01-01", aktor=AKTOR)
     with pytest.raises(pv.PortfoyHatasi, match="toplayıcı portföyündeki"):
         pv.uyelik_ekle(tid, d1, pl["B"], "2026-02-01")   # toplayıcıdaki DSG'ye giremez
     with pytest.raises(pv.PortfoyHatasi, match="geçerlilik aralığı"):
-        pv.uyelik_ekle(tid, tp, pl["C"], "2027-01-01")   # portföy 31.12.2026'da bitiyor
+        pv.uyelik_ekle(tid, tp, pl["C"], "2027-02-01")   # portföy 2027-01-01'de (hariç) bitiyor
     with pytest.raises(pv.PortfoyHatasi, match="uzatılan aralık"):
         pv.uyelik_guncelle(tid, u1, gecerli_bit=None)   # DSG-1 üyeliğini açmak DSG-2 ile çakışır
     # geçmiş tarihte eski üye, bugünkü tarihte yeni üye
     assert [u["santral"] for u in pv.uyeler(tid, d1, date(2026, 3, 1))] == ["GES A"] and pv.uyeler(tid, d2, date(2026, 3, 1)) == []
     assert pv.uyeler(tid, d1, date(2026, 8, 1)) == [] and [u["id"] for u in pv.uyeler(tid, d2, date(2026, 8, 1))] == [u2]
-    assert len(pv.uyeler(tid, d1)) == 1 and pv.uyeler(tid, d1)[0]["gecerli_bit"] == "2026-06-30" and pv.uyeler(tid, d1)[0]["segment"] == "lisansli_serbest"
+    assert len(pv.uyeler(tid, d1)) == 1 and pv.uyeler(tid, d1)[0]["gecerli_bit"] == "2026-07-01" and pv.uyeler(tid, d1)[0]["segment"] == "lisansli_serbest"
     k1 = pv.dsg_uyelik_kodlari(tid, date(2026, 3, 1)); k2 = pv.dsg_uyelik_kodlari(tid, date(2026, 8, 1))
     assert k1[pl["A"]]["dsg_kodu"] == "DSG-1" and k1[pl["A"]]["dogrulama"] == "beyan" and k2[pl["A"]]["dsg_kodu"] == "DSG-2" and k2[pl["A"]]["dogrulama"] == "dogrulandi"
     assert pl["B"] not in k2 and [x["ad"] for x in pv.santralin_portfoyleri(tid, pl["A"])] == ["DSG-1", "DSG-2"]

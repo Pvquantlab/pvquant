@@ -1,0 +1,6 @@
+[
+  {"ad": "Anthropic API anahtarı (PVQuant-Operations)", "bitis": "bilinmiyor", "not": "09.12.2026 ürün sahibi oluşturdu; konsol anahtarları varsayılan süresiz — teyit gerekir"},
+  {"ad": "CDS (ERA5) API jetonu", "bitis": "bilinmiyor", "not": "sağlayıcı hesabından teyit gerekir"},
+  {"ad": "SMTP parolası", "bitis": "bilinmiyor", "not": "posta sağlayıcısından teyit gerekir"},
+  {"ad": "ÖRNEK — tarihi bilinen kimlik", "bitis": "2027-12-31", "uyari_gun": 30}
+]

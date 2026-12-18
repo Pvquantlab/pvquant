@@ -1,0 +1,13 @@
+{
+  "onay_id": "2026-12-09-pr81-68f2dc5-a1",
+  "pr": 81,
+  "sha": "68f2dc5aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "dal": "faz2-bagimsiz-yayin",
+  "imajlar": "api worker web",
+  "goc": false,
+  "beklenen_canli_sha": "4a2bf87",
+  "pencere_bas": "2026-12-09T08:31:00+03:00",
+  "pencere_bit": "2026-12-09T12:00:00+03:00",
+  "geri_donus_izni": true,
+  "yetki_metni": "Ürün sahibi: PR #81 68f2dc5 dağıtımı APPROVED (yalnız imaj; göç yok; D4 DUR'da :canli-4a2bf87 geri dönüşü izinli)."
+}

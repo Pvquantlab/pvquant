@@ -1,0 +1,16 @@
+[Unit]
+Description=PVQuant Operasyon Ajanı — kimlik süresi + API kullanım izleme
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pvquant-ops/kontrol/kimlik.sh
+EnvironmentFile=-/etc/pvquant-ops/ops.env
+TimeoutStartSec=120
+Nice=10
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/var/lib/pvquant-ops
+NoNewPrivileges=yes

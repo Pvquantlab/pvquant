@@ -37,6 +37,7 @@ EYLEMLER_MUSTERI = ("giris", "giris_basarisiz", "santral_sinifi",   # Faz 0 (20.
                     "mutabakat_saatlik_yukle", "mutabakat_saatlik_indir",
                     "kurulus_ekle", "kurulus_guncelle", "portfoy_ekle", "portfoy_guncelle", "uyelik_ekle", "uyelik_guncelle",
                     "sozlesme_ekle", "sozlesme_guncelle",   # v2.588 (Faz 3 F3-A)
+                    "uyelik_onay", "uyelik_ret", "uyelik_geri_cekme", "sozlesme_onay", "sozlesme_ret", "sozlesme_geri_cekme", "gecmis_duzeltme", "uyelik_kapat",   # Faz 3 tur 2 P2 (D-8/D-9): onay akışı iki aktörle
                     "santral_ekle", "tarife_ayar", "alarm_kural_ayar", "fizik_terim_ayar", "epias_uretim_ayar", "paylasim_ekle", "paylasim_iptal",
                     "elle_kosu", "scada_yukle", "iki_adim_ac", "iki_adim_kapat", "iki_adim_kurtarma_yenile", "webhook_dene")   # v2.602 (F4-H): izsiz uçlar: portföy varlıkları — üyelik/sözleşme değişikliği izlenebilir   # v2.527 (P2b-2): EPYS saatlik detay yükleme / kıyas indirme   # v2.525 (raporlama): dönem raporu, zamanlanmış gönderim
 # v2.516 (yönetim boşlukları #7): uzlaştırma katmanının müşteri eylemleri de izde — «değiştirilemez kayıt» vaadi denetimde görünür.

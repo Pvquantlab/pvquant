@@ -1,0 +1,2314 @@
+{
+"success": true,
+"code": "0",
+"msg": "success",
+"data": {
+"records": [
+{
+"time": 1749934800000,
+"timeStr": "2025-06-15 00:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749935100000,
+"timeStr": "2025-06-15 00:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749935400000,
+"timeStr": "2025-06-15 00:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749935700000,
+"timeStr": "2025-06-15 00:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749936000000,
+"timeStr": "2025-06-15 00:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749936300000,
+"timeStr": "2025-06-15 00:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749936600000,
+"timeStr": "2025-06-15 00:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749936900000,
+"timeStr": "2025-06-15 00:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749937200000,
+"timeStr": "2025-06-15 00:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749937500000,
+"timeStr": "2025-06-15 00:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749937800000,
+"timeStr": "2025-06-15 00:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749938100000,
+"timeStr": "2025-06-15 00:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749938400000,
+"timeStr": "2025-06-15 01:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749938700000,
+"timeStr": "2025-06-15 01:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749939000000,
+"timeStr": "2025-06-15 01:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749939300000,
+"timeStr": "2025-06-15 01:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749939600000,
+"timeStr": "2025-06-15 01:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749939900000,
+"timeStr": "2025-06-15 01:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749940200000,
+"timeStr": "2025-06-15 01:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749940500000,
+"timeStr": "2025-06-15 01:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749940800000,
+"timeStr": "2025-06-15 01:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749941100000,
+"timeStr": "2025-06-15 01:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749941400000,
+"timeStr": "2025-06-15 01:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749941700000,
+"timeStr": "2025-06-15 01:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749942000000,
+"timeStr": "2025-06-15 02:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749942300000,
+"timeStr": "2025-06-15 02:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749942600000,
+"timeStr": "2025-06-15 02:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749942900000,
+"timeStr": "2025-06-15 02:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749943200000,
+"timeStr": "2025-06-15 02:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749943500000,
+"timeStr": "2025-06-15 02:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749943800000,
+"timeStr": "2025-06-15 02:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749944100000,
+"timeStr": "2025-06-15 02:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749944400000,
+"timeStr": "2025-06-15 02:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749944700000,
+"timeStr": "2025-06-15 02:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749945000000,
+"timeStr": "2025-06-15 02:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749945300000,
+"timeStr": "2025-06-15 02:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749945600000,
+"timeStr": "2025-06-15 03:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749945900000,
+"timeStr": "2025-06-15 03:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749946200000,
+"timeStr": "2025-06-15 03:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749946500000,
+"timeStr": "2025-06-15 03:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749946800000,
+"timeStr": "2025-06-15 03:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749947100000,
+"timeStr": "2025-06-15 03:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749947400000,
+"timeStr": "2025-06-15 03:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749947700000,
+"timeStr": "2025-06-15 03:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749948000000,
+"timeStr": "2025-06-15 03:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749948300000,
+"timeStr": "2025-06-15 03:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749948600000,
+"timeStr": "2025-06-15 03:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749948900000,
+"timeStr": "2025-06-15 03:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749949200000,
+"timeStr": "2025-06-15 04:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749949500000,
+"timeStr": "2025-06-15 04:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749949800000,
+"timeStr": "2025-06-15 04:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749950100000,
+"timeStr": "2025-06-15 04:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749950400000,
+"timeStr": "2025-06-15 04:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749950700000,
+"timeStr": "2025-06-15 04:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749951000000,
+"timeStr": "2025-06-15 04:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749951300000,
+"timeStr": "2025-06-15 04:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749951600000,
+"timeStr": "2025-06-15 04:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749951900000,
+"timeStr": "2025-06-15 04:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749952200000,
+"timeStr": "2025-06-15 04:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749952500000,
+"timeStr": "2025-06-15 04:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749952800000,
+"timeStr": "2025-06-15 05:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 0.0,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749953100000,
+"timeStr": "2025-06-15 05:05:00",
+"power": 16.829,
+"powerStr": "kW",
+"produceEnergy": 1.402,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749953400000,
+"timeStr": "2025-06-15 05:10:00",
+"power": 33.652,
+"powerStr": "kW",
+"produceEnergy": 4.207,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749953700000,
+"timeStr": "2025-06-15 05:15:00",
+"power": 50.463,
+"powerStr": "kW",
+"produceEnergy": 8.412,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749954000000,
+"timeStr": "2025-06-15 05:20:00",
+"power": 67.257,
+"powerStr": "kW",
+"produceEnergy": 14.017,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749954300000,
+"timeStr": "2025-06-15 05:25:00",
+"power": 84.027,
+"powerStr": "kW",
+"produceEnergy": 21.019,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749954600000,
+"timeStr": "2025-06-15 05:30:00",
+"power": 100.768,
+"powerStr": "kW",
+"produceEnergy": 29.416,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749954900000,
+"timeStr": "2025-06-15 05:35:00",
+"power": 117.473,
+"powerStr": "kW",
+"produceEnergy": 39.206,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749955200000,
+"timeStr": "2025-06-15 05:40:00",
+"power": 134.138,
+"powerStr": "kW",
+"produceEnergy": 50.384,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749955500000,
+"timeStr": "2025-06-15 05:45:00",
+"power": 150.755,
+"powerStr": "kW",
+"produceEnergy": 62.947,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749955800000,
+"timeStr": "2025-06-15 05:50:00",
+"power": 167.32,
+"powerStr": "kW",
+"produceEnergy": 76.89,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749956100000,
+"timeStr": "2025-06-15 05:55:00",
+"power": 183.827,
+"powerStr": "kW",
+"produceEnergy": 92.209,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749956400000,
+"timeStr": "2025-06-15 06:00:00",
+"power": 200.269,
+"powerStr": "kW",
+"produceEnergy": 108.898,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749956700000,
+"timeStr": "2025-06-15 06:05:00",
+"power": 216.641,
+"powerStr": "kW",
+"produceEnergy": 126.952,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749957000000,
+"timeStr": "2025-06-15 06:10:00",
+"power": 232.937,
+"powerStr": "kW",
+"produceEnergy": 146.363,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749957300000,
+"timeStr": "2025-06-15 06:15:00",
+"power": 249.152,
+"powerStr": "kW",
+"produceEnergy": 167.126,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749957600000,
+"timeStr": "2025-06-15 06:20:00",
+"power": 265.279,
+"powerStr": "kW",
+"produceEnergy": 189.232,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749957900000,
+"timeStr": "2025-06-15 06:25:00",
+"power": 281.314,
+"powerStr": "kW",
+"produceEnergy": 212.675,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749958200000,
+"timeStr": "2025-06-15 06:30:00",
+"power": 297.251,
+"powerStr": "kW",
+"produceEnergy": 237.446,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749958500000,
+"timeStr": "2025-06-15 06:35:00",
+"power": 313.084,
+"powerStr": "kW",
+"produceEnergy": 263.536,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749958800000,
+"timeStr": "2025-06-15 06:40:00",
+"power": 328.807,
+"powerStr": "kW",
+"produceEnergy": 290.937,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749959100000,
+"timeStr": "2025-06-15 06:45:00",
+"power": 344.415,
+"powerStr": "kW",
+"produceEnergy": 319.638,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749959400000,
+"timeStr": "2025-06-15 06:50:00",
+"power": 359.903,
+"powerStr": "kW",
+"produceEnergy": 349.63,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749959700000,
+"timeStr": "2025-06-15 06:55:00",
+"power": 375.264,
+"powerStr": "kW",
+"produceEnergy": 380.902,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749960000000,
+"timeStr": "2025-06-15 07:00:00",
+"power": 390.495,
+"powerStr": "kW",
+"produceEnergy": 413.443,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749960300000,
+"timeStr": "2025-06-15 07:05:00",
+"power": 405.589,
+"powerStr": "kW",
+"produceEnergy": 447.242,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749960600000,
+"timeStr": "2025-06-15 07:10:00",
+"power": 420.541,
+"powerStr": "kW",
+"produceEnergy": 482.288,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749960900000,
+"timeStr": "2025-06-15 07:15:00",
+"power": 435.347,
+"powerStr": "kW",
+"produceEnergy": 518.566,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749961200000,
+"timeStr": "2025-06-15 07:20:00",
+"power": 450.0,
+"powerStr": "kW",
+"produceEnergy": 556.066,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749961500000,
+"timeStr": "2025-06-15 07:25:00",
+"power": 464.495,
+"powerStr": "kW",
+"produceEnergy": 594.774,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749961800000,
+"timeStr": "2025-06-15 07:30:00",
+"power": 478.829,
+"powerStr": "kW",
+"produceEnergy": 634.677,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749962100000,
+"timeStr": "2025-06-15 07:35:00",
+"power": 492.994,
+"powerStr": "kW",
+"produceEnergy": 675.76,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749962400000,
+"timeStr": "2025-06-15 07:40:00",
+"power": 506.988,
+"powerStr": "kW",
+"produceEnergy": 718.009,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749962700000,
+"timeStr": "2025-06-15 07:45:00",
+"power": 520.804,
+"powerStr": "kW",
+"produceEnergy": 761.409,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749963000000,
+"timeStr": "2025-06-15 07:50:00",
+"power": 534.438,
+"powerStr": "kW",
+"produceEnergy": 805.945,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749963300000,
+"timeStr": "2025-06-15 07:55:00",
+"power": 547.885,
+"powerStr": "kW",
+"produceEnergy": 851.602,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749963600000,
+"timeStr": "2025-06-15 08:00:00",
+"power": 561.14,
+"powerStr": "kW",
+"produceEnergy": 898.364,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749963900000,
+"timeStr": "2025-06-15 08:05:00",
+"power": 574.2,
+"powerStr": "kW",
+"produceEnergy": 946.214,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749964200000,
+"timeStr": "2025-06-15 08:10:00",
+"power": 587.058,
+"powerStr": "kW",
+"produceEnergy": 995.136,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749964500000,
+"timeStr": "2025-06-15 08:15:00",
+"power": 599.712,
+"powerStr": "kW",
+"produceEnergy": 1045.112,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749964800000,
+"timeStr": "2025-06-15 08:20:00",
+"power": 612.155,
+"powerStr": "kW",
+"produceEnergy": 1096.125,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749965100000,
+"timeStr": "2025-06-15 08:25:00",
+"power": 624.385,
+"powerStr": "kW",
+"produceEnergy": 1148.157,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749965400000,
+"timeStr": "2025-06-15 08:30:00",
+"power": 636.396,
+"powerStr": "kW",
+"produceEnergy": 1201.19,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749965700000,
+"timeStr": "2025-06-15 08:35:00",
+"power": 648.184,
+"powerStr": "kW",
+"produceEnergy": 1255.205,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749966000000,
+"timeStr": "2025-06-15 08:40:00",
+"power": 659.746,
+"powerStr": "kW",
+"produceEnergy": 1310.184,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749966300000,
+"timeStr": "2025-06-15 08:45:00",
+"power": 671.078,
+"powerStr": "kW",
+"produceEnergy": 1366.107,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749966600000,
+"timeStr": "2025-06-15 08:50:00",
+"power": 682.174,
+"powerStr": "kW",
+"produceEnergy": 1422.955,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749966900000,
+"timeStr": "2025-06-15 08:55:00",
+"power": 693.032,
+"powerStr": "kW",
+"produceEnergy": 1480.707,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749967200000,
+"timeStr": "2025-06-15 09:00:00",
+"power": 703.648,
+"powerStr": "kW",
+"produceEnergy": 1539.345,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749967500000,
+"timeStr": "2025-06-15 09:05:00",
+"power": 714.018,
+"powerStr": "kW",
+"produceEnergy": 1598.846,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749967800000,
+"timeStr": "2025-06-15 09:10:00",
+"power": 724.138,
+"powerStr": "kW",
+"produceEnergy": 1659.191,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749968100000,
+"timeStr": "2025-06-15 09:15:00",
+"power": 734.004,
+"powerStr": "kW",
+"produceEnergy": 1720.358,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749968400000,
+"timeStr": "2025-06-15 09:20:00",
+"power": 743.614,
+"powerStr": "kW",
+"produceEnergy": 1782.326,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749968700000,
+"timeStr": "2025-06-15 09:25:00",
+"power": 752.965,
+"powerStr": "kW",
+"produceEnergy": 1845.073,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749969000000,
+"timeStr": "2025-06-15 09:30:00",
+"power": 762.051,
+"powerStr": "kW",
+"produceEnergy": 1908.577,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749969300000,
+"timeStr": "2025-06-15 09:35:00",
+"power": 770.872,
+"powerStr": "kW",
+"produceEnergy": 1972.817,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749969600000,
+"timeStr": "2025-06-15 09:40:00",
+"power": 779.422,
+"powerStr": "kW",
+"produceEnergy": 2037.768,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749969900000,
+"timeStr": "2025-06-15 09:45:00",
+"power": 787.701,
+"powerStr": "kW",
+"produceEnergy": 2103.41,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749970200000,
+"timeStr": "2025-06-15 09:50:00",
+"power": 795.703,
+"powerStr": "kW",
+"produceEnergy": 2169.719,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749970500000,
+"timeStr": "2025-06-15 09:55:00",
+"power": 803.428,
+"powerStr": "kW",
+"produceEnergy": 2236.671,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749970800000,
+"timeStr": "2025-06-15 10:00:00",
+"power": null,
+"powerStr": "kW",
+"produceEnergy": 2304.244,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749971100000,
+"timeStr": "2025-06-15 10:05:00",
+"power": null,
+"powerStr": "kW",
+"produceEnergy": 2372.413,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749971400000,
+"timeStr": "2025-06-15 10:10:00",
+"power": null,
+"powerStr": "kW",
+"produceEnergy": 2441.155,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749971700000,
+"timeStr": "2025-06-15 10:15:00",
+"power": null,
+"powerStr": "kW",
+"produceEnergy": 2510.446,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749972000000,
+"timeStr": "2025-06-15 10:20:00",
+"power": null,
+"powerStr": "kW",
+"produceEnergy": 2580.262,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749972300000,
+"timeStr": "2025-06-15 10:25:00",
+"power": null,
+"powerStr": "kW",
+"produceEnergy": 2650.577,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749972600000,
+"timeStr": "2025-06-15 10:30:00",
+"power": 849.495,
+"powerStr": "kW",
+"produceEnergy": 2721.368,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749972900000,
+"timeStr": "2025-06-15 10:35:00",
+"power": 854.904,
+"powerStr": "kW",
+"produceEnergy": 2792.611,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749973200000,
+"timeStr": "2025-06-15 10:40:00",
+"power": 860.015,
+"powerStr": "kW",
+"produceEnergy": 2864.278,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749973500000,
+"timeStr": "2025-06-15 10:45:00",
+"power": 864.825,
+"powerStr": "kW",
+"produceEnergy": 2936.347,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749973800000,
+"timeStr": "2025-06-15 10:50:00",
+"power": 869.333,
+"powerStr": "kW",
+"produceEnergy": 3008.792,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749974100000,
+"timeStr": "2025-06-15 10:55:00",
+"power": 873.537,
+"powerStr": "kW",
+"produceEnergy": 3081.586,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749974400000,
+"timeStr": "2025-06-15 11:00:00",
+"power": 877.435,
+"powerStr": "kW",
+"produceEnergy": 3154.706,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749974700000,
+"timeStr": "2025-06-15 11:05:00",
+"power": 881.026,
+"powerStr": "kW",
+"produceEnergy": 3228.125,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749975000000,
+"timeStr": "2025-06-15 11:10:00",
+"power": 884.31,
+"powerStr": "kW",
+"produceEnergy": 3301.817,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749975300000,
+"timeStr": "2025-06-15 11:15:00",
+"power": 887.284,
+"powerStr": "kW",
+"produceEnergy": 3375.758,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749975600000,
+"timeStr": "2025-06-15 11:20:00",
+"power": 889.948,
+"powerStr": "kW",
+"produceEnergy": 3449.92,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749975900000,
+"timeStr": "2025-06-15 11:25:00",
+"power": 892.3,
+"powerStr": "kW",
+"produceEnergy": 3524.278,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749976200000,
+"timeStr": "2025-06-15 11:30:00",
+"power": 894.341,
+"powerStr": "kW",
+"produceEnergy": 3598.807,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749976500000,
+"timeStr": "2025-06-15 11:35:00",
+"power": 896.069,
+"powerStr": "kW",
+"produceEnergy": 3673.479,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749976800000,
+"timeStr": "2025-06-15 11:40:00",
+"power": 897.483,
+"powerStr": "kW",
+"produceEnergy": 3748.269,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749977100000,
+"timeStr": "2025-06-15 11:45:00",
+"power": 898.584,
+"powerStr": "kW",
+"produceEnergy": 3823.151,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749977400000,
+"timeStr": "2025-06-15 11:50:00",
+"power": 899.371,
+"powerStr": "kW",
+"produceEnergy": 3898.099,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749977700000,
+"timeStr": "2025-06-15 11:55:00",
+"power": 899.843,
+"powerStr": "kW",
+"produceEnergy": 3973.086,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749978000000,
+"timeStr": "2025-06-15 12:00:00",
+"power": 900.0,
+"powerStr": "kW",
+"produceEnergy": 4048.086,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749978300000,
+"timeStr": "2025-06-15 12:05:00",
+"power": 899.843,
+"powerStr": "kW",
+"produceEnergy": 4123.073,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749978600000,
+"timeStr": "2025-06-15 12:10:00",
+"power": 899.371,
+"powerStr": "kW",
+"produceEnergy": 4198.02,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749978900000,
+"timeStr": "2025-06-15 12:15:00",
+"power": 898.584,
+"powerStr": "kW",
+"produceEnergy": 4272.902,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749979200000,
+"timeStr": "2025-06-15 12:20:00",
+"power": 897.484,
+"powerStr": "kW",
+"produceEnergy": 4347.693,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749979500000,
+"timeStr": "2025-06-15 12:25:00",
+"power": 896.069,
+"powerStr": "kW",
+"produceEnergy": 4422.365,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749979800000,
+"timeStr": "2025-06-15 12:30:00",
+"power": 894.341,
+"powerStr": "kW",
+"produceEnergy": "bozuk",
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749980100000,
+"timeStr": "2025-06-15 12:35:00",
+"power": 892.301,
+"powerStr": "kW",
+"produceEnergy": 4571.252,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749980400000,
+"timeStr": "2025-06-15 12:40:00",
+"power": 889.948,
+"powerStr": "kW",
+"produceEnergy": 4645.414,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749980700000,
+"timeStr": "2025-06-15 12:45:00",
+"power": 887.284,
+"powerStr": "kW",
+"produceEnergy": 4719.354,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749981000000,
+"timeStr": "2025-06-15 12:50:00",
+"power": 884.31,
+"powerStr": "kW",
+"produceEnergy": 4793.047,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749981300000,
+"timeStr": "2025-06-15 12:55:00",
+"power": 881.027,
+"powerStr": "kW",
+"produceEnergy": 4866.466,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749981600000,
+"timeStr": "2025-06-15 13:00:00",
+"power": 877.435,
+"powerStr": "kW",
+"produceEnergy": 4939.585,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749981900000,
+"timeStr": "2025-06-15 13:05:00",
+"power": 873.537,
+"powerStr": "kW",
+"produceEnergy": 5012.38,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749982200000,
+"timeStr": "2025-06-15 13:10:00",
+"power": 869.334,
+"powerStr": "kW",
+"produceEnergy": 5084.825,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749982500000,
+"timeStr": "2025-06-15 13:15:00",
+"power": 864.826,
+"powerStr": "kW",
+"produceEnergy": 5156.894,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749982800000,
+"timeStr": "2025-06-15 13:20:00",
+"power": 860.016,
+"powerStr": "kW",
+"produceEnergy": 5228.561,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749983100000,
+"timeStr": "2025-06-15 13:25:00",
+"power": 854.905,
+"powerStr": "kW",
+"produceEnergy": 5299.804,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749983400000,
+"timeStr": "2025-06-15 13:30:00",
+"power": 849.495,
+"powerStr": "kW",
+"produceEnergy": 5370.595,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749983700000,
+"timeStr": "2025-06-15 13:35:00",
+"power": 843.789,
+"powerStr": "kW",
+"produceEnergy": 5440.911,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749984000000,
+"timeStr": "2025-06-15 13:40:00",
+"power": 837.787,
+"powerStr": "kW",
+"produceEnergy": 5510.726,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749984300000,
+"timeStr": "2025-06-15 13:45:00",
+"power": 831.492,
+"powerStr": "kW",
+"produceEnergy": 5580.017,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749984600000,
+"timeStr": "2025-06-15 13:50:00",
+"power": 824.907,
+"powerStr": "kW",
+"produceEnergy": 5648.759,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749984900000,
+"timeStr": "2025-06-15 13:55:00",
+"power": 818.033,
+"powerStr": "kW",
+"produceEnergy": 5716.929,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749985200000,
+"timeStr": "2025-06-15 14:00:00",
+"power": 810.873,
+"powerStr": "kW",
+"produceEnergy": 5784.502,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749985500000,
+"timeStr": "2025-06-15 14:05:00",
+"power": 803.429,
+"powerStr": "kW",
+"produceEnergy": 5851.454,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749985800000,
+"timeStr": "2025-06-15 14:10:00",
+"power": 795.705,
+"powerStr": "kW",
+"produceEnergy": 5917.763,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749986100000,
+"timeStr": "2025-06-15 14:15:00",
+"power": 787.702,
+"powerStr": "kW",
+"produceEnergy": 5983.404,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749986400000,
+"timeStr": "2025-06-15 14:20:00",
+"power": 779.424,
+"powerStr": "kW",
+"produceEnergy": 6048.356,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749986700000,
+"timeStr": "2025-06-15 14:25:00",
+"power": 770.873,
+"powerStr": "kW",
+"produceEnergy": 6112.596,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749987000000,
+"timeStr": "2025-06-15 14:30:00",
+"power": 762.053,
+"powerStr": "kW",
+"produceEnergy": 6176.1,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749987300000,
+"timeStr": "2025-06-15 14:35:00",
+"power": 752.966,
+"powerStr": "kW",
+"produceEnergy": 6238.847,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749987600000,
+"timeStr": "2025-06-15 14:40:00",
+"power": 743.616,
+"powerStr": "kW",
+"produceEnergy": 6300.815,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749987900000,
+"timeStr": "2025-06-15 14:45:00",
+"power": 734.006,
+"powerStr": "kW",
+"produceEnergy": 6361.983,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749988200000,
+"timeStr": "2025-06-15 14:50:00",
+"power": 724.139,
+"powerStr": "kW",
+"produceEnergy": 6422.327,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749988500000,
+"timeStr": "2025-06-15 14:55:00",
+"power": 714.019,
+"powerStr": "kW",
+"produceEnergy": 6481.829,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749988800000,
+"timeStr": "2025-06-15 15:00:00",
+"power": 703.649,
+"powerStr": "kW",
+"produceEnergy": 6540.466,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749989100000,
+"timeStr": "2025-06-15 15:05:00",
+"power": 693.034,
+"powerStr": "kW",
+"produceEnergy": 6598.219,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749989400000,
+"timeStr": "2025-06-15 15:10:00",
+"power": 682.176,
+"powerStr": "kW",
+"produceEnergy": 6655.067,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749989700000,
+"timeStr": "2025-06-15 15:15:00",
+"power": 671.079,
+"powerStr": "kW",
+"produceEnergy": 6710.991,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749990000000,
+"timeStr": "2025-06-15 15:20:00",
+"power": 659.748,
+"powerStr": "kW",
+"produceEnergy": 6765.97,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749990300000,
+"timeStr": "2025-06-15 15:25:00",
+"power": 648.186,
+"powerStr": "kW",
+"produceEnergy": 6819.985,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749990600000,
+"timeStr": "2025-06-15 15:30:00",
+"power": 636.397,
+"powerStr": "kW",
+"produceEnergy": 6873.018,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749990900000,
+"timeStr": "2025-06-15 15:35:00",
+"power": 624.386,
+"powerStr": "kW",
+"produceEnergy": 6925.05,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749991200000,
+"timeStr": "2025-06-15 15:40:00",
+"power": 612.157,
+"powerStr": "kW",
+"produceEnergy": 6976.063,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749991500000,
+"timeStr": "2025-06-15 15:45:00",
+"power": 599.713,
+"powerStr": "kW",
+"produceEnergy": 7026.04,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749991800000,
+"timeStr": "2025-06-15 15:50:00",
+"power": 587.06,
+"powerStr": "kW",
+"produceEnergy": 7074.961,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749992100000,
+"timeStr": "2025-06-15 15:55:00",
+"power": 574.202,
+"powerStr": "kW",
+"produceEnergy": 7122.811,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749992400000,
+"timeStr": "2025-06-15 16:00:00",
+"power": 561.142,
+"powerStr": "kW",
+"produceEnergy": 7169.573,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749992700000,
+"timeStr": "2025-06-15 16:05:00",
+"power": 547.887,
+"powerStr": "kW",
+"produceEnergy": 7215.23,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749993000000,
+"timeStr": "2025-06-15 16:10:00",
+"power": 534.44,
+"powerStr": "kW",
+"produceEnergy": 7259.767,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749993300000,
+"timeStr": "2025-06-15 16:15:00",
+"power": 520.806,
+"powerStr": "kW",
+"produceEnergy": 7303.168,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749993600000,
+"timeStr": "2025-06-15 16:20:00",
+"power": 506.99,
+"powerStr": "kW",
+"produceEnergy": 7345.417,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749993900000,
+"timeStr": "2025-06-15 16:25:00",
+"power": 492.996,
+"powerStr": "kW",
+"produceEnergy": 7386.5,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749994200000,
+"timeStr": "2025-06-15 16:30:00",
+"power": 478.831,
+"powerStr": "kW",
+"produceEnergy": 7426.402,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749994500000,
+"timeStr": "2025-06-15 16:35:00",
+"power": 464.497,
+"powerStr": "kW",
+"produceEnergy": 7465.11,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749994800000,
+"timeStr": "2025-06-15 16:40:00",
+"power": 450.002,
+"powerStr": "kW",
+"produceEnergy": 7502.61,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749995100000,
+"timeStr": "2025-06-15 16:45:00",
+"power": 435.349,
+"powerStr": "kW",
+"produceEnergy": 7538.89,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749995400000,
+"timeStr": "2025-06-15 16:50:00",
+"power": 420.544,
+"powerStr": "kW",
+"produceEnergy": 7573.935,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749995700000,
+"timeStr": "2025-06-15 16:55:00",
+"power": 405.591,
+"powerStr": "kW",
+"produceEnergy": 7607.734,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749996000000,
+"timeStr": "2025-06-15 17:00:00",
+"power": 390.497,
+"powerStr": "kW",
+"produceEnergy": 7640.276,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749996300000,
+"timeStr": "2025-06-15 17:05:00",
+"power": 375.267,
+"powerStr": "kW",
+"produceEnergy": 7671.548,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749996600000,
+"timeStr": "2025-06-15 17:10:00",
+"power": 359.905,
+"powerStr": "kW",
+"produceEnergy": 7701.54,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749996900000,
+"timeStr": "2025-06-15 17:15:00",
+"power": 344.417,
+"powerStr": "kW",
+"produceEnergy": 7730.241,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749997200000,
+"timeStr": "2025-06-15 17:20:00",
+"power": 328.809,
+"powerStr": "kW",
+"produceEnergy": 7757.642,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749997500000,
+"timeStr": "2025-06-15 17:25:00",
+"power": 313.086,
+"powerStr": "kW",
+"produceEnergy": 7783.732,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749997800000,
+"timeStr": "2025-06-15 17:30:00",
+"power": 297.253,
+"powerStr": "kW",
+"produceEnergy": 7808.504,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749998100000,
+"timeStr": "2025-06-15 17:35:00",
+"power": 281.317,
+"powerStr": "kW",
+"produceEnergy": 7831.947,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749998400000,
+"timeStr": "2025-06-15 17:40:00",
+"power": 265.282,
+"powerStr": "kW",
+"produceEnergy": 7854.053,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749998700000,
+"timeStr": "2025-06-15 17:45:00",
+"power": 249.154,
+"powerStr": "kW",
+"produceEnergy": 7874.816,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749999000000,
+"timeStr": "2025-06-15 17:50:00",
+"power": 232.939,
+"powerStr": "kW",
+"produceEnergy": 7894.228,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749999300000,
+"timeStr": "2025-06-15 17:55:00",
+"power": 216.643,
+"powerStr": "kW",
+"produceEnergy": 7912.281,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749999600000,
+"timeStr": "2025-06-15 18:00:00",
+"power": 200.271,
+"powerStr": "kW",
+"produceEnergy": 7928.971,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1749999900000,
+"timeStr": "2025-06-15 18:05:00",
+"power": 183.829,
+"powerStr": "kW",
+"produceEnergy": 7944.29,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750000200000,
+"timeStr": "2025-06-15 18:10:00",
+"power": 167.323,
+"powerStr": "kW",
+"produceEnergy": 7958.233,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750000500000,
+"timeStr": "2025-06-15 18:15:00",
+"power": 150.758,
+"powerStr": "kW",
+"produceEnergy": 7970.796,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750000800000,
+"timeStr": "2025-06-15 18:20:00",
+"power": 134.14,
+"powerStr": "kW",
+"produceEnergy": 7981.975,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750001100000,
+"timeStr": "2025-06-15 18:25:00",
+"power": 117.476,
+"powerStr": "kW",
+"produceEnergy": 7991.764,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750001400000,
+"timeStr": "2025-06-15 18:30:00",
+"power": 100.77,
+"powerStr": "kW",
+"produceEnergy": 8000.162,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750001700000,
+"timeStr": "2025-06-15 18:35:00",
+"power": 84.03,
+"powerStr": "kW",
+"produceEnergy": 8007.164,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750002000000,
+"timeStr": "2025-06-15 18:40:00",
+"power": 67.259,
+"powerStr": "kW",
+"produceEnergy": 8012.769,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750002300000,
+"timeStr": "2025-06-15 18:45:00",
+"power": 50.466,
+"powerStr": "kW",
+"produceEnergy": 8016.975,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750002600000,
+"timeStr": "2025-06-15 18:50:00",
+"power": 33.654,
+"powerStr": "kW",
+"produceEnergy": 8019.779,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750002900000,
+"timeStr": "2025-06-15 18:55:00",
+"power": 16.831,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750003200000,
+"timeStr": "2025-06-15 19:00:00",
+"power": 0.002,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750003500000,
+"timeStr": "2025-06-15 19:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750003800000,
+"timeStr": "2025-06-15 19:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750004100000,
+"timeStr": "2025-06-15 19:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750004400000,
+"timeStr": "2025-06-15 19:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750004700000,
+"timeStr": "2025-06-15 19:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750005000000,
+"timeStr": "2025-06-15 19:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750005300000,
+"timeStr": "2025-06-15 19:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750005600000,
+"timeStr": "2025-06-15 19:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750005900000,
+"timeStr": "2025-06-15 19:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750006200000,
+"timeStr": "2025-06-15 19:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750006500000,
+"timeStr": "2025-06-15 19:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750006800000,
+"timeStr": "2025-06-15 20:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750007100000,
+"timeStr": "2025-06-15 20:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750007400000,
+"timeStr": "2025-06-15 20:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750007700000,
+"timeStr": "2025-06-15 20:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750008000000,
+"timeStr": "2025-06-15 20:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750008300000,
+"timeStr": "2025-06-15 20:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750008600000,
+"timeStr": "2025-06-15 20:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750008900000,
+"timeStr": "2025-06-15 20:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750009200000,
+"timeStr": "2025-06-15 20:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750009500000,
+"timeStr": "2025-06-15 20:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750009800000,
+"timeStr": "2025-06-15 20:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750010100000,
+"timeStr": "2025-06-15 20:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750010400000,
+"timeStr": "2025-06-15 21:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750010700000,
+"timeStr": "2025-06-15 21:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750011000000,
+"timeStr": "2025-06-15 21:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750011300000,
+"timeStr": "2025-06-15 21:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750011600000,
+"timeStr": "2025-06-15 21:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750011900000,
+"timeStr": "2025-06-15 21:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750012200000,
+"timeStr": "2025-06-15 21:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750012500000,
+"timeStr": "2025-06-15 21:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750012800000,
+"timeStr": "2025-06-15 21:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750013100000,
+"timeStr": "2025-06-15 21:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750013400000,
+"timeStr": "2025-06-15 21:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750013700000,
+"timeStr": "2025-06-15 21:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750014000000,
+"timeStr": "2025-06-15 22:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750014300000,
+"timeStr": "2025-06-15 22:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750014600000,
+"timeStr": "2025-06-15 22:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750014900000,
+"timeStr": "2025-06-15 22:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750015200000,
+"timeStr": "2025-06-15 22:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750015500000,
+"timeStr": "2025-06-15 22:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750015800000,
+"timeStr": "2025-06-15 22:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750016100000,
+"timeStr": "2025-06-15 22:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750016400000,
+"timeStr": "2025-06-15 22:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750016700000,
+"timeStr": "2025-06-15 22:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750017000000,
+"timeStr": "2025-06-15 22:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750017300000,
+"timeStr": "2025-06-15 22:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750017600000,
+"timeStr": "2025-06-15 23:00:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750017900000,
+"timeStr": "2025-06-15 23:05:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750018200000,
+"timeStr": "2025-06-15 23:10:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750018500000,
+"timeStr": "2025-06-15 23:15:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750018800000,
+"timeStr": "2025-06-15 23:20:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750019100000,
+"timeStr": "2025-06-15 23:25:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750019400000,
+"timeStr": "2025-06-15 23:30:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750019700000,
+"timeStr": "2025-06-15 23:35:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750020000000,
+"timeStr": "2025-06-15 23:40:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750020300000,
+"timeStr": "2025-06-15 23:45:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750020600000,
+"timeStr": "2025-06-15 23:50:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+},
+{
+"time": 1750020900000,
+"timeStr": "2025-06-15 23:55:00",
+"power": 0.0,
+"powerStr": "kW",
+"produceEnergy": 8021.182,
+"produceEnergyStr": "kWh"
+}
+]
+},
+"_kaynak": "SENTET\u0130K \u015fema-t\u00fcrevli (SolisCloud API Document V2.0 alan adlar\u0131); ger\u00e7ek yan\u0131t de\u011fil"
+}

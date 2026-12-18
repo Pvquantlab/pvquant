@@ -46,6 +46,17 @@ services:
       # v2.564: sahip onayı (OAuth) platform uygulamaları — geliştirici portalı kaydından; tanımlı değilse yol kapalı (uygulama_yok)
       PVQ_OAUTH_GERI_DONUS_KOK: ${PVQ_OAUTH_GERI_DONUS_KOK:-https://pvquant.com}
       PVQ_SUNGROW_APPKEY: ${PVQ_SUNGROW_APPKEY:-}
+      # 07.12.2026 Mod C gölge pilotu / aktivasyon bayrakları (Settings env_prefix PVQUANT_). Varsayılanlar KAPALI (fail-closed);
+      # .env'de açıkça yazılmadıkça davranış değişmez. Müşteri C servisi ayrıca santral onay kaydı + artefakt sha ister (bekçi).
+      PVQUANT_GOLGE_ETKIN: ${PVQUANT_GOLGE_ETKIN:-kapali}
+      PVQUANT_GOLGE_SANTRALLER: ${PVQUANT_GOLGE_SANTRALLER:-}
+      PVQUANT_GOLGE_MODLAR: ${PVQUANT_GOLGE_MODLAR:-A,B,C}
+      PVQUANT_MOD_C_GOLGE: ${PVQUANT_MOD_C_GOLGE:-kapali}
+      PVQUANT_MOD_C_ONAYLI_ARTEFAKT: ${PVQUANT_MOD_C_ONAYLI_ARTEFAKT:-}
+      PVQUANT_MOD_C_MUSTERI: ${PVQUANT_MOD_C_MUSTERI:-kapali}
+      PVQUANT_CAMS_EMAIL: ${PVQUANT_CAMS_EMAIL:-}   # 08.12.2026: tarihsel kalibrasyon meteo zinciri (CAMS Radiation kayıtlı e-posta); boş = zincir CAMS'ı atlar
+      PVQUANT_TARIHSEL_SICAKLIK_YEDEGI: ${PVQUANT_TARIHSEL_SICAKLIK_YEDEGI:-otomatik}   # 08.12: CAMS'a sıcaklık/rüzgar: ERA5 CDS (anahtar varsa) → NASA POWER
+      PVQUANT_CDS_KEY: ${PVQUANT_CDS_KEY:-}   # Copernicus CDS API anahtarı (sır; boş = ERA5 yolu atlanır)
       PVQ_SUNGROW_ACCESS_KEY: ${PVQ_SUNGROW_ACCESS_KEY:-}
       PVQ_SUNGROW_APP_ID: ${PVQ_SUNGROW_APP_ID:-}
       PVQ_SOLAREDGE_CLIENT_ID: ${PVQ_SOLAREDGE_CLIENT_ID:-}
@@ -85,6 +96,17 @@ services:
       # v2.564: sahip onayı (OAuth) platform uygulamaları — geliştirici portalı kaydından; tanımlı değilse yol kapalı (uygulama_yok)
       PVQ_OAUTH_GERI_DONUS_KOK: ${PVQ_OAUTH_GERI_DONUS_KOK:-https://pvquant.com}
       PVQ_SUNGROW_APPKEY: ${PVQ_SUNGROW_APPKEY:-}
+      # 07.12.2026 Mod C gölge pilotu / aktivasyon bayrakları (Settings env_prefix PVQUANT_). Varsayılanlar KAPALI (fail-closed);
+      # .env'de açıkça yazılmadıkça davranış değişmez. Müşteri C servisi ayrıca santral onay kaydı + artefakt sha ister (bekçi).
+      PVQUANT_GOLGE_ETKIN: ${PVQUANT_GOLGE_ETKIN:-kapali}
+      PVQUANT_GOLGE_SANTRALLER: ${PVQUANT_GOLGE_SANTRALLER:-}
+      PVQUANT_GOLGE_MODLAR: ${PVQUANT_GOLGE_MODLAR:-A,B,C}
+      PVQUANT_MOD_C_GOLGE: ${PVQUANT_MOD_C_GOLGE:-kapali}
+      PVQUANT_MOD_C_ONAYLI_ARTEFAKT: ${PVQUANT_MOD_C_ONAYLI_ARTEFAKT:-}
+      PVQUANT_MOD_C_MUSTERI: ${PVQUANT_MOD_C_MUSTERI:-kapali}
+      PVQUANT_CAMS_EMAIL: ${PVQUANT_CAMS_EMAIL:-}   # 08.12.2026: tarihsel kalibrasyon meteo zinciri (CAMS Radiation kayıtlı e-posta); boş = zincir CAMS'ı atlar
+      PVQUANT_TARIHSEL_SICAKLIK_YEDEGI: ${PVQUANT_TARIHSEL_SICAKLIK_YEDEGI:-otomatik}   # 08.12: CAMS'a sıcaklık/rüzgar: ERA5 CDS (anahtar varsa) → NASA POWER
+      PVQUANT_CDS_KEY: ${PVQUANT_CDS_KEY:-}   # Copernicus CDS API anahtarı (sır; boş = ERA5 yolu atlanır)
       PVQ_SUNGROW_ACCESS_KEY: ${PVQ_SUNGROW_ACCESS_KEY:-}
       PVQ_SUNGROW_APP_ID: ${PVQ_SUNGROW_APP_ID:-}
       PVQ_SOLAREDGE_CLIENT_ID: ${PVQ_SOLAREDGE_CLIENT_ID:-}

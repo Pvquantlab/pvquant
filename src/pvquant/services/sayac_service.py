@@ -9,8 +9,6 @@ Bedel göstergesi dağıtım şirketi faturası değildir. Tahmin çekirdeği ve
 """
 from __future__ import annotations
 
-from pvquant.zaman import PIYASA_TZ
-
 import hashlib
 import io
 import json
@@ -24,9 +22,11 @@ import pandas as pd
 from sqlalchemy import text
 
 from pvquant.db import tenant_baglami
-from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzgeci tek sözlükten
 from pvquant.ext.turkiye import takvim as tk
+from pvquant.services import kalite_sozlugu as _ks  # v2.598 (F4-C): flag süzgeci tek sözlükten
 from pvquant.services.mutabakat_service import _sade, _satirlar, _sayi
+from pvquant.zaman import PIYASA_TZ
+
 # v2.535 dayanak künyeleri [OLCUM, KARAR_13995, KARAR_14982, OSOS_UE, LUY, DUY] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
@@ -265,6 +265,20 @@ def kaydet(tenant_id, plant: dict, b: bytes, dosya_adi: str, kaynak: str, yukley
                        "nitelik = EXCLUDED.nitelik, n_dilim = EXCLUDED.n_dilim, yukleme_id = EXCLUDED.yukleme_id, guncelleme = now()"),
                   [{"t": tenant_id, "p": plant["id"], "ts": r["ts_utc"], "k": kaynak, "v": r["veris_kwh"], "c": r["cekis_kwh"], "n": r["nitelik"], "d": r["n_dilim"], "y": yid}
                    for r in o["satirlar"]])
+        try:   # F3 (02.12.2026): revizyon günlüğü — yalnız ekleme; aynı saat yeniden yüklenince eski satır silinmez/değişmez (göç v2677 yoksa sessizce atlanır)
+            s.execute(text("INSERT INTO sayac_revizyon(tenant_id, plant_id, yukleme_id, ts_utc, kaynak, veris_kwh, cekis_kwh, nitelik, n_dilim) "
+                           "VALUES (CAST(:t AS uuid), CAST(:p AS uuid), CAST(:y AS uuid), :ts, :k, :v, :c, :n, :d)"),
+                      [{"t": tenant_id, "p": plant["id"], "y": yid, "ts": r["ts_utc"], "k": kaynak, "v": r["veris_kwh"], "c": r["cekis_kwh"], "n": r["nitelik"], "d": r["n_dilim"]}
+                       for r in o["satirlar"]])
+        except Exception as ex:
+            s.rollback(); REVIZYON_HATA.append(type(ex).__name__)
+            s.execute(text("SET LOCAL ROLE pvq_app")); s.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant_id)})
+            s.execute(text("INSERT INTO sayac_saatlik(tenant_id, plant_id, ts_utc, kaynak, veris_kwh, cekis_kwh, nitelik, n_dilim, yukleme_id) "
+                           "VALUES (CAST(:t AS uuid), CAST(:p AS uuid), :ts, :k, :v, :c, :n, :d, CAST(:y AS uuid)) "
+                           "ON CONFLICT (plant_id, ts_utc, kaynak) DO UPDATE SET veris_kwh = EXCLUDED.veris_kwh, cekis_kwh = EXCLUDED.cekis_kwh, "
+                           "nitelik = EXCLUDED.nitelik, n_dilim = EXCLUDED.n_dilim, yukleme_id = EXCLUDED.yukleme_id, guncelleme = now()"),
+                      [{"t": tenant_id, "p": plant["id"], "ts": r["ts_utc"], "k": kaynak, "v": r["veris_kwh"], "c": r["cekis_kwh"], "n": r["nitelik"], "d": r["n_dilim"], "y": yid}
+                       for r in o["satirlar"]])
         s.execute(text("INSERT INTO sayac_yukleme(id, tenant_id, plant_id, kaynak, dosya_adi, sha256, bicim, bas_utc, bit_utc, n_saat, n_satir, nitelik_json, uyarilar_json, yukleyen) "
                        "VALUES (CAST(:id AS uuid), CAST(:t AS uuid), CAST(:p AS uuid), :k, :f, :sha, :b, :bas, :bit, :ns, :nr, CAST(:nj AS jsonb), CAST(:uj AS jsonb), "
                        "CAST(:y AS uuid))"),
@@ -273,6 +287,33 @@ def kaydet(tenant_id, plant: dict, b: bytes, dosya_adi: str, kaynak: str, yukley
     return {"yukleme_id": yid, "kaynak": kaynak, "kaynak_etiket": KAYNAK_ETIKET[kaynak], "dosya_adi": dosya_adi, "sha256": sha, "bicim": o["bicim"],
             "bas": o["bas"].isoformat(), "bit": o["bit"].isoformat(), "n_saat": o["n_saat"], "n_satir": o["n_satir"], "cozunurluk_dk": o["cozunurluk_dk"],
             "nitelik_sayim": o["nitelik_sayim"], "toplam_veris_kwh": o["toplam_veris_kwh"], "kolonlar": o["kolonlar"], "uyarilar": o["uyarilar"], "atlanan": o["atlanan"]}
+
+
+REVIZYON_HATA: list[str] = []   # F3: son revizyon yazım hataları (tanı; test okur)
+
+
+def revizyonlar(tenant_id, plant_id, bas: datetime | None = None, bit: datetime | None = None, n: int = 50) -> dict:
+    """F3 (02.12.2026): sayaç revizyon günlüğü özeti — yükleme başına satır sayısı ve aralık; aynı saat için kaç sürüm var (en çok sürümlü saatler).
+    Yalnız okuma; değer değiştirmez. Tablo yoksa {durum: 'tablo_yok'}."""
+    with tenant_baglami(tenant_id) as s:
+        try:
+            prm = {"p": plant_id, "n": n}
+            kos = "WHERE plant_id = CAST(:p AS uuid)" + (" AND ts_utc >= :a" if bas else "") + (" AND ts_utc < :b" if bit else "")
+            if bas:
+                prm["a"] = bas
+            if bit:
+                prm["b"] = bit
+            yuk = s.execute(text(f"SELECT yukleme_id, kaynak, count(*) AS n, min(ts_utc) AS bas, max(ts_utc) AS bit, min(kayit_zamani) AS zaman FROM sayac_revizyon {kos} "
+                                 "GROUP BY yukleme_id, kaynak ORDER BY min(kayit_zamani) DESC LIMIT :n"), prm).mappings().all()
+            cok = s.execute(text(f"SELECT ts_utc, kaynak, count(*) AS surum FROM sayac_revizyon {kos} GROUP BY ts_utc, kaynak HAVING count(*) > 1 ORDER BY count(*) DESC, ts_utc LIMIT 24"), prm).mappings().all()
+            top = s.execute(text(f"SELECT count(*), count(DISTINCT (ts_utc, kaynak)) FROM sayac_revizyon {kos}"), prm).first()
+        except Exception as ex:
+            return {"durum": "tablo_yok", "hata": type(ex).__name__, "yuklemeler": [], "cok_surumlu_saat": [], "satir": 0, "saat": 0}
+    return {"durum": "ok", "satir": int(top[0] or 0), "saat": int(top[1] or 0),
+            "yuklemeler": [{"yukleme_id": str(r["yukleme_id"]), "kaynak": r["kaynak"], "kaynak_etiket": KAYNAK_ETIKET.get(r["kaynak"], r["kaynak"]), "n": int(r["n"]),
+                            "bas": r["bas"].isoformat(), "bit": r["bit"].isoformat(), "zaman": r["zaman"].isoformat()} for r in yuk],
+            "cok_surumlu_saat": [{"ts_utc": r["ts_utc"].isoformat(), "kaynak": r["kaynak"], "surum": int(r["surum"])} for r in cok],
+            "not": "Yalnız ekleme günlüğü: yeniden yüklenen saatin eski değeri silinmez; güncel görünüm sayac_saatlik, hesap girdisi FEM paketinde saklanır."}
 
 
 def yuklemeler(tenant_id, plant_id, n: int = 20) -> list[dict]:
@@ -440,7 +481,7 @@ def gelis(tenant_id, plant: dict, pj: dict, simdi: datetime | None = None) -> di
     gecen_saat = max(0, int((gecen_bit - ay_bas).total_seconds() // 3600))
     beklenen_saat_ay = max(0, int((son_beklenen - ay_bas).total_seconds() // 3600)) if tur == "15dk_endeks" else None
     ay_df = sayac_oku(tenant_id, plant["id"], ay_bas, max(ay_bas, son_beklenen if beklenen_saat_ay is not None else gecen_bit))
-    yuklu = int(len(ay_df)); yuklu_tahmini = int(ay_df["nitelik"].isin(["tahmini", "doldurulmus", "yok"]).sum()) if yuklu else 0
+    yuklu = len(ay_df); yuklu_tahmini = int(ay_df["nitelik"].isin(["tahmini", "doldurulmus", "yok"]).sum()) if yuklu else 0
     ay_sayac = yuklu
     eksik = (beklenen_saat_ay - yuklu) if beklenen_saat_ay is not None else None
     siniflama = {"gecen_saat": gecen_saat, "vadesi_gelen": beklenen_saat_ay, "vadesi_gelmemis": (gecen_saat - beklenen_saat_ay) if beklenen_saat_ay is not None else None,
@@ -469,7 +510,7 @@ def gelis(tenant_id, plant: dict, pj: dict, simdi: datetime | None = None) -> di
         vade_bit = min(d_bit, son_beklenen) if tur == "15dk_endeks" else (d_bit if d_bit <= now else None)
         if vade_bit is not None and vade_bit > d_bas:
             x = sayac_oku(tenant_id, plant["id"], d_bas, vade_bit)
-            toplam = int((vade_bit - d_bas).total_seconds() // 3600); y = int(len(x)); t = int(x["nitelik"].isin(["tahmini", "doldurulmus", "yok"]).sum()) if y else 0
+            toplam = int((vade_bit - d_bas).total_seconds() // 3600); y = len(x); t = int(x["nitelik"].isin(["tahmini", "doldurulmus", "yok"]).sum()) if y else 0
             kapsam = {"vadesi_gelen": toplam, "yuklu": y, "olculmus": y - t, "tahmini": t, "eksik": max(0, toplam - y), "tam_ay": vade_bit >= d_bit}
         else:
             kapsam = {"vadesi_gelen": 0, "yuklu": 0, "olculmus": 0, "tahmini": 0, "eksik": 0, "tam_ay": False}
@@ -634,7 +675,7 @@ def ozet(tenant_id, plant: dict, gun: int = 30, simdi: datetime | None = None) -
     ay_bas = datetime.combine(_ay_bas(bugun), datetime.min.time(), tzinfo=IST)
     try:
         uz_olaylar = olay_service.aralik(tenant_id, plant["id"], ay_bas, now, turler=[UZAKTAN_ACMA_TUR])
-    except Exception:   # noqa: BLE001
+    except Exception:
         uz_olaylar = []
     uz = len(uz_olaylar); uz_gunler = {o["baslangic"].astimezone(IST).date() for o in uz_olaylar if o.get("baslangic")}
     return {"bugun": bugun.isoformat(), "pencere_gun": gun, "segment": seg["segment"],
@@ -658,7 +699,7 @@ def fark_csv(f: dict, plant_ad: str) -> str:
     """Günlük SCADA ↔ sayaç tablosu (; ayraç, BOM, Türkçe ondalık)."""
     out = io.StringIO(); out.write("﻿")
     out.write("santral;gun;scada_kwh;sayac_kwh;ortak_scada_kwh;ortak_sayac_kwh;fark_kwh;fark_pct;saat_scada;saat_sayac;saat_ortak;saat_tahmini\n")
-    tr = lambda v: "" if v is None else str(v).replace(".", ",")   # noqa: E731
+    tr = lambda v: "" if v is None else str(v).replace(".", ",")
     for g in f["gunler"]:
         out.write(";".join([plant_ad, g["gun"], tr(g["scada_kwh"]), tr(g["sayac_kwh"]), tr(g["ortak_scada_kwh"]), tr(g["ortak_sayac_kwh"]), tr(g["fark_kwh"]), tr(g["fark_pct"]),
                             str(g["saat_scada"]), str(g["saat_sayac"]), str(g["saat_ortak"]), str(g["saat_tahmini"])]) + "\n")

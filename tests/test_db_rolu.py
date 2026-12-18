@@ -9,9 +9,11 @@ from pvquant.db import sistem_baglami, tenant_baglami
 
 
 # Değişmez («yalnız ekleme») tablolar — pvq_api'de UPDATE/DELETE bilinçli yok (v2.298, v2.597, v2.599–v2.602, v2.609 göçleri).
-# Faz 9 F9-E02 (P4, ayrı onay): 12 tablo daha yalnız-ekleme olmalı (uzlastirma_bildirimi, kgup_surum, dogrulama_sonuc, …) — henüz burada DEĞİL.
+# Faz 9 F9-E02 → P4 UYGULANDI (v2683, 13.12.2026): 12 tablo daha yalnız-ekleme (pvq_api/pvq_app UPDATE/DELETE yok).
+FAZ9_P4_TABLOLAR = frozenset({"uzlastirma_bildirimi", "uzlastirma_saatlik", "kgup_surum", "dogrulama_sonuc", "finansal_etki_sonuc",
+                              "portfoy_sonuc", "report_log", "paylasim_denetim", "canli_ornek", "sayac_yukleme", "kaynak_saatlik", "edge_alim"})
 DEGISMEZ_UPDATE_YOK = frozenset({"abonelik_gecmisi", "denetim_izi", "forecast_runs", "forecast_values", "konformal_ayar_gecmis",
-                                 "kural_sicili_anlik", "meteo_kosu_kunye", "piyasa_fiyat_surum"})
+                                 "kural_sicili_anlik", "meteo_kosu_kunye", "piyasa_fiyat_surum"}) | FAZ9_P4_TABLOLAR
 DEGISMEZ_DELETE_YOK = DEGISMEZ_UPDATE_YOK | {"santral_kunye"}
 
 

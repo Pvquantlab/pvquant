@@ -202,9 +202,11 @@ def getir(tenant_id, plant_id, anahtar: str, uret: Callable[[], Any], ttl_sn: in
     return _anahtarla((str(tenant_id), str(plant_id), anahtar, et), uret, ttl_sn, bayat_olur)
 
 
-def getir_portfoy(tenant_id, portfoy_id, anahtar: str, uret: Callable[[], Any], ttl_sn: int = VARSAYILAN_TTL_SN, bayat_olur: bool = True) -> Any:
+def getir_portfoy(tenant_id, portfoy_id, anahtar: str, uret: Callable[[], Any], ttl_sn: int = VARSAYILAN_TTL_SN, bayat_olur: bool = True, sinif: str = "") -> Any:
     """18.11 DSG/portfoy hiz turu: portfoy uclari icin (kiraci, «pf:»+portfoy, uc+parametre, portfoy damgasi etag). Depolama `getir` ile
-    ayni (surec LRU + paylasilan dosya katmani); yetki kapisi (_pf_kapi) cagiranda, onbellegin DISINDA kalir."""
+    ayni (surec LRU + paylasilan dosya katmani); yetki kapisi (_pf_kapi) cagiranda, onbellegin DISINDA kalir.
+    Faz 3 tur 2 (03 §4.6 önbellek kuralı): `sinif` = görünürlük sınıfı (sözleşme/finans görür-görmez; dış API'de santral kapsamı özeti) anahtara girer —
+    bir sınıfın yanıtı başka sınıfa hiçbir zaman servis edilmez; hassas alanlar `uret` içinde sınıfa göre çıkarılmış olmalıdır."""
     if not etkin():
         SAYAC["atlandi"] += 1
         return uret()
@@ -213,7 +215,7 @@ def getir_portfoy(tenant_id, portfoy_id, anahtar: str, uret: Callable[[], Any], 
     except Exception:
         SAYAC["atlandi"] += 1
         return uret()
-    return _anahtarla((str(tenant_id), "pf:" + str(portfoy_id), anahtar, et), uret, ttl_sn, bayat_olur)
+    return _anahtarla((str(tenant_id), "pf:" + str(portfoy_id), (anahtar + "|" + sinif) if sinif else anahtar, et), uret, ttl_sn, bayat_olur)
 
 
 def getir_kiraci(tenant_id, anahtar: str, uret: Callable[[], Any], ttl_sn: int = VARSAYILAN_TTL_SN, bayat_olur: bool = True) -> Any:
