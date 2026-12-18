@@ -339,7 +339,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
            "Her gece yeniden yayımlanır; gün içinde güncellenir",
            "Kalibre edilmiş santralde kalibre model, yoksa fiziksel model kullanılır"])}
         {yol("Kalibre tahmin", "Santralinize uyarlayın", "geçmiş üretim verinizle kalibrasyon",
-          ["Model santralinizin geçmiş üretimine uyarlanır; her ay otomatik yenilenir",
+          ["Model santralinizin geçmiş üretimine uyarlanır; ölçümleriniz güncel kaldıkça (son 60 gün) her ay otomatik yenilenir",
            "Kalibrasyon kapısı: en az 100 temizlenmiş gündüz saati ve örneklem dışı doğrulama (en az 72 saat, 10 gün); geçilmezse mevcut model korunur",
            "Daha uzun geçmiş (farklı mevsimler) kalibrasyonu güçlendirir; panel yönü bilinmiyorsa varsayılan kullanılır"], true)}
       </div>
@@ -776,8 +776,8 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
         {/* 23.10 altıncı tur: pasif düğmenin nedeni yalnız title'da (üzerine gelince) kalmıyor — altında açık yazı;
             davranış aynı (disabled). Satır içi opacity/cursor .dugme:disabled kuralıyla zaten sağlanıyor. */}
         <button className="dugme" disabled
-          title="Kalibrasyon her ay otomatik yenilenir; elle yeniden kalibrasyon henüz panelde değil">Yeniden kalibre et</button>
-        <span className="soluk t-etiket" style={{ textAlign: "right" }}>her ay otomatik yenilenir; elle yenileme henüz panelde değil</span>
+          title="Kalibrasyon, ölçüm güncel kaldıkça (son 60 gün) her ay otomatik yenilenir ve kapıyı geçerse devreye girer; elle yeniden kalibrasyon henüz panelde değil">Yeniden kalibre et</button>
+        <span className="soluk t-etiket" style={{ textAlign: "right" }}>ölçüm güncel kaldıkça her ay otomatik yenilenir; elle yenileme henüz panelde değil</span>
       </span>}>
       <div className="akis">
       <section className="bolum">
@@ -786,7 +786,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
         <Kart baslik="Aktif kalibrasyon yok">
           <div className="bos-durum">
             <div className="bos-bas">Bu santral için aktif bir kalibrasyon kaydı yok.</div>
-            <p>SCADA verisi yükleyip kalibre tahmine geçtiğinizde bu sayfa kendiliğinden dolar; kalibrasyon her ay otomatik yenilenir.</p>
+            <p>SCADA verisi yükleyip kalibre tahmine geçtiğinizde bu sayfa kendiliğinden dolar; kalibrasyon, ölçümleriniz güncel kaldıkça her ay otomatik yenilenir (kabul kapısını geçmezse mevcut model korunur).</p>
           </div>
         </Kart>
       )}

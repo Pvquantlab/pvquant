@@ -21,6 +21,7 @@ test("Veri yükleme kartları: doğrulanmış kapı ve ölçüm cümleleri; eski
   assert.match(t, /Hemen başlayın/); assert.match(t, /Santralinize uyarlayın/);
   assert.match(t, /en az 100 temizlenmiş gündüz saati ve örneklem dışı doğrulama \(en az 72 saat, 10 gün\)/);   // calib_service.MOD_B_ASGARI_SAAT / HOLDOUT_ASGARI_SAAT / _GUN
   assert.match(t, /geçilmezse mevcut model korunur/);
+  assert.match(t, /ölçümleriniz güncel kaldıkça \(son 60 gün\) her ay otomatik yenilenir/);   // RC6 K7 nüansı: calib_service.KALIBRASYON_TAZELIK_GUN=60 — ölçüm bayatsa aylık iş koşmaz
   assert.match(t, /Tahminlerimizin başarısını kendi santralinizin gerçekleşen üretimiyle ölçün/);
   assert.doesNotMatch(t, /En az 3 ay SCADA verisi|önerilen 12 ay|3 aydan kısa/);
 });
