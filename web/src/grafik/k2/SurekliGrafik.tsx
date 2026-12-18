@@ -10,7 +10,7 @@ import { SAAT_MS, birimSec, bitSaat, enerji, guc, gucSayi, gunKisa, saat, tarihK
 import { veriHazirla } from "./saf/veriHazirla";
 import { pencereKur } from "./saf/pencere";
 import { gunleriKur } from "./saf/gunModeli";
-import { bugunAyrimi } from "./saf/bugunAyrimi";
+import { bugunAyrimi, birlesikOzeti } from "./saf/bugunAyrimi";
 import { kapsamaHesapla } from "./saf/kapsama";
 import { eksenAdimlari } from "./saf/olcek";
 import { gunIcerik, saatIcerik, type Baglam, type Icerik } from "./saf/okuma";
@@ -255,7 +255,8 @@ export function K2SGrafik(props: TahminGrafigiProps) {
               {B && (B.olcSaat === 0 ? <div><dt>Bugün ölçülen</dt><dd className="olc">ölçüm yok<small>SCADA verisi yok</small></dd></div>   /* v2.672: ölçümsüz santralde 0 kWh yazılmaz */
                 : <div><dt>Bugün ölçülen · {saat(B.olcBas, tz)}–{saat(B.olcBit, tz)}</dt><dd className="olc">{(B.eksik ? "≥" : "") + enerji(B.olculenKwh, b)}{B.eksik ? <small>{B.eksik} sa ölçüm yok</small> : null}</dd></div>)}
               {B && bugunGun && <div><dt>Kalan tahmin Σ P50 · {saat(B.kalanBas, tz)}–{bitSaat(B.kalanBit, bugunGun.takvimBit, tz)}</dt><dd className="p50">{enerji(B.kalanKwh, b)}</dd></div>}
-              {B && <div className="ikincil"><dt>Tahmini gün toplamı</dt><dd>{enerji(B.birlesikKwh, b)}<small>ölçülen + kalan; gerçekleşen değil</small></dd></div>}
+              {B && (() => { const bo = birlesikOzeti(B, b);   /* K1 (§70 F1): ölçüm yokken «0,0 MWh» yerine «hesaplanamadı» + gün tahmini; kısmi ölçümde «≥» */
+                return <div className="ikincil"><dt>Tahmini gün toplamı</dt><dd>{bo.deger}<small>{bo.not}</small></dd></div>; })()}
             </dl>
           )}
         </div>

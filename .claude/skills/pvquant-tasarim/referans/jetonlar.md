@@ -14,8 +14,12 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
   Vitrin: `--vt-veri-tahmin`. Geçmişte kalan tahmin saatleri AYNI ailenin soluk tonu (23.10.2026, altıncı tur):
   `--chart-p50-past` açık #5F8BC0 (3,5:1 beyaz) / koyu #5E8DBF (4,9:1 kart); bant kenarı da bu ton. Lejant örneği
   çizimle aynı kalınlık/çizgi türü — çizilmeyen kesikli lejantta gösterilmez.
-- **Amber = YALNIZ gerçekleşen üretim.** Başka hiçbir şeyde kullanılamaz — uyarı rengi
-  AYRIDIR (`--uyari`/`--vt-uyari` #B8421F ailesi; koyu yüzde `--uyari-metin` türevleri).
+- **Grafik amberi = YALNIZ gerçekleşen üretim** (`--chart-actual` / `--vt-veri-gerceklesen`; grafik paleti değişmez).
+  **07.12.2026 (Aşama 2.9 B, ürün sahibi kabulü — sınırlı güncelleme):** durum UYARISI için AYRI bir «uyarı amberi» jeton çifti tanımlanır;
+  grafik amberiyle paylaşılmaz, birbirinin zeminine taşınmaz: uyarı rozeti zemin/metin açık #FBF0DC / #8A5206, koyu #2A2416 / #E3B06A
+  (önerilen adlar `--uyari-amber-zemin` / `--uyari-amber-metin`; 07.12 itibarıyla Genel bakış önizleme katmanında, index.css'e ayrı yetkiyle işlenir).
+  Kırmızı yalnız KRİTİK (dolu rozet; açık #B3452B + beyaz, koyu #E9846A + #090D16); `--uyari`/`--vt-uyari` #B8421F ailesi kritik/tehlike için kalır.
+  Eylem/eksik satırı ve telemetri gecikme metni uyarı amberi mürekkebini okur; eksik/doğrulanmamış veri nötr kalır.
 - **İKİ-AMBER KARARI (Mühür A, 05.10.2026):** panel `--chart-actual: #E8940A`, vitrin
   `--vt-veri-gerceklesen: #C27803`. Bu BİLİNÇLİ: amberin tonu zemine göre seçilir —
   koyu/lacivert panel zemininde #E8940A kontrast için, beyaz vitrin zemininde #C27803
@@ -24,6 +28,22 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
 - **Grafik katmanı jetonları (29–30.11.2026, grafik-p0-tahmin):** `--chart-gece` (gece şeridi; açık rgba(11,14,21,.045) / koyu rgba(255,255,255,.05) — ızgaradan soluk, veri rengi değil). `--chart-actual` ÖLÇÜLDÜ: #E8940A beyaz kartta 2,42:1 (<3:1) → açık yüz #C27803 (3,51:1), koyu yüz #E8940A (7,11:1) — iki-amber kararının panel uygulaması, anlam aynı. Grafik katmanında (`web/src/grafik/`) hex/rgb literal YASAK; bekçi `web/test/grafik/jeton.test.ts` (jeton varlığı + kontrast). **30.11 görsel partisi:** bant alfaları yükseltildi (açık dış .14→.20, iç .28→.42; koyu .18→.26, .34→.48), gün sınırı .16→.26, gece .045→.07 / .09 — «soluk/çamur» bulgusu; 15g görünümü günlük ENERJİ çubuğu (kWh/MWh) + P10–P90 bıyığı; grafik kromu `.tahmin-grafigi .tg-*` sınıfları (KPI şeridi, lejant+araç çubuğu, not). **30.11 yeniden tasarım (referans temelli, A/B):** `--chart-p50-strong` (gelecek P50 güçlü mürekkep; açık #1B4F8F 7,0:1, koyu #9CC7F2), `--chart-gun-cift` (çift gün zebra, Yön B), `--chart-gece-raf` (eksen üstü gece rafı, Yön B), `--t-kpi-grafik` 24 px; gün adı ikinci eksende («30 Kas Pzt»), saat ekseni 00:00 yazmaz; AC etiketi kutulu; yön seçimi `?yon=A|B` / `localStorage.pvq_grafik_yon` (karar sonrası tek yön kalır, diğeri silinir).
 - **Eylem #B11F47 (vitrin):** yalnız düğme/bağlantı/odak; dekor ve grafikte yasak
   (tek istisna: R24 h1 vurgusu — emsaller.md).
+
+## Renk rolleri (07.12.2026, Paket 1 — referans tasarım d91301a; `web/src/index.css :root` ve `[data-tema="koyu"]`)
+
+Beş rol, beş ayrı jeton ailesi; bir rolün jetonu başka role verilmez:
+| Rol | Jetonlar | Açık | Koyu | Kullanım |
+|---|---|---|---|---|
+| **Marka** | `--marka`, `--marka-acik`, `--marka-koyu`, `--marka-zemin` | #0E7C5A … | #3FB489 … | YALNIZ logo / güneş işareti / giriş yüzü markası. Seçim, odak, başarı ANLAMI TAŞIMAZ (eski kullanımlar 07.12'de taşındı). |
+| **Etkileşim / seçim** | `--vurgu`, `--vurgu-metin`, `--vurgu-zemin`, `--vurgu-r` | #1E40AF / #1E40AF / rgba(30,64,175,.08) | #7FA6FF / #9DBBFF / rgba(127,166,255,.12) | bağlantı (`.plat-baglanti`), etkin menü (`--yan-aktif` = `--vurgu-zemin`), tema segmenti seçili, palet seçili satır, `accent-color`, odak halkaları (`:focus-visible`), kart numarası, girdi odak sınırı. Platform yüzü istisnası: `--vurgu*` := `--plat-vurgu*` (lacivert/mavi kalır). |
+| **Başarı** | `--basari-zemin`, `--basari-metin`, `--basari` (nokta) | #E8F3EC / #166534 / #15803D | rgba(123,217,163,.12) / #7BD9A3 / — | `.rozet-ok`, `.kpi-delta.iyi`, «kopyalandı» onayı, `.ayar-durum.ok`. |
+| **Uyarı (dikkat)** | `--uyari-amber-zemin`, `--uyari-amber-metin`, `--uyari-amber` (nokta/çizgi) | #FBF0DC / #8A5206 / #B86F05 | #2A2416 / #E3B06A / #E3B06A | `.rozet-uyari`, `.rozet-dikkat`, `.plat-rozet-sari`, `.kunye-uyari` (eylem/eksik satırı), `.meta-uyari` (telemetri gecikmesi), `.not-listesi.uyari`, `.tg-bayat`. Grafik amberiyle (`--amber`, `--chart-actual`) AYRI; birbirinin yerine kullanılmaz. |
+| **Kritik / tehlike** | `--kritik`, `--kritik-metin`; `--uyari`, `--uyari-metin`, `--uyari-zemin` | #B3452B / #FFFFFF; #B3452B | #E9846A / #090D16; #E9846A | `.rozet-kritik` (dolu), `.dugme-tehlike`, `.giris-hata`, zil `.nokta-badge`. Sayfada kırmızı yalnız bu rol. |
+
+Mürekkep ve yüzey (metin B · zemin C · kart C · kenar C · yan C): `--metin` #111827 / #F2F4F8 · `--ikincil` #3B4458 / #B7BFCF · `--soluk` #5F6982 / #8C95A8 · `--yan-metin` = ikincil ·
+`--zemin` #EAEEF5 / #090D16 · `--kart` #FFFFFF / #1A1F2E · `--kenar` #D2D9E6 / #2F3749 · `--yan` #F3F5FA / #0F1420 (yan menü + üst çubuk + telemetri tek yüzey) ·
+`--yuzey` rgba(17,24,39,.05) / rgba(255,255,255,.07) (nötr tint tabanı = metin mürekkebi; çip, nötr rozet, kbd, avatar aynı taban). Ölçümler: `07_GORSEL_KANITLAR/tasarim/*_2-*.md`.
+Nötr/eksik/doğrulanmamış veri renk taşımaz (`--yuzey` + `--ikincil` + `--kenar`). Platform yüzü mürekkep/zemin jetonları ve açık «Ara yol» teması değişmedi.
 
 ## Tipografi rolleri
 
@@ -70,13 +90,17 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
   yeni köşe değeri icat edilmez.
 - Panel yerleşimi (22.10): yan menü 236 px; `.icerik` max 1600 px, ana sütunda ORTALANIR (margin auto), dolgu 28/36,
   mobil 16; ızgara oluğu 16; kart dolgusu 20/22; satır içi `minmax(Npx, 1fr)` daima `minmax(min(Npx, 100%), 1fr)`.
+- **Boşluk ritmi C (07.12.2026 Paket 4, referans d91301a):** `.icerik` 24/32/64 (≤900: 16/16/56) · sayfa başlığı altı 18 (alt metin üstü 4) · kart dolgusu 16/20 ·
+  kart başlığı altı 12 / ayraç dolgusu 10 / alt metin 2 · künye satırı 7/0, sütun aralığı 16, etiket sütunu minmax(150px, min(30 %, 240px)) · not 1 ·
+  açıklama 10 · dip ve tanım listesi 10/8 · risk listesi öğe arası 6. Yalnız Genel bakış: `.ızgara-genel` aralık 12 + `align-items: stretch` (satırdaki
+  kartlar eşit boy), ızgara → KGÜP kartı 12. Dar pencere kuralları (≤1100 tek sütun, ≤560 künye tek sütun) değişmedi.
 - Boşluk ritmi 4/8 px; süre `--vt-sure*` (120/200/320 ms), reduced-motion her animasyonu keser.
 
 ## Hizmet durumu rozetleri (12.11.2026, Faz 5 F5-B)
 
 Durum kodu uçtan (`durum_sozlugu.py`), sözcük ve sınıf `web/src/lib/durum.ts` `HIZMET_DURUMU`: sağlıklı `.rozet-ok`, dikkat `.rozet-uyari`,
-**kritik `.rozet-uyari.rozet-kritik`** (uyarı ailesinin DOLGULU türevi: zemin `--uyari`, metin `--kart`; koyu yüzde zemin `--uyari-metin`, metin `--kart`),
-veri bekleniyor / doğrulanamadı / uygulanmıyor `.rozet-notr`. Yeni renk yok; yanıp sönme yok; amber hiçbir durumun rengi değildir.
+**kritik `.rozet-uyari.rozet-kritik`** (dolu: zemin `--kritik`, metin `--kritik-metin`; Paket 1 07.12 — önce `--uyari` + `--kart`),
+veri bekleniyor / doğrulanamadı / uygulanmıyor `.rozet-notr`. Yanıp sönme yok. **07.12.2026 (Aşama 2.9 B):** dikkat `.rozet-uyari` = uyarı amberi (yukarıdaki ayrı jeton çifti; önce `--uyari` ailesinin tint'iydi), kritik = kırmızı dolu, sağlıklı = düşük doygunluk yeşil (#E8F3EC / #166534, koyu %12 / #7BD9A3 — marka yeşilinden ayrık), nötr = yüzey + kenar. Grafik amberi durum rengi DEĞİLDİR.
 
 ## Kontrol sınırı jetonu (15.11.2026, açık tema bağımsız denetimi)
 
@@ -96,6 +120,27 @@ Bileşen kodunda ham hex/px (jeton karşılığı varken) inceleme kapısına ta
 
 `.katla` (parcalar.Katla): özet satırı `.aciklama` ile aynı ok dili (6 px çevrilen köşe, `--ikincil`, hover `--metin`, odak `--marka` çerçeve); `.katla-ad` bölünmez, not `.soluk` 12,5 px alt satıra iner;
 gövde renk/boyut ALMAZ (içinde form ve tablo var). Kart düzeyi `.ayar-gelismis`: başlık ayar adı dizgisi (`--display` 14 px 600 `--metin`), üstten 12 px, içindeki ilk `.ayar` 10 px. Yeni renk yok.
+
+## Tip ölçeği — rol jetonları (07.12.2026 Paket 2, referans tasarım d91301a; önceki birlik aşağıda)
+
+Aile değişmedi: Inter Variable (`--font` = `--display`), mono yalnız kod/anahtar/kimlik/kbd (`--mono` IBM Plex Mono), PDF/JsonOnizleme Arial bilinçli. Yeni aile ya da alternatif yok.
+| Rol | Jeton / seçici | Punto | Ağırlık | Satır / harf aralığı |
+|---|---|---|---|---|
+| Sayfa başlığı | `h1` (`--t-baslik`, `--w-baslik`) | 28 | 650 | 1,10 / −0,022em |
+| Sayfa alt metni | `.sayfa-bas p` (`--t-sayfa-alt`) | 14,5 | 400 | satır içi 1,5 (K-6, P3'te CSS'e) |
+| Kart başlığı | `.kart-bas h3` (`--t-kart-baslik`, `--w-baslik`) | 17 | 650 | 1,25 / −0,012em |
+| Kart alt metni | `.kart-alt` (`--t-ikincil`) | 13,5 | 400 | 1,40 |
+| Künye etiketi | `.kunye dt` (`--t-kunye-etiket`, `--w-etiket`) | 14 | 450 | 1,45 / +0,005em |
+| Künye değeri | `.kunye dd` (`--t-govde`, `--w-govde`) | 15 | 500 | 1,45 |
+| Künye sayısı | `.kunye-sayi` (`--t-kunye-sayi`, `--w-sayi`) | 16 | 550 | 1,35 / 0 (tabular) |
+| Not · açıklama · dip | `.kunye-not`, `.aciklama`, `.kunye-dip` (`--t-not`) | 13 | 400 | 1,45 / 1,50 |
+| Risk başlığı (bağlantı) | `.risk-baslik` | 14 | 500 | 1,40 |
+| Rozet | `.rozet` | 12,5 (küçük 12) | 500 | 1,30 / +0,01em |
+| Yan menü öğesi | `.nav-btn` (`--t-nav`) | 15 | 500 (etkin 600) | 1,30 |
+| Yan özet değeri | `.yan-ozet .dg` | 16 | 500 | 1,20 |
+| Telemetri | `.telemetri` (`--t-telemetri`, `--w-etiket`) | 12,5 | 450 | 1,40 / +0,005em |
+| Üst çubuk santral adı · küçük düğme | `.ust b` · `.dugme.kucuk` | 13,5 · 13 | 600 · 500 | — |
+Ağırlık merdiveni 400 / 450 / 500 / 550 / 600 / 650 (Inter Variable gerçek kesimleri); `b, strong` 600 korunur. `--t-kart` (16) diğer kart içi başlıklarda (zil, FEM ayrıntı, portföy bölüm) kalır — Paket 3 uyum konusu.
 
 ## Tip ölçeği (16.11.2026 tipografi birliği)
 
