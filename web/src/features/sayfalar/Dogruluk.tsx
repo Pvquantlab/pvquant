@@ -243,7 +243,7 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
                   <tr key={x.anahtar} data-referans={x.anahtar}><td style={{ whiteSpace: "normal" }}>{x.ad}{x.wmape == null && x.tanim && <div className="hucre-alt soluk">{x.tanim.replace(/^hesaplanamadı: /, "hesaplanamadı; ")}</div>}</td>
                     <td className={x.wmape == null ? "soluk" : undefined}>{yuzde(x.wmape)}</td>
                     <td className={x.model_wmape_ayni_saatler == null ? "soluk" : undefined}>{yuzde(x.model_wmape_ayni_saatler)}</td>
-                    <td className={x.kiyas.hukum === "hesaplanamadi" ? "soluk" : undefined}>{x.kiyas.puanMetin}
+                    <td className={x.kiyas.hukum === "hesaplanamadi" ? "soluk" : undefined} style={{ whiteSpace: "normal", minWidth: 128 }}>{x.kiyas.puanMetin}   {/* 375 px: üç satırlık hücre kaydırma alanında kırpılmasın */}
                       <div className="hucre-alt">{x.kiyas.goreliMetin}</div>
                       <div className="hucre-alt soluk">{x.kiyas.hukumMetin}</div></td></tr>))}
                 </tbody>
