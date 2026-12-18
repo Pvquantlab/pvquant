@@ -20,7 +20,7 @@ import pytest
 from sqlalchemy import text
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_kosu_kunyesi_v2572 import _sentetik_meteo  # noqa: F401 — paylaşılan yardımcı değişmedi; B6 kendi güneş-tutarlı üreticisini kullanır (§58)
+from test_kosu_kunyesi_v2572 import _sentetik_meteo   # servis koşusu için aynen; kalibrasyon/SCADA için güneş-tutarlı üretici (§58)
 
 from pvquant.db import bakim_baglami, sistem_baglami, tenant_baglami
 from pvquant.io.meteo import OpenMeteoError
@@ -73,7 +73,8 @@ class _Meteo:
         return _sentetik_meteo_gunes(start_date, gun)
 
     def get_forecast(self, latitude, longitude, days):
-        return _sentetik_meteo_gunes(pd.Timestamp.now("UTC").strftime("%Y-%m-%d"), 3, kosu_zamani=pd.Timestamp.now("UTC").floor("h"))
+        # servis koşusu (bölüm 4: AC tavanı saatleri) mevsimden bağımsız 850 W/m² tepe ister → paylaşılan sinüs üretici AYNEN (önceki davranış)
+        return _sentetik_meteo(pd.Timestamp.now("UTC").strftime("%Y-%m-%d"), 3, kosu_zamani=pd.Timestamp.now("UTC").floor("h"))
 
 
 def _scada_yaz(tid, pid, seri: pd.Series):
@@ -131,6 +132,7 @@ def test_modb_uctan_uca(santral_b6, monkeypatch):
     assert q["degerlendirme"] == "orneklem_ici+holdout"
     # ── 3. challenger reddi: önceki aktif holdout «1 %» gibi davranırsa yeni kayıt yazılmaz, aktif kayıt korunur
     monkeypatch.setattr(cs, "onceki_aktif_holdout", lambda t, p: 0.01)
+    monkeypatch.setattr(cs, "MOD_B_CHALLENGER_TOLERANS_PT", 0.0)   # §58: açık-gök GHI ile holdout ≈ %1,4 → 0,01 + 3 pt toleransı geçerdi; ret senaryosu için tolerans test içinde 0 (üretim sabiti değişmez, undo ile geri)
     r2 = cs.kalibre_et(tid, plant, hibrit=False)
     assert r2["mode"] == "atlandi" and "challenger" in r2["kapi"] and r2["kapi_kaydi"]["onceki_aktif_holdout_wmape_pct"] == 0.01
     monkeypatch.undo()
