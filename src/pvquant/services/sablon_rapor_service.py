@@ -131,8 +131,38 @@ BAYRAK_AD = {"negative_power": "negatif güç", "night_production": "gece üreti
              "partial_hour": "kısmi saat", "kisinti": "kısıntı", "anomali": "aykırı değer"}
 OLAY_AD = {"ariza": "arıza", "planli_bakim": "planlı bakım", "talimat_yat": "yük atma talimatı", "talimat_yal": "yük alma talimatı", "acil_kesme": "acil durum kesmesi",
            "sebeke_kesintisi": "şebeke kesintisi", "hasar": "hasar"}
-REF_AD = {"fizik": "Fiziksel model (öğrenilmiş düzeltme olmadan)", "persistans": "Son ölçümlere göre tahmin (gök açıklığıyla ölçekli)",
-          "cliper": "Sektör referansı (iklim ortalaması ve son ölçümler)"}
+# K3 (18.12.2026, §70 F3b/F3c): anahtarlar bagimsiz_dogrulama_service.referanslar() ile birebir; web lib/referansKiyas.ts ile aynı adlar.
+REF_AD = {"fizik": "Fiziksel model (öğrenilmiş düzeltme olmadan)", "ham_fizik": "Kalibrasyonsuz fiziksel model (Mod A eşdeğeri)",
+          "persistans": "Son ölçümlere göre tahmin (gök açıklığıyla ölçekli)", "cliper": "Sektör referansı (iklim ortalaması ve son ölçümler)"}
+
+
+def referans_adi(anahtar: str) -> str:
+    """Bilinmeyen anahtar yanıltıcı bir ada düşmez; teknik anahtar izlenebilirlik için parantezde kalır."""
+    return REF_AD.get(anahtar) or f"Tanımsız referans ({anahtar})"
+
+
+def referans_kiyasi(ref_wmape, model_wmape, goreli_api=None) -> dict:
+    """SAF. İki ayrı ölçü: yüzde puanı farkı = ref − model; göreli oran (%) = 100·(ref − model)/ref (API beceri_pct varsa o).
+    Eski metin göreli oranı «puan» diye yazıyordu. Yuvarlama yalnız gösterimde; NaN/sonsuz/eksik → hesaplanamadı; ref 0 → göreli yok."""
+    def _f(v):
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return None
+        return None if (x != x or x in (float("inf"), float("-inf"))) else x
+    r, m = _f(ref_wmape), _f(model_wmape)
+    yok = {"hukum": "hesaplanamadi", "puan": None, "goreli_pct": None, "puan_metin": "—", "goreli_metin": "hesaplanamadı", "hukum_metin": "hesaplanamadı"}
+    if r is None or m is None or r < 0 or m < 0:
+        return yok
+    puan = r - m
+    g = _f(goreli_api) if goreli_api is not None else None
+    goreli = (g if g is not None else puan / r * 100.0) if r > 0 else None
+    if abs(puan) < 0.05:
+        return {"hukum": "degisim_yok", "puan": puan, "goreli_pct": 0.0 if goreli is not None else None, "puan_metin": "0,0 yüzde puanı", "goreli_metin": "değişim yok", "hukum_metin": "değişim yok"}
+    iyi = puan > 0
+    goreli_metin = "göreli oran hesaplanamadı (referans hatası sıfır)" if goreli is None else f"göreli {'iyileşme' if iyi else 'kötüleşme'} %{_y(abs(goreli))}"
+    return {"hukum": "goreli_iyilesme" if iyi else "goreli_kotulesme", "puan": puan, "goreli_pct": goreli,
+            "puan_metin": f"{'+' if iyi else '−'}{_y(abs(puan))} yüzde puanı", "goreli_metin": goreli_metin, "hukum_metin": "PVQuant daha iyi" if iyi else "referans daha iyi"}
 KURAL_AD = {"program": "bir gün önce 15:30 kesimi öncesi son tahmin", "gun_oncesi": "gün başlamadan önceki son tahmin", "gun_ici": "gün içi son güncelleme", "ufuk": "ufuk kovaları (0–24 saat)"}
 MOD_AD = {"A": "fiziksel model", "B": "kalibre fiziksel model", "C": "fiziksel model ve öğrenilmiş düzeltme"}
 
@@ -184,11 +214,12 @@ def guclu_zayif(sonuc: dict) -> tuple[list[str], list[str]]:
             g.append(f"Aralık içinde kalan saatler %{_y(p, 0)} (hedef %80, ±5 içinde).")
         else:
             z.append(f"Aralık içinde kalan saatler %{_y(p, 0)}: aralık {'dar (fazla iddialı)' if p < 80 else 'geniş (fazla temkinli)'}; hedef %80.")
-    for k, ad in REF_AD.items():
-        v = r.get(k) or {}
-        if v.get("beceri_pct") is None:
+    for k, v in r.items():   # K3: REF_AD'de olmayan anahtar (ör. ham_fizik eskiden) atlanmaz; iki ölçü ayrı yazılır
+        kk = referans_kiyasi(v.get("wmape"), v.get("model_wmape_ayni_saatler"), v.get("beceri_pct"))
+        if kk["hukum"] == "hesaplanamadi":
             continue
-        (g if v["beceri_pct"] > 0 else z).append(f"{ad}: {'+' if v['beceri_pct'] > 0 else ''}{_y(v['beceri_pct'])} puan ({'PVQuant daha iyi' if v['beceri_pct'] > 0 else 'referans daha iyi'}; referans %{_y(v.get('wmape'))}, PVQuant %{_y(v.get('model_wmape_ayni_saatler'))}).")
+        hedef = g if kk["hukum"] == "goreli_iyilesme" else z
+        hedef.append(f"{referans_adi(k)}: {kk['puan_metin']} ({kk['goreli_metin']}; {kk['hukum_metin']}; referans %{_y(v.get('wmape'))}, PVQuant %{_y(v.get('model_wmape_ayni_saatler'))}).")
     kap = (b.get("olcum") or {}).get("kapsama_pct")
     if kap is not None and kap < 90:
         z.append(f"Ölçüm kapsaması %{_y(kap, 0)}: dönemin bir bölümü ölçülmemiş ya da değerlendirmeden dışlanmış.")
@@ -246,9 +277,13 @@ def bagimsiz_dogrulama(tenant_id, plant: dict, gun: int = 30, kural: str = "prog
                             "Ortalama aralık genişliği (% kurulu güç)": m.get("bant_genisligi_oran"), "Winkler skoru (kW, küçük iyi)": m.get("winkler_kw"), "Aralıklı saat": m.get("bant_n")}]).T.rename(columns={0: "Değer"})
     bol.append(("Tahmin aralığı (P10–P90) kapsaması", aralik))
     if r:
-        ref = pd.DataFrame([{"Referans": REF_AD.get(ad, ad), "Saat": v.get("n_saat"), "Referans WMAPE (%)": v.get("wmape"), "PVQuant WMAPE aynı saatlerde (%)": v.get("model_wmape_ayni_saatler"),
-                             "Fark (puan)": v.get("beceri_pct"), "Sonuç": {"model daha iyi": "PVQuant daha iyi", "referans daha iyi": "referans daha iyi", "eşit": "eşit"}.get(v.get("sonuc"), "hesaplanamadı"),
-                             "Not": (v.get("tanim") or "")} for ad, v in r.items()])
+        satirlar = []   # K3: eski «Fark (puan)» sütunu göreli orandı → iki ayrı sütun (yüzde puanı, göreli); ad sözlük dışıysa «Tanımsız referans (anahtar)»
+        for ad, v in r.items():
+            kk = referans_kiyasi(v.get("wmape"), v.get("model_wmape_ayni_saatler"), v.get("beceri_pct"))
+            satirlar.append({"Referans": referans_adi(ad), "Saat": v.get("n_saat"), "Referans WMAPE (%)": v.get("wmape"), "PVQuant WMAPE aynı saatlerde (%)": v.get("model_wmape_ayni_saatler"),
+                             "Fark (yüzde puanı)": None if kk["puan"] is None else round(kk["puan"], 1), "Göreli oran (%)": v.get("beceri_pct"), "Sonuç": kk["hukum_metin"],
+                             "Not": (v.get("tanim") or "")})
+        ref = pd.DataFrame(satirlar)
         bol.append(("Referans modellerle karşılaştırma (aynı saatler, aynı ölçüm)", ref))
     dis = pd.DataFrame([{"Neden": _neden_yaz(kk2), "Saat": n} for kk2, n in sorted(b.get("gunduz_dislanan", {}).items(), key=lambda kv: -kv[1])])
     bol.append(("Eksik ve dışlanan gündüz saatleri", dis if not dis.empty else "Dışlanan gündüz saati yok."))
