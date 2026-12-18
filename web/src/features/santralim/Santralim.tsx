@@ -943,7 +943,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                     ? <><span className="kunye-durum eksik">Girilmemiş</span><span className="kunye-not">tarih varsayılmaz; Pilot hazırlığı kartından girilir</span></>
                     : <><span className="kunye-sayi">{String(a.deger)}</span>{" "}
                         <span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eski" ? "rozet-uyari" : "rozet-notr"}`} title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span>
-                        {a.kaynak && <span className="kunye-not" title={a.teknik_kaynak ?? undefined}>{a.kaynak}</span>}
+                        {a.kaynak && <span className="kunye-not">{a.kaynak}</span>}   {/* §63 ek: teknik kaynak hiçbir kullanıcı niteliğinde (title/aria) sunulmaz; yalnız eskiAlanMi mantığında */}
                         {a.celiski && a.celiski.length > 0 && <span className="kunye-not">Farklı tarih de kayıtlı: {a.celiski.join(", ")} — tarihli santral bilgisi geçerli</span>}</>; })()}</dd></div>
             <div><dt>Saat dilimi</dt><dd><span className="kunye-sayi">{o.tz}</span></dd></div>
             <div><dt>Son veri</dt>
@@ -1014,7 +1014,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                         : <><span className="kunye-sayi">{typeof a.deger === "boolean" ? (a.deger ? "evet" : "hayır") : (a.deger_etiketi ?? String(a.deger))}</span>
                             {" "}<span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eski" ? "rozet-uyari" : "rozet-notr"}`}
                               title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span></>}
-                        {a.kaynak && <span className="kunye-not" title={a.teknik_kaynak ?? undefined}>{a.kaynak}</span>}
+                        {a.kaynak && <span className="kunye-not">{a.kaynak}</span>}   {/* §63 ek: teknik kaynak hiçbir kullanıcı niteliğinde (title/aria) sunulmaz; yalnız eskiAlanMi mantığında */}
                         {a.celiski && a.celiski.length > 0 && <span className="kunye-not">Farklı tarih de kayıtlı: {a.celiski.join(", ")}</span>}
                         {a.durum !== "dogrulandi" && (
                           <span className="kunye-not">
