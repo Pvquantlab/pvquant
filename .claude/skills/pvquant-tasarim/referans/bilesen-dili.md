@@ -51,8 +51,9 @@ Ayna/karşılaştırma tablosu: role=table + ✓ hücrelerinde alt-metin kuralı
 
 ## Durum göstergeleri
 
-- Semantik aile: `--uyari(-metin)` / `--basari(-metin)` — koyu yüz türevleri TANIMLI
-  (v2.309); AMBER DURUM RENGİ DEĞİLDİR.
+- Semantik aileler (07.12.2026 Paket 1, jetonlar.md «Renk rolleri»): kritik `--kritik`/`--uyari(-metin)` (kırmızı, dolu rozet + tehlike) ·
+  dikkat/uyarı `--uyari-amber-*` (amber tint + mürekkep; grafik amberiyle AYRI jeton) · sağlıklı `--basari-*` (düşük doygunluk yeşil; marka değil) ·
+  eksik/doğrulanmamış nötr (`--yuzey` + `--ikincil`). Koyu yüz türevleri tanımlı. Seçim/odak rengi semantik değildir: `--vurgu` (kobalt).
 - Durum çipi: nokta + mono etiket; yanıp sönme yasak; alarm rozeti yalnız okunmamış sayısı.
 - Dolu/primary düğme sayfada EN FAZLA bir; gerisi outline/ghost.
 
