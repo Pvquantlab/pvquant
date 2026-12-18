@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { sonGunYaz, zamanTr, yuzdeTr } from "../../lib/bicim";
+import { referansAdi, referansKiyasi } from "../../lib/referansKiyas";   // K3 (§70 F3b/F3c)
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi } from "../../api/client";
@@ -161,7 +162,7 @@ const BAYRAK_AD: Record<string, string> = { negative_power: "negatif güç", nig
   duplicate_time: "yinelenen zaman", dst_ambiguous: "yaz saati belirsizliği", unparseable: "okunamayan değer", gunluk_ozet: "günlük özet satırı", partial_hour: "kısmi saat", kisinti: "kısıntı", anomali: "aykırı değer" };
 const OLAY_AD: Record<string, string> = { ariza: "arıza", planli_bakim: "planlı bakım", talimat_yat: "yük atma talimatı", talimat_yal: "yük alma talimatı", acil_kesme: "acil durum kesmesi", sebeke_kesintisi: "şebeke kesintisi", hasar: "hasar" };
 const SAYAC_AD: Record<string, string> = { tahmini: "tahmini", doldurulmus: "doldurulmuş", elle: "elle girilmiş" };
-const REF_AD: Record<string, string> = { fizik: "Fiziksel model (öğrenilmiş düzeltme olmadan)", cliper: "Sektör referansı (iklim ortalaması ve son ölçümler)" };
+// K3 (§70 F3c): referans adları tek sözlükten (lib/referansKiyas); ham_fizik ve persistans artık ayrı adlandırılır, bilinmeyen anahtar yanıltıcı yedek ada düşmez
 const KURAL_AD: Record<string, string> = { program: "bir gün önce 15:30 kesimi öncesi son tahmin", gun_oncesi: "gün başlamadan önceki son tahmin" };
 const MOD_AD: Record<string, string> = { A: "fiziksel model (kalibrasyonsuz)", B: "kalibre fiziksel model", C: "fiziksel model ve öğrenilmiş düzeltme" };
 const nedenYaz = (k: string): string => {
@@ -186,7 +187,7 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
     if (b && b.gece.tahmin_pozitif_saat > 0 && (b.gece.tahmin_kwh ?? 0) > 0.001 * meta!.kapasite_kwp * b.gece.n_saat) uyarilar.push("Gece saatlerinde sıfırdan büyük tahmin var; gece ayrı sayılır, hata ölçütlerine girmez.");
     if (m.wmape == null && m.n_saat > 0) uyarilar.push(m.not ?? "Hata oranı hesaplanamadı.");
   }
-  const refSatirlari = Object.entries(r).map(([k, v]) => ({ ad: REF_AD[k] ?? "Son ölçümlere göre tahmin (gök açıklığıyla ölçekli)", ...v }));
+  const refSatirlari = Object.entries(r).map(([k, v]) => ({ anahtar: k, ad: referansAdi(k), kiyas: referansKiyasi(v.wmape, v.model_wmape_ayni_saatler, v.beceri_pct), ...v }));   // K3: ad + iki ölçü (yüzde puanı, göreli)
   const dis = b ? Object.entries(b.gunduz_dislanan) : [];
   return (
     <Kart baslik="Bağımsız doğrulama — yayımlandığı andaki tahmin, uygun ölçümle saat saat"
@@ -235,15 +236,16 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
           <div className="ızgara satir-2" style={{ marginTop: 14, gap: 16 }}>
             <section aria-label="Referans karşılaştırması">
               <div className="etiket-ust">Referanslara göre</div>
-              <p className="kart-alt" style={{ margin: "2px 0 6px" }}>Aynı saatlerde, aynı ölçümle; fark lehte de aleyhte de olduğu gibi yazılır.</p>
+              <p className="kart-alt" style={{ margin: "2px 0 6px" }}>Aynı saatlerde, aynı ölçümle; fark lehte de aleyhte de olduğu gibi yazılır. Fark iki ölçüyle verilir: yüzde puanı (referans hatası − PVQuant hatası) ve göreli oran (farkın referans hatasına oranı).</p>
               <div className="grafik-kaydir"><table className="veri sayisal dar">
-                <thead><tr><th>Referans</th><th>Referans hatası</th><th>PVQuant hatası</th><th>Fark</th></tr></thead>
-                <tbody>{refSatirlari.map((x) => (
-                  <tr key={x.ad}><td style={{ whiteSpace: "normal" }}>{x.ad}{x.wmape == null && x.tanim && <div className="hucre-alt soluk">{x.tanim.replace(/^hesaplanamadı: /, "hesaplanamadı; ")}</div>}</td>
+                <thead><tr><th>Referans</th><th>Referans hatası</th><th>PVQuant hatası</th><th>Fark (yüzde puanı · göreli)</th></tr></thead>
+                <tbody>{refSatirlari.map((x) => (   /* K3 (§70 F3b): eski hücre göreli oranı «puan» diye yazıyordu (31,1→29,8: «+4,3 puan»; gerçek 1,3 puan) */
+                  <tr key={x.anahtar} data-referans={x.anahtar}><td style={{ whiteSpace: "normal" }}>{x.ad}{x.wmape == null && x.tanim && <div className="hucre-alt soluk">{x.tanim.replace(/^hesaplanamadı: /, "hesaplanamadı; ")}</div>}</td>
                     <td className={x.wmape == null ? "soluk" : undefined}>{yuzde(x.wmape)}</td>
                     <td className={x.model_wmape_ayni_saatler == null ? "soluk" : undefined}>{yuzde(x.model_wmape_ayni_saatler)}</td>
-                    <td className={x.beceri_pct == null ? "soluk" : undefined}>{x.beceri_pct == null ? "—" : `${x.beceri_pct > 0 ? "+" : ""}${sayiTr(x.beceri_pct, 1)} puan`}
-                      {x.sonuc && <div className="hucre-alt soluk">{x.sonuc === "model daha iyi" ? "PVQuant daha iyi" : x.sonuc === "referans daha iyi" ? "referans daha iyi" : "eşit"}</div>}</td></tr>))}
+                    <td className={x.kiyas.hukum === "hesaplanamadi" ? "soluk" : undefined}>{x.kiyas.puanMetin}
+                      <div className="hucre-alt">{x.kiyas.goreliMetin}</div>
+                      <div className="hucre-alt soluk">{x.kiyas.hukumMetin}</div></td></tr>))}
                 </tbody>
               </table></div>
             </section>
@@ -275,6 +277,7 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
               Hata oranı (WMAPE), tüm gündüz saatlerindeki mutlak hataların toplamının gerçek üretim toplamına oranıdır; günlük ortalaması ayrıca verilir.
               Ölçüm yoksa, yükleme kontrolünden geçmediyse, saatin 45 dakikasından azı ölçüldüyse ya da olay kaydında üretimi etkileyen bir olay varsa o saat değerlendirmeye girmez ve nedeniyle sayılır.
               Referanslar aynı saatlerde ve aynı ölçümle hesaplanır; sektör referansı dönem öncesi verilerle ağırlıklandırılır, yeterli geçmiş yoksa hesaplanmaz.
+              Referans farkı iki ölçüdür: yüzde puanı farkı = referans hatası − PVQuant hatası (ör. %31,1 → %29,8 = 1,3 yüzde puanı); göreli oran = bu farkın referans hatasına bölümü (aynı örnekte %4,2). Referans daha iyiyse fark eksi ve «göreli kötüleşme» yazılır.
               Sonuç, tahmin kümesi ve saat kümesi özetleriyle yeniden üretilebilir.</p>
           </details>
         </>
