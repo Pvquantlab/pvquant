@@ -206,12 +206,11 @@ export function Sayfa({ baslik, alt, sag, children }:
   { baslik: string; alt?: string; sag?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="sayfa-bas" style={{ display: "flex", justifyContent: "space-between",
-                    alignItems: "flex-start", gap: 20, marginBottom: 24 }}>   {/* 26.10 denetim-2: ≤560'ta sarar (Tahminler ufuk sekmesi 375'te taşıyordu) */}
+      <div className="sayfa-bas">   {/* 26.10 denetim-2: ≤560'ta sarar; 07.12 Paket 3: yerleşim kuralları index.css .sayfa-bas (aynı değerler) */}
         <div>
           {/* 22.10: boyut CSS'ten (h1 = --t-baslik 26 px); açıklama 14 px gövde */}
           <h1>{baslik}</h1>
-          {alt && <p className="t-govde" style={{ color: "var(--ikincil)", margin: "6px 0 0", lineHeight: 1.5, maxWidth: "80ch" }}>{alt}</p>}
+          {alt && <p className="sayfa-alt">{alt}</p>}   {/* 07.12 Paket 3: renk/boşluk/satır yüksekliği (1,45) index.css .sayfa-alt */}
         </div>
         {sag}
       </div>

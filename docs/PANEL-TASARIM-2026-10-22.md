@@ -160,3 +160,15 @@ up -d db` sonrası tam koşu temiz. Backend bu turda değişmedi — koşu yaln�
 
 Mühür ritüeli: Türkçe NE/NEDEN/KANIT commit (vN) → push → CI tarayıcıdan → ssh dağıtım (yalnız web imajı) →
 canlı sha ve kare kıyası → bellek. `web/.env.local` scratchpad'den geri konuldu (yerel API adresi).
+
+## v2.678 (07.12.2026): panel tasarım standardı — referans d91301a ürünleşti (yalnız web) — DURUM: mühür hazır, dağıtım bekler
+
+**Ne:** dal `tasarim-urunlestirme` (a807bb2 üstü), ürünleştirme Paket 1–5: renk rolleri (marka · etkileşim kobalt · başarı · uyarı amberi · kritik), tipografi rol jetonları (Inter Variable, B+/B/B), bileşen dili (satır içi stil temizliği, telemetri durum sınıfları, panel başlığı, kbd), boşluk ritmi C + Genel bakış ızgara hizası, kalıcı yazı tipi düzeltmeleri (ECharts aile, form inherit, platform --mono). Referans: `07_GORSEL_KANITLAR/tasarim/` (aşama raporları, URUN_P1…P5.md, karşılaştırma sayfaları); dondurulmuş görsel referans `tasarim-genel-bakis-abc` @ d91301a (önizleme katmanı yalnız orada).
+
+**Neden:** ürün sahibi 07.12 tasarım programı — rakip kalitesinde panel; kararlar aşama aşama A/B/C ile, her biri ölçümlü (WCAG, Playwright); sözleşme güncellemesi: uyarı amberi ile grafik gerçekleşen-üretim amberi ayrı jeton (jetonlar.md §durum).
+
+**Kanıt:** tsc 0 · oxlint 0 · npm test 263/263 (4 pin gerekçeli: uat-g1, yonetim); 18 sayfa × 2 tema × 1440 + 768 taşma 0; Genel bakış ↔ referans jeton kümesi birebir; tüm metin rolleri AA. Sınırlar: Playwright kapanış asılmaları (alarmla kesildi, kanıt tam); bosluk-olc px ölçümü koşulmadı; 768 önce kareleri yok; platform yüzü kareleri alınmadı; axe/ekran okuyucu turu yok; kayıtlı sapmalar: koyu bağlantı #9DBBFF (ürün) ↔ #7FA6FF (referans), avatar tint %5/%7 ↔ %6/%8 — ürün sahibi kabulü.
+
+**Geri dönüş:** yalnız web imajı — `docker tag pvquant-web:canli-<önceki sha> pvquant-web:latest && docker compose up -d --no-build web`; göç yok, api/worker dokunulmaz.
+
+**Durum:** MÜHÜR HAZIR (ece25ee); dağıtım Faz 3 (a807bb2) yayınından SONRA, ayrı yetkiyle; Mod C aktivasyonu/gölge kapalı.
