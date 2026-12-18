@@ -1,7 +1,12 @@
 """B6 (01.12.2026): Mod B uçtan uca — izole test DB (RLS). Sentetik 60 gün SCADA → kalibrasyon (B2 kapısı geçer) → champion/challenger ve
 tavan retleri (aktif kayıt korunur) → servis koşusu (mode B, kalibrasyon_id, ham_fizik ≠ kalibre fizik, bant «nominal») → karne
 mod/kalibrasyon kırılımı + PICP50 (B1/B5 kolonları gerçek SQL ile) → B3 hata yolu (OpenMeteoError → jobs_log error → tek yeniden deneme
-başarır, ikincisi atlanır). Çekirdek formül/parametre değişmez; kalibrasyon davranışı yalnız kabul kararında sertleşmiştir."""
+başarır, ikincisi atlanır). Çekirdek formül/parametre değişmez; kalibrasyon davranışı yalnız kabul kararında sertleşmiştir.
+18.12.2026 (§58, CI 50292874619): holdout WMAPE eşiği (<10) takvime bağlı kayıyordu — paylaşılan `_sentetik_meteo` GHI'si sabit sinüs
+(03–15 UTC) olduğundan Aralık güneş geometrisiyle (37°K, doğuş ~06 UTC) çelişiyor, holdout (son %20) kış gündönümüne yaklaştıkça
+WMAPE artıyordu (çevrimdışı: 10.12 8,8 · 17.12 9,9 · 18.12 10,0 · 31.12 11,4 · Nis 2,0). Aynı SHA 17.12'de geçmişti → regresyon değil, test
+kararsızlığı. Düzeltme: bu testte güneş geometrisiyle tutarlı açık-gök GHI (`_sentetik_meteo_gunes`, pvlib Ineichen) — kalıcı %15 kayıp
+senaryosu ve tüm eşikler/kabul ölçütleri aynen; WMAPE yıl boyu 1,4–5,9 (çevrimdışı). Tarih seçimi yok; paylaşılan yardımcı değişmedi."""
 from __future__ import annotations
 
 import datetime as dt
@@ -15,7 +20,7 @@ import pytest
 from sqlalchemy import text
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_kosu_kunyesi_v2572 import _sentetik_meteo
+from test_kosu_kunyesi_v2572 import _sentetik_meteo  # noqa: F401 — paylaşılan yardımcı değişmedi; B6 kendi güneş-tutarlı üreticisini kullanır (§58)
 
 from pvquant.db import bakim_baglami, sistem_baglami, tenant_baglami
 from pvquant.io.meteo import OpenMeteoError
@@ -26,6 +31,18 @@ from pvquant.services import forecast_service as fs
 from pvquant.services.plant_spec_service import plant_spec_kur
 
 KAP, AC = 1200.0, 1000.0
+
+
+def _sentetik_meteo_gunes(bas: str, gun: int, kosu_zamani=None):
+    """§58: güneş geometrisiyle tutarlı sentetik GHI — pvlib Ineichen açık-gök (37°K/32°D; aralık ortası, damga = aralık başı), 20 °C / 3 m/s.
+    Sabit sinüs yerine; şekil tarihe göre doğal değişir, fizik ↔ SCADA ilişkisi yıl boyu sabit η ile tutarlı kalır."""
+    import pvlib
+    from pvquant.io.meteo import MeteoData
+    ix = pd.date_range(bas, periods=gun * 24, freq="h", tz="UTC")
+    cs_ = pvlib.location.Location(37.0, 32.0, tz="UTC").get_clearsky(ix + pd.Timedelta(minutes=30), model="ineichen")
+    ghi = pd.Series(np.clip(cs_["ghi"].values, 0, None), index=ix)
+    return MeteoData(ghi=ghi, temp_air=pd.Series(20.0, index=ix), wind_speed_10m=pd.Series(3.0, index=ix), relative_humidity=None, cloud_cover=None,
+                     latitude=37.0, longitude=32.0, timezone="UTC", kaynak="acik-nwp", nwp_model="test", kosu_zamani=kosu_zamani)
 
 
 @pytest.fixture()
@@ -53,10 +70,10 @@ class _Meteo:
         if _Meteo.patla:
             raise OpenMeteoError("archive-api: tarih aralığı arşivde yok (sentetik)")
         gun = (pd.Timestamp(end_date) - pd.Timestamp(start_date)).days + 1
-        return _sentetik_meteo(start_date, gun)
+        return _sentetik_meteo_gunes(start_date, gun)
 
     def get_forecast(self, latitude, longitude, days):
-        return _sentetik_meteo(pd.Timestamp.now("UTC").strftime("%Y-%m-%d"), 3, kosu_zamani=pd.Timestamp.now("UTC").floor("h"))
+        return _sentetik_meteo_gunes(pd.Timestamp.now("UTC").strftime("%Y-%m-%d"), 3, kosu_zamani=pd.Timestamp.now("UTC").floor("h"))
 
 
 def _scada_yaz(tid, pid, seri: pd.Series):
@@ -92,7 +109,7 @@ def test_modb_uctan_uca(santral_b6, monkeypatch):
     bas = pd.Timestamp(ARSIV_KESIM_UTC).tz_localize("UTC") if pd.Timestamp(ARSIV_KESIM_UTC).tzinfo is None else pd.Timestamp(ARSIV_KESIM_UTC)
     bit = pd.Timestamp.now("UTC").floor("D") - pd.Timedelta(hours=1)
     gun = (bit - bas).days + 1
-    meteo = _sentetik_meteo(bas.strftime("%Y-%m-%d"), gun)
+    meteo = _sentetik_meteo_gunes(bas.strftime("%Y-%m-%d"), gun)
     fizik = forecast_7day(meteo, plant_spec_kur(plant)).hourly["p_ac_kw"]
     rng = np.random.default_rng(6)
     scada = (fizik * 0.85 * rng.uniform(0.97, 1.03, len(fizik))).clip(lower=0.0)
