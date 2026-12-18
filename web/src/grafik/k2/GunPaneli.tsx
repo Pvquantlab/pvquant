@@ -42,7 +42,8 @@ function satirVaryant(p: PanelProps): { s1: Parca[][]; s2: Parca[][] } {
     const kDeg = P(enerji(B.kalanKwh, b), "t-ipucu f-thm", F.ipucu, 6);
     const kAr = P(`${saat(B.kalanBas, tz)}–${bitSaat(B.kalanBit, d.takvimBit, tz)} (${B.kalanSaat} sa)`, "f-thm", F.eksen, 6);
     const kArK = P(`${saat(B.kalanBas, tz)}–${bitSaat(B.kalanBit, d.takvimBit, tz)}`, "f-thm", F.eksen, 6);
-    const s1 = B.gecmisSaat ? [[gun, bu, ad, deg, ar], [gun, ad, deg, ar], [gun, ad, deg, P(kap, "f-olc", F.eksen, 6)], [gun, deg, P("ölçülen", "f-olc", F.eksen)], [gun, deg]]
+    const s1 = B.gecmisSaat && B.olcSaat ? [[gun, bu, ad, deg, ar], [gun, ad, deg, ar], [gun, ad, deg, P(kap, "f-olc", F.eksen, 6)], [gun, deg, P("ölçülen", "f-olc", F.eksen)], [gun, deg]]
+      : B.gecmisSaat ? [[gun, bu, P(`ölçüm yok (${B.gecmisSaat} sa)`, "f-olc", F.eksen, 10)], [gun, bu, P("ölçüm yok", "f-olc", F.eksen, 10)], [gun, bu]]   // K1 (§70 F1): geçmiş saat var, ölçüm yok → 0 kWh basılmaz
       : [[gun, bu, P("henüz ölçüm yok", "f-olc", F.eksen, 10)], [gun, bu]];
     return { s1, s2: [[kAd, kDeg, kAr], [kAd, kDeg, kArK], [kAdK, kDeg, kArK], [kAdK, kDeg]] };
   }
