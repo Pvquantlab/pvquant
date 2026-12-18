@@ -21,21 +21,21 @@ def _plant(**k):
 # ------------------------------------------------------------------------ A) durumlar ------------------------------------------------------------------------
 def test_durumlar_eski_kayit_api_varsayilani_beyan_null_eksik():
     t = ph.kunye_tamlik(_plant()); a = t["alanlar"]
-    assert a["panel_tipi"]["durum"] == "beyan" and "ayırt edilemez" in a["panel_tipi"]["not"]           # eski kayıt: varsayılan mı seçim mi bilinmez → beyan
+    assert a["panel_tipi"]["durum"] == "beyan" and "seçilmemiş olabilir" in a["panel_tipi"]["not"]           # eski kayıt: varsayılan mı seçim mi bilinmez → beyan
     assert a["bifasiyal"]["deger"] is True and a["bifasiyal"]["durum"] == "beyan"
     assert a["izleyici"]["durum"] == "varsayilan" and a["izleyici"]["deger"] == "sabit" and a["izleyici"]["varsayilan_mi"]
     assert all(a[k]["durum"] == "eksik" for k in ("ac_siniri_kw", "olcum_siniri", "devreye_alma_tarihi"))
     assert t["kabul"] is False and t["sayim"] == {"dogrulandi": 0, "eski": 0, "beyan": 2, "varsayilan": 1, "eksik": 3}
     t2 = ph.kunye_tamlik(_plant(panel_tech=None)); assert t2["alanlar"]["panel_tipi"]["durum"] == "eksik" and t2["alanlar"]["bifasiyal"]["durum"] == "eksik"
-    t3 = ph.kunye_tamlik(_plant(params_json={"panel_tech_kaynak": "varsayilan"})); assert "açık seçim gerekir" in t3["alanlar"]["panel_tipi"]["not"]
+    t3 = ph.kunye_tamlik(_plant(params_json={"panel_tech_kaynak": "varsayilan"})); assert "varsayılan yazıldı" in t3["alanlar"]["panel_tipi"]["not"]
 
 
 def test_null_veya_varsayilan_alan_onayi_dogrulamaz_ve_eski_degersiz_onay_beyan_kalir():
     pj = {"kunye_onay": {"ac_siniri_kw": {"onay": True, "deger": None}, "izleyici": {"onay": True}, "panel_tipi": {"onay": True}}}   # değersiz/eski onaylar
     a = ph.kunye_tamlik(_plant(params_json=pj))["alanlar"]
-    assert a["ac_siniri_kw"]["durum"] == "eksik" and "uygulanmaz" in a["ac_siniri_kw"]["not"]            # null asla doğrulanmaz
+    assert a["ac_siniri_kw"]["durum"] == "eksik" and "geçerli sayılmaz" in a["ac_siniri_kw"]["not"]            # null asla doğrulanmaz
     assert a["izleyici"]["durum"] == "varsayilan"                                                             # varsayılan onayla doğrulanmaz
-    assert a["panel_tipi"]["durum"] == "beyan" and "değer kanıtı taşımıyor" in a["panel_tipi"]["not"]       # eski değersiz onay sessizce doğrulamaz
+    assert a["panel_tipi"]["durum"] == "beyan" and "değer içermiyor" in a["panel_tipi"]["not"]       # eski değersiz onay sessizce doğrulamaz
 
 
 def test_degere_bagli_onay_ve_eskime_bagimli_alan_dahil():
@@ -46,7 +46,7 @@ def test_degere_bagli_onay_ve_eskime_bagimli_alan_dahil():
     assert all(a[k]["durum"] == "dogrulandi" for k in ("panel_tipi", "bifasiyal", "izleyici", "devreye_alma_tarihi"))
     # panel tipi değişti → panel onayı ve türetilmiş bifasiyal onayı ESKİR
     b = ph.kunye_tamlik(_plant(panel_tech="monofacial", params_json=pj))["alanlar"]
-    assert b["panel_tipi"]["durum"] == "eski" and "eskidi" in b["panel_tipi"]["not"] and b["bifasiyal"]["durum"] == "eski" and b["bifasiyal"]["deger"] is False
+    assert b["panel_tipi"]["durum"] == "eski" and "onay yenilenmeli" in b["panel_tipi"]["not"] and b["bifasiyal"]["durum"] == "eski" and b["bifasiyal"]["deger"] is False
     assert b["izleyici"]["durum"] == "dogrulandi"
     c = ph.kunye_tamlik(_plant(params_json={**pj, "devreye_alma_tarihi": "2025-04-01"}))["alanlar"]
     assert c["devreye_alma_tarihi"]["durum"] == "eski"
@@ -56,7 +56,7 @@ def test_tarihli_santral_bilgisi_onceligi_ve_bagimsiz_belge():
     pj = {"kunye_onay": {"ac_siniri_kw": {"onay": True, "deger": 790.0}}}
     kunye = {"ac_kw": 800.0, "olcum_siniri": "settlement", "dogrulama": "belgeli"}
     a = ph.kunye_tamlik(_plant(params_json=pj, ac_limit_kw=790.0), kunye)["alanlar"]
-    assert a["ac_siniri_kw"]["deger"] == 800.0 and a["ac_siniri_kw"]["durum"] == "dogrulandi" and "belgeli" in a["ac_siniri_kw"]["kaynak"]   # belge > plants; onay 790 eskimiş olsa da belge doğrular
+    assert a["ac_siniri_kw"]["deger"] == 800.0 and a["ac_siniri_kw"]["durum"] == "dogrulandi" and "belgeli" in a["ac_siniri_kw"]["kaynak"] and a["ac_siniri_kw"]["teknik_kaynak"] == "santral_kunye.ac_kw"   # belge > plants; onay 790 eskimiş olsa da belge doğrular
     assert a["olcum_siniri"]["durum"] == "dogrulandi"
     b = ph.kunye_tamlik(_plant(params_json=pj, ac_limit_kw=790.0), {"ac_kw": 800.0, "olcum_siniri": None, "dogrulama": "beyan"})["alanlar"]
     assert b["ac_siniri_kw"]["durum"] == "eski" and b["ac_siniri_kw"]["deger"] == 800.0 and b["olcum_siniri"]["durum"] == "eksik"   # beyan künye: 790 onayı 800'e uymaz → eski

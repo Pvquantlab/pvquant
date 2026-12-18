@@ -61,12 +61,12 @@ def test_eski_tarih_acik_onayla_tasinir_otomatik_degil(monkeypatch):
     monkeypatch.setattr(sk, "yeni_surum", yeni_surum)
     # okuma: eski alan kaynaklı, onaysız → beyan; otomatik taşıma YOK
     once = ph.kunye_tamlik(durum["plant"], None, [])["alanlar"]["devreye_alma_tarihi"]
-    assert once["durum"] == "beyan" and once["kaynak"].startswith("params_json.isletmeye_giris") and durum["kunye"] is None
+    assert once["durum"] == "beyan" and once["teknik_kaynak"] == "params_json.isletmeye_giris" and durum["kunye"] is None
     # açık onay (değer eski alandan) → yeni_surum + taşıma notu; tarihçe 2 sürüm
     ph.onayla("t", durum["plant"], alanlar=["devreye_alma_tarihi"], aktor="u", degerler={"devreye_alma_tarihi": "2025-03-01"})
     assert yazilan["devreye_alma_tarihi"] == "2025-03-01" and "eski alandan" in yazilan["notlar"] and len(durum["tarihce"]) == 2
     sonra = ph.kunye_tamlik(durum["plant"], durum["kunye"], durum["tarihce"])["alanlar"]["devreye_alma_tarihi"]
-    assert sonra["durum"] == "dogrulandi" and sonra["kaynak"].startswith("santral_kunye")
+    assert sonra["durum"] == "dogrulandi" and sonra["teknik_kaynak"] == "santral_kunye.devreye_alma_tarihi"
 
 
 def test_goc_geri_alma_belgesi_duzeltildi():

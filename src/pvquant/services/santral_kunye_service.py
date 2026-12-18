@@ -321,13 +321,15 @@ def devreye_alma(plant: dict, kunye: dict | None, tarihce: list[dict] | None = N
     tarihli = _iso(k.get("devreye_alma_tarihi")); eski = _iso(pj.get("isletmeye_giris")); ara = _iso(pj.get("devreye_alma_tarihi"))
     belgeli = bool(tarihli) and alan_belgeli("devreye_alma_tarihi", k, tarihce)
     if tarihli:
-        celiski = [f"{ad}={v}" for ad, v in (("isletmeye_giris", eski), ("params.devreye_alma_tarihi", ara)) if v and v != tarihli]
-        return {"deger": tarihli, "kaynak": "santral_kunye.devreye_alma_tarihi", "belgeli": belgeli, "celiski": celiski or None,
-                "gecerli_bas": k.get("gecerli_bas"), "not": ("eski alanla çelişki: " + ", ".join(celiski) + " — tarihli kayıt geçerli") if celiski else None}
+        celiski = [f"{ad} {v}" for ad, v in (("işletmeye giriş kaydı", eski), ("önceki kayıt", ara)) if v and v != tarihli]
+        return {"deger": tarihli, "kaynak": "Tarihli santral bilgileri", "teknik_kaynak": "santral_kunye.devreye_alma_tarihi", "belgeli": belgeli, "celiski": celiski or None,
+                "gecerli_bas": k.get("gecerli_bas"), "not": ("Farklı tarih de kayıtlı: " + ", ".join(celiski) + " — tarihli santral bilgisi geçerlidir") if celiski else None}
     if eski:
-        celiski = [f"params.devreye_alma_tarihi={ara}"] if (ara and ara != eski) else None
-        return {"deger": eski, "kaynak": "params_json.isletmeye_giris (eski alan; tarihli kayıt yok)", "belgeli": False, "celiski": celiski, "gecerli_bas": None,
-                "not": ("ara anahtarla çelişki — isletmeye_giris geçerli" if celiski else "tarihli kayda taşımak için onayla")}
+        celiski = [f"önceki kayıt {ara}"] if (ara and ara != eski) else None
+        return {"deger": eski, "kaynak": "İşletmeye giriş kaydı; tarihli santral bilgisine taşınmadı", "teknik_kaynak": "params_json.isletmeye_giris", "belgeli": False,
+                "celiski": celiski, "gecerli_bas": None,
+                "not": ("Farklı tarih de kayıtlı: " + ", ".join(celiski) + " — işletmeye giriş tarihi geçerlidir" if celiski else "Doğruysa onaylayın; onayla tarihli santral bilgisine taşınır")}
     if ara:
-        return {"deger": ara, "kaynak": "params_json.devreye_alma_tarihi (ara anahtar; tarihli kayıt yok)", "belgeli": False, "celiski": None, "gecerli_bas": None, "not": "tarihli kayda taşımak için onayla"}
-    return {"deger": None, "kaynak": None, "belgeli": False, "celiski": None, "gecerli_bas": None, "not": "bilinmiyor — uydurulmaz"}
+        return {"deger": ara, "kaynak": "Önceki kayıt; tarihli santral bilgisine taşınmadı", "teknik_kaynak": "params_json.devreye_alma_tarihi", "belgeli": False, "celiski": None,
+                "gecerli_bas": None, "not": "Doğruysa onaylayın; onayla tarihli santral bilgisine taşınır"}
+    return {"deger": None, "kaynak": None, "teknik_kaynak": None, "belgeli": False, "celiski": None, "gecerli_bas": None, "not": "Kayıtlı tarih yok; tarih varsayılmaz"}

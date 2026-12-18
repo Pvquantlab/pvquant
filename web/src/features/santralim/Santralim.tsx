@@ -130,10 +130,10 @@ import { Cubuklar } from "./Cubuklar";
  *  Santralin beyan ettiği türde tek durum kodu (baglanti_durumu) gösterilir; diğer türlerde tür etiketi kalır. */
 // v2.640: EAK kaynağı müşteri etiketi (iç kod «kurulu_guc» mesaja sızıyordu) ve MW altı güçte kW gösterimi («0,00 MW» yerine «2 kW»)
 const EAK_KAYNAK_ETIKET: Record<string, string> = { kurulu_guc: "kurulu güç", ac_tavani: "AC sınırı", eak_alani: "EAK alanı", gecici: "geçici kısıt", olay: "olay kaydı" };
-const PILOT_DURUM: Record<string, string> = { dogrulandi: "doğrulandı", eski: "onay eskidi", beyan: "beyan (onaysız)", varsayilan: "varsayılan", eksik: "eksik" };
+const PILOT_DURUM: Record<string, string> = { dogrulandi: "doğrulandı", eski: "onay yenilenmeli", beyan: "beyan, onay bekliyor", varsayilan: "varsayılan", eksik: "girilmemiş" };
 const PILOT_ALAN_ETIKET: Record<string, string> = { panel_tipi: "Panel tipi", bifasiyal: "Bifasiyal", izleyici: "İzleyici", ac_siniri_kw: "AC sınırı", olcum_siniri: "Ölçüm sınırı", devreye_alma_tarihi: "Devreye alma tarihi" };
 /** §54: değer eski params alanından (isletmeye_giris / ara anahtar) geliyorsa — tarihli kayda taşıma yalnız açık onayla, otomatik değil. */
-function eskiAlanMi(a: { deger: unknown; kaynak: string | null }): boolean { return a.deger != null && !!a.kaynak && a.kaynak.startsWith("params_json."); }
+function eskiAlanMi(a: { deger: unknown; teknik_kaynak?: string | null }): boolean { return a.deger != null && !!a.teknik_kaynak && a.teknik_kaynak.startsWith("params_json."); }
 const PILOT_GUVEN: Record<string, string> = { yuksek: "yüksek", orta: "orta", dusuk: "düşük" };
 function eakKaynakEtiketi(kaynak: string): string { return kaynak.split("+").map((p) => EAK_KAYNAK_ETIKET[p] ?? p).join(" + "); }
 function eakGucMetni(mw: number): string { return mw >= 1 ? `${sayiTr(mw, 2)} MW` : `${sayiTr(Math.round(mw * 1000))} kW`; }
@@ -940,11 +940,11 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               <dd>{pilotHaz === undefined ? <span className="kunye-not">yükleniyor…</span>
                 : !pilotHaz?.kunye.alanlar.devreye_alma_tarihi ? <span className="kunye-durum eksik">Okunamadı</span>
                 : (() => { const a = pilotHaz.kunye.alanlar.devreye_alma_tarihi; return a.deger == null
-                    ? <><span className="kunye-durum eksik">Bilinmiyor</span><span className="kunye-not">tarih uydurulmaz; pilot hazırlığı kartından girilir</span></>
+                    ? <><span className="kunye-durum eksik">Girilmemiş</span><span className="kunye-not">tarih varsayılmaz; Pilot hazırlığı kartından girilir</span></>
                     : <><span className="kunye-sayi">{String(a.deger)}</span>{" "}
                         <span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eski" ? "rozet-uyari" : "rozet-notr"}`} title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span>
-                        {a.kaynak && <span className="kunye-not">{a.kaynak}</span>}
-                        {a.celiski && a.celiski.length > 0 && <span className="kunye-not rozet-uyari" style={{ padding: "0 4px" }}>çelişki: {a.celiski.join(", ")} — tarihli kayıt geçerli</span>}</>; })()}</dd></div>
+                        {a.kaynak && <span className="kunye-not" title={a.teknik_kaynak ?? undefined}>{a.kaynak}</span>}
+                        {a.celiski && a.celiski.length > 0 && <span className="kunye-not">Farklı tarih de kayıtlı: {a.celiski.join(", ")} — tarihli santral bilgisi geçerli</span>}</>; })()}</dd></div>
             <div><dt>Saat dilimi</dt><dd><span className="kunye-sayi">{o.tz}</span></dd></div>
             <div><dt>Son veri</dt>
               <dd>{s.son_scada == null
@@ -1010,11 +1010,12 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                   return (
                     <div key={ad}><dt>{a.etiket}</dt>
                       <dd>{a.deger == null
-                        ? <span className="kunye-durum eksik">Eksik</span>
-                        : <span className="kunye-sayi">{typeof a.deger === "boolean" ? (a.deger ? "evet" : "hayır") : String(a.deger)}</span>}
-                        {" "}<span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eksik" || a.durum === "eski" ? "rozet-uyari" : "rozet-notr"}`}
-                          title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span>
-                        {a.kaynak && <span className="kunye-not">{a.kaynak}</span>}
+                        ? <span className="kunye-durum eksik" title={a.not ?? undefined}>Girilmemiş</span>   /* §63: değer yokken rozet yinelenmez («Eksik eksik» yok) */
+                        : <><span className="kunye-sayi">{typeof a.deger === "boolean" ? (a.deger ? "evet" : "hayır") : (a.deger_etiketi ?? String(a.deger))}</span>
+                            {" "}<span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eski" ? "rozet-uyari" : "rozet-notr"}`}
+                              title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span></>}
+                        {a.kaynak && <span className="kunye-not" title={a.teknik_kaynak ?? undefined}>{a.kaynak}</span>}
+                        {a.celiski && a.celiski.length > 0 && <span className="kunye-not">Farklı tarih de kayıtlı: {a.celiski.join(", ")}</span>}
                         {a.durum !== "dogrulandi" && (
                           <span className="kunye-not">
                             {yazilabilir && ad === "panel_tipi" && <select className="girdi" value={girdi} onChange={(e) => setPilotGirdi({ ...pilotGirdi, [ad]: e.target.value })}>

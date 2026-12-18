@@ -35,12 +35,12 @@ def test_satir_tarih_iso():
 def test_oncelik_ve_celiski_deterministik():
     plant = {"params_json": {"isletmeye_giris": "2025-03-01", "devreye_alma_tarihi": "2025-02-01"}}
     d = sk.devreye_alma(plant, {"devreye_alma_tarihi": "2025-04-01", "dogrulama": "belgeli", "gecerli_bas": "2025-12-17"})
-    assert d["deger"] == "2025-04-01" and d["belgeli"] is True and d["kaynak"].startswith("santral_kunye") and set(d["celiski"]) == {"isletmeye_giris=2025-03-01", "params.devreye_alma_tarihi=2025-02-01"}
-    assert d["gecerli_bas"] == "2025-12-17" and "tarihli kayıt geçerli" in d["not"]                                       # sürüm geçerliliği ≠ devreye alma
+    assert d["deger"] == "2025-04-01" and d["belgeli"] is True and d["teknik_kaynak"] == "santral_kunye.devreye_alma_tarihi" and d["kaynak"] == "Tarihli santral bilgileri" and set(d["celiski"]) == {"işletmeye giriş kaydı 2025-03-01", "önceki kayıt 2025-02-01"}
+    assert d["gecerli_bas"] == "2025-12-17" and "tarihli santral bilgisi geçerli" in d["not"]                                       # sürüm geçerliliği ≠ devreye alma
     e = sk.devreye_alma(plant, {"devreye_alma_tarihi": None, "dogrulama": "beyan"})
-    assert e["deger"] == "2025-03-01" and "isletmeye_giris" in e["kaynak"] and e["celiski"] == ["params.devreye_alma_tarihi=2025-02-01"] and e["belgeli"] is False
-    f = sk.devreye_alma({"params_json": {"devreye_alma_tarihi": "2025-02-01"}}, None); assert f["deger"] == "2025-02-01" and "ara anahtar" in f["kaynak"]
-    g = sk.devreye_alma({"params_json": {}}, {"devreye_alma_tarihi": None}); assert g["deger"] is None and "uydurulmaz" in g["not"]
+    assert e["deger"] == "2025-03-01" and e["teknik_kaynak"] == "params_json.isletmeye_giris" and "İşletmeye giriş" in e["kaynak"] and e["celiski"] == ["önceki kayıt 2025-02-01"] and e["belgeli"] is False
+    f = sk.devreye_alma({"params_json": {"devreye_alma_tarihi": "2025-02-01"}}, None); assert f["deger"] == "2025-02-01" and f["teknik_kaynak"] == "params_json.devreye_alma_tarihi" and "Önceki kayıt" in f["kaynak"]
+    g = sk.devreye_alma({"params_json": {}}, {"devreye_alma_tarihi": None}); assert g["deger"] is None and "varsayılmaz" in g["not"]
     h = sk.devreye_alma({"params_json": {"isletmeye_giris": "bozuk"}}, None); assert h["deger"] is None                      # bozuk eski değer uydurulmaz
     ayni = sk.devreye_alma({"params_json": {"isletmeye_giris": "2025-04-01"}}, {"devreye_alma_tarihi": date(2025, 4, 1)}); assert ayni["celiski"] is None
 
@@ -53,13 +53,13 @@ def _plant(**k):
 def test_pilot_hazirlik_devreye_alma_tarihli_belgeli_ve_degere_bagli_onay():
     kunye = {"ac_kw": None, "olcum_siniri": None, "dogrulama": "belgeli", "devreye_alma_tarihi": "2025-03-01", "gecerli_bas": "2025-12-17"}
     a = ph.kunye_tamlik(_plant(params_json={"isletmeye_giris": "2025-02-01"}), kunye)["alanlar"]["devreye_alma_tarihi"]
-    assert a["durum"] == "dogrulandi" and a["deger"] == "2025-03-01" and "çelişki" in a["not"] and "tarihli" in a["kaynak"]   # belge kazanır, çelişki görünür
+    assert a["durum"] == "dogrulandi" and a["deger"] == "2025-03-01" and "Farklı tarih" in a["not"] and "Tarihli" in a["kaynak"] and a["teknik_kaynak"] == "santral_kunye.devreye_alma_tarihi"   # belge kazanır, çelişki görünür
     b = ph.kunye_tamlik(_plant(params_json={"isletmeye_giris": "2025-02-01", "kunye_onay": {"devreye_alma_tarihi": {"onay": True, "deger": "2025-02-01"}}}), None)["alanlar"]["devreye_alma_tarihi"]
-    assert b["durum"] == "dogrulandi" and "isletmeye_giris" in b["kaynak"]                                                  # eski alan + değerli onay
+    assert b["durum"] == "dogrulandi" and b["teknik_kaynak"] == "params_json.isletmeye_giris"                                                  # eski alan + değerli onay
     c = ph.kunye_tamlik(_plant(params_json={"isletmeye_giris": "2025-02-01", "kunye_onay": {"devreye_alma_tarihi": {"onay": True, "deger": "2025-02-01"}}}),
                         {"devreye_alma_tarihi": "2025-03-01", "dogrulama": "beyan"})["alanlar"]["devreye_alma_tarihi"]
     assert c["durum"] == "eski" and c["deger"] == "2025-03-01"                                                               # tarihli kayıt değişti → onay eskidi
-    d = ph.kunye_tamlik(_plant(), None)["alanlar"]["devreye_alma_tarihi"]; assert d["durum"] == "eksik" and "uydurulmaz" in d["not"]
+    d = ph.kunye_tamlik(_plant(), None)["alanlar"]["devreye_alma_tarihi"]; assert d["durum"] == "eksik" and "varsayılmaz" in d["not"]
 
 
 def test_onayla_devreye_alma_tarihli_kunyeye_yazar(monkeypatch):

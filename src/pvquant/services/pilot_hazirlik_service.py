@@ -48,13 +48,14 @@ def _normalize(ad: str, v):
 
 
 def _devreye_alan(plant: dict, kunye: dict | None, tarihce: list[dict] | None = None) -> dict:
-    """v2694 (§53): tarihli künye → eski P3a alanı (isletmeye_giris) → ara anahtar; çelişki görünür; tarih uydurulmaz. §54: belge alan bazında."""
+    """v2694 (§53): tarihli künye → eski P3a alanı (isletmeye_giris) → ara anahtar; çelişki görünür; tarih uydurulmaz. §54: belge alan bazında.
+    §63: müşteri yüzü metinleri insan dilinde; teknik kaynak ayrı alanda (`teknik_kaynak`) korunur."""
     from pvquant.services.santral_kunye_service import devreye_alma
     d = devreye_alma(plant, kunye, tarihce)
-    not_ = "kalibrasyon penceresi bu tarihten önce başlamamalı (tavsiye; otomatik kırpma yok); rampa taraması (B) bağımsız kanıt verir"
+    not_ = "Kalibrasyon penceresi bu tarihten önce başlamamalı (öneri; veri otomatik kırpılmaz). Devreye alma taraması bağımsız kanıt verir."
     if d.get("not"):
-        not_ = d["not"] + "; " + not_
-    return {"deger": d["deger"], "kaynak": d["kaynak"] or "yok", "belgeli": d["belgeli"], "varsayilan": None, "not": not_, "celiski": d.get("celiski")}
+        not_ = d["not"] + ". " + not_
+    return {"deger": d["deger"], "kaynak": d["kaynak"], "teknik_kaynak": d.get("teknik_kaynak"), "belgeli": d["belgeli"], "varsayilan": None, "not": not_, "celiski": d.get("celiski")}
 
 
 def etkin_degerler(plant: dict, kunye: dict | None, tarihce: list[dict] | None = None) -> dict:
@@ -65,19 +66,25 @@ def etkin_degerler(plant: dict, kunye: dict | None, tarihce: list[dict] | None =
     pj = params_json(plant); kunye = kunye or {}
     pt = plant.get("panel_tech")
     pt_kaynak = pj.get("panel_tech_kaynak")   # 17.12 §52: «beyan» (istemci gönderdi) | «varsayilan» (eski API varsayılanı) | None (eski kayıt, bilinmiyor)
+    OLCUM_ETIKET = {"inverter_ac": "evirici AC çıkışı", "plant_gross_ac": "santral brüt AC", "pcc_net": "bağlantı noktası net", "settlement": "uzlaştırma sayacı"}
+    PANEL_ETIKET = {"monofacial": "tek yüzlü", "bifacial": "çift yüzlü"}
+    IZLEYICI_ETIKET = {"sabit": "sabit eğim", "tek_eksen": "tek eksenli izleyici"}
     out = {
-        "panel_tipi": {"deger": pt, "kaynak": "plants.panel_tech", "belgeli": False, "varsayilan": None,
-                       "not": ("eski kayıt: API varsayılanı «bifacial» ile elle seçim ayırt edilemez; onay değerle verilmeli" if (pt and pt_kaynak is None)
-                               else "API varsayılanıyla yazılmış; açık seçim gerekir" if pt_kaynak == "varsayilan" else "istemci beyanı")},
-        "bifasiyal": {"deger": (None if pt is None else pt == "bifacial"), "kaynak": "panel tipinden türetilir", "belgeli": False, "varsayilan": None,
-                      "not": "bifasiyal kazanç (BG) yalnız bifasiyalde uydurulur (§43); panel tipi değişirse onayı eskir"},
-        "izleyici": {"deger": pj.get("izleyici"), "kaynak": "params_json.izleyici", "belgeli": False, "varsayilan": "sabit",
-                     "not": "yokken sabit eğim varsayılır; onay için gerçek değer yazılmalı"},
+        "panel_tipi": {"deger": pt, "deger_etiketi": PANEL_ETIKET.get(pt or ""), "kaynak": "Santral ayarları", "teknik_kaynak": "plants.panel_tech", "belgeli": False, "varsayilan": None,
+                       "not": ("Kayıt sırasında seçilmemiş olabilir (eski kayıt); doğru panel tipini seçip onaylayın" if (pt and pt_kaynak is None)
+                               else "Kayıt sırasında seçilmedi, varsayılan yazıldı; doğru panel tipini seçip onaylayın" if pt_kaynak == "varsayilan" else "Kayıt sırasında beyan edildi")},
+        "bifasiyal": {"deger": (None if pt is None else pt == "bifacial"), "kaynak": "Panel tipinden türetilir", "teknik_kaynak": "panel_tech == bifacial", "belgeli": False, "varsayilan": None,
+                      "not": "Çift yüzlü kazanç yalnız çift yüzlü panelde hesaplanır; panel tipi değişirse bu onay yenilenir"},
+        "izleyici": {"deger": pj.get("izleyici"), "deger_etiketi": IZLEYICI_ETIKET.get(pj.get("izleyici") or "sabit"), "kaynak": "Santral ayarları", "teknik_kaynak": "params_json.izleyici", "belgeli": False, "varsayilan": "sabit",
+                     "not": "Belirtilmediğinde sabit eğim varsayılır; onay için gerçek değeri seçin"},
         "ac_siniri_kw": {"deger": (kunye.get("ac_kw") if kunye.get("ac_kw") is not None else plant.get("ac_limit_kw")),
-                         "kaynak": ("santral_kunye.ac_kw" if kunye.get("ac_kw") is not None else "plants.ac_limit_kw"),
-                         "belgeli": alan_belgeli("ac_kw", kunye, tarihce), "varsayilan": None, "not": "kırpma ve AC aşımı taraması buna dayanır; değer tarihli santral bilgilerinden değiştirilir"},
-        "olcum_siniri": {"deger": kunye.get("olcum_siniri") or pj.get("olcum_siniri"), "kaynak": "santral_kunye.olcum_siniri", "belgeli": alan_belgeli("olcum_siniri", kunye, tarihce),
-                         "varsayilan": None, "not": "inverter_ac | plant_gross_ac | pcc_net | settlement — karne ve FEM buna göre okunur"},
+                         "kaynak": ("Tarihli santral bilgileri" if kunye.get("ac_kw") is not None else "Santral ayarları"),
+                         "teknik_kaynak": ("santral_kunye.ac_kw" if kunye.get("ac_kw") is not None else "plants.ac_limit_kw"),
+                         "belgeli": alan_belgeli("ac_kw", kunye, tarihce), "varsayilan": None, "not": "Kırpma ve AC aşımı taraması bu değere dayanır; tarihli santral bilgilerinden değiştirilir"},
+        "olcum_siniri": {"deger": kunye.get("olcum_siniri") or pj.get("olcum_siniri"), "kaynak": "Tarihli santral bilgileri", "teknik_kaynak": "santral_kunye.olcum_siniri",
+                         "belgeli": alan_belgeli("olcum_siniri", kunye, tarihce), "varsayilan": None,
+                         "not": "Ölçümün hangi noktada alındığı (" + ", ".join(OLCUM_ETIKET.values()) + "); karne ve finansal etki buna göre okunur",
+                         "deger_etiketi": OLCUM_ETIKET.get(kunye.get("olcum_siniri") or pj.get("olcum_siniri") or "")},
         "devreye_alma_tarihi": _devreye_alan(plant, kunye, tarihce),
     }
     return out
@@ -97,29 +104,30 @@ def kunye_tamlik(plant: dict, kunye: dict | None = None, tarihce: list[dict] | N
     alanlar = {}
     for ad, e in etkin.items():
         deger = e["deger"]; o = onay.get(ad) or {}
-        kayit = {"etiket": ETIKET[ad], "deger": deger, "durum": None, "kaynak": e["kaynak"], "not": e["not"], "onay": None}
+        kayit = {"etiket": ETIKET[ad], "deger": deger, "durum": None, "kaynak": e["kaynak"], "teknik_kaynak": e.get("teknik_kaynak"), "not": e["not"], "onay": None,
+                 "deger_etiketi": e.get("deger_etiketi"), "celiski": e.get("celiski")}
         if o.get("onay"):
             kayit["onay"] = {"kim": o.get("kim"), "zaman": o.get("zaman"), "deger": o.get("deger", None), "degerli": "deger" in o}
         if e["belgeli"]:
-            kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} (tarihli santral bilgileri: belgeli/doğrulanmış sürüm)"
+            kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} — belgeli/doğrulanmış kayıt"
         elif deger is None:
             if e["varsayilan"] is not None:
                 kayit["durum"] = "varsayilan"; kayit["deger"] = e["varsayilan"]; kayit["varsayilan_mi"] = True
             else:
                 kayit["durum"] = "eksik"
             if o.get("onay"):
-                kayit["not"] = (kayit["not"] or "") + "; mevcut onay değersiz alana uygulanmaz"
+                kayit["not"] = (kayit["not"] or "") + ". Önceki onay değer içermediğinden geçerli sayılmaz"
         elif o.get("onay") and "deger" in o and o.get("deger") is not None:
             try:
                 ayni = _normalize(ad, o["deger"]) == _normalize(ad, deger)
             except (TypeError, ValueError):
                 ayni = False
             if ayni:
-                kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} (onay: {o.get('kim') or '—'} {o.get('zaman') or ''})".strip()
+                kayit["durum"] = "dogrulandi"; kayit["kaynak"] = f"{e['kaynak']} — onaylandı ({(o.get('zaman') or '')[:10] or 'tarih yok'})"; kayit["onaylayan"] = o.get("kim")
             else:
-                kayit["durum"] = "eski"; kayit["not"] = f"onaylanan değer «{o['deger']}» ≠ etkin «{deger}» — onay eskidi, yeniden onay gerekir"
+                kayit["durum"] = "eski"; kayit["not"] = f"Onaylanan değer «{o['deger']}» ile kayıtlı değer «{deger}» farklı; onay yenilenmeli"
         elif o.get("onay"):
-            kayit["durum"] = "beyan"; kayit["not"] = "eski onay değer kanıtı taşımıyor — sessizce doğrulanmaz, yeniden onay gerekir"
+            kayit["durum"] = "beyan"; kayit["not"] = "Önceki onay değer içermiyor; yeniden onay gerekir"
         else:
             kayit["durum"] = "beyan"
         alanlar[ad] = kayit
@@ -129,7 +137,7 @@ def kunye_tamlik(plant: dict, kunye: dict | None = None, tarihce: list[dict] | N
             "kabul_satiri": ("☑ santral bilgileri tam ve onaylı" if kabul else
                              f"☐ santral bilgileri: {sayim['eksik']} eksik, {sayim['varsayilan']} varsayılan, {sayim['beyan']} onaysız beyan, {sayim['eski']} eskimiş onay"),
             "yazilabilir": {"panel_tipi": list(PANEL_TIPLERI), "izleyici": list(IZLEYICILER), "devreye_alma_tarihi": "ISO tarih → tarihli santral bilgisi (santral_kunye) sürümü"},
-            "not": "yalnız görünürlük; santral davranışı değişmez. Onay alan bazında ve değere bağlıdır: PUT /v1/plants/{id}/pilot-hazirlik/onay"}
+            "not": "Yalnız bilgi; santral davranışı değişmez. Onay alan bazında ve girilen değere bağlıdır"}
 
 
 # ------------------------------------------------------- B) devreye alma rampası / kapasite basamağı (SAF) -------------------------------------------------------
@@ -137,9 +145,9 @@ def devreye_alma_rampasi(power_kw: pd.Series, kapasite_kw: float, *, tz: str | N
     """SAF. power_kw saatlik (UTC ya da tz'li). Aylık oran = P95(günlük tepe) / kapasite. Yalnız tavsiye."""
     p = pd.to_numeric(power_kw, errors="coerce").dropna()
     out = {"surum": SURUM, "durum": "yetersiz_veri", "guven": None, "kanit": {}, "onerilen_pencere_bas": None, "mesaj": None,
-           "not": "yalnız tavsiye: veri kırpılmadı/dışlanmadı, kalibrasyon değişmedi; kaynak (işletmeci/EPDK devreye alma) teyidi gerekir"}
+           "not": "Yalnız öneri: veri kırpılmadı, dışlanmadı, kalibrasyon değişmedi; işletmeci teyidi gerekir"}
     if p.empty or not kapasite_kw or kapasite_kw <= 0:
-        out["mesaj"] = "ölçüm yok ya da kapasite tanımsız"; return out
+        out["mesaj"] = "Ölçüm yok ya da kapasite tanımsız"; return out
     idx = p.index if p.index.tz is not None else p.index.tz_localize("UTC")
     if tz:
         idx = idx.tz_convert(tz)
@@ -152,7 +160,7 @@ def devreye_alma_rampasi(power_kw: pd.Series, kapasite_kw: float, *, tz: str | N
     tablo["oran"] = (tablo["tepe_p95_kw"] / float(kapasite_kw)).round(3)
     out["kanit"]["aylik"] = {str(k): {"gun": int(v["gun"]), "tepe_p95_kw": round(float(v["tepe_p95_kw"]), 1), "oran": float(v["oran"])} for k, v in tablo.iterrows()}
     if len(tablo) < MIN_AY:
-        out["mesaj"] = f"{len(tablo)} ay (≥{MIN_GUN_AY} günlü) < {MIN_AY}: rampa/basamak hükmü verilemez"; return out
+        out["mesaj"] = f"Yeterli ölçüm yok: {len(tablo)} ay (en az {MIN_GUN_AY} günlü), hüküm için {MIN_AY} ay gerekir"; return out
     oran = tablo["oran"].values; aylar = [k for k in tablo.index]
     ref = float(np.median(oran[-3:]))                                   # kararlı referans: son 3 ay medyanı
     out["kanit"]["referans_oran"] = round(ref, 3)
@@ -207,9 +215,9 @@ def degerlendir(tenant_id, plant: dict) -> dict:
         p = df["power_kw"] if df is not None and not df.empty else pd.Series(dtype=float)
         kap = float(plant.get("ac_limit_kw") or plant.get("capacity_kwp") or 0)
         rampa = devreye_alma_rampasi(p, kap, tz=plant.get("tz"))
-        rampa["kapasite_kaynagi"] = "ac_limit_kw" if plant.get("ac_limit_kw") else "capacity_kwp (AC sınırı yok; oran DC'ye göre)"
+        rampa["kapasite_kaynagi"] = "AC sınırı" if plant.get("ac_limit_kw") else "Kurulu DC güç (AC sınırı tanımlı değil)"
     except Exception as e:   # noqa: BLE001
-        rampa = {"surum": SURUM, "durum": "hata", "mesaj": f"ölçüm okunamadı: {type(e).__name__}"}
+        rampa = {"surum": SURUM, "durum": "hata", "mesaj": "Ölçüm bu kez okunamadı"}
     return {"surum": SURUM, "kunye": tam, "rampa": rampa, "zaman": datetime.utcnow().isoformat(timespec="seconds") + "Z"}
 
 
