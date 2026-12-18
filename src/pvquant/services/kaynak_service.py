@@ -6,9 +6,13 @@ kaynağı, piyasa fiyatının kaynağı. Kullanılmayan kaynağa atıf yapılmaz
 """
 from __future__ import annotations
 
+import logging
+
 from pvquant.config import get_settings
 from pvquant.ext.kaynak import atif
 from pvquant.ext.turkiye import kunye as _kunye   # v2.535: mevzuat listesi künyeli
+
+_log = logging.getLogger(__name__)
 
 # Panel için okunur açıklama (ext not_ alanı README/teknik künye içindir; UI'da parametre adı geçmez)
 ACIKLAMA = {
@@ -50,9 +54,6 @@ def kodlardan_kaynaklar(kodlar) -> tuple[list[str], list[str]]:
     return out, eslenmemis
 
 
-_ESLENMEMIS_KODLAR: list[str] = []   # son kullanilan_kaynaklar() çağrısında çözülemeyen kodlar (Hakkında uyarısı)
-
-
 def _db_kaynak_kodlari() -> tuple[list[str], bool]:
     """DB'den gerçek kullanım kodları: meteo_arsiv.kaynak, kalibrasyon quality_json.meteo_kaynak (ışınım kaynağı) ve
     18.12.2026 (§64) meteo künyesi bileşen kaynakları (quality_json.meteo.kunye.bilesenler.*.kaynak — ERA5/ERA5-Land sıcaklık-rüzgar
@@ -71,20 +72,33 @@ def _db_kaynak_kodlari() -> tuple[list[str], bool]:
     return kodlar, epias
 
 
-def kullanilan_kaynaklar() -> list[str]:
+def kaynak_kullanimi() -> dict:
+    """Çağrı bazlı sonuç (paylaşılan modül durumu yok — eşzamanlı istekler birbirini etkilemez):
+    {"kaynaklar": [atıf anahtarları], "eslenmemis": [ham kodlar — yalnız sunucu tarafı/günlük], "db_hatasi": bool}.
+    DB okunamazsa liste yapılandırılmış kaynaklara düşer ve `db_hatasi` True olur (sessiz eksik liste yok: Hakkında bunu müşteri
+    diliyle söyler; teknik hata yalnız sunucu günlüğüne). Test/örnek kip (DB yok) aynı yoldan geçer."""
     cfg = get_settings()
     k: list[str] = ["ecmwf", "icon", "gfs", "pvgis"] if cfg.meteo_kaynak == "acik" else ["open_meteo"]
-    _ESLENMEMIS_KODLAR.clear()
+    eslenmemis: list[str] = []; db_hatasi = False
     try:
         kodlar, epias = _db_kaynak_kodlari()
         anahtarlar, eslenmemis = kodlardan_kaynaklar(kodlar)
-        k += anahtarlar; _ESLENMEMIS_KODLAR.extend(sorted(set(eslenmemis)))
+        k += anahtarlar
         if epias:
             k.append("epias")
-    except Exception:   # noqa: BLE001 — DB yoksa (test/örnek kip) ayar listesi yeter
-        pass
+    except Exception as e:   # noqa: BLE001 — DB yoksa (test/örnek kip) ya da sorgu hatası: ayar listesi + görünür bayrak
+        db_hatasi = True
+        _log.warning("kaynak kullanım sorgusu okunamadı (%s); liste yapılandırılmış kaynaklara düştü", type(e).__name__)
+    if eslenmemis:
+        _log.warning("atıf listesine eşlenmemiş kaynak kodu: %s", ", ".join(sorted(set(eslenmemis))))
     sira = list(atif.KAYNAKLAR)
-    return sorted(set(x for x in k if x in atif.KAYNAKLAR), key=sira.index)
+    return {"kaynaklar": sorted(set(x for x in k if x in atif.KAYNAKLAR), key=sira.index),
+            "eslenmemis": sorted(set(eslenmemis)), "db_hatasi": db_hatasi}
+
+
+def kullanilan_kaynaklar() -> list[str]:
+    """Mevcut API: yalnız atıf anahtarları (rapor künyesi, Hakkında)."""
+    return kaynak_kullanimi()["kaynaklar"]
 
 
 
@@ -153,7 +167,7 @@ def is_tazeligi(isler: dict[str, str] | None = None) -> dict:
 
 def hakkinda() -> dict:
     from pvquant.io import acik_nwp
-    kull = kullanilan_kaynaklar()
+    kullanim = kaynak_kullanimi(); kull = kullanim["kaynaklar"]
     try:
         arsiv = acik_nwp.arsiv_durumu()
     except Exception:   # noqa: BLE001
@@ -174,7 +188,10 @@ def hakkinda() -> dict:
                        "erisim": atif.ERISIM.get(k), "ham_seri_disa_verilmez": k in atif.HAM_SERI_DISA_VERILMEZ}
                       for k in kull],
         "kunye": atif.kunye(kull),
-        "uyarilar": atif.uyumluluk_denetimi(kull) + ([f"Eşlenmemiş kaynak kodu (atıf listesine düşmedi): {', '.join(_ESLENMEMIS_KODLAR)}"] if _ESLENMEMIS_KODLAR else []),
+        # 18.12.2026 (§65): müşteri diliyle, ham kod ve teknik hata olmadan; ayrıntı sunucu günlüğünde
+        "uyarilar": atif.uyumluluk_denetimi(kull)
+                    + (["Kaynak kullanım kayıtları şu anda okunamadı; liste yalnız yapılandırılmış kaynakları gösterir."] if kullanim["db_hatasi"] else [])
+                    + ([f"{len(kullanim['eslenmemis'])} kaynak kaydı atıf listesine eşlenemedi; inceleme için kaydedildi."] if kullanim["eslenmemis"] else []),
         "bildirimler": atif.bildirimler(kull),   # 16.12.2026: Copernicus md.5 cümleleri + reddi, NASA sürüm/erişim tarihi
         "arsiv": {ARSIV_ETIKET.get(k, k): v for k, v in arsiv.items()},
         "isler": isler,   # v2.535: indirme işinin son başarılı koşusu / son denemesi (arşivdeki model koşu saatinden ayrı)

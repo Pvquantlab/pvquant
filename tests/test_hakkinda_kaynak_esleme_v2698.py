@@ -65,7 +65,8 @@ def test_hakkinda_satirlari_ve_bildirimler_yalniz_kullanilan(monkeypatch):
     kimlikler = [r["kimlik"] for r in h["kaynaklar"]]
     assert "era5" in kimlikler and "nasa_power" in kimlikler and "era5_land" not in kimlikler and "epias" in kimlikler
     assert any("Climate Change Service information 2026" in x for x in h["bildirimler"]) and any(x.startswith("NASA POWER Project") for x in h["bildirimler"])
-    assert any("Eşlenmemiş kaynak kodu" in u and "bilinmeyen-kod" in u for u in h["uyarilar"])
+    assert any("atıf listesine eşlenemedi" in u for u in h["uyarilar"]) and not any("bilinmeyen-kod" in u for u in h["uyarilar"])   # ham kod müşteriye yok
+    assert ks.kaynak_kullanimi()["eslenmemis"] == ["bilinmeyen-kod"] and ks.kaynak_kullanimi()["db_hatasi"] is False
     assert "ERA5" in ks.rapor_kunye_satiri() and "Climate Change" in ks.rapor_kunye_satiri()
 
 
@@ -75,4 +76,70 @@ def test_format_lab_senaryosu_copernicus_yok(monkeypatch):
     monkeypatch.setattr(__import__("pvquant.io.acik_nwp", fromlist=["x"]), "arsiv_durumu", lambda: {})
     h = ks.hakkinda()
     assert not any("Copernicus" in x for x in h["bildirimler"]) and not any(r["kimlik"] in ("cams", "era5", "era5_land") for r in h["kaynaklar"])
-    assert not any("Eşlenmemiş" in u for u in h["uyarilar"])
+    assert not any("eşlenemedi" in u or "okunamadı" in u for u in h["uyarilar"])
+
+
+def test_db_hatasi_sessiz_degil_ve_teknik_detay_sizmaz(monkeypatch):
+    """§65: DB okunamazsa liste yapılandırılmış kaynaklara düşer (test/örnek kip), Hakkında bunu müşteri diliyle söyler; hata sınıfı/DSN yok."""
+    import pvquant.db as db
+    class Patlak:
+        def __enter__(self): raise RuntimeError("postgresql://gizli:parola@10.0.0.1/db baglanti hatasi")
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(db, "sistem_baglami", lambda: Patlak())
+    monkeypatch.setattr(__import__("pvquant.io.acik_nwp", fromlist=["x"]), "arsiv_durumu", lambda: {})
+    k = ks.kaynak_kullanimi()
+    assert k["db_hatasi"] is True and k["kaynaklar"] == ["ecmwf", "icon", "gfs", "pvgis"] and k["eslenmemis"] == []
+    h = ks.hakkinda()
+    assert any("Kaynak kullanım kayıtları şu anda okunamadı" in u for u in h["uyarilar"])
+    assert not any("gizli" in u or "parola" in u or "RuntimeError" in u or "10.0.0.1" in u for u in h["uyarilar"])
+    assert [r["kimlik"] for r in h["kaynaklar"]] == ["ecmwf", "icon", "gfs", "pvgis"]
+
+
+def test_cagri_bazli_sonuc_paylasilan_durum_yok(monkeypatch):
+    """§65: iki ardışık çağrı (eşlenmemiş kodlu → temiz) birbirini etkilemez; modül düzeyi durum yok."""
+    import pvquant.db as db
+    assert not hasattr(ks, "_ESLENMEMIS_KODLAR")
+    monkeypatch.setattr(db, "sistem_baglami", lambda: _Oturum(arsiv=["acik-nwp", "x-kod"], meteo_kaynak=[], bilesenler=[]))
+    assert ks.kaynak_kullanimi()["eslenmemis"] == ["x-kod"]
+    monkeypatch.setattr(db, "sistem_baglami", lambda: _Oturum(arsiv=["acik-nwp"], meteo_kaynak=[], bilesenler=[]))
+    assert ks.kaynak_kullanimi()["eslenmemis"] == []
+
+
+# ───────────────────────────────────────────── gerçek DB (CI) ─────────────────────────────────────────────
+def test_db_bilesen_kaynak_sorgusu_jsonb_varyantlari():
+    """§65: `_db_kaynak_kodlari` gerçek PostgreSQL'de — quality_json'da meteo yok / meteo NULL / bilesenler nesne değil (dize, dizi) /
+    geçerli (ghi cams, temp+wind era5) / geçerli (era5_land) kayıtları: yalnız nesne bilesenler okunur; ERA5 ve ERA5-Land gerçek kullanımı
+    atıf listesine ve C3S bildirimine düşer. Test kiracısı/santrali yaratılır ve silinir; üretim erişimi yok."""
+    import json as _json
+    import uuid
+    from sqlalchemy import text
+    from pvquant.db import bakim_baglami, sistem_baglami
+    tid, pid = str(uuid.uuid4()), str(uuid.uuid4())
+    kayitlar = [
+        {"mape_pct": 1.0},                                                                   # meteo yok
+        {"meteo": None, "meteo_kaynak": "cams"},                                             # meteo NULL
+        {"meteo": {"kunye": {"bilesenler": "era5"}}},                                        # nesne değil (dize) → okunmaz
+        {"meteo": {"kunye": {"bilesenler": ["era5"]}}},                                      # nesne değil (dizi) → okunmaz
+        {"meteo": {"kunye": {"bilesenler": {"ghi": {"kaynak": "cams"}, "temp": {"kaynak": "era5"}, "wind": {"kaynak": "era5"}}}}, "meteo_kaynak": "cams"},
+        {"meteo": {"kunye": {"bilesenler": {"ghi": {"kaynak": "pvgis"}, "temp": {"kaynak": "era5_land"}, "wind": {"kaynak": None}}}}},
+    ]
+    try:
+        with sistem_baglami() as s:
+            s.execute(text("INSERT INTO tenants(id, name, status) VALUES(:t, 'kaynak-esleme-test', 'active')"), {"t": tid})
+            s.execute(text("INSERT INTO plants(id, tenant_id, name, capacity_kwp, lat, lon, tz, params_json) VALUES(:p, :t, 'Eşleme GES', 100, 37.0, 32.0, 'Europe/Istanbul', '{}')"), {"p": pid, "t": tid})
+            for q in kayitlar:
+                s.execute(text("INSERT INTO calibrations(tenant_id, plant_id, mode, params_json, quality_json, active, created_at) VALUES(:t, :p, 'B', '{}', CAST(:q AS jsonb), false, now())"),
+                          {"t": tid, "p": pid, "q": _json.dumps(q)})
+        kodlar, _ = ks._db_kaynak_kodlari()
+        assert {"cams", "era5", "era5_land", "pvgis"} <= set(kodlar)
+        assert "['era5']" not in kodlar and '"era5"' not in kodlar   # dize/dizi bilesenler okunmadı
+        k = ks.kaynak_kullanimi()
+        assert k["db_hatasi"] is False and "era5" in k["kaynaklar"] and "era5_land" in k["kaynaklar"] and "cams" in k["kaynaklar"] and "pvgis" in k["kaynaklar"]
+        b = atif.bildirimler(k["kaynaklar"], tarih=dt.date(2026, 12, 18))
+        assert any("Climate Change Service" in x for x in b) and any("Atmosphere Monitoring" in x for x in b) and atif.COPERNICUS_REDDI in b
+        h = ks.hakkinda()
+        assert {"era5", "era5_land"} <= {r["kimlik"] for r in h["kaynaklar"]} and not any("okunamadı" in u for u in h["uyarilar"])
+    finally:
+        with bakim_baglami() as s:
+            s.execute(text("DELETE FROM calibrations WHERE tenant_id=:t"), {"t": tid})
+            s.execute(text("DELETE FROM plants WHERE id=:p"), {"p": pid}); s.execute(text("DELETE FROM tenants WHERE id=:t"), {"t": tid})
