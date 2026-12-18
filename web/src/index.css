@@ -335,6 +335,9 @@ h2 { font-size: var(--t-bolum); line-height: 1.2; }
 .md-dizi .d { font-family: var(--display); font-size: 15px; font-weight: 500;
               font-variant-numeric: tabular-nums; }
 .md-dizi .d small { font-size: 12px; color: var(--soluk); font-weight: 400; }
+/* K2 (18.12.2026, §70 F2): Model durumu kartında metin satırları (kalibrasyon, hibrit) sayı fontuyla değil gövde fontuyla, sağa yaslı */
+.md-dizi-model .d.t-ikincil { font-family: inherit; font-size: var(--t-ikincil); font-weight: 400; color: var(--metin); text-align: right; max-width: 62%; }
+.md-dizi-model .e small { font-size: 11px; }
 @media (max-width: 1100px) {
   .ozet { grid-template-columns: 1fr 1fr; }
   .ozet > div { border-right: none; border-bottom: 1px solid var(--izgara); padding-left: 0; }

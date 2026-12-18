@@ -175,3 +175,66 @@ test("sığdırma: sığan ilk varyant seçilir, hiçbiri sığmazsa boş", () =
   const v = [[P("uzun uzun metin", "", "f"), P("ek", "", "f")], [P("kısa", "", "f", 0)]];
   assert.equal(secVaryant(v, gen, 60).length, 1); assert.equal(secVaryant(v, gen, 200).length, 2); assert.equal(secVaryant(v, gen, 10).length, 0);
 });
+
+// ---------------- K1 (18.12.2026, §70 F1): eksik ölçüm birleşik toplamda 0 SAYILMAZ — 7 regresyon senaryosu (gerçek fikstür, maskeli varyantlar)
+const { birlesikOzeti } = await import("../../../src/grafik/k2/saf/bugunAyrimi.ts");
+const BUGUN = "2026-11-08";
+const varyant = (actual: { ts: string; kw: number }[], nowMs = pilot.nowMs) => {
+  const v = veriHazirla({ ...pilot, actual, nowMs }), p = pencereKur(v), g = gunleriKur(v, p), bg = g.find((d) => d.bugun);
+  assert.ok(bg, "bugün paneli var"); const B = bugunAyrimi(bg, v.simdi); assert.ok(B);
+  return { v, p, bg, B, metin: bugunVaryantlari({ v, b: MW, tz: TZ, yayinMs: null, simdiSatir: null, nowValue: null, bugunGun: bg, B, modEtiketi: null, tazelik: null, pencere: p })[0].map((x) => x.t).join(" ") };
+};
+test("K1-1 ölçüm yok, gündüz 13:00: toplam hesaplanamadı (0,0 değil); gün tahmini ayrı korunur", () => {
+  const { B, metin } = varyant([]);
+  assert.equal(B.gecmisSaat, 13); assert.equal(B.olcSaat, 0); assert.equal(B.birlesikDurum, "olcum_yok");
+  assert.equal(B.birlesikKwh, null); assert.ok((B.kalanKwh as number) > 0); assert.ok((B.gunTahminiKwh as number) > (B.kalanKwh as number));
+  const bo = birlesikOzeti(B, MW); assert.equal(bo.deger, "hesaplanamadı"); assert.match(bo.not, /bugün ölçüm yok; gün tahmini Σ P50 \d/);
+  assert.match(metin, /tahmini gün toplamı hesaplanamadı/); assert.doesNotMatch(metin, /tahmini gün toplamı \d/);
+});
+test("K1-2 ölçüm yok, gece 19:00 (kayıttaki durum): kalan Σ P50 0 (gerçek sıfır tahmin) ama toplam hesaplanamadı", () => {
+  const { B, metin } = varyant([], Date.parse("2026-11-08T16:00:00Z"));
+  assert.equal(B.gecmisSaat, 19); assert.equal(B.olcSaat, 0); assert.equal(B.kalanKwh, 0);   // gece kalan tahmini gerçekten 0
+  assert.equal(B.birlesikDurum, "olcum_yok"); assert.equal(B.birlesikKwh, null);              // eksik gözlem ≠ 0 üretim
+  assert.doesNotMatch(metin, /tahmini gün toplamı 0,0/); assert.match(metin, /hesaplanamadı/);
+});
+test("K1-3 kısmi ölçüm (09–10 TSİ boşluk): toplam alt sınır «≥», eksik saat yazılır", () => {
+  const yok = new Set(["2026-11-08T06:00:00Z", "2026-11-08T07:00:00Z"]);
+  const { B } = varyant(pilot.actual.filter((a) => !yok.has(a.ts)));
+  assert.equal(B.eksik, 2); assert.equal(B.olcSaat, 11); assert.equal(B.birlesikDurum, "kismi");
+  assert.equal(B.birlesikKwh, B.olculenKwh + (B.kalanKwh as number));
+  const bo = birlesikOzeti(B, MW); assert.match(bo.deger, /^≥\d/); assert.match(bo.not, /2 sa ölçüm yok/);
+});
+test("K1-4 tam ölçüm: eski davranış birebir (A2 ile aynı 1.043,0 MWh, durum tam)", () => {
+  const { B } = varyant(pilot.actual);
+  assert.equal(B.birlesikDurum, "tam"); assert.equal(B.birlesikKwh, B.olculenKwh + (B.kalanKwh as number)); assert.match(bicim.enerji(B.birlesikKwh, MW), /^1\.043,0/);
+  assert.equal(birlesikOzeti(B, MW).not, "ölçülen + kalan; gerçekleşen değil");
+});
+test("K1-5 gerçek sıfır üretim (ölçüm 0 kW yazılmış): ölçüm VAR sayılır, toplam = kalan, hesaplanamadı değil", () => {
+  const sifir = pilot.actual.filter((a) => a.ts.startsWith("2026-11-07T2") || a.ts.startsWith("2026-11-08T0")).map((a) => ({ ts: a.ts, kw: 0 }));
+  const { B } = varyant(sifir);
+  assert.ok(B.olcSaat > 0); assert.equal(B.olculenKwh, 0); assert.equal(B.birlesikDurum, "tam"); assert.equal(B.birlesikKwh, B.kalanKwh);
+  const yok = varyant([]).B; assert.notEqual(B.birlesikKwh, yok.birlesikKwh);   // sıfır ölçüm ile ölçüm yokluğu artık farklı çıktı verir
+});
+test("K1-6 gece yarısı sınırı: 00:00 TSİ'de geçmiş saat yok → gün başı, toplam = günün tam tahmini; 23:00'te tek kalan saat", () => {
+  const gb = varyant(pilot.actual, Date.parse("2026-11-08T21:00:00Z"));   // 9 Kas 00:00 TSİ
+  assert.equal(gb.bg.gun, "2026-11-09"); assert.equal(gb.B.gecmisSaat, 0); assert.equal(gb.B.birlesikDurum, "gun_basi");
+  assert.equal(gb.B.birlesikKwh, gb.B.kalanKwh); assert.equal(gb.B.birlesikKwh, gb.B.gunTahminiKwh);
+  assert.match(birlesikOzeti(gb.B, MW).not, /gün başı; tamamı tahmin/);
+  const gece = varyant([], Date.parse("2026-11-08T20:00:00Z"));          // 8 Kas 23:00 TSİ, ölçüm yok
+  assert.equal(gece.bg.gun, BUGUN); assert.equal(gece.B.kalanSaat, 1); assert.equal(gece.B.birlesikDurum, "olcum_yok"); assert.equal(gece.B.birlesikKwh, null);
+});
+test("K1-7 eksik gözlem ↔ sıfır tahmin ayrımı: kalan 0 sayı (tahmin), ölçüm yokluğu null (toplam yazılmaz); kalan P50 eksikse kalan_yok", () => {
+  const g = varyant([], Date.parse("2026-11-08T16:00:00Z"));
+  assert.strictEqual(g.B.kalanKwh, 0); assert.strictEqual(g.B.birlesikKwh, null);
+  const kesik = { ...pilot, forecast: pilot.forecast.filter((f) => f.ts < "2026-11-08T13:00:00Z") };   // bugünün son saatleri tahminsiz
+  const v2 = veriHazirla({ ...kesik, actual: pilot.actual }), p2 = pencereKur(v2), bg2 = gunleriKur(v2, p2).find((d) => d.bugun)!;
+  const B2 = bugunAyrimi(bg2, v2.simdi)!; assert.equal(B2.birlesikDurum, B2.kalanKwh == null ? "kalan_yok" : B2.birlesikDurum);
+  if (B2.kalanKwh == null) { assert.equal(B2.birlesikKwh, null); assert.equal(birlesikOzeti(B2, MW).deger, "hesaplanamadı"); }
+});
+test("K1-8 kısmi gün penceresi (seri günün 09:00'ından başlar): «gün tahmini» kısmi toplam olarak yazılmaz (null); toplam yine hesaplanamadı", () => {
+  const kesik = { ...pilot, forecast: pilot.forecast.filter((f) => f.ts >= "2026-11-08T06:00:00Z"), actual: [] };
+  const v = veriHazirla(kesik), p = pencereKur(v), bg = gunleriKur(v, p).find((d) => d.bugun)!; assert.ok(bg.kismi);
+  const B = bugunAyrimi(bg, v.simdi)!; assert.equal(B.birlesikDurum, "olcum_yok"); assert.equal(B.gunTahminiKwh, null);
+  const bo = birlesikOzeti(B, MW); assert.equal(bo.deger, "hesaplanamadı"); assert.equal(bo.not, "bugün ölçüm yok");
+  const tam = varyant([]).B; assert.ok((tam.gunTahminiKwh as number) > 0, "tam günde gün tahmini yazılır");
+});

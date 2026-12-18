@@ -434,7 +434,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                 <Meta items={[
                   ...modEtiketi(ozet.mod, servis, plantId, Date.now()),   // v2.673: «model Hibrit, Mod C» (kalibrasyon modu) servis modu gibi sunulmaz
                   ozet.son_kalibrasyon && `kalibrasyon ${ozet.son_kalibrasyon}`,
-                  ozet.sapma_pct !== null && `sapma %${sayiTr(ozet.sapma_pct, 2)}`,
+                  ozet.sapma_pct !== null && `kalibrasyon dönemi sapması %${sayiTr(ozet.sapma_pct, 2)}`,   // K2 (§70 F2): «yıllık» değil, örneklem içi
                   sonYoklama && `${SOZLUK.sonKontrol} ${sonYoklama.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
                   bayat > 0 && "güncelleniyor",
                   yeniSurum && "yeni sürüm yayında; sonraki sayfa geçişinde yenilenir",
