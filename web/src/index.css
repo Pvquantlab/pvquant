@@ -1850,3 +1850,25 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
 /* Faz 3 tur 2 P7: FEM görünüm menüsünde Portföy yönlendirme bağlantısı (menuitem; eski «Portföy (aynı dönem)» kapsamı yerine) */
 .fem-menu a.fem-menu-baglanti { display: block; padding: 8px 10px; border-radius: var(--r); font: 500 var(--t-govde) var(--font); color: var(--metin); text-decoration: underline; text-underline-offset: 3px; }
 .fem-menu a.fem-menu-baglanti:hover { background: var(--yuzey); }
+
+/* 18.12.2026 (§64) Hakkında tabloları: 620 px tabanlı .grafik-kaydir yerine içeriğe göre sığan tablo. Geniş ekranda sütunlar sarar
+   (kart içi yatay kaydırma yok); ≤700 px'te .yigin tablolar satır başına blok (başlık data-etiket'ten), .kaydir (11 sütunlu kural
+   matrisi) kart içinde kaydırır. Sayfa taşması hiçbir genişlikte yok. */
+.hakkinda-tablo { min-width: 0; }
+.hakkinda-tablo > table.veri { width: 100%; min-width: 0; table-layout: auto; }
+.hakkinda-tablo > table.veri th, .hakkinda-tablo > table.veri td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.hakkinda-tablo > table.veri td.mono { white-space: nowrap; }
+.hakkinda-tablo.kaydir { overflow-x: auto; }
+.hakkinda-tablo.kaydir > table.veri { min-width: 760px; }
+@media (max-width: 700px) {
+  .hakkinda-tablo.yigin > table.veri, .hakkinda-tablo.yigin > table.veri tbody, .hakkinda-tablo.yigin > table.veri tr,
+  .hakkinda-tablo.yigin > table.veri td { display: block; width: 100%; text-align: left; }
+  .hakkinda-tablo.yigin > table.veri thead { display: none; }
+  .hakkinda-tablo.yigin > table.veri tr { padding: 8px 0 10px; border-bottom: 1px solid var(--kenar); }
+  .hakkinda-tablo.yigin > table.veri tbody tr:last-child { border-bottom: 0; }
+  .hakkinda-tablo.yigin > table.veri td { padding: 3px 0; border-bottom: 0; }
+  .hakkinda-tablo.yigin > table.veri td + td { padding-left: 0; }
+  .hakkinda-tablo.yigin > table.veri td.mono { white-space: normal; }
+  .hakkinda-tablo.yigin > table.veri td[data-etiket]::before { content: attr(data-etiket); display: block; font-family: var(--font);
+    font-size: var(--t-etiket); color: var(--soluk); font-weight: 500; margin-bottom: 1px; }
+}
