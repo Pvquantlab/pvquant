@@ -1,3 +1,4 @@
+import { tazelikDurumu } from "../lib/durum";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SOZLUK } from "../lib/sozluk";
 import { ALARM_KURALI } from "../lib/alarmSozluk";
@@ -396,7 +397,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
             iddialar bilerek yok. Ozet gelmeden serit hic cizilmez. */}
         {ozet && (() => {
           const sg = ozet.saglik;
-          const gecikti = sg.kesinti_gun !== null && sg.kesinti_gun > 2;
+          const tazelik = tazelikDurumu(sg);   // T4.3 (F-03): ışık ve metin aynı kuraldan (gecikmiş saatlik ölçümde yeşil ışık kalmaz)
           const trKosu = (x: string) => {
             const d = new Date(x);
             return isNaN(+d) ? x : d.toLocaleDateString("tr-TR",
@@ -406,17 +407,15 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
           return (
             <div className="telemetri">
               <span>
-                <i className={"nokta-isik " + (sg.son_scada === null ? "nokta-isik--yok" : gecikti ? "nokta-isik--gecikti" : "nokta-isik--saglikli")} aria-hidden="true" />
+                <i className={"nokta-isik " + tazelik.sinif} aria-hidden="true" />
                 {/* 23.10 yedinci tur: «son yükleme» → «son veri» (alan = son ÖLÇÜM zaman damgası); tarih ve
                     gecikme uyarısı ayrı dilimler, orta nokta yok */}
                 {sg.son_scada === null
                   ? "SCADA verisi henüz yüklenmedi"
                   : <Meta items={[
                       <span key="son-veri"><span className="meta-et">{SOZLUK.sonVeri}</span>{sg.son_scada}</span>,
-                      // T4.2 (19.12, dış inceleme): «veri akışı sağlıklı» günlük bütünlüğe (kesinti > 2 gün) bakar; saatlik ölçüm tazeliği (API sözlüğü veri_durumu) gecikmişse bağlantı ile ölçüm zamanı ayrı adlandırılır
-                      gecikti ? <span key="gecikme" className="meta-uyari">{sg.kesinti_gun} gündür yeni veri yok</span>
-                        : sg.veri_durumu && sg.veri_durumu.kod !== "guncel" ? <span key="tazelik" className="meta-uyari">{sg.veri_durumu.etiket}{sg.veri_durumu.yas_saat != null ? ` · son geçerli ölçüm ${Math.round(sg.veri_durumu.yas_saat)} saat önce` : ""}</span>
-                        : "veri akışı sağlıklı (günlük)",
+                      // T4.2/T4.3: günlük kesinti, saatlik tazelik ve bilgi eksikliği tek kuraldan (lib/durum tazelikDurumu); metin rengi tekrarlar
+                      tazelik.kod === "guncel" ? tazelik.metin : <span key="tazelik" className="meta-uyari">{tazelik.metin}</span>,
                     ]} />}
               </span>
               {/* Faz 1 G1 (Ü-2): kamu referans / sanal test kaydı her sayfada rozetle söylenir — müşteri santrali izlenimi vermesin */}

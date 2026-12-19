@@ -5,6 +5,14 @@ import { donemEtiket } from "../lib/donem";
 const PROFIL = [0, 0, 0, 0, 0, 40, 300, 900, 1500, 1620, 2600, 3300,
                 3560, 3560, 3560, 3400, 2900, 2100, 1300, 500, 60, 0, 0, 0];
 
+/** T4.3 (19.12.2026, F-01): ÖRNEK KİPİN ORTAK SENTETİK ZAMAN ÇİZELGESİ — son geçerli SCADA ölçümü = son TAMAMLANMIŞ saat (şimdi − 1 saat, saate yuvarlı; sanal saat varsa onu izler).
+ *  Özet şeridi (son veri · tazelik) ve finansal etki (ölçülen saat) aynı değeri kullanır; bu saatten sonrası hiçbir dönemde ölçülmüş sayılmaz. Kesinti örneği: ornekFinansalEtki(kod, bugun, { sonOlcum }). */
+export function ornekSonOlcum(simdi = new Date()): Date { const d = new Date(simdi); d.setMinutes(0, 0, 0); d.setHours(d.getHours() - 1); return d; }
+export function ornekSaglik(simdi = new Date()): SantralOzeti["saglik"] {
+  const son = ornekSonOlcum(simdi); const yas = Math.round((simdi.getTime() - son.getTime()) / 36e4) / 10; const gecikmis = yas > 6;   // eşik 6 saat = API sözlüğü örneği
+  return { son_scada: son.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" }), son_scada_iso: son.toISOString(), kesinti_gun: Math.floor(yas / 24), islenen_saat: 5781, anomali: 11737,
+    veri_durumu: { kod: gecikmis ? "gecikmis" : "guncel", nitelik: gecikmis ? "uyari" : "ok", etiket: gecikmis ? "veri gecikmiş" : "veri güncel", yas_saat: yas } };
+}
 export const ornekOzet: SantralOzeti = {
   ad: "Konya GES", kapasite_kwp: 4514, ac_tavani_kw: 3560,
   lat: 37.87, lon: 32.49, tz: "Europe/Istanbul",
@@ -39,7 +47,7 @@ export const ornekOzet: SantralOzeti = {
     { ay: "Mar 26", mwh: 641.8, saglam_saat: 449, kapsam_pct: 60.3, beklenti_mwh: null },
     { ay: "Nis 26", mwh: 630.2, saglam_saat: 484, kapsam_pct: 67.2, beklenti_mwh: null },
   ],
-  saglik: { son_scada: "30 Nis 2026", kesinti_gun: 91, islenen_saat: 5781, anomali: 11737 },
+  saglik: ornekSaglik(),   // T4.3 (F-01): ortak zaman çizelgesi — eskiden sabit «30 Nis 2026 / 91 gün» idi, Haziran'ın 697 ölçülmüş saatiyle çelişiyordu
 };
 
 export function ornekTahmin(ufuk: "24h" | "72h" | "7d" | "16d"): TahminSerisi {
@@ -144,17 +152,27 @@ export function ornekFinansRisk(plantId: string): FinansRisk {
 /** T4 (19.12.2026): örnek kipte dönem bilgisi seçilen koddan türetilir (eskiden sabit «Ekim 2026 / 744 saat» dönüyordu; seçici Haziran derken sonuç Ekim yazıyordu).
  *  Biçimler lib/donem ile aynı: YYYY-MM-DD | YYYY-Wnn | YYYY-MM | YYYY-QN | YYYY. Süren dönem bugüne (sanal saat) kırpılır. Parasal değerler örnek veri olarak sabittir. */
 const _iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export function ornekDonem(kod: string, bugun = new Date()): { tur: "gun" | "hafta" | "ay" | "ceyrek" | "yil"; kod: string; bas: string; bit: string; etiket: string; kirpildi: boolean; gun: number; saat: number; tz: string } {
+/** T4.3 (F-02): üç olgu ayrı — (1) TAKVİM aralığı [bas, bit); (2) dönem SÜRÜYOR mu: bas ≤ bugün00 < bit; (3) KAYIT penceresi: son gece hesabı (03:55 TSİ, ≤ şimdi)
+ *  önceki günün sonuna kadar hesaplar → pencere [bas, min(bit, hesapGünü 00:00)). kirpildi = pencere < takvim (kapanmamış dönem KESİN kayıt gibi görünmez; hesap zamanı gelecekte olamaz).
+ *  Dönemin son gününde (ör. 31 Ara öğlen) dönem sürüyor, pencere 30 Ara sonu; ertesi gün 01:00'de dönem kapandı ama kayıt henüz yok → yine kırpılmış (kesin değil), hesap zamanı dünkü 03:55. */
+export function sonGeceHesabi(simdi = new Date()): Date { const h = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate(), 3, 55, 0, 0); if (h > simdi) h.setDate(h.getDate() - 1); return h; }
+export function ornekDonem(kod: string, bugun = new Date()): { tur: "gun" | "hafta" | "ay" | "ceyrek" | "yil"; kod: string; bas: string; bit: string; etiket: string; kirpildi: boolean; gun: number; saat: number; tz: string;
+                                                             suren: boolean; takvim_bit: string; takvim_saat: number; hesap: Date } {
   let tur: "gun" | "hafta" | "ay" | "ceyrek" | "yil" = "ay"; let bas: Date; let bit: Date; let m: RegExpExecArray | null;
   if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(kod))) { tur = "gun"; bas = new Date(+m[1], +m[2] - 1, +m[3]); bit = new Date(+m[1], +m[2] - 1, +m[3] + 1); }
   else if ((m = /^(\d{4})-W(\d{2})$/.exec(kod))) { tur = "hafta"; const o4 = new Date(+m[1], 0, 4); const pzt = new Date(o4); pzt.setDate(o4.getDate() - ((o4.getDay() + 6) % 7) + (+m[2] - 1) * 7); bas = pzt; bit = new Date(pzt); bit.setDate(pzt.getDate() + 7); }
   else if ((m = /^(\d{4})-Q([1-4])$/.exec(kod))) { tur = "ceyrek"; bas = new Date(+m[1], (+m[2] - 1) * 3, 1); bit = new Date(+m[1], +m[2] * 3, 1); }
   else if ((m = /^(\d{4})$/.exec(kod))) { tur = "yil"; bas = new Date(+m[1], 0, 1); bit = new Date(+m[1] + 1, 0, 1); }
   else { const mm = /^(\d{4})-(\d{2})$/.exec(kod) ?? ["", String(bugun.getFullYear()), String(bugun.getMonth() + 1)]; bas = new Date(+mm[1], +mm[2] - 1, 1); bit = new Date(+mm[1], +mm[2], 1); }
-  const yarin = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate() + 1); const kirpildi = bit > yarin && bas < yarin;
-  if (kirpildi) bit = yarin;
-  const gun = Math.max(1, Math.round((bit.getTime() - bas.getTime()) / 86_400_000));
-  return { tur, kod, bas: _iso(bas), bit: _iso(bit), etiket: donemEtiket(kod), kirpildi, gun, saat: gun * 24, tz: "Europe/Istanbul" };
+  const bugun00 = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate());
+  const suren = bas <= bugun00 && bugun00 < bit;
+  const hesap = sonGeceHesabi(bugun); const kayitBit = new Date(hesap.getFullYear(), hesap.getMonth(), hesap.getDate());
+  const pencereBit = kayitBit < bit ? kayitBit : bit; const kirpildi = pencereBit < bit;
+  const gunSay = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 86_400_000));
+  const gun = pencereBit > bas ? gunSay(bas, pencereBit) : 0;
+  // pencere boşsa (gelecek dönem ya da gece hesabı henüz yok) takvim aralığı korunur, saat 0 → «gece hesabı henüz yok»; kesin kayıt gibi görünmez
+  return { tur, kod, bas: _iso(bas), bit: _iso(pencereBit > bas ? pencereBit : bit), etiket: donemEtiket(kod), kirpildi, gun, saat: gun * 24, tz: "Europe/Istanbul",
+           suren, takvim_bit: _iso(bit), takvim_saat: gunSay(bas, bit) * 24, hesap };
 }
 /** T4.2 (19.12.2026): tek saat kümesinden TUTARLI sentetik örnek — Ekim 2026 (744 saat) kontrol örneğiyle birebir; diğer dönemler aynı saatlik oranlardan türer.
  *  Varsayımlar (açıkça): ölçümsüz saatler = eksik SCADA kaydı (takvimin ~1/31'i, en az 1 saat; 19/24'ü eksik kayıt, 5/24'ü sabit-donmuş bayrağı), bu saatler gece
@@ -173,24 +191,31 @@ export function ornekSaatKumesi(S: number) {
   const oneri = Math.min(144, Math.round(144 * S / 744)), bildirilen = S - oneri;
   return { S, eksik, olculen, ortak, frozen, eksikKayit, yonEksik, hesap, oneri, bildirilen };
 }
-export const ornekFinansalEtki = (kod = "2026-10") => _ornekFinansOlustur(ornekDonem(kod), new Date());
-const _ornekFinansOlustur = (D: ReturnType<typeof ornekDonem>, simdi: Date) => {
-  const K = ornekSaatKumesi(D.saat); const { S, eksik, olculen, ortak, frozen, eksikKayit, yonEksik, hesap, oneri, bildirilen } = K;
+/** T4.3: bugun ve secenek.sonOlcum test/kesinti örneği içindir; üretimde ikisi de saatten gelir */
+export const ornekFinansalEtki = (kod = "2026-10", bugun = new Date(), secenek?: { sonOlcum?: Date }) => _ornekFinansOlustur(ornekDonem(kod, bugun), bugun, secenek?.sonOlcum ?? ornekSonOlcum(bugun));
+/** T4.3 (F-01): ölçülmüş saat üst sınırı — pencere başından son geçerli ölçümün bittiği saate kadar (sonOlcum + 1 saat) */
+const _olcumSiniri = (basIso: string, S: number, sonOlcum: Date): number => Math.max(0, Math.min(S, Math.floor((sonOlcum.getTime() + 36e5 - new Date(`${basIso}T00:00:00`).getTime()) / 36e5)));
+const _ornekFinansOlustur = (D: ReturnType<typeof ornekDonem>, simdi: Date, sonOlcum: Date = ornekSonOlcum(simdi)) => {
+  const K0 = ornekSaatKumesi(D.saat); const sinir = _olcumSiniri(D.bas, D.saat, sonOlcum);
+  const olculen = Math.min(K0.olculen, sinir), sonrasi = K0.olculen - olculen;                 // son ölçümden sonraki pencere saatleri ölçülmüş sayılmaz (kesinti)
+  const K = { ...K0, olculen, ortak: olculen, eksik: K0.eksik + sonrasi, eksikKayit: K0.eksikKayit + sonrasi, yonEksik: Math.min(olculen, Math.round(8 * olculen / 720)), hesap: olculen - Math.min(olculen, Math.round(8 * olculen / 720)) };
+  const { S, eksik, ortak, frozen, eksikKayit, yonEksik, hesap, oneri, bildirilen } = K; const olcVar = olculen > 0;   // ölçüm yok ≠ sıfır: olcVar=false → tutarlar null
   const RP = 1240.5 / 744, RO = 1198.2 / 720, RT = 1251.0 / 744;        // MWh/saat — Ekim kontrol örneği (program, ölçüm, gün öncesi tahmin)
   const planMwh = _r1(RP * S), olcMwh = _r1(RO * olculen), tahMwh = _r1(RT * S);
   const sapma = _r1(olcMwh - planMwh), pct = planMwh ? Math.round(10000 * sapma / planMwh) / 100 : null;
   const tahmineGore = _r1(olcMwh - tahMwh);                              // tahmin de gece saatlerinde 0 → ortak saat tahmini = dönem tahmini
   const f = ortak / 720;                                                 // kayıp/gündüz ölçeği (Ekim 1)
-  const gelir = _yuz(olcMwh * 2000);                                     // sabit tarife 2.000 TL/MWh (Ekim 2.396.400)
+  const gelir = olcVar ? _yuz(olcMwh * 2000) : null;                     // sabit tarife 2.000 TL/MWh (Ekim 2.396.400); ölçüm yoksa null
   const dAlacak = _yuz(12400 * hesap / 712), dBorc = _yuz(73700 * hesap / 712), dengesizlik = dAlacak - dBorc;   // Ekim −61.300
   const kupst = -_yuz(8900 * hesap / 712);                               // Ekim −8.900
-  const toplamTl = gelir + dengesizlik + kupst;                          // Ekim 2.326.200
+  const toplamTl = gelir == null ? null : gelir + dengesizlik + kupst;    // Ekim 2.326.200; ölçüm yoksa null («Hesaplanmadı», sıfır değil)
   const fazla = _r1(19.1 * f), eksikM = _r1(fazla - sapma);              // net (fazla − eksik) = sapma
   const s1 = Math.round(14 * f), s2 = Math.round(9 * f), s4 = Math.round(318 * f);
   const k1 = _yuz(16300 * f), k2 = _yuz(20800 * f), k4 = _yuz(48900 * f), kayipKwh = k1 + k2, kayipTl = kayipKwh * 2;   // 2 TL/kWh = tarife
   const mumkun = Math.round(365 * f), veri = Math.round(341 * f), dogrulamaN = Math.round(360 * f);
   const refGelir = _yuz(2515200 * olculen / 720), dKayip = -_yuz(47900 * hesap / 712), perfToplam = refGelir + dKayip + kupst;
-  const hesapGun = D.kirpildi ? _iso(simdi) : D.bit; const hesapZamani = `${hesapGun}T00:55:00+00:00`;
+  const hesapTarihi = D.kirpildi ? D.hesap : new Date(`${D.bit}T03:55:00`);   // kırpılmış: son gece hesabı (≤ şimdi); kapanmış ve tam: dönem bitiş gününün gece hesabı
+  const hesapGun = _iso(hesapTarihi); const hesapZamani = `${hesapGun}T03:55:00+03:00`;
   const ufukBas = new Date(`${hesapGun}T00:00:00`); const ufukBit = new Date(ufukBas); ufukBit.setDate(ufukBas.getDate() + 7);
   const kayipKapsam = Math.max(0, S - eksik - Math.round(19 * S / 744));
   const dislanan: Record<string, number> = {}; if (eksikKayit) dislanan.eksik = eksikKayit; if (frozen) dislanan["bayrak:frozen_value"] = frozen;
@@ -205,18 +230,18 @@ const _ornekFinansOlustur = (D: ReturnType<typeof ornekDonem>, simdi: Date) => {
   ];
   const dengesizlikB = { ...b[1], alacak_tl: dAlacak, borc_tl: dBorc };
   b[1] = dengesizlikB;
-  const toplam = { tutar_tl: toplamTl, alacak_tl: Math.max(toplamTl, 0), borc_tl: Math.max(-toplamTl, 0), nitelik: "sozlesme_tahmini", nitelik_ad: "sözleşme tahmini", giren: ["satis_geliri", "dengesizlik", "kupst"], eksik: [], isaret: "artı = santral lehine (alacak), eksi = santral aleyhine (borç)" };
+  const toplam = { tutar_tl: toplamTl, alacak_tl: toplamTl == null ? null : Math.max(toplamTl, 0), borc_tl: toplamTl == null ? null : Math.max(-toplamTl, 0), nitelik: "sozlesme_tahmini", nitelik_ad: "sözleşme tahmini", giren: toplamTl == null ? [] : ["satis_geliri", "dengesizlik", "kupst"], eksik: toplamTl == null ? ["satis_geliri", "dengesizlik", "kupst"] : [], isaret: "artı = santral lehine (alacak), eksi = santral aleyhine (borç)" };
   return {
     donem: D, kayitli: !D.kirpildi, hesap_zamani: hesapZamani,
     uretim: { planlanan: { mwh: planMwh, saat: S, kaynak: "karisik", kaynak_etiket: "bildirilen KGÜP ve PVQuant önerisi", bildirilen_saat: bildirilen, oneri_saat: oneri, yok_saat: 0, tamamlanan_saat: eksik },
-      gerceklesen: { mwh: olcMwh, saat: olculen, beklenen_saat: S, secim: "scada", secim_etiket: "SCADA ölçümü", sinir: "plant_gross_ac", sinir_etiket: "tesis brüt AC (SCADA)", kaynak_saat: { scada: olculen }, kaynak_kod: "scada", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)", ayar_etiketi: "SCADA ölçümü",
-        kapsama: { beklenen_saat: S, olculdu_saat: olculen, kapsama_pct: _r1(100 * olculen / S), dislanan } },
+      gerceklesen: { mwh: olcVar ? olcMwh : null, saat: olculen, beklenen_saat: S, secim: "scada", secim_etiket: "SCADA ölçümü", sinir: "plant_gross_ac", sinir_etiket: "tesis brüt AC (SCADA)", kaynak_saat: { scada: olculen }, kaynak_kod: "scada", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)", ayar_etiketi: "SCADA ölçümü",
+        kapsama: { beklenen_saat: S, olculdu_saat: olculen, kapsama_pct: S ? _r1(100 * olculen / S) : null, dislanan } },
       tahmin: { mwh: tahMwh, saat: S, etiket: "gün öncesi tahmin (P50)" },
-      sapma: { mwh: sapma, pct, yon: sapma < 0 ? "eksik" : sapma > 0 ? "fazla" : "dengede", ortak_saat: ortak, etiket: "gerçekleşen − program (artı = fazla üretim)", tahmine_gore_mwh: tahmineGore, tahmin_ortak_saat: ortak,
-        ortak_program_mwh: planMwh, ortak_olculen_mwh: olcMwh, olcumsuz_program_mwh: 0.0, programsiz_olculen_mwh: null,
+      sapma: { mwh: olcVar ? sapma : null, pct: olcVar ? pct : null, yon: !olcVar ? null : sapma < 0 ? "eksik" : sapma > 0 ? "fazla" : "dengede", ortak_saat: ortak, etiket: "gerçekleşen − program (artı = fazla üretim)", tahmine_gore_mwh: tahmineGore, tahmin_ortak_saat: ortak,
+        ortak_program_mwh: olcVar ? planMwh : null, ortak_olculen_mwh: olcVar ? olcMwh : null, olcumsuz_program_mwh: 0.0, programsiz_olculen_mwh: null,
         saat_kumesi: { ortak, planlanan: S, olculen, program_olcumsuz: eksik, olculen_programsiz: 0, izgara: S } },   // K8.4 sunucu saat kümesi — aynı küme
-      notlar: [`${_trSayi(eksik)} saatte ölçüm yok (gece; program 0 MWh); bu saatler 0 sayılmadı, toplamlara girmedi.`, `Program ${_trSayi(bildirilen)} saatte bildirilen KGÜP, ${_trSayi(oneri)} saatte PVQuant önerisinden kuruldu.`] },
-    gelir: { bilesenler: [b[0]], toplam: { ...toplam, tutar_tl: gelir, alacak_tl: gelir, borc_tl: 0, giren: ["satis_geliri"] }, tarife: { tip: "sabit", etiket: "sabit fiyat", ortalama_fiyat_tl_mwh: 2000 }, uretim_mwh: olcMwh, fiyat: { epias_saat: olculen, senaryo_saat: 0 }, resmi: null, fark_tl: null, fark_etiket: null,
+      notlar: [`Dönem takvimi ${_trSayi(D.takvim_saat)} saat; gece hesabı (${hesapGun} 03:55) itibarıyla ${_trSayi(S)} saat hesaba girdi${D.takvim_saat > S ? `, kalan ${_trSayi(D.takvim_saat - S)} saat gelecek` : ""}.`, `${_trSayi(eksik)} saatte ölçüm yok${sonrasi ? ` (${_trSayi(sonrasi)} saati son geçerli ölçümden sonra)` : " (gece; program 0 MWh)"}; bu saatler 0 sayılmadı, toplamlara girmedi.`, `Program ${_trSayi(bildirilen)} saatte bildirilen KGÜP, ${_trSayi(oneri)} saatte PVQuant önerisinden kuruldu.`] },
+    gelir: { bilesenler: [b[0]], toplam: { ...toplam, tutar_tl: gelir, alacak_tl: gelir, borc_tl: gelir == null ? null : 0, giren: gelir == null ? [] : ["satis_geliri"], eksik: gelir == null ? ["satis_geliri"] : [] }, tarife: { tip: "sabit", etiket: "sabit fiyat", ortalama_fiyat_tl_mwh: 2000 }, uretim_mwh: olcVar ? olcMwh : null, fiyat: { epias_saat: olculen, senaryo_saat: 0 }, resmi: null, fark_tl: null, fark_etiket: null,
       notlar: ["Serbest satışta (ikili anlaşma / GÖP) enerji satış tutarı EPİAŞ uzlaştırma bildiriminin bir kalemiyle birebir eşleşmez; resmî karşılaştırma yapılmaz."] },
     uzlastirma: { bilesenler: [b[1], b[2]], toplam: { ...toplam, tutar_tl: dengesizlik + kupst, alacak_tl: Math.max(dengesizlik + kupst, 0), borc_tl: Math.max(-(dengesizlik + kupst), 0), nitelik: "hesaplanan", nitelik_ad: "hesaplanan", giren: ["dengesizlik", "kupst"] },
       fiyat: { epias_saat: hesap, senaryo_saat: 0, yon_varsayilan_saat: 0, yon_eksik_saat: yonEksik },

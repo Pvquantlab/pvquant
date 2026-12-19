@@ -32,6 +32,8 @@ const bellektekiSonuc = (plantId: string, kod: string, uretim: string | null, po
   pozisyon === "program" ? bellekten.finansalEtki(plantId, kod, uretim) : bellekten.finansalEtkiSenaryo(plantId, kod, pozisyon, null, uretim);
 /** T4.2: bellekteki sonuç seçilen dönemi taşımıyorsa yok sayılır (bayat-önce yalnız doğru dönem için); undefined → iskelet, istek yine atılır */
 const donemUyumlu = (v: FinansalEtkiT | undefined, kod: string): FinansalEtkiT | undefined => v && v.donem && v.donem.kod === kod ? v : undefined;
+/** T4.3 (F-04): istek bağlamı anahtarı — santral · dönem · üretim girdisi · pozisyon; bileşen dışında saf (efekt bağımlılığı olmasın) */
+const bagAnahtar = (p: string, k: string, u: string | null, poz: "program" | "uretim") => `${p}|${k}|${u ?? ""}|${poz}`;
 
 export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId: string; santraller?: SantralKisa[]; onSantral?: (id: string) => void }) {
   const ds = useDamgaSurumu();
@@ -45,14 +47,17 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
   // 18.11 Finansal etki (Grup 1): sonuç BAYAT-ÖNCE (santral/dönem/üretim/pozisyon geçişinde bellekte olan anında, ağdan tazelenir; tazeleme düşerse bellekteki kalır).
   // Faz 2 UX: geç gelen yanıt güncel seçimi ezmez (acik bayrağı); tek üst bölge kökü, yalnız gövde iskeletten içeriğe geçer.
   const [oHam, setO] = useState<FinansalEtkiT | null | undefined>(() => donemUyumlu(bellektekiSonuc(plantId, kod, uretim, pozisyon), kod));
-  const o = oHam === null ? null : donemUyumlu(oHam, kod);   // T4.2: çizim anında da yalnız seçili dönemin sonucu — dönem/santral değişiminde eski sonuç yeni başlıkla bir kare bile görünmez (efekt beklenmez)
-  const [gecmis, setGecmis] = useState<FinansalEtkiGecmis | null | undefined>(undefined);
+  // T4.3 (F-04): sonuç kendi istek bağlamına (santral · dönem · üretim · pozisyon) bağlıdır; bağlam değişince efekt çalışmadan önceki karede bile eski sonuç çizilmez
+  const anahtar = bagAnahtar(plantId, kod, uretim, pozisyon); const anahtarRef = useRef(anahtar);
+  const o = oHam === null ? null : anahtarRef.current === anahtar ? donemUyumlu(oHam, kod) : undefined;   // T4.2: çizim anında da yalnız seçili dönemin sonucu — dönem/santral değişiminde eski sonuç yeni başlıkla bir kare bile görünmez (efekt beklenmez)
+  const [gecmisHam, setGecmis] = useState<FinansalEtkiGecmis | null | undefined>(undefined);
+  const gecmis = anahtarRef.current === anahtar ? gecmisHam : undefined;   // T4.3 (F-04): iskelet karesinde bile eski santralın geçmişi yeni başlık altında çizilmez
   const [gecmisAcik, setGecmisAcik] = useState(false);
   const gecmisAcikRef = useRef(false);
   const [hataKodu, setHataKodu] = useState<string | null>(null);   // hata türü ayrılır (geçersiz dönem / sunucu / ağ); bellekte sonuç varsa o kalır, hata gösterilmez
   const [yenile, setYenile] = useState(0);   // T4 (19.12): hata ve dönem uyuşmazlığında «yeniden dene» aynı seçimle isteği tekrarlar
   useEffect(() => {
-    let acik = true; setO(donemUyumlu(bellektekiSonuc(plantId, kod, uretim, pozisyon), kod)); setGecmis(undefined); setHataKodu(null);   // T4.2: bellekteki yanlış dönem kaydı da gösterilmez
+    let acik = true; anahtarRef.current = bagAnahtar(plantId, kod, uretim, pozisyon); setO(donemUyumlu(bellektekiSonuc(plantId, kod, uretim, pozisyon), kod)); setGecmis(undefined); setHataKodu(null);   // T4.2: bellekteki yanlış dönem kaydı da gösterilmez; T4.3: bağlam anahtarı güncellenir
     if (gecmisAcikRef.current) api.finansalEtkiGecmis(plantId, kod).then((v) => { if (acik) setGecmis(v); }, () => { if (acik) setGecmis(null); });
     const istek = pozisyon === "program" ? api.finansalEtki(plantId, kod, uretim) : api.finansalEtkiSenaryo(plantId, kod, pozisyon, null, uretim);
     istek.then((v) => {
@@ -65,11 +70,11 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
     return () => { acik = false; };
   }, [plantId, kod, uretim, pozisyon, ds, yenile]);
   const turDegis = (t: FinansDonemTur) => { setTur(t); const s = donemSecenekleri(t); setKod((t === "ay" || t === "ceyrek" || t === "yil") && s[1] ? s[1].kod : s[0].kod); };
-  const gecmisAc = () => { if (gecmis === undefined) api.finansalEtkiGecmis(plantId, kod).then(setGecmis, () => setGecmis(null)); };
+  const gecmisAc = () => { if (gecmis !== undefined) return; const k = anahtar; api.finansalEtkiGecmis(plantId, kod).then((v) => { if (anahtarRef.current === k) setGecmis(v); }, () => { if (anahtarRef.current === k) setGecmis(null); }); };   // T4.3 (F-04): geç gelen eski geçmiş yanıtı yeni bağlamı ezmez
   const ayar: FemAyar = { uretim, pozisyon, kapsam };
   const ayarDegis = (a: Partial<FemAyar>) => { if (a.uretim !== undefined) setUretim(a.uretim); if (a.pozisyon) setPozisyon(a.pozisyon); if (a.kapsam) setKapsam(a.kapsam); };
   const gecmisDetay = (
-    <details className="katla fem-katla" onToggle={(e) => { gecmisAcikRef.current = e.currentTarget.open; setGecmisAcik(e.currentTarget.open); gecmisAc(); }}>
+    <details className="katla fem-katla" open={gecmisAcik} onToggle={(e) => { gecmisAcikRef.current = e.currentTarget.open; setGecmisAcik(e.currentTarget.open); if (e.currentTarget.open) gecmisAc(); }}>
       <summary><span className="katla-ad">Kayıtlı sürümler ve varsayımların geçmişi</span></summary>
       <div className="katla-govde">
       {!gecmisAcik ? null : gecmis === undefined ? <YerTutucu yukseklik={48} /> : gecmis === null ? <p className="fem-not">Sürüm listesi alınamadı.</p> : gecmis.surumler.length === 0 ? <p className="fem-not">Bu dönem için kayıtlı sürüm yok; gece hesabı ilk kaydı oluşturur.</p> : (
@@ -85,7 +90,8 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
   const ctx: Baglam = { plantId, kod, mercek, setMercek, kapsam, setKapsam, gecmisDetay, onSantral: (id) => { if (onSantral) onSantral(id); setKapsam("santral"); }, sekmeyeGit: sekmeDegis };
   const hap = durumHapi(o?.uzlastirma, kapsam);
   const abonelik = useAbonelik();
-  const donemAraligi = o ? `${gunYaz(o.donem.bas)} – ${sonGunYaz(o.donem.bit)}${o.donem.kirpildi ? " (süren)" : ""}, ${sayiTr(o.donem.saat)} saat` : null;
+  // T4.3 (F-02): kayıt penceresi boşsa (gece hesabı henüz yok) aralık yerine durum yazılır; kapanmış ama henüz hesaplanmamış dönem «süren» değildir
+  const donemAraligi = o ? (o.donem.saat === 0 ? `${gunYaz(o.donem.bas)} – gece hesabı henüz yok, 0 saat` : `${gunYaz(o.donem.bas)} – ${sonGunYaz(o.donem.bit)}${o.donem.kirpildi ? ((o.donem as { suren?: boolean }).suren === false ? " (gece hesabı bekleniyor)" : " (süren)") : ""}, ${sayiTr(o.donem.saat)} saat`) : null;
   return (
     <div className="fem">
       <FemUst plantId={plantId} santraller={santraller} onSantral={onSantral} tur={tur} kod={kod} onTur={turDegis} onKod={setKod} donemAraligi={donemAraligi}
