@@ -240,7 +240,8 @@ test("Finansal etki: bayat-önce (program ve senaryo yolu), tek üst bölge kök
   assert.doesNotMatch(s, /setO\(undefined\)/, "geçişte iskelete düşmez"); assert.match(s, /setO\(\(e\) => e \?\? null\)/, "tazeleme düşerse bellekteki kalır");
   // Faz 2 UX: tek üst bölge (FemUst) + tek panel kökü — çerçeve / hata / içerik aynı konumda; abonelik değeri veri beklemez
   assert.equal((s.match(/<FemUst /g) ?? []).length, 1, "tek üst bölge kökü"); assert.doesNotMatch(s, /<Sayfa baslik=/, "Sayfa bileşeni yerine FEM üst bölgesi");
-  assert.match(s, /\{sekme === "model" \? <AbonelikDegeri plantId=\{plantId\} o=\{o\} \/> : o === undefined \? cerceve\(kod, gecmisDetay, sekme\) : o === null \? <FinansalEtkiHata kodu=\{hataKodu\} \/> : icerik\(o, ctx, sekme\)\}/);
+  assert.match(s, /\{sekme === "model" \? <AbonelikDegeri plantId=\{plantId\} o=\{o\} \/> : o === undefined \? cerceve\(kod, gecmisDetay, sekme\) : o === null \? <FinansalEtkiHata kodu=\{hataKodu\} donem=\{donemEtiket\(kod\)\} onYenile=\{\(\) => setYenile\(\(n\) => n \+ 1\)\} \/> : icerik\(o, ctx, sekme\)\}/);   // T4 (19.12): hata bileşeni dönem etiketi + yenileme eylemi alır (dönem uyuşmazlığı koruması)
+  assert.match(s, /if \(v && v\.donem && v\.donem\.kod !== kod\) \{ setO\(null\); setHataKodu\("donem_uyumsuz"\); return; \}/, "T4: yanıt dönemi ≠ seçilen dönem → tutar gizlenir");
   assert.doesNotMatch(s, /FinansalEtkiCerceve|SayfaIskeleti|ızgara-cift|iskelet-kpi|iskelet-kart/);
   assert.match(s, /^function icerik\(o: FinansalEtkiT, ctx: Baglam, sekme: Sekme\) \{/m, "içerik düz işlev (bileşen değil)");
   assert.ok(s.split("\n").length <= 300, "kök dosya ≤300 satır (Faz 2 UX 04 §2)");

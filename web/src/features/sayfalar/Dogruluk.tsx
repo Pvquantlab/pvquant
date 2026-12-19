@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { sonGunYaz, zamanTr, yuzdeTr } from "../../lib/bicim";
+import { BAYRAK_AD, OLAY_AD } from "../../lib/durum";   // T4 (19.12): Finansal etki ile ortak sözlük
 import { referansAdi, referansKiyasi } from "../../lib/referansKiyas";   // K3 (§70 F3b/F3c)
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
@@ -158,9 +159,7 @@ function kupstEtiketi(dz: Dengesizlik): string {
  *  Mevcut karne KPI'larından ayrı bir hesaptır (saat başına tek tahmin, havuzlanmış hata, nedenli dışlama); ikisi yan yana okunur.
  *  Dil: müşteri dili; sayı uydurulmaz («—»); durum sözcüğü + neden. */
 const NEDEN_AD: Record<string, string> = { eksik: "ölçüm yok", kismi_saat: "kısmi saat (45 dakikadan az ölçüm)", tahmin_yok: "o saat için tahmin yok" };
-const BAYRAK_AD: Record<string, string> = { negative_power: "negatif güç", night_production: "gece üretimi", over_capacity: "kurulu güç üstü", frozen_value: "donmuş değer",
-  duplicate_time: "yinelenen zaman", dst_ambiguous: "yaz saati belirsizliği", unparseable: "okunamayan değer", gunluk_ozet: "günlük özet satırı", partial_hour: "kısmi saat", kisinti: "kısıntı", anomali: "aykırı değer" };
-const OLAY_AD: Record<string, string> = { ariza: "arıza", planli_bakim: "planlı bakım", talimat_yat: "yük atma talimatı", talimat_yal: "yük alma talimatı", acil_kesme: "acil durum kesmesi", sebeke_kesintisi: "şebeke kesintisi", hasar: "hasar" };
+// T4 (19.12): BAYRAK_AD / OLAY_AD lib/durum.ts'te (Finansal etki ile ortak)
 const SAYAC_AD: Record<string, string> = { tahmini: "tahmini", doldurulmus: "doldurulmuş", elle: "elle girilmiş" };
 // K3 (§70 F3c): referans adları tek sözlükten (lib/referansKiyas); ham_fizik ve persistans artık ayrı adlandırılır, bilinmeyen anahtar yanıltıcı yedek ada düşmez
 const KURAL_AD: Record<string, string> = { program: "bir gün önce 15:30 kesimi öncesi son tahmin", gun_oncesi: "gün başlamadan önceki son tahmin" };
@@ -267,12 +266,13 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
             <div><dt>Doğrulanan tahmin</dt><dd>{KURAL_AD[meta?.kural ?? ""] ?? meta?.kural ?? "—"}</dd></div>
             <div><dt>Ölçüm sınırı</dt><dd>{b?.olcum.sinir_etiketi ?? "—"}</dd></div>
             <div><dt>Model</dt><dd>{meta?.kosu_kunyesi?.mode?.length ? meta.kosu_kunyesi.mode.map((x) => MOD_AD[x] ?? x).join(", ") : <span className="kunye-durum eksik">Belirtilmedi</span>}</dd></div>
-            <div><dt>Tahmin kümesi</dt><dd className="kunye-sayi">{meta ? <>{sayiTr(meta.kosu_sayisi)} tahmin, özet <span className="kimlik">{meta.kosu_kumesi_sha}</span></> : "—"}</dd></div>
+            <div><dt>Tahmin kümesi</dt><dd className="kunye-sayi">{meta ? <span title={`tahmin kümesi özeti (denetim izi): ${meta.kosu_kumesi_sha}`}>{sayiTr(meta.kosu_sayisi)} tahmin</span> : "—"}</dd></div>   {/* T4 (19.12): karma özeti müşteri satırından denetim izine (ipucu + Nasıl hesaplanır) */}
             <div><dt>Hesap sözlüğü</dt><dd className="kunye-sayi">{meta ? `${meta.sozluk_surumu}${meta.yazilim_surumu ? `, yazılım ${meta.yazilim_surumu}` : ""}` : "—"}</dd></div>
             <div><dt>Hesap zamanı</dt><dd className="kunye-sayi">{saatYaz(bd.hesap_zamani ?? meta?.hesap_zamani)}</dd></div>
           </dl>
           <details className="aciklama">
             <summary>Nasıl hesaplanır</summary>
+            {meta && <p className="soluk">Denetim izi: tahmin kümesi özeti <span className="kimlik">{meta.kosu_kumesi_sha}</span>; hesap sözlüğü {meta.sozluk_surumu}.</p>}
             <p>Her saat için tek tahmin alınır: seçilen kurala göre o gün için elde olan son tahmin. Gündüz saati, gerçek üretim ya da tahmin kurulu gücün %2'sini aşan saattir; gece ayrı sayılır.
               Hata oranı (WMAPE), tüm gündüz saatlerindeki mutlak hataların toplamının gerçek üretim toplamına oranıdır; günlük ortalaması ayrıca verilir.
               Ölçüm yoksa, yükleme kontrolünden geçmediyse, saatin 45 dakikasından azı ölçüldüyse ya da olay kaydında üretimi etkileyen bir olay varsa o saat değerlendirmeye girmez ve nedeniyle sayılır.

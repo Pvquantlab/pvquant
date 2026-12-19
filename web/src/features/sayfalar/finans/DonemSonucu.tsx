@@ -7,6 +7,7 @@ import { MERCEK_AD, REJIM_AD, mercekSec, sorumluMetni } from "../../../lib/finan
 import { KAYNAK_KISA, KALEM_AD, MERCEK_BASLIK, MERCEK_KISA, ONERI_TUR_AD, SAYFA_AD, ilkCumle, mwh1, onerileriSirala, oneriBaslik, ozetCumlesi, tlIsaretli, tlTam, durumCumlesi, programFarkiNotu, saatKumesiOzeti, tahminHatasiMetni, yuvarlamaNotu } from "../../../lib/finansMetin";   // K6 (§70 F4)
 import { HesapDurumu, Kart, Katla, SatirlarIskeleti, sayiTr } from "../parcalar";
 import { yuzdeTr } from "../../../lib/bicim";
+import { dislamaAdi } from "../../../lib/durum";
 import { BILESEN_SUTUN, KART, Nitelik, Uyarilar, saatYaz, sol, type Baglam } from "./ortak";
 import { KopruCubugu } from "./grafik/KopruCubugu";
 import { UretimKiyas } from "./grafik/UretimKiyas";
@@ -58,8 +59,10 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
               <p className="fem-ozet-cumle">{top.tutar_tl == null ? `Toplam verilmedi: ${top.eksik.length ? `${top.eksik.map((k) => KALEM_AD[k] ?? k).join(", ")} hesaplanamadı.` : "toplanacak kalem yok."}` : ozet ? ozet.metin : kismi ? "Kapsam kısmi olduğu için özet cümlesi kurulmadı; kalemler aşağıda." : mk.kaynak === "eski_kayit" ? mk.notlar[0] : "Gelir kalemi ayrışmadığı için özet cümlesi kurulmadı."}</p>
               <p className="fem-not">{MERCEK_KISA[mk.ad === "eski" ? "nakit" : mk.ad]} {rejim ? `Gelir tabanı: ${REJIM_AD[rejim] ?? rejim}.` : ""}</p>
               <p className="fem-not fem-durum-cumlesi">{durum}{yuvarlama ? ` ${yuvarlama}` : ""}</p>
+              {/* T4 (19.12): dar ekranda köprü grafiği yerine hizalı, işaretli kalem satırları (yalnız ≤560 px CSS ile görünür); veri aynı mercek bileşenleri */}
+              <dl className="fem-kalem-liste" aria-label="Kalemler">{mk.bilesenler.filter((x) => x.toplanir).map((x) => <div key={x.kod}><dt>{x.ad}</dt><dd>{tlIsaretli(x.tutar_tl)} TL</dd></div>)}<div className="toplam"><dt>Net</dt><dd>{tlIsaretli(top.tutar_tl)} TL</dd></div></dl>
             </div>
-            <KopruCubugu bilesenler={mk.bilesenler} toplam={top} id="fem-kopru" />
+            <div className="fem-kopru-kap"><KopruCubugu bilesenler={mk.bilesenler} toplam={top} id="fem-kopru" /></div>   {/* T4: ≤560 px'te gizli (hizalı liste yerine geçer) */}
           </div>
           <div className="fem-hucre s5">
             <div className="fem-etiket">Üretim ve program</div>
@@ -72,7 +75,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
               <span>Ölçüm kapsamı</span>
               <span className="fem-serit-cubuk" aria-hidden="true"><i style={{ width: `${kapsama?.kapsama_pct ?? (u.gerceklesen.beklenen_saat ? 100 * u.gerceklesen.saat / u.gerceklesen.beklenen_saat : 0)}%` }} /></span>
               <b>{sayiTr(u.gerceklesen.saat)} / {sayiTr(u.gerceklesen.beklenen_saat)} saat</b>
-              <span className="soluk">{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.sinir_etiket}{kapsama && Object.keys(kapsama.dislanan).length ? `; dışlanan ${Object.entries(kapsama.dislanan).map(([k, v]) => `${k} ${sayiTr(v)}`).join(", ")}` : ""}</span>
+              <span className="soluk">{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.sinir_etiket}{kapsama && Object.keys(kapsama.dislanan).length ? `; değerlendirme dışı: ${Object.entries(kapsama.dislanan).map(([k, v]) => `${sayiTr(v)} saat ${dislamaAdi(k)}`).join(", ")}` : ""}</span>   {/* T4 (19.12): «bayrak:frozen_value 5» → «5 saat sabit (donmuş) ölçüm» (anlam contracts.py ile doğrulandı) */}
             </div>
             {/* K6 (§70 F4): toplamlar farklı saat kümelerinden — çubuklar 744/720 saat, Fark 720 ortak saat; türetilen ortak-saat toplamları yalnız ortak = ölçülen saat ise */}
             <dl className="kunye fem-kunye fem-saat-kumesi">
