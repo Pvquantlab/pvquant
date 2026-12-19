@@ -110,12 +110,12 @@ export function Katla({ ozet, not, acik, className, children }: { ozet: string; 
       <div className="katla-govde">{children}</div>
     </details>);
 }
-export function Kart({ baslik, alt, no, sag, children, ...rest }:
-  { baslik?: string; alt?: string; no?: string; sag?: ReactNode; children: ReactNode } & { style?: React.CSSProperties; id?: string }) {
+export function Kart({ baslik, alt, no, sag, children, className, ...rest }:
+  { baslik?: string; alt?: string; no?: string; sag?: ReactNode; children: ReactNode; /** T2: ek sınıf (yol-kart gibi); «kart» korunur */ className?: string } & { style?: React.CSSProperties; id?: string }) {
   const [bas, ...kuyruk] = (baslik ?? "").split(" — ");
   const altMetin = alt ?? (kuyruk.length > 0 ? buyukHarf(kuyruk.join(" — ")) : undefined);
   return (
-    <section className="kart" {...rest}>
+    <section className={className ? `kart ${className}` : "kart"} {...rest}>
       {(baslik || sag) && <div className="kart-bas">
         <div className="kart-baslik">
           <h3>{no && <span className="kart-no" aria-hidden="true">{no}</span>}{bas}</h3>

@@ -138,7 +138,7 @@
      yan menü #10131B, kart #181B23 (kart/zemin 1,07→1,12); iç yüzey .07, kenar .14. Siyaha kaymadan ayrım. */
   --zemin: #090D16; --kart: #1A1F2E; --yuzey: rgba(255,255,255,.07); --yuzey2: rgba(255,255,255,.11);   /* 07.12 Paket 1: zemin C / kart C (1,18) */
   --marka-zemin: rgba(63,180,137,.14); --amber-zemin: #2A2014; --uyari-zemin: #2E1A16;
-  --metin: #F2F4F8; --ikincil: #B7BFCF; --soluk: #8C95A8;   /* 07.12 Paket 1: metin B (kartta 14,9 · 8,9 · 5,5) */
+  --metin: #F2F4F8; --ikincil: #B7BFCF; --soluk: #9AA3B5;   /* 07.12 Paket 1: metin B (kartta 14,9 · 8,9 · 5,5). T2 (19.12.2026): soluk #8C95A8 → #9AA3B5 — kart-içi yüzeyde (--yuzey, KPI/olcut) 4,44 < 4,5 idi; şimdi kart 6,5 · yüzey 5,3 · yüzey2 4,6; ikincil (8,9) ile kademe korunur */
   --cubuk-vurgu: #86EFAC;
   --kenar: #2F3749; --izgara: rgba(255,255,255,.11);   /* 07.12 Paket 1: kenar C (kartta 1,38) */
   --kenar-kontrol: rgba(255,255,255,.38);   /* 15.11: kart #181B23 üstünde 3,58 · zemin 4,01 */
@@ -371,6 +371,10 @@ h2 { font-size: var(--t-bolum); line-height: 1.2; }
   .ozet > div:first-child { grid-column: 1 / -1; }   /* 15.11: gösterge + açıklama dar sütuna sıkışıyordu (375 px karesi) */
 }
 @media (max-width: 480px) { .ozet { grid-template-columns: 1fr; } }
+@media (min-width: 561px) and (max-width: 1100px) {   /* T2: 1024 px'te Model durumu yarım sütunda yetim kalıyordu → tam satır, satırları iki sütun */
+  .ozet > div:last-child { grid-column: 1 / -1; }
+  .ozet > div:last-child .md-dizi-model { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+}
 
 .ızgara { display: grid; gap: 16px; }
 .satir-4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
@@ -393,6 +397,28 @@ h2 { font-size: var(--t-bolum); line-height: 1.2; }
 .risk-baslik { font-size: var(--t-kunye-etiket); color: var(--metin); font-weight: 500; line-height: 1.4; text-align: left; }   /* 07.12 Paket 2: 14/500/1,40 */
 .plat-baglanti.risk-baslik { font-size: var(--t-kunye-etiket); font-weight: 500; line-height: 1.4; }   /* 07.12 Paket 2: .plat-baglanti `font: inherit` (sonra gelen, eşit özgüllük) rolü eziyordu — ölçüldü 13,5/400 */
 
+/* T2 (19.12.2026) Veri yükleme yol kartları: kart dikey esner, eylem düğmesi alta sabit (iki kart aynı boy); büyük metin kart-içi KPI kesimiyle aynı (28 px) */
+.yol-izgara { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; max-width: 1240px; }   /* eski satır içi maxWidth 1240 korundu */
+@media (max-width: 900px) { .yol-izgara { grid-template-columns: minmax(0, 1fr); } }
+.kart.yol-kart { display: flex; flex-direction: column; }
+.yol-bant { font-family: var(--display); font-size: 28px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; color: var(--metin); }
+.yol-bant.onerilen { color: var(--marka); }
+.yol-alt { font-size: var(--t-ikincil); color: var(--soluk); margin: 2px 0 14px; }
+.yol-maddeler { font-size: var(--t-ikincil); color: var(--ikincil); padding-left: 17px; margin: 0; line-height: 1.6; display: grid; gap: 6px; }
+.yol-eylem { width: 100%; margin-top: auto; padding-top: 18px; }
+.yol-eylem .dugme { width: 100%; }
+/* T2 Paylaşım: form etiketi + not aynı satırda; onay özeti kart içi yüzey — hiyerarşi başlık › açıklama › özet › eylemler */
+.girdi-etiket-ad { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.girdi-etiket-ad small { font-size: var(--t-kucuk); color: var(--soluk); font-weight: 400; }
+.paylasim-onay { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--kenar); border-radius: var(--rk); background: var(--yuzey); max-width: 720px; display: grid; gap: 8px; }
+.paylasim-onay .etiket-ust { margin: 0; }
+.paylasim-onay > p { margin: 0; }
+.paylasim-onay .md-dizi { margin: 0; }
+.paylasim-onay-eylemler { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.paylasim-onay .md-dizi > div { display: grid; grid-template-columns: minmax(130px, 28%) minmax(0, 1fr); column-gap: 16px; align-items: baseline; }   /* T2: künye okuma yönü — etiket solda, değer hemen yanında (720 px kutuda sağa yaslı değer göz yolunu uzatıyordu) */
+.paylasim-onay .md-dizi .d { text-align: left; max-width: none; }
+.paylasim-onay:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }   /* T2: programatik odak görünür */
+@media (max-width: 560px) { .paylasim-onay .md-dizi > div { grid-template-columns: minmax(0, 1fr); row-gap: 2px; } }
 /* ---------- rozet / cip ---------- */
 .rozet { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px;
          padding: 4px 10px; border-radius: var(--r-hap); white-space: nowrap;
@@ -593,9 +619,13 @@ tr.satir-tikla { cursor: pointer; }
 /* tablo altı tanım listesi: terim + açıklama, satır satır */
 /* 24.10 sekizinci tur — ölçüt grubu: tek çipe sıkışan metrik+durum bilgisi yerine başlık + niteleyici, etiket/değer
    çiftleri, ayrı durum satırı. Sayfa düzeyinde ikincil yüzey (KPI kartından sakin: 8 px köşe, 10/14 dolgu). */
-.olcut-serit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 16px;
+.olcut-serit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;   /* T2 (19.12.2026): auto-fit 3+1 yetim kart bırakıyordu → dengeli 2×2; ≥1400 px 4 sütun; <700 tek sütun */
                margin-bottom: 14px; }
 .olcut-grup { border: 1px solid var(--kenar); border-radius: var(--r); padding: 10px 14px 11px; background: var(--kart); min-width: 0; }
+@media (min-width: 1400px) { .olcut-serit { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 699px) { .olcut-serit { grid-template-columns: minmax(0, 1fr); } }
+.olcut-serit-alt { margin-bottom: 16px; }   /* T2: satır içi marginBottom:12 → ızgara oluğuyla aynı ritim */
+.kpi-satir-alt { margin-bottom: 16px; }
 .olcut-bas { font-family: var(--font); font-size: var(--t-ikincil); font-weight: 500; color: var(--ikincil);
              display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .olcut-not { font-size: 12.5px; font-weight: 400; color: var(--soluk); }
@@ -1140,6 +1170,7 @@ body { background: var(--zemin); }
   font-weight: var(--w-etiket); line-height: 1.4; letter-spacing: 0.005em; color: var(--soluk);   /* 07.12 Paket 2: 12,5/450/1,40 */
   background: var(--yan); border-bottom: 1px solid var(--kenar); }
 .telemetri .tele-sag { margin-left: auto; }
+@media (max-width: 560px) { .telemetri { padding: 8px 16px; gap: 4px 14px; line-height: 1.35; } }   /* T2: 375 px'te 5 satırlık şerit — dolgu/aralık sıkı, metin aynen */
 .nokta-isik--yok { background: var(--soluk); } .nokta-isik--gecikti { background: var(--uyari-amber); } .nokta-isik--saglikli { background: var(--basari); }   /* 07.12 Paket 3: durum sınıfları (satır içi var(--uyari) kalktı) */
 .nokta-isik { display: inline-block; width: 7px; height: 7px;
   border-radius: 50%; margin-right: 7px; }

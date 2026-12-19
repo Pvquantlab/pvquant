@@ -80,7 +80,7 @@ function YekdemKarti({ yk }: { yk: Yekdem | null | undefined }) {   // 18.11 Par
       sag={<span className="cip">{yk ? <Meta items={[yk.rejim.etiket, `${sayiTr(yk.pencere_gun)} gün`]} /> : yk === null ? "alınamadı" : "hesaplanıyor"}</span>}>
       {yk === undefined ? YK_ISK : yk === null ? <p className="soluk" style={{ margin: 0 }}>YEKDEM bilgisi alınamadı.</p> : (
         <>
-          <div className="ızgara satir-4" style={{ marginBottom: 12 }}>
+          <div className="ızgara satir-4 kpi-satir-alt">
             <Kpi etiket="Fiyat rejimi" deger={yk.rejim.rejim === "cetvel1" ? "Cetvel I" : yk.rejim.rejim === "7189" ? "7189 sayılı CK" : "belirsiz"} ton={yk.rejim.rejim ? undefined : "uyari"}
               alt={yk.rejim.rejim === "cetvel1" ? `ABD senti/kWh × günün TCMB alış kuru; ${rejimAlt(yk.rejim)}` : yk.rejim.rejim === "7189" ? `TL fiyat, aylık EPİAŞ ilanı; ${rejimAlt(yk.rejim)}` : yk.rejim.kaynak} />
             <Kpi etiket={`YEK fiyatı (${yk.fiyat ? new Date(yk.fiyat.gun).toLocaleDateString("tr-TR") : "bugün"})`} deger={yk.fiyat?.toplam_tl_mwh != null ? sayiTr(yk.fiyat.toplam_tl_mwh, 0) : "—"} birim="TL/MWh"
@@ -855,7 +855,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
         {gv && (gv.durum === "ok" && gvOption && pitOption ? (
           <div style={{ marginTop: 14 }}>
             {/* 24.10: beş çip → üç ölçüt grubu (örneklem · aralık ayarının etkisi · seviyeler); sayılar ve kaynak aynı */}
-            <div className="olcut-serit" style={{ marginBottom: 12 }}>
+            <div className="olcut-serit olcut-serit-alt">
               <section className="olcut-grup" aria-label="Güvenilirlik örneklemi">
                 <div className="olcut-bas">Örneklem</div>
                 <dl className="olcut-liste">
@@ -1120,7 +1120,7 @@ const BD_ISK = (
   </>);
 const GV_ISK = (
   <div aria-hidden="true">
-    <div className="olcut-serit" style={{ marginBottom: 12 }}>
+    <div className="olcut-serit olcut-serit-alt">
       {([["Örneklem", ["Gündüz saati", "Gün"]], ["Aralık ayarının etkisi", ["Genişlik", "Aralık puanı", "PIT en büyük sapma"]], ["Seviyeler", ["P10 altı", "P50 altı", "P90 altı"]]] as const).map(([bas, dtler]) => (
         <section key={bas} className="olcut-grup"><div className="olcut-bas">{bas}</div>
           <dl className="olcut-liste">{dtler.map((d) => <div key={d}><dt>{d}</dt><dd><span className="iskelet-alan iskelet-cubuk" style={{ width: 56 }} /></dd></div>)}</dl></section>))}

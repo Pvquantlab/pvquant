@@ -159,7 +159,7 @@ function Paylasimlar({ santraller }: { santraller: { id: string; ad: string }[] 
                 onSubmit={(e) => { e.preventDefault(); if (hatalar.length === 0) { setHata(null); setMesaj(null); setOnay(simdiImza); } else setHata(hatalar.join("; ")); }}>
             {/* K5 (§70 F6): eski form listenin İLK santralını sessizce seçiyordu (global Karapınar iken «Format Lab»); şimdi global santral varsayılan,
                 liste yüklenmeden ya da seçim yokken «Santral seçin» ve gönderim kapalı */}
-            <label className="girdi-etiket">Santral{etkin.kaynak === "global" && <span className="soluk"> · seçili santral</span>}
+            <label className="girdi-etiket"><span className="girdi-etiket-ad">Santral{etkin.kaynak === "global" && <small>· seçili santral</small>}</span>
               <select className="girdi" value={etkin.id} disabled={santraller === null} aria-invalid={etkin.kaynak === "yok" || undefined}
                       onChange={(e) => { setSantral(e.target.value); }}>
                 <option value="" disabled>{santraller === null ? "santral listesi yükleniyor…" : "Santral seçin"}</option>
@@ -186,13 +186,12 @@ function Paylasimlar({ santraller }: { santraller: { id: string; ad: string }[] 
           {hatalar.length > 0 && eposta && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{hatalar.join("; ")}</p>}
           {onay !== null && (() => { const oz = ozet(form, etkin, etiket); return (
             <div ref={onayRef} tabIndex={-1} role="dialog" aria-modal="false" aria-labelledby="paylasim-onay-baslik" className="paylasim-onay"
-                 onKeyDown={(e) => { if (e.key === "Escape") setOnay(null); }}
-                 style={{ marginTop: 12, padding: 12, border: "1px solid var(--kenar)", borderRadius: 8, background: "var(--yuzey2)", maxWidth: 720 }}>
-              <div id="paylasim-onay-baslik" className="etiket-ust" style={{ marginBottom: 6 }}>Paylaşımı onaylayın</div>
+                 onKeyDown={(e) => { if (e.key === "Escape") setOnay(null); }}>   {/* T2: satır içi stiller → .paylasim-onay (jetonlu yüzey, köşe --rk, hiyerarşi) */}
+              <div id="paylasim-onay-baslik" className="etiket-ust">Paylaşımı onaylayın</div>
               {onayBayat
-                ? <p className="ayar-durum hata" style={{ margin: "0 0 8px" }}>Bilgiler değişti; özet güncellendi, yeniden onaylayın.</p>
-                : <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Aşağıdaki bilgiler karşı kuruluşa açılacak. Gönderilen istek bu özetle birebirdir.</p>}
-              <dl className="md-dizi" style={{ margin: 0 }}>
+                ? <p className="ayar-durum hata">Bilgiler değişti; özet güncellendi, yeniden onaylayın.</p>
+                : <p className="soluk t-ikincil">Aşağıdaki bilgiler karşı kuruluşa açılacak. Gönderilen istek bu özetle birebirdir.</p>}
+              <dl className="md-dizi">
                 <div><span className="e">Santral</span><span className="d t-ikincil"><strong>{oz.santral}</strong></span></div>
                 <div><span className="e">Alıcı</span><span className="d t-ikincil">{oz.alici}</span></div>
                 <div><span className="e">Paylaşılan bilgi</span><span className="d t-ikincil">{oz.kapsam.join(", ")}</span></div>
@@ -200,8 +199,8 @@ function Paylasimlar({ santraller }: { santraller: { id: string; ad: string }[] 
                 <div><span className="e">Bitiş</span><span className="d t-ikincil">{oz.bitis}</span></div>
                 <div><span className="e">Görünen ad</span><span className="d t-ikincil">{oz.takmaAd}</span></div>
               </dl>
-              {aNot && <p className={`form-not ${aNot.engel ? "ayar-durum hata" : ""}`} style={{ margin: "8px 0 0" }}>{aNot.metin}</p>}
-              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+              {aNot && <p className={`form-not ${aNot.engel ? "ayar-durum hata" : ""}`}>{aNot.metin}</p>}
+              <div className="paylasim-onay-eylemler">
                 <button type="button" className="dugme dugme-ana" disabled={onayBayat || gonderiliyor || !!aNot?.engel} onClick={() => void paylas()}>
                   {gonderiliyor ? "Gönderiliyor…" : onayBayat ? "Özeti yeniden onaylayın" : "Onayla ve paylaş"}</button>
                 {onayBayat && <button type="button" className="dugme" disabled={hatalar.length > 0} onClick={() => setOnay(simdiImza)}>Özeti güncelle</button>}
