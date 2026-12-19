@@ -11,6 +11,7 @@ const KESINLIK_AD: Record<string, string> = { dogrulandi: "doğrulandı", kismen
 import type { UevcbArama } from "../../api/types";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi } from "../../api/client";
+import { golgeMetni, modelDurumu, SAPMA_ETIKETI, SAPMA_NOTU } from "../../lib/modEtiketi";   // K2 (§70 F2): servis edilen mod kalibrasyon kaydından çıkarılmaz
 import type { SantralOzeti, TahminSerisi, GunesYolu, SaatAyMatrisi } from "../../api/types";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
@@ -190,6 +191,10 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const [altRef, altGorunur] = useGorunur<HTMLElement>();
   const [pr, setPr] = useState<PrKarti | null>(null);   // v2.249
   const [seri, setSeri] = useState<TahminSerisi | null>(() => bellekten.tahmin(plantId, "16d") ?? null);
+  // K2 (§70 F2): servis edilen mod YALNIZ tahmin yanıtından, kalibrasyon kaydından ÇIKARILMAZ. Önce Kabuk üst şeridiyle aynı bellek (fetch yanıtı);
+  // yoksa bu sayfanın kendi tahmin yanıtı (`seri.mod`/`kosu_zamani` = yanıtın mode/run_at alanları; örnek kipte tek kaynak). `seri` değişince tazelenir.
+  const servis = useMemo(() => bellekten.servisModu(plantId) ?? (seri ? { plant_id: plantId, mod: seri.mod, kosu_zamani: seri.kosu_zamani } : undefined), [plantId, seri]);
+  const md = useMemo(() => modelDurumu(o?.mod ?? null, servis, plantId, Date.now()), [o?.mod, servis, plantId]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [gy, setGy] = useState<GunesYolu | null>(null);
   const [sam, setSam] = useState<SaatAyMatrisi | null>(null);
   const { n, oku } = useTema();
@@ -780,10 +785,10 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     <Sayfa baslik={o.ad}
       alt={o.anlati}
       sag={<div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        {/* 22.10 (v2.463): mod yokken «— · Mod» basılıyordu; «Model durumu» kutusuyla aynı dil */}
-        {o.mod
-          ? <span className="rozet rozet-ok"><Meta items={[o.model_adi, `Mod ${o.mod}`]} /></span>
-          : <span className="cip">kalibrasyon bekliyor</span>}
+        {/* 22.10 (v2.463): mod yokken «— · Mod» basılıyordu; K2 (§70 F2): rozet SERVİS EDİLEN tahmini yazar (kalibrasyon kaydı «Hibrit · Mod C» değil) */}
+        {md.yayin.durum === "yok"
+          ? <span className="cip">{md.yayin.metin}</span>
+          : <span className={`rozet ${md.yayin.durum === "var" ? "rozet-ok" : "rozet-notr"}`}><Meta items={["servis edilen tahmin", md.yayin.metin]} /></span>}
         <span className="mono t-kod" style={{ color: "var(--soluk)" }}>
           <Meta items={[`${gucTr(o.kapasite_kwp)} kWp`, `${sayiTr(o.lat, 2)}°K, ${sayiTr(o.lon, 2)}°D`]} />
         </span>
@@ -853,15 +858,25 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
         </div>
         <div>
           <div className="et">Model durumu</div>
-          <div className="md-dizi">
-            <div><span className="e">Durum</span>
-              {o.mod
-                ? <span className="rozet rozet-ok"><Meta items={[o.model_adi, `Mod ${o.mod}`]} /></span>
-                : <span className="cip"><Meta items={[o.model_adi, "kalibrasyon bekliyor"]} /></span>}</div>
-            <div><span className="e">Yıllık sapma</span>
+          {/* K2 (§70 F2): «Durum: Hibrit · Mod C» aktif KALİBRASYON kaydıydı, üst şerit aynı anda «Mod B servis» diyordu. Satırlar ayrıldı:
+              servis edilen tahmin (yanıt meta verisi; yoksa açıkça «bilgi yok») · kalibrasyon (kayıt + tarih) · hibrit uygunluğu · sapma etiketi
+              «yıllık» değil: calibrations.quality_json.deviation_pct kalibrasyon penceresinde örneklem içi toplam sapmadır. */}
+          <div className="md-dizi md-dizi-model">
+            <div className="md-uzun"><span className="e">Servis edilen tahmin</span>
+              {md.yayin.durum === "yok"
+                ? <span className="cip">bilgi yok</span>
+                : <span className={`rozet ${md.yayin.durum === "var" ? "rozet-ok" : "rozet-notr"}`}>{md.yayin.metin}</span>}</div>
+            <div className="md-uzun"><span className="e">Kalibrasyon</span>
+              <span className="d t-ikincil">{md.kalibrasyon.metin}{o.son_kalibrasyon ? ` · ${o.son_kalibrasyon}` : ""}</span></div>
+            {md.hibritMetni && <div className="md-uzun"><span className="e">Hibrit (Mod C)</span>
+              <span className="d t-ikincil">{md.hibritMetni}</span></div>}
+            {(() => { const gm = golgeMetni(o.golge, o.tz); return gm == null ? null :   /* K8.4: gölge meta verisi — kanıt amaçlı paralel hesap; yayını ve aktivasyonu etkilemez */
+              <div className="md-uzun"><span className="e">Paralel tahmin (gölge) <small className="soluk">(kanıt amaçlı; yayını etkilemez)</small></span>
+                <span className="d t-ikincil">{gm}</span></div>; })()}
+            {md.farkli && md.hibrit === "yok" && <div className="md-uzun"><span className="e">Not</span>
+              <span className="d t-ikincil">kalibrasyon kaydı (Mod {md.kalibrasyon.mod}) servis edilen tahminden farklı</span></div>}
+            <div><span className="e">{SAPMA_ETIKETI} <small className="soluk">({SAPMA_NOTU})</small></span>
               <span className="d">{o.sapma_pct == null ? "—" : yuzdeTr(o.sapma_pct, 2)}</span></div>
-            <div><span className="e">Son kalibrasyon</span>
-              <span className="d">{o.son_kalibrasyon ?? "—"}</span></div>
           </div>
         </div>
       </div>

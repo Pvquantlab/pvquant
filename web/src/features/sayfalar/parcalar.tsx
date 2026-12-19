@@ -110,12 +110,12 @@ export function Katla({ ozet, not, acik, className, children }: { ozet: string; 
       <div className="katla-govde">{children}</div>
     </details>);
 }
-export function Kart({ baslik, alt, no, sag, children, ...rest }:
-  { baslik?: string; alt?: string; no?: string; sag?: ReactNode; children: ReactNode } & { style?: React.CSSProperties; id?: string }) {
+export function Kart({ baslik, alt, no, sag, children, className, ...rest }:
+  { baslik?: string; alt?: string; no?: string; sag?: ReactNode; children: ReactNode; /** T2: ek sınıf (yol-kart gibi); «kart» korunur */ className?: string } & { style?: React.CSSProperties; id?: string }) {
   const [bas, ...kuyruk] = (baslik ?? "").split(" — ");
   const altMetin = alt ?? (kuyruk.length > 0 ? buyukHarf(kuyruk.join(" — ")) : undefined);
   return (
-    <section className="kart" {...rest}>
+    <section className={className ? `kart ${className}` : "kart"} {...rest}>
       {(baslik || sag) && <div className="kart-bas">
         <div className="kart-baslik">
           <h3>{no && <span className="kart-no" aria-hidden="true">{no}</span>}{bas}</h3>
@@ -206,12 +206,11 @@ export function Sayfa({ baslik, alt, sag, children }:
   { baslik: string; alt?: string; sag?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="sayfa-bas" style={{ display: "flex", justifyContent: "space-between",
-                    alignItems: "flex-start", gap: 20, marginBottom: 24 }}>   {/* 26.10 denetim-2: ≤560'ta sarar (Tahminler ufuk sekmesi 375'te taşıyordu) */}
+      <div className="sayfa-bas">   {/* 26.10 denetim-2: ≤560'ta sarar; 07.12 Paket 3: yerleşim kuralları index.css .sayfa-bas (aynı değerler) */}
         <div>
           {/* 22.10: boyut CSS'ten (h1 = --t-baslik 26 px); açıklama 14 px gövde */}
           <h1>{baslik}</h1>
-          {alt && <p className="t-govde" style={{ color: "var(--ikincil)", margin: "6px 0 0", lineHeight: 1.5, maxWidth: "80ch" }}>{alt}</p>}
+          {alt && <p className="sayfa-alt">{alt}</p>}   {/* 07.12 Paket 3: renk/boşluk/satır yüksekliği (1,45) index.css .sayfa-alt */}
         </div>
         {sag}
       </div>

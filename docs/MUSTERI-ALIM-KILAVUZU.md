@@ -59,7 +59,9 @@ yeni mekanizma icat edilmez. Üretimde her yazma işlemi yetki ve iz (denetim iz
 
 ## 5. Kalibrasyon
 - Otomatik: ayın 1'i `aylik_kalibrasyon` (+ ertesi gün yeniden deneme). Elle: `scripts/kalibrasyon_kos.py --plant <id> [--yaz]` (kuru uygunluk → yaz).
-- Mod B kabul kapısı (değişmez): ≥500 temiz saat, holdout WMAPE ≤ 35, |sapma| ≤ tavan, holdout ≥72 sa/10 gün, η_BoS kelepçeye dayanmaz, challenger ≤ şampiyon + 3 pt.
+- Mod B kabul kapısı (değişmez; `calib_service.mod_b_kapisi`): ≥ **100** temizlenmiş gündüz saati (`MOD_B_ASGARI_SAAT`), örneklem dışı holdout hesaplanmış, holdout WMAPE ≤ 35,
+  |toplam sapma| ≤ 30, holdout ≥ 72 sa / ≥ 10 takvim günü, η_BoS kelepçeye dayanmaz, challenger ≤ şampiyon + 3 pt. (K7 19.12.2026: eski metin «≥500 temiz saat» diyordu —
+  500, Mod C/hibrit **eğitim** asgarisidir (`hybrid_residual.fit`), Mod B kapısı değil; §3 ile aynı.)
   Red → kalibrasyon yazılmaz, mevcut korunur, **sebep çıktıda** (`mod_b_kapisi`).
 - Mod C adayı: hibrit, servis edilen kalibrasyona bağlı eğitilir; C kapısı geçerse `aday` (active=false, onay bekler). Müşteri C servisi: küresel bayrak +
   santral onayı + terfi (`scripts/mod_c_aktivasyon.py`) — ayrı yetki; gölge ≥30 g kanıtı önce.
@@ -80,10 +82,36 @@ ilk FAIL'de durur, JSON rapor yazar. Yerel olmayan DB'ye `--uretim-onayi` olmada
 İlk prova 08.12: Konya KTÜN çatı seti (Zenodo 19245713, 7.080 saat, 1,4 kW) — sonuç `11_URUN_TAMAMLAMA_YOL_HARITASI` ekinde.
 
 ## 8. Kabul kontrol listesi (müşteri başına)
-☐ kiracı aktif + yönetici girişi · ☐ künye tam (kWp, AC, eğim/azimut, teknoloji, tarihler) · ☐ veri ≥60 g / ≥500 saat, tazelik ≤30 g · ☐ kalite taraması: uyarılar
+☐ kiracı aktif + yönetici girişi · ☐ künye tam (kWp, AC, eğim/azimut, teknoloji, tarihler) · ☐ veri ≥60 g (öneri) ve Mod B kapısı için ≥100 temizlenmiş gündüz saati + holdout ≥72 sa/10 gün
+(Mod C adayı ayrıca ≥500 temiz gündüz saati), tazelik ≤30 g (öneri; otomatik kalibrasyon ölçüm 60 günden eskiyse koşmaz, `KALIBRASYON_TAZELIK_GUN`) · ☐ kalite taraması: uyarılar
 teyit edildi · ☐ Mod B kalibrasyon yazıldı (kapı kaydı) · ☐ ilk yayın koşusu künyesi (mode B) · ☐ 3 gün sonra karne dolu · ☐ FEM girdileri (tarife/segment) ve
 «doğrulanmadı» alanları müşteriyle netleşti · ☐ uyarı alıcısı doğru · ☐ müşteri Mod C: KAPALI (ayrı karar).
 ☐ **Pilot hazırlığı kartı (17.12.2026, §51):** santral bilgileri (panel tipi, bifasiyal, izleyici, AC sınırı, ölçüm sınırı, devreye alma tarihi) «doğrulandı» — beyan/varsayılan/eksik kalmadı (onay müşteri/operatör eylemi, `PUT /v1/plants/{id}/pilot-hazirlik/onay`) · ☐ devreye alma rampası / kapasite basamağı taraması «imza yok» ya da işletmeci teyidiyle kalibrasyon penceresi başlangıcı önerilen tarihe çekildi (tavsiye; otomatik kırpma yok).
+
+## 9. Kalibrasyon uygunluğu — tek doğru tablo ve müşteriye anlatım (K7, 19.12.2026)
+Kaynak: yürütülen kod (`src/pvquant/services/calib_service.py`, `models_v2/hybrid_residual.py`, `services/forecast_service.py`, `apps/worker/main.py`).
+Sınıflar: **ZORUNLU TEKNİK** (kod reddeder) · **KABUL KOŞULU** (model yazılır/yazılmaz) · **ÖNERİ** (belge; kod zorlamaz) · **OPERASYON POLİTİKASI** · **KULLANILMAYAN AYAR** · **DOĞRULANMADI**.
+
+| Model | Girdi | Gündüz saati | Takvim | Holdout | Kabul eşikleri | Öneri (geçmiş) | Tazelik | Geçmezse | Otomatik devreye alma | Müşteriye açık mı | Kaynak |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Mod A** (fiziksel) | santral künyesi + hava verisi; ölçüm gerekmez | — | — | — | — | — | — | — | kalibrasyon kaydı yoksa tahmin A'dır (`forecast_service`: `cal is None → mode "A"`) | evet | `forecast_service.py:130` |
+| **Mod B** (kalibre fizik) | geçerli ölçüm (uzlaştırma kalite süzgeci), kalibrasyon penceresi | ≥ **100** temizlenmiş gündüz saati (**ZORUNLU TEKNİK**; `n_valid_hours` = ölçüm > 1 kW) | — | ≥ **72 sa** ve ≥ **10 takvim günü**, zaman sırasıyla son %20 (**KABUL KOŞULU**) | holdout WMAPE ≤ **35**, uydurma sonrası \|toplam sapma\| ≤ **30**, η_BoS kelepçe (0,70–0,99) içinde, challenger ≤ önceki aktif + **3 pt** (**KABUL KOŞULU**) | ≥ 60 gün ölçüm (**ÖNERİ**, kod zorlamaz) | son ölçüm ≤ 30 gün (**ÖNERİ**); otomatik iş ölçüm **> 60 gün** eskiyse koşmaz (`KALIBRASYON_TAZELIK_GUN`, **OPERASYON POLİTİKASI**) | kayıt yazılmaz, **mevcut model (şampiyon) korunur**, sebep `kapi_kaydi`/jobs_log | aylık iş (`aylik_kalibrasyon`, ayın 1'i + ertesi gün tek yeniden deneme) kapıyı geçerse kayıt **aktif** olur ve sonraki yayın koşusu B'yi kullanır | evet | `calib_service.py:59-65, 83-121, 478-494, 898-905`; `worker/main.py:983` |
+| **Mod C** (hibrit artık) | aktif Mod B şampiyon kalibrasyonu + ölçüm | ≥ **500** temiz gündüz saati eğitim (**ZORUNLU TEKNİK**), dilimler ≥100 eğitim / ≥24 doğrulama / ≥24 holdout | — | kronolojik üç dilim | C kapısı + champion/challenger (aday ≤ şampiyon + 3 pt) | — | — | artefakt yazılmaz ya da `reddedildi`; şampiyon korunur | **HAYIR** — artefakt her zaman `active=false` (aday); servis için `mod_c_musteri=acik` ∧ sha16 onay listesi ∧ santral onayı (`mod_c_aktivasyon_service.onay_yaz`) ∧ bağ doğrulaması gerekir | **hayır** (`PVQUANT_MOD_C_MUSTERI=kapali`) | `hybrid_residual.py:673-686`; `calib_service.py:743-801`; `forecast_service.py:134-150` |
+| **Mod C gölge** | aday/şampiyon artefakt | — | ≥ 30 gün gölge protokolü (**OPERASYON POLİTİKASI**) | — | `GOLGE_ESIKLER` yalnız bilgi (WMAPE ≤ 25, PICP80 75–85, sapma ≤ 5) | — | — | — | hayır (kanıt raporu, kabul kararı değil) | hayır | `golge_service.py:167, 344` |
+| `config.min_valid_hours_calibration = 1500` | — | — | — | — | — | — | — | — | — | — | **KULLANILMAYAN AYAR**: yalnız `models_v2/selector.py` okur; `selector` hiçbir modülce içe aktarılmıyor (src/apps/scripts/tests); canlı yolda değil. Kaldırma ayrı paket. |
+
+Eşikler birbirine EKLENMEZ: 100 saat Mod B'nin giriş koşulu, 500 saat Mod C'nin eğitim koşulu; 72 sa / 10 gün Mod B holdout dilimine aittir. Gözlem sayısı tek başına
+kalibrasyon yazdırmaz (holdout metriği, sapma ve tavanlar da gerekir). Eski «3 ay / 12 ay» ve «Mod B ≥500 saat» ifadeleri hiçbir kod yoluna karşılık gelmez (K4 #120 ve bu düzeltme).
+
+**Müşteriye anlatım (onboarding metni):**
+- *Hemen ne alırsınız:* santral bilgileriniz ve profesyonel hava verisiyle saatlik üretim tahmini (fiziksel model, Mod A); her gece yayımlanır, gün içinde güncellenir. Ölçüm yüklemeniz gerekmez.
+- *Hangi veriyi sağlarsınız:* geçerli saatlik üretim ölçümü (SCADA dosyası, bulut bağlantısı ya da sayaç/EPİAŞ serisi). Öneri: en az 60 günlük geçmiş; son ölçüm 30 günden eski olmasın.
+- *Kalibrasyon ne zaman uygun olur:* ölçümünüzde en az 100 temizlenmiş gündüz saati biriktiğinde ve bunun zaman sırasıyla son %20'si en az 72 saat / 10 günlük bir doğrulama dilimi oluşturduğunda model santralinize uyarlanır (Mod B).
+- *Neden reddedilebilir:* doğrulama dilimindeki hata (WMAPE) %35'i aşarsa, uydurma sonrası toplam sapma %30'u aşarsa, parametre kelepçeye dayanırsa ya da yeni model öncekinden 3 puandan fazla kötüyse kayıt yazılmaz.
+- *Hangi tahmin aktif kalır:* reddedilen kalibrasyon hiçbir şeyi bozmaz; o ana kadar aktif olan model (ilk kez ise fiziksel model) kullanılmaya devam eder, sebep kayda geçer.
+- *Başarı nasıl ölçülür:* Doğruluk sayfası her gece günün tahminini gerçekleşen üretimle karşılaştırır; referans modeller aynı saatlerde yan yana yazılır. Sabit bir doğruluk artışı vaat edilmez.
+- *Mevcut müşteriler nasıl yenilenir:* her ayın 1'inde kalibrasyon otomatik denenir (ölçüm 60 günden eskiyse denenmez); kapı geçilirse yeni kalibrasyon aktif olur, geçilmezse mevcut korunur.
+- *Hibrit model (Mod C):* ≥500 temiz gündüz saatiyle eğitilir, gölgede ≥30 gün izlenir; müşteriye açılması ayrı onay ister ve kendiliğinden olmaz.
 
 ## Ek — Hava verisi kaynak seçimi (08.12.2026, Adaptif Meteoroloji M2)
 Santralim › «Hava verisi kaynakları» kartı: son kalibrasyonda kullanılan ışınım / sıcaklık / rüzgar kaynağı (istenen → kullanılan, kapsama, deneme sırası, kaynak ve lisans). «Kaynak seçimi ve kalibrasyonu çalıştır» (editör/yönetici): her bileşen için **otomatik** (bugünkü sıra) ya da kayıttaki bir kaynak; kimliği tanımlı olmayan kaynak (ör. CDS anahtarı yoksa ERA5/ERA5-Land) listede görünür ama seçilemez. Çalıştırma iki adımlıdır (özet + «Onayla ve çalıştır»). Kural: elle seçilen kaynak dönemi kapsamıyorsa yerine başka kaynak konmaz, kalibrasyon yapılmaz ve sebep gösterilir; kabul şartları, formül ve eşikler değişmez. Komut satırı eşdeğeri: `scripts/kalibrasyon_kos.py --plant <id> --yaz --meteo-plan ghi=cams,temp=era5,wind=nasa_power`. Kaynaklar arasında doğruluk üstünlüğü iddiası yoktur; karşılaştırma ayrı deney (M3) gerektirir.

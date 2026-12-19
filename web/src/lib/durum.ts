@@ -32,3 +32,11 @@ export const FINANS_NITELIK: Record<FinansNitelik, { etiket: string; sinif: stri
   senaryo: { etiket: "senaryo", sinif: "rozet-notr",   /* G3-B (U-17): nitelik bir sınıflandırmadır, uyarı değil — tablonun yarısı kırmızı olunca gerçek uyarı seçilemiyordu */ aciklama: "Varsayımsal hesap: senaryo fiyatı, varsayılan sistem yönü ya da sözleşme verisi olmayan üyelik." },
   eksik: { etiket: "eksik", sinif: "rozet-notr", aciklama: "Gerekli veri (fiyat, sistem yönü, katsayı, ölçüm ya da bildirim) olmadığından hesaplanamadı." },
 };
+
+/** T4 (19.12.2026): yükleme doğrulama bayrakları ve dışlama nedenleri — müşteri yüzeyinde ham anahtar («bayrak:frozen_value») yerine Türkçe ad.
+ *  Anlamlar io/ingestion/contracts.py ile birebir (frozen_value = aynı değerin saatlerce tekrarı; iletişim arızası olabilir). Doğruluk ve Finansal etki aynı sözlüğü kullanır. */
+export const BAYRAK_AD: Record<string, string> = { negative_power: "negatif güç", night_production: "gece üretimi", over_capacity: "kurulu güç üstü", frozen_value: "sabit (donmuş) ölçüm",
+  duplicate_time: "yinelenen zaman", dst_ambiguous: "yaz saati belirsizliği", unparseable: "okunamayan değer", gunluk_ozet: "günlük özet satırı", partial_hour: "kısmi saat", kisinti: "kısıntı", anomali: "aykırı değer" };
+export const OLAY_AD: Record<string, string> = { ariza: "arıza", planli_bakim: "planlı bakım", talimat_yat: "yük atma talimatı", talimat_yal: "yük alma talimatı", acil_kesme: "acil durum kesmesi", sebeke_kesintisi: "şebeke kesintisi", hasar: "hasar" };
+/** dışlama anahtarı → kısa müşteri metni: «eksik», «bayrak:frozen_value» → «sabit (donmuş) ölçüm», «olay:ariza» → «arıza olayı» */
+export const dislamaAdi = (k: string): string => k === "eksik" ? "ölçüm eksik" : k.startsWith("bayrak:") ? (BAYRAK_AD[k.slice(7)] ?? k.slice(7)) : k.startsWith("olay:") ? `${k.slice(5).split("+").map((t) => OLAY_AD[t] ?? t).join(" ve ")} olayı` : k;

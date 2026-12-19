@@ -109,7 +109,7 @@ export function Hakkinda() {
                     <td className="mono" title={r.l ? `dengede ${sayiMi(r.l.dengede)}` : undefined}>{yonlu(r.l)}</td>
                     <td className="mono">{sayiMi(r.V, 0)}</td>
                     <td className="mono">{sayiMi(r.kupst.m, 2)} / {sayiMi(r.kupst.n, 2)}{r.kupst.n_ariza != null ? ` (${sayiTr(r.kupst.n_ariza, 2)})` : ""}</td>
-                    <td className="mono" title={r.dsg_dayanak ?? undefined}>{sayiMi(r.dsg_esik, 2)}</td>   {/* 04.11 v2.529: 1.1.2025 öncesi eşik yok → «—», dayanak ipucunda */}
+                    <td className="mono" title={r.dsg_dayanak ?? undefined}>{/* 04.11 v2.529: 1.1.2025 öncesi eşik yok → «—», dayanak ipucunda */}{sayiMi(r.dsg_esik, 2)}</td>
                     <td style={{ ...sol, whiteSpace: "nowrap" }}>{durumRozeti(r.dogrulama)}</td>
                     {/* v2.535: dayanak açılır metinde — satır sığar, tam metin ve eksik parça notu tıklayınca */}
                     <td className="soluk" style={{ ...sol, minWidth: 140, whiteSpace: "normal" }}>
@@ -124,7 +124,7 @@ export function Hakkinda() {
               </tbody>
             </table>
           </div>
-          <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{kurallar.satirlar.some((r) => r.dsg_esik == null) && <>DSG eşiği «—»: 1.1.2025 öncesinde üye eşiği yoktu, sapmalar DSG içinde tamamen netleşir (DUY m.111(3)-(5) 1.1.2025'ten). </>}Durum sütunu: «doğrulandı» birincil kaynak (Resmî Gazete yayımı / Kurul kararı) belirli; «çıkarım» yürürlük tarihi «yayımı takip eden fatura dönemi» ifadesinden çıkarım; «doğrulama gerekli» dayanağın bir parçası birincil kaynakta bulunamadı (hangi parça olduğu Dayanak altında). k/l, V, B, AFL ve DSG eşiği bu tablodan gelir ve ayarlardan değişmez; yalnız KÜPST n ve tolerans santral ayarından geçersiz kılınabilir (Doğruluk sayfasında etiketlenir). Dış API: GET /v1/kurallar.</p>
+          <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{kurallar.satirlar.some((r) => r.dsg_esik == null) && <>DSG eşiği «—»: 1.1.2025 öncesinde üye eşiği yoktu, sapmalar DSG içinde tamamen netleşir (DUY m.111(3)-(5) 1.1.2025'ten). </>}Durum sütunu: «doğrulandı» birincil kaynak (Resmî Gazete yayımı / Kurul kararı) belirli; «çıkarım» yürürlük tarihi «yayımı takip eden fatura dönemi» ifadesinden çıkarım; «doğrulama gerekli» dayanağın bir parçası birincil kaynakta bulunamadı (hangi parça olduğu Dayanak altında). k/l, V, B, AFL ve DSG eşiği bu tablodan gelir ve ayarlardan değişmez; yalnız KÜPST n ve tolerans santral ayarından geçersiz kılınabilir (Doğruluk sayfasında etiketlenir).</p>
           </>)}
         </Kart>
         <Kart baslik="Meteoroloji arşivi" sag={<span className="cip">tahmin başına nokta serileri</span>}>
