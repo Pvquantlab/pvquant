@@ -245,7 +245,7 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
                     <td className={x.model_wmape_ayni_saatler == null ? "soluk" : undefined}>{yuzde(x.model_wmape_ayni_saatler)}</td>
                     <td className={x.kiyas.hukum === "hesaplanamadi" ? "soluk" : undefined} style={{ whiteSpace: "normal", minWidth: 128 }}>{x.kiyas.puanMetin}   {/* 375 px: üç satırlık hücre kaydırma alanında kırpılmasın */}
                       <div className="hucre-alt">{x.kiyas.goreliMetin}</div>
-                      <div className="hucre-alt soluk">{x.kiyas.hukumMetin}</div></td></tr>))}
+                      {/* T3 (19.12): hesaplanamayan satırda aynı sözcük iki kez yazılıyordu */}{x.kiyas.hukumMetin !== x.kiyas.goreliMetin && <div className="hucre-alt soluk">{x.kiyas.hukumMetin}</div>}</td></tr>))}
                 </tbody>
               </table></div>
             </section>
