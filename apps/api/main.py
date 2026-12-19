@@ -744,11 +744,12 @@ def summary(plant_id: str, claims=Depends(gecerli_kullanici)):
 
 def _golge_meta_guvenli(tenant_id, plant_id):
     """K8.4: gölge meta verisi özet ucunu asla düşürmez (DB/ayar hatası → None = «bilgi yok»)."""
+    import logging
     try:
         from pvquant.services import golge_meta_service
         return golge_meta_service.golge_meta(tenant_id, plant_id)
-    except Exception as e:   # noqa: BLE001 — özet sözleşmesi korunur, hata günlüğe
-        _logging.getLogger("pvquant.api").warning("golge_meta alınamadı: %s", e)
+    except Exception as e:   # noqa: BLE001 — özet sözleşmesi korunur, hata günlüğe (CI 50460817309: NameError '_logging' → düzeltildi)
+        logging.getLogger("pvquant.api").warning("golge_meta alınamadı: %s", e)
         return None
 
 

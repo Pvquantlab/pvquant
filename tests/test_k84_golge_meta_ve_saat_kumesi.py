@@ -76,3 +76,13 @@ def test_saat_kumesi_tam_eksik_ve_gercek_sifir():
     df0 = t._df(iz); df0["gercek_kw"] = 0.0
     sif = fe.uretim_ozeti_saf(d, iz, df0, None, "scada", None)["sapma"]
     assert sif["saat_kumesi"]["ortak"] == 24 and sif["ortak_olculen_mwh"] == 0.0 and sif["ortak_program_mwh"] > 0 and sif["mwh"] == round(-sif["ortak_program_mwh"], 3)
+
+
+def test_summary_golge_sarmalayici_hata_yutar_ve_degeri_gecirir(monkeypatch):
+    """Özet ucu: gölge meta alınamazsa None (uç düşmez, NameError yok — CI 50460817309 dersi); alınırsa aynen geçer."""
+    import apps.api.main as m
+    from pvquant.services import golge_meta_service as g
+    monkeypatch.setattr(g, "golge_meta", lambda t, p: (_ for _ in ()).throw(RuntimeError("DB yok")))
+    assert m._golge_meta_guvenli("t", "p") is None
+    monkeypatch.setattr(g, "golge_meta", lambda t, p: {"durum": "var", "modlar": ["A"]})
+    assert m._golge_meta_guvenli("t", "p") == {"durum": "var", "modlar": ["A"]}
