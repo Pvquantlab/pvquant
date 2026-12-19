@@ -93,7 +93,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
           <Kart baslik={KART.neden.baslik} alt={KART.neden.alt}>
             {du.kayip?.durum === "ok" ? <>
               <NedenCubuklari siniflar={du.siniflar} />
-              <p className="fem-not">{(du.kayip?.veri_saat ?? 0) === 0 ? "Ölçüm olmadığından neden dağılımı kurulmadı." : nedenToplamKwh != null ? `Neden dağılımı toplamı ${mwh1(nedenToplamKwh / 1000)} MWh (beklenen üretime göre).` : ""} {pfNot ?? ""} Neden dağılımı beklenen üretime, program farkı programa göredir; birbirine eklenmez.</p>
+              <p className="fem-not">{(du.kayip?.veri_saat ?? 0) === 0 ? "Ölçüm olmadığından neden dağılımı kurulmadı." : nedenToplamKwh != null ? `Nedeni bilinen kayıp toplamı ${mwh1(nedenToplamKwh / 1000)} MWh (kısıntı/bakım ve fiziksel sınıflar; beklenen üretime göre)${(() => { const ac = du.siniflar.find((x) => x.kod === "aciklanmayan")?.kayip_kwh; return ac != null ? `; açıklanmayan sapma ${mwh1(ac / 1000)} MWh bu toplama girmez` : ""; })()}.` : ""} {pfNot ?? ""} Neden dağılımı beklenen üretime, program farkı programa göredir; birbirine eklenmez.</p>
             </> : <div className="bos-durum"><div className="bos-bas">Neden ayrışımı yapılmadı</div><p>{du.kayip?.durum === "yetersiz" ? "Dönemde üretim mümkün saat yetersiz." : "Beklenen üretim verisi olmadığından neden ayrışımı yapılmadı."}</p></div>}
             <dl className="fem-olcutler">
               <div><dt>Tahmin hatası</dt><dd>{thM.dogrulamaYok ? <span className="kunye-durum eksik">{thM.deger}</span> : thM.deger}<small>{thM.not}{thM.dogrulamaYok ? <> <a href={`#dogruluk/${ctx.plantId}`}>Doğruluk sayfası</a></> : null}</small></dd></div>

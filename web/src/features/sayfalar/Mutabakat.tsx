@@ -34,6 +34,7 @@ function SaatlikDetayKarti({ plantId, donem, uretim, ds }: { plantId: string; do
   const canli = useRef(0);   // 16.11 gezinme hızı — yarış koruması: son çağrı kazanır (santral/dönem değişimi, yükleme sonrası yenileme)
   const yukle = () => { const n = ++canli.current; return api.saatlikKiyas(plantId, donem, uretim).then((v) => { if (n === canli.current) setK(v); }, () => { if (n === canli.current) setK((e) => e ?? null); }); };
   useEffect(() => { setK(bellekten.saatlikKiyas(plantId, donem, uretim)); void yukle(); }, [plantId, donem, uretim, ds]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDosya(null); setMesaj(null); setAnahtar((x) => x + 1); }, [plantId, donem]);   // T4.2 C: santral ya da dönem değişince seçili saatlik dosya ve iletisi düşer — dosya yeni hedefe gidemez (aylık kartla aynı kural)
   const gonder = () => {
     if (!dosya) { setMesaj({ metin: "Önce EPYS'den indirdiğiniz saatlik detay dosyasını seçin (XLSX ya da CSV).", ton: "hata" }); return; }
     setMesaj(null); setMesgul(true);

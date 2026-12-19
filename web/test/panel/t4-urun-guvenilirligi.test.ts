@@ -29,14 +29,14 @@ test("T4 F1: örnek kip dönemi seçilen koddan türer — Haziran 720, Ekim 744
 test("T4 F1: örnek finansal etki yanıtı seçilen dönemi taşır; takvim saati ile ölçülü saat ayrı", () => {
   const haz = ornekFinansalEtki("2026-06") as unknown as { donem: { kod: string; saat: number; etiket: string }; uretim: { gerceklesen: { saat: number; beklenen_saat: number }; planlanan: { saat: number } }; dusukluk: { tahmin_hatasi: { n_saat: number } } };
   assert.deepEqual([haz.donem.kod, haz.donem.saat, haz.donem.etiket], ["2026-06", 720, "Haziran 2026"]);
-  assert.deepEqual([haz.uretim.gerceklesen.beklenen_saat, haz.uretim.gerceklesen.saat, haz.uretim.planlanan.saat], [720, 696, 720], "ölçülü = takvim − 24 (örnek), planlanan = takvim");
+  assert.deepEqual([haz.uretim.gerceklesen.beklenen_saat, haz.uretim.gerceklesen.saat, haz.uretim.planlanan.saat], [720, 697, 720], "T4.2: ölçülü = takvim − round(takvim/31) (Haziran 23 saat eksik), planlanan = takvim");
   const eki = ornekFinansalEtki("2026-10") as unknown as { donem: { saat: number; etiket: string }; uretim: { gerceklesen: { saat: number; beklenen_saat: number } } };
   assert.deepEqual([eki.donem.saat, eki.donem.etiket, eki.uretim.gerceklesen.saat, eki.uretim.gerceklesen.beklenen_saat], [744, "Ekim 2026", 720, 744], "Ekim örneği eski değerlerle aynı");
 });
 
 test("T4 F1: FinansalEtki yanıt dönemi ≠ seçilen dönem → tutar gizlenir, yenileme sunulur; örnek kip sabit Ekim döndürmez", () => {
   const s = oku("src/features/sayfalar/FinansalEtki.tsx");
-  assert.match(s, /if \(v && v\.donem && v\.donem\.kod !== kod\) \{ setO\(null\); setHataKodu\("donem_uyumsuz"\); return; \}/);
+  assert.match(s, /if \(!v \|\| !v\.donem \|\| v\.donem\.kod !== kod\) \{ api\.finansalEtkiUnut\(plantId, kod, pozisyon, uretim\); setO\(null\); setHataKodu\("donem_uyumsuz"\); return; \}/);   // T4.2: dönem bilgisi eksik yanıt da gizlenir; kayıt unutulur (yenileme ağa çıkar)
   assert.match(s, /Dönem uyuşmazlığı: sonuç gösterilmedi/); assert.match(s, /onClick=\{onYenile\}>Dönem verisini yenile</);
   assert.match(s, /\}, \[plantId, kod, uretim, pozisyon, ds, yenile\]\);/, "yeniden dene aynı seçimle isteği yineler");
   const o = oku("src/api/ornek.ts");

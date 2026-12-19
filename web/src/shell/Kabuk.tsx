@@ -413,7 +413,10 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                   ? "SCADA verisi henüz yüklenmedi"
                   : <Meta items={[
                       <span key="son-veri"><span className="meta-et">{SOZLUK.sonVeri}</span>{sg.son_scada}</span>,
-                      gecikti ? <span key="gecikme" className="meta-uyari">{sg.kesinti_gun} gündür yeni veri yok</span> : "veri akışı sağlıklı",
+                      // T4.2 (19.12, dış inceleme): «veri akışı sağlıklı» günlük bütünlüğe (kesinti > 2 gün) bakar; saatlik ölçüm tazeliği (API sözlüğü veri_durumu) gecikmişse bağlantı ile ölçüm zamanı ayrı adlandırılır
+                      gecikti ? <span key="gecikme" className="meta-uyari">{sg.kesinti_gun} gündür yeni veri yok</span>
+                        : sg.veri_durumu && sg.veri_durumu.kod !== "guncel" ? <span key="tazelik" className="meta-uyari">{sg.veri_durumu.etiket}{sg.veri_durumu.yas_saat != null ? ` · son geçerli ölçüm ${Math.round(sg.veri_durumu.yas_saat)} saat önce` : ""}</span>
+                        : "veri akışı sağlıklı (günlük)",
                     ]} />}
               </span>
               {/* Faz 1 G1 (Ü-2): kamu referans / sanal test kaydı her sayfada rozetle söylenir — müşteri santrali izlenimi vermesin */}
