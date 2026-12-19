@@ -31,3 +31,36 @@ export function modEtiketi(kalibMod: unknown, servis: ServisBilgisi, plantId: st
   if (k === "C" && sm && sm !== "C") out.push("Mod C servis edilmiyor");
   return out;
 }
+
+/** K2 (18.12.2026, §70 F2) — Santralim rozeti ve «Model durumu» kartı için YAPILANDIRILMIŞ durum; üst şerit (modEtiketi) ile aynı
+ *  kaynak ve aynı kural: servis edilen mod YALNIZ aynı santralın geçerli tahmin yanıtından; kalibrasyon modundan ÇIKARILMAZ.
+ *  Gölge (paralel) koşu bilgisi özet/tahmin yanıtında yok → iddia edilmez (yalnız «yayımlanmıyor» yazılır). */
+export type YayinDurumu = "var" | "eski" | "yok";
+export type ModelDurumu = {
+  yayin: { mod: ModHarfi | null; durum: YayinDurumu; metin: string };
+  kalibrasyon: { mod: ModHarfi | null; metin: string };
+  hibrit: "yayinda" | "uygun_yayimlanmiyor" | "yok";
+  hibritMetni: string | null;
+  /** kalibrasyon modu bilinen servis modundan farklı (müşteriye açıkça yazılır) */
+  farkli: boolean;
+};
+export const YAYIN_YOK_METNI = "servis edilen tahmin bilgisi yok";
+export const SAPMA_ETIKETI = "Kalibrasyon dönemi sapması";
+export const SAPMA_NOTU = "örneklem içi; yıllık değil";
+
+export function modelDurumu(kalibMod: unknown, servis: ServisBilgisi, plantId: string | null | undefined, simdiMs: number): ModelDurumu {
+  const k = harf(kalibMod);
+  const kalibrasyon = { mod: k, metin: k ? KALIB_METNI[k].replace(/^kalibrasyon /, "") : "yok; kalibrasyon bekliyor" };
+  let yayin: ModelDurumu["yayin"] = { mod: null, durum: "yok", metin: YAYIN_YOK_METNI };
+  const t = servis && plantId && servis.plant_id === plantId ? Date.parse(servis.kosu_zamani) : NaN;
+  if (Number.isFinite(t) && (simdiMs - t) / 3_600_000 >= -1) {
+    const yasSaat = (simdiMs - t) / 3_600_000;
+    const sm = harf(servis!.mod);
+    const eski = yasSaat > TAZE_SAAT;
+    yayin = { mod: sm, durum: eski ? "eski" : "var",
+              metin: (sm ? `Mod ${sm} · ${SERVIS_METNI[sm]}` : "mod bilinmiyor") + (eski ? ` (eski: ${Math.round(yasSaat / 24)} gün önce)` : "") };
+  }
+  const hibrit: ModelDurumu["hibrit"] = k === "C" ? (yayin.mod === "C" ? "yayinda" : "uygun_yayimlanmiyor") : "yok";
+  const hibritMetni = hibrit === "yayinda" ? "Mod C servis ediliyor" : hibrit === "uygun_yayimlanmiyor" ? "kalibrasyon uygun; Mod C servis edilmiyor" : null;
+  return { yayin, kalibrasyon, hibrit, hibritMetni, farkli: k != null && yayin.mod != null && k !== yayin.mod };
+}
