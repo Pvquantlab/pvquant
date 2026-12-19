@@ -198,7 +198,7 @@ test("görsel uyum: platform tablolarında zaman/sayı gövde ailesi tabular, mo
   assert.match(css, /:root\[data-yuz="platform"\] \.plat-ayrinti__cip \{ font-family: var\(--display\); font-size: 12\.5px; font-weight: 500;/);
   assert.match(css, /\n\.plat-ayrinti__cip \{ display: inline-flex;[^}]*font-family: var\(--mono\)/);   // müşteri Kuruluş çipi değişmedi
   // müşteri paneli jetonları ve kuralları değişmedi
-  assert.match(css, /\[data-tema="koyu"\] \{\n[^]*?--zemin: #0B0E15; --kart: #181B23;/);
+  assert.match(css, /\[data-tema="koyu"\] \{\n[^]*?--zemin: #090D16; --kart: #1A1F2E;/);   // 07.12.2026 Paket 1: müşteri koyu yüzü zemin C / kart C (referans d91301a); platform katmanı dokunulmadı
   assert.match(css, /\n\.rozet-kucuk \{ font-size: 12px; padding: 2px 8px; \}/);   // 15.11: 12 px tabanı
 });
 
@@ -230,8 +230,8 @@ test("platform açık yüzü: «ara yol» jetonları, Açık/Koyu seçici, ilk b
   assert.match(css, /--metin: #0A0A0A; --ikincil: #3F3F42; --soluk: #66666B;/);
   assert.match(css, /--plat-vurgu: #3D6BCB; --plat-vurgu-acik: #2A52A8;/);
   assert.doesNotMatch(css, /data-palet|ÖNİZLEME/);
-  assert.match(css, /^:root \{[^]*?--zemin: #E8EAEE; --kart: #FFFFFF;/);                   // müşteri açık yüzü aynen (dosya başı)
-  assert.match(css, /\[data-tema="koyu"\] \{\n[^]*?--zemin: #0B0E15; --kart: #181B23;/);   // koyu yüz aynen
+  assert.match(css, /^:root \{[^]*?--zemin: #EAEEF5; --kart: #FFFFFF;/);                   // müşteri açık yüzü = zemin C (07.12.2026 Paket 1); platform «ara yol» jetonları yukarıda aynen
+  assert.match(css, /\[data-tema="koyu"\] \{\n[^]*?--zemin: #090D16; --kart: #1A1F2E;/);   // koyu yüz = zemin C / kart C (Paket 1)
   const kab = oku("features/yonetim/PlatformKabugu.tsx");
   assert.match(kab, /<div className="seg" role="group" aria-label="Tema">/);
   assert.match(kab, /aria-pressed=\{tema\.kip === "acik"\}[^]*?aria-pressed=\{tema\.kip === "koyu"\}/);

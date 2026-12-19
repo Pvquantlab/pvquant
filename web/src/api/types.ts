@@ -4,8 +4,14 @@ export type Mod = "A" | "B" | "C";
 
 export interface HavaGun { etiket: string; sicaklik: number; isinim: number; }
 
+/** K8.4 (19.12.2026): gölge (paralel kanıt) koşusu meta verisi — yalnız okuma; aktivasyon/kabul anlamı taşımaz. Eski API'de alan yok (undefined). */
+export interface GolgeMeta { durum: "yok" | "eski" | "var"; son_kosu: string | null; yas_saat?: number; modlar: string[];
+  pencere: { gun: number; hedef_gun: number; ilk_kosu: string | null }; listede?: boolean | null; not: string }
+
 export interface SantralOzeti {
   ad: string; kapasite_kwp: number; ac_tavani_kw: number | null;
+  /** K8.4: undefined = API alanı yok (eski sürüm); null = alınamadı; nesne = meta */
+  golge?: GolgeMeta | null;
   lat: number; lon: number; tz: string;
   egim_azimut: string;                    // v2.71-C
   mod: Mod | null; model_adi: string;
@@ -970,7 +976,10 @@ export interface FinansUretim {
     /** F3 (02.12.2026): fiilî ölçüm kaynağı (epias | scada | sayac | karisik | yok) ↔ santral ayarı etiketi; eski kayıtta yok */ kaynak_kod?: string; kaynak_etiket?: string; ayar_etiketi?: string;
     kapsama: { beklenen_saat: number; olculdu_saat: number; kapsama_pct: number | null; dislanan: Record<string, number> } | null };
   tahmin: { mwh: number | null; saat: number; etiket: string };
-  sapma: { mwh: number | null; pct: number | null; yon: "fazla" | "eksik" | "dengede" | null; ortak_saat: number; etiket: string; tahmine_gore_mwh: number | null; tahmin_ortak_saat: number };
+  sapma: { mwh: number | null; pct: number | null; yon: "fazla" | "eksik" | "dengede" | null; ortak_saat: number; etiket: string; tahmine_gore_mwh: number | null; tahmin_ortak_saat: number;
+    /** K8.4 (19.12.2026): farkın gerçek saat kümesi — sunucu değerleri (eski API'de yok → web türetir ya da «—») */
+    ortak_program_mwh?: number | null; ortak_olculen_mwh?: number | null; olcumsuz_program_mwh?: number | null; programsiz_olculen_mwh?: number | null;
+    saat_kumesi?: { ortak: number; planlanan: number; olculen: number; program_olcumsuz: number; olculen_programsiz: number; izgara: number } };
   notlar: string[];
 }
 export interface FinansResmi { bilesenler: FinansBilesen[]; fark: Record<string, number>; fark_etiket?: string | null; durum: Record<string, string> | null;

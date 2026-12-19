@@ -63,7 +63,9 @@ const BELLEK_MS = 600_000;
 const olumsuz = new Map<string, { hata: Error; zaman: number }>();
 const OLUMSUZ_MS = 30_000;
 let bellekNesli = 0;   // QA İ-6: boşaltma/eskitme sonrası gelen ESKİ uçuşun 404'ü olumsuz belleğe yazılmaz
-function bellekBosalt(): void { bellekte.clear(); olumsuz.clear(); bellekNesli++; }   // 16.11 gezinme hızı: 60 sn → 10 dk. Tazelik damgaya bağlı: damga değişince bellekEskit yaşı sıfırlar (görünür sekmede 60 sn yoklama), her yazma belleği boşaltır; süre yalnız emniyet.
+function bellekBosalt(): void { bellekte.clear(); olumsuz.clear(); bellekNesli++; }
+/** T4.2 (19.12.2026, dış inceleme T4 s.3): YALNIZ bir yolun önbellek kaydını düşürür — yanlış dönemle gelen 200 yanıtı yeniden kullanılmasın (genel önbellek ve diğer kayıtlar aynen). */
+export function bellekUnut(yol: string): void { bellekte.delete(yol); olumsuz.delete(yol); }   // 16.11 gezinme hızı: 60 sn → 10 dk. Tazelik damgaya bağlı: damga değişince bellekEskit yaşı sıfırlar (görünür sekmede 60 sn yoklama), her yazma belleği boşaltır; süre yalnız emniyet.
 function getir<T>(yol: string): Promise<T> {
   const anilan = bellekte.get(yol);
   if (anilan && Date.now() - anilan.zaman < BELLEK_MS)
@@ -753,6 +755,8 @@ export const api = {
     return getir<FinansalEtki>(finansalEtkiYolu(p, donem, uretim, taze));   // 18.11: yol tek yerde (bellekten ile birebir)
   },
   /** v2.584: pozisyon senaryosu (program | uretim | sabit MWh/saat) — kaydedilmez, «senaryo» damgalı. */
+  /** T4.2: seçilen dönemin finansal etki kaydını (program ve senaryo yolu) belleğten düşür — dönem uyuşmazlığında yenileme ağa çıkar; sunucuda yeniden hesap tetiklenmez (taze=1 kullanılmaz). */
+  finansalEtkiUnut: (p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", uretim?: string | null): void => { const d = donem ?? null; bellekUnut(finansalEtkiYolu(p, d, uretim)); if (pozisyon !== "program") bellekUnut(finansalEtkiSenaryoYolu(p, d, pozisyon, null, uretim)); },
   finansalEtkiSenaryo: async (p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", sabitMwh?: number | null, uretim?: string | null): Promise<FinansalEtki> => {
     if (TABAN == null) { const o = ornekFinansalEtki(donem ?? "2026-10") as unknown as FinansalEtki; return { ...o, kayitli: false, meta: { ...o.meta, senaryo: { pozisyon: { kaynak: pozisyon, sabit_mwh: sabitMwh ?? null }, etiket: pozisyon === "uretim" ? "üretildiği kadar satış" : pozisyon === "sabit" ? `sabit ${sabitMwh} MWh/saat` : "satış programa eşit", not: "Senaryo hesabı (örnek kip)." } } }; }
     return getir<FinansalEtki>(finansalEtkiSenaryoYolu(p, donem, pozisyon, sabitMwh, uretim));
