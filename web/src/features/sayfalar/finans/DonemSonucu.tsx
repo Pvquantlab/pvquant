@@ -78,7 +78,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
             <dl className="kunye fem-kunye fem-saat-kumesi">
               <div><dt>Planlanan program</dt><dd>{sk.planlananMwh == null ? "—" : `${mwh1(sk.planlananMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.planlananSaat)} saat, programı olan tüm saatler</span></dd></div>
               <div><dt>Ölçülen üretim</dt><dd>{sk.olculenMwh == null ? "—" : `${mwh1(sk.olculenMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.olculenSaat)} / {sayiTr(sk.beklenenSaat)} saat</span></dd></div>
-              <div><dt>Ortak saatlerde program</dt><dd>{sk.ortakProgramMwh == null ? "—" : `${mwh1(sk.ortakProgramMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.ortakSaat)} ortak saat{sk.turetildi ? "; ölçülen − fark (türetilmiş)" : "; türetilemedi"}</span></dd></div>
+              <div><dt>Ortak saatlerde program</dt><dd>{sk.ortakProgramMwh == null ? "—" : `${mwh1(sk.ortakProgramMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.ortakSaat)} ortak saat{sk.kaynak === "sunucu" ? "; sunucu hesabı" : sk.turetildi ? "; ölçülen − fark (türetilmiş)" : "; türetilemedi"}</span></dd></div>
               <div><dt>Ölçümsüz saatlerin programı</dt><dd>{sk.olcumsuzProgramMwh == null ? "—" : `${mwh1(sk.olcumsuzProgramMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.olcumsuzSaat)} saat; farka girmez</span></dd></div>
             </dl>
             <p className="fem-not">{sk.aciklama}</p>

@@ -132,11 +132,26 @@ export type SaatKumesiOzeti = {
   planlananMwh: number | null; planlananSaat: number; olculenMwh: number | null; olculenSaat: number; beklenenSaat: number; ortakSaat: number;
   farkMwh: number | null; dogrudanFarkMwh: number | null; ortakProgramMwh: number | null; ortakOlculenMwh: number | null; olcumsuzProgramMwh: number | null;
   olcumsuzSaat: number; turetildi: boolean; aciklama: string;
+  /** K8.4: değerlerin kaynağı — «sunucu» (API saat kümesi alanları) | «turetilmis» (eski API, web çıkarımı) | «yok» */
+  kaynak: "sunucu" | "turetilmis" | "yok";
 };
-export function saatKumesiOzeti(u: { planlanan: { mwh: number | null; saat: number }; gerceklesen: { mwh: number | null; saat: number; beklenen_saat: number }; sapma: { mwh: number | null; ortak_saat: number } }): SaatKumesiOzeti {
+export function saatKumesiOzeti(u: { planlanan: { mwh: number | null; saat: number }; gerceklesen: { mwh: number | null; saat: number; beklenen_saat: number };
+                                      sapma: { mwh: number | null; ortak_saat: number; ortak_program_mwh?: number | null; ortak_olculen_mwh?: number | null; olcumsuz_program_mwh?: number | null;
+                                               saat_kumesi?: { ortak: number; planlanan: number; olculen: number; program_olcumsuz: number } | null } }): SaatKumesiOzeti {
   const P = u.planlanan.mwh, G = u.gerceklesen.mwh, F = u.sapma.mwh, n = u.sapma.ortak_saat;
-  const sayi = (v: number | null): v is number => v != null && Number.isFinite(v);
+  const sayi = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
   const dogrudan = sayi(P) && sayi(G) ? G - P : null;
+  const sk = u.sapma.saat_kumesi;
+  if (sk && n > 0 && sayi(F) && sayi(u.sapma.ortak_program_mwh) && sayi(u.sapma.ortak_olculen_mwh)) {   // K8.4: sunucu değerleri (gerçek saat kümesi); ölçümsüz program None → 0 MWh değil «—»
+    const olcumsuzSaat = sk.program_olcumsuz, olcumsuzProgram = sayi(u.sapma.olcumsuz_program_mwh) ? u.sapma.olcumsuz_program_mwh : (olcumsuzSaat === 0 ? 0 : null);
+    const aciklama = olcumsuzSaat > 0
+      ? `Fark yalnız ${sayiTr(n)} ortak saatte hesaplanır (sunucu saat kümesi). ${sayi(dogrudan) ? `Toplamların doğrudan farkı (${mwh1(dogrudan)} MWh) ` : "Toplamların farkı "}ölçümsüz ${sayiTr(olcumsuzSaat)} saatin programını${olcumsuzProgram == null ? "" : ` (${mwh1(olcumsuzProgram)} MWh)`} da içerir; bu saatlerde ölçüm 0 sayılmaz, karşılaştırmaya girmez.${sk.olculen > n ? ` ${sayiTr(sk.olculen - n)} ölçüm saatinde program yok; o saatler de farka girmez.` : ""}`
+      : sk.olculen > n ? `Fark ${sayiTr(n)} ortak saatte hesaplanır; ${sayiTr(sk.olculen - n)} ölçüm saatinde program yok, o saatler farka girmez.`
+      : "Bütün program saatleri ölçülü; fark toplamların farkına eşittir.";
+    return { planlananMwh: P, planlananSaat: u.planlanan.saat, olculenMwh: G, olculenSaat: u.gerceklesen.saat, beklenenSaat: u.gerceklesen.beklenen_saat, ortakSaat: n,
+      farkMwh: F, dogrudanFarkMwh: dogrudan, ortakProgramMwh: u.sapma.ortak_program_mwh, ortakOlculenMwh: u.sapma.ortak_olculen_mwh, olcumsuzProgramMwh: olcumsuzProgram,
+      olcumsuzSaat, turetildi: false, aciklama, kaynak: "sunucu" };
+  }
   const turetilebilir = sayi(P) && sayi(G) && sayi(F) && n > 0 && n === u.gerceklesen.saat;
   const ortakOlculen = turetilebilir ? G : null;
   const ortakProgram = turetilebilir ? G! - F! : null;
@@ -149,7 +164,8 @@ export function saatKumesiOzeti(u: { planlanan: { mwh: number | null; saat: numb
     : `Bütün program saatleri ölçülü; fark toplamların farkına eşittir.`;
   else aciklama = `Fark yalnız ${sayiTr(n)} ortak saatte hesaplanır; planlanan (${sayiTr(u.planlanan.saat)} saat) ve ölçülen (${sayiTr(u.gerceklesen.saat)} saat) toplamları farklı saat kümelerindendir ve doğrudan çıkarılamaz.`;
   return { planlananMwh: P, planlananSaat: u.planlanan.saat, olculenMwh: G, olculenSaat: u.gerceklesen.saat, beklenenSaat: u.gerceklesen.beklenen_saat, ortakSaat: n,
-    farkMwh: F, dogrudanFarkMwh: dogrudan, ortakProgramMwh: ortakProgram, ortakOlculenMwh: ortakOlculen, olcumsuzProgramMwh: olcumsuzProgram, olcumsuzSaat, turetildi: turetilebilir, aciklama };
+    farkMwh: F, dogrudanFarkMwh: dogrudan, ortakProgramMwh: ortakProgram, ortakOlculenMwh: ortakOlculen, olcumsuzProgramMwh: olcumsuzProgram, olcumsuzSaat, turetildi: turetilebilir, aciklama,
+    kaynak: turetilebilir ? "turetilmis" : "yok" };
 }
 
 /** Ana tutarın yanındaki durum cümlesi: hesap durumu + fiyat kaynağı + ölçüm kapsamı + resmî bildirim. Tahsilat kaydı değildir. */
