@@ -292,27 +292,24 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
     : [];
 
   const yol = (ad: string, bant: string, alt: string, maddeler: string[], onerilen = false) => (
-    <Kart baslik={ad} sag={onerilen ? <span className="rozet rozet-ok">Önerilen</span> : undefined}>
-      <div className="sayi-buyuk" style={{ fontSize: 30,
-        color: onerilen ? "var(--marka)" : "var(--metin)" }}>{bant}</div>
-      <div className="t-ikincil" style={{ color: "var(--soluk)", marginBottom: 16 }}>{alt}</div>
-      <ul className="t-ikincil" style={{ color: "var(--ikincil)", paddingLeft: 17, margin: 0, lineHeight: 2 }}>
+    <Kart baslik={ad} className="yol-kart" sag={onerilen ? <span className="rozet rozet-ok">Önerilen</span> : undefined}>   {/* T2: satır içi stiller → .yol-* sınıfları; eylem alta sabit */}
+      <div className={"yol-bant" + (onerilen ? " onerilen" : "")}>{bant}</div>
+      <div className="yol-alt">{alt}</div>
+      <ul className="yol-maddeler">
         {maddeler.map((m) => <li key={m}>{m}</li>)}
       </ul>
-      {onerilen ? (
-        <button className="dugme dugme-ana" disabled={yukleniyor}
-          onClick={() => dosyaRef.current?.click()}
-          style={{ width: "100%", marginTop: 18 }}>
-          {yukleniyor ? "Dosya okunuyor…" : "Kalibre tahmine geç"}
-        </button>
-      ) : (
-        /* v2.93: hizli yol canlandi — uret_ve_kaydet HTTP'den. */
-        <button className="dugme" disabled={kosuyor || yukleniyor}
-          onClick={hizliKos}
-          style={{ width: "100%", marginTop: 18 }}>
-          {kosuyor ? "Tahmin hazırlanıyor… 10–20 sn" : "Hızlı tahminle devam et"}
-        </button>
-      )}
+      <div className="yol-eylem">
+        {onerilen ? (
+          <button className="dugme dugme-ana" disabled={yukleniyor} onClick={() => dosyaRef.current?.click()}>
+            {yukleniyor ? "Dosya okunuyor…" : "Kalibre tahmine geç"}
+          </button>
+        ) : (
+          /* v2.93: hizli yol canlandi — uret_ve_kaydet HTTP'den. */
+          <button className="dugme" disabled={kosuyor || yukleniyor} onClick={hizliKos}>
+            {kosuyor ? "Tahmin hazırlanıyor… 10–20 sn" : "Hızlı tahminle devam et"}
+          </button>
+        )}
+      </div>
     </Kart>
   );
 
@@ -327,8 +324,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
         onChange={(e) => { const d = e.target.files?.[0];
                            if (d) sec(d); e.target.value = ""; }} />
       {/* 23.10: karar/form kartları 1240 px'e kadar (okunur satır), veri tabloları tam genişlik — tek yerleşim kuralı */}
-      <div className="ızgara" style={{ gridTemplateColumns: "repeat(2, minmax(0,1fr))",
-                                       maxWidth: 1240 }}>
+      <div className="yol-izgara">
         {/* K4 (18.12.2026, §70 F5): eski yıllık sapma bantları (yüzde aralıkları) kanıtsızdı (arşivde yıllık holdout ölçümü yok) → kaldırıldı; test/panel/iddia-metni pini.
             Her cümle uygulamayla doğrulandı: hızlı tahmin veri istemez (uret_ve_kaydet), 02:00 UTC gece yayını + gün içi (kılavuz §6), kalibreyse kalibre
             model yoksa fizik (forecast_service); kalibrasyon kapısı calib_service.mod_b_kapisi: ≥100 temizlenmiş gündüz saati + örneklem dışı holdout

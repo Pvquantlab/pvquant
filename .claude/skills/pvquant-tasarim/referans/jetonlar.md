@@ -29,6 +29,8 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
 - **Eylem #B11F47 (vitrin):** yalnız düğme/bağlantı/odak; dekor ve grafikte yasak
   (tek istisna: R24 h1 vurgusu — emsaller.md).
 
+**T2 (19.12.2026):** koyu `--soluk` #8C95A8 → **#9AA3B5** — kart-içi yüzeyde (`--yuzey` = kart + %7 beyaz; KPI/ölçüt grubu zemini) 13,5 px soluk metin 4,44:1 (< 4,5) ölçüldü; yeni değer kart 6,5 · yüzey 5,3 · yüzey2 4,6; `--ikincil` 8,9 ile üç kademe korunur. Açık tema değişmedi.
+
 ## Renk rolleri (07.12.2026, Paket 1 — referans tasarım d91301a; `web/src/index.css :root` ve `[data-tema="koyu"]`)
 
 Beş rol, beş ayrı jeton ailesi; bir rolün jetonu başka role verilmez:
