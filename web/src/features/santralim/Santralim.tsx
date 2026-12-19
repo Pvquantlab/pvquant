@@ -862,15 +862,15 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               servis edilen tahmin (yanıt meta verisi; yoksa açıkça «bilgi yok») · kalibrasyon (kayıt + tarih) · hibrit uygunluğu · sapma etiketi
               «yıllık» değil: calibrations.quality_json.deviation_pct kalibrasyon penceresinde örneklem içi toplam sapmadır. */}
           <div className="md-dizi md-dizi-model">
-            <div><span className="e">Servis edilen tahmin</span>
+            <div className="md-uzun"><span className="e">Servis edilen tahmin</span>
               {md.yayin.durum === "yok"
                 ? <span className="cip">bilgi yok</span>
                 : <span className={`rozet ${md.yayin.durum === "var" ? "rozet-ok" : "rozet-notr"}`}>{md.yayin.metin}</span>}</div>
-            <div><span className="e">Kalibrasyon</span>
+            <div className="md-uzun"><span className="e">Kalibrasyon</span>
               <span className="d t-ikincil">{md.kalibrasyon.metin}{o.son_kalibrasyon ? ` · ${o.son_kalibrasyon}` : ""}</span></div>
-            {md.hibritMetni && <div><span className="e">Hibrit (Mod C)</span>
+            {md.hibritMetni && <div className="md-uzun"><span className="e">Hibrit (Mod C)</span>
               <span className="d t-ikincil">{md.hibritMetni}</span></div>}
-            {md.farkli && md.hibrit === "yok" && <div><span className="e">Not</span>
+            {md.farkli && md.hibrit === "yok" && <div className="md-uzun"><span className="e">Not</span>
               <span className="d t-ikincil">kalibrasyon kaydı (Mod {md.kalibrasyon.mod}) servis edilen tahminden farklı</span></div>}
             <div><span className="e">{SAPMA_ETIKETI} <small className="soluk">({SAPMA_NOTU})</small></span>
               <span className="d">{o.sapma_pct == null ? "—" : yuzdeTr(o.sapma_pct, 2)}</span></div>
