@@ -185,15 +185,15 @@ export function Mutabakat({ plantId }: { plantId: string }) {
           </div>
           <p className="form-not t-ikincil" style={{ marginTop: 10 }}>Her yükleme ayrı sürüm olarak saklanır; önceki yüklemeler silinmez, dönem ve sürüm başına en yeni yükleme hesaba girer. Ön bildirim (izleyen ayın 11'i) ve nihai bildirim (15'i, iş günü) ayrı yüklenebilir; dosyadaki «Uzlaştırma Durumu» alanı seçiminizden üstündür.</p>
           {o.donemler.length > 0 && (
-            <div className="grafik-kaydir" style={{ marginTop: 10 }}><table className="veri">
+            <div className="grafik-kaydir mut-yukleme-kap mut-kaydir" style={{ marginTop: 10 }}>{/* T3 (19.12): dar kapta yığın (container query), geniş kapta tablo */}<table className="veri">
               <thead><tr><th style={sol}>Dönem</th><th style={sol}>Sürüm</th><th style={sol}>Yükleme</th><th style={sol} title="Sürüm etiketinin resmî takvimle tutarlılığı; EPİAŞ'ın uzlaştırma durumu dosyadan doğrulanamaz">Takvim</th><th style={sol}>Dosya</th><th>Kalem</th></tr></thead>
               <tbody>{o.donemler.map((d) => (
                 <tr key={d.yukleme_id} style={d.yukleme_id === bil?.yukleme_id ? { fontWeight: 600 } : !d.gecerli ? { opacity: 0.7 } : undefined}>
                   <td style={sol}><button className="dugme kucuk" title="Bu dönemi ve sürümü göster" onClick={() => { setDonem(d.donem); setSurum(d.surum); }}>{ayAd(d.donem)}</button></td>
-                  <td style={sol}>{d.surum_etiket}{d.surum_kaynagi === "dosya" ? "" : <span className="soluk"> · {d.surum_kaynagi === "kullanici" ? "seçim" : "varsayılan"}</span>}{!d.gecerli && <span className="soluk"> · eski yükleme</span>}</td>
-                  <td style={{ ...sol, whiteSpace: "nowrap" }}>{saatTr(d.zaman)}</td>
-                  <td style={sol}><span className={`rozet rozet-kucuk ${d.surum_dogrulama.durum === "takvimden_once" ? "rozet-uyari" : "rozet-notr"}`} title={`${d.surum_dogrulama.aciklama} Takvim tarihi: ${gunTr(d.surum_dogrulama.beklenen_tarih)}.`}>{d.surum_dogrulama.durum === "takvimden_once" ? "takvimden önce" : "doğrulanmadı"}</span></td>
-                  <td style={{ ...sol, whiteSpace: "normal", overflowWrap: "anywhere" }}>{d.dosya_adi ?? "—"}</td><td className="mono">{sayiTr(d.kalem_sayisi)}</td></tr>))}</tbody>   {/* 16.11: dosya adı kırılabilir — Inter tabular rakamla tablo 1440'ta karta sığmıyordu (690/663 px) */}
+                  <td data-etiket="Sürüm" style={sol}>{d.surum_etiket}{d.surum_kaynagi === "dosya" ? "" : <span className="soluk"> · {d.surum_kaynagi === "kullanici" ? "seçim" : "varsayılan"}</span>}{!d.gecerli && <span className="soluk"> · eski yükleme</span>}</td>
+                  <td data-etiket="Yükleme" style={{ ...sol, whiteSpace: "nowrap" }}>{saatTr(d.zaman)}</td>
+                  <td data-etiket="Takvim" style={sol}><span className={`rozet rozet-kucuk ${d.surum_dogrulama.durum === "takvimden_once" ? "rozet-uyari" : "rozet-notr"}`} title={`${d.surum_dogrulama.aciklama} Takvim tarihi: ${gunTr(d.surum_dogrulama.beklenen_tarih)}.`}>{d.surum_dogrulama.durum === "takvimden_once" ? "takvimden önce" : "doğrulanmadı"}</span></td>
+                  <td data-etiket="Dosya" style={{ ...sol, whiteSpace: "normal", overflowWrap: "anywhere" }}>{d.dosya_adi ?? "—"}</td><td data-etiket="Kalem" className="mono">{sayiTr(d.kalem_sayisi)}</td></tr>))}</tbody>   {/* 16.11: dosya adı kırılabilir — Inter tabular rakamla tablo 1440'ta karta sığmıyordu (690/663 px) */}
             </table></div>)}
         </Kart>
         <Kart baslik="Hesaplamada kullanılan veriler" alt="PVQuant'ın bu dönem için saatlik yeniden hesabının girdileri; sonucun güvenilirliği bunlara bağlıdır"
@@ -249,7 +249,7 @@ export function Mutabakat({ plantId }: { plantId: string }) {
       <Kart baslik="Uzlaştırma kalemlerinin karşılaştırılması" alt={`${m.donem_etiket} dönemi; EPİAŞ bildirimi ↔ PVQuant yeniden hesabı; fark = PVQuant net − EPİAŞ net (artı: PVQuant daha çok alacak hesaplıyor); uyum alacak ve borç bileşenlerine ayrı bakılır`}
         sag={<Cipler items={[bil ? surumDurumu(bil) : "bildirim yok", g.etiket, `${sayiTr(hesaplanan.length)} karşılaştırılan`, `${sayiTr(digerler.length)} yalnız bildirim`]} />}>
         {m.satirlar.length === 0 ? <p className="soluk" style={{ margin: 0 }}>Bu dönem için ne bildirim ne de saatlik hesap var. Önce bildirim dosyasını yükleyin.</p> : (
-          <div className="grafik-kaydir"><table className="veri">
+          <div className="grafik-kaydir mut-kaydir">{/* T3 (19.12): ilk sütun en az 160 px; kaydırma ipucu */}<table className="veri mut-kalemler">
             <thead><tr><th style={sol}>Kalem</th><th title="EPİAŞ bildirimindeki alacak tutarı">EPİAŞ alacak (TL)</th><th title="EPİAŞ bildirimindeki borç tutarı">EPİAŞ borç (TL)</th>
               <th title="PVQuant yeniden hesabı: fazla üretim alacağı, YEK alacağı">PVQuant alacak (TL)</th><th title="PVQuant yeniden hesabı: eksik üretim borcu, KÜPST">PVQuant borç (TL)</th><th title="PVQuant net − EPİAŞ net; parantezde EPİAŞ netine oranı; alacak ve borç farkları ipucunda">Fark (TL)</th><th>Durum</th></tr></thead>
             <tbody>{hesaplanan.map(satir)}{digerler.map(satir)}</tbody>

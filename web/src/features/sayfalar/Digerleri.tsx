@@ -292,27 +292,24 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
     : [];
 
   const yol = (ad: string, bant: string, alt: string, maddeler: string[], onerilen = false) => (
-    <Kart baslik={ad} sag={onerilen ? <span className="rozet rozet-ok">Önerilen</span> : undefined}>
-      <div className="sayi-buyuk" style={{ fontSize: 30,
-        color: onerilen ? "var(--marka)" : "var(--metin)" }}>{bant}</div>
-      <div className="t-ikincil" style={{ color: "var(--soluk)", marginBottom: 16 }}>{alt}</div>
-      <ul className="t-ikincil" style={{ color: "var(--ikincil)", paddingLeft: 17, margin: 0, lineHeight: 2 }}>
+    <Kart baslik={ad} className="yol-kart" sag={onerilen ? <span className="rozet rozet-ok">Önerilen</span> : undefined}>   {/* T2: satır içi stiller → .yol-* sınıfları; eylem alta sabit */}
+      <div className={"yol-bant" + (onerilen ? " onerilen" : "")}>{bant}</div>
+      <div className="yol-alt">{alt}</div>
+      <ul className="yol-maddeler">
         {maddeler.map((m) => <li key={m}>{m}</li>)}
       </ul>
-      {onerilen ? (
-        <button className="dugme dugme-ana" disabled={yukleniyor}
-          onClick={() => dosyaRef.current?.click()}
-          style={{ width: "100%", marginTop: 18 }}>
-          {yukleniyor ? "Dosya okunuyor…" : "Kalibre tahmine geç"}
-        </button>
-      ) : (
-        /* v2.93: hizli yol canlandi — uret_ve_kaydet HTTP'den. */
-        <button className="dugme" disabled={kosuyor || yukleniyor}
-          onClick={hizliKos}
-          style={{ width: "100%", marginTop: 18 }}>
-          {kosuyor ? "Tahmin hazırlanıyor… 10–20 sn" : "Hızlı tahminle devam et"}
-        </button>
-      )}
+      <div className="yol-eylem">
+        {onerilen ? (
+          <button className="dugme dugme-ana" disabled={yukleniyor} onClick={() => dosyaRef.current?.click()}>
+            {yukleniyor ? "Dosya okunuyor…" : "Kalibre tahmine geç"}
+          </button>
+        ) : (
+          /* v2.93: hizli yol canlandi — uret_ve_kaydet HTTP'den. */
+          <button className="dugme" disabled={kosuyor || yukleniyor} onClick={hizliKos}>
+            {kosuyor ? "Tahmin hazırlanıyor… 10–20 sn" : "Hızlı tahminle devam et"}
+          </button>
+        )}
+      </div>
     </Kart>
   );
 
@@ -327,17 +324,25 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
         onChange={(e) => { const d = e.target.files?.[0];
                            if (d) sec(d); e.target.value = ""; }} />
       {/* 23.10: karar/form kartları 1240 px'e kadar (okunur satır), veri tabloları tam genişlik — tek yerleşim kuralı */}
-      <div className="ızgara" style={{ gridTemplateColumns: "repeat(2, minmax(0,1fr))",
-                                       maxWidth: 1240 }}>
-        {yol("Hızlı tahmin", "%5–10", "beklenen yıllık enerji sapması",
-          ["Veri yüklemeden, saniyeler içinde sonuç",
-           "Profesyonel meteoroloji verisiyle",
+      <div className="yol-izgara">
+        {/* K4 (18.12.2026, §70 F5): eski yıllık sapma bantları (yüzde aralıkları) kanıtsızdı (arşivde yıllık holdout ölçümü yok) → kaldırıldı; test/panel/iddia-metni pini.
+            Her cümle uygulamayla doğrulandı: hızlı tahmin veri istemez (uret_ve_kaydet), 02:00 UTC gece yayını + gün içi (kılavuz §6), kalibreyse kalibre
+            model yoksa fizik (forecast_service); kalibrasyon kapısı calib_service.mod_b_kapisi: ≥100 temizlenmiş gündüz saati + örneklem dışı holdout
+            ≥72 sa / ≥10 gün + tavanlar; kapıdan geçmezse kayıt yazılmaz, mevcut model korunur; aylık otomatik yenileme (aylik_kalibrasyon);
+            ilerleme Santralim › Hava verisi kaynakları › Kalibrasyon penceresi (n/100). */}
+        {yol("Hızlı tahmin", "Hemen başlayın", "üretim verisi yüklemeden",
+          ["Santral özellikleri ve profesyonel meteoroloji verisiyle saatlik üretim tahmini, saniyeler içinde",
+           "Her gece yeniden yayımlanır; gün içinde güncellenir",
            "Kalibre edilmiş santralde kalibre model, yoksa fiziksel model kullanılır"])}
-        {yol("Kalibre tahmin", "%1–3", "beklenen yıllık enerji sapması",
-          ["Model geçmiş üretiminize uyarlanır",
-           "Panel yönü bilinmiyorsa varsayılan kullanılır",
-           "En az 3 ay SCADA verisi; önerilen 12 ay"], true)}
+        {yol("Kalibre tahmin", "Santralinize uyarlayın", "geçmiş üretim verinizle kalibrasyon",
+          ["Model santralinizin geçmiş üretimine uyarlanır; ölçümleriniz güncel kaldıkça (son 60 gün) her ay otomatik yenilenir",
+           "Kalibrasyon kapısı: en az 100 temizlenmiş gündüz saati ve örneklem dışı doğrulama (en az 72 saat, 10 gün); geçilmezse mevcut model korunur",
+           "Daha uzun geçmiş (farklı mevsimler) kalibrasyonu güçlendirir; panel yönü bilinmiyorsa varsayılan kullanılır"], true)}
       </div>
+      <p className="t-ikincil" style={{ color: "var(--ikincil)", maxWidth: 900, margin: "12px 0 0", lineHeight: 1.65 }}>
+        Tahminlerimizin başarısını kendi santralinizin gerçekleşen üretimiyle ölçün: Doğruluk sayfası her gece günün tahminini ölçümle karşılaştırır,
+        sonuç gizlenmez ve düzeltilmez. Kalibrasyon ilerlemesi Santralim › Hava verisi kaynakları kartında görünür.
+      </p>
 
       {kosuHata && (
         <p className="t-ikincil" style={{ color: "var(--ikincil)", maxWidth: 900, margin: "14px 0 0", lineHeight: 1.65 }}>{kosuHata}</p>
@@ -608,8 +613,8 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
       )}
 
       <p className="t-ikincil" style={{ color: "var(--soluk)", marginTop: 16, maxWidth: 900 }}>
-        Veriniz azsa endişelenmeyin: 3 aydan kısa veriyle de başlayabilirsiniz;
-        hızlı tahminle başlayıp sonra kalibre tahmine geçmenizi öneririz.
+        Veriniz azsa endişelenmeyin: hızlı tahminle hemen başlayın; ölçüm biriktikçe kalibre tahmine geçin.
+        Veri henüz kalibrasyon kapısını geçmiyorsa tahmin fiziksel modelle sürer, kalibrasyon kapı geçilince otomatik devreye girer.
       </p>
       <EpiasUretimKarti plantId={plantId} />
       <GeceIsleriKarti />
@@ -767,8 +772,8 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
         {/* 23.10 altıncı tur: pasif düğmenin nedeni yalnız title'da (üzerine gelince) kalmıyor — altında açık yazı;
             davranış aynı (disabled). Satır içi opacity/cursor .dugme:disabled kuralıyla zaten sağlanıyor. */}
         <button className="dugme" disabled
-          title="Kalibrasyon her ay otomatik yenilenir; elle yeniden kalibrasyon henüz panelde değil">Yeniden kalibre et</button>
-        <span className="soluk t-etiket" style={{ textAlign: "right" }}>her ay otomatik yenilenir; elle yenileme henüz panelde değil</span>
+          title="Kalibrasyon, ölçüm güncel kaldıkça (son 60 gün) her ay otomatik yenilenir ve kapıyı geçerse devreye girer; elle yeniden kalibrasyon henüz panelde değil">Yeniden kalibre et</button>
+        <span className="soluk t-etiket" style={{ textAlign: "right" }}>ölçüm güncel kaldıkça her ay otomatik yenilenir; elle yenileme henüz panelde değil</span>
       </span>}>
       <div className="akis">
       <section className="bolum">
@@ -777,7 +782,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
         <Kart baslik="Aktif kalibrasyon yok">
           <div className="bos-durum">
             <div className="bos-bas">Bu santral için aktif bir kalibrasyon kaydı yok.</div>
-            <p>SCADA verisi yükleyip kalibre tahmine geçtiğinizde bu sayfa kendiliğinden dolar; kalibrasyon her ay otomatik yenilenir.</p>
+            <p>SCADA verisi yükleyip kalibre tahmine geçtiğinizde bu sayfa kendiliğinden dolar; kalibrasyon, ölçümleriniz güncel kaldıkça her ay otomatik yenilenir (kabul kapısını geçmezse mevcut model korunur).</p>
           </div>
         </Kart>
       )}
