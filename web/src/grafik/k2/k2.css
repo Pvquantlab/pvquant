@@ -274,7 +274,10 @@
 .k2s .s-sifir { stroke: var(--c-p50); stroke-width: 2px; shape-rendering: crispEdges; }   /* gerçek sıfır tahmin günü: tabanda kobalt tik + «0» */
 .k2s .b-dis { stroke: var(--c-p50); stroke-opacity: var(--a-bant-kontur); stroke-width: 1px; }   /* koyu: dış bant ince kontur %26 */
 .k2s .g-bosluk-desen { stroke: var(--c-isaret); stroke-opacity: .22; }
-.k2s .s-sutun-olc { fill: var(--c-olculen); }   /* ölçülen tam opak */
+.k2s .s-sutun-olc { fill: var(--c-olculen); }
+.k2s .s-gecmis-olcumsuz { fill: url(#k2s-gecmis-olcumsuz-desen); stroke: var(--c-p50-gecmis); stroke-width: 1px; }   /* K8.2: bugün, ölçümsüz geçmiş saatlerin P50'si — taralı gri; ölçülen değil */
+.k2s .s-go-zemin { fill: var(--c-bant-dis); }
+.k2s .s-go-cizgi { stroke: var(--c-p50-gecmis); }   /* ölçülen tam opak */
 .k2s .s-kismi { stroke: var(--c-metin); stroke-width: 1px; stroke-dasharray: 3 2; }   /* kısmi gün: kesikli çerçeve, dolgu TAM (+ «*») */
 .k2s .s-gecmis-p50 { stroke: var(--c-p50-gecmis); stroke-width: 2px; stroke-dasharray: 4 2; shape-rendering: crispEdges; }
 .k2s .s-biyik { stroke: var(--c-metin-2); stroke-width: 1px; shape-rendering: crispEdges; }
@@ -296,5 +299,7 @@
 .k2s .k2-metrik dd.u { color: var(--c-uyari); }
 .k2s.k2-dar .k2-metrik { gap: 4px 18px; min-height: 0; }
 .k2s.k2-dar .k2-metrik dd { font-size: 14px; }
-.k2s.k2-dar .k2-metrik > div.ikincil { display: none; }
+.k2s.k2-dar .k2-metrik > div.ikincil { display: flex; flex-direction: row; align-items: baseline; gap: 6px; flex: 1 1 100%; }   /* K8.2: 375 px'te «Tahmini gün toplamı» vb. gizlenmez; tek sıkışık satır */
+.k2s.k2-dar .k2-metrik > div.ikincil dd { font-size: 13px; line-height: 18px; }
+.k2s.k2-dar .k2-metrik > div.ikincil dd small { margin-left: 4px; }
 .k2s.k2-dar .k2-metrik dt, .k2s.k2-dar .k2-metrik dd { white-space: normal; }   /* tur 6: dar ekranda metrik etiketleri sarar (iç taşma 0) */
