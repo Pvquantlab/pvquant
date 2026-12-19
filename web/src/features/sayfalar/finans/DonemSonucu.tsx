@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, ornekKip } from "../../../api/client";
 import type { DengesizlikSaatlik, FinansBilesen, FinansMercekAd, FinansalEtki as FinansalEtkiT } from "../../../api/types";
 import { MERCEK_AD, REJIM_AD, mercekSec, sorumluMetni } from "../../../lib/finansMercek";
-import { KAYNAK_KISA, KALEM_AD, MERCEK_BASLIK, MERCEK_KISA, ONERI_TUR_AD, SAYFA_AD, ilkCumle, mwh1, onerileriSirala, oneriBaslik, ozetCumlesi, tlIsaretli, tlTam } from "../../../lib/finansMetin";
+import { KAYNAK_KISA, KALEM_AD, MERCEK_BASLIK, MERCEK_KISA, ONERI_TUR_AD, SAYFA_AD, ilkCumle, mwh1, onerileriSirala, oneriBaslik, ozetCumlesi, tlIsaretli, tlTam, durumCumlesi, programFarkiNotu, saatKumesiOzeti, tahminHatasiMetni, yuvarlamaNotu } from "../../../lib/finansMetin";   // K6 (§70 F4)
 import { HesapDurumu, Kart, Katla, SatirlarIskeleti, sayiTr } from "../parcalar";
 import { yuzdeTr } from "../../../lib/bicim";
 import { BILESEN_SUTUN, KART, Nitelik, Uyarilar, saatYaz, sol, type Baglam } from "./ortak";
@@ -36,6 +36,8 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
   const oneriler = onerileriSirala(o.oneriler); const ilkUc = oneriler.slice(0, 3); const kalan = oneriler.slice(3); let anaVerildi = false;
   const hesapZamani = o.kayitli ? `gece hesabı, ${saatYaz(o.hesap_zamani ?? m.hesap_zamani)}` : m.senaryo ? "senaryo hesabı" : `anlık hesap, ${saatYaz(m.hesap_zamani)}`;
   const nedenToplamKwh = du.kayip?.toplam_kayip_kwh ?? null;
+  // K6 (§70 F4): saat kümesi özeti, durum cümlesi, yuvarlama notu, tahmin hatası metni — hepsi aynı API yanıtından, formül yok
+  const sk = saatKumesiOzeti(u); const durum = durumCumlesi(o); const yuvarlama = yuvarlamaNotu(mk.bilesenler, top.tutar_tl); const thM = tahminHatasiMetni(th); const pfNot = programFarkiNotu(th, u.sapma.ortak_saat);
   return (
     <div className="akis fem-akis">
       <Uyarilar uyarilar={o.uyarilar} plantId={ctx.plantId} />
@@ -55,6 +57,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
               </div>
               <p className="fem-ozet-cumle">{top.tutar_tl == null ? `Toplam verilmedi: ${top.eksik.length ? `${top.eksik.map((k) => KALEM_AD[k] ?? k).join(", ")} hesaplanamadı.` : "toplanacak kalem yok."}` : ozet ? ozet.metin : kismi ? "Kapsam kısmi olduğu için özet cümlesi kurulmadı; kalemler aşağıda." : mk.kaynak === "eski_kayit" ? mk.notlar[0] : "Gelir kalemi ayrışmadığı için özet cümlesi kurulmadı."}</p>
               <p className="fem-not">{MERCEK_KISA[mk.ad === "eski" ? "nakit" : mk.ad]} {rejim ? `Gelir tabanı: ${REJIM_AD[rejim] ?? rejim}.` : ""}</p>
+              <p className="fem-not fem-durum-cumlesi">{durum}{yuvarlama ? ` ${yuvarlama}` : ""}</p>
             </div>
             <KopruCubugu bilesenler={mk.bilesenler} toplam={top} id="fem-kopru" />
           </div>
@@ -71,6 +74,14 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
               <b>{sayiTr(u.gerceklesen.saat)} / {sayiTr(u.gerceklesen.beklenen_saat)} saat</b>
               <span className="soluk">{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.sinir_etiket}{kapsama && Object.keys(kapsama.dislanan).length ? `; dışlanan ${Object.entries(kapsama.dislanan).map(([k, v]) => `${k} ${sayiTr(v)}`).join(", ")}` : ""}</span>
             </div>
+            {/* K6 (§70 F4): toplamlar farklı saat kümelerinden — çubuklar 744/720 saat, Fark 720 ortak saat; türetilen ortak-saat toplamları yalnız ortak = ölçülen saat ise */}
+            <dl className="kunye fem-kunye fem-saat-kumesi">
+              <div><dt>Planlanan program</dt><dd>{sk.planlananMwh == null ? "—" : `${mwh1(sk.planlananMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.planlananSaat)} saat, programı olan tüm saatler</span></dd></div>
+              <div><dt>Ölçülen üretim</dt><dd>{sk.olculenMwh == null ? "—" : `${mwh1(sk.olculenMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.olculenSaat)} / {sayiTr(sk.beklenenSaat)} saat</span></dd></div>
+              <div><dt>Ortak saatlerde program</dt><dd>{sk.ortakProgramMwh == null ? "—" : `${mwh1(sk.ortakProgramMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.ortakSaat)} ortak saat{sk.kaynak === "sunucu" ? "; sunucu hesabı" : sk.turetildi ? "; ölçülen − fark (türetilmiş)" : "; türetilemedi"}</span></dd></div>
+              <div><dt>Ölçümsüz saatlerin programı</dt><dd>{sk.olcumsuzProgramMwh == null ? "—" : `${mwh1(sk.olcumsuzProgramMwh)} MWh`}<span className="kunye-not">{sayiTr(sk.olcumsuzSaat)} saat; farka girmez</span></dd></div>
+            </dl>
+            <p className="fem-not">{sk.aciklama}</p>
           </div>
         </div>
       </section>
@@ -79,10 +90,10 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
           <Kart baslik={KART.neden.baslik} alt={KART.neden.alt}>
             {du.kayip?.durum === "ok" ? <>
               <NedenCubuklari siniflar={du.siniflar} />
-              <p className="fem-not">{(du.kayip?.veri_saat ?? 0) === 0 ? "Ölçüm olmadığından neden dağılımı kurulmadı." : nedenToplamKwh != null ? `Neden dağılımı toplamı ${mwh1(nedenToplamKwh / 1000)} MWh (beklenen üretime göre).` : ""} {th.n_saat ? `Program farkı: eksik ${mwh1(th.eksik_mwh ?? 0)} MWh, fazla ${mwh1(th.fazla_mwh ?? 0)} MWh (programa göre).` : ""} İki referans farklı; birbirine eklenmez.</p>
+              <p className="fem-not">{(du.kayip?.veri_saat ?? 0) === 0 ? "Ölçüm olmadığından neden dağılımı kurulmadı." : nedenToplamKwh != null ? `Neden dağılımı toplamı ${mwh1(nedenToplamKwh / 1000)} MWh (beklenen üretime göre).` : ""} {pfNot ?? ""} Neden dağılımı beklenen üretime, program farkı programa göredir; birbirine eklenmez.</p>
             </> : <div className="bos-durum"><div className="bos-bas">Neden ayrışımı yapılmadı</div><p>{du.kayip?.durum === "yetersiz" ? "Dönemde üretim mümkün saat yetersiz." : "Beklenen üretim verisi olmadığından neden ayrışımı yapılmadı."}</p></div>}
             <dl className="fem-olcutler">
-              <div><dt>Tahmin hatası</dt><dd>{th.wmape != null ? yuzdeTr(th.wmape, 1) : "Hesaplanmadı"}</dd></div>
+              <div><dt>Tahmin hatası</dt><dd>{thM.dogrulamaYok ? <span className="kunye-durum eksik">{thM.deger}</span> : thM.deger}<small>{thM.not}{thM.dogrulamaYok ? <> <a href={`#dogruluk/${ctx.plantId}`}>Doğruluk sayfası</a></> : null}</small></dd></div>
               <div><dt>Enerji performansı</dt><dd>{du.kayip?.epi != null ? yuzdeTr(du.kayip.epi * 100, 1) : "Hesaplanmadı"}</dd></div>
               <div><dt>Gelir kaybı tahmini</dt><dd>{du.kayip?.toplam_kayip_tl != null && (du.kayip.veri_saat ?? 0) > 0 ? `${tlTam(du.kayip.toplam_kayip_tl)} TL` : "Hesaplanmadı"}</dd></div>
             </dl>
@@ -115,6 +126,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
                 {digerleri.length > 0 && <tr><td colSpan={7} className="etiket-ust" style={{ ...sol, paddingTop: 14 }}>Toplama girmeyen kalemler</td></tr>}
                 {digerleri.map((b) => <KalemSatiri key={b.kod} b={b} />)}
               </tbody></table></div>
+            {yuvarlama && <p className="fem-not">{yuvarlama}</p>}
             <dl className="kunye fem-kunye">
               <div><dt>Gelir tabanı</dt><dd>{rejim ? REJIM_AD[rejim] ?? rejim : "—"}<span className="kunye-not">{o.gelir.tarife.etiket}{o.gelir.tarife.ortalama_fiyat_tl_mwh != null && `; ortalama ${sayiTr(o.gelir.tarife.ortalama_fiyat_tl_mwh, 0)} TL/MWh`}</span></dd></div>
               <div><dt>Dengesizlik sorumlusu</dt><dd>{sorumlu ? sorumluMetni(sorumlu, rejim) : "—"}{sorumlu && !sorumlu.dogrulandi && <span className="kunye-not">{sorumlu.kaynak}</span>}</dd></div>

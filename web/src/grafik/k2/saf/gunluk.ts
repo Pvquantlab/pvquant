@@ -13,6 +13,9 @@ export type GunlukGun = {
   p50Eslesen: number | null;
   /** bugün: ölçülen şimdiye kadar (kWh) ve kalan Σ P50 (kWh) */
   olculenSimdiyeKadar: number | null; kalanP50: number | null;
+  /** K8.2 (19.12.2026): bugün, geçmiş saatlerden ÖLÇÜMÜ OLMAYANLARIN Σ P50'si (kWh) ve saat sayısı — sütunda taralı «geçmiş saat P50 (ölçüm yok)»;
+   *  ölçülen değildir, toplamlara EKLENMEZ (K1: gün toplamı «hesaplanamadı» kuralı değişmez) */
+  eksikGecmisP50: number | null; eksikGecmisSaat: number;
   /** program/geçmiş tahmin mi: günün tüm saatleri geçmişteyse */
   gecmisTahmin: boolean;
   /** dilim sınırı artefaktı: kısmi uç gün ve pencerede sıfırdan büyük hiçbir değer yok (gece kırpığı) — GERÇEK sıfır tahmin günü değildir (tam gün) */
@@ -39,6 +42,8 @@ export function gunlukSerit(v: Veri): GunlukGun[] {
       p50Eslesen: gecmis && olc.length ? topla(olc, (s) => s.p50) : null,
       olculenSimdiyeKadar: bugun ? gec.filter((s) => s.olculen != null).reduce((a, s) => a + (s.olculen as number), 0) : null,
       kalanP50: bugun ? topla(kal, (s) => s.p50) : null,
+      eksikGecmisP50: bugun ? topla(gec.filter((s) => s.olculen == null && s.p50 != null), (s) => s.p50) : null,
+      eksikGecmisSaat: bugun ? gec.filter((s) => s.olculen == null).length : 0,
       gecmisTahmin: gecmis,
       sinirArtefakti: ss.length < 24 && !ss.some((s) => [s.p10, s.p25, s.p50, s.p75, s.p90, s.olculen].some((x) => x != null && x > 0)),
     };

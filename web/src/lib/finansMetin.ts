@@ -122,3 +122,88 @@ export function eksenTavani(enb: number): number {
   const us = 10 ** Math.floor(Math.log10(v)); const kat = v / us;
   return (kat <= 1 ? 1 : kat <= 2 ? 2 : kat <= 5 ? 5 : 10) * us;
 }
+
+// ---------------------------------------------------------------- K6 (19.12.2026, §70 F4) — saat kümesi, hesap durumu, yuvarlama ve tahmin hatası metinleri (SAF)
+/** Üretim ve program saat kümeleri. Toplamlar farklı saat kümelerindendir: planlanan = programı olan TÜM saatler, ölçülen = ölçümü olan saatler,
+ *  fark = yalnız ikisinin birlikte olduğu (ortak) saatlerde gerçekleşen − program (finansal_etki_service.uretim_ozeti_saf). Ortak saat sayısı ölçülen
+ *  saat sayısına eşitse (her ölçümlü saatin programı var) ortak saatlerdeki program ve ölçüm toplamları API alanlarından TÜRETİLİR (ölçülen − fark);
+ *  değilse türetilmez («—»). Uydurma değer yok. */
+export type SaatKumesiOzeti = {
+  planlananMwh: number | null; planlananSaat: number; olculenMwh: number | null; olculenSaat: number; beklenenSaat: number; ortakSaat: number;
+  farkMwh: number | null; dogrudanFarkMwh: number | null; ortakProgramMwh: number | null; ortakOlculenMwh: number | null; olcumsuzProgramMwh: number | null;
+  olcumsuzSaat: number; turetildi: boolean; aciklama: string;
+  /** K8.4: değerlerin kaynağı — «sunucu» (API saat kümesi alanları) | «turetilmis» (eski API, web çıkarımı) | «yok» */
+  kaynak: "sunucu" | "turetilmis" | "yok";
+};
+export function saatKumesiOzeti(u: { planlanan: { mwh: number | null; saat: number }; gerceklesen: { mwh: number | null; saat: number; beklenen_saat: number };
+                                      sapma: { mwh: number | null; ortak_saat: number; ortak_program_mwh?: number | null; ortak_olculen_mwh?: number | null; olcumsuz_program_mwh?: number | null;
+                                               saat_kumesi?: { ortak: number; planlanan: number; olculen: number; program_olcumsuz: number } | null } }): SaatKumesiOzeti {
+  const P = u.planlanan.mwh, G = u.gerceklesen.mwh, F = u.sapma.mwh, n = u.sapma.ortak_saat;
+  const sayi = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+  const dogrudan = sayi(P) && sayi(G) ? G - P : null;
+  const sk = u.sapma.saat_kumesi;
+  if (sk && n > 0 && sayi(F) && sayi(u.sapma.ortak_program_mwh) && sayi(u.sapma.ortak_olculen_mwh)) {   // K8.4: sunucu değerleri (gerçek saat kümesi); ölçümsüz program None → 0 MWh değil «—»
+    const olcumsuzSaat = sk.program_olcumsuz, olcumsuzProgram = sayi(u.sapma.olcumsuz_program_mwh) ? u.sapma.olcumsuz_program_mwh : (olcumsuzSaat === 0 ? 0 : null);
+    const aciklama = olcumsuzSaat > 0
+      ? `Fark yalnız ${sayiTr(n)} ortak saatte hesaplanır (sunucu saat kümesi). ${sayi(dogrudan) ? `Toplamların doğrudan farkı (${mwh1(dogrudan)} MWh) ` : "Toplamların farkı "}ölçümsüz ${sayiTr(olcumsuzSaat)} saatin programını${olcumsuzProgram == null ? "" : ` (${mwh1(olcumsuzProgram)} MWh)`} da içerir; bu saatlerde ölçüm 0 sayılmaz, karşılaştırmaya girmez.${sk.olculen > n ? ` ${sayiTr(sk.olculen - n)} ölçüm saatinde program yok; o saatler de farka girmez.` : ""}`
+      : sk.olculen > n ? `Fark ${sayiTr(n)} ortak saatte hesaplanır; ${sayiTr(sk.olculen - n)} ölçüm saatinde program yok, o saatler farka girmez.`
+      : "Bütün program saatleri ölçülü; fark toplamların farkına eşittir.";
+    return { planlananMwh: P, planlananSaat: u.planlanan.saat, olculenMwh: G, olculenSaat: u.gerceklesen.saat, beklenenSaat: u.gerceklesen.beklenen_saat, ortakSaat: n,
+      farkMwh: F, dogrudanFarkMwh: dogrudan, ortakProgramMwh: u.sapma.ortak_program_mwh, ortakOlculenMwh: u.sapma.ortak_olculen_mwh, olcumsuzProgramMwh: olcumsuzProgram,
+      olcumsuzSaat, turetildi: false, aciklama, kaynak: "sunucu" };
+  }
+  const turetilebilir = sayi(P) && sayi(G) && sayi(F) && n > 0 && n === u.gerceklesen.saat;
+  const ortakOlculen = turetilebilir ? G : null;
+  const ortakProgram = turetilebilir ? G! - F! : null;
+  const olcumsuzProgram = turetilebilir ? P! - ortakProgram! : null;
+  const olcumsuzSaat = Math.max(0, u.planlanan.saat - n);
+  let aciklama: string;
+  if (!sayi(F) || n === 0) aciklama = "Program ve ölçümün birlikte olduğu saat yok; fark hesaplanmadı.";
+  else if (turetilebilir) aciklama = olcumsuzSaat > 0
+    ? `Fark yalnız ${sayiTr(n)} ortak saatte hesaplanır. Toplamların doğrudan farkı (${mwh1(dogrudan!)} MWh) ölçümsüz ${sayiTr(olcumsuzSaat)} saatin programını (${mwh1(olcumsuzProgram!)} MWh) da içerir; bu saatlerde ölçüm 0 sayılmaz, karşılaştırmaya girmez.`
+    : `Bütün program saatleri ölçülü; fark toplamların farkına eşittir.`;
+  else aciklama = `Fark yalnız ${sayiTr(n)} ortak saatte hesaplanır; planlanan (${sayiTr(u.planlanan.saat)} saat) ve ölçülen (${sayiTr(u.gerceklesen.saat)} saat) toplamları farklı saat kümelerindendir ve doğrudan çıkarılamaz.`;
+  return { planlananMwh: P, planlananSaat: u.planlanan.saat, olculenMwh: G, olculenSaat: u.gerceklesen.saat, beklenenSaat: u.gerceklesen.beklenen_saat, ortakSaat: n,
+    farkMwh: F, dogrudanFarkMwh: dogrudan, ortakProgramMwh: ortakProgram, ortakOlculenMwh: ortakOlculen, olcumsuzProgramMwh: olcumsuzProgram, olcumsuzSaat, turetildi: turetilebilir, aciklama,
+    kaynak: turetilebilir ? "turetilmis" : "yok" };
+}
+
+/** Ana tutarın yanındaki durum cümlesi: hesap durumu + fiyat kaynağı + ölçüm kapsamı + resmî bildirim. Tahsilat kaydı değildir. */
+export const HESAP_DURUMU_AD: Record<string, string> = { tam: "tam hesap", kismi: "kısmi hesap", senaryo: "senaryo", hesaplanamadi: "hesaplanamadı" };
+export function durumCumlesi(o: { meta: { hesap_durumu?: string | null; senaryo?: unknown }; uzlastirma: { fiyat: { epias_saat: number; senaryo_saat: number }; resmi: { bilesenler: unknown[] } };
+                               uretim: { gerceklesen: { saat: number; beklenen_saat: number } }; donem: { saat: number } }): string {
+  const d = o.meta.hesap_durumu ?? (o.meta.senaryo ? "senaryo" : null);
+  const parcalar: string[] = [];
+  parcalar.push(d ? `Hesap durumu: ${HESAP_DURUMU_AD[d] ?? d}` : "Hesap durumu: belirtilmedi");
+  const f = o.uzlastirma.fiyat; const toplam = f.epias_saat + f.senaryo_saat;
+  parcalar.push(f.senaryo_saat > 0 ? `fiyat: ${sayiTr(f.epias_saat)} saat EPİAŞ, ${sayiTr(f.senaryo_saat)} saat senaryo${toplam ? ` (${sayiTr(toplam)} saatten)` : ""}` : "fiyat: EPİAŞ saatlik");
+  const g = o.uretim.gerceklesen;
+  parcalar.push(g.beklenen_saat ? `ölçüm ${sayiTr(g.saat)} / ${sayiTr(g.beklenen_saat)} saat` : "ölçüm yok");
+  parcalar.push(o.uzlastirma.resmi.bilesenler.length > 0 ? "EPİAŞ uzlaştırma bildirimi yüklü" : "EPİAŞ uzlaştırma bildirimi yok (ön hesap)");
+  return parcalar.join(" · ") + ". Tahsilat ya da fatura kaydı değildir.";
+}
+
+/** Yuvarlama notu: kalemler tam liraya ayrı yuvarlandığında yuvarlanmış kalem toplamı, yuvarlanmış net tutardan ±1 TL ayrışabilir.
+ *  Yalnız gerçekten ayrışıyorsa metin döner; hiçbir tutar değiştirilmez (kaynak hassasiyeti korunur). */
+export function yuvarlamaNotu(bilesenler: { tutar_tl: number | null; toplanir: boolean }[], toplamTl: number | null): string | null {
+  if (toplamTl == null || !Number.isFinite(toplamTl)) return null;
+  const girenler = bilesenler.filter((b) => b.toplanir && b.tutar_tl != null && Number.isFinite(b.tutar_tl as number));
+  if (girenler.length === 0) return null;
+  const kalemToplami = girenler.reduce((a, b) => a + Math.round(b.tutar_tl as number), 0);
+  const fark = kalemToplami - Math.round(toplamTl);
+  if (fark === 0) return null;
+  return `Kalemler tam liraya ayrı yuvarlanır; gösterilen kalemlerin toplamı (${tlTam(kalemToplami)} TL) net tutardan ${sayiTr(Math.abs(fark))} TL ${fark > 0 ? "fazla" : "eksik"} görünür. Hesap tam hassasiyetle yapılır, yalnız gösterim yuvarlanır.`;
+}
+
+/** «Tahmin hatası» ölçütü: dönem için doğrulama kaydı yoksa uydurulmaz; Doğruluk sayfası farklı pencere (30/60/90 gün) kullanır, oradaki değer bu dönemin karşılığı değildir. */
+export function tahminHatasiMetni(th: { wmape: number | null; dogrulama_n_saat?: number | null; n_saat: number }): { deger: string; not: string; dogrulamaYok: boolean } {
+  if (th.wmape == null || !Number.isFinite(th.wmape)) return { deger: "Doğrulama kaydı yok", not: "Bu takvim dönemi için saat saat doğrulama kaydı oluşmadı; Doğruluk sayfasındaki 30/60/90 günlük değerler bu dönemin karşılığı değildir.", dogrulamaYok: true };
+  return { deger: `%${sayiTr(th.wmape, 1)}`, not: th.dogrulama_n_saat ? `WMAPE, ${sayiTr(th.dogrulama_n_saat)} doğrulanmış gündüz saatinde` : "WMAPE, dönemin doğrulama kaydından", dogrulamaYok: false };
+}
+
+/** «Program farkı» notu: dusukluk.tahmin_hatasi öneri+ölçüm+fiyat birlikte olan saatlerde (dengesizlik çekirdeği); «Fark» satırı bildirilen program dâhil ortak saatlerde — saat kümeleri farklı. */
+export function programFarkiNotu(th: { n_saat: number; eksik_mwh: number | null; fazla_mwh: number | null; net_mwh: number | null }, ortakSaat: number): string | null {
+  if (!th.n_saat) return null;
+  const farkli = th.n_saat !== ortakSaat;
+  return `Program farkı (${sayiTr(th.n_saat)} saat; öneri, ölçüm ve fiyat birlikte olan saatler): eksik ${mwh1(th.eksik_mwh ?? 0)} MWh, fazla ${mwh1(th.fazla_mwh ?? 0)} MWh${th.net_mwh != null ? `, net ${th.net_mwh < 0 ? "−" : th.net_mwh > 0 ? "+" : ""}${mwh1(Math.abs(th.net_mwh))} MWh` : ""}.${farkli ? ` «Fark» satırı ${sayiTr(ortakSaat)} ortak saatte (bildirilen program dâhil) hesaplanır; iki saat kümesi farklıdır, değerler birbirine eklenmez.` : " «Fark» satırıyla aynı saat kümesi."}`;
+}
