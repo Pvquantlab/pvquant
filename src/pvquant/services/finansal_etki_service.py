@@ -286,7 +286,14 @@ def uretim_ozeti_saf(donem: dict, izgara: pd.DatetimeIndex, df: pd.DataFrame, bi
                            "kaynak_saat": {str(k): int(v) for k, v in uk.dropna().value_counts().items()}, "kapsama": olcum_dokum},
            "tahmin": {"mwh": _mwh(oneri), "saat": int(oneri.notna().sum()), "etiket": "gün öncesi tahmin (P50)"},
            "sapma": {"mwh": sapma, "pct": pct, "yon": yon, "ortak_saat": int(ortak.sum()), "etiket": "gerçekleşen − program (artı = fazla üretim)",
-                     "tahmine_gore_mwh": tahmin_sapma, "tahmin_ortak_saat": int(ortak_t.sum())},
+                     "tahmine_gore_mwh": tahmin_sapma, "tahmin_ortak_saat": int(ortak_t.sum()),
+                     # K8.4 (19.12.2026): farkın GERÇEK saat kümesi sunucudan — web türetmez. ortak = program ∧ ölçüm; ölçüm NaN = eksik (0 değil);
+                     # ölçülen 0 kW ölçümdür (ortak kümeye girer). Toplamlar yalnız ilgili saatlerde; küme boşsa None (uydurma yok).
+                     "ortak_program_mwh": _mwh(prog[ortak]), "ortak_olculen_mwh": _mwh(ger[ortak]),
+                     "olcumsuz_program_mwh": _mwh(prog[prog.notna() & ger.isna()]), "programsiz_olculen_mwh": _mwh(ger[ger.notna() & prog.isna()]),
+                     "saat_kumesi": {"ortak": int(ortak.sum()), "planlanan": int(prog.notna().sum()), "olculen": int(ger.notna().sum()),
+                                     "program_olcumsuz": int((prog.notna() & ger.isna()).sum()), "olculen_programsiz": int((ger.notna() & prog.isna()).sum()),
+                                     "izgara": int(len(izgara))}},
            "kapasite_kwp": kapasite_kwp, "surum": SURUM, "sozluk_surumu": fn.SOZLUK_SURUMU, "notlar": []}
     if ortak.sum() < ger.notna().sum():
         out["notlar"].append(f"Sapma {int(ortak.sum())} ortak saatte hesaplandı; {int(ger.notna().sum() - ortak.sum())} ölçüm saatinde program yok.")

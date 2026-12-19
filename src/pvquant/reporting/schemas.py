@@ -92,7 +92,7 @@ class IndependentValidationReference(BaseModel):
     hours: int
     wmape_pct: float | None = None
     model_wmape_pct: float | None = Field(default=None, description="PVQuant WMAPE, aynı saat kümesinde")
-    skill_pct: float | None = Field(default=None, description="1 − WMAPE/WMAPE_ref, puan; pozitif = PVQuant daha iyi")
+    skill_pct: float | None = Field(default=None, description="göreli iyileşme (%) = 100·(1 − WMAPE/WMAPE_ref); yüzde puanı DEĞİL; pozitif = PVQuant daha iyi")   # K3: açıklama düzeltildi, alan adı/şekil aynı
     verdict: str | None = None
     note: str | None = None
 
