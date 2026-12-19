@@ -9,6 +9,7 @@ export const ornekOzet: SantralOzeti = {
   lat: 37.87, lon: 32.49, tz: "Europe/Istanbul",
   egim_azimut: "20° / 180° (varsayılan)",
   mod: "C", model_adi: "Hibrit", sapma_pct: 1.65, son_kalibrasyon: "29 Tem 2026",
+  golge: { durum: "var", son_kosu: "2026-07-30T02:00:15+00:00", yas_saat: 13.5, modlar: ["A", "B", "C"], pencere: { gun: 11, hedef_gun: 30, ilk_kosu: "2026-07-20T02:00:00+00:00" }, listede: true, not: "paralel kanıt koşusu; müşteri tahminini ve yayını etkilemez; aktivasyon kararı değildir" },   // K8.4
   saatlik_mape: 60.6, son_kosu: "30.07 12:58",
   bugun_kwh: 30356, yarin_kwh: 30626, hafta_mwh: 212.9,
   anlati: "Yarın beklenen üretim bugünle aynı seviyede.",
@@ -155,7 +156,8 @@ export const ornekFinansalEtki = (kod = "2026-10") => {
     donem: { tur: "ay", kod, bas: "2026-10-01", bit: "2026-11-01", etiket: "Ekim 2026", kirpildi: false, gun: 31, saat: 744, tz: "Europe/Istanbul" }, kayitli: true, hesap_zamani: "2026-11-01T00:55:00+00:00",
     uretim: { planlanan: { mwh: 1240.5, saat: 744, kaynak: "karisik", kaynak_etiket: "bildirilen KGÜP ve PVQuant önerisi", bildirilen_saat: 600, oneri_saat: 144, yok_saat: 0, tamamlanan_saat: 24 },
       gerceklesen: { mwh: 1198.2, saat: 720, beklenen_saat: 744, secim: "scada", secim_etiket: "SCADA ölçümü", sinir: "plant_gross_ac", sinir_etiket: "tesis brüt AC (SCADA)", kaynak_saat: { scada: 720 , kaynak_kod: "scada", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)", ayar_etiketi: "SCADA ölçümü"}, kapsama: { beklenen_saat: 744, olculdu_saat: 720, kapsama_pct: 96.8, dislanan: { eksik: 19, "bayrak:frozen_value": 5 } } },
-      tahmin: { mwh: 1251.0, saat: 744, etiket: "gün öncesi tahmin (P50)" }, sapma: { mwh: -42.3, pct: -3.41, yon: "eksik", ortak_saat: 720, etiket: "gerçekleşen − program (artı = fazla üretim)", tahmine_gore_mwh: -52.8, tahmin_ortak_saat: 720 },
+      tahmin: { mwh: 1251.0, saat: 744, etiket: "gün öncesi tahmin (P50)" }, sapma: { mwh: -42.3, pct: -3.41, yon: "eksik", ortak_saat: 720, etiket: "gerçekleşen − program (artı = fazla üretim)", tahmine_gore_mwh: -52.8, tahmin_ortak_saat: 720,
+        ortak_program_mwh: 1240.5, ortak_olculen_mwh: 1198.2, olcumsuz_program_mwh: 0.0, programsiz_olculen_mwh: null, saat_kumesi: { ortak: 720, planlanan: 744, olculen: 720, program_olcumsuz: 24, olculen_programsiz: 0, izgara: 744 } },   // K8.4 sunucu saat kümesi
       notlar: ["24 saatte ölçüm yok; bu saatler 0 sayılmadı, toplamlara girmedi.", "Program 600 saatte bildirilen KGÜP, 144 saatte PVQuant önerisinden kuruldu."] },
     gelir: { bilesenler: [b[0]], toplam: { ...toplam, tutar_tl: 2396400, alacak_tl: 2396400, giren: ["satis_geliri"] }, tarife: { tip: "sabit", etiket: "sabit fiyat", ortalama_fiyat_tl_mwh: 2000 }, uretim_mwh: 1198.2, fiyat: { epias_saat: 720, senaryo_saat: 0 }, resmi: null, fark_tl: null, fark_etiket: null,
       notlar: ["Serbest satışta (ikili anlaşma / GÖP) enerji satış tutarı EPİAŞ uzlaştırma bildiriminin bir kalemiyle birebir eşleşmez; resmî karşılaştırma yapılmaz."] },

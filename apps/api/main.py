@@ -742,6 +742,16 @@ def summary(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «summary» + değişim damgası; üretici aşağıda."""
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, "summary", lambda: _summary_uret(plant_id=plant_id, claims=claims))
 
+def _golge_meta_guvenli(tenant_id, plant_id):
+    """K8.4: gölge meta verisi özet ucunu asla düşürmez (DB/ayar hatası → None = «bilgi yok»)."""
+    try:
+        from pvquant.services import golge_meta_service
+        return golge_meta_service.golge_meta(tenant_id, plant_id)
+    except Exception as e:   # noqa: BLE001 — özet sözleşmesi korunur, hata günlüğe
+        _logging.getLogger("pvquant.api").warning("golge_meta alınamadı: %s", e)
+        return None
+
+
 def _summary_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     """v2.74-A — Santralim'in tek servis sozlesmesi (Anayasa 8.4) API'de.
 
@@ -795,6 +805,7 @@ def _summary_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
                   "azimuth": row.get("azimuth"),
                   "panel_tech": row.get("panel_tech")},
         "mode": o.mode, "sapma_pct": _kw(o.sapma_pct),
+        "golge": _golge_meta_guvenli(claims["tenant_id"], plant_id),   # K8.4: gölge koşusu meta verisi (yalnız okuma; yoksa None)
         "anlati": o.icgoru_cumlesi,
         "bugun_kwh": _kw(o.bugun_kwh), "yarin_kwh": _kw(o.yarin_kwh),
         "yarin_hava": o.yarin_hava, "hafta_mwh": _kw(o.hafta_mwh),
