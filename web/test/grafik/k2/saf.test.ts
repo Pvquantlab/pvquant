@@ -238,3 +238,35 @@ test("K1-8 kısmi gün penceresi (seri günün 09:00'ından başlar): «gün tah
   const bo = birlesikOzeti(B, MW); assert.equal(bo.deger, "hesaplanamadı"); assert.equal(bo.not, "bugün ölçüm yok");
   const tam = varyant([]).B; assert.ok((tam.gunTahminiKwh as number) > 0, "tam günde gün tahmini yazılır");
 });
+
+// ---------------- K8.2 (19.12.2026, §78/§79): 15g sütununda bugün — ölçümsüz geçmiş saatlerin Σ P50'si AYRI alan; K1 sayıları değişmez
+const eksikBekle = (v: ReturnType<typeof veriHazirla>) => v.satir.filter((s) => s.gun === BUGUN && s.gecmis && s.olculen == null && s.p50 != null).reduce((a, s) => a + (s.p50 as number), 0);
+test("K8.2-1 ölçüm yok 13:00: eksikGecmisP50 = geçmiş saatlerin Σ P50 (>0), ölçülen 0, kalan ve gün Σ P50 K1 ile birebir", () => {
+  const { v, B } = varyant([]); const g = gunlukSerit(v).find((x) => x.bugun); assert.ok(g);
+  assert.equal(g.olculenSimdiyeKadar, 0); assert.equal(g.eksikGecmisSaat, 13);
+  assert.ok((g.eksikGecmisP50 as number) > 0); assert.equal(g.eksikGecmisP50, eksikBekle(v));
+  assert.equal(g.kalanP50, B.kalanKwh);                                   // kalan değişmedi
+  const tam = gunlukSerit(veri).find((x) => x.bugun); assert.ok(tam);
+  assert.equal(g.p50, tam.p50); assert.equal(g.kalanP50, tam.kalanP50);   // gün Σ P50 ve kalan, ölçüm olsun olmasın aynı
+  assert.ok(Math.abs((g.eksikGecmisP50 as number) + (g.kalanP50 as number) - (g.p50 as number)) < 1e-6, "ölçümsüz günde taralı + kalan = gün Σ P50 (toplamlara EKLENMEZ, yalnız çizim)");
+  assert.equal(B.birlesikKwh, null);                                        // K1: gün toplamı yine «hesaplanamadı»
+});
+test("K8.2-2 tam ölçüm: taralı parça yok (eksik saat 0); ölçülen şimdiye kadar değişmedi", () => {
+  const g = gunlukSerit(veri).find((x) => x.bugun); assert.ok(g);
+  assert.equal(g.eksikGecmisSaat, 0); assert.equal(g.eksikGecmisP50 ?? 0, 0);
+  assert.equal(bicim.enerji(g.olculenSimdiyeKadar, MW).replace(/\u00A0/g, " "), "456,5 MWh");   // NBSP normalize
+});
+test("K8.2-3 kısmi ölçüm (09:00 TSİ saati silindi): taralı = yalnız o saatin P50'si; ölçülen o saat hariç", () => {
+  const silinen = "2026-11-08T06:00:00Z";
+  const { v } = varyant(pilot.actual.filter((a) => !a.ts.startsWith(silinen.slice(0, 13))));
+  const g = gunlukSerit(v).find((x) => x.bugun); assert.ok(g);
+  const sat = v.satir.find((s) => s.gun === BUGUN && s.t === Date.parse(silinen)); assert.ok(sat && sat.olculen == null && sat.gecmis);
+  assert.equal(g.eksikGecmisSaat, 1); assert.equal(g.eksikGecmisP50, sat.p50);
+  const tam = gunlukSerit(veri).find((x) => x.bugun); assert.ok(tam);
+  assert.ok((g.olculenSimdiyeKadar as number) < (tam.olculenSimdiyeKadar as number)); assert.equal(g.kalanP50, tam.kalanP50);
+});
+test("K8.2-4 gerçek sıfır üretim (0 kW ölçümü): ölçüm VAR sayılır, taralı parça yok", () => {
+  const { v } = varyant(pilot.actual.map((a) => ({ ...a, kw: 0 })));
+  const g = gunlukSerit(v).find((x) => x.bugun); assert.ok(g);
+  assert.equal(g.olculenSimdiyeKadar, 0); assert.equal(g.eksikGecmisSaat, 0); assert.equal(g.eksikGecmisP50 ?? 0, 0);
+});
