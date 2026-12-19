@@ -1,6 +1,6 @@
 /** Faz 2 UX (02.12.2026) — Dönem sonucu: kahraman tutar (tam TL) + özet cümlesi, köprü, üretim kıyası ve kapsama, neden çubukları, sıradaki adımlar,
  *  hesap ayrıntısı (kalemler tablosu, DSG, saatlik döküm) açılır. Formül yok; bütün sayılar aynı API yanıtından (mk = seçilen görünüm). */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ornekKip } from "../../../api/client";
 import type { DengesizlikSaatlik, FinansBilesen, FinansMercekAd, FinansalEtki as FinansalEtkiT } from "../../../api/types";
 import { MERCEK_AD, REJIM_AD, mercekSec, sorumluMetni } from "../../../lib/finansMercek";
@@ -160,28 +160,32 @@ function DsgOzeti({ uz, plantId }: { uz: FinansalEtkiT["uzlastirma"]; plantId: s
     </Katla>);
 }
 
+let dokumAcikTercih = false;   // T4.3 (F-04): kullanıcı tercihi — modül ömrü boyunca
 const SAATLIK_KOLON: Record<string, string> = { zaman: "Saat", program_mwh: "Program (MWh)", gerceklesen_mwh: "Gerçekleşen (MWh)", sapma_mwh: "Sapma (MWh)", yon: "Sistem yönü", edt_net_tl: "Dengesizlik (TL)", kupst_tl: "KGÜP sapma (TL)", toplam_maliyet_tl: "Toplam maliyet (TL)", durum: "Durum" };
 /** Saatlik döküm (son 48 saat): açılınca yüklenir (bellekteki sonucu değiştirmez). */
 function SaatlikDokum({ plantId, pencereGun }: { plantId: string; pencereGun: number }) {
   const [v, setV] = useState<DengesizlikSaatlik | null | undefined>(undefined);
-  const [acik, setAcik] = useState(false);
+  const [acik, setAcik] = useState(dokumAcikTercih);   // T4.3: açık/kapalı tercihi santral değişiminde korunur (bileşen yeniden kurulsa da)
+  const baglamRef = useRef(`${plantId}|${pencereGun}`);
+  useEffect(() => { const k = `${plantId}|${pencereGun}`; if (baglamRef.current !== k) { baglamRef.current = k; setV(undefined); } }, [plantId, pencereGun]);   // T4.3 (F-04): santral/pencere değişince eski döküm düşer, açık tercih korunur
   useEffect(() => {
     if (!acik || v !== undefined) return;
     let canli = true;
     api.dengesizlikSaatlik(plantId, Math.max(14, Math.min(365, pencereGun || 30)), 48).then((r) => { if (canli) setV(r); }, () => { if (canli) setV(null); });
     return () => { canli = false; };
   }, [acik, plantId, pencereGun, v]);
-  const kolonlar = v ? v.kolonlar.filter((k) => k in SAATLIK_KOLON) : [];
+  const vG = baglamRef.current === `${plantId}|${pencereGun}` ? v : undefined;   // T4.3: çizim anında da yalnız bu santralın dökümü
+  const kolonlar = vG ? vG.kolonlar.filter((k) => k in SAATLIK_KOLON) : [];
   return (
-    <details className="katla fem-katla" onToggle={(e) => { if (e.currentTarget.open) setAcik(true); }}>
+    <details className="katla fem-katla" open={acik} onToggle={(e) => { dokumAcikTercih = e.currentTarget.open; setAcik(e.currentTarget.open); }}>
       <summary><span className="katla-ad">Saatlik döküm (son 48 saat)</span><span className="soluk">hesaplanan; EPİAŞ sonucu değil</span></summary>
       <div className="katla-govde">
-        {!acik || v === undefined ? <SatirlarIskeleti satir={4} /> : v === null ? <p className="fem-not">{ornekKip ? "Örnek kipte saatlik döküm yok." : "Saatlik döküm alınamadı."}</p> : v.satirlar.length === 0 ? <p className="fem-not">Pencerede saatlik satır yok.</p> : (
+        {!acik || vG === undefined ? <SatirlarIskeleti satir={4} /> : vG === null ? <p className="fem-not">{ornekKip ? "Örnek kipte saatlik döküm yok." : "Saatlik döküm alınamadı."}</p> : vG.satirlar.length === 0 ? <p className="fem-not">Pencerede saatlik satır yok.</p> : (
           <div className="grafik-kaydir"><table className="veri sayisal dar">
             <thead><tr>{kolonlar.map((k) => <th key={k} style={k === "zaman" || k === "yon" || k === "durum" ? sol : undefined}>{SAATLIK_KOLON[k]}</th>)}</tr></thead>
-            <tbody>{v.satirlar.slice(0, 48).map((r, i) => <tr key={i}>{kolonlar.map((k) => <td key={k} className={typeof r[k] === "number" ? "mono" : undefined} style={k === "zaman" || k === "yon" || k === "durum" ? sol : undefined}>{r[k] == null ? "—" : typeof r[k] === "number" ? (k.endsWith("_mwh") ? sayiTr(r[k] as number, 3) : tlIsaretli(r[k] as number)) : String(r[k])}</td>)}</tr>)}</tbody>
+            <tbody>{vG.satirlar.slice(0, 48).map((r, i) => <tr key={i}>{kolonlar.map((k) => <td key={k} className={typeof r[k] === "number" ? "mono" : undefined} style={k === "zaman" || k === "yon" || k === "durum" ? sol : undefined}>{r[k] == null ? "—" : typeof r[k] === "number" ? (k.endsWith("_mwh") ? sayiTr(r[k] as number, 3) : tlIsaretli(r[k] as number)) : String(r[k])}</td>)}</tr>)}</tbody>
           </table></div>)}
-        {v && <p className="fem-not">{v.not}</p>}
+        {vG && <p className="fem-not">{vG.not}</p>}
       </div>
     </details>);
 }

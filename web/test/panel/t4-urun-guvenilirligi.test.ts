@@ -19,10 +19,12 @@ test("T4 F1: örnek kip dönemi seçilen koddan türer — Haziran 720, Ekim 744
   assert.equal(ornekDonem("2024-02", sabit).saat, 696, "artık yıl Şubat 29 gün");
   assert.equal(ornekDonem("2025-02", sabit).saat, 672);
   assert.deepEqual([ornekDonem("2026-11", sabit).saat, ornekDonem("2026-11", sabit).bit], [720, "2026-12-01"]);
-  assert.deepEqual([ornekDonem("2027-01", sabit).bas, ornekDonem("2027-01", sabit).bit, ornekDonem("2027-01", sabit).saat], ["2027-01-01", "2027-02-01", 744], "Ocak/Aralık yıl sınırı");
+  // T4.3 (F-02): gelecek dönemde takvim aralığı korunur ama kayıt penceresi boştur (saat 0, kirpildi) — eskiden 744 saatlik kesin kayıt gibi görünüyordu
+  assert.deepEqual([ornekDonem("2027-01", sabit).bas, ornekDonem("2027-01", sabit).bit, ornekDonem("2027-01", sabit).saat, ornekDonem("2027-01", sabit).kirpildi], ["2027-01-01", "2027-02-01", 0, true], "Ocak/Aralık yıl sınırı");
   assert.deepEqual([ornekDonem("2026-Q3", sabit).bas, ornekDonem("2026-Q3", sabit).bit, ornekDonem("2026-Q3", sabit).gun], ["2026-07-01", "2026-10-01", 92]);
   assert.deepEqual([ornekDonem("2025", sabit).gun, ornekDonem("2025", sabit).saat], [365, 8760]);
-  const suren = ornekDonem("2026-12", sabit); assert.deepEqual([suren.kirpildi, suren.bit, suren.gun, suren.saat], [true, "2026-12-20", 19, 456], "süren ay bugüne (yarın 00:00) kırpılır");
+  // T4.3 (F-02): süren ay son gece hesabının kapsadığı güne kırpılır (19 Ara 12:00 → 1–18 Ara); bugünün saatleri henüz hesaba girmedi (eskiden yarın 00:00: 19 gün/456 saat)
+  const suren = ornekDonem("2026-12", sabit); assert.deepEqual([suren.kirpildi, suren.bit, suren.gun, suren.saat], [true, "2026-12-19", 18, 432], "süren ay son gece hesabına kırpılır");
   assert.equal(ornekDonem("2026-11", sabit).kirpildi, false);
 });
 

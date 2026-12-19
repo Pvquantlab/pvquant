@@ -49,8 +49,9 @@ test("T4.2 A: dönem tablosu — takvim/ölçüm/ortak (Haziran 720/697/697, Eki
   const sabit = new Date(2026, 11, 19, 12);
   const bek: Record<string, [number, number, number]> = { "2026-06": [720, 697, 697], "2026-10": [744, 720, 720], "2024-02": [696, 674, 674], "2026-06-12": [24, 23, 23], "2026-W20": [168, 163, 163], "2026-Q2": [2184, 2114, 2114], "2025": [8760, 8477, 8477] };
   for (const [kod, [S, olc, ortak]] of Object.entries(bek)) { const D = ornekDonem(kod, sabit); const K = ornekSaatKumesi(D.saat); assert.deepEqual([D.saat, K.olculen, K.ortak], [S, olc, ortak], kod); }
-  const suren = ornekDonem("2026-12", sabit); assert.deepEqual([suren.kirpildi, suren.saat], [true, 456]);
-  assert.equal(ornekSaatKumesi(456).olculen, 441);
+  // T4.3 (F-02): 19 Ara 12:00 → son gece hesabı 19 Ara 03:55 → kayıt penceresi 1–18 Ara = 432 saat (eskiden bugünün 24 saati de sayılıyordu: 456)
+  const suren = ornekDonem("2026-12", sabit); assert.deepEqual([suren.kirpildi, suren.suren, suren.saat, suren.takvim_saat], [true, true, 432, 744]);
+  assert.equal(ornekSaatKumesi(432).olculen, 418);
 });
 
 test("T4.2: neden dağılımı etiketi kapsamını yazar; _saatOlcekle kalktı", () => {
@@ -72,7 +73,7 @@ test("T4.2 B: yanlış dönemle gelen 200 yanıtı yeniden kullanılmaz — tek 
 
 test("T4.2 B: çizim anında dönem koruması — eski dönemin sonucu yeni başlıkla bir kare bile görünmez", () => {
   const s = oku("src/features/sayfalar/FinansalEtki.tsx");
-  assert.match(s, /const \[oHam, setO\] = useState<FinansalEtkiT \| null \| undefined>\(\(\) => donemUyumlu\(bellektekiSonuc\(plantId, kod, uretim, pozisyon\), kod\)\);\n  const o = oHam === null \? null : donemUyumlu\(oHam, kod\);/);
+  assert.match(s, /const \[oHam, setO\] = useState<FinansalEtkiT \| null \| undefined>\(\(\) => donemUyumlu\(bellektekiSonuc\(plantId, kod, uretim, pozisyon\), kod\)\);\n  \/\/ T4\.3 \(F-04\)[^\n]*\n  const anahtar = bagAnahtar\(plantId, kod, uretim, pozisyon\); const anahtarRef = useRef\(anahtar\);\n  const o = oHam === null \? null : anahtarRef\.current === anahtar \? donemUyumlu\(oHam, kod\) : undefined;/);   // T4.3: bağlam anahtarı (santral dahil)
 });
 
 test("T4.2 C: Mutabakat saatlik dosya seçimi santral/dönem değişince düşer (yanlış hedefe yükleme olmaz)", () => {
