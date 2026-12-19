@@ -1631,13 +1631,16 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
   .fem-donem { flex: 1 1 auto; } .fem-donem-ad { flex: 1 1 auto; min-width: 0; }
   .fem-sekmeler button { padding: 8px 10px 10px; } .fem-sekme-soru { display: none; }
 }
-@media (max-width: 480px) { .fem-sekmeler { flex-wrap: wrap; } .fem-kesim-sure { font-size: 22px; } .fem-menu { left: 0; right: auto; min-width: 0; width: min(100vw - 32px, 380px); } }   /* Faz 2 UX: 375 px'te dört sekme görünür kalsın; menü sola yaslı, kırpılmaz */
+@media (max-width: 480px) { .fem-sekmeler { flex-wrap: wrap; border-bottom: 0; gap: 0 4px; } .fem-sekmeler button { flex: 1 1 calc(50% - 4px); border-bottom: 1px solid var(--kenar); }   /* T3 (19.12): 375 px'te 3+1 yetim sekme → 2×2; aktif çizgi kendi satırının taban çizgisine oturur */ .fem-kesim-sure { font-size: 22px; } .fem-menu { left: 0; right: auto; min-width: 0; width: min(100vw - 32px, 380px); } }   /* Faz 2 UX: 375 px'te dört sekme görünür kalsın; menü sola yaslı, kırpılmaz */
 @media (max-width: 480px) { .fem-bas button, .fem-bas select, .fem-bas a, .fem-sekmeler button, .fem-eylem a, .fem-eylem .dugme, .fem-segment button, .fem summary, .fem select.girdi, .fem .dugme { min-height: 40px; } }   /* Faz 2 UX K9: 375 px'te dokunma hedefi ≥ 40 px (satır içi metin bağlantıları hariç) */
 @media (max-width: 1100px) { .fem-sekme-soru { display: none; } }   /* Faz 2 UX 1024 px kanıtı: sekme şeridi kabuk dışında (kap sorgusu panele bağlı), soru satırı viewport'a göre gizlenir */
 @media (max-width: 480px) {   /* Faz 2 UX K1: 375 px'te kontroller 3 satır (santral / dönem / görünüm+hap), kahraman tutar segmentten önce */
-  .fem-kontroller { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .fem-kontroller > .fem-secici, .fem-kontroller > .fem-donem { grid-column: 1 / -1; }
-  .fem-acilir { min-width: 0; } .fem-ayar-dugme { max-width: 100%; white-space: nowrap; } .fem-ayar-dugme .fem-ayar-ozet { display: none; } .fem-durum-hap { justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 38px; }
+  .fem-kontroller { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }   /* T3 (19.12): ızgara (1fr auto) düğmeyi 1–3 px sıkıştırıyordu; esnek sarma: düğme + hap yan yana sığmazsa hap kendi satırına iner, metin kırpılmaz, üç nokta yok */
+  .fem-kontroller > * { min-width: 0; }   /* esnek öğe min-width:auto → santral/dönem satırı öz genişliğine (371 px) açılıp sayfayı 387 px'e genişletiyordu (ölçüm) */
+  .fem-kontroller > .fem-secici, .fem-kontroller > .fem-donem { flex: 1 1 100%; }
+  .fem-kontroller > .fem-donem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }   /* dönem satırı: esnek kapta seçicinin öz genişliği (uzun ay adı) sayfayı 387 px'e açıyordu; ızgara 1fr sütunu seçiciyi sığdırır */
+  .fem-kontroller > .fem-ayar-dugme { flex: 0 0 auto; } .fem-kontroller > .fem-durum-hap { flex: 0 1 auto; margin-left: auto; }
+  .fem-acilir { min-width: 0; } .fem-ayar-dugme { max-width: 100%; white-space: nowrap; padding-left: 12px; padding-right: 12px; }   /* T3 (19.12): 375 px'te metin 125 > kutu 124 px taşıyordu (ölçüm); dolgu 16→12 */ .fem-ayar-dugme .fem-ayar-ozet { display: none; } .fem-durum-hap { justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 38px; }
   .fem-bas-alt.donemli { display: none; }   /* dönem aralığı seçicide ve Hesap ayrıntısı/Hesap bilgileri'nde; risk alanında (dönemsiz) kalır */
   .fem-donem-ok { width: 40px; min-width: 40px; flex: 0 0 40px; } .fem input.girdi { min-height: 40px; }
   .fem-kahraman-ust { display: contents; }
@@ -1933,6 +1936,7 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
 .hakkinda-tablo > table.veri td.mono { white-space: nowrap; }
 .hakkinda-tablo.kaydir { overflow-x: auto; }
 .hakkinda-tablo.kaydir > table.veri { min-width: 760px; }
+.hakkinda-tablo.kaydir > table.veri th, .hakkinda-tablo.kaydir > table.veri td { overflow-wrap: normal; }   /* T3 (19.12): 1024 px'te «anywhere» kırılımı Kural sürümü/Rejim sütunlarını 2–4 harfe sıkıştırıyordu (20|23-|01, lisa|nslı); sözcük sınırında kırılır, tablo gerekirse kaydırır */
 @media (max-width: 700px) {
   .hakkinda-tablo.yigin > table.veri, .hakkinda-tablo.yigin > table.veri tbody, .hakkinda-tablo.yigin > table.veri tr,
   .hakkinda-tablo.yigin > table.veri td { display: block; width: 100%; text-align: left; }
@@ -1944,4 +1948,26 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
   .hakkinda-tablo.yigin > table.veri td.mono { white-space: normal; }
   .hakkinda-tablo.yigin > table.veri td[data-etiket]::before { content: attr(data-etiket); display: block; font-family: var(--font);
     font-size: var(--t-etiket); color: var(--soluk); font-weight: 500; margin-bottom: 1px; }
+}
+
+/* ---------- T3 (19.12.2026) Mutabakat / Hakkında tablo sunumu — yalnız sunum; veri ve metin değişmez ---------- */
+/* yükleme listesi: 1440'ta yarım genişlik kartta (508 px) 6 sütun 112 px taşıyor, Dosya hücresi hece ortasından kırılıyordu (ölçüm) → kap ≤ 640 px ise satırlar yığın */
+.mut-yukleme-kap { container-type: inline-size; }
+@container (max-width: 640px) {
+  .mut-yukleme-kap > table.veri { min-width: 0; }
+  .mut-yukleme-kap > table.veri thead { display: none; }
+  .mut-yukleme-kap > table.veri tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--kenar); }
+  .mut-yukleme-kap > table.veri tbody tr:last-child { border-bottom: 0; }
+  .mut-yukleme-kap > table.veri tr > td:first-child { grid-column: 1 / -1; }
+  .mut-yukleme-kap > table.veri td { border: 0; padding: 2px 0; text-align: left; white-space: normal; }
+  .mut-yukleme-kap > table.veri td[data-etiket]::before { content: attr(data-etiket); display: block; font-size: var(--t-kucuk); color: var(--soluk); font-weight: 400; white-space: normal; }
+}
+/* kalem tablosu: 375'te «Kalem» sütunu 5 satıra kırılıyordu; kaydırma alanında ilk sütun en az 160 px */
+.mut-kalemler th:first-child, .mut-kalemler td:first-child { min-width: 160px; }
+/* kaydırma ipucu: yatay taşan tablo kaplarında sağ/sol kenar gölgesi (macOS'ta kaydırma çubuğu gizli; 1024'te kural tablosu 105 px, kalem tablosu 259 px taşıyor) */
+.hakkinda-tablo.kaydir, .mut-kaydir {
+  background: linear-gradient(90deg, var(--kart) 40%, rgba(255,255,255,0)) 0 0 / 28px 100% no-repeat local,
+              linear-gradient(270deg, var(--kart) 40%, rgba(255,255,255,0)) 100% 0 / 28px 100% no-repeat local,
+              radial-gradient(farthest-side at 0 50%, rgba(15,23,42,.14), rgba(15,23,42,0)) 0 0 / 12px 100% no-repeat scroll,
+              radial-gradient(farthest-side at 100% 50%, rgba(15,23,42,.14), rgba(15,23,42,0)) 100% 0 / 12px 100% no-repeat scroll;
 }
