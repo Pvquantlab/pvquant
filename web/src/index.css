@@ -1971,3 +1971,32 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
               radial-gradient(farthest-side at 0 50%, rgba(15,23,42,.14), rgba(15,23,42,0)) 0 0 / 12px 100% no-repeat scroll,
               radial-gradient(farthest-side at 100% 50%, rgba(15,23,42,.14), rgba(15,23,42,0)) 100% 0 / 12px 100% no-repeat scroll;
 }
+
+/* ---------- T4 (19.12.2026) müşteri karar hiyerarşisi — yalnız sunum ---------- */
+/* Genel bakış öncelik şeridi: dar ekranda (tek sütun) eylem gerektiren ilk madde başlığın altında; geniş ekranda risk kartı ilk ekranda olduğundan gizli */
+.gb-oncelik { display: none; }
+@media (max-width: 900px) {
+  .gb-oncelik { display: grid; gap: 6px; padding: 10px 12px; margin: 0 0 12px; border: 1px solid var(--kenar); border-radius: var(--rk); background: var(--yuzey); }
+  .gb-oncelik-ust { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .gb-oncelik-govde { display: grid; gap: 2px; min-width: 0; }
+  .gb-oncelik-baslik { text-align: left; font-weight: 600; padding: 0; line-height: 1.35; }
+  .gb-oncelik .kunye-not { display: block; }
+  .gb-oncelik-adet, .gb-oncelik .kunye-not { color: var(--ikincil); }   /* yüzey üstünde --soluk 4,27:1 kalıyordu (ölçüm); --ikincil ≥ 4,5 */
+  .gb-oncelik-adet { font-size: var(--t-kucuk); }
+  .gb-oncelik > .dugme { justify-self: start; }
+}
+.gb-eylemler { margin-top: 6px; }
+/* Mutabakat: yükleme kartında santral/dönem bağlamı; mobilde «Hesaplama farkı» KPI'sı başa (durum ve fark önce) */
+.mut-baglam { margin: 0 0 10px; }
+@media (max-width: 560px) { .mut-kpi > :nth-child(4) { order: -1; } }
+/* Finansal etki: dar ekranda köprü grafiği yerine hizalı, işaretli kalem satırları */
+.fem-kalem-liste { display: none; }
+@media (max-width: 560px) {
+  .fem-kalem-liste { display: grid; gap: 4px; margin: 8px 0 0; }
+  .fem-kalem-liste > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .fem-kalem-liste dt { color: var(--ikincil); min-width: 0; }
+  .fem-kalem-liste dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fem-kalem-liste .toplam { border-top: 1px solid var(--kenar); padding-top: 4px; font-weight: 600; }
+  .fem-kalem-liste .toplam dt { color: var(--metin); }
+  .fem-kopru-kap { display: none; }   /* köprü grafiği ve açıklaması dar ekranda hizalı listeyle yineleniyordu; dikey alan */
+}

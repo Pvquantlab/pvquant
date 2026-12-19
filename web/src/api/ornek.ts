@@ -1,5 +1,6 @@
 /** Ornek veri — Konya GES'in 30 Tem 2026 kosusundan. API baglanana kadar. */
 import type { FinansRisk, SantralOzeti, TahminSerisi, Karne } from "./types";
+import { donemEtiket } from "../lib/donem";
 
 const PROFIL = [0, 0, 0, 0, 0, 40, 300, 900, 1500, 1620, 2600, 3300,
                 3560, 3560, 3560, 3400, 2900, 2100, 1300, 500, 60, 0, 0, 0];
@@ -139,7 +140,40 @@ export function ornekFinansRisk(plantId: string): FinansRisk {
     notlar: ["Senaryo hesabıdır; EPİAŞ uzlaştırma sonucu ya da vaat değildir. Eksi tutar santralin ödeyeceği beklenen maliyettir (artı = lehte).", "Bildirim yalnız KGÜP sayfasında yapılır; bu sekme program önermez, maliyet dağılımını gösterir."] };
 }
 
+
+/** T4 (19.12.2026): örnek kipte dönem bilgisi seçilen koddan türetilir (eskiden sabit «Ekim 2026 / 744 saat» dönüyordu; seçici Haziran derken sonuç Ekim yazıyordu).
+ *  Biçimler lib/donem ile aynı: YYYY-MM-DD | YYYY-Wnn | YYYY-MM | YYYY-QN | YYYY. Süren dönem bugüne (sanal saat) kırpılır. Parasal değerler örnek veri olarak sabittir. */
+const _iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export function ornekDonem(kod: string, bugun = new Date()): { tur: "gun" | "hafta" | "ay" | "ceyrek" | "yil"; kod: string; bas: string; bit: string; etiket: string; kirpildi: boolean; gun: number; saat: number; tz: string } {
+  let tur: "gun" | "hafta" | "ay" | "ceyrek" | "yil" = "ay"; let bas: Date; let bit: Date; let m: RegExpExecArray | null;
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(kod))) { tur = "gun"; bas = new Date(+m[1], +m[2] - 1, +m[3]); bit = new Date(+m[1], +m[2] - 1, +m[3] + 1); }
+  else if ((m = /^(\d{4})-W(\d{2})$/.exec(kod))) { tur = "hafta"; const o4 = new Date(+m[1], 0, 4); const pzt = new Date(o4); pzt.setDate(o4.getDate() - ((o4.getDay() + 6) % 7) + (+m[2] - 1) * 7); bas = pzt; bit = new Date(pzt); bit.setDate(pzt.getDate() + 7); }
+  else if ((m = /^(\d{4})-Q([1-4])$/.exec(kod))) { tur = "ceyrek"; bas = new Date(+m[1], (+m[2] - 1) * 3, 1); bit = new Date(+m[1], +m[2] * 3, 1); }
+  else if ((m = /^(\d{4})$/.exec(kod))) { tur = "yil"; bas = new Date(+m[1], 0, 1); bit = new Date(+m[1] + 1, 0, 1); }
+  else { const mm = /^(\d{4})-(\d{2})$/.exec(kod) ?? ["", String(bugun.getFullYear()), String(bugun.getMonth() + 1)]; bas = new Date(+mm[1], +mm[2] - 1, 1); bit = new Date(+mm[1], +mm[2], 1); }
+  const yarin = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate() + 1); const kirpildi = bit > yarin && bas < yarin;
+  if (kirpildi) bit = yarin;
+  const gun = Math.max(1, Math.round((bit.getTime() - bas.getTime()) / 86_400_000));
+  return { tur, kod, bas: _iso(bas), bit: _iso(bit), etiket: donemEtiket(kod), kirpildi, gun, saat: gun * 24, tz: "Europe/Istanbul" };
+}
+/** saat alanlarını 744 saatlik Ekim örneğinden seçilen dönemin takvim saatine ölçekler (744→S, 720→S−24 ölçülü, 712→S−32 hesaba giren, 701→S−43, 600→S−144 bildirilen) — yalnız «saat» geçen anahtarlar */
+function _saatOlcekle<T>(v: T, S: number): T {
+  const harita: Record<number, number> = { 744: S, 720: S - 24, 712: S - 32, 701: S - 43, 600: S - 144 };
+  const yuru = (x: unknown, anahtar: string): unknown => {
+    if (Array.isArray(x)) return x.map((e) => yuru(e, anahtar));
+    if (x && typeof x === "object") return Object.fromEntries(Object.entries(x as Record<string, unknown>).map(([k, e]) => [k, yuru(e, k)]));
+    if (typeof x === "number" && /saat/i.test(anahtar) && x in harita) return Math.max(0, harita[x]);
+    return x;
+  };
+  return yuru(v, "") as T;
+}
 export const ornekFinansalEtki = (kod = "2026-10") => {
+  const D = ornekDonem(kod);
+  const o = _saatOlcekle(_ornekFinansalEtkiEkim(D), D.saat);
+  const hesap = D.kirpildi ? _iso(new Date()) : D.bit;   // süren dönemde hesap zamanı bugünün gece hesabı; kapanmış dönemde izleyen günün
+  return { ...o, donem: D, hesap_zamani: `${hesap}T00:55:00+00:00` };   // dönem alanı ölçeklenmez (takvim saati = D.saat; 720→S−24 kuralı ölçülü saat içindir)
+};
+const _ornekFinansalEtkiEkim = (D: ReturnType<typeof ornekDonem>) => {
   const b = [
     _fb("satis_geliri", "Enerji satışı", 2396400, "sozlesme_tahmini", "gerçekleşen üretim × tarife (sabit fiyat)", true, 720, 744, ["Satış geliri santral ayarlarındaki tarifeyle gerçekleşen üretimin çarpımıdır; fatura ya da EPİAŞ uzlaştırma sonucu değildir."]),
     _fb("dengesizlik", "Enerji dengesizlik tutarı", -61300, "hesaplanan", "PVQuant yeniden hesabı (Doğruluk ve Mutabakat ile aynı saatlik hesap)", true, 712, 744, ["32 saat hesaba girmedi (ölçüm, program ya da fiyat yok)."]),
@@ -153,7 +187,7 @@ export const ornekFinansalEtki = (kod = "2026-10") => {
   b[1] = dengesizlik;
   const toplam = { tutar_tl: 2326200, alacak_tl: 2326200, borc_tl: 0, nitelik: "sozlesme_tahmini", nitelik_ad: "sözleşme tahmini", giren: ["satis_geliri", "dengesizlik", "kupst"], eksik: [], isaret: "artı = santral lehine (alacak), eksi = santral aleyhine (borç)" };
   return {
-    donem: { tur: "ay", kod, bas: "2026-10-01", bit: "2026-11-01", etiket: "Ekim 2026", kirpildi: false, gun: 31, saat: 744, tz: "Europe/Istanbul" }, kayitli: true, hesap_zamani: "2026-11-01T00:55:00+00:00",
+    donem: D, kayitli: !D.kirpildi, hesap_zamani: `${D.bit}T00:55:00+00:00`,   // ornekFinansalEtki süren dönemde üzerine yazar
     uretim: { planlanan: { mwh: 1240.5, saat: 744, kaynak: "karisik", kaynak_etiket: "bildirilen KGÜP ve PVQuant önerisi", bildirilen_saat: 600, oneri_saat: 144, yok_saat: 0, tamamlanan_saat: 24 },
       gerceklesen: { mwh: 1198.2, saat: 720, beklenen_saat: 744, secim: "scada", secim_etiket: "SCADA ölçümü", sinir: "plant_gross_ac", sinir_etiket: "tesis brüt AC (SCADA)", kaynak_saat: { scada: 720 , kaynak_kod: "scada", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)", ayar_etiketi: "SCADA ölçümü"}, kapsama: { beklenen_saat: 744, olculdu_saat: 720, kapsama_pct: 96.8, dislanan: { eksik: 19, "bayrak:frozen_value": 5 } } },
       tahmin: { mwh: 1251.0, saat: 744, etiket: "gün öncesi tahmin (P50)" }, sapma: { mwh: -42.3, pct: -3.41, yon: "eksik", ortak_saat: 720, etiket: "gerçekleşen − program (artı = fazla üretim)", tahmine_gore_mwh: -52.8, tahmin_ortak_saat: 720,

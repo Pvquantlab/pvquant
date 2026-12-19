@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, bellekten } from "../../api/client";
 import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansDonemTur, FinansMercekAd, SantralKisa } from "../../api/types";
-import { donemSecenekleri } from "../../lib/donem";
+import { donemEtiket, donemSecenekleri } from "../../lib/donem";
 import { gunYaz, sonGunYaz } from "../../lib/bicim";
 import { SEKMELER, durumHapi, tlIsaretli, type FemSekme } from "../../lib/finansMetin";
 import { YerTutucu, sayiTr } from "./parcalar";
@@ -47,13 +47,20 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
   const [gecmisAcik, setGecmisAcik] = useState(false);
   const gecmisAcikRef = useRef(false);
   const [hataKodu, setHataKodu] = useState<string | null>(null);   // hata türü ayrılır (geçersiz dönem / sunucu / ağ); bellekte sonuç varsa o kalır, hata gösterilmez
+  const [yenile, setYenile] = useState(0);   // T4 (19.12): hata ve dönem uyuşmazlığında «yeniden dene» aynı seçimle isteği tekrarlar
   useEffect(() => {
     let acik = true; setO(bellektekiSonuc(plantId, kod, uretim, pozisyon)); setGecmis(undefined); setHataKodu(null);
     if (gecmisAcikRef.current) api.finansalEtkiGecmis(plantId, kod).then((v) => { if (acik) setGecmis(v); }, () => { if (acik) setGecmis(null); });
     const istek = pozisyon === "program" ? api.finansalEtki(plantId, kod, uretim) : api.finansalEtkiSenaryo(plantId, kod, pozisyon, null, uretim);
-    istek.then((v) => { if (acik) setO(v); }, (h: unknown) => { if (acik) { setO((e) => e ?? null); setHataKodu(hataKoduOku(h)); } });
+    istek.then((v) => {
+      if (!acik) return;
+      // T4 (19.12, dış inceleme F1): yanıtın dönemi seçilen dönemle aynı olmalı — aksi hâlde tutar yanıltıcıdır, gizlenir ve yenileme sunulur
+      // (seçici Haziran derken Ekim sonucunun gösterildiği örnek-kip kusuru; gerçek API'de bayat/karışan yanıt için de geçerli). Santral geçişi: bellek anahtarı santral kodunu içerir.
+      if (v && v.donem && v.donem.kod !== kod) { setO(null); setHataKodu("donem_uyumsuz"); return; }
+      setO(v);
+    }, (h: unknown) => { if (acik) { setO((e) => e ?? null); setHataKodu(hataKoduOku(h)); } });
     return () => { acik = false; };
-  }, [plantId, kod, uretim, pozisyon, ds]);
+  }, [plantId, kod, uretim, pozisyon, ds, yenile]);
   const turDegis = (t: FinansDonemTur) => { setTur(t); const s = donemSecenekleri(t); setKod((t === "ay" || t === "ceyrek" || t === "yil") && s[1] ? s[1].kod : s[0].kod); };
   const gecmisAc = () => { if (gecmis === undefined) api.finansalEtkiGecmis(plantId, kod).then(setGecmis, () => setGecmis(null)); };
   const ayar: FemAyar = { uretim, pozisyon, kapsam };
@@ -84,7 +91,7 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
       {senaryo ? <p className="fem-serit dikkat fem-senaryo-serit"><span className="fem-serit-ad">Senaryo</span><span>{senaryo.etiket}. {senaryo.not}</span></p> : null}
       <div id={panelId} className="sekme-panel fem-panel" role="tabpanel" aria-labelledby={`${panelId}-h2`}>
         <h2 id={`${panelId}-h2`} className="gorsel-gizli">{SEKMELER.find((t) => t.kod === sekme)?.ad}</h2>{/* Faz 2 UX K9 (axe heading-order): h1 › h2 › kart h3 */}
-        {sekme === "model" ? <AbonelikDegeri plantId={plantId} o={o} /> : o === undefined ? cerceve(kod, gecmisDetay, sekme) : o === null ? <FinansalEtkiHata kodu={hataKodu} /> : icerik(o, ctx, sekme)}
+        {sekme === "model" ? <AbonelikDegeri plantId={plantId} o={o} /> : o === undefined ? cerceve(kod, gecmisDetay, sekme) : o === null ? <FinansalEtkiHata kodu={hataKodu} donem={donemEtiket(kod)} onYenile={() => setYenile((n) => n + 1)} /> : icerik(o, ctx, sekme)}
       </div>
     </div>
   );
@@ -102,12 +109,19 @@ const hataKoduOku = (h: unknown): string | null => (h instanceof Error ? /^(\d{3
 
 /** Yanıt alınamadı: yükleme (çerçeve), boş veri (bölüm içi «boş durum»), eksik ölçüm (kapsam/«Hesaplanmadı») ve hesap hatası ayrı dillerde;
  *  burası yalnız SONUCUN HİÇ gelmediği durum. Bellekte önceki sonuç varsa bu görünmez (bayat-önce). */
-function FinansalEtkiHata({ kodu }: { kodu: string | null }) {
+function FinansalEtkiHata({ kodu, donem, onYenile }: { kodu: string | null; donem: string; onYenile: () => void }) {
   const gecersiz = kodu === "400" || kodu === "404" || kodu === "422";
-  const sunucu = kodu != null && kodu >= "500";
+  const sunucu = kodu != null && kodu !== "donem_uyumsuz" && kodu >= "500";
+  if (kodu === "donem_uyumsuz") return (   // T4 (19.12): yanıt dönemi ≠ seçilen dönem → tutar gösterilmez
+    <div className="bos-durum fem-hata" role="alert">
+      <div className="bos-bas">Dönem uyuşmazlığı: sonuç gösterilmedi</div>
+      <p>Sunucu, seçtiğiniz {donem} dönemi yerine başka bir dönemin sonucunu döndürdü. Yanıltıcı olmaması için tutar gizlendi; dönem verisini yenileyin, sürerse sistem yöneticinize bildirin.</p>
+      <button type="button" className="dugme kucuk" onClick={onYenile}>Dönem verisini yenile</button>
+    </div>);
   return (
     <div className="bos-durum fem-hata" role="alert">
       <div className="bos-bas">{gecersiz ? "Bu dönem için finansal etki hesaplanamadı" : sunucu ? "Sunucu finansal etkiyi üretemedi" : "Finansal etki sunucudan alınamadı"}</div>
       <p>{gecersiz ? "Dönem kodu geçersiz ya da gelecek dönem olabilir; başka bir dönem seçin." : sunucu ? `Sunucu hatası (${kodu}). Sayfayı yenileyin; sürerse sistem yöneticinize bildirin.` : "Bağlantı kurulamadı ya da yanıt gelmedi; bağlantınızı denetleyip sayfayı yenileyin."}</p>
+      {!gecersiz && <button type="button" className="dugme kucuk" onClick={onYenile}>Yeniden dene</button>}
     </div>);
 }
