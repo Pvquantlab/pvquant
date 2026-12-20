@@ -17,10 +17,18 @@ import numpy as np
 import pandas as pd
 
 from pvquant.ext.platform import portfoy as pf
+from pvquant.services import gun_kapsami as _gk  # Paket 7: yerel gün kapsamı tek yardımcıdan
 from pvquant.services import kalite_sozlugu as _ks  # v2.598 (F4-C): flag süzgeci tek sözlükten
 from pvquant.services.karne_kurali import (
     yayin_kosu_sql as _yayin_sql,  # v2.597 (F4-B): yayımlanmış koşu süzgeci
 )
+
+
+def _kapsam_alani(gun: dict | None) -> dict | None:
+    """gunluk_toplamlar satırı → {kapsam, gecerli_gunduz_saat, beklenen_gunduz_saat}; gün yazılmadıysa None."""
+    if not gun:
+        return None
+    return {"kapsam": gun.get("kapsam"), "gecerli_gunduz_saat": gun.get("gecerli_gunduz_saat"), "beklenen_gunduz_saat": gun.get("beklenen_gunduz_saat")}
 
 
 def _toplam(v: list) -> float | None:
@@ -30,28 +38,41 @@ def _toplam(v: list) -> float | None:
     return float(sum(v))
 
 
-def gunluk_toplamlar(df: pd.DataFrame, tz: str, min_saat: int = 20) -> dict[str, dict]:
-    """Saatlik koşu çerçevesi → yerel gün toplamları {gun: {p50_kwh, p10_kwh, p90_kwh, saat}}.
-    <min_saat kapsamalı gün yazılmaz; P10/P90 ancak günün tüm saatleri doluysa (tire ilkesinin toplam hâli)."""
+def gunluk_toplamlar(df: pd.DataFrame, tz: str, min_saat: int = 20, lat=None, lon=None) -> dict[str, dict]:
+    """Saatlik koşu çerçevesi → yerel gün toplamları {gun: {p50_kwh, p10_kwh, p90_kwh, saat, kapsam, kismi, gecerli_gunduz_saat, beklenen_gunduz_saat}}.
+    P10/P90 ancak günün var olan tüm saatleri doluysa (tire ilkesinin toplam hâli).
+
+    Paket 7 (T-10): hangi günün yazılacağına satır sayısı tek başına karar vermez; ortak kapsam yardımcısı (`gun_kapsami`) verir.
+    Eskiden 20–23 saatlik gün, eksik saat öğlen olsa bile olağan gün gibi yazılıyor (tek ipucu `saat`), yalnız gece saatleri
+    eksik gün (<20 satır) ise düşüyordu. Yeni kural:
+      - gündüz kapsaması TAM gün her zaman yazılır (eksik yalnız geceyse gün tamdır);
+      - gündüzü KISMİ gün ancak eski taban (`min_saat`, değeri değişmedi) sağlanıyorsa yazılır ve `kismi: true` ile işaretlenir;
+      - gündüz verisi OLMAYAN gün yazılmaz (gece satırlarının 0'ı toplam sayılmaz).
+    Koordinat verilmezse gündüz belirlenemez; günün bütün takvim saatleri beklenir (eksik saati olan gün kısmi işaretlenir)."""
     if df is None or df.empty:
         return {}
     ix = pd.DatetimeIndex(df.index)
     if ix.tz is None:
         ix = ix.tz_localize("UTC")
     yerel = ix.tz_convert(tz)
+    kap = _gk.gun_kapsami(df, tz, lat, lon)
     out: dict[str, dict] = {}
     for gun, g in df.groupby(yerel.date):
-        if len(g) < min_saat:
+        k = kap.get(gun)
+        if k is None or k.kapsam == _gk.VERI_YOK:
             continue
-        r = {"p50_kwh": round(float(g["p50_kw"].sum()), 1), "saat": int(len(g))}
-        for k in ("p10", "p90"):
-            col = g[f"{k}_kw"] if f"{k}_kw" in g else None
-            r[f"{k}_kwh"] = round(float(col.sum()), 1) if col is not None and col.notna().all() else None
+        if not k.tam and len(g) < min_saat:
+            continue
+        r = {"p50_kwh": round(float(g["p50_kw"].sum()), 1), "saat": int(len(g)), "kapsam": k.kapsam, "kismi": not k.tam,
+             "gecerli_gunduz_saat": k.gecerli_gunduz_saat, "beklenen_gunduz_saat": k.beklenen_gunduz_saat}
+        for q in ("p10", "p90"):
+            col = g[f"{q}_kw"] if f"{q}_kw" in g else None
+            r[f"{q}_kwh"] = round(float(col.sum()), 1) if col is not None and col.notna().all() else None
         out[gun.isoformat()] = r
     return out
 
 
-def _son_kosu_gunleri(s, plant_id: str, tz: str) -> dict[str, dict]:
+def _son_kosu_gunleri(s, plant_id: str, tz: str, lat=None, lon=None) -> dict[str, dict]:
     from sqlalchemy import text
     run = s.execute(text(
         "SELECT id FROM forecast_runs WHERE plant_id=:p AND EXISTS (SELECT 1 FROM forecast_values v WHERE v.run_id=forecast_runs.id) "
@@ -60,7 +81,7 @@ def _son_kosu_gunleri(s, plant_id: str, tz: str) -> dict[str, dict]:
         return {}
     df = pd.read_sql(text("SELECT ts_utc, p50_kw, p10_kw, p90_kw FROM forecast_values WHERE run_id=:r ORDER BY ts_utc"),
                      s.connection(), params={"r": run.id}, index_col="ts_utc", parse_dates=["ts_utc"])
-    return gunluk_toplamlar(df, tz)
+    return gunluk_toplamlar(df, tz, lat=lat, lon=lon)
 
 
 def _program_durumu(tenant_id, p: dict, yarin: date, bildirim=None) -> dict:
@@ -109,15 +130,17 @@ def ozet(tenant_id) -> dict:
         if not santraller:
             return {"santraller": [], "toplam": None, "gun": date.today().isoformat()}
         ids = [str(p["id"]) for p in santraller]
-        son_scada = {str(r.plant_id): r.son for r in s.execute(text(
-            f"SELECT plant_id, max(ts_utc) AS son FROM scada_hourly WHERE {_ks.sql_kosulu('tazelik')} GROUP BY plant_id"))}
+        _son = list(s.execute(text(   # Paket 6 (F-15): ileri tarihli satır son ölçümü değiştirmez; sayısı ayrıca taşınır
+            f"SELECT plant_id, {_ks.son_olcum_sql()} AS son, {_ks.ileri_tarihli_sql()} AS ileri FROM scada_hourly WHERE {_ks.sql_kosulu('tazelik')} GROUP BY plant_id")))
+        son_scada = {str(r.plant_id): r.son for r in _son}
+        ileri_tarihli = {str(r.plant_id): int(r.ileri or 0) for r in _son}
         wmape = {str(r.plant_id): (float(r.w) if r.w is not None else None) for r in s.execute(text(
             "SELECT plant_id, avg(mape) AS w FROM skill_daily WHERE horizon_bucket='0-24' "
             "AND date >= current_date - 30 GROUP BY plant_id"))}
         # v2.264: bugün/yarın SON KOŞUDAN (forecast_daily yalnız kapanmış günlerin arşividir — canlı kontrolde tire kaldı);
         # 'bugün' santralin yerel günü (İstanbul), sunucunun UTC takvimi değil (v2.262 dersi).
         bugun = pd.Timestamp.now(tz=santraller[0].get("tz") or PIYASA_TZ).date(); yarin = bugun + timedelta(days=1)
-        bek = {str(p["id"]): _son_kosu_gunleri(s, str(p["id"]), p.get("tz") or "UTC") for p in santraller}
+        bek = {str(p["id"]): _son_kosu_gunleri(s, str(p["id"]), p.get("tz") or "UTC", p.get("lat"), p.get("lon")) for p in santraller}
         alarm = {str(r.plant_id): int(r.n) for r in s.execute(text(
             "SELECT plant_id, count(*) AS n FROM alerts WHERE created_at >= now() - interval '7 days' AND acked_by IS NULL GROUP BY plant_id"))}
         kosu = {str(r.plant_id): r.son for r in s.execute(text(
@@ -133,10 +156,13 @@ def ozet(tenant_id) -> dict:
             "segment": (pj.get("segment") if isinstance(pj, dict) else None),
             "son_olcum": son_scada.get(pid).isoformat() if son_scada.get(pid) else None,
             "kesinti_gun": (int((pd.Timestamp.now(tz="UTC") - pd.Timestamp(son_scada[pid])).days) if son_scada.get(pid) else None),
-            "veri_durumu": _ks.tazelik_durumu(son_scada.get(pid)),   # v2.598 (F4-C): tazelik rozeti ortak sözlükten {kod, nitelik, etiket, yas_saat}
+            "veri_durumu": _ks.tazelik_durumu(son_scada.get(pid), ileri_tarihli=ileri_tarihli.get(pid)),   # v2.598 (F4-C): tazelik rozeti ortak sözlükten {kod, nitelik, etiket, yas_saat}
             "wmape_30g": (round(wmape[pid], 2) if wmape.get(pid) is not None else None),
             "bugun_kwh": (bek.get(pid, {}).get(bugun.isoformat()) or {}).get("p50_kwh"),
             "yarin_kwh": (bek.get(pid, {}).get(yarin.isoformat()) or {}).get("p50_kwh"),
+            # Paket 7 (T-10): günün kapsamı (tam | kismi; gün yazılmadıysa None) ve gündüz saati sayımı — kısmi toplam tam gibi okunmasın
+            "bugun_kapsam": _kapsam_alani(bek.get(pid, {}).get(bugun.isoformat())),
+            "yarin_kapsam": _kapsam_alani(bek.get(pid, {}).get(yarin.isoformat())),
             "acik_alarm": alarm.get(pid, 0),
             "son_kosu": kosu.get(pid).isoformat() if kosu.get(pid) else None,
             "program": _program_durumu(tenant_id, p, yarin, bildirim.get(pid)),   # 29.10
@@ -148,6 +174,11 @@ def ozet(tenant_id) -> dict:
     toplam = {
         "santral": len(satirlar), "kapasite_kwp": float(sum(r["kapasite_kwp"] for r in satirlar)),
         "bugun_kwh": _toplam([r["bugun_kwh"] for r in satirlar]), "yarin_kwh": _toplam([r["yarin_kwh"] for r in satirlar]),
+        # Paket 7: toplamın kapsamı — bir santral bile kısmi ise «kismi» (toplam tam gösterilmez), biri yoksa None (toplam da None)
+        "bugun_kapsam": _gk.birlesik_kapsam((r["bugun_kapsam"] or {}).get("kapsam") for r in satirlar),
+        "yarin_kapsam": _gk.birlesik_kapsam((r["yarin_kapsam"] or {}).get("kapsam") for r in satirlar),
+        "bugun_kismi_santral": int(sum(1 for r in satirlar if (r["bugun_kapsam"] or {}).get("kapsam") == _gk.KISMI)),
+        "yarin_kismi_santral": int(sum(1 for r in satirlar if (r["yarin_kapsam"] or {}).get("kapsam") == _gk.KISMI)),
         "wmape_agirlikli": (round(float(kpi["wmape"]), 2) if kpi is not None and not np.isnan(kpi["wmape"]) else None),
         "wmape_kapsanan_kwp": (float(kpi["kapsanan_kapasite_mw"]) * 1000.0 if kpi is not None else 0.0),
         "acik_alarm": int(sum(r["acik_alarm"] for r in satirlar)),

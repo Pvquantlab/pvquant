@@ -36,6 +36,12 @@ services:
       PVQ_SMTP_TLS: ${PVQ_SMTP_TLS:-}
       PVQ_ALARM_TO: ${PVQ_ALARM_TO:-}
       PVQ_YEDEK_KAPALI: ${PVQ_YEDEK_KAPALI:-}   # v2.337: gece yedegini kapatmak icin
+      PVQ_IZLEME_GUNLUK_OZET: ${PVQ_IZLEME_GUNLUK_OZET:-}   # D13-A: günlük izleme özeti (acik = açık; boş/kapali = eski davranış)
+      PVQ_UYARI_IS_DUZELME_KANITI: ${PVQ_UYARI_IS_DUZELME_KANITI:-}   # D13-C ADAYI (kritik akış politikası; varsayılan kapalı): iş hatasında «düzeldi» yalnız işin başarılı yeni koşusuyla
+      PVQ_UYARI_KILIT: ${PVQ_UYARI_KILIT:-}   # D13-D adayı (varsayılan kapalı): hizmet_uyari turu danışma kilidi altında
+      PVQ_UYARI_TESLIM_DURUMU: ${PVQ_UYARI_TESLIM_DURUMU:-}   # D13-E ADAYI (kritik yol yeniden deneme kuralı; varsayılan kapalı)
+      PVQ_UYARI_KRITIK_KONU: ${PVQ_UYARI_KRITIK_KONU:-}   # D13-09 adayı (varsayılan kapalı): kritik varsa konu öneki [PVQuant KRİTİK]
+      PVQ_UYARI_YENI_OLAY: ${PVQ_UYARI_YENI_OLAY:-}   # D13.1-08 koruması (varsayılan kapalı): kapanıp yeniden oluşan / kritiğe yükselen uyarı 6 saat beklemez
       # v2.377: EPİAŞ Şeffaflık kimliği — gece_epias_uretim (gerçekleşen akışı) bunu okur
       PVQUANT_EPIAS_KULLANICI: ${PVQUANT_EPIAS_KULLANICI:-}
       PVQUANT_EPIAS_SIFRE: ${PVQUANT_EPIAS_SIFRE:-}

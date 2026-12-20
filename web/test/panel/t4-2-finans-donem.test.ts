@@ -73,7 +73,7 @@ test("T4.2 B: yanlış dönemle gelen 200 yanıtı yeniden kullanılmaz — tek 
 
 test("T4.2 B: çizim anında dönem koruması — eski dönemin sonucu yeni başlıkla bir kare bile görünmez", () => {
   const s = oku("src/features/sayfalar/FinansalEtki.tsx");
-  assert.match(s, /const \[oHam, setO\] = useState<FinansalEtkiT \| null \| undefined>\(\(\) => donemUyumlu\(bellektekiSonuc\(plantId, kod, uretim, pozisyon\), kod\)\);\n  \/\/ T4\.3 \(F-04\)[^\n]*\n  const anahtar = bagAnahtar\(plantId, kod, uretim, pozisyon\); const anahtarRef = useRef\(anahtar\);\n  const o = oHam === null \? null : anahtarRef\.current === anahtar \? donemUyumlu\(oHam, kod\) : undefined;/);   // T4.3: bağlam anahtarı (santral dahil)
+  assert.match(s, /const \[oHam, setO\] = useState<FinansalEtkiT \| null \| undefined>\(\(\) => donemUyumlu\(bellektekiSonuc\(plantId, kod, uretim, pozisyon\), kod\)\);\n  \/\/ T4\.3 \(F-04\)[^\n]*\n  const anahtar = bagAnahtar\(plantId, kod, uretim, pozisyon\); const anahtarRef = useRef\(anahtar\);\n  const o = anahtarRef\.current !== anahtar \? undefined : oHam === null \? null : donemUyumlu\(oHam, kod\);/);   // T4.3: bağlam anahtarı (santral dahil); T4.4 (F-20): beklenti güncellendi — eski satır `oHam === null ? null : …` idi ve hata/boş durumu bağlama bağlamıyordu (A'nın hatası B başlığı altında bir kare çiziliyordu)
 });
 
 test("T4.2 C: Mutabakat saatlik dosya seçimi santral/dönem değişince düşer (yanlış hedefe yükleme olmaz)", () => {

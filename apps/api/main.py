@@ -562,6 +562,29 @@ def _santral_veri_turu(tenant_id, plant_id) -> str | None:
     return _ds.santral_sinifi(row.get("params_json") if row else None)["veri_turu"] if row else None
 
 
+def _forecast_gun_kapsami(tenant_id, plant_id, df_kosu, df_pencere) -> list[dict]:
+    """Paket 7 (T-02): penceredeki yerel günlerin tahmin kapsamı — özet, portföy ve raporla AYNI yardımcıdan (`gun_kapsami`).
+    Gün başına {gun, kapsam: tam|kismi|veri_yok, gecerli_gunduz_saat, beklenen_gunduz_saat, saat, takvim_saat, neden, aciklama, p50_kwh}.
+    Hiç satırı olmayan ara gün de listede yer alır (istemci günü satırlardan kurar; satırsız gün orada kaybolur).
+    Okuma düşerse seri ÖLMEZ — liste boş döner."""
+    try:
+        from pvquant.services import gun_kapsami as _gk
+        from pvquant.services import plant_service as _ps
+        if df_pencere is None or not len(df_pencere):
+            return []
+        row = _ps.getir(tenant_id, plant_id) or {}
+        tz = row.get("tz") or "UTC"
+        ix = pd.DatetimeIndex(df_pencere.index)
+        ix = ix.tz_localize("UTC") if ix.tz is None else ix
+        ilk, son = ix.min().tz_convert(tz).date(), ix.max().tz_convert(tz).date()
+        kap = _gk.gun_kapsami(df_kosu, tz, row.get("lat"), row.get("lon"))
+        return [{**k.sozluk(), "p50_kwh": (None if k.toplam_kwh is None else round(k.toplam_kwh, 1))} for g, k in sorted(kap.items()) if ilk <= g <= son]
+    except Exception:
+        import logging as _logging
+        _logging.getLogger("pvquant.api").warning("forecast gün kapsamı hesaplanamadı: plant=%s", plant_id, exc_info=True)
+        return []
+
+
 def _forecast_uret(plant_id: str, hours: int = 168,
              claims=Depends(gecerli_kullanici)):
     """v2.72 — son kosunun saatlik P10/P50/P90 serisi (ilk `hours` saat).
@@ -578,6 +601,7 @@ def _forecast_uret(plant_id: str, hours: int = 168,
     if df is None:
         raise HTTPException(404, "tahmin kosusu yok")
     kosu = forecast_service.kosu_gecmisi(claims["tenant_id"], plant_id, n=1)
+    df_kosu = df   # Paket 7: gün kapsamı koşunun TAMAMINDAN (pencere kesimi eksik saat sayılmaz)
     df = df.iloc[:hours]
     # v2.203: pencerenin gunleri icin astronomik dogus/batis (pvlib SPA).
     # Hesap dusmezse seri OLMEZ — gunes bos doner, grafik isaretsiz cizer.
@@ -596,6 +620,7 @@ def _forecast_uret(plant_id: str, hours: int = 168,
         gercek, veri_turu = {}, None
     return {
         "plant_id": plant_id,
+        "gun_kapsami": _forecast_gun_kapsami(claims["tenant_id"], plant_id, df_kosu, df),   # Paket 7 (T-02)
         "gercek_veri_turu": veri_turu,   # G4-C1: canli | sentetik | tarihsel_arsiv | yok — sentetik/arşiv «ölçüm» değildir
         "run_at": kosu[0].run_at.isoformat() if kosu else None,
         "mode": kosu[0].mode if kosu else None,
@@ -813,13 +838,18 @@ def _summary_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
         "model_alt": o.model_alt,
         "kalibrasyon_tarihi": _tarih(o.kalibrasyon_tarihi),
         "hava": o.hava_3gun,
+        # Paket 7 (T-02): gün kapsamı ortak yardımcıdan — {kapsam: tam|kismi|veri_yok, gecerli_gunduz_saat, beklenen_gunduz_saat, neden, aciklama};
+        # koşu günü hiç kapsamıyorsa null. Gündüz verisi olmayan günde değer null'dır (0 değil); gün listeden düşmez.
+        # `gunler` satırlarının biçimi DEĞİŞMEDİ; kapsam aynı sırada ayrı dizidedir (`gunler_kapsam`).
+        "bugun_kapsam": o.bugun_kapsam, "yarin_kapsam": o.yarin_kapsam, "hafta_kapsam": o.hafta_kapsam,
+        "gunler_kapsam": list(o.gunluk_kapsam),
         "gunler": [{"etiket": e, "mwh": _kw(v)}
                    for e, v in zip(o.gunler, o.gunluk_mwh)],
         "sinif": _ds_sinif(row.get("params_json")),   # G1 (Ü-2): santral türü/rozeti her sayfada (Kabuk üst şeridi) görünsün
         "saglik": {"son_scada": _tarih(o.son_scada_tarihi),
                    "islenen_saat": o.islenen_saat,
                    "anomali": o.anomali_sayisi,
-                   "veri_durumu": _kalite.tazelik_durumu(o.son_scada_tarihi)},   # v2.605 (F4-K): tazelik rozeti ortak sözlükten
+                   "veri_durumu": _kalite.tazelik_durumu(o.son_scada_tarihi, ileri_tarihli=getattr(o, "ileri_tarihli_saat", 0))},   # v2.605 (F4-K): tazelik rozeti ortak sözlükten
         "aylik": aylik,
     }
 
@@ -2650,7 +2680,8 @@ def dis_kalite(plant_id: str, bas: str | None = None, bit: str | None = None, an
                          {"p": plant_id, "a": t0, "b": t1}).mappings().all()
         kw = s.execute(_text("SELECT max(alinma_zamani), array_agg(DISTINCT COALESCE(kaynak, 'bilinmiyor')) FROM scada_hourly WHERE plant_id = :p AND ts_utc >= :a AND ts_utc < :b"),
                        {"p": plant_id, "a": t0, "b": t1}).first()   # künye: pencere içi
-        son = s.execute(_text(f"SELECT max(ts_utc) FROM scada_hourly WHERE plant_id = :p AND {_ks.sql_kosulu('tazelik')}"), {"p": plant_id}).scalar()   # tazelik: santralın son geçerli ölçümü
+        _sn = s.execute(_text(f"SELECT {_ks.son_olcum_sql()}, {_ks.ileri_tarihli_sql()} FROM scada_hourly WHERE plant_id = :p AND {_ks.sql_kosulu('tazelik')}"), {"p": plant_id}).first()   # Paket 6 (F-15)
+        son, _ileri = (_sn[0], int(_sn[1] or 0)) if _sn else (None, 0)   # tazelik: santralın son geçerli ölçümü
     bayrak = {r["flag"]: int(r["n"]) for r in rows}
     nitelik: dict[str, int] = {}
     for f, n in bayrak.items():
@@ -2660,7 +2691,7 @@ def dis_kalite(plant_id: str, bas: str | None = None, bit: str | None = None, an
     return {"schema_version": DIS_API_SEMA, "santral_id": str(row["id"]), "santral": row["name"], "bas": b0.isoformat(), "bit": b1.isoformat(),
             "beklenen_saat": beklenen, "olcumlu_saat": olcumlu, "eksik_saat": max(0, beklenen - olcumlu),
             "uzlastirmaya_uygun_saat": sum(n for f, n in bayrak.items() if f in _ks.gecerli_flaglar("uzlastirma")),
-            "bayrak": bayrak, "nitelik": nitelik, "tazelik": _ks.tazelik_durumu(son),
+            "bayrak": bayrak, "nitelik": nitelik, "tazelik": _ks.tazelik_durumu(son, ileri_tarihli=_ileri),
             "kunye": {"son_gecerli_olcum": (son.isoformat() if son else None), "son_alinma": (kw[0].isoformat(timespec="seconds") if kw and kw[0] else None),
                       "kaynaklar": sorted(kw[1] or []) if kw else []},
             "sozluk_surumu": _ks.SOZLUK_SURUMU,
@@ -3328,8 +3359,15 @@ def _skill_uret(plant_id: str, bucket: str = "0-24", gun: int = 120,
     # oranı: 1 − ort(WMAPE)/ort(naif WMAPE), yalnız naif değeri olan günlerde — dogrulama_service.santral_karne_ozeti ile aynı tanım.
     # Eski ortalama ayrı alanda kalır (naife_ustunluk_gun_ort_pct) — sayı gizlenmez, etiketi söyler.
     from pvquant.services import karne_kurali as _kk
-    naif_cift = [(float(r["mape"]), _naif_wmape(r)) for _, r in kova.iterrows()] if len(kova) else []
-    naif_cift = [(m, n) for m, n in naif_cift if n is not None and not pd.isna(m)]
+    # T-03: dönem becerisi model ile referansı AYNI gün ve saatlerde karşılaştırır. Günlük satır referans WMAPE'sini (ortak saatlerde) ve beceriyi
+    # saklar; modelin aynı saatlerdeki WMAPE'si ikisinden türetilir: referans × (1 − beceri / 100). Yalnız beceri puanı olan günler girer.
+    # (Eskiden pay günün TÜM saatlerdeki WMAPE'siydi.) Şema değişmez; eski satırlar yeniden yazılmaz.
+    def _ortak_cift(r):
+        n, sv = _naif_wmape(r), r.get("skill_vs_naive")   # saklanan naif WMAPE; göç öncesi satırda v2.76 türetmesi (aynı özdeşlik)
+        if n is None or sv is None or pd.isna(n) or pd.isna(sv):
+            return None
+        return float(n) * (1 - float(sv) / 100.0), float(n)
+    naif_cift = [c for c in (_ortak_cift(r) for _, r in kova.iterrows()) if c is not None] if len(kova) else []
     beceri = None
     if naif_cift:
         naif_ort = sum(n for _, n in naif_cift) / len(naif_cift)
@@ -3338,7 +3376,7 @@ def _skill_uret(plant_id: str, bucket: str = "0-24", gun: int = 120,
         "kova": bucket,
         "kova_aciklama": _kk.KOVA_ACIKLAMA.get(bucket),                      # G1: kovanın gerçek ufku ve koşu seçimi
         "wmape_tanim": _kk.WMAPE_TANIM["karne"],                              # G1: bu sayfadaki WMAPE günlük ortalamadır (havuz değil)
-        "beceri_yontem": "1 − ort(günlük WMAPE) / ort(günlük referans WMAPE), naif değeri olan günler",
+        "beceri_yontem": "1 − ort(günlük model WMAPE) / ort(günlük referans WMAPE); ikisi de ölçüm, model ve referansın birlikte geçerli olduğu saatlerde, beceri puanı olan günler",
         "naife_ustunluk_gun_ort_pct": _kw(sv.mean()) if len(sv) else None,   # eski gösterim: günlük beceri oranlarının ortalaması
         "nmae_ort": _ort("nmae"), "nrmse_ort": _ort("nrmse"), "nmbe_ort": _ort("nmbe"),
         "cliper_wmape_ort": _ort("cliper_wmape"), "cliper_ustunluk_pct": _ort("skill_vs_cliper"),   # v2.279 (Yang 2019 referansı)
@@ -4405,6 +4443,14 @@ def scada_sil(plant_id: str, baslangic: str, bitis: str, claims=Depends(yonetici
     return {"silinen_satir": n}
 
 
+import logging as _logging_scada  # noqa: E402 — Paket 5
+
+_log_scada = _logging_scada.getLogger("pvquant.api.scada")
+_DOSYA_BOS = "Dosya boş: ölçüm satırı yok. Başlık satırı ve ölçüm satırlarını içeren bir CSV ya da Excel dosyası yükleyin."
+_DOSYA_OKUNAMADI = ("Dosya okunamadı: biçimi beklenenden farklı. Hiçbir şey kaydedilmedi. Dosyayı CSV olarak yeniden dışa aktarıp deneyin; "
+                    "sorun sürerse zaman ve güç sütunlarını eşleme adımında elle seçin.")
+
+
 @app.post("/v1/plants/{plant_id}/scada/preview")
 def scada_preview(plant_id: str, dosya: UploadFile = File(...),
                   claims=Depends(gecerli_kullanici)):
@@ -4415,7 +4461,7 @@ def scada_preview(plant_id: str, dosya: UploadFile = File(...),
         raise HTTPException(404, "santral yok")
     yol = _gecici_dosya(dosya)
     try:
-        pv = preview_file(yol)
+        pv = preview_file(yol, source_timezone=row["tz"])   # Paket 6 (F-15): ileri tarihli satır önizlemede de söylenir (önerilen dilimle)
     except ValueError as e:
         # v2.369 (bulgu 20): tablo olmayan dosya (JSON vb.) sihirbaza değil
         # insan diliyle redde gider — boş kolonlu çıkışsız sihirbaz bitti.
@@ -4423,12 +4469,19 @@ def scada_preview(plant_id: str, dosya: UploadFile = File(...),
     except MappingFailedError as e:
         # v2.91: duz metin degil YAPILANDIRILMIS red — SPA sihirbazi bu
         # govdeyle kurulur (hata zaten kolonlari + ornekleri tasiyor).
+        if not e.columns:   # Paket 5 (D11-02): boş dosya — eşlenecek sütun yok; çıkışsız sihirbaz yerine açıklama
+            raise HTTPException(422, _DOSYA_BOS)
         raise HTTPException(422, {
             "tur": "esleme",
             "columns": e.columns,
             "sample_rows": _ornek_satirlar(e.sample_rows),
             "file_format": e.file_format.to_dict(),
         })
+    except HTTPException:
+        raise
+    except Exception:   # noqa: BLE001 — Paket 5 (D06-01/D11-02): okuma aşamasındaki beklenmeyen hata 500 değil, açıklamalı 422
+        _log_scada.exception("scada onizleme: dosya okunamadi")
+        raise HTTPException(422, _DOSYA_OKUNAMADI)
     finally:
         _os.unlink(yol)
     return {"file_format": pv.file_format.to_dict(),
@@ -4489,25 +4542,35 @@ def scada_yukle(plant_id: str, dosya: UploadFile = File(...),
             ghi=map_ghi)
     yol = _gecici_dosya(dosya)
     try:
-        if esleme is not None:
-            from pvquant.io.ingestion.detection import detect_file_format
-            res = ingest_file(yol, capacity_kwp=float(row["capacity_kwp"]),
-                              latitude=row["lat"], longitude=row["lon"],
-                              source_timezone=tz,
-                              file_format=detect_file_format(yol),
-                              mapping=esleme, duplicate_policy=tekrar, damga_tipi=damga,
-                              ac_limit_kw=row.get("ac_limit_kw"))   # v2.376
-        else:
-            res = ingest_file(yol, capacity_kwp=float(row["capacity_kwp"]),
-                              latitude=row["lat"], longitude=row["lon"],
-                              source_timezone=tz, duplicate_policy=tekrar, damga_tipi=damga,
-                              ac_limit_kw=row.get("ac_limit_kw"))   # v2.376
+        try:
+            if esleme is not None:
+                from pvquant.io.ingestion.detection import detect_file_format
+                res = ingest_file(yol, capacity_kwp=float(row["capacity_kwp"]),
+                                  latitude=row["lat"], longitude=row["lon"],
+                                  source_timezone=tz,
+                                  file_format=detect_file_format(yol),
+                                  mapping=esleme, duplicate_policy=tekrar, damga_tipi=damga,
+                                  ac_limit_kw=row.get("ac_limit_kw"))   # v2.376
+            else:
+                res = ingest_file(yol, capacity_kwp=float(row["capacity_kwp"]),
+                                  latitude=row["lat"], longitude=row["lon"],
+                                  source_timezone=tz, duplicate_policy=tekrar, damga_tipi=damga,
+                                  ac_limit_kw=row.get("ac_limit_kw"))   # v2.376
+        except (MappingFailedError, ValueError):
+            raise
+        except Exception:   # noqa: BLE001 — Paket 5 (D06-01/D11-02): YALNIZ okuma/dönüştürme aşaması. Beklenmeyen biçim hatası müşteriye
+            # «Internal Server Error» olarak değil açıklamalı 422 olarak döner; ayrıntı günlüğe yazılır. Kayıt aşamasının (veritabanı)
+            # hataları bilerek bu kapsamın DIŞINDA: onlar gerçek sunucu hatasıdır, işlem geri alınır ve 500 kalır.
+            _log_scada.exception("scada yukleme: dosya okunamadi")
+            raise HTTPException(422, _DOSYA_OKUNAMADI)
         out = ingest_service.yukle_ve_kaydet(
             claims["tenant_id"], plant_id, dosya.filename or yol,
             capacity_kwp=float(row["capacity_kwp"]),
             latitude=row["lat"], longitude=row["lon"],
             source_timezone=tz, hazir_sonuc=res, sinir=sinir)   # G4-P5
     except MappingFailedError as e:
+        if not e.columns:   # Paket 5 (D11-02): boş dosya
+            raise HTTPException(422, _DOSYA_BOS)
         raise HTTPException(422, "otomatik esleme kurulamadi: "
                             f"{e} — simdilik Streamlit sihirbazini kullanin")
     except DuplicateTimestampsError as e:

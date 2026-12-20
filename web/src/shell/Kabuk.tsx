@@ -2,7 +2,7 @@ import { tazelikDurumu } from "../lib/durum";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SOZLUK } from "../lib/sozluk";
 import { ALARM_KURALI } from "../lib/alarmSozluk";
-import { api, bayatDinle, bayatSayisi, bellekten, isit, ISITMA_GECIKME_MS, surumDinle, tahminDinle, yeniSurumVar, type AlarmSatiri, rolum } from "../api/client";   // v2.673: bellekten.servisModu + tahminDinle   // 16.11: isit — yan menüde ısıtma; 18.11: gecikmeli; bayat-önce çipi
+import { api, bayatDinle, bayatSayisi, bellekten, cikis, isit, ISITMA_GECIKME_MS, surumDinle, tahminDinle, yeniSurumVar, type AlarmSatiri, rolum } from "../api/client";   // v2.673: bellekten.servisModu + tahminDinle   // 16.11: isit — yan menüde ısıtma; 18.11: gecikmeli; bayat-önce çipi
 import { GRUPLAR, NAV_KAPALI_ANAHTAR, kapaliGruplariOku } from "./gruplar";   // v2.608 (F5-A): bileşen dosyasından ayrı (fast refresh kuralı)
 import { IkiAdimBolumu } from "../features/sayfalar/Kurulus";   // 26.10 Faz 6: 2FA kurulum kapısı
 import type { SantralOzeti, Kullanici } from "../api/types";
@@ -593,7 +593,7 @@ function TemsilSeridi() {
     hesapla(); const z = setInterval(hesapla, 30000); return () => clearInterval(z);
   }, [t]);
   if (!t) return null;
-  const kapat = () => { localStorage.removeItem("pvq_temsil"); localStorage.removeItem("pvq_token"); setT(null); window.location.href = "/"; };
+  const kapat = () => { cikis(); setT(null); window.location.href = "/"; };   // T4.4: görüntülemeyi kapatmak da çıkıştır — jeton ve işaretle birlikte seçim (pvq_plant / pvq_portfoy) ve bellek de gider
   return (
     <div className="temsil-serit" role="status">
       <b>Platform görüntülemesi</b><span className="temsil-serit__ayrac" aria-hidden="true">·</span>{t.kiraci}<span className="temsil-serit__ayrac" aria-hidden="true">·</span>salt okunur

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { KotaDurum } from "../../api/types";   // v2.609 (F6-D)
-import { HESAP_DURUMU, hizmetDurumu } from "../../lib/durum";
+import { HESAP_DURUMU, hizmetDurumu, VERI_DURUMU_ROZET, veriDurumuMetni } from "../../lib/durum";
 import { sayiBicimi } from "../../lib/bicim";
 
 /** v2.85: Intl, sayinin kisa ondalik yazimindan yuvarlar (212.95 -> "213,0");
@@ -270,12 +270,11 @@ export function isiMetni(t: number, koyu: boolean): string {
 
 /** v2.605 (F4-K): veri tazeliği rozeti — ortak kalite sözlüğü (API `tazelik_durumu`: {kod, nitelik, etiket, yas_saat}); sayı uydurulmaz,
  *  sözlük yoksa «—». Ton: taze → marka, gecikmiş → uyarı, eksik → nötr (amber yalnız gerçekleşen üretim). */
-export type VeriDurumuBilgi = { kod: "taze" | "gecikmis" | "eksik" | string; nitelik?: string; etiket: string; yas_saat?: number | null };
-export function VeriDurumu({ d, kucuk = true }: { d?: VeriDurumuBilgi | null; kucuk?: boolean }) {
+export type VeriDurumuBilgi = { kod: "taze" | "gecikmis" | "gelecek" | "eksik" | string; nitelik?: string; etiket: string; yas_saat?: number | null };
+export function VeriDurumu({ d, kucuk = true, sonIso }: { d?: VeriDurumuBilgi | null; kucuk?: boolean; sonIso?: string | null }) {
   if (!d) return <span className="bos">—</span>;
-  const sinif = d.kod === "taze" ? "rozet-ok" : d.kod === "gecikmis" ? "rozet-uyari" : "rozet-notr";
-  const yas = d.yas_saat != null ? (d.yas_saat >= 48 ? `${sayiTr(Math.round(d.yas_saat / 24))} gün` : `${sayiTr(Math.round(d.yas_saat))} saat`) : null;
-  return <span className={`rozet ${sinif}${kucuk ? " rozet-kucuk" : ""}`} title={yas ? `son geçerli ölçüm ${yas} önce` : d.etiket}>{d.etiket}</span>;
+  const m = veriDurumuMetni(d, sonIso);   // Paket 6 (F-14/F-15): sınıf, metin ve açıklama tek sözlükten (lib/durum); gelecek tarihli ölçüm olumlu görünmez
+  return <span className={`rozet ${VERI_DURUMU_ROZET[m.tur]}${kucuk ? " rozet-kucuk" : ""}`} title={m.aciklama}>{m.etiket}</span>;
 }
 
 /** v2.605 (F4-K): hesap durumu rozeti — sözlük `lib/durum.ts` (tam | kismi | senaryo | hesaplanamadi). */

@@ -75,6 +75,9 @@ class ReportContext:
     kapsama_p10_p90: Optional[float] = None     # gate_json'dan (Mod C)
     bant_pct: Optional[float] = None            # bant genisligi / p50 (%)
     warnings: list[str] = None
+    # Paket 7 (T-02): koşunun kapsadığı aralıkta gündüz saati eksik olduğu için rapora alınmayan günler
+    # (gun_kapsami sözlükleri); yoksa None/boş → JSON anahtarı hiç yazılmaz.
+    eksik_gunler: Optional[list] = None
     schema_version: str = SCHEMA_VERSION
 
     # ---- türetilmiş KPI'lar (tek yerde yaşar; üç format aynı sayıyı basar) ----

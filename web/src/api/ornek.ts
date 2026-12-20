@@ -9,9 +9,11 @@ const PROFIL = [0, 0, 0, 0, 0, 40, 300, 900, 1500, 1620, 2600, 3300,
  *  Özet şeridi (son veri · tazelik) ve finansal etki (ölçülen saat) aynı değeri kullanır; bu saatten sonrası hiçbir dönemde ölçülmüş sayılmaz. Kesinti örneği: ornekFinansalEtki(kod, bugun, { sonOlcum }). */
 export function ornekSonOlcum(simdi = new Date()): Date { const d = new Date(simdi); d.setMinutes(0, 0, 0); d.setHours(d.getHours() - 1); return d; }
 export function ornekSaglik(simdi = new Date()): SantralOzeti["saglik"] {
-  const son = ornekSonOlcum(simdi); const yas = Math.round((simdi.getTime() - son.getTime()) / 36e4) / 10; const gecikmis = yas > 6;   // eşik 6 saat = API sözlüğü örneği
-  return { son_scada: son.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" }), son_scada_iso: son.toISOString(), kesinti_gun: Math.floor(yas / 24), islenen_saat: 5781, anomali: 11737,
-    veri_durumu: { kod: gecikmis ? "gecikmis" : "guncel", nitelik: gecikmis ? "uyari" : "ok", etiket: gecikmis ? "veri gecikmiş" : "veri güncel", yas_saat: yas } };
+  // Paket 6 (F-14): örnek kip SUNUCU SÖZLÜĞÜNÜ üretir — kod «taze» / «gecikmis», eşik 48 saat (kalite_sozlugu.TAZELIK_ESIK_SAAT), etiketler aynı.
+  // Eski örnek «guncel» kodu ve 6 saat eşiği kullanıyordu; arayüz yalnız onu sağlıklı sayınca gerçek sunucunun «taze» kodu sarı ışık yakıyordu.
+  const son = ornekSonOlcum(simdi); const ham = (simdi.getTime() - son.getTime()) / 36e5; const yas = Math.round(ham * 10) / 10; const gecikmis = ham > 48;
+  return { son_scada: son.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" }), son_scada_iso: son.toISOString(), kesinti_gun: Math.floor(ham / 24), islenen_saat: 5781, anomali: 11737,
+    veri_durumu: { kod: gecikmis ? "gecikmis" : "taze", nitelik: gecikmis ? "gecikmis" : "olculmus", etiket: gecikmis ? `son ölçüm ${Math.floor(ham / 24)} gün önce` : "veri güncel", yas_saat: yas } };
 }
 export const ornekOzet: SantralOzeti = {
   ad: "Konya GES", kapasite_kwp: 4514, ac_tavani_kw: 3560,

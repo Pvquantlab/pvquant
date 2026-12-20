@@ -64,7 +64,7 @@ test("T4.3 F-01: özet şeridi ve finansal etki aynı son ölçümü kullanır; 
   const simdi = D(2026, 12, 19, 12); const son = ornekSonOlcum(simdi);
   assert.equal(+son, +D(2026, 12, 19, 11), "son ölçüm = son tamamlanmış saat");
   const sg = ornekSaglik(simdi) as any;
-  assert.equal(sg.son_scada_iso, son.toISOString()); assert.equal(sg.kesinti_gun, 0); assert.equal(sg.veri_durumu.kod, "guncel"); assert.equal(sg.veri_durumu.yas_saat, 1);
+  assert.equal(sg.son_scada_iso, son.toISOString()); assert.equal(sg.kesinti_gun, 0); assert.equal(sg.veri_durumu.kod, "taze" /* Paket 6 (F-14): örnek kip sunucu sözlüğünü üretir; eski beklenti «guncel» idi (kanit/06_F14_F15_F12/once) */); assert.equal(sg.veri_durumu.yas_saat, 1);
   const haz = ornekFinansalEtki("2026-06", simdi) as any; assert.deepEqual([haz.donem.saat, haz.uretim.gerceklesen.saat], [720, 697], "Haziran tam örnek korunur");
   const ara = ornekFinansalEtki("2026-12", simdi) as any; assert.ok(ara.uretim.gerceklesen.saat <= 432);
   // kesinti örneği: son ölçüm 10 Ara 23:00 → 11–18 Ara penceresi ölçümsüz; eksik = 432 − ölçülen; tutarlar yine ölçülen saatten
@@ -100,7 +100,9 @@ test("T4.3 F-04: sonuç, geçmiş ve saatlik döküm istek bağlamına bağlı (
   const f = oku("src/features/sayfalar/FinansalEtki.tsx");
   assert.match(f, /const bagAnahtar = \(p: string, k: string, u: string \| null, poz: "program" \| "uretim"\) => `\$\{p\}\|\$\{k\}\|\$\{u \?\? ""\}\|\$\{poz\}`;/);
   assert.match(f, /const anahtar = bagAnahtar\(plantId, kod, uretim, pozisyon\); const anahtarRef = useRef\(anahtar\);/);
-  assert.match(f, /const o = oHam === null \? null : anahtarRef\.current === anahtar \? donemUyumlu\(oHam, kod\) : undefined;/, "çizim anında yabancı bağlamın sonucu iskelet");
+  // T4.4 (F-20): beklenti güncellendi. Eski satır `const o = oHam === null ? null : anahtarRef.current === anahtar ? … : undefined` idi; `null`
+  // (hata / boş) durumu bağlama bağlı olmadığından A'nın hata görünümü B başlığı altında bir kare çiziliyordu (KANIT/D03 t13 F20_1–3).
+  assert.match(f, /const o = anahtarRef\.current !== anahtar \? undefined : oHam === null \? null : donemUyumlu\(oHam, kod\);/, "çizim anında yabancı bağlamın sonucu VE hata durumu iskelet");
   assert.match(f, /let acik = true; anahtarRef\.current = bagAnahtar\(plantId, kod, uretim, pozisyon\); setO\(donemUyumlu\(bellektekiSonuc\(plantId, kod, uretim, pozisyon\), kod\)\); setGecmis\(undefined\);/);
   assert.match(f, /const gecmisAc = \(\) => \{ if \(gecmis !== undefined\) return; const k = anahtar; api\.finansalEtkiGecmis\(plantId, kod\)\.then\(\(v\) => \{ if \(anahtarRef\.current === k\) setGecmis\(v\); \}, \(\) => \{ if \(anahtarRef\.current === k\) setGecmis\(null\); \}\); \};/);
   assert.equal(/then\(setGecmis,/.test(f), false, "geç gelen geçmiş yanıtı doğrudan yazılmaz");

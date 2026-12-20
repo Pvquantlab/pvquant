@@ -691,7 +691,7 @@ def _sayfa_finansal(wb, ctx, F):
     yaz("beklenen_saat", g.get("beklenen_saat"), "saat"); yaz("olcum_siniri", g.get("sinir_etiket")); yaz("gun_oncesi_tahmin", (u.get("tahmin") or {}).get("mwh"), "MWh")
     yaz("sapma", sap.get("mwh"), "MWh (gerçek − program)"); yaz("sapma_pct", sap.get("pct"), "%"); yaz("sapma_yon", sap.get("yon"))
     satir += 1
-    for j, ad in enumerate(("bilesen", "kod", "net_tl", "alacak_tl", "borc_tl", "nitelik", "toplama_girer", "kapsam_saat", "beklenen_saat", "kaynak", "kural_surumu")):
+    for j, ad in enumerate(("bilesen", "kod", "net_tl", "alacak_tl", "borc_tl", "nitelik", "toplama_girer", "kapsam_saat", "beklenen_saat", "kaynak", "kural_surumu", "gereken_saat", "kismi")):   # F-24: son iki sütun EKLEME
         ws.write(satir, j, ad, F["th"])
     satir += 1
     for b in s.get("bilesenler") or []:
@@ -707,10 +707,16 @@ def _sayfa_finansal(wb, ctx, F):
                 ws.write_blank(satir, j, None, F["hucre"])
             else:
                 ws.write_number(satir, j, float(b[anahtar]), F["sayi0"])
-        ws.write(satir, 9, b.get("kaynak") or "", F["hucre"]); ws.write(satir, 10, b.get("kural_surumu") or "", F["hucre"]); satir += 1
+        ws.write(satir, 9, b.get("kaynak") or "", F["hucre"]); ws.write(satir, 10, b.get("kural_surumu") or "", F["hucre"])
+        if b.get("gereken_saat") is None:   # F-24: hesaplanması gereken saat (ölçüm ve program birlikte) ve kısmi işareti; hesaplanamayan tutar BOŞ hücredir (0 değil)
+            ws.write_blank(satir, 11, None, F["hucre"])
+        else:
+            ws.write_number(satir, 11, float(b["gereken_saat"]), F["sayi0"])
+        ws.write(satir, 12, "evet" if b.get("kismi") else "hayır", F["hucre"]); satir += 1
     satir += 1
     yaz("toplam_net", top.get("tutar_tl"), "TL"); yaz("toplam_alacak", top.get("alacak_tl"), "TL"); yaz("toplam_borc", top.get("borc_tl"), "TL")
     yaz("toplam_nitelik", FINANS_NITELIK_AD.get(top.get("nitelik"), str(top.get("nitelik")))); yaz("toplanan", ", ".join(top.get("giren") or [])); yaz("eksik", ", ".join(top.get("eksik") or []))
+    yaz("kismi", ", ".join(top.get("kismi") or []))   # F-24: kısmi kapsamlı kalem varsa toplam kesin değildir
     for k, v in (r.get("fark") or {}).items():
         yaz(f"resmi_fark_{k}", v, "TL (hesaplanan − resmî)")
     for k, v in (r.get("durum") or {}).items():

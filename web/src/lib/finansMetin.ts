@@ -67,7 +67,7 @@ export function gelirSatiri(bilesenler: FinansBilesen[]): FinansBilesen | null {
 
 /** Özet cümlesi için fark: yalnız eksik yokken ve iki değer varken (toplam − gelir). Tek türev sayı; başka yüzde/oran türetilmez. */
 export function ozetCumlesi(mk: { bilesenler: FinansBilesen[]; toplam: FinansToplam }, mercek: "nakit" | "performans" | "eski"): { gelir: number; fark: number; metin: string } | null {
-  if (mk.toplam.eksik.length > 0 || mk.toplam.tutar_tl == null) return null;
+  if (mk.toplam.eksik.length > 0 || (mk.toplam.kismi?.length ?? 0) > 0 || mk.toplam.tutar_tl == null) return null;   // F-24: kısmi kapsamlı kalemle özet cümlesi kurulmaz
   const g = gelirSatiri(mk.bilesenler);
   if (!g || g.tutar_tl == null) return null;
   const fark = mk.toplam.tutar_tl - g.tutar_tl;

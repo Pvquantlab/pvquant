@@ -23,6 +23,37 @@ def _sinir_varsayilan(s, plant_id):
         "AND (gecerli_bit IS NULL OR gecerli_bit > current_date) ORDER BY gecerli_bas DESC LIMIT 1"), {"p": str(plant_id)}).scalar()
 
 
+KULLANILABILIR_FLAGLAR = ("valid", "gunluk_ozet")   # saatlik hesaplara ya da aylık toplamlara giren satırlar (kalite_sozlugu)
+
+
+class KullanilabilirSatirYokError(ValueError):
+    """Paket 5 (D11-02): dosya okundu ama hiçbir satırı kullanılamıyor (hepsi şüpheli/okunamayan/eksik işaretli). ValueError'dır:
+    API 422 ve açıklama döner; tek satır yazılmaz, parti kaydı açılmaz."""
+
+
+_FLAG_ADI = {"unparseable": "okunamayan değer", "eksik": "boş saat", "negative_power": "negatif güç", "night_production": "gece üretimi",
+             "over_capacity": "kapasite üstü değer", "frozen_value": "donmuş değer", "duplicate_time": "tekrarlanan zaman",
+             "dst_ambiguous": "yaz saati belirsizliği", "partial_hour": "kısmi saat", "sifir_gunduz": "gündüz sıfır üretim"}
+
+
+def kullanilabilir_satir_denetle(df) -> None:
+    """Yazmadan ÖNCE: en az bir satır 'valid' (ya da günlük özet) değilse açıklamalı hata. Kısmi dosya (bir kısmı işaretli) bugünkü
+    güvenli politikayla aynen kabul edilir: işaretli satırlar bayrağıyla yazılır, hesaplara girmez."""
+    if df is None or len(df) == 0:
+        raise KullanilabilirSatirYokError("Dosyada ölçüm satırı yok. Hiçbir şey kaydedilmedi.")
+    if "flag" not in getattr(df, "columns", ()):
+        return
+    bayrak = df["flag"].astype(str)
+    if bayrak.isin(KULLANILABILIR_FLAGLAR).any():
+        return
+    sayim = bayrak.value_counts()
+    dokum = ", ".join(f"{_FLAG_ADI.get(k, k)}: {int(v)}" for k, v in sayim.items())
+    ipucu = (" Gece üretimi çoğunluktaysa dosyanın saat dilimi yanlış seçilmiş olabilir." if sayim.index[0] == "night_production" else
+             " Kapasite üstü değer çoğunluktaysa birim (kW/MW) ya da kurulu güç girişi yanlış olabilir." if sayim.index[0] == "over_capacity" else "")
+    raise KullanilabilirSatirYokError(
+        f"Dosyadaki {len(df)} satırın hiçbiri kullanılabilir ölçüm değil ({dokum}). Hiçbir şey kaydedilmedi.{ipucu}")
+
+
 def yukle_ve_kaydet(tenant_id, plant_id, dosya_yolu, *, capacity_kwp,
                     latitude, longitude, source_timezone,
                     file_format=None, mapping=None,
@@ -41,6 +72,7 @@ def yukle_ve_kaydet(tenant_id, plant_id, dosya_yolu, *, capacity_kwp,
         file_format=file_format, mapping=mapping)
     clean = res.data if hasattr(res, "data") else res.to_clean_frame()
     df = clean.set_index("timestamp") if "timestamp" in clean.columns else clean
+    kullanilabilir_satir_denetle(df)   # Paket 5 (D11-02): sıfır kullanılabilir satır → açıklamalı hata, sıfır yazım
     with tenant_baglami(tenant_id) as s:
         if sinir is None:
             sinir = _sinir_varsayilan(s, plant_id)   # G4-P5
@@ -81,7 +113,18 @@ def yukle_ve_kaydet(tenant_id, plant_id, dosya_yolu, *, capacity_kwp,
             " batch_id=EXCLUDED.batch_id, kapsama_dk=EXCLUDED.kapsama_dk,"
             " kaynak='scada_dosya', alinma_zamani=now(), aralik_dk=EXCLUDED.aralik_dk, kaynak_damga_tipi=EXCLUDED.kaynak_damga_tipi,"
             " sinir=COALESCE(EXCLUDED.sinir, scada_hourly.sinir)"), satirlar)   # G4-P5: boş sınır eskisini silmez
+    _onbellek_gecersiz(tenant_id)   # Paket 5 (D06-02): işlem BAŞARIYLA kapandıktan sonra; hata/geri alma durumunda buraya gelinmez
     return {"batch_id": str(batch_id), "n_satir": len(satirlar), "sinir": sinir}
+
+
+def _onbellek_gecersiz(tenant_id) -> None:
+    """Paket 5 (D06-02): ölçüm yazıldı/silindi — YALNIZ bu kuruluşun yanıt önbelleği «son bilinen» katmanı ve damga hatırlaması
+    geçersizleşir (santral + ilgili portföy + kuruluş uçları). Başka kuruluşa dokunulmaz. Önbellek sorunu yazmayı bozmaz."""
+    try:
+        from pvquant.services import yanit_onbellegi
+        yanit_onbellegi.gecersiz_kil(tenant_id)
+    except Exception:   # noqa: BLE001 — önbellek yardımcıdır; veri zaten yazıldı
+        pass
 
 
 def _kaynakli(fmt):
@@ -217,4 +260,6 @@ def scada_sil(tenant_id, plant_id, baslangic: str, bitis: str) -> int:
             "DELETE FROM scada_hourly WHERE plant_id=:p AND ts_utc >= :b "
             "AND ts_utc < CAST(:e AS timestamptz) + INTERVAL '1 day'"),
             {"p": plant_id, "b": baslangic, "e": bitis}).rowcount
+    if n:
+        _onbellek_gecersiz(tenant_id)   # Paket 5 (D06-02): silinen aralık son damgayı değiştirmeyebilir
     return int(n)

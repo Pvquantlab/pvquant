@@ -26,6 +26,7 @@ import pandas as pd
 from sqlalchemy import text
 
 from pvquant.db import tenant_baglami
+from pvquant.services import istek_onbellegi as _io   # Paket 8 (D10): istek kapsamlı tekilleme
 from pvquant.zaman import PIYASA_TZ
 
 # v2.535 dayanak künyeleri [DUY, KARAR_14967, KARAR_14968, SEFFAFLIK] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
@@ -268,8 +269,11 @@ def listele(tenant_id, plant_id, gun: int = 90, iptal_dahil: bool = False) -> li
     return [_satir(r) for r in rows]
 
 
+@_io.tekille("olay.aralik", lambda tenant_id, plant_id, bas, bit, turler=None: (str(tenant_id), str(plant_id), str(bas), str(bit), tuple(turler) if turler else None))   # Paket 8 (D10)
 def aralik(tenant_id, plant_id, bas: datetime, bit: datetime, turler=None) -> list[dict]:
     """[bas, bit) ile kesişen iptal edilmemiş olaylar (açık olay = bitiş yok)."""
+    if _io.tabloda_yok("olay", tenant_id, plant_id):   # Paket 8 (D10): portföy isteğinin toplu ön okuması — santralın hiç olay satırı yok → sonuç aynı (boş)
+        return []
     with tenant_baglami(tenant_id) as s:
         rows = s.execute(text("SELECT * FROM olay WHERE plant_id = :p AND durum <> 'iptal' AND baslangic < :bit AND (bitis IS NULL OR bitis > :bas) "
                               + ("AND tur = ANY(:t) " if turler else "") + "ORDER BY baslangic"),
@@ -333,10 +337,13 @@ def istisna_saatleri(tenant_id, plant_id, bas: datetime, bit: datetime) -> set:
     return out
 
 
+@_io.tekille("olay.ariza_sayisi", lambda tenant_id, plant_id, ay=None: (str(tenant_id), str(plant_id), str((ay or datetime.now(IST).date()).replace(day=1))))   # Paket 8 (D10)
 def ariza_sayisi(tenant_id, plant_id, ay: date | None = None) -> int:
     """Ayda başlayan, iptal edilmemiş arıza olayları (Karar 14907: UEVÇB'de ayda 30 ve üzeri → n 0,08)."""
     a0 = (ay or datetime.now(IST).date()).replace(day=1)
     a1 = (a0 + timedelta(days=32)).replace(day=1)
+    if _io.tabloda_yok("olay", tenant_id, plant_id):   # Paket 8 (D10): hiç olay satırı yok → sayım 0
+        return 0
     try:
         with tenant_baglami(tenant_id) as s:
             n = s.execute(text("SELECT count(*) FROM olay WHERE plant_id = :p AND tur = 'ariza' AND durum <> 'iptal' AND baslangic >= :a AND baslangic < :b"),

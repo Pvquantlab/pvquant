@@ -22,6 +22,7 @@ from sqlalchemy import text
 
 from pvquant.db import tenant_baglami
 from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzgeci tek sözlükten
+from pvquant.services import gun_kapsami as _gk   # Paket 7: yerel gün kapsamı tek yardımcıdan
 from pvquant.services import istek_onbellegi as _io   # 08.12 T3
 from pvquant.ext.tahmin import portfoy_belirsizlik as pb
 from pvquant.services import bagimsiz_dogrulama_service as bd
@@ -169,9 +170,23 @@ def saatlik(tenant_id, portfoy_id, bas: datetime | None = None, bit: datetime | 
               "p10_bagimsiz_kw": _r(r.p10_bagimsiz), "p90_bagimsiz_kw": _r(r.p90_bagimsiz), "eksik": bool(r.eksik)} for t, r in s.iterrows()]
     gun = [{"gun": str(g), "p50_mwh": _r(r.p50_mwh, 2), "p10_mwh": _r(r.p10_mwh, 2), "p90_mwh": _r(r.p90_mwh, 2), "p10_naif_mwh": _r(r.p10_naif_mwh, 2),
             "p90_naif_mwh": _r(r.p90_naif_mwh, 2), "saat": int(r.saat)} for g, r in o["gunluk"].iterrows()]
+    # Paket 7 (T-10): günlük satırların kapsamı ortak yardımcıdan (özet, santral portföy tablosu ve raporla aynı kural). Ortak saat kümesi bir üyenin
+    # eksik saatini bütün portföyden düşürür; 20–23 saatlik gün eskiden olağan gün gibi listeleniyordu. Satır `kapsam`/`kismi` ve gündüz saati sayımını
+    # taşır; `gunluk_kapsam` pencerenin BÜTÜN günlerini verir (listeye girmeyen gün de nedeniyle görünür). Hesap düşerse alanlar boş kalır, tahmin ölmez.
+    try:
+        _kap = _gk.ortak_kapsam(s.index, tz, list(koord.values()))
+    except Exception:   # noqa: BLE001
+        _kap = {}
+    _kap_iso = {g.isoformat(): k for g, k in _kap.items()}
+    for satir in gun:
+        k = _kap_iso.get(satir["gun"])
+        if k is not None:
+            satir.update({"kapsam": k.kapsam, "kismi": not k.tam, "gecerli_gunduz_saat": k.gecerli_gunduz_saat, "beklenen_gunduz_saat": k.beklenen_gunduz_saat})
+    gunluk_kapsam = [k.sozluk() for _g, k in sorted(_kap.items())]
     ko = o["korelasyon"]
     rho = ko["rho"].round(3).to_dict() if ko.get("rho") is not None else None
     return {"durum": "ok", "portfoy_id": str(portfoy_id), "tarih": tarih.isoformat(), "bugun": bugun.isoformat(), "tz": tz, "kural": kural, "kural_ad": KURAL_AD[kural],
+            "gunluk_kapsam": gunluk_kapsam,
             "pencere": {"bas": bas.isoformat(timespec="minutes"), "bit": bit.isoformat(timespec="minutes"), "n_saat": o["hizalama"]["n_saat"]},
             "santral": len(plants), "kapasite_kwp": o["kapasite_kwp"], "katkilar": katki, "tahmin_yok": o["hizalama"]["tahmin_yok"], "eksik_saat": o["hizalama"]["eksik_saat"],
             "tazelik": taz, "saatlik": kayit, "gunluk": gun, "gunluk_meta": o["gunluk_meta"],

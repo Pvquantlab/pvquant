@@ -175,6 +175,176 @@ def saglik_karar(b: Bulgular, durum_yolu: Path, simdi: datetime) -> dict:
     return {"gonder": gonder, "hukum": hukum, "konu": konu, "ardisik": d["ardisik"], "fails": fails}
 
 
+# ---------------- D13.3-13 (R8-A/B): posta işaretleri teslim sonucuna bağlanır ----------------
+# YALNIZ OPS_EPOSTA_ISARET_TESLIM=1 VE OPS_EPOSTA_TESLIM=1 iken çağrılır (ikisi de varsayılan KAPALI; kabuk `isaret_teslim_etkin` ile karar verir).
+# Kapalıyken aşağıdaki hiçbir satır çalışmaz ve durum dosyalarına hiçbir alan eklenmez. Üç şey AYRI tutulur: işin sonucu (hüküm / sicil),
+# gönderim DENEMESİ (`denendi`, `teslim.deneme`) ve SMTP KABULÜ (`bildirildi` yalnız TAM kabulde, `teslim.sonuc`).
+# Yeniden deneme kuralı: yalnız KESİN GEÇİCİ ret (durum «red», sınıf «gecici»: hiçbir alıcı kabul edilmedi, bütün retler 4xx) ve yalnız aynı
+# güncel olay için, sonraki doğal kontrolde EN ÇOK BİR ek deneme. Kısmi, kalıcı, karışık, bağlantı, belirsiz, bilinmeyen sonuçta ve kayıt
+# kaybında toplu tekrar YOKTUR; eksik teslim durum dosyasında, betiğin son satırında ve durum/posta_hata.log'da görünür.
+_TESLIM_KODLARI = {0: "kabul", 5: "kismi", 3: "red", 6: "belirsiz", 4: "denenmedi"}
+
+
+def teslim_coz(sonuc: str, cikis: int) -> tuple[str, str | None]:
+    """`OPS_SON_TESLIM` metni (ortak.sh) + posta işlevinin çıkış kodu → (durum, ret sınıfı). İkisi çelişirse ya da okunamazsa «bilinmiyor»
+    (bilinmeyen sonuç yeniden denenmez ve «bildirildi» sayılmaz)."""
+    s = (sonuc or "").strip()
+    soz = s.split(" ", 1)[0] if s else ""
+    koddan = _TESLIM_KODLARI.get(int(cikis))
+    if soz in _TESLIM_KODLARI.values():
+        if koddan != soz:
+            return "bilinmiyor", None
+        m = re.search(r"^red \(([a-z]+)\)$", s)
+        return soz, (m.group(1) if m else None)
+    return (koddan, None) if koddan in ("kabul", "denenmedi") and soz in ("", "bilinmiyor") else ("bilinmiyor", None)
+
+
+def _son_teslim_kaydi(durum: Path, konu_oneki: str, simdi: datetime, saat: float, kesen_onek: str | None = None):
+    """Kayıt kaybı koruması: durum/posta_teslim.jsonl içinde konusu `konu_oneki` ile başlayan, son `saat` içindeki EN YENİ satır (yoksa None).
+    `kesen_onek` verilirse ve ondan DAHA YENİ, o önekle başlayan bir satır varsa None (olay kapanmış: eski olayın kaydı yeni olayı susturamaz).
+    Adres taşımaz (yalnız konu, zaman, durum)."""
+    yol = durum / "posta_teslim.jsonl"
+    if not yol.is_file():
+        return None
+    for satir in reversed(yol.read_text(encoding="utf-8", errors="replace").splitlines()[-500:]):
+        try:
+            k = json.loads(satir)
+            z = datetime.fromisoformat(str(k.get("zaman", "")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if isinstance(k, dict) and kesen_onek and str(k.get("konu", "")).startswith(kesen_onek):
+            return None
+        if isinstance(k, dict) and str(k.get("konu", "")).startswith(konu_oneki):
+            return (k, z) if simdi - z <= timedelta(hours=saat) else None
+    return None
+
+
+SAGLIK_FAIL_KONU = "[PVQuant KRİTİK] sağlık FAIL"
+
+
+def saglik_karar_teslim(b: Bulgular, durum_yolu: Path, simdi: datetime) -> dict:
+    """`saglik_karar`ın teslim sonucuna bağlı sürümü (R8-A). Fark: «bildirildi» karar anında YAZILMAZ; `saglik_teslim_yaz` yalnız tam kabulde
+    yazar. Tekilleme saati (son_gonderim) DENEME anında başlar (gönderim sıklığı değişmez). Düzelme mektubu, FAIL bildirimi DENENMİŞSE gider
+    (bugünkü kural); FAIL bildirimi hiç tam kabul edilmediyse karara `teslim_notu` eklenir (mektupta görünür)."""
+    kayip = False
+    try:
+        d = json.loads(durum_yolu.read_text()) if durum_yolu.exists() else None
+        if d is not None and not isinstance(d, dict):
+            d = None
+    except ValueError:
+        d = None
+    if d is None:   # durum kaydı yok ya da bozuk: son TEKILLEME_SAAT içinde sunucunun aldığı bir sağlık FAIL mektubu varsa yeniden gönderilmez
+        d = {"ardisik": 0, "son_gonderim": None, "bildirildi": False}
+        son = _son_teslim_kaydi(durum_yolu.parent, SAGLIK_FAIL_KONU, simdi, float(esik("TEKILLEME_SAAT")), kesen_onek="[PVQuant OPS] sağlık düzeldi")
+        if son is not None and son[0].get("durum") in ("kabul", "kismi", "belirsiz"):
+            d.update(son_gonderim=son[1].isoformat(), denendi=True, bildirildi=son[0].get("durum") == "kabul",
+                     teslim={"tur": "fail", "deneme": son[1].isoformat(), "sonuc": son[0].get("durum"), "ek_deneme": 0, "kaynak": "teslim_kaydi"})
+            kayip = True
+    hukum = b.hukum
+    gonder, konu, notu, ek = False, "", None, False
+    fails = [x["kontrol"] for x in b.l if x["hukum"] == "FAIL"]
+    t = d.get("teslim") if isinstance(d.get("teslim"), dict) else {}
+    if hukum == "FAIL":
+        d["ardisik"] = int(d.get("ardisik", 0)) + 1
+        son = datetime.fromisoformat(d["son_gonderim"]) if d.get("son_gonderim") else None
+        tf = t if t.get("tur") == "fail" else {}
+        if d["ardisik"] >= int(esik("ARDISIK")):
+            if son is None or simdi - son >= timedelta(hours=float(esik("TEKILLEME_SAAT"))):
+                gonder = True
+                d["son_gonderim"], d["denendi"] = simdi.isoformat(), True
+                d["teslim"] = {"tur": "fail", "deneme": simdi.isoformat(), "sonuc": "bekliyor", "ek_deneme": int(tf.get("ek_deneme") or 0)}
+            elif tf.get("sonuc") == "red" and tf.get("sinif") == "gecici" and not tf.get("ek_deneme"):
+                gonder = ek = True   # kesin geçici ret, hiçbir alıcı kabul edilmedi, olay sürüyor: bu olay için TEK ek deneme
+                d["teslim"] = {"tur": "fail", "deneme": simdi.isoformat(), "sonuc": "bekliyor", "ek_deneme": 1}
+        if gonder:
+            konu = f"{SAGLIK_FAIL_KONU}: {', '.join(fails)[:120]}"
+    else:
+        td = t if t.get("tur") == "duzeldi" else {}
+        if d.get("bildirildi") or d.get("denendi"):
+            gonder, konu = True, "[PVQuant OPS] sağlık düzeldi"
+            if not d.get("bildirildi"):
+                notu = ("Not: bu olayın FAIL bildirimi alıcıların tamamına teslim edilemedi (son gönderim sonucu: %s). "
+                        "Ayrıntı: durum/posta_teslim.jsonl ve durum/posta_hata.log." % (t.get("sonuc") or "bilinmiyor"))
+            d["teslim"] = {"tur": "duzeldi", "deneme": simdi.isoformat(), "sonuc": "bekliyor", "ek_deneme": 0}
+        elif td.get("sonuc") == "red" and td.get("sinif") == "gecici" and not td.get("ek_deneme"):
+            gonder, konu, ek = True, "[PVQuant OPS] sağlık düzeldi", True   # düzelme mektubu kesin geçici ret aldı, durum hâlâ PASS: tek ek deneme
+            d["teslim"] = {"tur": "duzeldi", "deneme": simdi.isoformat(), "sonuc": "bekliyor", "ek_deneme": 1}
+        d.update({"ardisik": 0, "son_gonderim": None, "bildirildi": False, "denendi": False})
+    d["son_hukum"], d["son_zaman"] = hukum, simdi.isoformat()
+    durum_yolu.parent.mkdir(parents=True, exist_ok=True)
+    durum_yolu.write_text(json.dumps(d, ensure_ascii=False))
+    out = {"gonder": gonder, "hukum": hukum, "konu": konu, "ardisik": d["ardisik"], "fails": fails, "isaret_teslim": True, "ek_deneme": ek}
+    if notu:
+        out["teslim_notu"] = notu
+    if kayip:
+        out["kayit_kaybi"] = True
+    return out
+
+
+def saglik_teslim_yaz(durum_yolu: Path, sonuc: str, cikis: int, simdi: datetime) -> dict:
+    """Gönderim SONUCU durum dosyasına işlenir. «bildirildi» yalnız FAIL mektubunun TAM kabulünde yazılır. Durum dosyası yoksa ya da son
+    deneme kaydı «bekliyor» değilse (kayıt kaybı / eşleşmeyen çağrı) hiçbir işaret yazılmaz."""
+    durum, sinif = teslim_coz(sonuc, cikis)
+    try:
+        d = json.loads(durum_yolu.read_text())
+        t = d.get("teslim")
+        assert isinstance(d, dict) and isinstance(t, dict) and t.get("sonuc") == "bekliyor"
+    except (OSError, ValueError, AssertionError):
+        return {"yazildi": False, "sonuc": durum, "sinif": sinif}
+    t.update(sonuc=durum, kayit=simdi.isoformat(), **({"sinif": sinif} if sinif else {}))
+    if t.get("tur") == "fail" and durum == "kabul":
+        d["bildirildi"] = True
+    durum_yolu.write_text(json.dumps(d, ensure_ascii=False))
+    return {"yazildi": True, "sonuc": durum, "sinif": sinif, "tur": t.get("tur"), "bildirildi": bool(d.get("bildirildi")), "ek_deneme": int(t.get("ek_deneme") or 0)}
+
+
+def isaret_karar(durum: Path, ad: str, imza: str, konu: str, simdi: datetime) -> str:
+    """R8-B: imzalı tekilleme işareti (dağıtım DUR / KURU PROVA). Döner 'gonder' | 'ek_deneme' | 'atla'.
+    İki kayıt tutulur: `<ad>.imza` (eski, tek satır: bu imza için gönderim DENENDİ; koruma kapatılırsa eski kod da yeniden göndermez) ve
+    `<ad>.imza.json` (deneme, teslim sonucu, «bildirildi» yalnız tam kabulde). Aynı imza için: kesin geçici rette TEK ek deneme; öteki bütün
+    sonuçlarda, «bekliyor»da kalmış (sonucu yazılamamış) denemede ve kayıt kaybında yeniden gönderim YOK."""
+    jf, lf = durum / f"{ad}.imza.json", durum / f"{ad}.imza"
+    try:
+        j = json.loads(jf.read_text()) if jf.exists() else None
+    except ValueError:
+        j = None
+    eski = lf.read_text().strip() if lf.exists() else None
+    if isinstance(j, dict) and j.get("imza") == imza:
+        if j.get("teslim") == "red" and j.get("sinif") == "gecici" and not j.get("ek_deneme"):
+            j.update(teslim="bekliyor", ek_deneme=1, deneme=simdi.isoformat())
+            j.pop("sinif", None)
+            jf.write_text(json.dumps(j, ensure_ascii=False))
+            return "ek_deneme"
+        return "atla"
+    yeni = {"imza": imza, "deneme": None, "teslim": "bilinmiyor", "bildirildi": False, "ek_deneme": 0}
+    if eski == imza:   # eski işaret aynı imzayı taşıyor, ayrıntılı kayıt yok (koruma yeni açıldı ya da kayıt kayboldu): gönderim denenmişti
+        jf.write_text(json.dumps({**yeni, "kaynak": "eski_isaret"}, ensure_ascii=False))
+        return "atla"
+    if eski is None and j is None:   # iki kayıt da yok: son TEKILLEME_SAAT içinde sunucunun aldığı AYNI konulu mektup varsa yeniden gönderilmez
+        son = _son_teslim_kaydi(durum, sanitize(konu)[:160], simdi, float(esik("TEKILLEME_SAAT")))
+        if son is not None and son[0].get("durum") in ("kabul", "kismi", "belirsiz"):
+            lf.write_text(imza + "\n")
+            jf.write_text(json.dumps({**yeni, "deneme": son[1].isoformat(), "teslim": son[0].get("durum"), "bildirildi": son[0].get("durum") == "kabul",
+                                      "kaynak": "teslim_kaydi"}, ensure_ascii=False))
+            return "atla"
+    lf.write_text(imza + "\n")
+    jf.write_text(json.dumps({**yeni, "deneme": simdi.isoformat(), "teslim": "bekliyor"}, ensure_ascii=False))
+    return "gonder"
+
+
+def isaret_sonuc(durum: Path, ad: str, imza: str, sonuc: str, cikis: int, simdi: datetime) -> dict:
+    d, sinif = teslim_coz(sonuc, cikis)
+    jf = durum / f"{ad}.imza.json"
+    try:
+        j = json.loads(jf.read_text())
+        assert isinstance(j, dict) and j.get("imza") == imza and j.get("teslim") == "bekliyor"
+    except (OSError, ValueError, AssertionError):
+        return {"yazildi": False, "sonuc": d, "sinif": sinif}
+    j.update(teslim=d, bildirildi=d == "kabul", kayit=simdi.isoformat(), **({"sinif": sinif} if sinif else {}))
+    jf.write_text(json.dumps(j, ensure_ascii=False))
+    return {"yazildi": True, "sonuc": d, "sinif": sinif, "bildirildi": d == "kabul", "ek_deneme": int(j.get("ek_deneme") or 0)}
+
+
 # ---------------- F2: gölge / CI / kimlik ----------------
 def golge_degerlendir(o: dict, b: Bulgular) -> None:
     pencere = int(os.environ.get("GOLGE_PENCERE_GUN", "30"))
@@ -330,7 +500,7 @@ def olay_ozet(bulgu_dizin: Path, gun: str, karar: dict, kaynak: str) -> dict:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("kip", choices=["d5", "saglik", "golge", "ci", "kimlik", "gunluk", "olay"])
+    p.add_argument("kip", choices=["d5", "saglik", "golge", "ci", "kimlik", "gunluk", "olay", "saglik-teslim", "isaret-karar", "isaret-sonuc"])
     p.add_argument("--olcum")
     p.add_argument("--bulgu", help="JSON (d5/golge/ci/kimlik) ya da JSONL eki (saglik); gunluk/olay: özet JSON çıktısı")
     p.add_argument("--rapor", help="Markdown çıktı")
@@ -340,10 +510,28 @@ def main() -> int:
     p.add_argument("--karar", help="olay: karar JSON dosyası")
     p.add_argument("--kaynak", default="saglik", help="olay: saglik|d5")
     p.add_argument("--simdi", help="ISO zaman (test); varsayılan now UTC")
+    p.add_argument("--isaret-teslim", action="store_true", help="saglik: D13.3-13 — «bildirildi» işareti teslim sonucuna bağlanır (kabuk iki bayrak da açıkken verir)")
+    p.add_argument("--sonuc", default="", help="saglik-teslim / isaret-sonuc: OPS_SON_TESLIM metni")
+    p.add_argument("--cikis", type=int, default=0, help="saglik-teslim / isaret-sonuc: posta işlevinin çıkış kodu")
+    p.add_argument("--isaret", help="isaret-karar / isaret-sonuc: işaret adı (ör. dagit)")
+    p.add_argument("--imza", help="isaret-karar / isaret-sonuc: tekilleme imzası")
+    p.add_argument("--konu", default="", help="isaret-karar: mektup konusu (kayıt kaybı koruması için)")
     a = p.parse_args()
     simdi = datetime.fromisoformat(a.simdi) if a.simdi else datetime.now(timezone.utc)
     if simdi.tzinfo is None:
         simdi = simdi.replace(tzinfo=timezone.utc)
+    if a.kip == "saglik-teslim":   # D13.3-13: gönderim sonucu → durum/saglik.durum.json
+        print(json.dumps(saglik_teslim_yaz(Path(a.durum) / "saglik.durum.json", a.sonuc, a.cikis, simdi), ensure_ascii=False))
+        return 0
+    if a.kip in ("isaret-karar", "isaret-sonuc"):   # D13.3-13: imzalı tekilleme işareti (dağıtım bildirimleri)
+        if not a.isaret or not re.fullmatch(r"[a-z0-9_]+", a.isaret) or not a.imza:
+            return 2
+        Path(a.durum).mkdir(parents=True, exist_ok=True)
+        if a.kip == "isaret-karar":
+            print(isaret_karar(Path(a.durum), a.isaret, a.imza, a.konu, simdi))
+        else:
+            print(json.dumps(isaret_sonuc(Path(a.durum), a.isaret, a.imza, a.sonuc, a.cikis, simdi), ensure_ascii=False))
+        return 0
     if a.kip in ("gunluk", "olay"):
         if a.kip == "gunluk":
             ozet, satirlar = gunluk_ozet(Path(a.bulgu_dizin), a.gun, Path(a.durum))
@@ -364,7 +552,13 @@ def main() -> int:
         with Path(a.bulgu).open("a") as f:
             f.write(json.dumps({"hukum": b.hukum, "zaman": b.z, "fails": [x["kontrol"] for x in b.l if x["hukum"] != "PASS"]}, ensure_ascii=False) + "\n")
         Path(a.rapor).write_text(rapor_md("PVQuant OPS sağlık", b, o))
-        karar = saglik_karar(b, Path(a.durum) / "saglik.durum.json", simdi)
+        if a.isaret_teslim:   # D13.3-13 (varsayılan KAPALI; kabuk yalnız iki bayrak da açıkken verir)
+            karar = saglik_karar_teslim(b, Path(a.durum) / "saglik.durum.json", simdi)
+            if karar.get("teslim_notu"):
+                with Path(a.rapor).open("a") as f:
+                    f.write("\n" + sanitize(karar["teslim_notu"]) + "\n")
+        else:
+            karar = saglik_karar(b, Path(a.durum) / "saglik.durum.json", simdi)
     else:
         {"d5": lambda: d5_degerlendir(o, b), "golge": lambda: golge_degerlendir(o, b),
          "ci": lambda: ci_degerlendir(o, b, simdi), "kimlik": lambda: kimlik_degerlendir(o, b, simdi)}[a.kip]()

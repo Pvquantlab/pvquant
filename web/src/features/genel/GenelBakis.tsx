@@ -5,7 +5,7 @@ import type { GbAdim, GbRisk, GenelBakis as GenelBakisT } from "../../api/types"
 import type { SayfaId } from "../../shell/Kabuk";
 import { HizmetDurumu as Rozet, Kart, KunyeIskeleti, ListeIskeleti, Sayfa, enerjiTr, gucTr, sayiTr } from "../sayfalar/parcalar";
 import { Meta } from "../../lib/Meta";
-import { HESAP_DURUMU, TAHMIN_ETIKETI } from "../../lib/durum";
+import { HESAP_DURUMU, TAHMIN_ETIKETI, gunKapsamiNotu } from "../../lib/durum";
 import { zamanTr, yuzdeTr } from "../../lib/bicim";
 import { donemEtiket } from "../../lib/donem";
 import { KgupHazirlik } from "../sayfalar/portfoy/KgupHazirlik";   // Faz 3 tur 2 P7: kiracı geneli KGÜP hazırlık kartı (eski Portföy sayfasından)
@@ -69,7 +69,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
         {/* 1 — bugün */}
         <Kart baslik={KART_BASLIKLARI[0]} alt={gunTr(b.donem)} sag={<Rozet durum={b.durum} etiket={b.etiket} />}>
           <dl className="kunye">
-            <Satir ad="Beklenen üretim" not={b.beklenen_kwh == null ? b.neden : `son tahmin (P50), ${sayiTr(b.beklenen_saat)} saat`}>
+            <Satir ad="Beklenen üretim" not={b.beklenen_kwh == null ? (gunKapsamiNotu(b.beklenen_kapsam) ?? b.neden) : (gunKapsamiNotu(b.beklenen_kapsam) ?? `son tahmin (P50), ${sayiTr(b.beklenen_saat)} saat`)}>
               <span className="kunye-sayi">{b.beklenen_kwh == null ? "—" : enerjiTr(b.beklenen_kwh)}</span></Satir>
             <Satir ad="Bugüne kadar gerçekleşen" not={b.gerceklesen_kwh == null ? (b.olcum.son ? "bugünün ölçümü henüz gelmedi" : "bugün için geçerli ölçüm alınmadı") : `${sayiTr(b.gerceklesen_saat)} ölçülmüş saat`}>
               <span className="kunye-sayi">{b.gerceklesen_kwh == null ? "—" : enerjiTr(b.gerceklesen_kwh)}</span></Satir>
@@ -87,7 +87,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
           {/* 15.11: «Program hazır» PVQuant'ın doğrulayabildiği adımlardır; TPYS kabulü ayrı ve doğrulanamaz — başlıkta da söylenir, sözcükler uçtan */}
           {y.durum === "saglikli" && y.program.adimlar && <Rozet durum={y.program.adimlar.kabul.durum} etiket={`${ADIM_AD.kabul} ${y.program.adimlar.kabul.etiket.toLocaleLowerCase("tr-TR")}`} kucuk />}</span>}>
           <dl className="kunye">
-            <Satir ad="Yarın beklenen" not={y.beklenen_kwh == null ? "son tahmin yarını kapsamıyor" : `son tahmin (P50), ${sayiTr(y.beklenen_saat)} saat`}>
+            <Satir ad="Yarın beklenen" not={y.beklenen_kwh == null ? (gunKapsamiNotu(y.beklenen_kapsam) ?? "son tahmin yarını kapsamıyor") : (gunKapsamiNotu(y.beklenen_kapsam) ?? `son tahmin (P50), ${sayiTr(y.beklenen_saat)} saat`)}>
               <span className="kunye-sayi">{y.beklenen_kwh == null ? "—" : enerjiTr(y.beklenen_kwh)}</span></Satir>
             {y.program.durum === "uygulanmiyor" ? <Satir ad="Program bildirimi" not={y.program.neden}>Uygulanmıyor</Satir>
               : y.program.adimlar ? (Object.entries(y.program.adimlar) as [string, GbAdim][]).map(([k, a]) => (

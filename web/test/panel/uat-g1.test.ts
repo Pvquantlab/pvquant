@@ -115,9 +115,11 @@ test("G2: iskelet yükseklikleri gerçek içerikle, kaydırma yeni içerikle ayn
   assert.match(c, /const olumsuz = new Map<string, \{ hata: Error; zaman: number \}>\(\);\s*const OLUMSUZ_MS = 30_000;/, "O-3: olumsuz bellek 30 s");
   assert.match(c, /if \(olumsuzKayit && Date\.now\(\) - olumsuzKayit\.zaman < OLUMSUZ_MS\) return Promise\.reject\(olumsuzKayit\.hata\);/);
   assert.match(c, /if \(\(y\.status === 404 \|\| y\.status === 409 \|\| y\.status === 422\) && nesil === bellekNesli\) olumsuz\.set\(yol, \{ hata, zaman: Date\.now\(\) \}\);/, "O-3: yalnız «veri yok» kodları, eski uçuş yazmaz (QA İ-6)");
-  assert.match(c, /function bellekBosalt\(\): void \{ bellekte\.clear\(\); olumsuz\.clear\(\); bellekNesli\+\+; \}/);
+  // T4.4 (F-13, D07-02): beklenti güncellendi. Eski gövde `bellekte.clear(); olumsuz.clear(); bellekNesli++;` idi; uçuştaki GET kayıtları
+  // düşmediğinden yazmadan / çıkıştan sonraki okuma ÖNCE başlamış isteğe katılıyordu (KANIT/D03 t13 B, D-b, V-B; KANIT/D06_12 d07 test 4).
+  assert.match(c, /function bellekBosalt\(\): void \{ bellekte\.clear\(\); olumsuz\.clear\(\); ucustakiler\.clear\(\); bellekNesli\+\+; \}/);
   assert.equal((c.match(/bellekte\.clear\(\)/g) ?? []).length, 1, "O-3: her yazma bellekBosalt ile iki belleği de boşaltır");
-  assert.match(c, /for \(const \[k, v\] of bellekte\) bellekte\.set\(k, \{ veri: v\.veri, zaman: 0 \}\);\s*olumsuz\.clear\(\); bellekNesli\+\+;/, "O-3: damga eskitmesi olumsuz belleği de düşürür");
+  assert.match(c, /for \(const \[k, v\] of bellekte\) bellekte\.set\(k, \{ veri: v\.veri, zaman: 0 \}\);\s*olumsuz\.clear\(\); ucustakiler\.clear\(\); bellekNesli\+\+;/, "O-3: damga eskitmesi olumsuz belleği de düşürür; T4.4: uçuştaki kayıtlar da düşer (eski beklentide `ucustakiler.clear()` yoktu)");
 });
 
 // ---------------------------------------------------------------- G3-A (UAT video Y-5 / U-2, 21.11): saatlik grafik seyrek seriye dayanıklı --------

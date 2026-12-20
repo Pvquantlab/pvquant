@@ -20,7 +20,7 @@ export function KalemSatiri({ b }: { b: FinansBilesen }) {
       <td className="mono" style={{ fontWeight: b.toplanir ? 600 : 400 }}>{b.tutar_tl == null ? "Hesaplanmadı" : tlIsaretli(b.tutar_tl)}</td>
       <td className="mono">{b.alacak_tl == null ? "—" : sayiTr(b.alacak_tl, 0)}</td>
       <td className="mono">{b.borc_tl == null ? "—" : sayiTr(b.borc_tl, 0)}</td>
-      <td><Nitelik n={b.nitelik} kucuk /></td>
+      <td><Nitelik n={b.nitelik} kucuk />{b.kismi ? <div className="hucre-alt soluk">kısmi{b.gereken_saat ? `, ${sayiTr(b.kapsam_saat ?? 0)} / ${sayiTr(b.gereken_saat)} saat` : ""}</div> : null}</td>
       <td className="mono">{b.kapsam_saat != null && b.beklenen_saat ? `${sayiTr(b.kapsam_saat)} / ${sayiTr(b.beklenen_saat)}` : "—"}</td>
       <td style={{ ...sol, whiteSpace: "normal" }} className="soluk">{KAYNAK_KISA[b.kod] ?? (b.kaynak || "—")}</td>
     </tr>);
@@ -33,7 +33,8 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
   const digerleri = [...mk.bilesenler.filter((b) => !b.toplanir), ...o.bilesenler.filter((b) => !b.toplanir && !mk.bilesenler.some((x) => x.kod === b.kod))];
   const kapsama = u.gerceklesen.kapsama; const th = du.tahmin_hatasi;
   const rejim = o.mercekler?.rejim ?? m.rejim ?? null; const sorumlu = o.mercekler?.dengesizlik_sorumlusu ?? m.dengesizlik_sorumlusu ?? null;
-  const kismi = top.eksik.length > 0 || (kapsama && kapsama.olculdu_saat < kapsama.beklenen_saat);
+  const kismiKalem = top.kismi ?? [];   // F-24: toplama giren ama ölçümü ve programı olan saatlerin yalnız bir bölümünde hesaplanan kalemler (eski kayıtta alan yok)
+  const kismi = top.eksik.length > 0 || kismiKalem.length > 0 || (kapsama && kapsama.olculdu_saat < kapsama.beklenen_saat);
   const oneriler = onerileriSirala(o.oneriler); const ilkUc = oneriler.slice(0, 3); const kalan = oneriler.slice(3); let anaVerildi = false;
   const hesapZamani = o.kayitli ? `gece hesabı, ${saatYaz(o.hesap_zamani ?? m.hesap_zamani)}` : m.senaryo ? "senaryo hesabı" : `anlık hesap, ${saatYaz(m.hesap_zamani)}`;
   const nedenToplamKwh = du.kayip?.toplam_kayip_kwh ?? null;
@@ -54,7 +55,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
               <p className="fem-deger" aria-live="polite">{top.tutar_tl == null ? <span className="fem-deger-yok">Hesaplanmadı</span> : <>{tlTam(top.tutar_tl)}<small> TL</small></>}</p>
               <div className="fem-kahraman-alt">
                 <Nitelik n={top.nitelik} /> <HesapDurumu d={m.hesap_durumu} />
-                <span className="soluk">{kismi ? `kısmi kapsam${top.eksik.length ? `: ${top.eksik.length} kalem eksik` : ""}` : "tam kapsam"}; {o.donem.etiket}</span>
+                <span className="soluk">{kismi ? `kısmi kapsam${top.eksik.length ? `: ${top.eksik.length} kalem eksik` : kismiKalem.length ? `: ${kismiKalem.map((k) => KALEM_AD[k] ?? k).join(", ")} bütün saatlerde hesaplanamadı` : ""}` : "tam kapsam"}; {o.donem.etiket}</span>
               </div>
               <p className="fem-ozet-cumle">{top.tutar_tl == null ? `Toplam verilmedi: ${top.eksik.length ? `${top.eksik.map((k) => KALEM_AD[k] ?? k).join(", ")} hesaplanamadı.` : "toplanacak kalem yok."}` : ozet ? ozet.metin : kismi ? "Kapsam kısmi olduğu için özet cümlesi kurulmadı; kalemler aşağıda." : mk.kaynak === "eski_kayit" ? mk.notlar[0] : "Gelir kalemi ayrışmadığı için özet cümlesi kurulmadı."}</p>
               <p className="fem-not">{MERCEK_KISA[mk.ad === "eski" ? "nakit" : mk.ad]} {rejim ? `Gelir tabanı: ${REJIM_AD[rejim] ?? rejim}.` : ""}</p>
@@ -66,7 +67,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
           </div>
           <div className="fem-hucre s5">
             <div className="fem-etiket">Üretim ve program</div>
-            <UretimKiyas planlanan={u.planlanan.mwh} gerceklesen={u.gerceklesen.mwh} olculenSaat={u.gerceklesen.saat} beklenenSaat={u.gerceklesen.beklenen_saat} id="fem-uretim" />
+            <UretimKiyas planlanan={u.planlanan.mwh} gerceklesen={u.gerceklesen.mwh} olculenSaat={u.gerceklesen.saat} beklenenSaat={u.gerceklesen.beklenen_saat} bekleniyorSaat={u.gerceklesen.bekleniyor_saat ?? 0} id="fem-uretim" />
             <div className="fem-fark-satir">
               <span>Fark</span><b className="fem-buyuk">{u.sapma.mwh == null ? "—" : `${u.sapma.mwh > 0 ? "+" : u.sapma.mwh < 0 ? "−" : ""}${mwh1(Math.abs(u.sapma.mwh))} MWh`}</b>
               <span className="soluk">{u.sapma.mwh == null ? "program ve ölçüm aynı saatlerde yok" : `${u.sapma.yon === "fazla" ? "fazla üretim" : u.sapma.yon === "eksik" ? "eksik üretim" : "dengede"}${u.sapma.pct != null ? `, programın ${yuzdeTr(Math.abs(u.sapma.pct), 1)}` : ""}; ${sayiTr(u.sapma.ortak_saat)} ortak saat`}</span>

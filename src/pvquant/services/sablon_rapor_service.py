@@ -365,12 +365,14 @@ def finansal_etki(tenant_id, plant: dict, donem: str | None = None, uretim: str 
                             "Ölçüm kapsaması (%)": (g.get("kapsama") or {}).get("kapsama_pct"), "Gün öncesi tahmin (MWh)": u["tahmin"].get("mwh"),
                             "Üretim ve program farkı (MWh)": sap.get("mwh"), "Fark (%)": sap.get("pct"), "Yön": sap.get("yon"), "Ortak saat": sap.get("ortak_saat")}]).T.rename(columns={0: "Değer"})
     bol.append(("Üretim ve program", uretim))
-    bil = pd.DataFrame([{"Bileşen": b["ad"], "Net (TL)": b["tutar_tl"], "Alacak (TL)": b["alacak_tl"], "Borç (TL)": b["borc_tl"], "Nitelik": FINANS_NITELIK_AD.get(b["nitelik"], b["nitelik"]),
+    bil = pd.DataFrame([{"Bileşen": b["ad"], "Net (TL)": b["tutar_tl"], "Alacak (TL)": b["alacak_tl"], "Borç (TL)": b["borc_tl"], "Nitelik": FINANS_NITELIK_AD.get(b["nitelik"], b["nitelik"]) + (", kısmi" if b.get("kismi") else ""),   # F-24
                          "Toplama girer": "evet" if b["toplanir"] else "hayır", "Kapsam (saat)": (f"{b['kapsam_saat']} / {b['beklenen_saat']}" if b.get("kapsam_saat") is not None and b.get("beklenen_saat") else "—"),
                          "Kaynak": b.get("kaynak") or "—", "Kural sürümü": b.get("kural_surumu") or "—"} for b in sonuc["bilesenler"]])
     bol.append(("Finansal sonuç bileşenleri", bil))
     bol.append(("Toplam", f"<b>{_tl(top.get('tutar_tl'))}</b> net (alacak {_tl(top.get('alacak_tl'))}, borç {_tl(top.get('borc_tl'))}); nitelik <b>{FINANS_NITELIK_AD.get(top.get('nitelik'), top.get('nitelik'))}</b>; "
-                f"toplanan: {', '.join(top.get('giren') or []) or 'yok'}; eksik: {', '.join(top.get('eksik') or []) or 'yok'}. {sonuc.get('toplam_etiket')}."))
+                f"toplanan: {', '.join(top.get('giren') or []) or 'yok'}; eksik: {', '.join(top.get('eksik') or []) or 'yok'}"
+                + (f"; kısmi: {', '.join(top.get('kismi'))} (bu kalemler ölçümü ve programı olan saatlerin yalnız bir bölümünde hesaplandı; toplam kesin değildir)" if top.get("kismi") else "")
+                + f". {sonuc.get('toplam_etiket')}."))
     r = uz.get("resmi") or {}
     if r.get("bilesenler"):
         satir = []

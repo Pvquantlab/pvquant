@@ -181,6 +181,27 @@ def kova_etiketle(ufuk_s: "pd.Series") -> "pd.Series":
     return _ke(ufuk_s)
 
 
+def referans_becerisi(g: "pd.DataFrame", kolon: str) -> tuple[float | None, float | None]:
+    """T-03 (SAF). Bir gün+kova grubunda `kolon` referansı (naif | cliper) için (referans WMAPE %, beceri %).
+    Ortak saat = ölçüm (power_kw), model (p50_kw) ve referansın üçü de dolu olan saat. İkisi de YALNIZ ortak saatlerde hesaplanır:
+      referans WMAPE = Σ|referans − ölçüm| / Σ ölçüm × 100;  model WMAPE(ortak) = Σ|p50 − ölçüm| / Σ ölçüm × 100;
+      beceri = 100 × (1 − model WMAPE(ortak) / referans WMAPE).
+    Ortak saat < 3 ya da ortak ölçüm toplamı ≤ 0 → (None, None). Referans hatasız (WMAPE 0) → (0.0, None): oran tanımsızdır."""
+    if kolon not in g:
+        return None, None
+    o = g.dropna(subset=[kolon, "power_kw", "p50_kw"])
+    if len(o) < 3:
+        return None, None
+    payda = float(o.power_kw.sum())
+    if payda <= 0:
+        return None, None
+    ref_w = float(abs(o[kolon] - o.power_kw).sum() / payda * 100)
+    if ref_w <= 0:
+        return ref_w, None
+    model_w = float(abs(o.p50_kw - o.power_kw).sum() / payda * 100)
+    return ref_w, float(100 * (1 - model_w / ref_w))
+
+
 def kova_skorlari(df: "pd.DataFrame", capacity_kwp: float, tid, pid) -> list[dict]:
     """v2.247 — gun+kova skorlarinin SAF hesabi (DB'siz, birim-testli). df kolonlari:
     gun, kova, power_kw, p50_kw, naif (NaN olabilir). Mevcut tanimlar AYNEN korunur
@@ -198,21 +219,14 @@ def kova_skorlari(df: "pd.DataFrame", capacity_kwp: float, tid, pid) -> list[dic
             continue
         mape = float(abs(g.p50_kw - g.power_kw).sum() / toplam * 100)  # WMAPE
         rmse = float(((g.p50_kw - g.power_kw) ** 2).mean() ** 0.5)
-        gn = g.dropna(subset=["naif"])
-        skill, nm = None, None
-        if len(gn) >= 3 and float(gn.power_kw.sum()) > 0:
-            nm = float(abs(gn.naif - gn.power_kw).sum()
-                       / float(gn.power_kw.sum()) * 100)               # WMAPE
-            if nm > 0:
-                skill = float(100 * (1 - mape / nm))
+        # T-03: beceri puanı model ile referansı AYNI saatlerde karşılaştırır — ölçüm, model ve ilgili referansın üçünün de geçerli olduğu
+        # ortak saatler (naif ve CLIPER için ayrı ayrı). Eskiden pay modelin TÜM saatlerdeki WMAPE'si, payda referansın yalnız kendi dolu
+        # saatlerindeki WMAPE'siydi; referansı eksik saatlerdeki model hatası beceriyi haksız düşürüyor ya da yükseltiyordu.
+        # Genel WMAPE (mape) tüm geçerli saatlerde KALIR. Ortak saat < 3, ortak ölçüm toplamı 0 ya da referans hatasız (WMAPE 0) ise beceri
+        # tanımsızdır → None (sayı uydurulmaz).
+        nm, skill = referans_becerisi(g, "naif")
         # v2.279 (Tablo 3.2 satır 6): Yang 2019 referansı — iklimsel + akıllı persistans optimal konveks birleşimi
-        cliper_w, skill_c = None, None
-        if "cliper" in g:
-            gc = g.dropna(subset=["cliper"])
-            if len(gc) >= 3 and float(gc.power_kw.sum()) > 0:
-                cliper_w = float(abs(gc.cliper - gc.power_kw).sum() / float(gc.power_kw.sum()) * 100)
-                if cliper_w > 0:
-                    skill_c = float(100 * (1 - mape / cliper_w))
+        cliper_w, skill_c = referans_becerisi(g, "cliper") if "cliper" in g else (None, None)
         nmae = nrmse = nmbe = None
         if capacity_kwp and capacity_kwp > 0:
             obs, fx = g.power_kw, g.p50_kw
@@ -1362,7 +1376,8 @@ if __name__ == "__main__":
     # iş günü hatırlatmaları, PTF düşük saat 11:40 UTC (gün öncesi PTF işinden 5 dk sonra); takvim son tarihleri gece alarm taramasında
     sch.add_job(_logla("iletisim_kontrol", alarm_iletisim), "cron", minute=50)
     # v2.670 adayı (28.11.2026): servis hatası uyarısı — jobs_log error → PVQ_ALARM_TO e-posta (mevcut kanal; tekilleme 6 sa; düzelme mektubu)
-    sch.add_job(_logla_tek("hizmet_uyari", hizmet_uyari_service.calistir), "cron", minute=55)
+    # D13-D adayı (20.12.2026): PVQ_UYARI_KILIT açıkken tur danışma kilidi altında koşar (iki çalışan aynı mektubu göndermesin); kapalıyken sarmal etkisizdir
+    sch.add_job(hizmet_uyari_service.tekil(_logla_tek("hizmet_uyari", hizmet_uyari_service.calistir)), "cron", minute=55)
     sch.add_job(_logla("teminat_hatirlatma", alarm_teminat), "cron", hour=7, minute=15)
     sch.add_job(_logla("ptf_kontrol", alarm_ptf), "cron", hour=11, minute=40)
     sch.add_job(_logla("avans_hatirlatma", alarm_avans), "cron", hour=11, minute=45)

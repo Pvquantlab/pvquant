@@ -49,7 +49,7 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
   const [oHam, setO] = useState<FinansalEtkiT | null | undefined>(() => donemUyumlu(bellektekiSonuc(plantId, kod, uretim, pozisyon), kod));
   // T4.3 (F-04): sonuç kendi istek bağlamına (santral · dönem · üretim · pozisyon) bağlıdır; bağlam değişince efekt çalışmadan önceki karede bile eski sonuç çizilmez
   const anahtar = bagAnahtar(plantId, kod, uretim, pozisyon); const anahtarRef = useRef(anahtar);
-  const o = oHam === null ? null : anahtarRef.current === anahtar ? donemUyumlu(oHam, kod) : undefined;   // T4.2: çizim anında da yalnız seçili dönemin sonucu — dönem/santral değişiminde eski sonuç yeni başlıkla bir kare bile görünmez (efekt beklenmez)
+  const o = anahtarRef.current !== anahtar ? undefined : oHam === null ? null : donemUyumlu(oHam, kod);   // T4.2: çizim anında da yalnız seçili dönemin sonucu — dönem/santral değişiminde eski sonuç yeni başlıkla bir kare bile görünmez (efekt beklenmez); T4.4 (F-20): HATA / BOŞ durumu (null) da bağlama bağlı — önceki santralın ya da dönemin hata görünümü yeni başlık altında bir kare bile çizilmez
   const [gecmisHam, setGecmis] = useState<FinansalEtkiGecmis | null | undefined>(undefined);
   const gecmis = anahtarRef.current === anahtar ? gecmisHam : undefined;   // T4.3 (F-04): iskelet karesinde bile eski santralın geçmişi yeni başlık altında çizilmez
   const [gecmisAcik, setGecmisAcik] = useState(false);

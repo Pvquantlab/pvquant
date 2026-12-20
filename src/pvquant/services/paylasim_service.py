@@ -133,7 +133,7 @@ def _gecerli_paylasim(hedef_tenant, paylasim_id, izin: str):
     from pvquant.db import sistem_baglami
     with sistem_baglami() as s:
         r = s.execute(text(
-            "SELECT p.*, pl.name AS santral, pl.tz, pl.capacity_kwp FROM paylasimlar p JOIN plants pl ON pl.id=p.plant_id WHERE p.id=:i"),
+            "SELECT p.*, pl.name AS santral, pl.tz, pl.capacity_kwp, pl.lat AS santral_lat, pl.lon AS santral_lon FROM paylasimlar p JOIN plants pl ON pl.id=p.plant_id WHERE p.id=:i"),
             {"i": paylasim_id}).mappings().first()
         gecerli = (r is not None and str(r["hedef_tenant"]) == str(hedef_tenant) and not r["iptal"]
                    and (r["bitis"] is None or pd.Timestamp(r["bitis"]) > pd.Timestamp.now(tz="UTC")) and izin in (r["izinler"] or []))
@@ -153,9 +153,13 @@ def paylasilan_tahmin(hedef_tenant, paylasim_id) -> dict:
     ad = r["takma_ad"] or r["santral"]
     if df is None or df.empty:
         return {"santral": ad, "gunler": [], "not": "henüz tahmin üretilmedi"}
-    g = gunluk_toplamlar(df, r["tz"] or PIYASA_TZ)
+    # Paket 7 (T-10): gün kapsamı ortak yardımcıdan. Koordinat yalnız gündüz saatini belirlemek için kullanılır ve yanıta KONMAZ;
+    # gündüz saati SAYILARI da paylaşılmaz (gün uzunluğu takma adlı santralın enlemini ele verir — paylaşım kapsamı değişmez).
+    # Karşı tarafa yalnız «bu günün toplamı kısmi» işareti gider.
+    g = gunluk_toplamlar(df, r["tz"] or PIYASA_TZ, lat=r.get("santral_lat"), lon=r.get("santral_lon"))
     return {"santral": ad, "kapasite_kwp": (None if r["takma_ad"] else float(r["capacity_kwp"])),
-            "gunler": [{"gun": k, "p50_kwh": v["p50_kwh"], "p10_kwh": v.get("p10_kwh"), "p90_kwh": v.get("p90_kwh")} for k, v in list(g.items())[:10]]}
+            "gunler": [{"gun": k, "p50_kwh": v["p50_kwh"], "p10_kwh": v.get("p10_kwh"), "p90_kwh": v.get("p90_kwh"), "kismi": bool(v.get("kismi"))}
+                       for k, v in list(g.items())[:10]]}
 
 
 def paylasilan_karne(hedef_tenant, paylasim_id) -> dict:

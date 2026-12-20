@@ -27,6 +27,9 @@ def hesapla(tenant_id, plant_id) -> dict:
     with tenant_baglami(tenant_id) as s:
         r = s.execute(text(
             "SELECT (SELECT max(ts_utc) FROM scada_hourly WHERE plant_id=:p) AS son_scada,"
+            # Paket 5 (D06-02): aynı saatleri DÜZELTEN yükleme en büyük ts_utc'yi değiştirmez; yükleme partisi zamanı damgaya girer
+            # (parti satırı ölçüm satırlarıyla aynı işlemde yazılır: başarısız/geri alınan yükleme damgayı oynatmaz)
+            " (SELECT max(created_at) FROM ingestion_batches WHERE plant_id=:p) AS son_scada_yukleme,"
             f" (SELECT max(run_at) FROM forecast_runs r WHERE plant_id=:p AND {golge_disi_sql('r')} AND EXISTS (SELECT 1 FROM forecast_values v WHERE v.run_id=r.id)) AS son_kosu,"   # G3: gölge damgayı oynatmaz
             " (SELECT max(created_at) FROM alerts WHERE plant_id=:p) AS son_alarm,"
             " (SELECT count(*) FROM alerts WHERE plant_id=:p AND acked_by IS NULL AND created_at >= now() - interval '7 days') AS acik_alarm,"
@@ -95,6 +98,7 @@ def kiraci_hesapla(tenant_id) -> dict:
         r = s.execute(text(
             "WITH u AS (SELECT id AS plant_id FROM plants WHERE NOT archived)"
             " SELECT (SELECT max(ts_utc) FROM scada_hourly h WHERE h.plant_id IN (SELECT plant_id FROM u)) AS son_scada,"
+            " (SELECT max(created_at) FROM ingestion_batches b WHERE b.plant_id IN (SELECT plant_id FROM u)) AS son_scada_yukleme,"   # Paket 5 (D06-02)
             f" (SELECT max(run_at) FROM forecast_runs r WHERE r.plant_id IN (SELECT plant_id FROM u) AND {golge_disi_sql('r')} AND EXISTS (SELECT 1 FROM forecast_values v WHERE v.run_id = r.id)) AS son_kosu,"   # G3
             " (SELECT max(olusturma) FROM kgup_surum k WHERE k.plant_id IN (SELECT plant_id FROM u)) AS son_kgup_surum,"
             " (SELECT max(olusturma) FROM uzlastirma_bildirimi m WHERE m.plant_id IN (SELECT plant_id FROM u)) AS son_mutabakat_yukleme,"
@@ -119,6 +123,7 @@ def portfoy_hesapla(tenant_id, portfoy_id) -> dict:
         r = s.execute(text(
             "WITH u AS (SELECT DISTINCT plant_id FROM portfoy_uyelik WHERE portfoy_id = CAST(:pf AS uuid))"
             " SELECT (SELECT max(ts_utc) FROM scada_hourly h WHERE h.plant_id IN (SELECT plant_id FROM u)) AS son_scada,"
+            " (SELECT max(created_at) FROM ingestion_batches b WHERE b.plant_id IN (SELECT plant_id FROM u)) AS son_scada_yukleme,"   # Paket 5 (D06-02)
             f" (SELECT max(run_at) FROM forecast_runs r WHERE r.plant_id IN (SELECT plant_id FROM u) AND {golge_disi_sql('r')} AND EXISTS (SELECT 1 FROM forecast_values v WHERE v.run_id = r.id)) AS son_kosu,"   # G3
             " (SELECT max(olusturma) FROM kgup_surum k WHERE k.plant_id IN (SELECT plant_id FROM u)) AS son_kgup_surum,"
             " (SELECT max(olusturma) FROM uzlastirma_bildirimi m WHERE m.plant_id IN (SELECT plant_id FROM u)) AS son_mutabakat_yukleme,"

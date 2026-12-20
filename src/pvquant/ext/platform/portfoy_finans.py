@@ -72,6 +72,7 @@ def _topla(ozetler: dict[str, dict | None], kod: str, ad: str, toplanir: bool) -
     """Aynı kodlu santral bileşenlerinin toplamı. Toplanır satırlar nakit merceğinden (taban taşır), bilgi satırları üst düzey listeden.
     Eksik santral 0 sayılmaz; varsa toplam en iyi hâlde senaryo ve not düşülür; toplanmaz işaretli santral bileşeni atlanır (F9-D01)."""
     var, eksik, nit, al, bo, kap, bek, kur, notlar, haric, tabanlar = [], [], [], 0.0, 0.0, 0, 0, set(), [], [], set()
+    kismi_s: list[str] = []   # F-24: kalemi kısmi kapsamlı santraller
     for ad_s, o in ozetler.items():
         if toplanir and eski_bicim(o):
             eksik.append(ad_s); continue
@@ -83,6 +84,8 @@ def _topla(ozetler: dict[str, dict | None], kod: str, ad: str, toplanir: bool) -
             eksik.append(ad_s); continue
         var.append(ad_s); nit.append(fn.Nitelik(b["nitelik"])); al += float(b.get("alacak_tl") or 0.0); bo += float(b.get("borc_tl") or 0.0)
         kap += int(b.get("kapsam_saat") or 0); bek += int(b.get("beklenen_saat") or 0)
+        if b.get("kismi"):
+            kismi_s.append(ad_s)
         if b.get("kural_surumu"):
             kur.add(str(b["kural_surumu"]))
         if b.get("taban"):
@@ -101,8 +104,10 @@ def _topla(ozetler: dict[str, dict | None], kod: str, ad: str, toplanir: bool) -
     n = fn.en_zayif(*nit)
     if eksik:
         n = fn.en_zayif(n, fn.Nitelik.SENARYO); notlar.append(f"{len(eksik)} santralda hesaplanamadı ({', '.join(eksik[:5])}); toplam o santraller olmadan, eksik 0 sayılmadı.")
+    if kismi_s:   # F-24: santral kalemi kısmi kapsamlıysa portföy kalemi de kısmidir; toplam kesin sunulmaz (finans.toplam)
+        notlar.append(f"{len(kismi_s)} santralda bu kalem ölçümü ve programı olan saatlerin yalnız bir bölümünde hesaplandı ({', '.join(kismi_s[:5])}); portföy tutarı kısmidir.")
     return fn.Bilesen(kod, ad, tutar_tl=al - bo, alacak_tl=al, borc_tl=bo, nitelik=n, kaynak=f"{len(var)} santral toplamı", kapsam_saat=kap or None, beklenen_saat=bek or None,
-                      kural_surumu=" | ".join(sorted(kur)) or None, toplanir=toplanir, notlar=notlar, taban=taban)
+                      kural_surumu=" | ".join(sorted(kur)) or None, toplanir=toplanir, notlar=notlar, taban=taban, kismi=bool(kismi_s))
 
 
 def _toplanmayan(ozetler: dict[str, dict | None], kod: str, ad: str) -> fn.Bilesen | None:

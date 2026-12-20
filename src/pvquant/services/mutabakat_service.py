@@ -21,6 +21,7 @@ import pandas as pd
 from sqlalchemy import text
 
 from pvquant.db import tenant_baglami
+from pvquant.services import istek_onbellegi as _io   # Paket 8 (D10): istek kapsamlı tekilleme
 from pvquant.zaman import PIYASA_TZ
 
 # v2.535 dayanak künyeleri [DUY, KARAR_14907] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
@@ -325,8 +326,11 @@ def donemler(tenant_id, plant_id) -> list[dict]:
     return out
 
 
+@_io.tekille("mutabakat.bildirim", lambda tenant_id, plant_id, donem, surum=None: (str(tenant_id), str(plant_id), str(donem), surum))   # Paket 8 (D10)
 def bildirim(tenant_id, plant_id, donem: date, surum: str | None = None) -> dict | None:
     """Dönemin (istenen sürümün; yoksa nihai > ön) son yüklemesindeki kalemler."""
+    if _io.tabloda_yok("uzl_bildirim", tenant_id, plant_id):   # Paket 8 (D10): toplu ön okuma — santralın hiç bildirim satırı yok → sonuç aynı (None)
+        return None
     with tenant_baglami(tenant_id) as s:
         son = s.execute(text("SELECT yukleme_id, surum, max(olusturma) AS z FROM uzlastirma_bildirimi WHERE plant_id = :p AND donem = :d "
                              + ("AND surum = :s " if surum else "") + "GROUP BY yukleme_id, surum ORDER BY (surum = 'nihai') DESC, z DESC LIMIT 1"),

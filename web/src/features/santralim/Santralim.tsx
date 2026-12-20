@@ -19,6 +19,7 @@ import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, 
 import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
 import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
+import { gunKapsamiNotu, haftaKapsamiNotu } from "../../lib/durum";   // Paket 7 (T-02): gün kapsamı notu sunucunun sözlüğünden
 import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, PencereDurumu, DeneyDurum, MeteoOneri, KanitSonucu, MeteoLiteratur } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney; 09.12 M4 kanıt
 import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler, planOzeti, deneySatirlari, metrikMetni, oneriMetni, literaturPlani, onerilenMi, planEsitMi, literaturOzeti, literaturSatirlari } from "../../lib/meteoPlan";   // 08.12 M2 + 09.12 M3 + M4
 
@@ -839,14 +840,14 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
           <div className="et">Bugün beklenen</div>
           <div className="dg">{o.bugun_kwh == null ? <span style={{ color: "var(--soluk)" }}>—</span>
                                 : <>{sayiTr(o.bugun_kwh)} <small>kWh</small></>}</div>
-          <div className="alt">gün sonu itibarıyla</div>
+          <div className="alt">{gunKapsamiNotu(o.bugun_kapsam) ?? "gün sonu itibarıyla"}</div>
         </div>
         <div>
           <div className="et">Yarın</div>
           <div className="dg">{o.yarin_kwh == null ? <span style={{ color: "var(--soluk)" }}>—</span>
                                 : <>{sayiTr(o.yarin_kwh)} <small>kWh</small></>}</div>
-          <div className="alt">{o.hava[1]
-            ? `${sayiTr(o.hava[1].isinim, 1)} kWh/m² ışınım` : "—"}</div>
+          <div className="alt">{gunKapsamiNotu(o.yarin_kapsam) ?? (o.hava[1]
+            ? `${sayiTr(o.hava[1].isinim, 1)} kWh/m² ışınım` : "—")}</div>
         </div>
         <div>
           <div className="et">Önümüzdeki 7 gün</div>
@@ -854,7 +855,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
           <div className="dg">{o.hafta_mwh == null ? <span style={{ color: "var(--soluk)" }}>—</span>
                                 : (() => { const [d, b] = enerjiTr(o.hafta_mwh * 1000).split(" ");
                                            return <>{d} <small>{b}</small></>; })()}</div>
-          <div className="alt">ayrıntı «7 günlük görünüm» kartında</div>
+          <div className="alt">{haftaKapsamiNotu(o.hafta_kapsam) ?? "ayrıntı «7 günlük görünüm» kartında"}</div>
         </div>
         <div>
           <div className="et">Model durumu</div>
@@ -965,7 +966,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               <dd>{s.son_scada == null
                 ? <><span className="kunye-durum eksik">Yüklenmedi</span><span className="kunye-not">SCADA verisi henüz yüklenmedi</span></>
                 : s.veri_durumu
-                  ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}<VeriDurumu d={s.veri_durumu} />   {/* v2.605 (F4-K): tazelik ortak sözlükten; etiket süreyi söyler, ikinci not yok */}</>
+                  ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}<VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} />   {/* v2.605 (F4-K): tazelik ortak sözlükten; etiket süreyi söyler, ikinci not yok */}</>
                 : (s.kesinti_gun ?? 0) > 2
                   ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}
                       <span className="rozet rozet-uyari t-kucuk" style={{ marginLeft: 6 }} title="Son yüklemeden bu yana yeni ölçüm yok">{sayiTr(s.kesinti_gun!)} gündür yeni veri yok</span></>
@@ -2175,7 +2176,8 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                       <GunProfili noktalar={nk}
                         tepe={gunProfilleri?.tepe ?? 1} vurgu={bugunMu} /></td>
                     <td>{gunTepe === null ? "—" : sayiTr(gunTepe)}</td>
-                    <td>{enerjiTr(g.mwh == null ? null : g.mwh * 1000)}</td>
+                    <td>{enerjiTr(g.mwh == null ? null : g.mwh * 1000)}
+                      {gunKapsamiNotu(g.kapsam) && <span className="hucre-alt soluk t-kucuk" style={{ display: "block" }}>{gunKapsamiNotu(g.kapsam)}</span>}</td>
                   </tr>
                 );
               })}

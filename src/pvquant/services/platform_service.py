@@ -344,7 +344,7 @@ def kiraci_detay(aktor_id: str, tid: str) -> dict | None:
             {"t": str(tid)}).mappings().all()
         santraller = s.execute(text(
             "SELECT p.id, p.name, p.capacity_kwp, p.tz, p.archived, p.created_at, p.params_json, "
-            f"(SELECT max(ts_utc) FROM scada_hourly sh WHERE sh.plant_id=p.id AND {_ks.sql_kosulu('tazelik', 'sh')}) AS son_scada, "
+            f"(SELECT max(ts_utc) FILTER (WHERE ts_utc <= now()) FROM scada_hourly sh WHERE sh.plant_id=p.id AND {_ks.sql_kosulu('tazelik', 'sh')}) AS son_scada, "
             f"(SELECT max(run_at) FROM forecast_runs r WHERE r.plant_id=p.id AND {_kk.golge_disi_sql('r')}) AS son_kosu "   # G3: gölge son koşu sayılmaz
             "FROM plants p WHERE p.tenant_id=:t ORDER BY p.name"), {"t": str(tid)}).mappings().all()
     iso = lambda v: v.isoformat() if v else None  # noqa: E731
