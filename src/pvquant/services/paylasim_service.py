@@ -12,12 +12,41 @@ from __future__ import annotations
 from pvquant.zaman import PIYASA_TZ
 
 import json
-from datetime import datetime, timezone
+import re
+from datetime import date, datetime, timezone
 
 import pandas as pd
 from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzgeci tek sözlükten
 
 PAYLASILABILIR = ("tahmin:oku", "karne:oku", "gerceklesen:oku")
+
+def _bugun_piyasa() -> date:
+    """Piyasa günü (Europe/Istanbul): bitiş sınırı bu güne göre; testte sahtelenebilir."""
+    return pd.Timestamp.now(tz=PIYASA_TZ).date()
+
+
+_BITIS_BICIM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def bitis_dogrula(bitis: str | None, bugun: date | None = None) -> str | None:
+    """K8.1 (19.12.2026, §78 P1). SAF: paylaşım bitiş tarihini DB'ye dokunmadan doğrular.
+    Sözleşme (UI `paylasimSecim.dogrula` ile aynı): None/"" → süresiz (None); «YYYY-AA-GG» takvim günü; bitiş günü DÂHİL;
+    `bugun` = piyasa günü (Europe/Istanbul, PIYASA_TZ) — bugün ve ileri tarih geçerli, geçmiş gün reddedilir.
+    Geçersiz → ValueError (Türkçe; API 422)."""
+    if bitis is None or str(bitis).strip() == "":
+        return None
+    b = str(bitis).strip()
+    if not _BITIS_BICIM.match(b):
+        raise ValueError("bitiş tarihi geçersiz; YYYY-AA-GG biçiminde bir takvim günü girin (ör. 2026-12-31)")
+    try:
+        g = date.fromisoformat(b)
+    except ValueError:
+        raise ValueError("bitiş tarihi geçersiz; takvimde olmayan bir gün (ör. 2026-02-30 ya da 13. ay)") from None
+    if bugun is None:
+        bugun = _bugun_piyasa()
+    if g < bugun:
+        raise ValueError(f"bitiş tarihi geçmişte kalamaz; bugün ({bugun.isoformat()}) ya da ileri bir gün girin")
+    return b
 ETIKET = {"tahmin:oku": "tahmin", "karne:oku": "karne", "gerceklesen:oku": "gerçekleşen özeti"}
 
 
@@ -44,6 +73,7 @@ def paylas(tenant_id, kullanici_id, plant: dict, hedef_eposta: str, izinler: lis
     iz = sorted(set(izinler or []))
     if not iz or not set(iz) <= set(PAYLASILABILIR):
         raise ValueError(f"izinler: {PAYLASILABILIR}")
+    bitis = bitis_dogrula(bitis)   # K8.1: geçmiş/geçersiz bitiş DB'ye (hedef_bul dâhil) ulaşmadan 422
     hedef = hedef_bul(hedef_eposta)
     if hedef is None:
         raise ValueError("hedef kuruluş bulunamadı — karşı tarafın bir kullanıcısının e-postasını girin")
@@ -103,7 +133,7 @@ def _gecerli_paylasim(hedef_tenant, paylasim_id, izin: str):
     from pvquant.db import sistem_baglami
     with sistem_baglami() as s:
         r = s.execute(text(
-            "SELECT p.*, pl.name AS santral, pl.tz, pl.capacity_kwp FROM paylasimlar p JOIN plants pl ON pl.id=p.plant_id WHERE p.id=:i"),
+            "SELECT p.*, pl.name AS santral, pl.tz, pl.capacity_kwp, pl.lat AS santral_lat, pl.lon AS santral_lon FROM paylasimlar p JOIN plants pl ON pl.id=p.plant_id WHERE p.id=:i"),
             {"i": paylasim_id}).mappings().first()
         gecerli = (r is not None and str(r["hedef_tenant"]) == str(hedef_tenant) and not r["iptal"]
                    and (r["bitis"] is None or pd.Timestamp(r["bitis"]) > pd.Timestamp.now(tz="UTC")) and izin in (r["izinler"] or []))
@@ -123,9 +153,13 @@ def paylasilan_tahmin(hedef_tenant, paylasim_id) -> dict:
     ad = r["takma_ad"] or r["santral"]
     if df is None or df.empty:
         return {"santral": ad, "gunler": [], "not": "henüz tahmin üretilmedi"}
-    g = gunluk_toplamlar(df, r["tz"] or PIYASA_TZ)
+    # Paket 7 (T-10): gün kapsamı ortak yardımcıdan. Koordinat yalnız gündüz saatini belirlemek için kullanılır ve yanıta KONMAZ;
+    # gündüz saati SAYILARI da paylaşılmaz (gün uzunluğu takma adlı santralın enlemini ele verir — paylaşım kapsamı değişmez).
+    # Karşı tarafa yalnız «bu günün toplamı kısmi» işareti gider.
+    g = gunluk_toplamlar(df, r["tz"] or PIYASA_TZ, lat=r.get("santral_lat"), lon=r.get("santral_lon"))
     return {"santral": ad, "kapasite_kwp": (None if r["takma_ad"] else float(r["capacity_kwp"])),
-            "gunler": [{"gun": k, "p50_kwh": v["p50_kwh"], "p10_kwh": v.get("p10_kwh"), "p90_kwh": v.get("p90_kwh")} for k, v in list(g.items())[:10]]}
+            "gunler": [{"gun": k, "p50_kwh": v["p50_kwh"], "p10_kwh": v.get("p10_kwh"), "p90_kwh": v.get("p90_kwh"), "kismi": bool(v.get("kismi"))}
+                       for k, v in list(g.items())[:10]]}
 
 
 def paylasilan_karne(hedef_tenant, paylasim_id) -> dict:

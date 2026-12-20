@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 
 from pvquant.zaman import PIYASA_TZ
+from pvquant.services import istek_onbellegi as _io   # Paket 8 (D10): istek kapsamlı tekilleme
 
 # v2.535 dayanak künyeleri [DUY, KARAR_14968] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
@@ -186,6 +187,7 @@ def gun_oncesi_ptf(istemci=None, bugun: date | None = None) -> dict:
     return {"durum": "ok", "yazilan": kaydet(df), "yarin_saat": yarin_saat}
 
 
+@_io.tekille("piyasa.fiyatlar", lambda index, itibariyle=None: (_io.cerceve_ozeti(pd.DatetimeIndex(index)), str(itibariyle)), ortak=True)   # Paket 8 (D10): fiyat kiracıdan ve santraldan bağımsız; aynı istekte aynı saat kümesi bir kez okunur
 def fiyatlar(index: pd.DatetimeIndex, itibariyle: datetime | None = None) -> pd.DataFrame:
     """Verilen saatler için fiyat: tabloda varsa EPİAŞ, eksik saatler senaryo (kaynak kolonu söyler).
     v2.601 (F4-G, M6): `itibariyle` verilirse o ANDA geçerli olan sürüm okunur (piyasa_fiyat_surum; sonradan gelen düzeltme/gece tam satırı görülmez) —

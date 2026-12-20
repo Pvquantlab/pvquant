@@ -54,12 +54,18 @@ fi
 IMZA="$(printf '%s|%s|%s|%s' "$OZET" "$KARAR_ON" "$DUR" "$KURU" | sha256sum | cut -c1-16)"; SON_IMZA="$(cat "$OPS_KOK/durum/dagit.imza" 2>/dev/null || true)"
 if [ "$KARAR_ON" = "DUR" ]; then
   sicil_yaz "durdu" "$DUR"
+  # D13.3-13 (R8-B; varsayılan KAPALI): işaret teslim sonucuna bağlanır. Karar verilemezse (dönüş 1) AYNEN eski satır çalışır. Dağıtım kararı,
+  # sicil, onay ve çıkış kodu posta sonucundan ETKİLENMEZ; hiçbir dağıtım adımı posta için yinelenmez.
+  if isaret_teslim_etkin && isaretli_posta dagit "$IMZA" "[PVQuant OPS] dağıtım DUR ($( [ "$KURU" = 1 ] && echo KURU || echo GERÇEK)): $AD — ${DUR:0:80}" "$OPS_KOK/rapor/$BUGUN_TSI-dagit-on.md"; then echo "dagit posta: $ISARET_SON"; else
   [ "$IMZA" != "$SON_IMZA" ] && { echo "$IMZA" > "$OPS_KOK/durum/dagit.imza"; posta_gonder "[PVQuant OPS] dağıtım DUR ($( [ "$KURU" = 1 ] && echo KURU || echo GERÇEK)): $AD — ${DUR:0:80}" < "$OPS_KOK/rapor/$BUGUN_TSI-dagit-on.md" || true; }
+  fi
   echo "dagit DUR: $DUR"; exit 1
 fi
 if [ "$KURU" = 1 ]; then
   sicil_yaz "kuru" "ön kapılar DEVAM; yedek/etiket/dispatch SİMÜLE (hiçbir eylem yok)"
+  if isaret_teslim_etkin && { { cat "$OPS_KOK/rapor/$BUGUN_TSI-dagit-on.md"; printf '\n**KURU PROVA:** gerçek kipte sırayla yedek_al.sh + sha256 + pg_restore -l → :canli-%s etiketleri → dagitim.yml dispatch (%s) → D4 yürütülecekti. Hiçbir eylem yapılmadı; onay tüketilmedi.\n' "$(cut -c1-7 <<<"$(awk -F= '$1=="sunucu_sha"{print $2}' "$OLCUM")")" "$SHA" ; } > "$GUN/dagit.kuru.posta.md"; isaretli_posta dagit "$IMZA" "[PVQuant OPS] dağıtım KURU PROVA: DEVAM edilecekti — $AD" "$GUN/dagit.kuru.posta.md"; }; then echo "dagit posta: $ISARET_SON"; else   # D13.3-13 (R8-B)
   [ "$IMZA" != "$SON_IMZA" ] && { echo "$IMZA" > "$OPS_KOK/durum/dagit.imza"; { cat "$OPS_KOK/rapor/$BUGUN_TSI-dagit-on.md"; printf '\n**KURU PROVA:** gerçek kipte sırayla yedek_al.sh + sha256 + pg_restore -l → :canli-%s etiketleri → dagitim.yml dispatch (%s) → D4 yürütülecekti. Hiçbir eylem yapılmadı; onay tüketilmedi.\n' "$(cut -c1-7 <<<"$(awk -F= '$1=="sunucu_sha"{print $2}' "$OLCUM")")" "$SHA" ; } | posta_gonder "[PVQuant OPS] dağıtım KURU PROVA: DEVAM edilecekti — $AD" || true; }
+  fi
   echo "dagit KURU: DEVAM edilecekti"; exit 0
 fi
 

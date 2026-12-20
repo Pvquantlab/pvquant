@@ -115,9 +115,11 @@ test("G2: iskelet yükseklikleri gerçek içerikle, kaydırma yeni içerikle ayn
   assert.match(c, /const olumsuz = new Map<string, \{ hata: Error; zaman: number \}>\(\);\s*const OLUMSUZ_MS = 30_000;/, "O-3: olumsuz bellek 30 s");
   assert.match(c, /if \(olumsuzKayit && Date\.now\(\) - olumsuzKayit\.zaman < OLUMSUZ_MS\) return Promise\.reject\(olumsuzKayit\.hata\);/);
   assert.match(c, /if \(\(y\.status === 404 \|\| y\.status === 409 \|\| y\.status === 422\) && nesil === bellekNesli\) olumsuz\.set\(yol, \{ hata, zaman: Date\.now\(\) \}\);/, "O-3: yalnız «veri yok» kodları, eski uçuş yazmaz (QA İ-6)");
-  assert.match(c, /function bellekBosalt\(\): void \{ bellekte\.clear\(\); olumsuz\.clear\(\); bellekNesli\+\+; \}/);
+  // T4.4 (F-13, D07-02): beklenti güncellendi. Eski gövde `bellekte.clear(); olumsuz.clear(); bellekNesli++;` idi; uçuştaki GET kayıtları
+  // düşmediğinden yazmadan / çıkıştan sonraki okuma ÖNCE başlamış isteğe katılıyordu (KANIT/D03 t13 B, D-b, V-B; KANIT/D06_12 d07 test 4).
+  assert.match(c, /function bellekBosalt\(\): void \{ bellekte\.clear\(\); olumsuz\.clear\(\); ucustakiler\.clear\(\); bellekNesli\+\+; \}/);
   assert.equal((c.match(/bellekte\.clear\(\)/g) ?? []).length, 1, "O-3: her yazma bellekBosalt ile iki belleği de boşaltır");
-  assert.match(c, /for \(const \[k, v\] of bellekte\) bellekte\.set\(k, \{ veri: v\.veri, zaman: 0 \}\);\s*olumsuz\.clear\(\); bellekNesli\+\+;/, "O-3: damga eskitmesi olumsuz belleği de düşürür");
+  assert.match(c, /for \(const \[k, v\] of bellekte\) bellekte\.set\(k, \{ veri: v\.veri, zaman: 0 \}\);\s*olumsuz\.clear\(\); ucustakiler\.clear\(\); bellekNesli\+\+;/, "O-3: damga eskitmesi olumsuz belleği de düşürür; T4.4: uçuştaki kayıtlar da düşer (eski beklentide `ucustakiler.clear()` yoktu)");
 });
 
 // ---------------------------------------------------------------- G3-A (UAT video Y-5 / U-2, 21.11): saatlik grafik seyrek seriye dayanıklı --------
@@ -140,7 +142,7 @@ test("G3-A: saatlik grafik sürekli ızgara (eksik saat null, veri uydurmaz), g�
 // ---------------------------------------------------------------- G3-B (UAT video O-9/U-3/U-16/U-17/U-6, 21.11): renk sözleşmesi + eksen ölçeği ------
 test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabakat'ta tanımsız jeton yok, senaryo/hafta sonu/mevzuat nötr, 7g profili mavi", () => {
   const css = oku("../../src/index.css");
-  assert.match(css, /\.rozet-dikkat \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); \}/);
+  assert.match(css, /\.rozet-dikkat \{ background: var\(--uyari-amber-zemin\); color: var\(--uyari-amber-metin\); \}/);   // 07.12.2026 Paket 1 (Aşama 2.9 B + jetonlar.md sözleşmesi): dikkat = UYARI AMBERİ (ayrı jeton); grafik amberi (--amber-zemin) hâlâ yasak
   assert.doesNotMatch(css, /\.rozet-dikkat \{ background: var\(--amber-zemin\)/);
   const m = oku("../../src/features/sayfalar/Mutabakat.tsx");
   assert.doesNotMatch(m, /amber-koyu|#8a5a00|ton=\{[^}]*"amber"/, "Mutabakat: tanımsız --amber-koyu ve ton=amber kalmadı");
@@ -158,7 +160,7 @@ test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabak
   assert.match(d, /\$\{sayiTr\(x\.ort_hata_kw, tepe < 10 \? 1 : 0\)\} kW/, "QA İ-4: ipucu ondalığı eksenle aynı");
   // QA İ-6: Sayaç, Olay kaydı, kota rozeti, ölü rozet-amber; İ-1/İ-3
   for (const f of ["../../src/features/sayfalar/Sayac.tsx", "../../src/features/sayfalar/Olaylar.tsx"]) assert.doesNotMatch(oku(f), /var\(--amber|"amber"|\{amber\}/, `${f}: amber durum rengi değil`);
-  assert.match(css, /\.plat-rozet-sari \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); \}/);
+  assert.match(css, /\.plat-rozet-sari \{ background: var\(--uyari-amber-zemin\); color: var\(--uyari-amber-metin\); \}/);   // 07.12.2026 Paket 1: kota dikkat rozeti de uyarı amberi (grafik amberi değil)
   assert.match(css, /\.ayar-durum\.uyari \{ color: var\(--uyari-metin\); \}/);
   assert.doesNotMatch(oku("../../src/features/sayfalar/Dogruluk.tsx"), /rozet-amber/);
   for (const f of ["../../src/lib/finansMetin.ts", "../../src/lib/portfoyMetin.ts"]) assert.match(oku(f), /eylem: "rozet-dikkat", oneri: "rozet-notr", bilgi: "rozet-notr"/, `${f}: eylem > öneri`);   // Faz 2 UX: FEM sözlüğü lib/finansMetin.ts; Faz 3 tur 2 P7: Portföy sözlüğü lib/portfoyMetin.ts (Portfoyler.tsx kök yalnız durum)

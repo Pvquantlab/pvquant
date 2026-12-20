@@ -32,3 +32,68 @@ export const FINANS_NITELIK: Record<FinansNitelik, { etiket: string; sinif: stri
   senaryo: { etiket: "senaryo", sinif: "rozet-notr",   /* G3-B (U-17): nitelik bir sınıflandırmadır, uyarı değil — tablonun yarısı kırmızı olunca gerçek uyarı seçilemiyordu */ aciklama: "Varsayımsal hesap: senaryo fiyatı, varsayılan sistem yönü ya da sözleşme verisi olmayan üyelik." },
   eksik: { etiket: "eksik", sinif: "rozet-notr", aciklama: "Gerekli veri (fiyat, sistem yönü, katsayı, ölçüm ya da bildirim) olmadığından hesaplanamadı." },
 };
+
+/** T4 (19.12.2026): yükleme doğrulama bayrakları ve dışlama nedenleri — müşteri yüzeyinde ham anahtar («bayrak:frozen_value») yerine Türkçe ad.
+ *  Anlamlar io/ingestion/contracts.py ile birebir (frozen_value = aynı değerin saatlerce tekrarı; iletişim arızası olabilir). Doğruluk ve Finansal etki aynı sözlüğü kullanır. */
+export const BAYRAK_AD: Record<string, string> = { negative_power: "negatif güç", night_production: "gece üretimi", over_capacity: "kurulu güç üstü", frozen_value: "sabit (donmuş) ölçüm",
+  duplicate_time: "yinelenen zaman", dst_ambiguous: "yaz saati belirsizliği", unparseable: "okunamayan değer", gunluk_ozet: "günlük özet satırı", partial_hour: "kısmi saat", kisinti: "kısıntı", anomali: "aykırı değer" };
+export const OLAY_AD: Record<string, string> = { ariza: "arıza", planli_bakim: "planlı bakım", talimat_yat: "yük atma talimatı", talimat_yal: "yük alma talimatı", acil_kesme: "acil durum kesmesi", sebeke_kesintisi: "şebeke kesintisi", hasar: "hasar" };
+/** dışlama anahtarı → kısa müşteri metni: «eksik», «bayrak:frozen_value» → «sabit (donmuş) ölçüm», «olay:ariza» → «arıza olayı» */
+export const dislamaAdi = (k: string): string => k === "eksik" ? "ölçüm eksik" : k === "olcum_zamani_gelecekte" ? "ölçüm zamanı gelecekte" : k.startsWith("bayrak:") ? (BAYRAK_AD[k.slice(7)] ?? k.slice(7)) : k.startsWith("olay:") ? `${k.slice(5).split("+").map((t) => OLAY_AD[t] ?? t).join(" ve ")} olayı` : k;
+
+/** Paket 6 (F-14/F-15): VERİ TAZELİĞİ SÖZLÜĞÜ — tek yer. Üst şerit (ışık + metin), Santralim ve Portföy rozeti, rozet açıklaması ve örnek kip
+ *  aynı işlevi kullanır; sunucu sözlüğüyle (kalite_sozlugu.TAZELIK_KODLARI) aynı kodlar. «taze» sunucunun kodu, «guncel» eski örnek kip
+ *  yazımıdır: ikisi de sağlıklıdır. Bilinmeyen kod hiçbir göstergede sağlıklı sayılmaz. Ölçüm zamanı gelecekteyse (sunucu «gelecek» dedi, yaş
+ *  negatif ya da ham zaman şimdiden ileride) durum «gelecek»tir: gerçek zamanlar yuvarlamadan ÖNCE kıyaslanır (−2 dakika 0 saate yuvarlanır). */
+/** Paket 7 (T-02, T-10): gün kapsamı notu — tek satır, sunucunun sözlüğünden (`aciklama`). Tam günde ya da alan yokken null (satır eskisi gibi).
+ *  İstemci kapsamı yeniden hesaplamaz; sunucu vermediyse not da yoktur. */
+export function gunKapsamiNotu(k: { kapsam: string; aciklama?: string | null } | null | undefined): string | null {
+  if (!k || k.kapsam === "tam") return null;
+  return k.aciklama || (k.kapsam === "kismi" ? "kısmi gün" : "tahmin yok");
+}
+
+/** Yedi günlük toplamın notu: listede eksik ya da kısmi gün varsa sayısı; yoksa null. */
+export function haftaKapsamiNotu(h: { gun: number; tam: number; kismi: number; veri_yok: number } | null | undefined): string | null {
+  if (!h) return null;
+  const n = h.kismi + h.veri_yok;
+  return n > 0 ? `eksik ya da kısmi gün: ${n}` : null;
+}
+
+export type VeriDurumuTuru = "saglikli" | "gecikmis" | "gelecek" | "eksik" | "bilinmeyen";
+export const GELECEK_ETIKET = "ölçüm zamanı gelecekte";
+export const VERI_DURUMU_ROZET: Record<VeriDurumuTuru, string> = { saglikli: "rozet-ok", gecikmis: "rozet-uyari", gelecek: "rozet-uyari", eksik: "rozet-notr", bilinmeyen: "rozet-notr" };
+export function veriDurumuTuru(d: { kod: string; yas_saat?: number | null }, sonIso?: string | null, simdiMs: number = Date.now()): VeriDurumuTuru {
+  const son = sonIso ? Date.parse(sonIso) : NaN;
+  if (d.kod === "gelecek" || (d.yas_saat != null && d.yas_saat < 0) || (Number.isFinite(son) && son > simdiMs)) return "gelecek";
+  if (d.kod === "taze" || d.kod === "guncel") return "saglikli";
+  if (d.kod === "gecikmis") return "gecikmis";
+  if (d.kod === "eksik") return "eksik";
+  return "bilinmeyen";
+}
+/** Rozetin kısa metni ve açıklaması (ipucu): gelecekte ise sunucu etiketi ne derse desin «ölçüm zamanı gelecekte». */
+export function veriDurumuMetni(d: { kod: string; etiket: string; yas_saat?: number | null }, sonIso?: string | null, simdiMs: number = Date.now()): { tur: VeriDurumuTuru; etiket: string; aciklama: string } {
+  const tur = veriDurumuTuru(d, sonIso, simdiMs);
+  if (tur === "gelecek") return { tur, etiket: GELECEK_ETIKET, aciklama: "Son satırın ölçüm zamanı şimdiden ileride; veri güncel sayılmaz" };
+  const y = d.yas_saat;
+  const yas = y != null ? (y >= 48 ? `${Math.round(y / 24).toLocaleString("tr-TR")} gün` : `${Math.round(y).toLocaleString("tr-TR")} saat`) : null;
+  return { tur, etiket: d.etiket, aciklama: yas ? `son geçerli ölçüm ${yas} önce` : d.etiket };
+}
+
+/** T4.3 (19.12.2026, F-03): üst şerit tazelik durumu — TEK kural; renk tek başına bilgi taşımaz, metin aynı durumu söyler.
+ *  Öncelik: SCADA yok → günlük kesinti (> 2 gün) → saatlik tazelik (API sözlüğü veri_durumu; Paket 6: sözlük veriDurumuTuru) → tazelik bilgisi yok (eski API) → güncel.
+ *  Açık alarmlar ayrı göstergedir (zil); burada karışmaz. */
+export type TazelikDurumu = { kod: "yok" | "kesinti" | "gecikmis" | "gelecek" | "bilgi_eksik" | "guncel"; sinif: "nokta-isik--yok" | "nokta-isik--gecikti" | "nokta-isik--saglikli"; metin: string };
+export function tazelikDurumu(sg: { son_scada: string | null; son_scada_iso?: string | null; kesinti_gun: number | null; veri_durumu?: { kod: string; etiket: string; yas_saat: number | null } | null }, simdiMs: number = Date.now()): TazelikDurumu {
+  if (sg.son_scada === null) return { kod: "yok", sinif: "nokta-isik--yok", metin: "SCADA verisi henüz yüklenmedi" };
+  if (sg.kesinti_gun !== null && sg.kesinti_gun > 2) return { kod: "kesinti", sinif: "nokta-isik--gecikti", metin: `${sg.kesinti_gun} gündür yeni veri yok` };
+  const v = sg.veri_durumu;
+  // F-15: ham zaman şimdiden ilerideyse sözlük ne derse desin (ya da hiç gelmese de) sağlıklı gösterilmez
+  const sonMs = sg.son_scada_iso ? Date.parse(sg.son_scada_iso) : NaN;
+  if (Number.isFinite(sonMs) && sonMs > simdiMs) return { kod: "gelecek", sinif: "nokta-isik--gecikti", metin: GELECEK_ETIKET };
+  if (v === undefined) return { kod: "bilgi_eksik", sinif: "nokta-isik--yok", metin: "saatlik tazelik bilgisi yok (günlük akış sağlıklı)" };
+  if (v === null) return { kod: "bilgi_eksik", sinif: "nokta-isik--yok", metin: "saatlik tazelik bilgisi alınamadı (günlük akış sağlıklı)" };
+  const tur = veriDurumuTuru(v, sg.son_scada_iso, simdiMs);
+  if (tur === "gelecek") return { kod: "gelecek", sinif: "nokta-isik--gecikti", metin: GELECEK_ETIKET };
+  if (tur !== "saglikli") return { kod: "gecikmis", sinif: "nokta-isik--gecikti", metin: `${v.etiket}${v.yas_saat != null ? ` · son geçerli ölçüm ${Math.round(v.yas_saat)} saat önce` : ""}` };
+  return { kod: "guncel", sinif: "nokta-isik--saglikli", metin: `veri akışı sağlıklı${v.yas_saat != null ? ` · son geçerli ölçüm ${Math.round(v.yas_saat)} saat önce` : ""}` };
+}

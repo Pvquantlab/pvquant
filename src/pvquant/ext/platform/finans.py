@@ -177,6 +177,11 @@ class Bilesen:
     toplanir: bool = True
     notlar: list[str] = field(default_factory=list)
     taban: str | None = None   # F0 (K1): gelir/kalem tabanı — uevm_ptf | uevm_tarife | pozisyon_ptf | pozisyon_tarife | edt_brut | kayip | None
+    # F-24: `gereken_saat` = kalemin hesaplanması GEREKEN saat (ölçüm ve program birlikte olan saat). `kismi` = kalem bu saatlerin yalnız bir
+    # bölümünde hesaplanabildi (0 < kapsam_saat < gereken_saat); tutar o bölümün toplamıdır, dönemin tamamı değildir. `eksik_saat` nedenlere göre sayım.
+    gereken_saat: int | None = None
+    kismi: bool = False
+    eksik_saat: dict | None = None
 
     def __post_init__(self) -> None:
         self.nitelik = Nitelik(self.nitelik)
@@ -200,7 +205,8 @@ class Bilesen:
         d = {"kod": self.kod, "ad": self.ad, "tutar_tl": _yuvarla(self.tutar_tl), "alacak_tl": _yuvarla(self.alacak_tl), "borc_tl": _yuvarla(self.borc_tl),
              "nitelik": self.nitelik.value, "nitelik_ad": NITELIK_AD[self.nitelik], "kaynak": self.kaynak, "kapsam_saat": self.kapsam_saat,
              "beklenen_saat": self.beklenen_saat, "kapsam_orani": self.kapsam_orani(), "kural_surumu": self.kural_surumu, "dayanak": self.dayanak,
-             "toplanir": self.toplanir, "notlar": list(self.notlar), "taban": self.taban}
+             "toplanir": self.toplanir, "notlar": list(self.notlar), "taban": self.taban,
+             "gereken_saat": self.gereken_saat, "kismi": bool(self.kismi), "eksik_saat": (dict(self.eksik_saat) if self.eksik_saat else None)}
         return d
 
 
@@ -220,6 +226,10 @@ def toplam(bilesenler: list[Bilesen]) -> dict:
     nit = en_zayif(*[b.nitelik for b in giren]) if giren else Nitelik.EKSIK
     if eksik and giren:
         nit = en_zayif(nit, Nitelik.SENARYO) if nit != Nitelik.EKSIK else nit   # eksik kalemle toplam en iyi hâlde «senaryo» kadar güvenilirdir
+    # F-24: kısmi kapsamlı kalem (gereken saatlerin yalnız bir bölümünde hesaplanan) toplama girer ama toplam KESİN sunulmaz — eksik kalemle aynı kural
+    kismi = [b.kod for b in giren if getattr(b, "kismi", False)]
+    if kismi:
+        nit = en_zayif(nit, Nitelik.SENARYO) if nit != Nitelik.EKSIK else nit
     # G4-1 (UAT 21.11, Q-10): alacak/borç NET'ten türetilmez — bileşen satırlarının alacak ve borç sütunlarından toplanır (net aynıdır;
     # Karapınar 10.2026: 793.905 net = 824.901 alacak − 30.996 borç; eski yol 793.905 / 0 yazıyordu). Formül değişmez, yalnız dağılım.
     al = sum(float(b.alacak_tl or 0.0) for b in giren) if giren else None
@@ -227,7 +237,7 @@ def toplam(bilesenler: list[Bilesen]) -> dict:
     if net is not None and al is not None and bo is not None and abs((al - bo) - net) > 0.01:   # QA İ-3: satır alacak/borç ile net çelişirse net esastır
         al, bo = alacak_borc(net)
     return {"tutar_tl": _yuvarla(net), "alacak_tl": _yuvarla(al), "borc_tl": _yuvarla(bo), "nitelik": nit.value, "nitelik_ad": NITELIK_AD[nit],
-            "giren": [b.kod for b in giren], "eksik": eksik, "isaret": ISARET_KURALI}
+            "giren": [b.kod for b in giren], "eksik": eksik, "kismi": kismi, "isaret": ISARET_KURALI}
 
 
 # ---------------- birim ----------------

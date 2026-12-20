@@ -192,7 +192,7 @@ def _baglam(tenant_id, plant: dict, secili: list[str]) -> dict:
             b["dengesizlik_gelir_orani_ay"] = None
     if "iletisim_kesintisi" in secili:
         with tenant_baglami(tenant_id) as s:
-            saat = s.execute(text("SELECT EXTRACT(EPOCH FROM (now() - max(ts_utc)))/3600 FROM scada_hourly WHERE plant_id=:p"), {"p": pid}).scalar()
+            saat = s.execute(text("SELECT EXTRACT(EPOCH FROM (now() - max(ts_utc) FILTER (WHERE ts_utc <= now())))/3600 FROM scada_hourly WHERE plant_id=:p"), {"p": pid}).scalar()
         b["son_scada_saat_once"] = round(float(saat), 1) if saat is not None else None
     if "ptf_dusuk_saat" in secili:   # v2.519 (P7a)
         try:
@@ -355,7 +355,7 @@ def tara(plant: dict) -> dict:
     tid, pid = plant["tenant_id"], plant["id"]
     with tenant_baglami(tid) as s:
         son = s.execute(text(
-            "SELECT max(ts_utc) FROM scada_hourly WHERE plant_id=:p"),
+            "SELECT max(ts_utc) FILTER (WHERE ts_utc <= now()) FROM scada_hourly WHERE plant_id=:p"),   # Paket 6 (F-15): ileri tarihli satır duran akışı gizlemez
             {"p": pid}).scalar()
         from pvquant.services.durum_sozlugu import santral_sinifi as _santral_sinifi
         if son is not None and _santral_sinifi(plant.get("params_json"))["tazelik_izlenir"]:   # Faz 0 P0-01/P0-06 (21.11): tarihsel/demo santralda veri gecikmesi üretim arızası değildir

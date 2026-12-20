@@ -725,6 +725,10 @@ def santralin_portfoyleri(tenant_id, plant_id, tarih: date | None = None) -> lis
         return [_onay_alanlari(_satir(r)) for r in s.execute(text(q + " ORDER BY u.gecerli_bas"), prm)]
 
 
+def _dsg_uyelik_anahtari(tenant_id, tarih: date | None = None) -> tuple:
+    return (str(tenant_id), str(tarih or date.today()))
+
+
 def dsg_uyelik_kodlari(tenant_id, tarih: date | None = None) -> dict[str, dict]:
     """{plant_id: {"dsg_kodu", "portfoy_id", "portfoy_ad", "dogrulama", "dogrulama_kayit", "dogrulama_etkin", "kaynak", "onay_durumu", …}} — o tarihte etkin
     DSG üyelikleri (reddedilen/geri çekilen hariç). Boş sözlük → beyana düşülür."""
@@ -742,6 +746,13 @@ def dsg_uyelik_kodlari(tenant_id, tarih: date | None = None) -> dict[str, dict]:
                                   "dogrulama_etkin": d["dogrulama_etkin"], "kaynak": d["kaynak"], "onay_durumu": d["onay_durumu"], "olusturan_id": d["olusturan_id"],
                                   "karar_veren_id": d["karar_veren_id"], "karar_zamani": d["karar_zamani"], "katilimci_kodu": d["katilimci_kodu"]}
         return out
+
+
+# Paket 8 (D10): kiracı geneli okuma (santral süzgeci yok) portföy finans isteğinde santral başına yineleniyordu → istek boyunca bir kez
+# (ortak katman; anahtar kiracı + tarih; kapsam dışında davranış eski; sonuç kopya verilir).
+from pvquant.services import istek_onbellegi as _io  # noqa: E402
+
+dsg_uyelik_kodlari = _io.tekille("pv.dsg_uyelik_kodlari", _dsg_uyelik_anahtari, ortak=True)(dsg_uyelik_kodlari)
 
 
 def uyelik_anlik(tenant_id, portfoy_id, tarih: date) -> list[dict]:

@@ -12,11 +12,19 @@ bitis="$(timeout 20 openssl s_client -servername "${SITE#https://}" -connect "${
 if [ -n "$bitis" ]; then olc sert_gun "$(( ( $(date -u -d "$bitis" +%s 2>/dev/null || date -u -j -f '%b %d %T %Y %Z' "$bitis" +%s) - $(date -u +%s) ) / 86400 ))"; else olc sert_gun ""; fi
 sql_salt_okunur "$OPS_KOD/kontrol/saglik.sql" >> "$OLCUM" || olc sql_hata "psql başarısız"
 for s in api worker; do gunluk_hata "$s" 15m; done
-python3 "$OPS_KOD/kontrol/degerlendir.py" saglik --olcum "$OLCUM" --bulgu "$GUN/saglik.jsonl" --rapor "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md" --durum "$OPS_KOK/durum" > "$OPS_KOK/durum/saglik.karar.json" || true
+ISARET_ARG=""; TESLIM_EK=""; isaret_teslim_etkin && ISARET_ARG="--isaret-teslim"   # D13.3-13 (R8-A; varsayılan KAPALI): «bildirildi» teslim sonucuna bağlanır
+python3 "$OPS_KOD/kontrol/degerlendir.py" saglik --olcum "$OLCUM" --bulgu "$GUN/saglik.jsonl" --rapor "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md" --durum "$OPS_KOK/durum" ${ISARET_ARG:+"$ISARET_ARG"} > "$OPS_KOK/durum/saglik.karar.json" || true
 GONDER="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["gonder"], d["hukum"], d["konu"], sep="\n")' "$OPS_KOK/durum/saglik.karar.json")"
 G="$(printf '%s\n' "$GONDER" | sed -n 1p)"; HUKUM="$(printf '%s\n' "$GONDER" | sed -n 2p)"; KONU="$(printf '%s\n' "$GONDER" | sed -n 3p)"
 if [ "$G" = "True" ]; then
   [ "$HUKUM" = "FAIL" ] && olay_acikla saglik "$OPS_KOK/durum/saglik.karar.json" "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md"   # F3: yalnız FAIL mektubunda
-  posta_gonder "$KONU" < "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md" || true
+  if [ -n "$ISARET_ARG" ]; then   # işin hükmü ve çıkış kodu teslim sonucundan ETKİLENMEZ; yalnız posta işareti sonuca göre yazılır
+    PKOD=0; OPS_SON_TESLIM=""; posta_gonder "$KONU" < "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md" || PKOD=$?
+    python3 "$OPS_KOD/kontrol/degerlendir.py" saglik-teslim --durum "$OPS_KOK/durum" --sonuc "${OPS_SON_TESLIM:-bilinmiyor}" --cikis "$PKOD" > "$OPS_KOK/durum/saglik.teslim.json" 2>/dev/null \
+      || echo "$(date -u +%FT%TZ) sağlık posta işareti yazılamadı (yeniden gönderilmeyecek): $(printf '%s' "$KONU" | sanitize)" >> "$OPS_KOK/durum/posta_hata.log"
+    TESLIM_EK=" teslim=${OPS_SON_TESLIM:-bilinmiyor}"
+  else
+    posta_gonder "$KONU" < "$OPS_KOK/rapor/$BUGUN_TSI-saglik-son.md" || true
+  fi
 fi
-echo "saglik $SIMDI_TSI $HUKUM gonder=$G"; [ "$HUKUM" = "FAIL" ] && exit 1 || exit 0
+echo "saglik $SIMDI_TSI $HUKUM gonder=$G$TESLIM_EK"; [ "$HUKUM" = "FAIL" ] && exit 1 || exit 0

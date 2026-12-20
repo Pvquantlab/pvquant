@@ -17,6 +17,7 @@ from sqlalchemy import text
 
 from pvquant.db import tenant_baglami
 from pvquant.services import durum_sozlugu as ds
+from pvquant.services import gun_kapsami as _gk   # Paket 7: yerel gün kapsamı tek yardımcıdan
 from pvquant.services import kalite_sozlugu as _ks
 from pvquant.zaman import PIYASA_TZ
 
@@ -37,16 +38,21 @@ def _tz(plant: dict) -> ZoneInfo:
         return ZoneInfo(PIYASA_TZ)
 
 
-def _gun_toplami(df: pd.DataFrame | None, gun: dt.date, tz: ZoneInfo) -> tuple[float | None, int]:
-    """Yerel güne düşen P50 toplamı (kWh) ve saat sayısı; koşu o günü kapsamıyorsa (None, 0)."""
-    if df is None or df.empty:
-        return None, 0
-    ix = pd.DatetimeIndex(df.index)
-    ix = ix.tz_localize("UTC") if ix.tz is None else ix
-    m = ix.tz_convert(tz).date == gun
-    if not m.any():
-        return None, 0
-    return round(float(df.loc[m, "p50_kw"].sum()), 1), int(m.sum())
+def _gun(df: pd.DataFrame | None, gun: dt.date, tz: ZoneInfo, lat=None, lon=None) -> "_gk.GunKapsami":
+    """Paket 7 (T-02): yerel günün kapsamı ortak yardımcıdan (özet, portföy ve raporla aynı kural)."""
+    return _gk.gun_kapsami(df, getattr(tz, "key", None) or str(tz), lat, lon, gunler=[gun])[gun]
+
+
+def _gun_toplami(df: pd.DataFrame | None, gun: dt.date, tz: ZoneInfo, lat=None, lon=None) -> tuple[float | None, int]:
+    """Yerel güne düşen P50 toplamı (kWh) ve saat sayısı; koşu o günü kapsamıyorsa (None, 0).
+    Paket 7: günün hiçbir gündüz saati geçerli değilse toplam None'dır (gece satırlarının 0'ı «0 kWh» sayılmaz); saat sayısı var olan satırlardır."""
+    k = _gun(df, gun, tz, lat, lon)
+    return (None if k.toplam_kwh is None else round(k.toplam_kwh, 1)), k.saat
+
+
+def _beklenen_notu(k: "_gk.GunKapsami") -> dict | None:
+    """Kart alanı: gün tam değilse kapsam sözlüğü (kapsam, gecerli/beklenen gündüz saati, neden, aciklama); tam günde None."""
+    return None if k.tam else k.sozluk()
 
 
 def _bugun_gercek(s, plant_id: str, gun: dt.date, tz: ZoneInfo) -> pd.Series:
@@ -67,7 +73,8 @@ def _kart(durum, neden: str, etiket: str | None = None, **ek) -> dict:
 
 
 def _bugun_karti(santral: dict, df, gercek: pd.Series, gun: dt.date, tz: ZoneInfo, simdi: dt.datetime, hs_santral: dict | None) -> dict:
-    beklenen, saat = _gun_toplami(df, gun, tz)
+    _k = _gun(df, gun, tz, santral.get("lat"), santral.get("lon"))
+    beklenen, saat = (None if _k.toplam_kwh is None else round(_k.toplam_kwh, 1)), _k.saat
     gerceklesen = round(float(gercek.sum()), 1) if len(gercek) else None
     sapma = None; sapma_not = None; ortak = 0
     if df is not None and not df.empty and len(gercek):
@@ -84,20 +91,22 @@ def _bugun_karti(santral: dict, df, gercek: pd.Series, gun: dt.date, tz: ZoneInf
     run_at = tahmin.get("en_yeni_kayit")
     etiket = tahmin.get("etiket_kosu") if run_at else None
     if beklenen is None:
-        durum, neden = (ds.Durum.KRITIK, "bugünü kapsayan yayımlanmış tahmin yok")
+        # Paket 7: koşu bugünü kapsıyor ama gündüz saatleri eksikse neden ayrı söylenir (0 kWh yazılmaz)
+        durum, neden = (ds.Durum.KRITIK, "bugünün gündüz saatleri için tahmin yok (hava verisi eksik)" if _k.neden == _gk.NEDEN_EKSIK else "bugünü kapsayan yayımlanmış tahmin yok")
     else:
         durum = ds.en_kotu([tahmin["uretim"]["durum"], veri["durum"]])
         neden = tahmin["uretim"]["neden"] if tahmin["uretim"]["durum"] != "saglikli" else veri["neden"]
     eylem = ("bugünün ölçümünü yükleyin ya da bağlantıyı kontrol edin" if veri["durum"] in ("kritik", "dikkat") else None)
-    return _kart(durum, neden, beklenen_kwh=beklenen, beklenen_saat=saat, gerceklesen_kwh=gerceklesen, gerceklesen_saat=int(len(gercek)), ortak_saat=ortak,
+    return _kart(durum, neden, beklenen_kwh=beklenen, beklenen_saat=saat, beklenen_kapsam=_beklenen_notu(_k), gerceklesen_kwh=gerceklesen, gerceklesen_saat=int(len(gercek)), ortak_saat=ortak,
                  sapma_pct=sapma, sapma_not=sapma_not,
                  tahmin={"yayin": run_at, "etiket": etiket, "yas_saat": tahmin.get("yas_saat"), "durum": tahmin["uretim"]["durum"]},
                  olcum={"son": veri.get("en_yeni_kayit"), "son_alim": veri.get("son_veri_alimi"), "yas_saat": veri.get("yas_saat"), "durum": veri["durum"], "etiket": veri["etiket"]},
                  donem=gun.isoformat(), kapsam="seçili santral", eylem=eylem, baglanti=BAGLANTI["bugun"])
 
 
-def _yarin_karti(df, yarin: dt.date, tz: ZoneInfo, hs_santral: dict | None, simdi: dt.datetime) -> dict:
-    beklenen, saat = _gun_toplami(df, yarin, tz)
+def _yarin_karti(df, yarin: dt.date, tz: ZoneInfo, hs_santral: dict | None, simdi: dt.datetime, santral: dict | None = None) -> dict:
+    _k = _gun(df, yarin, tz, (santral or {}).get("lat"), (santral or {}).get("lon"))
+    beklenen, saat = (None if _k.toplam_kwh is None else round(_k.toplam_kwh, 1)), _k.saat
     kg = (hs_santral or {}).get("boyutlar", {}).get("kgup") or ds.kgup_durumu(None, None, None, None, None)
     adimlar = kg.get("adimlar")
     if adimlar and adimlar["bildirim"]["durum"] == "saglikli":   # paylaşılan sözlük sonucu değiştirilmez; bu kart için kopya
@@ -114,7 +123,7 @@ def _yarin_karti(df, yarin: dt.date, tz: ZoneInfo, hs_santral: dict | None, simd
         eylem = "KGÜP sayfasından program dosyasını üretin"
     elif adimlar and adimlar["bildirim"]["durum"] != "saglikli" and (kg.get("pencere") or {}).get("durum") != "erken":   # 15.11: pencere açılmadan eylem istenmez (veri_bekleniyor = ritim)
         eylem = "TPYS'ye bildirdiğiniz dosyayı yükleyin (bildirim beyanı)"
-    return _kart(kg["durum"], kg["neden"], etiket=(PROGRAM_HAZIR_ETIKET if kg["durum"] == "saglikli" else None), beklenen_kwh=beklenen, beklenen_saat=saat, program=kg, donem=yarin.isoformat(), kapsam="seçili santral",
+    return _kart(kg["durum"], kg["neden"], etiket=(PROGRAM_HAZIR_ETIKET if kg["durum"] == "saglikli" else None), beklenen_kwh=beklenen, beklenen_saat=saat, beklenen_kapsam=_beklenen_notu(_k), program=kg, donem=yarin.isoformat(), kapsam="seçili santral",
                  eylem=eylem, baglanti=BAGLANTI["yarin"], not_="Program dosyası PVQuant'ta üretilir; TPYS'ye gönderim ve kabul müşterinin sisteminden yapılır ve burada doğrulanamaz.")
 
 
@@ -236,7 +245,7 @@ def ozet(tenant_id, plant: dict, simdi: dt.datetime | None = None) -> dict:
     seg = segment_bilgisi(plant.get("params_json"))
     kartlar = {
         "bugun": _bugun_karti(plant, df, gercek, bugun, tz, simdi, hs_santral),
-        "yarin": _yarin_karti(df, yarin, tz, hs_santral, simdi),
+        "yarin": _yarin_karti(df, yarin, tz, hs_santral, simdi, plant),
         "riskler": _risk_karti(tenant_id, plant, hs_santral, hs, simdi),
         "finans": finans,
     }

@@ -1,7 +1,8 @@
+import { tazelikDurumu } from "../lib/durum";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SOZLUK } from "../lib/sozluk";
 import { ALARM_KURALI } from "../lib/alarmSozluk";
-import { api, bayatDinle, bayatSayisi, bellekten, isit, ISITMA_GECIKME_MS, surumDinle, tahminDinle, yeniSurumVar, type AlarmSatiri, rolum } from "../api/client";   // v2.673: bellekten.servisModu + tahminDinle   // 16.11: isit — yan menüde ısıtma; 18.11: gecikmeli; bayat-önce çipi
+import { api, bayatDinle, bayatSayisi, bellekten, cikis, isit, ISITMA_GECIKME_MS, surumDinle, tahminDinle, yeniSurumVar, type AlarmSatiri, rolum } from "../api/client";   // v2.673: bellekten.servisModu + tahminDinle   // 16.11: isit — yan menüde ısıtma; 18.11: gecikmeli; bayat-önce çipi
 import { GRUPLAR, NAV_KAPALI_ANAHTAR, kapaliGruplariOku } from "./gruplar";   // v2.608 (F5-A): bileşen dosyasından ayrı (fast refresh kuralı)
 import { IkiAdimBolumu } from "../features/sayfalar/Kurulus";   // 26.10 Faz 6: 2FA kurulum kapısı
 import type { SantralOzeti, Kullanici } from "../api/types";
@@ -284,15 +285,14 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
               {(hesap?.firma ?? "").split(/\s+/).slice(0, 2).map((k) => k[0] ?? "").join("").toUpperCase() || "·"}
             </div>
             <div style={{ minWidth: 0 }}>
-              <div className="t-ikincil" style={{ color: "var(--metin)", fontWeight: 600 }}>{hesap?.firma ?? "—"}</div>
-              <div className="t-ikincil" style={{ color: "var(--yan-metin)" }}>
+              <div className="t-ikincil hesap-ad">{hesap?.firma ?? "—"}</div>
+              <div className="t-ikincil hesap-rol">
                 {hesap ? ({ admin: "Yönetici", editor: "Editör", viewer: "İzleyici" }[hesap.rol] ?? hesap.rol) : "—"}
               </div>
             </div>
           </div>
           {onCikis && (
-            <button className="t-ikincil" onClick={onCikis}
-              style={{ marginTop: 4, background: "none", border: "none", padding: "6px 0", minHeight: 28, color: "var(--yan-metin)", cursor: "pointer", fontFamily: "var(--display)", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            <button className="t-ikincil hesap-cikis" onClick={onCikis}>
               Çıkış yap
             </button>
           )}
@@ -309,9 +309,9 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
               <path d="M3 5.5h14M3 10h14M3 14.5h14" />
             </svg>
           </button>
-          <div className="t-ikincil" style={{ color: "var(--ikincil)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            Panel<span className="ust-yol-ayrac" aria-hidden="true">/</span><b style={{ color: "var(--metin)" }}>{santral}</b>
-            <span className="mono ust-tarih" style={{ color: "var(--soluk)", marginLeft: 14 }}>{bugun}</span>
+          <div className="t-ikincil ust-yol">
+            Panel<span className="ust-yol-ayrac" aria-hidden="true">/</span><b>{santral}</b>
+            <span className="mono ust-tarih">{bugun}</span>
           </div>
           <div className="ust-arac">
             <button className="arama"
@@ -397,7 +397,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
             iddialar bilerek yok. Ozet gelmeden serit hic cizilmez. */}
         {ozet && (() => {
           const sg = ozet.saglik;
-          const gecikti = sg.kesinti_gun !== null && sg.kesinti_gun > 2;
+          const tazelik = tazelikDurumu(sg);   // T4.3 (F-03): ışık ve metin aynı kuraldan (gecikmiş saatlik ölçümde yeşil ışık kalmaz)
           const trKosu = (x: string) => {
             const d = new Date(x);
             return isNaN(+d) ? x : d.toLocaleDateString("tr-TR",
@@ -407,16 +407,15 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
           return (
             <div className="telemetri">
               <span>
-                <i className="nokta-isik" aria-hidden="true"
-                   style={{ background: sg.son_scada === null
-                     ? "var(--soluk)" : gecikti ? "var(--uyari)" : "var(--basari)" }} />
+                <i className={"nokta-isik " + tazelik.sinif} aria-hidden="true" />
                 {/* 23.10 yedinci tur: «son yükleme» → «son veri» (alan = son ÖLÇÜM zaman damgası); tarih ve
                     gecikme uyarısı ayrı dilimler, orta nokta yok */}
                 {sg.son_scada === null
                   ? "SCADA verisi henüz yüklenmedi"
                   : <Meta items={[
                       <span key="son-veri"><span className="meta-et">{SOZLUK.sonVeri}</span>{sg.son_scada}</span>,
-                      gecikti ? <span key="gecikme" className="meta-uyari">{sg.kesinti_gun} gündür yeni veri yok</span> : "veri akışı sağlıklı",
+                      // T4.2/T4.3: günlük kesinti, saatlik tazelik ve bilgi eksikliği tek kuraldan (lib/durum tazelikDurumu); metin rengi tekrarlar
+                      tazelik.kod === "guncel" ? tazelik.metin : <span key="tazelik" className="meta-uyari">{tazelik.metin}</span>,
                     ]} />}
               </span>
               {/* Faz 1 G1 (Ü-2): kamu referans / sanal test kaydı her sayfada rozetle söylenir — müşteri santrali izlenimi vermesin */}
@@ -434,7 +433,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                 <Meta items={[
                   ...modEtiketi(ozet.mod, servis, plantId, Date.now()),   // v2.673: «model Hibrit, Mod C» (kalibrasyon modu) servis modu gibi sunulmaz
                   ozet.son_kalibrasyon && `kalibrasyon ${ozet.son_kalibrasyon}`,
-                  ozet.sapma_pct !== null && `sapma %${sayiTr(ozet.sapma_pct, 2)}`,
+                  ozet.sapma_pct !== null && `kalibrasyon dönemi sapması %${sayiTr(ozet.sapma_pct, 2)}`,   // K2 (§70 F2): «yıllık» değil, örneklem içi
                   sonYoklama && `${SOZLUK.sonKontrol} ${sonYoklama.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
                   bayat > 0 && "güncelleniyor",
                   yeniSurum && "yeni sürüm yayında; sonraki sayfa geçişinde yenilenir",
@@ -522,7 +521,7 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
       <div className="palet palet-genis" role="dialog" aria-label="Yeni santral bağla"
            onClick={(e) => e.stopPropagation()}>
         <div className="palet-govde" style={{ padding: "16px 18px" }}>
-          <div className="t-kart" style={{ fontWeight: 600, marginBottom: 4 }}>Yeni santral bağla</div>
+          <div className="form-baslik">Yeni santral bağla</div>
           <p className="soluk t-ikincil" style={{ margin: "0 0 12px" }}>
             Temel bilgiler yeterli; eğim, AC sınırı ve diğer ayarlar sonra Santralim sayfasından düzenlenir.
             Tahmin, SCADA verisi yüklenmeden fiziksel modelle başlar.</p>
@@ -594,7 +593,7 @@ function TemsilSeridi() {
     hesapla(); const z = setInterval(hesapla, 30000); return () => clearInterval(z);
   }, [t]);
   if (!t) return null;
-  const kapat = () => { localStorage.removeItem("pvq_temsil"); localStorage.removeItem("pvq_token"); setT(null); window.location.href = "/"; };
+  const kapat = () => { cikis(); setT(null); window.location.href = "/"; };   // T4.4: görüntülemeyi kapatmak da çıkıştır — jeton ve işaretle birlikte seçim (pvq_plant / pvq_portfoy) ve bellek de gider
   return (
     <div className="temsil-serit" role="status">
       <b>Platform görüntülemesi</b><span className="temsil-serit__ayrac" aria-hidden="true">·</span>{t.kiraci}<span className="temsil-serit__ayrac" aria-hidden="true">·</span>salt okunur

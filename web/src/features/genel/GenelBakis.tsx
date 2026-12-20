@@ -5,7 +5,7 @@ import type { GbAdim, GbRisk, GenelBakis as GenelBakisT } from "../../api/types"
 import type { SayfaId } from "../../shell/Kabuk";
 import { HizmetDurumu as Rozet, Kart, KunyeIskeleti, ListeIskeleti, Sayfa, enerjiTr, gucTr, sayiTr } from "../sayfalar/parcalar";
 import { Meta } from "../../lib/Meta";
-import { HESAP_DURUMU, TAHMIN_ETIKETI } from "../../lib/durum";
+import { HESAP_DURUMU, TAHMIN_ETIKETI, gunKapsamiNotu } from "../../lib/durum";
 import { zamanTr, yuzdeTr } from "../../lib/bicim";
 import { donemEtiket } from "../../lib/donem";
 import { KgupHazirlik } from "../sayfalar/portfoy/KgupHazirlik";   // Faz 3 tur 2 P7: kiracı geneli KGÜP hazırlık kartı (eski Portföy sayfasından)
@@ -40,13 +40,14 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
   const ds = useDamgaSurumu();
   const [o, setO] = useState<GenelBakisT | null | undefined>(() => bellekten.genelBakis(plantId));   // bayat-önce
   const [hata, setHata] = useState(false);
+  const [yenile, setYenile] = useState(0);   // T4 (19.12): yüklenemediğinde «Tekrar dene» aynı santral için isteği yineler
   useEffect(() => {
     let acik = true;   // F5-F inceleme: santral değişince önceki santralın geç yanıtı yenisini ezmesin (Kgup/Tahminler kalıbı)
     setHata(false); setO(bellekten.genelBakis(plantId));
     api.genelBakis(plantId).then((v) => { if (acik) setO((e) => (v ? ayniysaEskisi(e ?? undefined, v) : null)); }, () => { if (acik) setHata(true); });
     return () => { acik = false; };
-  }, [plantId, ds]);
-  if (hata && !o) return <Sayfa baslik="Genel bakış"><div className="bos-durum" role="alert"><div className="bos-bas">Genel bakış sunucudan alınamadı</div><p>Bağlantı kurulamadı ya da yanıt gelmedi; bağlantınızı denetleyip sayfayı yenileyin.</p></div></Sayfa>;
+  }, [plantId, ds, yenile]);
+  if (hata && !o) return <Sayfa baslik="Genel bakış"><div className="bos-durum" role="alert"><div className="bos-bas">Genel bakış sunucudan alınamadı</div><p>Bağlantı kurulamadı ya da yanıt gelmedi; bağlantınızı denetleyip sayfayı yenileyin.</p><button type="button" className="dugme kucuk" onClick={() => { setHata(false); setYenile((n) => n + 1); }}>Tekrar dene</button></div></Sayfa>;
   if (o === null) return <Sayfa baslik="Genel bakış"><p className="soluk">Genel bakış bu kipte yok.</p></Sayfa>;
   if (o === undefined) return genelCerceve();   // 17.11: dört soru başlığı anında; 18.11 yükleme düzeltmesi: aynı <Sayfa> kökü, gerçek satır etiketleri
   const b = o.bugun, y = o.yarin, r = o.riskler, f = o.finans;
@@ -56,20 +57,28 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
       sag={<span className="dugme-sira">{o.santral.santral_turu === "sanal_test" && <span className="rozet rozet-notr" title="Sanal test santralı: ölçüm tazeliği izlenmez; tahmin ve karne hesapları değişmez">{o.santral.santral_turu_etiketi}</span>}{o.santral.veri_turu && o.santral.veri_turu !== "canli" && <span className="rozet rozet-kucuk rozet-notr" title="Veri türü beyanı (yalnız etiket)">{o.santral.veri_turu_etiketi}</span>}<Rozet durum={o.genel.durum} etiket={o.genel.etiket} />
         <span className="cip"><Meta items={[`son kontrol ${saatTr(o.zaman)}`, `${gucTr(o.santral.kapasite_kwp)} kWp`]} /></span></span>}>
       {o.santral.tz_uyari && <p className="t-ikincil" style={{ color: "var(--uyari-metin)", margin: "0 0 12px" }}>{o.santral.tz_uyari.metin}</p>}   {/* Faz 0 P0-02 (20.11): koordinat–dilim uyumsuzluğu */}
+      {/* T4 (19.12, dış inceleme F4): 375 px'te eylem gerektiren ilk madde sayfanın ~1.700 px altında kalıyordu; dar ekranda (≤900 px, CSS) risk listesinin ilk maddesi başlığın hemen altında.
+          Veri sunucunun sıraladığı liste (eylem gerektirenler önce); yeni mantık/eşik yok. */}
+      {r.liste.length > 0 && (r.durum === "dikkat" || r.durum === "kritik") && (() => { const x = r.liste[0]; return (
+        <div className="gb-oncelik" role="status">
+          <div className="gb-oncelik-ust"><Rozet durum={x.durum} kucuk /><span className="gb-oncelik-adet">{r.adet > 1 ? `eylem gerektiren ilk madde · +${sayiTr(r.adet - 1)} madde daha` : "eylem gerektiren madde"}</span></div>
+          <div className="gb-oncelik-govde"><button type="button" className="plat-baglanti gb-oncelik-baslik" onClick={() => git_(x.baglanti)}>{x.baslik}</button>
+            {x.ayrinti && <span className="kunye-not">{x.ayrinti}{x.zaman ? ` · ${saatTr(x.zaman)}` : ""}</span>}</div>
+          <button type="button" className="dugme kucuk" onClick={() => git_(x.baglanti)}>İncele</button></div>); })()}
       <div className="ızgara-genel">
         {/* 1 — bugün */}
         <Kart baslik={KART_BASLIKLARI[0]} alt={gunTr(b.donem)} sag={<Rozet durum={b.durum} etiket={b.etiket} />}>
           <dl className="kunye">
-            <Satir ad="Beklenen üretim" not={b.beklenen_kwh == null ? b.neden : `son tahmin (P50), ${sayiTr(b.beklenen_saat)} saat`}>
+            <Satir ad="Beklenen üretim" not={b.beklenen_kwh == null ? (gunKapsamiNotu(b.beklenen_kapsam) ?? b.neden) : (gunKapsamiNotu(b.beklenen_kapsam) ?? `son tahmin (P50), ${sayiTr(b.beklenen_saat)} saat`)}>
               <span className="kunye-sayi">{b.beklenen_kwh == null ? "—" : enerjiTr(b.beklenen_kwh)}</span></Satir>
-            <Satir ad="Bugüne kadar gerçekleşen" not={b.gerceklesen_kwh == null ? "bugünün ölçümü henüz gelmedi" : `${sayiTr(b.gerceklesen_saat)} ölçülmüş saat`}>
+            <Satir ad="Bugüne kadar gerçekleşen" not={b.gerceklesen_kwh == null ? (b.olcum.son ? "bugünün ölçümü henüz gelmedi" : "bugün için geçerli ölçüm alınmadı") : `${sayiTr(b.gerceklesen_saat)} ölçülmüş saat`}>
               <span className="kunye-sayi">{b.gerceklesen_kwh == null ? "—" : enerjiTr(b.gerceklesen_kwh)}</span></Satir>
-            <Satir ad="Sapma" not={b.sapma_pct == null ? (b.sapma_not ?? "hesaplanamıyor") : `gerçekleşen − beklenen, aynı ${sayiTr(b.ortak_saat)} saat`}>
+            <Satir ad="Sapma" not={b.sapma_pct == null ? (b.sapma_not ?? "üretim sapması henüz hesaplanamıyor") : `gerçekleşen − beklenen, aynı ${sayiTr(b.ortak_saat)} saat`}>
               <span className="kunye-sayi">{b.sapma_pct == null ? "—" : yuzdeIsaretli(b.sapma_pct)}</span></Satir>
             <Satir ad="Tahmin yayını" not={b.tahmin.etiket ? TAHMIN_ETIKETI[b.tahmin.etiket] ?? b.tahmin.etiket : null}>
               <span className="kunye-sayi">{saatTr(b.tahmin.yayin)}</span> <Rozet durum={b.tahmin.durum} kucuk /></Satir>
             <Satir ad="Son ölçüm" not={b.olcum.son ? yasTr(b.olcum.yas_saat) : "geçerli ölçüm yok"}><span className="kunye-sayi">{saatTr(b.olcum.son)}</span> <Rozet durum={b.olcum.durum} kucuk /></Satir>
-            {b.eylem && <Satir ad="Eylem" uyari>{b.eylem}</Satir>}
+            {b.eylem && <Satir ad="Eylem" uyari>{b.eylem}{b.olcum.durum !== "saglikli" && <span className="dugme-sira gb-eylemler"><Ayrinti sayfa="veri" ad="Veri yükleme" git={git} /><Ayrinti sayfa="santralim" ad="Santral ayarları" git={git} /></span>}</Satir>}   {/* T4: ölçüm yokken mevcut sayfalara yönlendirme */}
             <Satir ad="Ayrıntı"><Ayrinti sayfa={b.baglanti} ad="Santralim: saatlik grafik" git={git} /></Satir>
           </dl>
         </Kart>
@@ -78,7 +87,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
           {/* 15.11: «Program hazır» PVQuant'ın doğrulayabildiği adımlardır; TPYS kabulü ayrı ve doğrulanamaz — başlıkta da söylenir, sözcükler uçtan */}
           {y.durum === "saglikli" && y.program.adimlar && <Rozet durum={y.program.adimlar.kabul.durum} etiket={`${ADIM_AD.kabul} ${y.program.adimlar.kabul.etiket.toLocaleLowerCase("tr-TR")}`} kucuk />}</span>}>
           <dl className="kunye">
-            <Satir ad="Yarın beklenen" not={y.beklenen_kwh == null ? "son tahmin yarını kapsamıyor" : `son tahmin (P50), ${sayiTr(y.beklenen_saat)} saat`}>
+            <Satir ad="Yarın beklenen" not={y.beklenen_kwh == null ? (gunKapsamiNotu(y.beklenen_kapsam) ?? "son tahmin yarını kapsamıyor") : (gunKapsamiNotu(y.beklenen_kapsam) ?? `son tahmin (P50), ${sayiTr(y.beklenen_saat)} saat`)}>
               <span className="kunye-sayi">{y.beklenen_kwh == null ? "—" : enerjiTr(y.beklenen_kwh)}</span></Satir>
             {y.program.durum === "uygulanmiyor" ? <Satir ad="Program bildirimi" not={y.program.neden}>Uygulanmıyor</Satir>
               : y.program.adimlar ? (Object.entries(y.program.adimlar) as [string, GbAdim][]).map(([k, a]) => (
@@ -99,7 +108,10 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
         </Kart>
         {/* 3 — riskler */}
         <Kart baslik={KART_BASLIKLARI[2]} alt={r.adet ? `bu santralde ${sayiTr(r.adet)} madde, eylem gerektirenler önce` : "bu santralde eylem gerektiren madde yok"} sag={<Rozet durum={r.durum} etiket={r.etiket} />}>
-          {r.liste.length === 0 ? <div className="bos-durum"><div className="bos-bas">Açık risk yok.</div><p>Ölçüm güncel, okunmamış alarm ve süren olay yok{MUTABAKAT_OZET[r.mutabakat_durum ?? ""] ?? (r.mutabakat_durum === "saglikli" ? ", uzlaştırma belgeleri yüklü" : "")}.</p></div>
+          {r.liste.length === 0 ? <div className="bos-durum"><div className="bos-bas">Açık risk yok.</div>
+              {/* T4 (19.12, dış inceleme F2): «Ölçüm güncel» sabit yazılıyordu; ölçüm yokken de görünüyordu. Cümle «Bugün» kartının ölçüm durumundan kurulur; alarm/olay cümlesi ayrı. */}
+              <p>{b.olcum.durum === "saglikli" ? `Ölçüm güncel (son ölçüm ${saatTr(b.olcum.son)})` : b.olcum.son ? `Ölçüm ${b.olcum.etiket} (son ölçüm ${saatTr(b.olcum.son)})` : "Bugün için geçerli ölçüm alınmadı"}; okunmamış alarm ve süren olay yok{MUTABAKAT_OZET[r.mutabakat_durum ?? ""] ?? (r.mutabakat_durum === "saglikli" ? ", uzlaştırma belgeleri yüklü" : "")}.</p>
+              {b.olcum.durum !== "saglikli" && <p>Üretim sapması ölçüm gelmeden hesaplanamaz; veri bağlantınızı kontrol edin ya da geçmiş üretim verisi yükleyin. <button type="button" className="plat-baglanti" onClick={() => git_("veri")}>Veri yükleme</button></p>}</div>
             : <ul className="tanim-listesi risk-listesi">
               {r.liste.map((x: GbRisk, i) => (
                 <li key={`${x.kod}-${i}`}><Rozet durum={x.durum} kucuk /><div><button type="button" className="plat-baglanti risk-baslik" onClick={() => git_(x.baglanti)}>{x.baslik}</button>
@@ -124,6 +136,8 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
             <Satir ad="Ayrıntı"><span className="dugme-sira"><Ayrinti sayfa={f.baglanti} ad="Finansal etki" git={git} /><Ayrinti sayfa="mutabakat" ad="Mutabakat" git={git} /></span></Satir>
           </dl>
           <p className="aciklama">{f.not_}</p>
+          {/* T4 (19.12, dış inceleme): iki sayfadaki tutarların kapsamı farklıdır; eşitlenmez, açıklanır */}
+          {f.son_sonuc && <p className="aciklama">Bu tutar Finansal etki sayfasındaki dönem toplamıdır (hesaba giren tüm kalemler); Mutabakat sayfasındaki net yalnız EPİAŞ bildirimiyle karşılaştırılan dengesizlik ve KÜPST kalemlerini kapsar. İki tutar aynı olmak zorunda değildir.</p>}
         </Kart>
       </div>
       <KgupHazirlik />

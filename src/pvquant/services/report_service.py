@@ -13,6 +13,7 @@ from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzg
 from pvquant.services.karne_kurali import yayin_kosu_sql as _yayin_sql   # v2.597 (F4-B): yayımlanmış koşu süzgeci
 from pvquant.reporting import ReportContext, build_excel, build_json
 from pvquant.services.forecast_service import son_kosu
+from pvquant.services import gun_kapsami as _gk   # Paket 7: yerel gün kapsamı tek yardımcıdan
 from pvquant.services.plant_spec_service import egim_azimut
 
 
@@ -23,16 +24,26 @@ def _gun_uzunlugu_saat(gun, tz: str) -> int:
     return int(round((d1 - d0).total_seconds() / 3600))
 
 
-def _tam_yerel_gunler(h: pd.DataFrame, tz: str):
+def _tam_yerel_gunler(h: pd.DataFrame, tz: str, lat=None, lon=None):
     """v2.571 (Faz 0 onay paketi 3, VZ-05): günlük gruplama anahtarı SANTRALIN YEREL GÜNÜ (`plants.tz`), UTC günü değil.
     Eski UTC gruplaması Türkiye'de (+03, yaz saati yok) görünmezdi — üretim saatleri aynı UTC gününe düşer; UTC−7'de ise
     06–19 yerel üretim iki UTC gününe bölünüyor, «24 saati tam gün» süzgeci uç günleri atıyor, günlük toplamlar kayıyordu.
     v2.345 koruması korunur: yalnız o yerel günün TÜM saatlerini taşıyan günler rapora girer (kısmi uç gün bir gün değildir).
+    Paket 7 (T-02): sayım ortak kapsam yardımcısından (`gun_kapsami`) gelir — özet, portföy ve genel bakışla aynı işlev;
+    rapor kuralı değişmez (tam takvim günü: günün bütün saatleri geçerli).
     Döner: (anahtar: her saat için yerel tarih, tam_gunler: Index[date])."""
     gr = h.index.tz_convert(tz).date
-    sayim = pd.Series(1, index=h.index).groupby(gr).size()
-    tam = pd.Index([g for g, n in sayim.items() if int(n) == _gun_uzunlugu_saat(g, tz)])
+    kolon = "p50_kw" if "p50_kw" in h.columns else h.columns[0]
+    kap = _gk.gun_kapsami(h, tz, lat, lon, kolon=kolon)
+    tam = pd.Index([g for g, k in kap.items() if k.tam_takvim_gunu and k.takvim_saat == _gun_uzunlugu_saat(g, tz)])
     return gr, tam
+
+
+def _eksik_gunler(h: pd.DataFrame, tz: str, lat=None, lon=None) -> list[dict]:
+    """Paket 7 (T-02): koşunun KAPSADIĞI aralıkta gündüz saati eksik günler (rapora girmeyen ama öngörü ufkunun içinde olan günler).
+    Uç günler (ufuk kırpığı) burada sayılmaz. Rapor bu günleri sessizce atlamaz; bağlamda taşınır."""
+    kolon = "p50_kw" if "p50_kw" in h.columns else h.columns[0]
+    return [k.sozluk() for k in _gk.gun_kapsami(h, tz, lat, lon, kolon=kolon).values() if k.neden == _gk.NEDEN_EKSIK]
 
 
 def rapor_baglami(tenant_id, plant: dict) -> ReportContext | None:
@@ -54,7 +65,8 @@ def rapor_baglami(tenant_id, plant: dict) -> ReportContext | None:
     # başlığı kalan tam günlerden yazılır.
     # v2.571 (VZ-05): gün = santralın yerel günü (_tam_yerel_gunler); eskiden
     # UTC günüydü ve yabancı santralde üretim günleri bölünüyordu.
-    _gr, _tam = _tam_yerel_gunler(h, tz)
+    _gr, _tam = _tam_yerel_gunler(h, tz, plant.get("lat"), plant.get("lon"))
+    _eksik = _eksik_gunler(h, tz, plant.get("lat"), plant.get("lon"))   # Paket 7: ufkun içinde gündüzü eksik günler (sessizce atlanmaz)
     daily = h["energy_kwh"].groupby(_gr).sum().loc[_tam]
     daily.index = pd.to_datetime(daily.index)
     # v2.351: SAATLİK seri de aynı tam-gün penceresine kırpılır — v2.345 yalnız
@@ -92,6 +104,7 @@ def rapor_baglami(tenant_id, plant: dict) -> ReportContext | None:
                       if kosu else "open-meteo"),
         hourly=h,
         daily_kwh=daily,
+        eksik_gunler=(_eksik or None),
     )
     # v2.96 durusma dersi (Mod C rozet + '—' bant celiskisi): son_kosu
     # p10/p90'i ZATEN tasiyor, baglanmiyordu. Varsa gunluk banda cevir.

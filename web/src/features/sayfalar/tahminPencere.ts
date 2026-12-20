@@ -140,14 +140,20 @@ export function dilimle(
 
 export type GunToplam = {
   etiket: string; // "20 Ağu"
-  p50Kwh: number;
+  /** Paket 7 (T-02): sunucu günün gündüz verisi olmadığını söylüyorsa null (0 değil) */
+  p50Kwh: number | null;
   p10Kwh: number | null;
   p90Kwh: number | null;
   /** hours of the slice falling on this day */
   saat: number;
   /** true when the day is clipped by the window (head context / tail horizon) */
   kismi: boolean;
+  /** Paket 7 (T-02): sunucunun gün kapsamı notu (gündüz saati eksik gün); tam günde ya da sunucu vermediyse null */
+  kapsamNotu: string | null;
 };
+
+/** Sunucunun gün kapsamı kaydı (api/types GunKapsami ile aynı alanlar; bu dosya saf kalsın diye yerel tip). */
+export type GunKapsamiGirdi = { gun: string; kapsam: string; neden?: string | null; aciklama?: string | null };
 
 function tzDayKey(ms: number, tz: string): string {
   return tarihBicimi("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
@@ -167,7 +173,12 @@ function fmtDay(ms: number, tz: string): string {
 export function gunlukToplamlar(
   saatlik: Saatlik[],
   tz: string,
+  kapsam: GunKapsamiGirdi[] = [],
 ): GunToplam[] {
+  // Paket 7 (T-02): `kapsam` sunucunun gün kapsamıdır (özet, portföy ve raporla aynı yardımcı). Yalnız KOŞUNUN KAPSADIĞI aralıktaki eksik
+  // (neden «eksik») burada işlenir: gündüz verisi olmayan günün toplamı null olur (gece satırlarının 0'ı «0 kWh» okunmaz), hiç satırı olmayan
+  // ara gün listeye eklenir (kaybolmaz), kısmi gün notuyla işaretlenir. Ufuk kırpığı (neden «ufuk») eski kuralda kalır (* ve kuyruk düşmesi).
+  const eksikKapsam = new Map(kapsam.filter((k) => k.kapsam !== "tam" && k.neden === "eksik").map((k) => [k.gun, k]));
   const rows: (GunToplam & { key: string; qOk: boolean; hepsiSifir: boolean })[] = [];
   for (const s of saatlik) {
     const ms = toMs(s.ts);
@@ -182,12 +193,13 @@ export function gunlukToplamlar(
         p90Kwh: 0,
         saat: 0,
         kismi: false,
+        kapsamNotu: null,
         qOk: true,
         hepsiSifir: true, // K1-tablo (v2.180): kuyruk gece kırpığı tespiti
       };
       rows.push(last);
     }
-    last.p50Kwh += s.p50_kw;
+    (last.p50Kwh as number) += s.p50_kw;
     if (s.p50_kw > 0) last.hepsiSifir = false;
     last.saat += 1;
     if (typeof s.p10_kw === "number" && typeof s.p90_kw === "number") {
@@ -197,13 +209,30 @@ export function gunlukToplamlar(
       last.qOk = false;
     }
   }
-  const out = rows.map(({ key: _k, qOk, hepsiSifir, ...r }) => ({
-    ...r,
-    kismi: r.saat < 24,
-    p10Kwh: qOk ? r.p10Kwh : null,
-    p90Kwh: qOk ? r.p90Kwh : null,
-    hepsiSifir,
-  }));
+  // Paket 7: hiç satırı olmayan ara gün (sunucu «veri yok / eksik» diyor) pencerenin içindeyse satır olarak eklenir
+  if (rows.length) {
+    const ilk = rows[0].key, son0 = rows[rows.length - 1].key;
+    const var_ = new Set(rows.map((r) => r.key));
+    for (const [gun] of eksikKapsam) {
+      if (gun > ilk && gun < son0 && !var_.has(gun)) {
+        rows.push({ key: gun, etiket: fmtDay(Date.parse(`${gun}T12:00:00Z`), "UTC"), p50Kwh: null, p10Kwh: null, p90Kwh: null, saat: 0, kismi: true, kapsamNotu: null, qOk: false, hepsiSifir: false });
+      }
+    }
+    rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  }
+  const out = rows.map(({ key, qOk, hepsiSifir, ...r }) => {
+    const k = eksikKapsam.get(key);
+    const veriYok = k?.kapsam === "veri_yok";
+    return {
+      ...r,
+      kismi: r.saat < 24,
+      p50Kwh: veriYok ? null : r.p50Kwh,
+      p10Kwh: qOk && !veriYok ? r.p10Kwh : null,
+      p90Kwh: qOk && !veriYok ? r.p90Kwh : null,
+      kapsamNotu: k ? (k.aciklama || (veriYok ? "tahmin yok" : "kısmi gün")) : null,
+      hepsiSifir: hepsiSifir && !k,   // gündüzü eksik gün «gece kırpığı» değildir: kuyrukta olsa da düşmez
+    };
+  });
   // K1-tablo (v2.180): KUYRUKTAKİ kısmî gün penceredeki TÜM saatlerinde
   // p50=0 ise düşer — ufkun gece kırpığı (örn. son tahmin saati 2 Eyl
   // 04:00'te biterse '2 Eyl * → 0' satırı doğar). Satır teknik olarak

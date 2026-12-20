@@ -328,6 +328,9 @@ def yuklemeler(tenant_id, plant_id, n: int = 20) -> list[dict]:
 
 def sayac_oku(tenant_id, plant_id, bas: datetime, bit: datetime) -> pd.DataFrame:
     """[bas, bit) aralığı; aynı saatte birden çok kaynak varsa uzlaştırmaya en yakın olan (epys > osos > mass > elle). UTC indeks."""
+    from pvquant.services import istek_onbellegi as _io
+    if _io.tabloda_yok("sayac", tenant_id, plant_id):   # Paket 8 (D10): toplu ön okuma — santralın hiç sayaç satırı yok → boş çerçeve (aşağıdaki boş dalla aynı)
+        return pd.DataFrame(columns=["kaynak", "veris_kwh", "cekis_kwh", "nitelik", "n_dilim"], index=pd.DatetimeIndex([], tz="UTC", name="ts_utc"))
     with tenant_baglami(tenant_id) as s:
         df = pd.read_sql(text("SELECT ts_utc, kaynak, veris_kwh, cekis_kwh, nitelik, n_dilim FROM sayac_saatlik "
                               "WHERE plant_id = CAST(:p AS uuid) AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc"),

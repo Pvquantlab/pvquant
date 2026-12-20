@@ -2,7 +2,8 @@
 import { sayiTr } from "../../parcalar";
 import { mwh1 } from "../../../../lib/finansMetin";
 
-export function UretimKiyas({ planlanan, gerceklesen, olculenSaat, beklenenSaat, id }: { planlanan: number | null; gerceklesen: number | null; olculenSaat: number; beklenenSaat: number; id: string }) {
+export function UretimKiyas({ planlanan, gerceklesen, olculenSaat, beklenenSaat, bekleniyorSaat = 0, id }: { planlanan: number | null; gerceklesen: number | null; olculenSaat: number; beklenenSaat: number;
+  /** Paket 6 (F-12): dönemin henüz tamamlanmamış saatleri — eksik değildir; taralı paya girmez, ayrı söylenir */ bekleniyorSaat?: number; id: string }) {
   const enb = Math.max(1, Math.abs(planlanan ?? 0), Math.abs(gerceklesen ?? 0));
   const W = 600, SATIR = 26, H = SATIR * 2 + 6, SOL = 150, GEN = W - SOL - 110;
   const w = (v: number | null) => v == null ? 0 : Math.max(1.5, (Math.abs(v) / enb) * GEN);
@@ -25,7 +26,7 @@ export function UretimKiyas({ planlanan, gerceklesen, olculenSaat, beklenenSaat,
               <text x={SOL + gw + (s.tarali ? Math.min(GEN - gw, GEN * eksikPay) : 0) + 8} y={y + 14} className="fem-svg-deger">{mwh1(s.v)} MWh</text></>}
           </g>); })}
       </svg>
-      <figcaption className="fem-svg-aciklama">Mavi program, amber ölçülen üretim; taralı pay ölçümsüz saatler ({sayiTr(Math.max(0, beklenenSaat - olculenSaat))} / {sayiTr(beklenenSaat)} saat), sıfır sayılmaz.</figcaption>
-      <div className="gorsel-gizli"><table id={`${id}-tablo`}><caption>Üretim verisi</caption><tbody>{satirlar.map((s) => <tr key={s.ad}><th scope="row">{s.ad}</th><td>{s.v == null ? "Hesaplanmadı" : `${mwh1(s.v)} MWh`}</td></tr>)}<tr><th scope="row">Ölçülen saat</th><td>{sayiTr(olculenSaat)} / {sayiTr(beklenenSaat)}</td></tr></tbody></table></div>
+      <figcaption className="fem-svg-aciklama">Mavi program, amber ölçülen üretim; taralı pay ölçümsüz saatler ({sayiTr(Math.max(0, beklenenSaat - olculenSaat))} / {sayiTr(beklenenSaat)} saat), sıfır sayılmaz.{bekleniyorSaat > 0 ? ` Dönemin ${sayiTr(bekleniyorSaat)} saati henüz tamamlanmadı; eksik sayılmaz.` : ""}</figcaption>
+      <div className="gorsel-gizli"><table id={`${id}-tablo`}><caption>Üretim verisi</caption><tbody>{satirlar.map((s) => <tr key={s.ad}><th scope="row">{s.ad}</th><td>{s.v == null ? "Hesaplanmadı" : `${mwh1(s.v)} MWh`}</td></tr>)}<tr><th scope="row">Ölçülen saat</th><td>{sayiTr(olculenSaat)} / {sayiTr(beklenenSaat)}</td></tr>{bekleniyorSaat > 0 && <tr><th scope="row">Henüz tamamlanmayan saat</th><td>{sayiTr(bekleniyorSaat)}</td></tr>}</tbody></table></div>
     </figure>);
 }

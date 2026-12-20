@@ -129,8 +129,13 @@ def _yarin_cikar(o: dict, bugun: date, kaynak: str) -> dict:
     yarin = (bugun + timedelta(days=1)).isoformat()
     g = next((x for x in o.get("gunluk") or [] if x["gun"] == yarin), None)
     b = o.get("belirsizlik") or {}
+    # Paket 7 (T-10): yarının kapsamı ortak yardımcıdan (pt.saatlik `gunluk_kapsam`; eski ara kayıtta yoktur → not yazılmaz).
+    k = next((x for x in o.get("gunluk_kapsam") or [] if x.get("gun") == yarin), None)
+    kismi = bool(g and g.get("kismi"))
+    neden = None if g else ("yarının gündüz saatleri için tahmin yok (hava verisi eksik)" if (k and k.get("kapsam") == "veri_yok" and k.get("neden") == "eksik") else "yarın için tahmin saati yok")
     return {"p50": (g or {}).get("p50_mwh"), "p10": (g or {}).get("p10_mwh"), "p90": (g or {}).get("p90_mwh"), "dogrulama": b.get("durum"), "dogrulama_ad": b.get("durum_ad"),
-            "kural": o.get("kural"), "neden": None if g else "yarın için tahmin saati yok", "kaynak": kaynak}
+            "kural": o.get("kural"), "neden": neden, "kaynak": kaynak,
+            "kapsam": ((g or {}).get("kapsam") or (k or {}).get("kapsam")), "kapsam_notu": ((k or {}).get("aciklama") or None) if kismi else None}
 
 
 def _yarin(tenant_id, portfoy_id, bugun: date, damga: str | None = None) -> dict:

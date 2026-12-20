@@ -239,6 +239,9 @@ def yuklemeler(tenant_id, plant_id, n: int = 20) -> list[dict]:
 def oku(tenant_id, plant_id, donem: date) -> tuple[pd.DataFrame, list[dict]]:
     """Dönemin saatlik detayı: her kaynak ekranın (detay / dengesizlik / kupst) EN SON yüklemesi; saat bazında dış birleşim, aynı alan için «detay» > öbürleri.
     Dönüş (df[ts_utc indeks, alanlar], kullanılan yüklemeler)."""
+    from pvquant.services import istek_onbellegi as _io
+    if _io.tabloda_yok("uzl_saatlik", tenant_id, plant_id):   # Paket 8 (D10): toplu ön okuma — santralın hiç saatlik detay satırı yok → «yükleme yok» sonucu (aşağıdaki boş dalla aynı)
+        return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
     with tenant_baglami(tenant_id) as s:
         son = s.execute(text("SELECT kaynak_ekran, yukleme_id, max(olusturma) AS z FROM uzlastirma_saatlik WHERE plant_id = CAST(:p AS uuid) AND donem = :d "
                              "GROUP BY kaynak_ekran, yukleme_id ORDER BY z DESC"), {"p": plant_id, "d": donem}).fetchall()

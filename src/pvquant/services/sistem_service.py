@@ -437,7 +437,7 @@ def santraller(aktor_id: str, *, sorunlu: bool = False) -> dict:
     with platform_baglami(aktor_id) as s:
         rows = s.execute(text(
             "SELECT p.id, p.name, p.capacity_kwp, p.tz, p.created_at, p.params_json, t.id AS tenant_id, t.name AS kiraci, t.status AS kiraci_durum, "
-            f"(SELECT max(ts_utc) FROM scada_hourly sh WHERE sh.plant_id = p.id AND {_ks.sql_kosulu('tazelik', 'sh')}) AS son_scada, "
+            f"(SELECT max(ts_utc) FILTER (WHERE ts_utc <= now()) FROM scada_hourly sh WHERE sh.plant_id = p.id AND {_ks.sql_kosulu('tazelik', 'sh')}) AS son_scada, "
             "(SELECT max(run_at) FROM forecast_runs r WHERE r.plant_id = p.id) AS son_kosu, "
             "(SELECT max(started) FROM jobs_log j WHERE j.plant_id = p.id AND j.status NOT IN ('ok', 'atlandi')) AS son_hata "   # Faz 9 P9
             "FROM plants p JOIN tenants t ON t.id = p.tenant_id WHERE NOT p.archived ORDER BY t.name, p.name")).mappings().all()

@@ -33,7 +33,7 @@ from typing import Any
 
 _KILIT = threading.Lock()
 _KAYIT: OrderedDict[tuple[str, str, str, str], tuple[float, Any]] = OrderedDict()
-_DAMGA: dict[tuple[str, str], tuple[float, str]] = {}
+_DAMGA: dict[tuple, tuple[float, str, float]] = {}   # (tekdüze saat, etag, duvar saati) — duvar saati geçersizlik işaretiyle kıyaslanır
 EN_COK = 512            # işçi başına kayıt tavanı (LRU)
 DAMGA_SN = 5.0          # damga etag'i bu kadar süre yeniden hesaplanmaz (bir sayfanın ~20 isteği tek damga sorgusu paylaşır)
 VARSAYILAN_TTL_SN = 900
@@ -51,6 +51,49 @@ _BAYRAK: contextvars.ContextVar[dict | None] = contextvars.ContextVar("pvq_yanit
 _UCUSTA: set[tuple[str, str, str, str]] = set()
 _UCUS_KILIT = threading.Lock()
 _HAVUZ: ThreadPoolExecutor | None = None
+
+
+# Paket 5 (D06-02) — kuruluş bazlı GEÇERSİZLİK İŞARETİ. Ölçüm yazan/silen işlem bittiğinde `gecersiz_kil(kiracı)` çağrılır:
+#   * o kuruluşun damga hatırlaması (5 s) işaretten eskiyse yok sayılır → damga hemen yeniden okunur (yeni etag),
+#   * o kuruluşun «son bilinen» (bayat-önce) dosyası işaretten eskiyse servis edilmez → bir sonraki okuma TAZE üretilir.
+# İşaret paylaşılan dizinde dosyadır (bütün işçiler görür) + süreç içi kopya (dizin yoksa). Etag'li kayıtlara dokunulmaz: verisi
+# değişmeyen santralların kayıtları geçerli kalır; başka kuruluşun hiçbir şeyi etkilenmez (toplu temizlik yok).
+_ISARET: dict[str, float] = {}
+
+
+def _isaret_yolu(d: str, tenant_id) -> str:
+    return os.path.join(d, "isaret-" + hashlib.sha256(str(tenant_id).encode()).hexdigest()[:32] + ".nesil")
+
+
+def _isaret_zamani(tenant_id) -> float:
+    t = _ISARET.get(str(tenant_id), 0.0)
+    d = _dizin()
+    if d is not None:
+        with contextlib.suppress(OSError):
+            t = max(t, os.stat(_isaret_yolu(d, tenant_id)).st_mtime)
+    return t
+
+
+def gecersiz_kil(tenant_id) -> None:
+    """Bu kuruluşun önbelleğini «veri değişti» diye işaretler (yukarıdaki açıklama). Yalnız başarılı yazmadan SONRA çağrılır."""
+    simdi = time.time()
+    _ISARET[str(tenant_id)] = simdi
+    d = _dizin()
+    if d is not None:
+        with contextlib.suppress(OSError):
+            y = _isaret_yolu(d, tenant_id)
+            with open(y, "a", encoding="utf-8"):
+                pass
+            os.utime(y, (simdi, simdi))
+
+
+def _hatirlanan_etag(k: tuple, tenant_id) -> str | None:
+    """5 s'lik damga hatırlaması — kuruluşun geçersizlik işaretinden ÖNCE hesaplandıysa kullanılmaz."""
+    with _KILIT:
+        v = _DAMGA.get(k)
+    if v and time.monotonic() - v[0] < DAMGA_SN and v[2] > _isaret_zamani(tenant_id):
+        return v[1]
+    return None
 
 
 def _dizin() -> str | None:
@@ -84,8 +127,9 @@ def _son_dosyadan(k, en_cok_sn: int):
         return None
     y = _son_yolu(d, k)
     try:
-        yas = time.time() - os.stat(y).st_mtime
-        if yas >= en_cok_sn:
+        degisim = os.stat(y).st_mtime
+        yas = time.time() - degisim
+        if yas >= en_cok_sn or degisim <= _isaret_zamani(k[0]):   # Paket 5 (D06-02): ölçüm yazıldıktan önceki «son bilinen» servis edilmez
             return None
         with open(y, encoding="utf-8") as f:
             return json.load(f), yas
@@ -107,13 +151,13 @@ def _dosyadan(k, ttl_sn: int):
         return None
 
 
-def _dosyaya(k, deger) -> None:
+def _dosyaya(k, deger, son_da: bool = True) -> None:
     d = _dizin()
     if d is None:
         return
     try:
         metin = json.dumps(deger, ensure_ascii=False)
-        for yol in (_dosya_yolu(d, k), _son_yolu(d, k)):   # 18.11: etag'li dosya + «son bilinen» dosyasi (bayat-once)
+        for yol in ((_dosya_yolu(d, k), _son_yolu(d, k)) if son_da else (_dosya_yolu(d, k),)):   # 18.11: etag'li dosya + «son bilinen» dosyasi (bayat-once)
             fd, gecici = tempfile.mkstemp(dir=d, suffix=".tmp")
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(metin)
@@ -144,15 +188,14 @@ def etkin() -> bool:
 
 def _damga_etag(tenant_id, plant_id) -> str:
     k = (str(tenant_id), str(plant_id))
-    simdi = time.monotonic()
-    with _KILIT:
-        v = _DAMGA.get(k)
-        if v and simdi - v[0] < DAMGA_SN:
-            return v[1]
+    hatirlanan = _hatirlanan_etag(k, tenant_id)
+    if hatirlanan is not None:
+        return hatirlanan
     from pvquant.services import damga_service
+    simdi, duvar = time.monotonic(), time.time()   # zamanlar okumadan ÖNCE alınır: okuma sırasında gelen işaret hatırlamayı geçersiz kılar
     et = damga_service.etag_uret(damga_service.hesapla(tenant_id, plant_id))
     with _KILIT:
-        _DAMGA[k] = (simdi, et)
+        _DAMGA[k] = (simdi, et, duvar)
     return et
 
 
@@ -160,15 +203,14 @@ def _portfoy_etag(tenant_id, portfoy_id) -> str:
     """18.11 DSG/portfoy hiz turu: portfoy damgasi (damga_service.portfoy_hesapla) — uyelerin olcum/kosu/yuklemeleri, uyelik/sozlesme/portfoy
     kayitlari, gece sonucu, piyasa ve is. Santral damgasiyla ayni 5 s hatirlama (ayni _DAMGA sozlugu, «pf» on ekli anahtar)."""
     k = ("pf", str(tenant_id), str(portfoy_id))
-    simdi = time.monotonic()
-    with _KILIT:
-        v = _DAMGA.get(k)
-        if v and simdi - v[0] < DAMGA_SN:
-            return v[1]
+    hatirlanan = _hatirlanan_etag(k, tenant_id)
+    if hatirlanan is not None:
+        return hatirlanan
     from pvquant.services import damga_service
+    simdi, duvar = time.monotonic(), time.time()   # zamanlar okumadan ÖNCE alınır: okuma sırasında gelen işaret hatırlamayı geçersiz kılar
     et = damga_service.etag_uret(damga_service.portfoy_hesapla(tenant_id, portfoy_id))
     with _KILIT:
-        _DAMGA[k] = (simdi, et)
+        _DAMGA[k] = (simdi, et, duvar)
     return et
 
 
@@ -176,15 +218,14 @@ def _kiraci_etag(tenant_id) -> str:
     """18.11 gezinme (Parti B #3): kiraci damgasi (damga_service.kiraci_hesapla) — kiracinin tum santralleri + alarm + piyasa/is.
     Ayni 5 s hatirlama (_DAMGA, «k» on ekli anahtar)."""
     k = ("k", str(tenant_id))
-    simdi = time.monotonic()
-    with _KILIT:
-        v = _DAMGA.get(k)
-        if v and simdi - v[0] < DAMGA_SN:
-            return v[1]
+    hatirlanan = _hatirlanan_etag(k, tenant_id)
+    if hatirlanan is not None:
+        return hatirlanan
     from pvquant.services import damga_service
+    simdi, duvar = time.monotonic(), time.time()   # zamanlar okumadan ÖNCE alınır: okuma sırasında gelen işaret hatırlamayı geçersiz kılar
     et = damga_service.etag_uret(damga_service.kiraci_hesapla(tenant_id))
     with _KILIT:
-        _DAMGA[k] = (simdi, et)
+        _DAMGA[k] = (simdi, et, duvar)
     return et
 
 
@@ -265,6 +306,7 @@ def _anahtarla(k: tuple[str, str, str, str], uret: Callable[[], Any], ttl_sn: in
 
 def _uret_ve_sakla(k: tuple[str, str, str, str], uret: Callable[[], Any]) -> Any:
     from fastapi.encoders import jsonable_encoder
+    basladi = time.time()
     deger = jsonable_encoder(uret())   # HTTP yanıtıyla birebir aynı JSON biçimi: bellek, dosya ve ağ aynı şeyi söyler
     simdi = time.monotonic()
     with _KILIT:
@@ -273,7 +315,9 @@ def _uret_ve_sakla(k: tuple[str, str, str, str], uret: Callable[[], Any]) -> Any
         SAYAC["iska"] += 1
         while len(_KAYIT) > EN_COK:
             _KAYIT.popitem(last=False)
-    _dosyaya(k, deger)
+    # Paket 5 (D06-02): üretim sürerken bu kuruluşta ölçüm yazıldıysa sonuç eski veriyle hesaplanmış olabilir — etag'li kayda yazılır
+    # (anahtarı eski damgadır, yeni okumalar ona düşmez) ama «son bilinen» dosyasına YAZILMAZ; yoksa bayat-önce onu yeni diye sunardı.
+    _dosyaya(k, deger, son_da=not (k[0] != "*" and _isaret_zamani(k[0]) >= basladi))
     return deger
 
 
@@ -351,6 +395,7 @@ def temizle(dosyalar: bool = True) -> None:
     with _KILIT:
         _KAYIT.clear()
         _DAMGA.clear()
+        _ISARET.clear()
     with _UCUS_KILIT:
         _UCUSTA.clear()
     for k in SAYAC:
@@ -358,6 +403,6 @@ def temizle(dosyalar: bool = True) -> None:
     d = _dizin() if dosyalar else None
     if d:
         for a in os.listdir(d):
-            if a.endswith(".json"):
+            if a.endswith(".json") or (a.startswith("isaret-") and a.endswith(".nesil")):
                 with contextlib.suppress(OSError):
                     os.remove(os.path.join(d, a))

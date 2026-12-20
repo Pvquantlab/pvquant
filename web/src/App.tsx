@@ -1,5 +1,5 @@
 import { Suspense, lazy, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { cikis, oturumDusunce_kaydet } from "./api/client";
+import { cikis, oturumDusunce_kaydet, oturumKapaninca } from "./api/client";
 import { Vitrin } from "./features/vitrin/Vitrin";
 import { Yontem } from "./features/vitrin/Yontem";
 import type { SayfaId } from "./shell/Kabuk";
@@ -151,6 +151,14 @@ export default function App() {
     });
     return () => oturumDusunce_kaydet(null);
   }, []);
+  // T4.4 (D07-02): oturum kapanınca (gönüllü çıkış ya da 401 düşüşü — ikisi de cikis() üzerinden) santral seçimi, santral listesi ve
+  // adresteki santral kimliği sıfırlanır. Sonraki kullanıcı önceki kuruluşun santral kimliğiyle tek istek atmaz; seçim yeni listeden gelir.
+  const [listeHazir, setListeHazir] = useState(false);
+  useEffect(() => oturumKapaninca(() => {
+    setPlantId(""); setSantraller([]); setListeHazir(false);
+    if (window.location.pathname === "/" && window.location.hash.includes("/"))
+      history.replaceState(history.state, "", window.location.hash.split("/")[0]);
+  }), []);
   // 19.10: giriş ekranı URL değil durum — vitrinden girişe geçiş geçmişe kayıt düşmüyordu, tarayıcının Geri tuşu
   // vitrine dönmek yerine siteden çıkıyordu. Geçiş aynı adrese bir kayıt ekler; Geri/İleri kaydın durumunu izler.
   const giriseGec = () => {
@@ -166,13 +174,13 @@ export default function App() {
 
   const santralYenile = () => {
     api.santraller().then((l) => {
-      setSantraller(l);
+      setSantraller(l); setListeHazir(true);
       // v2.353: liste BOŞSA da seçim temizlenir. Eski hâlinde `l.length &&`
       // koşulu yüzünden boş listede hiçbir şey olmuyor, geçersiz kimlik asılı
       // kalıyordu; son santral arşivlenince de aynı tuzak doğardı.
       setPlantId((mevcut) =>
         l.some((x) => x.id === mevcut) ? mevcut : (l.length ? l[0].id : ""));
-    }).catch(() => {});
+    }).catch(() => { setListeHazir(true); });   // liste alınamadıysa eski davranış: kapı metni görünür (sonsuz boş alan olmaz)
   };
   useEffect(() => { if (girdi) santralYenile(); }, [girdi]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (girdi) parcalariOnyukle(); }, [girdi]);
@@ -264,7 +272,8 @@ export default function App() {
           uç çağırır ve boş kimlikte 404/asılı istek üretirdi. Portföy istisna:
           santral eklemenin ikinci yolu orada. */}
       {/* v2.608 (F5-A): santral seçimi gerektirmeyen sayfalar kapıdan muaf */}
-      {!plantId && !SANTRALSIZ.includes(sayfa) && <SantralYok />}
+      {/* T4.4: seçim çıkışta sıfırlandığı için liste gelene dek «santral eklenmedi» DENMEZ (yanlış hüküm olurdu); liste gelince ya seçim ya kapı */}
+      {listeHazir && !plantId && !SANTRALSIZ.includes(sayfa) && <SantralYok />}
       {sayfa === "portfoyler" && <Portfoyler />}   {/* v2.595 (Faz 3 F3-H): santral seçimi gerektirmez */}
       {sayfa === "kurulus" && <Kurulus santralYenile={santralYenile} />}   {/* 26.10 Faz 6 */}
       {plantId && sayfa === "genel" && <GenelBakis plantId={plantId} git={sayfaSec} />}   {/* v2.608 (Faz 5 F5-B) */}

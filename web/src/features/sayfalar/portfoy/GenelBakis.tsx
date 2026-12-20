@@ -33,6 +33,8 @@ export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<Por
           <Hucre><Etiket>Kurulu güç</Etiket><div className="pf-kpi2">{k.kurulu_mw == null ? "—" : sayiTr(k.kurulu_mw, 1)}<small>MW</small></div><div className="pf-kpi-alt">{sayiTr(k.santral)} santral{k.tam_veri_pct != null ? `, ölçüm kapsamı ${yuzdeTr(k.tam_veri_pct, 0)}` : ""}</div></Hucre>
           <Hucre><Etiket>Yarın üretim beklentisi</Etiket><div className="pf-kpi2">{mwh0(k.yarin.p50)}{k.yarin.p50 != null && <small>MWh</small>}</div>
             <div className="pf-kpi-alt">{k.yarin.p10 != null && k.yarin.p90 != null ? <>Aralık <b>{mwh0(k.yarin.p10)}–{mwh0(k.yarin.p90)}</b> MWh</> : (k.yarin.neden ?? "yarın için tahmin yok")}</div>
+            {/* Paket 7 (T-10): bir üyede gündüz saati eksikse toplam tam gün gibi okunmasın */}
+            {k.yarin.kapsam_notu && <div className="pf-kpi-alt">{k.yarin.kapsam_notu}</div>}
             <div className="pf-nitelik-satir"><Hap sinif={ar.sinif}>{ar.ad}</Hap></div></Hucre>
           <Hucre><Etiket>Program sapması, {donemAd}</Etiket><div className="pf-kpi2">{isaretliMwh(k.sapma.mwh)}{k.sapma.mwh != null && <small>MWh</small>}</div>
             <div className="pf-kpi-alt">{sapPct != null ? `programın ${yuzde(sapPct)} kadarı ${sapmaYonu(k.sapma.mwh)}` : "program ve ölçüm birlikte yok"}{k.sapma.karsit_mwh != null ? `; ${mwh0(k.sapma.karsit_mwh)} MWh karşıt sapma birbirini dengeledi` : ""}</div></Hucre>

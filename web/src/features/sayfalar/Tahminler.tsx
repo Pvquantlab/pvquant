@@ -83,8 +83,8 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
   );
   const gunlukVeri = useMemo(
     () =>
-      dilim && ozet ? gunlukToplamlar(dilim.saatlik, ozet.tz) : [],
-    [dilim, ozet],
+      dilim && ozet ? gunlukToplamlar(dilim.saatlik, ozet.tz, seri?.gun_kapsami ?? []) : [],   // Paket 7 (T-02): gün kapsamı sunucudan
+    [dilim, ozet, seri],
   );
   const bantVar = gunlukVeri.some((g) => g.p10Kwh !== null);
   // 24.10: grafik girdileri dilim/seri/özet değişmeden aynı referans kalır — KGÜP, nowcast, koşu yanıtları ya da
@@ -200,7 +200,8 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
                 {gunlukVeri.map((g) => (
                   <tr key={g.etiket}>
                     <td>{g.etiket}{g.kismi ? " *" : ""}</td>
-                    <td>{sayiTr(g.p50Kwh)}</td>
+                    <td>{g.p50Kwh == null ? "—" : sayiTr(g.p50Kwh)}
+                      {g.kapsamNotu && <span className="hucre-alt soluk t-kucuk" style={{ display: "block" }}>{g.kapsamNotu}</span>}</td>
                     {bantVar && (
                       <td style={{ color: "var(--ikincil)" }}>
                         {g.p10Kwh !== null && g.p90Kwh !== null

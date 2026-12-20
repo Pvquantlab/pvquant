@@ -14,6 +14,7 @@ import pandas as pd
 from sqlalchemy import text
 from pvquant.db import tenant_baglami
 from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzgeci tek sözlükten
+from pvquant.services import gun_kapsami as _gk   # Paket 7: yerel gün kapsamı tek yardımcıdan
 from pvquant.services.karne_kurali import yayin_kosu_sql as _yayin_sql   # v2.597 (F4-B): yayımlanmış koşu süzgeci
 from pvquant.services.forecast_service import son_kosu
 from pvquant.services.ingest_service import scada_oku
@@ -33,6 +34,11 @@ class GununOzeti:
     hava_3gun: list = field(default_factory=list)
     bugun_kwh: Optional[float] = None
     yarin_kwh: Optional[float] = None
+    # Paket 7 (T-02): gün kapsamı {kapsam: tam|kismi|veri_yok, gecerli_gunduz_saat, beklenen_gunduz_saat, neden, aciklama}; koşu günü hiç kapsamıyorsa None
+    bugun_kapsam: Optional[dict] = None
+    yarin_kapsam: Optional[dict] = None
+    gunluk_kapsam: list = field(default_factory=list)   # gunler / gunluk_mwh ile aynı sırada
+    hafta_kapsam: Optional[dict] = None                  # {gun, tam, kismi, veri_yok}
     yarin_hava: str = ""
     kalibrasyon_tarihi: object = None
     hafta_mwh: Optional[float] = None
@@ -47,6 +53,7 @@ class GununOzeti:
     gunluk_mwh: list = field(default_factory=list)
     bugun_idx: int = 0
     son_scada_tarihi: Optional[datetime] = None
+    ileri_tarihli_saat: int = 0   # Paket 6 (F-15): zamanı şimdiden ileride olan satır sayısı (ölçüm sayılmaz)
     islenen_saat: int = 0
     anomali_sayisi: int = 0
 
@@ -54,7 +61,14 @@ class GununOzeti:
 def _icgoru_sec(o: GununOzeti, tenant_id, santral) -> Optional[str]:
     """Fable 5 v1.8 muhurlu kural: §7'deki sirayla dene, verisi TAM olan
     ilk sablon kazanir. Ucu de bulamazsa None -> icgoru satiri cizilmez."""
-    if len(o.hava_3gun) >= 2 and o.bugun_kwh and o.yarin_kwh and o.bugun_kwh > 0:
+    # Paket 7 (T-02): «verisi TAM olan ilk şablon» kuralı gün kapsamına da uygulanır — gündüz saati eksik (koşunun
+    # kapsadığı aralıkta boşluk) günün toplamı kıyas ya da «en yüksek gün» cümlesine girmez. Öngörü ufkunun kestiği
+    # uç gün (neden «ufuk») eski davranışında kalır.
+    def _eksikli(k) -> bool:
+        return isinstance(k, dict) and k.get("neden") == _gk.NEDEN_EKSIK
+    gun_eksik = any(_eksikli(k) for k in o.gunluk_kapsam)
+    if (len(o.hava_3gun) >= 2 and o.bugun_kwh and o.yarin_kwh and o.bugun_kwh > 0
+            and not _eksikli(o.bugun_kapsam) and not _eksikli(o.yarin_kapsam)):
         fark = (o.yarin_kwh - o.bugun_kwh) / o.bugun_kwh * 100
         # v2.16 P6: |fark| < 1,5 -> "ayni seviyede" (anlamsiz fark sunulmaz)
         if abs(fark) < 1.5:
@@ -64,7 +78,7 @@ def _icgoru_sec(o: GununOzeti, tenant_id, santral) -> Optional[str]:
         return (f"Yarın beklenen üretim bugünden "
                 f"%{fark_tam} {yon}.")
 
-    if o.gunler and o.gunluk_mwh and len(o.gunler) == len(o.gunluk_mwh):
+    if o.gunler and o.gunluk_mwh and len(o.gunler) == len(o.gunluk_mwh) and not gun_eksik and all(v is not None for v in o.gunluk_mwh):
         max_idx = max(range(len(o.gunluk_mwh)), key=lambda i: o.gunluk_mwh[i])
         _GUN_TAM = {"PAZ": "Pazar", "PZT": "Pazartesi", "SAL": "Salı",
                     "ÇAR": "Çarşamba", "PER": "Perşembe", "CUM": "Cuma",
@@ -74,7 +88,7 @@ def _icgoru_sec(o: GununOzeti, tenant_id, santral) -> Optional[str]:
         return (f"7 günlük ufukta en yüksek üretim {_gun} bekleniyor: "
                 f"{_mwh} MWh.")
 
-    if o.hafta_mwh is not None:
+    if o.hafta_mwh is not None and not gun_eksik:
         with tenant_baglami(tenant_id) as s:
             gecen = s.execute(text(
                 "SELECT SUM(COALESCE(energy_kwh, power_kw)) AS toplam FROM scada_hourly "
@@ -106,15 +120,24 @@ def _gun_etiketi(tarih_str: str, tz: str) -> str:
     return GUNLER_KISA_TR[d.weekday()]
 
 
-def yedi_gun_serisi(gunluk_mwh: "pd.Series") -> "pd.Series":
-    """v2.71: gunluk MWh serisinden ILK 7 dolu yerel gunu dondurur.
+def yedi_gun_serisi(gunluk_mwh: "pd.Series", kapsam: dict | None = None) -> "pd.Series":
+    """v2.71: gunluk MWh serisinden ILK 7 yerel gunu dondurur.
 
     v2.69 ufku 168 -> 384 saate cikardi; buradaki dilim yoktu, bu yuzden
     '7 GUNLUK TOPLAM' karti sessizce 16 gunu topluyordu (kanit: ekranda
     474,3 MWh, Tahminler 7g tablosu 213 MWh). Sifir-kuyruk gunler (v2.16 F2)
     once dusulur, sonra bastan 7 gun alinir - en buyuk 7 gun degil.
-    """
-    return gunluk_mwh[gunluk_mwh > 0].head(7)
+
+    Paket 7 (T-02): `kapsam` ({yerel gün: GunKapsami}, `gun_kapsami` çıktısı) verilirse süzgeç toplamın sıfır olması
+    DEĞİL günün kapsamıdır. Eskiden `> 0` süzgeci gerçek sıfır üretim gününü de gündüzü eksik günü de listeden
+    sessizce düşürüyor, sonraki gün öne kayıyordu. Yeni kural: koşunun kapsamadığı gün (veri_yok / ufuk: sıfır
+    kuyruk, baştaki gece kırpığı) düşer; gündüzü eksik gün listede KALIR ve değeri boştur (NaN); kısmi gün var olan
+    saatlerin toplamıyla kalır; tam gün 0 ise 0 olarak kalır. Kapsam verilmezse eski davranış (ayırt edilemez)."""
+    if kapsam is None:
+        return gunluk_mwh[gunluk_mwh > 0].head(7)
+    gunler = [g for g in sorted(kapsam) if not (kapsam[g].kapsam == "veri_yok" and kapsam[g].neden == "ufuk")][:7]
+    return pd.Series([(float("nan") if kapsam[g].toplam_kwh is None else kapsam[g].toplam_kwh / 1000.0) for g in gunler],
+                     index=gunler, dtype=float)
 
 
 def gunun_ozeti(tenant_id: str, santral: dict) -> GununOzeti:
@@ -126,13 +149,14 @@ def gunun_ozeti(tenant_id: str, santral: dict) -> GununOzeti:
     # ---------- 1) Veri sagligi ----------
     with tenant_baglami(tenant_id) as s:
         row = s.execute(text(
-            "SELECT MAX(ts_utc) AS son_ts, "
+            f"SELECT {_ks.son_olcum_sql()} AS son_ts, {_ks.ileri_tarihli_sql()} AS ileri_n, "   # Paket 6 (F-15): ileri tarihli satır son ölçümü değiştirmez
             f" COUNT(*) FILTER (WHERE {_ks.sql_kosulu('rapor')}) AS valid_n, "
             " COUNT(*) FILTER (WHERE flag<>'valid') AS anomali_n "
             "FROM scada_hourly WHERE plant_id=:p"),
             {"p": santral["id"]}).first()
     if row is not None:
         o.son_scada_tarihi = row.son_ts
+        o.ileri_tarihli_saat = int(row.ileri_n or 0)
         o.islenen_saat = int(row.valid_n or 0)
         o.anomali_sayisi = int(row.anomali_n or 0)
 
@@ -156,20 +180,25 @@ def gunun_ozeti(tenant_id: str, santral: dict) -> GununOzeti:
         bugun_yerel = datetime.now(ZoneInfo(tz)).date()   # Faz 0 P0-01 (20.11.2026): santral günü; eskiden sunucu (UTC) günüydü, 21–24 UTC arasında :201 imleciyle farklı günü maskeliyordu
 
         bugun_mask = df_yerel.index.date == bugun_yerel
-        if bugun_mask.any():
-            o.bugun_kwh = float(df_yerel.loc[bugun_mask, "p50_kw"].sum())
-
         from datetime import timedelta
         yarin_yerel = bugun_yerel + timedelta(days=1)
-        yarin_mask = df_yerel.index.date == yarin_yerel
-        if yarin_mask.any():
-            o.yarin_kwh = float(df_yerel.loc[yarin_mask, "p50_kw"].sum())
+        # Paket 7 (T-02): gün toplamı ortak kapsam yardımcısından. Eskiden var olan satırların toplamıydı: gündüzü eksik,
+        # yalnız gece satırı olan gün «0 kWh», bir öğle saati eksik gün tam gün gibi okunuyordu. Gündüz verisi yoksa
+        # değer BOŞ (None) ve kapsam alanı nedenini taşır; kısmi günde değer var olan saatlerin toplamıdır ve
+        # geçerli/beklenen gündüz saatiyle birlikte sunulur. Tam günde sayı eskisiyle aynıdır.
+        kap = _gk.gun_kapsami(df, tz, santral.get("lat"), santral.get("lon"), gunler=[bugun_yerel, yarin_yerel])
+        kb, ky = kap[bugun_yerel], kap[yarin_yerel]
+        o.bugun_kwh, o.yarin_kwh = kb.toplam_kwh, ky.toplam_kwh
+        o.bugun_kapsam = kb.sozluk() if (bugun_mask.any() or kb.neden != _gk.NEDEN_UFUK) else None
+        o.yarin_kapsam = ky.sozluk() if ((df_yerel.index.date == yarin_yerel).any() or ky.neden != _gk.NEDEN_UFUK) else None
 
         gunluk = df_yerel["p50_kw"].groupby(df_yerel.index.date).sum() / 1000.0
-        gunluk = yedi_gun_serisi(gunluk)     # v2.71 (v2.16 F2 iceride)
-        o.hafta_mwh = float(gunluk.sum())    # v2.71: kart = 7 cubugun toplami
+        gunluk = yedi_gun_serisi(gunluk, kap)     # v2.71; Paket 7: süzgeç kapsam (eksik gün listeden kaybolmaz)
+        o.hafta_mwh = float(gunluk.sum())    # v2.71: kart = 7 cubugun toplami (boş gün toplamaya girmez; hafta_kapsam söyler)
         o.gunler = [_gun_etiketi(str(d), tz) for d in gunluk.index]
-        o.gunluk_mwh = [float(v) for v in gunluk.values]
+        o.gunluk_mwh = [None if v != v else float(v) for v in gunluk.values]
+        o.gunluk_kapsam = [kap[d].sozluk() for d in gunluk.index]
+        o.hafta_kapsam = _gk.kapsam_ozeti(kap[d] for d in gunluk.index)
         for i, d in enumerate(gunluk.index):
             if d == bugun_yerel:
                 o.bugun_idx = i

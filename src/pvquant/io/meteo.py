@@ -268,6 +268,14 @@ class OpenMeteoClient:
         from pvquant.io import arsiv_isinim
         return arsiv_isinim.gecmis(latitude, longitude, start_date, end_date)
 
+    @staticmethod
+    def _son_saat_gece(ts, lat: float, lon: float) -> bool:
+        """Saat ortasında güneş merkezi geometrik ufkun altında mı (ürünün var olan güneş konumu hesabı)."""
+        from pvquant.ext.kaynak.ortak import gunes_konumu
+        t = pd.Timestamp(ts)
+        t = t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+        return bool(float(gunes_konumu(pd.DatetimeIndex([t]), lat, lon)["elevation"].iloc[0]) <= 0.0)
+
     def _parse_response(self, data: dict) -> MeteoData:
         """API JSON yanıtını MeteoData'ya dönüştürür."""
         hourly = data.get("hourly", {})
@@ -314,10 +322,16 @@ class OpenMeteoClient:
         ghi = series_or_none("shortwave_radiation")
         # v2.382: Open-Meteo ışınımı "Preceding hour mean" (open-meteo.com/en/docs) —
         # t damgalı değer [t-1s, t) ortalaması. Sözleşmemiz "damga = aralığın başı"
-        # (era5.py ile aynı) → değer bir saat geri alınır. Son damganın ardındaki saat
-        # bilinmez; ufuk sonu UTC/yerel gece yarısı olduğundan 0 ile kapatılır.
+        # (era5.py ile aynı) → değer bir saat geri alınır.
+        # Paket 7 (T-01): eskiden `shift(-1).fillna(0.0)` yalnız kaydırmanın açtığı son saati değil ARADAKİ boş (null)
+        # ışınımları da 0 W/m² yapıyordu — sağlayıcının veremediği saat «gerçek sıfır üretim» olarak arşive giriyordu.
+        # Boş ışınım boş kalır (alt zincir o saati satır olarak yazmaz ve eksik sayar). Kaydırmanın açtığı son saatin
+        # değeri bilinmez: o saatte güneş ufkun altındaysa 0 gerçek değerdir; üstündeyse (ufuk sonu her santralde yerel
+        # gece yarısı değildir) saat boş bırakılır.
         if ghi is not None and len(ghi) > 1:
-            ghi = ghi.shift(-1).fillna(0.0)
+            ghi = ghi.astype(float).shift(-1)
+            if self._son_saat_gece(ghi.index[-1], float(data["latitude"]), float(data["longitude"])):
+                ghi.iloc[-1] = 0.0
         temp_air = series_or_none("temperature_2m")
         wind_speed = series_or_none("wind_speed_10m")
 
