@@ -27,6 +27,10 @@ services:
       # 25.10 v2.488 (denetim Y1): uygulama süper kullanıcı DEĞİL — pvq_api (BYPASSRLS, rol/DB yönetimi yok). Yönetici URL'si yalnız gece pg_dump için.
       PVQ_DB_URL: postgresql+psycopg://pvq_api:${API_DB_PASSWORD:?.env'de API_DB_PASSWORD tanimli olmali (ALTER ROLE pvq_api PASSWORD)}@db:5432/pvquant
       PVQ_DB_ADMIN_URL: postgresql+psycopg://pvquant:${DB_PASSWORD:?.env'de DB_PASSWORD tanimli olmali}@db:5432/pvquant
+      # D10 (RC7 v2.715) performans anahtarları: varsayılan 1 (açık); işletme kapatma = 0. Ana makine .env'den konteynere geçiş.
+      PVQ_ISTEK_ONBELLEK: ${PVQ_ISTEK_ONBELLEK:-1}   # istek kapsamlı okuma tekilleme (istek_onbellegi)
+      PVQ_OKUMA_KAPSAMI: ${PVQ_OKUMA_KAPSAMI:-1}     # iç içe salt okunur oturum kapsamı (db.okuma_kapsami)
+      PVQ_TOPLU_ON_OKUMA: ${PVQ_TOPLU_ON_OKUMA:-1}   # finansal etki toplu ön okuma (finansal_etki_service)
       PVQ_SENTRY_DSN: ${PVQ_SENTRY_DSN:-}
       PVQ_SMTP_HOST: ${PVQ_SMTP_HOST:-}
       PVQ_SMTP_PORT: ${PVQ_SMTP_PORT:-}
@@ -95,6 +99,10 @@ services:
       PVQ_JWT_SECRET: ${PVQ_JWT_SECRET:-}
       PVQ_YANIT_ONBELLEK: "1"   # 16.11 gezinme hızı: ağır GET uçları damga anahtarlı yanıt önbelleği (yanit_onbellegi)
       PVQ_YANIT_ISITICI: "1"    # 17.11 Genel bakış hızı: damga değişince genel-bakis/summary/forecast önbelleğini tek işçi önceden üretir (yanit_isitici)
+      # D10 (RC7 v2.715) performans anahtarları: varsayılan 1 (açık); işletme kapatma = 0. Ana makine .env'den konteynere geçiş.
+      PVQ_ISTEK_ONBELLEK: ${PVQ_ISTEK_ONBELLEK:-1}   # istek kapsamlı okuma tekilleme (istek_onbellegi)
+      PVQ_OKUMA_KAPSAMI: ${PVQ_OKUMA_KAPSAMI:-1}     # iç içe salt okunur oturum kapsamı (db.okuma_kapsami)
+      PVQ_TOPLU_ON_OKUMA: ${PVQ_TOPLU_ON_OKUMA:-1}   # finansal etki toplu ön okuma (finansal_etki_service)
       # v2.556 (Aşama 3, K1): bulut kimlik kasası ana anahtarı (api şifreler; kasa yoksa kimlik saklama kapalı)
       PVQ_KEK: ${PVQ_KEK:-}
       PVQ_KEK_ID: ${PVQ_KEK_ID:-k1}
