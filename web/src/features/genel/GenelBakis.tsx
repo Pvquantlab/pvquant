@@ -15,7 +15,7 @@ import { KgupHazirlik } from "../sayfalar/portfoy/KgupHazirlik";   // Faz 3 tur 
  *  Değer yoksa tire ve neden (sıfır uydurulmaz); tahmini / resmî / senaryo nitelikleri ayrı yazılır; TPYS kabulü her zaman «doğrulanamadı». */
 
 const tlTr = (v: number | null | undefined) => v == null ? "—" : `${v < 0 ? "−" : ""}${sayiTr(Math.abs(v), 0)} TL`;
-const saatTr = (iso: string | null | undefined) => iso ? zamanTr(iso) : "—";
+const saatTr = (iso: string | null | undefined, tz?: string) => iso ? zamanTr(iso, tz ?? "Europe/Istanbul") : "—";   // T4.5-Ek kabul (21.12): tz verilirse santralin dilimi (ölçüm anı), verilmezse piyasa saati «TSİ» (son kontrol, tahmin yayını)
 const yasTr = (saat: number | null | undefined) => saat == null ? null : saat < 1 ? "1 saatten yeni" : saat < 48 ? `${sayiTr(Math.round(saat))} saat önce` : `${sayiTr(Math.round(saat / 24))} gün önce`;
 const yuzdeIsaretli = (v: number) => yuzdeTr(v, 1, true);   // 16.11: işaret «%»den önce — ortak kural lib/bicim
 const gunTr = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
@@ -77,7 +77,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
               <span className="kunye-sayi">{b.sapma_pct == null ? "—" : yuzdeIsaretli(b.sapma_pct)}</span></Satir>
             <Satir ad="Tahmin yayını" not={b.tahmin.etiket ? TAHMIN_ETIKETI[b.tahmin.etiket] ?? b.tahmin.etiket : null}>
               <span className="kunye-sayi">{saatTr(b.tahmin.yayin)}</span> <Rozet durum={b.tahmin.durum} kucuk /></Satir>
-            <Satir ad="Son ölçüm" not={b.olcum.son ? yasTr(b.olcum.yas_saat) : "geçerli ölçüm yok"}><span className="kunye-sayi">{saatTr(b.olcum.son)}</span> <Rozet durum={b.olcum.durum} kucuk /></Satir>
+            <Satir ad="Son ölçüm" not={b.olcum.son ? yasTr(b.olcum.yas_saat) : "geçerli ölçüm yok"}><span className="kunye-sayi">{saatTr(b.olcum.son, o.santral.tz)}</span> <Rozet durum={b.olcum.durum} kucuk /></Satir>
             {b.eylem && <Satir ad="Eylem" uyari>{b.eylem}{b.olcum.durum !== "saglikli" && <span className="dugme-sira gb-eylemler"><Ayrinti sayfa="veri" ad="Veri yükleme" git={git} /><Ayrinti sayfa="santralim" ad="Santral ayarları" git={git} /></span>}</Satir>}   {/* T4: ölçüm yokken mevcut sayfalara yönlendirme */}
             <Satir ad="Ayrıntı"><Ayrinti sayfa={b.baglanti} ad="Santralim: saatlik grafik" git={git} /></Satir>
           </dl>
@@ -110,7 +110,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
         <Kart baslik={KART_BASLIKLARI[2]} alt={r.adet ? `bu santralde ${sayiTr(r.adet)} madde, eylem gerektirenler önce` : "bu santralde eylem gerektiren madde yok"} sag={<Rozet durum={r.durum} etiket={r.etiket} />}>
           {r.liste.length === 0 ? <div className="bos-durum"><div className="bos-bas">Açık risk yok.</div>
               {/* T4 (19.12, dış inceleme F2): «Ölçüm güncel» sabit yazılıyordu; ölçüm yokken de görünüyordu. Cümle «Bugün» kartının ölçüm durumundan kurulur; alarm/olay cümlesi ayrı. */}
-              <p>{b.olcum.durum === "saglikli" ? `Ölçüm güncel (son ölçüm ${saatTr(b.olcum.son)})` : b.olcum.son ? `Ölçüm ${b.olcum.etiket} (son ölçüm ${saatTr(b.olcum.son)})` : "Bugün için geçerli ölçüm alınmadı"}; okunmamış alarm ve süren olay yok{MUTABAKAT_OZET[r.mutabakat_durum ?? ""] ?? (r.mutabakat_durum === "saglikli" ? ", uzlaştırma belgeleri yüklü" : "")}.</p>
+              <p>{b.olcum.durum === "saglikli" ? `Ölçüm güncel (son ölçüm ${saatTr(b.olcum.son, o.santral.tz)})` : b.olcum.son ? `Ölçüm ${b.olcum.etiket} (son ölçüm ${saatTr(b.olcum.son, o.santral.tz)})` : "Bugün için geçerli ölçüm alınmadı"}; okunmamış alarm ve süren olay yok{MUTABAKAT_OZET[r.mutabakat_durum ?? ""] ?? (r.mutabakat_durum === "saglikli" ? ", uzlaştırma belgeleri yüklü" : "")}.</p>
               {b.olcum.durum !== "saglikli" && <p>Üretim sapması ölçüm gelmeden hesaplanamaz; veri bağlantınızı kontrol edin ya da geçmiş üretim verisi yükleyin. <button type="button" className="plat-baglanti" onClick={() => git_("veri")}>Veri yükleme</button></p>}</div>
             : <ul className="tanim-listesi risk-listesi">
               {r.liste.map((x: GbRisk, i) => (

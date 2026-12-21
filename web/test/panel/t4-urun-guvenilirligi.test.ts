@@ -49,7 +49,7 @@ test("T4 F1: FinansalEtki yanıt dönemi ≠ seçilen dönem → tutar gizlenir,
 test("T4 F2: Genel bakış ölçüm iddiası ölçüm durumundan türer; ölçüm yokken yönlendirme ve «Tekrar dene»", () => {
   const s = oku("src/features/genel/GenelBakis.tsx");
   assert.doesNotMatch(s, /<p>Ölçüm güncel, okunmamış alarm/, "sabit «Ölçüm güncel» cümlesi kalktı");
-  assert.match(s, /b\.olcum\.durum === "saglikli" \? `Ölçüm güncel \(son ölçüm \$\{saatTr\(b\.olcum\.son\)\}\)` : b\.olcum\.son \? `Ölçüm \$\{b\.olcum\.etiket\} \(son ölçüm \$\{saatTr\(b\.olcum\.son\)\}\)` : "Bugün için geçerli ölçüm alınmadı"/);
+  assert.match(s, /b\.olcum\.durum === "saglikli" \? `Ölçüm güncel \(son ölçüm \$\{saatTr\(b\.olcum\.son, o\.santral\.tz\)\}\)` : b\.olcum\.son \? `Ölçüm \$\{b\.olcum\.etiket\} \(son ölçüm \$\{saatTr\(b\.olcum\.son, o\.santral\.tz\)\}\)` : "Bugün için geçerli ölçüm alınmadı"/);
   assert.match(s, /b\.olcum\.son \? "bugünün ölçümü henüz gelmedi" : "bugün için geçerli ölçüm alınmadı"/);
   assert.match(s, /b\.sapma_not \?\? "üretim sapması henüz hesaplanamıyor"/);
   assert.match(s, /<Ayrinti sayfa="veri" ad="Veri yükleme" git=\{git\} \/>/); assert.match(s, />Tekrar dene<\/button>/);

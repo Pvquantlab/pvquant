@@ -30,5 +30,17 @@ test("kaynak pinleri: Santralim değerlendirme anı ve anlık ölçüm saati, Mu
   const m = oku("features/sayfalar/Mutabakat.tsx");
   assert.doesNotMatch(m, /hour: "2-digit", minute: "2-digit" \}\)\.format\(new Date\(iso\)\)/, "cihaz dilimli saat yazımı kalktı");
   assert.match(m, /zamanTr\(/);
-  assert.match(oku("features/genel/GenelBakis.tsx"), /const saatTr = \(iso: string \| null \| undefined\) => iso \? zamanTr\(iso\) : "—"/);
+  assert.match(oku("features/genel/GenelBakis.tsx"), /const saatTr = \(iso: string \| null \| undefined, tz\?: string\) => iso \? zamanTr\(iso, tz \?\? "Europe\/Istanbul"\) : "—"/);
+});
+
+test("T4.5-Ek kabul bulgusu (21.12): Genel bakış «Son ölçüm» santralin kendi diliminde yazılır (Tokyo santrali TSİ değil GMT+9)", () => {
+  // Kabul turunda Tokyo (Asia/Tokyo) test santralinin Genel bakışı «Son ölçüm 30.06.2026 12:00 TSİ» gösterdi: ölçüm anı santrale bağlıdır,
+  // piyasa saati değil. Kaynak pini: GenelBakis.tsx ölçüm anını santral dilimiyle biçimler; sistem/piyasa anları (son kontrol, tahmin yayını) TSİ kalır.
+  const kaynak = oku("features/genel/GenelBakis.tsx");
+  assert.match(kaynak, /saatTr\(b\.olcum\.son, o\.santral\.tz\)/, "Satır «Son ölçüm» santral dilimiyle (o.santral.tz) biçimlenmeli");
+  assert.doesNotMatch(kaynak, /saatTr\(b\.olcum\.son\)(?!, )/, "ölçüm anı dilimsiz (TSİ varsayılan) çağrılmamalı");
+  assert.match(kaynak, /son kontrol \$\{saatTr\(o\.zaman\)\}/, "sistem anı (son kontrol) TSİ kalır");
+  // Davranış: aynı an Tokyo için 18:00 GMT+9, İstanbul için 12:00 TSİ
+  assert.equal(bc.zamanTr("2026-06-30T09:00:00Z", "Asia/Tokyo"), "30.06.2026 18:00 GMT+9");
+  assert.equal(bc.zamanTr("2026-06-30T09:00:00Z"), "30.06.2026 12:00 TSİ");
 });
