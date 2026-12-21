@@ -942,7 +942,8 @@ def _dsg_donem(tenant_id, plant: dict, g: dict, anahtar: str = "sapma") -> dict 
     programlar, pozisyonlar, segmentler, ariza, luy, kodlar = {}, {}, {}, {}, {}, {}
     for p in uyeler:
         pj_p = ds._pj(p.get("params_json")); pid = str(p["id"])
-        df, _ = ds.program_bildirilenle(tenant_id, pid, pj_p, ds.program_df(tenant_id, pid, gun), gun)
+        uretim_p = g["uretim"] if pid == str(plant["id"]) else ds.uretim_secimi(pj_p)   # T4.6 (B3): santralin kendisi bu hesabın üretim seçimiyle, diğer üyeler kendi ayarıyla
+        df, _ = ds.program_bildirilenle(tenant_id, pid, pj_p, ds.program_df(tenant_id, pid, gun, uretim_p), gun)
         if df is not None and not df.empty:
             df = df[pd.DatetimeIndex(pd.to_datetime(df["ts_utc"], utc=True)).isin(izgara)]
         programlar[p["name"]] = df; pozisyonlar[p["name"]] = ds._pozisyon_serisi(pj_p, df)
