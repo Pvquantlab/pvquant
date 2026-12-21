@@ -73,6 +73,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # 24.10 Faz 1: platform yönetimi (/v1/yonetim/*) — ayrı kapsam, ayrı yönlendirici
 from apps.api.yonetim import yonetim as _yonetim
+from apps.api.mod_c_yonetim import mod_c_yonetim as _mod_c_yonetim   # T5-I: Mod C yönetim ekranı — yalnız GET, yönetici
 from pvquant.services import denetim_service as _denetim
 
 
@@ -399,6 +400,7 @@ async def _dis_sema_basligi(request: Request, call_next):
     return yanit
 
 app.include_router(_yonetim)
+app.include_router(_mod_c_yonetim)
 
 
 class GirisIstek(BaseModel):

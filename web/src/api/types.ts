@@ -1197,3 +1197,63 @@ export interface PilotHazirlik {
            kanit?: { aylik?: Record<string, { gun: number; tepe_p95_kw: number; oran: number }>; referans_oran?: number; basamaklar?: { ay: string; onceki_oran: number; yeni_oran: number; yon: string }[] } };
   zaman: string;
 }
+
+/** T5-I (21.12.2026): Mod C yönetim ekranı — YALNIZ OKUMA (GET /v1/plants/{id}/mod-c/yonetim; yönetici). Aktivasyon, onay ya da anahtar bu
+ *  yanıtla değişmez; `aktivasyon.izin` ve `on_kontrol.izin` her zaman false'tur. Dosya yolu, tam özet ve onay sahibinin adı yanıtta yoktur. */
+export type ModCHarf = "A" | "B" | "C";
+export type ModCAdimDurumu = "gecti" | "kaldi" | "bilinmiyor";
+export interface ModCGeriDonus { kod: string; metin: string | null }
+export interface ModCAdim { kod: string; tur: string; ad: string; durum: ModCAdimDurumu; deger: string | null; aciklama: string }
+export interface ModCOnKontrol {
+  adimlar: ModCAdim[]; sonuc: "engel_var" | "belirsiz" | "on_kosullar_tamam"; kalan: string[]; bilinmeyen: string[]; izin: false; yazma: "yok";
+  ayrim: { on_kontrol: string; calisma_zamani: string; kullanici_onayi: string }; not: string;
+}
+export interface ModCProvaYolu { kod: string; ad: string; aciklama: string; sonuc_modu: ModCHarf; geri_donus: ModCGeriDonus | null; b_ye_doner: boolean }
+export interface ModCDonusProvasi {
+  prova: true; yazma: "yok"; simdiki_on_hukum: ModCHarf; simdi_sunulan: ModCHarf | null; yollar: ModCProvaYolu[]; hepsi_b_ye_doner: boolean;
+  b_hazir: { durum: boolean; etkin_kalibrasyon_var: boolean; aciklama: string }; not: string;
+}
+export interface ModCKovaMetrik {
+  durum: "var" | "yok"; neden?: string; mevcut_modlar?: string[]; n?: number; gun?: number | null; kapsam_pct?: number | null;
+  mod?: Partial<Record<ModCHarf, { wmape_pct: number | null; sapma_pct: number | null; nmae_pct: number | null; fark_pt: number | null }>>;
+  bant?: { n: number; mod: Partial<Record<ModCHarf, { picp80_pct: number | null; genislik_kw: number | null }>> };
+}
+export interface ModCSantral { id: string; ad: string | null; kurulu_guc_kwp: number | null; saat_dilimi: string | null }
+export interface ModCOnHukum { mod: ModCHarf; geri_donus: ModCGeriDonus | null; not: string }
+export interface ModCYonetim {
+  surum: string; salt_okunur: true; zaman: string; santral: ModCSantral;
+  sunulan: { mod: ModCHarf | null; kosu_zamani: string | null; durum: "var" | "eski" | "yok"; yas_saat?: number; geri_donus: ModCGeriDonus | null };
+  golge: { durum: "var" | "eski" | "yok"; son_kosu: string | null; modlar: string[]; pencere_gun: number | null; listede: boolean | null };
+  veri: { son_olcum: string | null; son_basarili_golge: string | null };
+  kanit: {
+    pencere: { bas: string; bit: string; gun: number }; kova: string; asgari_gun: number; gecerli_gun: number; eksik_gunler: string[]; eslesmis_saat: number | null;
+    yinelenen: { tekrar_grubu: number; celiskili_saat: number; olcum_celiskili_saat: number; not: string };
+    uc_mod_var: boolean; eksik_mod: string[]; durum: "var" | "yok" | "hesaplanamadi"; neden: string | null;
+  };
+  metrikler: { durum: "var" | "yok" | "hesaplanamadi"; neden: string | null; kovalar: Record<string, ModCKovaMetrik>; uyari?: string };
+  maliyet: {
+    durum: "var" | "yok" | "hesaplanamadi"; neden?: string; saat?: number; gun?: number; mod_tl?: Partial<Record<ModCHarf, number | null>>;
+    fark_tl?: Partial<Record<"A-B" | "C-B", number | null>>; birim?: string; kupst?: string | null; uyari?: string | null; karar?: string | null;
+  };
+  model: {
+    var: boolean; etkin: boolean; bekleyen_aday: number; neden?: string; surum?: number | string | null; kimlik?: string | null; olusturma?: string | null;
+    yas_gun?: number | null; yas_siniri_gun?: number; guncel?: boolean | null; onay_durumu?: string | null; bagli_kalibrasyon_var?: boolean;
+  };
+  kalibrasyon: { etkin_var: boolean; bag_uyumlu: boolean | null };
+  anahtarlar: { mod_c_musteri: boolean; mod_c_golge: boolean; onayli_liste_dolu: boolean };
+  santral_onayi: { durum: "acik" | "kapali" | "yok"; tarih: string | null; model_eslesiyor: boolean | null };
+  bekci_on_hukmu: ModCOnHukum;
+  aktivasyon: { bu_ekrandan: false; izin: false; not: string };
+  on_kontrol: ModCOnKontrol;
+  engeller: { kod: string; tur: string; metin: string }[];
+  geri_donus_gerekcesi: ModCGeriDonus | null;
+  donus_provasi: ModCDonusProvasi;
+  ozet_metni: string;
+}
+export interface ModCOnKontrolYaniti {
+  surum: string; salt_okunur: true; zaman: string; santral: ModCSantral; on_kontrol: ModCOnKontrol; engeller: { kod: string; tur: string; metin: string }[];
+  bekci_on_hukmu: ModCOnHukum; aktivasyon: { bu_ekrandan: false; izin: false; not: string };
+}
+export interface ModCProvaYaniti {
+  surum: string; salt_okunur: true; zaman: string; santral: ModCSantral; donus_provasi: ModCDonusProvasi; sunulan: ModCYonetim["sunulan"]; bekci_on_hukmu: ModCOnHukum;
+}

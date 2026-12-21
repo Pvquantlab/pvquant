@@ -1,0 +1,101 @@
+{
+ "aktivasyon": {
+  "bu_ekrandan": false,
+  "izin": false,
+  "not": "Bu ekran yalnız gösterir. Mod C'nin müşteriye sunulması sahibin ayrı ve açık kararıdır; 30 gün gözlem tek başına izin vermez. Buradan onay kaydı yazılamaz, anahtar değiştirilemez, otomatik geçiş yoktur."
+ },
+ "bekci_on_hukmu": {
+  "geri_donus": null,
+  "mod": "C",
+  "not": "Ön hükümdür: model dosyasının yüklenmesi ve yazılımla uyumu yalnız tahmin anında denetlenir."
+ },
+ "engeller": [],
+ "on_kontrol": {
+  "adimlar": [
+   {
+    "aciklama": "30 farklı gün eşleşti. Bu şart tek başına izin vermez.",
+    "ad": "Eşleşmiş gözlem günü",
+    "deger": "30 / 30",
+    "durum": "gecti",
+    "kod": "kanit_gun",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Son 30 günün her gününde eşleşmiş gözlem var.",
+    "ad": "Eksik gözlem günü",
+    "deger": "0 gün",
+    "durum": "gecti",
+    "kod": "eksik_gozlem",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Yinelenen kayıt bir kez sayıldı; çelişen kayıt yok.",
+    "ad": "Yinelenen ve çelişkili kayıt",
+    "deger": "0 yinelenen, 0 çelişkili",
+    "durum": "gecti",
+    "kod": "yinelenen_gun",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Mod C mevcut değerlendirme eşiklerinin içinde.",
+    "ad": "Mod C ölçütleri",
+    "deger": "hata %4,0 · sapma +%4,0 · aralık içinde %82",
+    "durum": "gecti",
+    "kod": "metrik",
+    "tur": "metrik"
+   },
+   {
+    "aciklama": "Etkin model güncel. Dosyanın yüklenmesi ve yazılımla uyumu tahmin anında ayrıca denetlenir.",
+    "ad": "Hibrit model",
+    "deger": "0 gün",
+    "durum": "gecti",
+    "kod": "model",
+    "tur": "model"
+   },
+   {
+    "aciklama": "Bu model sürümü için açık onay kaydı var.",
+    "ad": "Santral onayı",
+    "deger": "açık",
+    "durum": "gecti",
+    "kod": "santral_onayi",
+    "tur": "onay"
+   },
+   {
+    "aciklama": "Hibrit model etkin kalibrasyona bağlı.",
+    "ad": "Kalibrasyon bağı",
+    "deger": null,
+    "durum": "gecti",
+    "kod": "kalibrasyon_bagi",
+    "tur": "kalibrasyon"
+   },
+   {
+    "aciklama": "Mod C genel anahtarı açık.",
+    "ad": "Genel anahtar",
+    "deger": "açık",
+    "durum": "gecti",
+    "kod": "genel_anahtar",
+    "tur": "anahtar"
+   }
+  ],
+  "ayrim": {
+   "calisma_zamani": "Her tahminde ayrıca verilen karar; model dosyası ve yazılım uyumu yalnız orada denetlenir.",
+   "kullanici_onayi": "Sahibin açık kararı: santral onay kaydı ve genel anahtar. Bu ekrandan verilemez.",
+   "on_kontrol": "Bu liste: kayıtlardan okunan ön şartlar."
+  },
+  "bilinmeyen": [],
+  "izin": false,
+  "kalan": [],
+  "not": "Ön şartların tümü karşılansa da bu ekran aktivasyon yapmaz; 30 gün gözlem tek başına izin değildir.",
+  "sonuc": "on_kosullar_tamam",
+  "yazma": "yok"
+ },
+ "salt_okunur": true,
+ "santral": {
+  "ad": "T5 K1 GES",
+  "id": "11111111-1111-4111-8111-111111111111",
+  "kurulu_guc_kwp": 1000.0,
+  "saat_dilimi": "Europe/Istanbul"
+ },
+ "surum": "t5-i-1",
+ "zaman": "2026-12-21T12:47:21.102128+00:00"
+}

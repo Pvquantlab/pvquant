@@ -1,4 +1,5 @@
 import type { PencereDurumu, PilotHazirlik, FinansRisk, SayacRevizyonlar, YenidenUretim, KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi, PortfoyGenelT, PortfoyProgramT, PortfoyNetlesmeT, PortfoyUyelikT, PortfoySantralProgramiT, PortfoyKararYaniti , MeteoKaynaklar, MeteoTercih, MeteoPlan, KalibrasyonCalistirSonuc, DeneyDurum, KanitSonucu, MeteoOneri, MeteoLiteratur } from "./types";
+import type { ModCYonetim, ModCOnKontrolYaniti, ModCProvaYaniti } from "./types";   // T5-I: Mod C yönetimi (salt okunur)
 import { donemSecenekleri } from "../lib/donem";   // 16.11: ısıtma — Finansal etki varsayılan dönemi
 import type { ScadaKarar } from "../lib/yuklemeKarari";   // T4.5-B (D06-03)
 import { PIYASA_TZ } from "../lib/takvim";   // T4.5-C (F-16)
@@ -921,6 +922,23 @@ export const api = {
   finansalEtkiYenidenUretim: async (p: string, sonucId: string): Promise<YenidenUretim | null> => {
     if (TABAN == null) return null;
     return getir<YenidenUretim>(`/v1/plants/${p}/finansal-etki/${sonucId}/yeniden-uretim`);
+  },
+  /** T5-I: Mod C yönetim ekranı — YALNIZ OKUMA (yönetici). Örnek kipte null: örnek değer gerçek sonuç gibi gösterilmez. */
+  modCYonetim: async (p: string): Promise<ModCYonetim | null> => {
+    if (TABAN == null) return null;
+    return getir<ModCYonetim>(`/v1/plants/${p}/mod-c/yonetim`);
+  },
+  /** T5-I: «Aktivasyon ön kontrolü» — her çağrıda sunucudan YENİDEN okunur (bellekteki yanıt kullanılmaz); hiçbir şey yazmaz. */
+  modCOnKontrol: async (p: string): Promise<ModCOnKontrolYaniti | null> => {
+    if (TABAN == null) return null;
+    const yol = `/v1/plants/${p}/mod-c/on-kontrol`; bellekUnut(yol);
+    return getir<ModCOnKontrolYaniti>(yol);
+  },
+  /** T5-I: «B'ye dönüş provası» — her çağrıda yeniden okunur; hiçbir ayar ya da kayıt değişmez. */
+  modCDonusProvasi: async (p: string): Promise<ModCProvaYaniti | null> => {
+    if (TABAN == null) return null;
+    const yol = `/v1/plants/${p}/mod-c/donus-provasi`; bellekUnut(yol);
+    return getir<ModCProvaYaniti>(yol);
   },
   /** F3: sayaç revizyon günlüğü; örnek kipte null */
   sayacRevizyonlar: async (p: string): Promise<SayacRevizyonlar | null> => {

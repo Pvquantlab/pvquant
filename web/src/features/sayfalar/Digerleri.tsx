@@ -14,6 +14,7 @@ import { Cipler, GrafikIskeleti, Kart, Sayfa, Kpi, KpiIskeleti, MetinIskeleti, S
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { PIYASA_TZ, yerelParca } from "../../lib/takvim";   // T4.5-C (F-16)
 import { kararAyrintilari, kararSatirlari } from "../../lib/yuklemeKarari";   // T4.5-B (D06-03): yeniden yükleme kararı dökümü
+import { ModCYonetim } from "./ModCYonetim";   // T5-I: Mod C yönetimi (salt okunur)
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { JsonOnizleme } from "./JsonOnizleme";   // v2.351: JSON panel içi önizleme
@@ -1029,6 +1030,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
       <KayipAgaciKarti plantId={plantId} ilkVeri={ka} />
       <GucMatrisiKarti plantId={plantId} ilkVeri={gm} />
       </section>
+      <ModCYonetim plantId={plantId} />   {/* T5-I: yalnız yönetici; yalnız görüntüleme (yönetici olmayan oturumda çizilmez, istek atılmaz) */}
       </div>
     </Sayfa>
   );

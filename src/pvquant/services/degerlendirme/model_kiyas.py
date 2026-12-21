@@ -91,6 +91,21 @@ def _kume(p: dict, kume: tuple, kapasite: float, referans_mod: str, tz: str, ara
     return out
 
 
+def eslesmis_gunler(secim: pd.DataFrame, kapasite_kwp: float, kova: str, *, modlar: tuple = sc.MODLAR, tz: str = PIYASA_TZ) -> list[str]:
+    """T5-I: bir kovada TÜM modların tahmini ve gündüz ölçümü bulunan saatlerin yerel GÜNLERİ (YYYY-AA-GG, tekil, sıralı). `_kume` ile
+    AYNI maske (gündüz eşiği, çelişkili ölçüm dışı); yinelenen satır günü ikinci kez saymaz."""
+    if secim is None or len(secim) == 0:
+        return []
+    k = secim[secim["kova"] == kova]
+    if k.empty:
+        return []
+    p = _pivot(k, modlar)
+    g = p["gercek"]
+    ortak = g.notna() & (g > GUNDUZ_ORAN * float(kapasite_kwp)) & p["p50_kw"][list(modlar)].notna().all(axis=1)
+    idx = p["saatler"][ortak.values]
+    return sorted({d.isoformat() for d in idx.tz_convert(tz).date}) if len(idx) else []
+
+
 def kiyasla(secim: pd.DataFrame, kapasite_kwp: float, *, modlar: tuple = sc.MODLAR, referans_mod: str = "B", tz: str = PIYASA_TZ,
             aralik_dk: int = 60, secim_raporu: dict | None = None, kunye: dict | None = None) -> dict:
     """SAF. Seçilmiş satırlardan kova başına: üçlü (tüm modlar) kesişim, her çiftin kendi kesişimi ve mod başına tekil küme.

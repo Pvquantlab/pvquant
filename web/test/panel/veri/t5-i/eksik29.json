@@ -1,0 +1,388 @@
+{
+ "aktivasyon": {
+  "bu_ekrandan": false,
+  "izin": false,
+  "not": "Bu ekran yalnız gösterir. Mod C'nin müşteriye sunulması sahibin ayrı ve açık kararıdır; 30 gün gözlem tek başına izin vermez. Buradan onay kaydı yazılamaz, anahtar değiştirilemez, otomatik geçiş yoktur."
+ },
+ "anahtarlar": {
+  "mod_c_golge": false,
+  "mod_c_musteri": false,
+  "onayli_liste_dolu": false
+ },
+ "bekci_on_hukmu": {
+  "geri_donus": {
+   "kod": "hibrit_artefakt_yok",
+   "metin": "Kullanılabilir hibrit model kaydı yok"
+  },
+  "mod": "B",
+  "not": "Ön hükümdür: model dosyasının yüklenmesi ve yazılımla uyumu yalnız tahmin anında denetlenir."
+ },
+ "donus_provasi": {
+  "b_hazir": {
+   "aciklama": "Etkin kalibrasyon yok: dönüşte kalibrasyonsuz fizik modeli (Mod A) sunulur.",
+   "durum": false,
+   "etkin_kalibrasyon_var": false
+  },
+  "hepsi_b_ye_doner": true,
+  "not": "Provadır: hiçbir kayıt yazılmadı, hiçbir anahtar değişmedi. Gerçek geri dönüş sahibin ayrı adımıdır ve bir sonraki tahminde etkili olur.",
+  "prova": true,
+  "simdi_sunulan": null,
+  "simdiki_on_hukum": "B",
+  "yazma": "yok",
+  "yollar": [
+   {
+    "aciklama": "Santral için «kapalı» onay kaydı eklenirse (yalnız ekleme; eski kayıtlar durur).",
+    "ad": "Santral onayını kapatma",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "hibrit_artefakt_yok",
+     "metin": "Kullanılabilir hibrit model kaydı yok"
+    },
+    "kod": "santral_onayi_kapat",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Mod C genel anahtarı kapatılırsa (bütün santraller).",
+    "ad": "Genel anahtarı kapatma",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "hibrit_artefakt_yok",
+     "metin": "Kullanılabilir hibrit model kaydı yok"
+    },
+    "kod": "genel_anahtar_kapat",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Etkin kalibrasyon değişir ve hibrit model eskisine bağlı kalırsa.",
+    "ad": "Kalibrasyon değişirse",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "hibrit_artefakt_yok",
+     "metin": "Kullanılabilir hibrit model kaydı yok"
+    },
+    "kod": "kalibrasyon_degisirse",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Etkin hibrit model kaydı yoksa ya da okunamazsa.",
+    "ad": "Model kaydı kullanılamazsa",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "hibrit_artefakt_yok",
+     "metin": "Kullanılabilir hibrit model kaydı yok"
+    },
+    "kod": "model_kaydi_yoksa",
+    "sonuc_modu": "B"
+   }
+  ]
+ },
+ "engeller": [
+  {
+   "kod": "kanit_gun",
+   "metin": "Üç modun da ölçülmüş olduğu 29 farklı gün var; en az 30 gün gerekir.",
+   "tur": "kanit"
+  },
+  {
+   "kod": "eksik_gozlem",
+   "metin": "Son 30 günün 1 gününde üç modun ortak ölçülmüş saati yok; eksik gün başarı sayılmaz.",
+   "tur": "kanit"
+  },
+  {
+   "kod": "model",
+   "metin": "Hibrit model kaydı yok",
+   "tur": "model"
+  },
+  {
+   "kod": "santral_onayi",
+   "metin": "Bu santral için açık onay kaydı yok. Onay sahibin ayrı adımıdır; bu ekrandan verilemez.",
+   "tur": "onay"
+  },
+  {
+   "kod": "kalibrasyon_bagi",
+   "metin": "Etkin kalibrasyon yok; hibrit model sunulamaz.",
+   "tur": "kalibrasyon"
+  },
+  {
+   "kod": "genel_anahtar",
+   "metin": "Mod C genel anahtarı kapalı; kapalıyken hiçbir santralde Mod C sunulmaz. Anahtar bu ekrandan değiştirilemez.",
+   "tur": "anahtar"
+  }
+ ],
+ "geri_donus_gerekcesi": {
+  "kod": "hibrit_artefakt_yok",
+  "metin": "Kullanılabilir hibrit model kaydı yok"
+ },
+ "golge": {
+  "durum": "var",
+  "listede": false,
+  "modlar": [
+   "A",
+   "B",
+   "C"
+  ],
+  "pencere_gun": 30,
+  "son_kosu": "2026-12-20T21:00:00+00:00"
+ },
+ "kalibrasyon": {
+  "bag_uyumlu": null,
+  "etkin_var": false
+ },
+ "kanit": {
+  "asgari_gun": 30,
+  "durum": "var",
+  "eksik_gunler": [
+   "2026-12-09"
+  ],
+  "eksik_mod": [],
+  "eslesmis_saat": 319,
+  "gecerli_gun": 29,
+  "kova": "00-24",
+  "neden": null,
+  "pencere": {
+   "bas": "2026-11-20T21:00:00+00:00",
+   "bit": "2026-12-20T21:00:00+00:00",
+   "gun": 30
+  },
+  "uc_mod_var": true,
+  "yinelenen": {
+   "celiskili_saat": 0,
+   "not": "yinelenen satır günü ikinci kez saymaz",
+   "olcum_celiskili_saat": 0,
+   "tekrar_grubu": 0
+  }
+ },
+ "maliyet": {
+  "birim": "TL (dengesizlik maliyeti; artı = B'den pahalı)",
+  "durum": "var",
+  "fark_tl": {
+   "A-B": 8558.86802000002,
+   "C-B": -4051.442099999977
+  },
+  "gun": 29,
+  "karar": "beklemede",
+  "kupst": "uygulanir",
+  "mod_tl": {
+   "A": 15110.55324000002,
+   "B": 6551.68522,
+   "C": 2500.2431200000233
+  },
+  "saat": 319,
+  "uyari": "Varsayımsal karşılaştırmadır: her modun tahmini program olsaydı hesaplanan dengesizlik maliyeti. Resmî uzlaştırma ya da fatura değildir."
+ },
+ "metrikler": {
+  "birimler": {
+   "bant_genisligi": "kW",
+   "kapsama": "%",
+   "sapma": "% (tahmin − gerçekleşen)",
+   "wmape": "%"
+  },
+  "durum": "var",
+  "kovalar": {
+   "00-24": {
+    "bant": {
+     "mod": {
+      "A": {
+       "genislik_kw": 48.3363636363636,
+       "picp80_pct": 0.0
+      },
+      "B": {
+       "genislik_kw": 241.68181818181813,
+       "picp80_pct": 100.0
+      },
+      "C": {
+       "genislik_kw": 82.64418181818182,
+       "picp80_pct": 81.81818181818183
+      }
+     },
+     "n": 319
+    },
+    "durum": "var",
+    "gun": 29,
+    "kapsam_pct": 100.0,
+    "mod": {
+     "A": {
+      "fark_pt": 9.999999999999996,
+      "nmae_pct": 9.667272727272728,
+      "sapma_pct": 20.000000000000004,
+      "wmape_pct": 20.000000000000004
+     },
+     "B": {
+      "fark_pt": null,
+      "nmae_pct": 4.833636363636367,
+      "sapma_pct": 10.000000000000007,
+      "wmape_pct": 10.000000000000007
+     },
+     "C": {
+      "fark_pt": -6.000000000000002,
+      "nmae_pct": 1.9334545454545473,
+      "sapma_pct": 4.000000000000005,
+      "wmape_pct": 4.000000000000005
+     }
+    },
+    "n": 319
+   },
+   "24-48": {
+    "bant": {
+     "mod": {
+      "A": {
+       "genislik_kw": 53.17555555555551,
+       "picp80_pct": 0.0
+      },
+      "B": {
+       "genislik_kw": 265.8777777777778,
+       "picp80_pct": 100.0
+      },
+      "C": {
+       "genislik_kw": 92.82911111111112,
+       "picp80_pct": 88.88888888888889
+      }
+     },
+     "n": 261
+    },
+    "durum": "var",
+    "gun": 29,
+    "kapsam_pct": 100.0,
+    "mod": {
+     "A": {
+      "fark_pt": 9.999999999999995,
+      "nmae_pct": 10.63511111111111,
+      "sapma_pct": 20.0,
+      "wmape_pct": 20.0
+     },
+     "B": {
+      "fark_pt": null,
+      "nmae_pct": 5.317555555555558,
+      "sapma_pct": 10.000000000000005,
+      "wmape_pct": 10.000000000000005
+     },
+     "C": {
+      "fark_pt": -6.0,
+      "nmae_pct": 2.1270222222222253,
+      "sapma_pct": 4.000000000000005,
+      "wmape_pct": 4.000000000000005
+     }
+    },
+    "n": 261
+   }
+  },
+  "neden": null,
+  "uyari": "Ölçümdür; üstünlük, kabul ya da aktivasyon kararı değildir."
+ },
+ "model": {
+  "bekleyen_aday": 0,
+  "etkin": false,
+  "neden": "Hibrit model kaydı yok",
+  "var": false
+ },
+ "on_kontrol": {
+  "adimlar": [
+   {
+    "aciklama": "Üç modun da ölçülmüş olduğu 29 farklı gün var; en az 30 gün gerekir.",
+    "ad": "Eşleşmiş gözlem günü",
+    "deger": "29 / 30",
+    "durum": "kaldi",
+    "kod": "kanit_gun",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Son 30 günün 1 gününde üç modun ortak ölçülmüş saati yok; eksik gün başarı sayılmaz.",
+    "ad": "Eksik gözlem günü",
+    "deger": "1 gün",
+    "durum": "kaldi",
+    "kod": "eksik_gozlem",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Yinelenen kayıt bir kez sayıldı; çelişen kayıt yok.",
+    "ad": "Yinelenen ve çelişkili kayıt",
+    "deger": "0 yinelenen, 0 çelişkili",
+    "durum": "gecti",
+    "kod": "yinelenen_gun",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Mod C mevcut değerlendirme eşiklerinin içinde.",
+    "ad": "Mod C ölçütleri",
+    "deger": "hata %4,0 · sapma +%4,0 · aralık içinde %82",
+    "durum": "gecti",
+    "kod": "metrik",
+    "tur": "metrik"
+   },
+   {
+    "aciklama": "Hibrit model kaydı yok",
+    "ad": "Hibrit model",
+    "deger": null,
+    "durum": "kaldi",
+    "kod": "model",
+    "tur": "model"
+   },
+   {
+    "aciklama": "Bu santral için açık onay kaydı yok. Onay sahibin ayrı adımıdır; bu ekrandan verilemez.",
+    "ad": "Santral onayı",
+    "deger": "kayıt yok",
+    "durum": "kaldi",
+    "kod": "santral_onayi",
+    "tur": "onay"
+   },
+   {
+    "aciklama": "Etkin kalibrasyon yok; hibrit model sunulamaz.",
+    "ad": "Kalibrasyon bağı",
+    "deger": null,
+    "durum": "kaldi",
+    "kod": "kalibrasyon_bagi",
+    "tur": "kalibrasyon"
+   },
+   {
+    "aciklama": "Mod C genel anahtarı kapalı; kapalıyken hiçbir santralde Mod C sunulmaz. Anahtar bu ekrandan değiştirilemez.",
+    "ad": "Genel anahtar",
+    "deger": "kapalı",
+    "durum": "kaldi",
+    "kod": "genel_anahtar",
+    "tur": "anahtar"
+   }
+  ],
+  "ayrim": {
+   "calisma_zamani": "Her tahminde ayrıca verilen karar; model dosyası ve yazılım uyumu yalnız orada denetlenir.",
+   "kullanici_onayi": "Sahibin açık kararı: santral onay kaydı ve genel anahtar. Bu ekrandan verilemez.",
+   "on_kontrol": "Bu liste: kayıtlardan okunan ön şartlar."
+  },
+  "bilinmeyen": [],
+  "izin": false,
+  "kalan": [
+   "kanit_gun",
+   "eksik_gozlem",
+   "model",
+   "santral_onayi",
+   "kalibrasyon_bagi",
+   "genel_anahtar"
+  ],
+  "not": "Açık engeller giderilmeden Mod C sunulmaz.",
+  "sonuc": "engel_var",
+  "yazma": "yok"
+ },
+ "ozet_metni": "Mod C değerlendirme özeti: T5 K2 GES\nOkuma zamanı (UTC): 2026-12-21 12:47\nSunulan mod: tahmin kaydı yok\nParalel tahminde çalışan modlar: A, B, C\nEşleşmiş gözlem günü: 29 / 30 (eksik 1 gün)\nMod A: hata %20,0, sapma +%20,0\nMod B: hata %10,0, sapma +%10,0\nMod C: hata %4,0, sapma +%4,0\nDengesizlik maliyeti farkı (Mod C eksi Mod B): −4.051 TL, 319 ortak saat (varsayımsal)\nÖn kontrol: açık engel var\n- Eşleşmiş gözlem günü: karşılanmadı (29 / 30)\n- Eksik gözlem günü: karşılanmadı (1 gün)\n- Yinelenen ve çelişkili kayıt: karşılandı (0 yinelenen, 0 çelişkili)\n- Mod C ölçütleri: karşılandı (hata %4,0 · sapma +%4,0 · aralık içinde %82)\n- Hibrit model: karşılanmadı\n- Santral onayı: karşılanmadı (kayıt yok)\n- Kalibrasyon bağı: karşılanmadı\n- Genel anahtar: karşılanmadı (kapalı)\nAktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.",
+ "salt_okunur": true,
+ "santral": {
+  "ad": "T5 K2 GES",
+  "id": "22222222-2222-4222-8222-222222222222",
+  "kurulu_guc_kwp": 1000.0,
+  "saat_dilimi": "Europe/Istanbul"
+ },
+ "santral_onayi": {
+  "durum": "yok",
+  "model_eslesiyor": null,
+  "tarih": null
+ },
+ "sunulan": {
+  "durum": "yok",
+  "geri_donus": null,
+  "kosu_zamani": null,
+  "mod": null
+ },
+ "surum": "t5-i-1",
+ "veri": {
+  "son_basarili_golge": "2026-12-20T21:00:00+00:00",
+  "son_olcum": "2026-12-21T12:00:00+00:00"
+ },
+ "zaman": "2026-12-21T12:47:25.050202+00:00"
+}
