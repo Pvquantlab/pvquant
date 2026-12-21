@@ -44,6 +44,12 @@ def iki_kurulus():
         kurulus_sil(t2)
 
 
+def _ham(satir, kolon: str, varsayilan):
+    """Ham bant kolonu varsa o (T5-H: servis ≠ ham), yoksa servis değeri (eski davranış)."""
+    v = getattr(satir, kolon, varsayilan)
+    return None if v is None or pd.isna(v) else float(v)
+
+
 def kosu_yaz(tid: str, pid: str, df: pd.DataFrame, *, kalibrasyon_id=None) -> dict:
     """Seçim sözleşmesindeki satırları (run_id başına bir koşu) arşiv tablolarına yazar; {metin run_id: uuid} döner. Yalnız test kurulumudur."""
     kimlik: dict = {}
@@ -60,9 +66,10 @@ def kosu_yaz(tid: str, pid: str, df: pd.DataFrame, *, kalibrasyon_id=None) -> di
                       {"i": uid, "t": tid, "p": pid, "r": pd.Timestamp(r0["run_at"]).to_pydatetime(), "m": r0["mode"], "mo": r0.get("model") or "barhdadi_bennis",
                        "ms": r0.get("meteo_source") or "acik-nwp", "oz": json.dumps({"geri_dusus": dusus, "etiket": r0.get("etiket") or "yayin"}),
                        "k": kalibrasyon_id, "n": (None if nwp is None or pd.isna(nwp) else pd.Timestamp(nwp).to_pydatetime()), "e": r0.get("etiket") or "yayin", "ss": len(g)})
-            s.execute(text("INSERT INTO forecast_values(tenant_id, run_id, plant_id, ts_utc, p50_kw, p10_kw, p90_kw, p10_ham_kw, p90_ham_kw) VALUES(:t, :i, :p, :ts, :a, :b, :c, :b, :c)"),
+            s.execute(text("INSERT INTO forecast_values(tenant_id, run_id, plant_id, ts_utc, p50_kw, p10_kw, p90_kw, p10_ham_kw, p90_ham_kw) VALUES(:t, :i, :p, :ts, :a, :b, :c, :hb, :hc)"),
                       [{"t": tid, "i": uid, "p": pid, "ts": pd.Timestamp(x.ts_utc).to_pydatetime(), "a": float(x.p50_kw),
-                        "b": (None if pd.isna(x.p10_kw) else float(x.p10_kw)), "c": (None if pd.isna(x.p90_kw) else float(x.p90_kw))} for x in g.itertuples()])
+                        "b": (None if pd.isna(x.p10_kw) else float(x.p10_kw)), "c": (None if pd.isna(x.p90_kw) else float(x.p90_kw)),
+                        "hb": _ham(x, "p10_ham_kw", x.p10_kw), "hc": _ham(x, "p90_ham_kw", x.p90_kw)} for x in g.itertuples()])
     return kimlik
 
 

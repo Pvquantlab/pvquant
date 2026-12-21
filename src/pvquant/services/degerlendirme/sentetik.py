@@ -178,3 +178,31 @@ def kar_kirlenme_girdileri(*, bas: str = "2026-01-05", gun: int = 60, lat: float
     p = model_ciktisi(md, gercek_spec)["p_ac_kw"].astype(float)
     olcum = (p * np.exp(np.random.default_rng(tohum + 7).normal(0.0, gurultu, len(p)))).clip(lower=0.0, upper=float(plant["ac_limit_kw"]))
     return {"plant": plant, "spec": spec, "meteo": md, "olcum_kw": olcum, "gercek": {"soiling_model": gercek[0], "kar_model": gercek[1]}}
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# T5-H — belirsizlik senaryosu: her gün bir koşu (00:00 UTC), üç ufuk kovası. Gerçek hata yakın ufukta küçük, uzak ufukta büyük; ham bant
+# her ufukta aynı genişlikte (yakında fazla geniş, uzakta dar). Şafak/akşam saatleri (03 ve 16 UTC) yalnız dönemin sonunda görünür ve dar
+# bantlıdır → öğrenme penceresinde örneği azdır (genel düzeltmeye düşer).
+def bant_satirlari(gun: int = 100, *, kapasite_kwp: float = 1000.0, bas: str = "2026-04-01", tohum: int = TOHUM, ham_sigma: float = 0.14,
+                   gercek_sigma=(0.06, 0.12, 0.20), seyrek_saat_baslangic_gun: int = 75, ufuk_gun=(0, 1, 2)) -> pd.DataFrame:
+    """Kolonlar: ts_utc, power_kw, p10, p50, p90 (HAM), ufuk_saat, run_at. Belirleyici (tohum)."""
+    rng = np.random.default_rng(tohum)
+    z = 1.2815515655446004
+    gunler = pd.date_range(bas, periods=gun, freq="D", tz="UTC")
+    kt = np.where(rng.random(gun) < 0.3, rng.uniform(0.35, 0.7, gun), rng.uniform(0.9, 1.0, gun))
+    rows = []
+    for g, g0 in enumerate(gunler):
+        saatler = list(range(4, 16)) + ([3, 16] if g >= seyrek_saat_baslangic_gun else [])
+        for h in sorted(saatler):
+            sekil = np.sin(np.pi * (h - 3.5) / 13.0) if 4 <= h <= 15 else 0.06
+            temel = kapasite_kwp * 0.9 * sekil * kt[g]
+            ts = g0 + pd.Timedelta(hours=h)
+            for k, ug in enumerate(ufuk_gun):
+                if g - ug < 0:
+                    continue
+                p50 = temel * float(np.exp(rng.normal(0.0, 0.02)))
+                y = float(np.clip(p50 * (1.0 + rng.normal(0.0, gercek_sigma[k])), 0.0, kapasite_kwp))
+                rows.append({"ts_utc": ts, "power_kw": y, "p10": max(0.0, p50 * (1 - z * ham_sigma)), "p50": p50, "p90": min(kapasite_kwp, p50 * (1 + z * ham_sigma)),
+                             "ufuk_saat": float(ug * 24 + h), "run_at": g0 - pd.Timedelta(days=ug)})
+    return pd.DataFrame(rows)
