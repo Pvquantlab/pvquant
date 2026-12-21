@@ -80,3 +80,75 @@ def model_ciktisi(md, spec, olculmus_poa: pd.Series | None = None) -> pd.DataFra
     """Ürün fizik zinciri (forecast_7day) saatlik çıktısı — sentetik «gerçek» üretim ve POA bununla kurulur."""
     from pvquant.pipeline.forecast import forecast_7day
     return forecast_7day(md, spec, measured_poa=olculmus_poa).hourly
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# T5-E — bölgesel meteoroloji senaryoları: «gerçek» hava → ölçüm; kaynak planları = gerçeğin HATALI kopyaları (günlük GHI hatası,
+# saatlik sıcaklık hatası). Sabit çarpan hatası kalibrasyonda verime gömülür; bu yüzden kaynak farkı rastgele günlük hatayla kurulur.
+def scada_uret(plant: dict, md, *, eta_bos: float = 0.85, gurultu: float = 0.02, tohum: int = 1):
+    """Sentetik ölçüm (SCADAData): ürün fizik zinciri × küçük saatlik ölçüm gürültüsü; tepe kurulu güçle sınırlı."""
+    from pvquant.io.scada import SCADAData
+    p = model_ciktisi(md, plant_spec(plant, {"eta_bos": eta_bos}))["p_ac_kw"].astype(float)
+    p = (p * np.exp(np.random.default_rng(tohum).normal(0.0, gurultu, len(p)))).clip(lower=0.0, upper=float(plant.get("ac_limit_kw") or plant["capacity_kwp"]))
+    return SCADAData(power_kw=p, energy_kwh=None, poa_irradiance=None, temp_ambient=None, temp_module=None, wind_speed=None,
+                     plant_name=str(plant.get("name") or "sentetik"), timestep_minutes=60)
+
+
+def kaynak_meteo(md, *, ghi_sigma: float = 0.0, temp_sigma: float = 0.0, tohum: int = 1, son_dilim_ghi_sigma: float | None = None, son_oran: float = 0.2,
+                 kaynaklar: dict | None = None, kapsama: dict | None = None, denenen: dict | None = None, plan: dict | None = None):
+    """Gerçek havadan bir «kaynak» türetir: gün başına lognormal GHI hatası (σ = ghi_sigma), saatlik sıcaklık hatası (σ = temp_sigma °C).
+    `son_dilim_ghi_sigma` verilirse serinin son `son_oran` kısmında GHI hatası o σ ile kurulur (son sınama diliminde bozulma senaryosu).
+    Künye `meteo_motoru` biçiminde ({plan, bilesenler{ghi,temp,wind: kaynak/kapsama/denenen}})."""
+    ix = md.ghi.index
+    rng = np.random.default_rng(tohum)
+    gun = pd.Index(ix.floor("D"))
+    tekil = gun.unique()
+    sig = np.full(len(tekil), float(ghi_sigma))
+    if son_dilim_ghi_sigma is not None:
+        sig[int(len(tekil) * (1 - son_oran)):] = float(son_dilim_ghi_sigma)
+    carpan = pd.Series(np.exp(rng.normal(0.0, 1.0, len(tekil)) * sig), index=tekil).reindex(gun).values
+    ghi = pd.Series(np.clip(md.ghi.values * carpan, 0, None), index=ix)
+    temp = pd.Series(md.temp_air.values + rng.normal(0.0, 1.0, len(ix)) * float(temp_sigma), index=ix)
+    k = {"ghi": "nwp_arsiv", "temp": "nwp_arsiv", "wind": "nwp_arsiv", **(kaynaklar or {})}
+    kap = {"ghi": 1.0, "temp": 1.0, "wind": 1.0, **(kapsama or {})}
+    kunye = {"surum": "M1", "plan": {"ghi": "otomatik", "temp": "otomatik", "wind": "otomatik", **(plan or {})},
+             "bilesenler": {b: {"kaynak": k[b], "kapsama": kap[b], "denenen": list((denenen or {}).get(b, [k[b]]))} for b in ("ghi", "temp", "wind")}, "atif": []}
+    return meteo_kopya(md, ghi=ghi, temp_air=temp, kunye=kunye, kaynak="sentetik-" + k["ghi"], nwp_model="sentetik")
+
+
+def meteo_getirici(md, ayarlar: dict):
+    """`deney_service.karsilastir` için enjekte edilen getirici. `ayarlar`: plan anahtarı → `kaynak_meteo` argümanları ya da {"hata": "..."}.
+    Plan anahtarı: 'otomatik' ya da 'ghi=nasa_power', 'temp=era5' … (otomatik olmayan bileşenler, alfabetik, virgülle)."""
+    def _anahtar(plan: dict | None) -> str:
+        d = {b: v for b, v in sorted((plan or {}).items()) if v != "otomatik"}
+        return ",".join(f"{b}={v}" for b, v in d.items()) or "otomatik"
+
+    def getir(plant, idx, meteo_plan=None):
+        a = dict(ayarlar.get(_anahtar(meteo_plan)) or {"hata": "bu plan için kaynak tanımlı değil"})
+        if a.get("hata"):
+            raise RuntimeError(a["hata"])
+        elle = {b: v for b, v in (meteo_plan or {}).items() if v != "otomatik"}
+        a.setdefault("kaynaklar", {})
+        a["kaynaklar"] = {**elle, **a["kaynaklar"]}
+        return kaynak_meteo(md, plan=elle, **a)
+    return getir
+
+
+def bolgesel_girdiler(n_santral: int = 4, *, tenant_id: str = "sentetik-kurulus", bas: str = "2026-04-01", gun: int = 120, aday_ghi_sigma: float = 0.03,
+                      oto_ghi_sigma: float = 0.12, aday_son_dilim_sigma: float | None = None, konumlar=None, tohum: int = TOHUM) -> list[dict]:
+    """Aynı kuruluşun `n_santral` sentetik santrali (varsayılan İç Anadolu kutusunda, birbirine yakın). Otomatik zincirin GHI'si günlük
+    σ=`oto_ghi_sigma` hatalı; aday `ghi=nasa_power` kaynağı σ=`aday_ghi_sigma` (aday_son_dilim_sigma verilirse son dilimde o kadar bozuk).
+    `temp=era5` saatlik 1 °C hatalı (fark ölçülemeyecek kadar küçük), `temp=nasa_power` planı kaynak erişimi yok diye uygulanamaz."""
+    konumlar = konumlar or [(37.9 + 0.15 * i, 32.5 + 0.2 * i) for i in range(n_santral)]
+    out = []
+    for i, (lat, lon) in enumerate(konumlar):
+        plant = santral(1000.0 + 100.0 * i, lat=lat, lon=lon, ad=f"Sentetik GES {i + 1}", id=f"sentetik-ges-{i + 1}", tenant_id=tenant_id)
+        md = meteo(bas, gun, lat=lat, lon=lon, tohum=tohum + i)
+        ayar = {"otomatik": {"ghi_sigma": oto_ghi_sigma, "tohum": tohum + 100 + i},
+                "ghi=nasa_power": {"ghi_sigma": aday_ghi_sigma, "son_dilim_ghi_sigma": aday_son_dilim_sigma, "tohum": tohum + 200 + i,
+                                   "kaynaklar": {"ghi": "nasa-power", "temp": "nasa-power", "wind": "nasa-power"}},
+                "temp=era5": {"ghi_sigma": oto_ghi_sigma, "temp_sigma": 1.0, "tohum": tohum + 100 + i, "kaynaklar": {"temp": "era5-cds"}},
+                "temp=nasa_power": {"hata": "kaynak erişimi yok (sentetik senaryo)"}}
+        out.append({"plant": plant, "scada": scada_uret(plant, md, tohum=tohum + 300 + i), "meteo_getir": meteo_getirici(md, ayar),
+                    "deney_id": f"t5-e-{i + 1}", "olusturma": "2026-08-01T00:00:00+00:00"})
+    return out
