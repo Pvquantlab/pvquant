@@ -60,7 +60,7 @@ def hazirla(df: pd.DataFrame, tenant_id=None, plant_id=None) -> tuple[pd.DataFra
     eksik = [k for k in ZORUNLU if df is None or k not in df.columns]
     if eksik:
         raise ValueError("seçim girdisinde eksik sütun: " + ", ".join(eksik))
-    d = df.copy()
+    d = df.copy().reset_index(drop=True)   # girdi indeksi (yinelenen etiketler dâhil) seçimi etkilemez
     for ad, varsayilan in (("tenant_id", None), ("plant_id", None), ("etiket", kk.ETIKET_YAYIN), ("model", ""), ("meteo_source", ""),
                            ("nwp_kosu_zamani", pd.NaT), ("geri_dusus", None), ("mod_istenen", None), ("p10_kw", np.nan), ("p90_kw", np.nan),
                            ("gercek_kw", np.nan)):
@@ -134,12 +134,14 @@ def kosu_sec(df: pd.DataFrame, kural: str = "ana_karne", *, kanal: str = "golge"
     kanitsiz = k[k["dongu"].isna()]
     rapor["nwp_kanitsiz"] = {"satir": len(kanitsiz), "saat": int(kanitsiz["ts_utc"].nunique()), "modlar": sorted(kanitsiz["mode"].unique().tolist()),
                              "not": "NWP yayını kanıtlanamayan satırlar ana kıyasa girmez; ayrı incelenir (kosu_sec_nwp_kanitsiz)"}
-    k = _kovala(k[k["dongu"].notna()], kural, rapor)
+    k = k[k["dongu"].notna()]
+    if not k.empty:
+        k = _kovala(k, kural, rapor)
     if k.empty:
         rapor.update(secilen_satir=0, tekrar_grubu=0, celiskili=[], gercek_celiskili_saat=[], eksik_mod_saat={})
         return pd.DataFrame(columns=SECIM_KOLONLARI), rapor
     if kural == "program":
-        son = k.sort_values(["_gun", "run_at", "dongu"]).groupby("_gun")["dongu"].transform("last")
+        son = k.sort_values(["_gun", "run_at", "dongu"]).groupby("_gun")["dongu"].transform("last").reindex(k.index)
         k = k[k["dongu"] == son].drop(columns=["_gun"])
     else:
         k = k[k["dongu"] == k.groupby(["ts_utc", "kova"])["dongu"].transform("min")]

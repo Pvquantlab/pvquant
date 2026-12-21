@@ -14,15 +14,15 @@ from pvquant.db import bakim_baglami, sistem_baglami
 TABLOLAR = ("mod_c_aktivasyon", "ml_models", "forecast_values", "forecast_runs", "scada_hourly", "konformal_ayar", "calibrations")
 
 
-def kurulus_olustur(ad: str, kapasite: float = 1000.0) -> tuple[str, dict]:
+def kurulus_olustur(ad: str, kapasite: float = 1000.0, params: dict | None = None) -> tuple[str, dict]:
     tid, pid = str(uuid.uuid4()), str(uuid.uuid4())
     with sistem_baglami() as s:
         s.execute(text("INSERT INTO tenants(id, name, status) VALUES(:t, :a, 'active')"), {"t": tid, "a": f"t5-{ad}-{tid[:8]}"})
         s.execute(text("INSERT INTO plants(id, tenant_id, name, capacity_kwp, ac_limit_kw, lat, lon, tz, tilt, azimuth, panel_tech, params_json) "
-                       "VALUES(:p, :t, :a, :k, :k, 37.9, 32.5, 'Europe/Istanbul', 25, 180, 'bifacial', '{}')"),
-                  {"p": pid, "t": tid, "a": f"T5 {ad} GES", "k": kapasite})
+                       "VALUES(:p, :t, :a, :k, :k, 37.9, 32.5, 'Europe/Istanbul', 25, 180, 'bifacial', CAST(:pj AS jsonb))"),
+                  {"p": pid, "t": tid, "a": f"T5 {ad} GES", "k": kapasite, "pj": json.dumps(params or {})})
     return tid, {"id": pid, "tenant_id": tid, "name": f"T5 {ad} GES", "capacity_kwp": kapasite, "ac_limit_kw": kapasite, "lat": 37.9, "lon": 32.5,
-                 "tz": "Europe/Istanbul", "tilt": 25.0, "azimuth": 180.0, "panel_tech": "bifacial", "params_json": {}}
+                 "tz": "Europe/Istanbul", "tilt": 25.0, "azimuth": 180.0, "panel_tech": "bifacial", "params_json": dict(params or {})}
 
 
 def kurulus_sil(tid: str) -> None:
@@ -36,7 +36,7 @@ def kurulus_sil(tid: str) -> None:
 
 @pytest.fixture()
 def iki_kurulus():
-    (t1, p1), (t2, p2) = kurulus_olustur("K1"), kurulus_olustur("K2")
+    (t1, p1), (t2, p2) = kurulus_olustur("K1", params={"segment": "lisansli_serbest"}), kurulus_olustur("K2", params={"segment": "lisansli_serbest"})
     try:
         yield {"K1": (t1, p1), "K2": (t2, p2)}
     finally:
