@@ -225,7 +225,7 @@ def test_degerlendirme_ozeti_ekran_alanlarindan_kurulur():
     d = my.durum_saf(girdi(29, atla=(29,), c_wmape=31.0))
     o = my.ozet_metni(d)
     assert "Mod C değerlendirme özeti: Sentetik GES" in o and "Eşleşmiş gözlem günü: 29 / 30 (eksik 1 gün)" in o and "Mod C: hata %31,0, sapma +%1,5" in o
-    assert "Dengesizlik maliyeti farkı (Mod C eksi Mod B): \u2212450 TL, 250 ortak saat (varsayımsal)" in o and "Ön kontrol: açık engel var" in o
+    assert "Dengesizlik maliyeti farkı (Mod B eksi Mod C; artı = C ucuz): +450 TL, 250 ortak saat (varsayımsal)" in o and "Ön kontrol: açık engel var" in o
     assert "- Mod C ölçütleri: karşılanmadı" in o and "- Genel anahtar: karşılandı (açık)" in o and o.endswith("30 gün gözlem tek başına izin vermez.")
     assert my.ozet_metni(my.durum_saf(girdi(30))).count("karşılandı") == 9          # sekiz adım + sonuç satırı
 

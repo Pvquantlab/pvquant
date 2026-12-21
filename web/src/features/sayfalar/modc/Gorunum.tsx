@@ -25,7 +25,7 @@ const SOL = { textAlign: "left" as const };
 const DURUM_ETIKET = ["Müşteriye sunulan tahmin", "Geri dönüş gerekçesi", "Paralel tahmin (gölge)", "Son ölçüm", "Hibrit model", "Kalibrasyon bağı", "Santral onayı", "Genel anahtar", "Tahmin anındaki ön hüküm"] as const;
 const KANIT_ETIKET = ["Eşleşmiş farklı gün", "Eksik gün", "Yinelenen kayıt", "Paralel tahminde eksik mod"] as const;
 const METRIK_SUTUN: readonly IskeletSutun[] = [{ ad: "Mod", sol: true, tur: "metin" }, { ad: "Hata (WMAPE)" }, { ad: "Sapma" }, { ad: "Mod B'ye göre" }, { ad: "Aralık içinde kalan" },
-  { ad: "Aralık genişliği" }, { ad: "Dengesizlik maliyeti" }, { ad: "B eksi aday (TL)" }];
+  { ad: "Aralık genişliği" }, { ad: "Dengesizlik maliyeti" }, { ad: "B eksi aday farkı" }];
 const ADIM_SUTUN: readonly IskeletSutun[] = [{ ad: "Adım", sol: true, tur: "metin" }, { ad: "Durum", sol: true, tur: "rozet" }, { ad: "Değer", sol: true, tur: "metin" }, { ad: "Açıklama", sol: true, tur: "metin" }];
 
 function Kunye({ satirlar }: { satirlar: Satir[] }) {
