@@ -1,18 +1,19 @@
 /** Ornek veri — Konya GES'in 30 Tem 2026 kosusundan. API baglanana kadar. */
 import type { FinansRisk, SantralOzeti, TahminSerisi, Karne } from "./types";
 import { donemEtiket } from "../lib/donem";
+import { aralikSaati, gunBasi, gunEkle, gunFarki, gunIso, haftaGunu, PIYASA_TZ, yerelAn, yerelGun } from "../lib/takvim";   // T4.5-C (F-17): örnek kipin takvimi cihazdan bağımsız, piyasa diliminde
 
 const PROFIL = [0, 0, 0, 0, 0, 40, 300, 900, 1500, 1620, 2600, 3300,
                 3560, 3560, 3560, 3400, 2900, 2100, 1300, 500, 60, 0, 0, 0];
 
 /** T4.3 (19.12.2026, F-01): ÖRNEK KİPİN ORTAK SENTETİK ZAMAN ÇİZELGESİ — son geçerli SCADA ölçümü = son TAMAMLANMIŞ saat (şimdi − 1 saat, saate yuvarlı; sanal saat varsa onu izler).
  *  Özet şeridi (son veri · tazelik) ve finansal etki (ölçülen saat) aynı değeri kullanır; bu saatten sonrası hiçbir dönemde ölçülmüş sayılmaz. Kesinti örneği: ornekFinansalEtki(kod, bugun, { sonOlcum }). */
-export function ornekSonOlcum(simdi = new Date()): Date { const d = new Date(simdi); d.setMinutes(0, 0, 0); d.setHours(d.getHours() - 1); return d; }
+export function ornekSonOlcum(simdi = new Date()): Date { return new Date(Math.floor(simdi.getTime() / 36e5) * 36e5 - 36e5); }   // T4.5-C: saat yuvarlaması mutlak anda (cihaz diliminden bağımsız)
 export function ornekSaglik(simdi = new Date()): SantralOzeti["saglik"] {
   // Paket 6 (F-14): örnek kip SUNUCU SÖZLÜĞÜNÜ üretir — kod «taze» / «gecikmis», eşik 48 saat (kalite_sozlugu.TAZELIK_ESIK_SAAT), etiketler aynı.
   // Eski örnek «guncel» kodu ve 6 saat eşiği kullanıyordu; arayüz yalnız onu sağlıklı sayınca gerçek sunucunun «taze» kodu sarı ışık yakıyordu.
   const son = ornekSonOlcum(simdi); const ham = (simdi.getTime() - son.getTime()) / 36e5; const yas = Math.round(ham * 10) / 10; const gecikmis = ham > 48;
-  return { son_scada: son.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" }), son_scada_iso: son.toISOString(), kesinti_gun: Math.floor(ham / 24), islenen_saat: 5781, anomali: 11737,
+  return { son_scada: son.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric", timeZone: PIYASA_TZ }), son_scada_iso: son.toISOString(), kesinti_gun: Math.floor(ham / 24), islenen_saat: 5781, anomali: 11737,
     veri_durumu: { kod: gecikmis ? "gecikmis" : "taze", nitelik: gecikmis ? "gecikmis" : "olculmus", etiket: gecikmis ? `son ölçüm ${Math.floor(ham / 24)} gün önce` : "veri güncel", yas_saat: yas } };
 }
 export const ornekOzet: SantralOzeti = {
@@ -67,7 +68,7 @@ export function ornekTahmin(ufuk: "24h" | "72h" | "7d" | "16d"): TahminSerisi {
     const d = saatlik.slice(g * 24, g * 24 + 24);
     const t = (k: "p50_kw" | "p10_kw" | "p90_kw") =>
       Math.round(d.reduce((a, s) => a + (s[k] ?? 0), 0));
-    return { tarih: new Date(bas + g * 86_400_000).toISOString().slice(0, 10),
+    return { tarih: yerelGun(bas + g * 86_400_000, PIYASA_TZ),   // T4.5-C: örnek santralin yerel günü (eskiden UTC günü: 30 Tem yerine 29 Tem)
              p50_kwh: t("p50_kw"), p10_kwh: t("p10_kw"), p90_kwh: t("p90_kw") };
   });
   return { mod: "C", model: "hybrid_residual", kosu_zamani: "2026-07-30T12:58:48Z",
@@ -153,28 +154,32 @@ export function ornekFinansRisk(plantId: string): FinansRisk {
 
 /** T4 (19.12.2026): örnek kipte dönem bilgisi seçilen koddan türetilir (eskiden sabit «Ekim 2026 / 744 saat» dönüyordu; seçici Haziran derken sonuç Ekim yazıyordu).
  *  Biçimler lib/donem ile aynı: YYYY-MM-DD | YYYY-Wnn | YYYY-MM | YYYY-QN | YYYY. Süren dönem bugüne (sanal saat) kırpılır. Parasal değerler örnek veri olarak sabittir. */
-const _iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-/** T4.3 (F-02): üç olgu ayrı — (1) TAKVİM aralığı [bas, bit); (2) dönem SÜRÜYOR mu: bas ≤ bugün00 < bit; (3) KAYIT penceresi: son gece hesabı (03:55 TSİ, ≤ şimdi)
+/** T4.3 (F-02): üç olgu ayrı — (1) TAKVİM aralığı [bas, bit); (2) dönem SÜRÜYOR mu: bas ≤ bugün < bit; (3) KAYIT penceresi: son gece hesabı (03:55 TSİ, ≤ şimdi)
  *  önceki günün sonuna kadar hesaplar → pencere [bas, min(bit, hesapGünü 00:00)). kirpildi = pencere < takvim (kapanmamış dönem KESİN kayıt gibi görünmez; hesap zamanı gelecekte olamaz).
- *  Dönemin son gününde (ör. 31 Ara öğlen) dönem sürüyor, pencere 30 Ara sonu; ertesi gün 01:00'de dönem kapandı ama kayıt henüz yok → yine kırpılmış (kesin değil), hesap zamanı dünkü 03:55. */
-export function sonGeceHesabi(simdi = new Date()): Date { const h = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate(), 3, 55, 0, 0); if (h > simdi) h.setDate(h.getDate() - 1); return h; }
+ *  Dönemin son gününde (ör. 31 Ara öğlen) dönem sürüyor, pencere 30 Ara sonu; ertesi gün 01:00'de dönem kapandı ama kayıt henüz yok → yine kırpılmış (kesin değil), hesap zamanı dünkü 03:55.
+ *  T4.5-C (F-17): «bugün», «03:55» ve gün sınırları CİHAZIN değil örnek santralin (piyasa, Europe/Istanbul) dilimindedir. Eskiden cihaz yerelinden
+ *  hesaplanıp sonuna sabit «+03:00» ekleniyordu: Tokyo cihazında hesap zamanı gelecekte, UTC ve New York cihazında kapanmış ay «süren» görünüyordu. */
+export function sonGeceHesabi(simdi = new Date()): Date {
+  const bugun = yerelGun(simdi, PIYASA_TZ); const h = yerelAn(bugun, 3, 55, PIYASA_TZ);
+  return new Date(h > simdi.getTime() ? yerelAn(gunEkle(bugun, -1), 3, 55, PIYASA_TZ) : h);
+}
 export function ornekDonem(kod: string, bugun = new Date()): { tur: "gun" | "hafta" | "ay" | "ceyrek" | "yil"; kod: string; bas: string; bit: string; etiket: string; kirpildi: boolean; gun: number; saat: number; tz: string;
                                                              suren: boolean; takvim_bit: string; takvim_saat: number; hesap: Date } {
-  let tur: "gun" | "hafta" | "ay" | "ceyrek" | "yil" = "ay"; let bas: Date; let bit: Date; let m: RegExpExecArray | null;
-  if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(kod))) { tur = "gun"; bas = new Date(+m[1], +m[2] - 1, +m[3]); bit = new Date(+m[1], +m[2] - 1, +m[3] + 1); }
-  else if ((m = /^(\d{4})-W(\d{2})$/.exec(kod))) { tur = "hafta"; const o4 = new Date(+m[1], 0, 4); const pzt = new Date(o4); pzt.setDate(o4.getDate() - ((o4.getDay() + 6) % 7) + (+m[2] - 1) * 7); bas = pzt; bit = new Date(pzt); bit.setDate(pzt.getDate() + 7); }
-  else if ((m = /^(\d{4})-Q([1-4])$/.exec(kod))) { tur = "ceyrek"; bas = new Date(+m[1], (+m[2] - 1) * 3, 1); bit = new Date(+m[1], +m[2] * 3, 1); }
-  else if ((m = /^(\d{4})$/.exec(kod))) { tur = "yil"; bas = new Date(+m[1], 0, 1); bit = new Date(+m[1] + 1, 0, 1); }
-  else { const mm = /^(\d{4})-(\d{2})$/.exec(kod) ?? ["", String(bugun.getFullYear()), String(bugun.getMonth() + 1)]; bas = new Date(+mm[1], +mm[2] - 1, 1); bit = new Date(+mm[1], +mm[2], 1); }
-  const bugun00 = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate());
-  const suren = bas <= bugun00 && bugun00 < bit;
-  const hesap = sonGeceHesabi(bugun); const kayitBit = new Date(hesap.getFullYear(), hesap.getMonth(), hesap.getDate());
+  let tur: "gun" | "hafta" | "ay" | "ceyrek" | "yil" = "ay"; let bas: string; let bit: string; let m: RegExpExecArray | null;
+  const bugunGun = yerelGun(bugun, PIYASA_TZ);
+  const ayBasi = (y: number, a: number) => { let yy = y, aa = a; while (aa > 12) { aa -= 12; yy += 1; } return gunIso(yy, aa, 1); };
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(kod))) { tur = "gun"; bas = gunIso(+m[1], +m[2], +m[3]); bit = gunEkle(bas, 1); }
+  else if ((m = /^(\d{4})-W(\d{2})$/.exec(kod))) { tur = "hafta"; const o4 = gunIso(+m[1], 1, 4); bas = gunEkle(o4, -(haftaGunu(o4) - 1) + (+m[2] - 1) * 7); bit = gunEkle(bas, 7); }
+  else if ((m = /^(\d{4})-Q([1-4])$/.exec(kod))) { tur = "ceyrek"; bas = gunIso(+m[1], (+m[2] - 1) * 3 + 1, 1); bit = ayBasi(+m[1], +m[2] * 3 + 1); }
+  else if ((m = /^(\d{4})$/.exec(kod))) { tur = "yil"; bas = gunIso(+m[1], 1, 1); bit = gunIso(+m[1] + 1, 1, 1); }
+  else { const mm = /^(\d{4})-(\d{2})$/.exec(kod) ?? ["", bugunGun.slice(0, 4), bugunGun.slice(5, 7)]; bas = gunIso(+mm[1], +mm[2], 1); bit = ayBasi(+mm[1], +mm[2] + 1); }
+  const suren = bas <= bugunGun && bugunGun < bit;   // «YYYY-MM-DD» metinleri sözlük sırasıyla karşılaştırılır
+  const hesap = sonGeceHesabi(bugun); const kayitBit = yerelGun(hesap, PIYASA_TZ);
   const pencereBit = kayitBit < bit ? kayitBit : bit; const kirpildi = pencereBit < bit;
-  const gunSay = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 86_400_000));
-  const gun = pencereBit > bas ? gunSay(bas, pencereBit) : 0;
+  const gun = pencereBit > bas ? gunFarki(bas, pencereBit) : 0;
   // pencere boşsa (gelecek dönem ya da gece hesabı henüz yok) takvim aralığı korunur, saat 0 → «gece hesabı henüz yok»; kesin kayıt gibi görünmez
-  return { tur, kod, bas: _iso(bas), bit: _iso(pencereBit > bas ? pencereBit : bit), etiket: donemEtiket(kod), kirpildi, gun, saat: gun * 24, tz: "Europe/Istanbul",
-           suren, takvim_bit: _iso(bit), takvim_saat: gunSay(bas, bit) * 24, hesap };
+  return { tur, kod, bas, bit: pencereBit > bas ? pencereBit : bit, etiket: donemEtiket(kod), kirpildi, gun, saat: gun > 0 ? aralikSaati(bas, pencereBit, PIYASA_TZ) : 0, tz: PIYASA_TZ,
+           suren, takvim_bit: bit, takvim_saat: aralikSaati(bas, bit, PIYASA_TZ), hesap };
 }
 /** T4.2 (19.12.2026): tek saat kümesinden TUTARLI sentetik örnek — Ekim 2026 (744 saat) kontrol örneğiyle birebir; diğer dönemler aynı saatlik oranlardan türer.
  *  Varsayımlar (açıkça): ölçümsüz saatler = eksik SCADA kaydı (takvimin ~1/31'i, en az 1 saat; 19/24'ü eksik kayıt, 5/24'ü sabit-donmuş bayrağı), bu saatler gece
@@ -196,7 +201,7 @@ export function ornekSaatKumesi(S: number) {
 /** T4.3: bugun ve secenek.sonOlcum test/kesinti örneği içindir; üretimde ikisi de saatten gelir */
 export const ornekFinansalEtki = (kod = "2026-10", bugun = new Date(), secenek?: { sonOlcum?: Date }) => _ornekFinansOlustur(ornekDonem(kod, bugun), bugun, secenek?.sonOlcum ?? ornekSonOlcum(bugun));
 /** T4.3 (F-01): ölçülmüş saat üst sınırı — pencere başından son geçerli ölçümün bittiği saate kadar (sonOlcum + 1 saat) */
-const _olcumSiniri = (basIso: string, S: number, sonOlcum: Date): number => Math.max(0, Math.min(S, Math.floor((sonOlcum.getTime() + 36e5 - new Date(`${basIso}T00:00:00`).getTime()) / 36e5)));
+const _olcumSiniri = (basIso: string, S: number, sonOlcum: Date): number => Math.max(0, Math.min(S, Math.floor((sonOlcum.getTime() + 36e5 - gunBasi(basIso, PIYASA_TZ)) / 36e5)));
 const _ornekFinansOlustur = (D: ReturnType<typeof ornekDonem>, simdi: Date, sonOlcum: Date = ornekSonOlcum(simdi)) => {
   const K0 = ornekSaatKumesi(D.saat); const sinir = _olcumSiniri(D.bas, D.saat, sonOlcum);
   const olculen = Math.min(K0.olculen, sinir), sonrasi = K0.olculen - olculen;                 // son ölçümden sonraki pencere saatleri ölçülmüş sayılmaz (kesinti)
@@ -216,9 +221,9 @@ const _ornekFinansOlustur = (D: ReturnType<typeof ornekDonem>, simdi: Date, sonO
   const k1 = _yuz(16300 * f), k2 = _yuz(20800 * f), k4 = _yuz(48900 * f), kayipKwh = k1 + k2, kayipTl = kayipKwh * 2;   // 2 TL/kWh = tarife
   const mumkun = Math.round(365 * f), veri = Math.round(341 * f), dogrulamaN = Math.round(360 * f);
   const refGelir = _yuz(2515200 * olculen / 720), dKayip = -_yuz(47900 * hesap / 712), perfToplam = refGelir + dKayip + kupst;
-  const hesapTarihi = D.kirpildi ? D.hesap : new Date(`${D.bit}T03:55:00`);   // kırpılmış: son gece hesabı (≤ şimdi); kapanmış ve tam: dönem bitiş gününün gece hesabı
-  const hesapGun = _iso(hesapTarihi); const hesapZamani = `${hesapGun}T03:55:00+03:00`;
-  const ufukBas = new Date(`${hesapGun}T00:00:00`); const ufukBit = new Date(ufukBas); ufukBit.setDate(ufukBas.getDate() + 7);
+  const hesapTarihi = D.kirpildi ? D.hesap : new Date(yerelAn(D.bit, 3, 55, PIYASA_TZ));   // kırpılmış: son gece hesabı (≤ şimdi); kapanmış ve tam: dönem bitiş gününün gece hesabı
+  const hesapGun = yerelGun(hesapTarihi, PIYASA_TZ); const hesapZamani = `${hesapGun}T03:55:00+03:00`;   // T4.5-C: gün piyasa diliminde → «+03:00» eki doğru (Türkiye yıl boyu UTC+3)
+  const ufukBas = hesapGun; const ufukBit = gunEkle(hesapGun, 7);
   const kayipKapsam = Math.max(0, S - eksik - Math.round(19 * S / 744));
   const dislanan: Record<string, number> = {}; if (eksikKayit) dislanan.eksik = eksikKayit; if (frozen) dislanan["bayrak:frozen_value"] = frozen;
   const b = [
@@ -255,7 +260,7 @@ const _ornekFinansOlustur = (D: ReturnType<typeof ornekDonem>, simdi: Date, sonO
       kayip: { durum: "ok", mumkun_saat: mumkun, veri_saat: veri, epi: 0.94, toplam_kayip_kwh: kayipKwh, toplam_kayip_tl: kayipTl, fiyatsiz_saat: 0 }, fiyat: { kaynak: "tarife", tip: "sabit", senaryo_saat: 0, etiket: "sabit tarife" }, sozlesme: null,
       bilesenler: [b[4], b[5]], notlar: ["Üretim düşüklüğü, hava tahmini girdili fizik beklentisi ile gerçekleşen arasındaki farkın neden sınıflarıdır; TL karşılığı gelir kaybı tahminidir, uzlaştırma kalemi değildir.", "Program ile gerçekleşen arasındaki fark tahmin hatasıdır; mali karşılığı enerji dengesizlik tutarı ve KGÜP sapma tutarıdır."] },
     maruziyet: { program_mwh: 286.4, saat: 168, kaynak: { bildirilen: 24, son_tahmin: 144 }, gecmis_gun: 30, oran_tl_mwh: { p25: -73.4, p50: -48.9, p75: -21.0 }, aralik_tl: { p25: -21000, p50: -14000, p75: -6000 }, nitelik: "senaryo",
-      notlar: ["İleriye dönük maruziyet senaryodur: gelecek günlerin programı × son dönemde planlanan MWh başına gerçekleşen net uzlaştırma tutarının dağılımı (çeyrekler)."], bilesenler: [b[6]], ufuk: { bas: _iso(ufukBas), bit: _iso(ufukBit), gun: 7, gecmis_gun_pencere: 30 } },
+      notlar: ["İleriye dönük maruziyet senaryodur: gelecek günlerin programı × son dönemde planlanan MWh başına gerçekleşen net uzlaştırma tutarının dağılımı (çeyrekler)."], bilesenler: [b[6]], ufuk: { bas: ufukBas, bit: ufukBit, gun: 7, gecmis_gun_pencere: 30 } },
     bilesenler: b, toplam, toplam_etiket: "nakit merceği (C1): pozisyon × fiyat + EDT(+) − EDT(−) − KÜPST (net; resmî satırlar, DSG, referans gelir, kayıp, göstergeler, üretim düşüklüğü ve maruziyet toplama girmez)",
     // F0/F1 (02.12.2026): mercekler TEMSİLİ — sabit tarife rejimi: nakit = UEVM×tarife + EDT − KÜPST (sorumlu beyanı yok → senaryo); performans = UEVM×PTF referansı − kayıp − KÜPST (bilgi)
     mercekler: {

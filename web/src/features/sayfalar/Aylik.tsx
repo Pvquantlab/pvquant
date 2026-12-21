@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi, hataDurumu } from "../../api/client";
+import { PIYASA_TZ, yerelParca } from "../../lib/takvim";   // T4.5-C (F-16)
 import type { AylikBeklenti, SantralOzeti, Bankable, PDegerleri, Performans } from "../../api/types";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
@@ -164,7 +165,7 @@ export function Aylik({ plantId }: { plantId: string }) {
     </Sayfa>);
   if (!b) return aylikCerceve();   // erişilmez (birikiyor null'u karşılar); tip daraltma
 
-  const buAy = new Date().getMonth() + 1;
+  const buAy = yerelParca(new Date(), bellekten.santralTz(plantId)).m;   // T4.5-C (F-16): içinde bulunulan ay santralin diliminde; cihaz saat dilimi kartı değiştirmez
   const k = b.beklenti.find((r) => r.ay === buAy);
   const hesap = new Date(b.hesap_zamani).toLocaleDateString("tr-TR",
     { day: "numeric", month: "short", year: "numeric" });
@@ -437,7 +438,7 @@ const BANKABLE_ISK = (
     <div style={{ marginTop: 10 }}><MetinIskeleti satir={2} /></div>
   </>);
 function aylikCerceve() {
-  const ay = AYLAR[new Date().getMonth()];
+  const ay = AYLAR[yerelParca(new Date(), PIYASA_TZ).m - 1];
   return (
     <Sayfa baslik="Aylık beklenti" alt="Uzun dönem iklim verisinden aylık üretim aralığı; günlük tahminden bağımsızdır.">
       <div className="akis">

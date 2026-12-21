@@ -178,21 +178,30 @@ def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = 
     ol = olaylar(tenant_id, plant, d["bas"], d["bit"])
     uretim = float(df["kwh"].fillna(0).sum()); beklenen = float(df["p50_kwh"].fillna(0).sum())
     saat_t = int(df["saat"].sum()); p50_var = bool(df["p50_kwh"].notna().any())
+    # T4.5-C (F-12): süren dönemde henüz yaşanmamış saat EKSİK ölçüm değildir. Gerçek zamanda (bugun verilmeden) beklenen saat = şimdiye kadar
+    # tamamlanan saatler (ölçülü saat daha fazlaysa o: içinde bulunulan saatin ölçümü gelmiş olabilir). `bugun` verilmişse (sınama, geçmiş
+    # tarihli üretim) saat içi an bilinmez → pencere saati (eski davranış). Kapanmış dönemde değişiklik yok.
+    from pvquant.ext.platform import finans as _fn
+    beklenen_saat = d["saat"]
+    if bugun is None and d.get("suruyor"):
+        beklenen_saat = min(d["saat"], max(_fn.tamamlanan_saat(d), saat_t))
     ortak = df["kwh"].notna() & df["p50_kwh"].notna()
     u_o = float(df.loc[ortak, "kwh"].sum()); b_o = float(df.loc[ortak, "p50_kwh"].sum())
     # 02.11 inceleme (veri bütünlüğü): ölçüm hiç yoksa üretim 0 değil «yok» (None); beklenen de arşivde gün başı tahmini yoksa None.
     ozet = {"uretim_kwh": (round(uretim, 1) if saat_t > 0 else None), "beklenen_kwh": (round(beklenen, 1) if p50_var else None), "ortak_gun": int(ortak.sum()), "sapma_pct": (round((u_o - b_o) / b_o * 100, 1) if b_o > 0 else None),
-            "gun_sayisi": int(len(df)), "veri_gun": int((df["saat"] > 0).sum()), "saat": int(df["saat"].sum()), "beklenen_saat": d["saat"],
-            "kapsam_pct": round(float(df["saat"].sum()) / d["saat"] * 100, 1) if d["saat"] else None,
+            "gun_sayisi": int(len(df)), "veri_gun": int((df["saat"] > 0).sum()), "saat": int(df["saat"].sum()), "beklenen_saat": beklenen_saat,
+            "kapsam_pct": round(float(df["saat"].sum()) / beklenen_saat * 100, 1) if beklenen_saat else None,
             "olay": len(ol), "ariza": sum(1 for o in ol if o["ariza"]), "en_iyi_gun": None, "en_dusuk_gun": None}
     # veri durumu: tam (ölçülü saat ≥ %99,5) | kismi | yok — önizleme, HTML ve JSON aynı sınıfı taşır; eksik saat tahminle doldurulmaz
     kp = ozet["kapsam_pct"] or 0.0
     ozet["veri_durumu"] = "yok" if saat_t == 0 else ("tam" if kp >= 99.5 else "kismi")
-    ozet["veri_durumu_metni"] = {"yok": f"Veri yok: dönemde geçerli SCADA ölçümü yok; üretim, sapma ve performans oranı verilmez ({d['saat']} saat beklenirdi).",
-                                 "tam": f"Tam: dönemin {d['saat']} saatinin {saat_t}'i ölçülü.",
-                                 "kismi": f"Kısmi: {saat_t}/{d['saat']} saat ölçülü (%{kp:.0f}); toplamlar yalnız ölçülü saatleri kapsar, eksik saatler tahminle doldurulmaz."}[ozet["veri_durumu"]]
-    if d.get("kirpildi"):
+    ozet["veri_durumu_metni"] = {"yok": f"Veri yok: dönemde geçerli SCADA ölçümü yok; üretim, sapma ve performans oranı verilmez ({beklenen_saat} saat beklenirdi).",
+                                 "tam": f"Tam: dönemin {beklenen_saat} saatinin {saat_t}'i ölçülü.",
+                                 "kismi": f"Kısmi: {saat_t}/{beklenen_saat} saat ölçülü (%{kp:.0f}); toplamlar yalnız ölçülü saatleri kapsar, eksik saatler tahminle doldurulmaz."}[ozet["veri_durumu"]]
+    if d.get("suruyor", d.get("kirpildi")):   # T4.5-C (F-02): dönemin son gününde de süren dönemdir (eski koşul yalnız kırpılmış pencereye bakıyordu)
         ozet["veri_durumu_metni"] += " Süren dönem; bugüne kadar."
+        if beklenen_saat < d["saat"]:
+            ozet["veri_durumu_metni"] += f" Bugünün henüz tamamlanmamış {d['saat'] - beklenen_saat} saati eksik sayılmadı."
     if (df["saat"] > 0).any():
         v = df[df["saat"] > 0]; ozet["en_iyi_gun"] = {"gun": str(v.loc[v["kwh"].idxmax(), "gun"]), "kwh": round(float(v["kwh"].max()), 1)}
         ozet["en_dusuk_gun"] = {"gun": str(v.loc[v["kwh"].idxmin(), "gun"]), "kwh": round(float(v["kwh"].min()), 1)}

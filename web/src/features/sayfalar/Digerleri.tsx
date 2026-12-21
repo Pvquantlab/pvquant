@@ -1,5 +1,5 @@
 import { Fragment, startTransition, useEffect, useMemo, useRef, useState } from "react";
-import { AYLAR, donemEtiket } from "../../lib/donem";
+import { donemEtiket, raporDonemSecenekleri, raporOncekiAy } from "../../lib/donem";
 import { isDurumu } from "../../lib/sozluk";
 import { gunlereGrupla, grupOzeti } from "../../lib/isler";   // P-1 (24.11): gün bloğu gruplama
 import { useDamgaSurumu } from "../../shell/damgaOlay";
@@ -12,6 +12,7 @@ import { api, bellekten, ayniysaEskisi, rolum, RaporDenetimHata, type DenetimBul
 import type { KalibrasyonOzeti, Kayma, Hijyen, EpiasUretim, KayipAgaci, GucMatrisi, Isler, SaatProfili, KayipAyrisimi } from "../../api/types";
 import { Cipler, GrafikIskeleti, Kart, Sayfa, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, sayiTr, YerTutucu, Katla } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
+import { PIYASA_TZ, yerelParca } from "../../lib/takvim";   // T4.5-C (F-16)
 import { kararAyrintilari, kararSatirlari } from "../../lib/yuklemeKarari";   // T4.5-B (D06-03): yeniden yükleme kararı dökümü
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
@@ -1093,25 +1094,17 @@ function kalibrasyonCercevesi(kayipAgaci: React.ReactNode, gucMatrisi: React.Rea
 
 /** v2.525 (raporlama; IH-096/105/107, B14/B17) — Dönem raporu: ay / çeyrek / yıl seçici, geçmiş dönem yeniden üretilebilir; önizleme (özet)
  *  ve HTML indirme. Zamanlanmış gönderim: ayın gününde önceki ayın raporu alıcılara e-posta (SMTP yoksa dürüstçe söylenir). */
-function donemSecenekleri(): { kod: string; etiket: string }[] {
-  const d = new Date(); const y = d.getFullYear(), m = d.getMonth() + 1; const out: { kod: string; etiket: string }[] = [];
-  for (let i = 1; i <= 12; i++) { let yy = y, mm = m - i; while (mm <= 0) { mm += 12; yy -= 1; } out.push({ kod: `${yy}-${String(mm).padStart(2, "0")}`, etiket: `${AYLAR[mm - 1]} ${yy}` }); }
-  const qBu = Math.ceil(m / 12 * 4);
-  for (let i = 0; i < 4; i++) { let q = qBu - i, yy = y; while (q <= 0) { q += 4; yy -= 1; } if (i > 0 || m % 3 !== 1) out.push({ kod: `${yy}-Q${q}`, etiket: `${yy} ${q}. çeyrek` }); }
-  out.push({ kod: String(y), etiket: `${y} yılı (bugüne kadar)` }, { kod: String(y - 1), etiket: `${y - 1} yılı` });
-  return out;
-}
-const donemOncekiAy = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const GONDERIM_DURUM: Record<string, string> = { gonderildi: "gönderildi", gonderim_hatasi: "gönderilemedi (e-posta)", rapor_hatasi: "rapor üretilemedi", posta_yapilandirilmadi: "e-posta sunucusu yapılandırılmadı", alici_yok: "alıcı yok" };
 const VERI_DURUMU: Record<string, { etiket: string; sinif: string }> = { tam: { etiket: "tam veri", sinif: "rozet-ok" }, kismi: { etiket: "kısmi veri", sinif: "rozet-dikkat" }, yok: { etiket: "veri yok", sinif: "rozet-notr" } };
-const zamanTr = (iso: string) => { const d = new Date(iso); const iki = (x: number) => String(x).padStart(2, "0"); return `${iki(d.getDate())}.${iki(d.getMonth() + 1)}.${d.getFullYear()} ${iki(d.getHours())}:${iki(d.getMinutes())}`; };   // panelin diğer tarihleriyle aynı biçim (gg.aa.yyyy ss:dd)
+const zamanTr = (iso: string) => { const p = yerelParca(new Date(iso), PIYASA_TZ); const iki = (x: number) => String(x).padStart(2, "0"); return `${iki(p.d)}.${iki(p.m)}.${p.y} ${iki(p.saat)}:${iki(p.dakika)}`; };   // panelin diğer tarihleriyle aynı biçim (gg.aa.yyyy ss:dd)
 
 function DonemRaporuKarti({ plantId }: { plantId: string }) {
-  const [donem, setDonem] = useState(donemOncekiAy());
+  const santralTz = bellekten.santralTz(plantId);
+  const [donem, setDonem] = useState(() => raporOncekiAy(new Date(), santralTz));
   const [v, setV] = useState<RaporDonemVeri | null>(null);
   const [mesgul, setMesgul] = useState<"onizle" | "indir" | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const secenekler = useMemo(donemSecenekleri, []);
+  const secenekler = useMemo(() => raporDonemSecenekleri(new Date(), santralTz), [santralTz]);
   const dene = async (ne: "onizle" | "indir") => {
     setHata(null); setMesgul(ne);
     try { if (ne === "onizle") setV(await api.raporDonem(plantId, donem)); else await api.raporDonemIndir(plantId, donem); }
@@ -1182,7 +1175,7 @@ function GonderimKarti({ plantId }: { plantId: string }) {
         <label className="girdi-etiket form-tam">Alıcılar (virgülle; boşsa alarm alıcıları{g.varsayilan_alicilar.length ? `: ${g.varsayilan_alicilar.join(", ")}` : ""})
           <input className="girdi" value={alicilar} onChange={(e) => setAlicilar(e.target.value)} placeholder="ornek@sirket.com, mali@sirket.com" /></label>
         <div className="form-tam dugme-sira"><button className="dugme" disabled={mesgul} onClick={kaydet}>Kaydet</button>
-          <button className="dugme" disabled={mesgul} onClick={simdi} title="Son tam ayın raporunu alıcılara şimdi gönderir">Şimdi gönder ({donemEtiket(donemOncekiAy())})</button>
+          <button className="dugme" disabled={mesgul} onClick={simdi} title="Son tam ayın raporunu alıcılara şimdi gönderir">Şimdi gönder ({donemEtiket(raporOncekiAy(new Date(), bellekten.santralTz(plantId)))})</button>
           {durum && <span className={`ayar-durum ${durum.ton}`}>{durum.metin}</span>}</div>
       </div>
       <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>

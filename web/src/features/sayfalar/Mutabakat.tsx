@@ -3,7 +3,7 @@ import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, bellekten } from "../../api/client";
 import type { MutabakatOzet, MutabakatSatir, SaatlikKiyas } from "../../api/types";
 import { Cipler, Kart, Kpi, Sayfa, sayiTr, YerTutucu } from "./parcalar";
-import { donemEtiket } from "../../lib/donem";   // 18.11: dönem eyebrow'u ortak biçimle
+import { donemEtiket, varsayilanDonem } from "../../lib/donem";   // 18.11: dönem eyebrow'u ortak biçimle
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { tarihBicimi, yuzdeTr } from "../../lib/bicim";
@@ -24,7 +24,7 @@ const tl = (v: number | null | undefined) => v == null ? "—" : sayiTr(v, 2);  
 const binTl = (v: number | null | undefined) => v == null ? "—" : sayiTr(v / 1000, 1);
 const yuzde = (p: number | null) => p == null ? "" : ` (${yuzdeTr(p, 1, true)})`;   // 16.11: ortak kural, işaret «%»den önce
 const sol = { textAlign: "left" as const };
-const oncekiAy = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const oncekiAy = () => varsayilanDonem("ay");   // T4.5-C (F-16): son tam ay, piyasa diliminde (uzlaştırma ayı İstanbul takvimidir); eskiden cihaz tarihinden
 
 /** v2.527 (P2b-2): EPYS saatlik detayı ↔ PVQuant dökümü — yalnız ortak saatlerde (eş kapsamlı) kıyas, fark ayrıştırması, en büyük farklı saatler, CSV */
 function SaatlikDetayKarti({ plantId, donem, uretim, ds }: { plantId: string; donem: string; uretim: string | null; ds: number }) {

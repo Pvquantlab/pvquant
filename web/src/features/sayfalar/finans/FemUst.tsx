@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FinansDonemTur, SantralKisa } from "../../../api/types";
 import { TUR_AD, donemSecenekleri } from "../../../lib/donem";
+import { PIYASA_TZ } from "../../../lib/takvim";
 import { SEKMELER, type DurumHapi, type FemSekme } from "../../../lib/finansMetin";
 
 export type FemAyar = { uretim: string | null; pozisyon: "program" | "uretim"; kapsam: "santral" | "portfoy" };
@@ -16,7 +17,9 @@ const URETIM_AD: Record<string, string> = { "": "Santral ayarı", scada: "SCADA 
 const POZISYON_AD = { program: "Satış programa eşit (santral ayarı)", uretim: "Üretildiği kadar satış (senaryo)" } as const;
 
 export function FemUst(p: Props) {
-  const secenekler = donemSecenekleri(p.tur); const i = secenekler.findIndex((s) => s.kod === p.kod);
+  // T4.5-C (F-16): seçenekler santralin dilimindeki «bugün»den (portföy görünümünde piyasa dilimi); cihazın saat dilimi listeyi değiştirmez
+  const tz = p.ayar.kapsam === "portfoy" ? PIYASA_TZ : (p.santraller.find((x) => x.id === p.plantId)?.tz || PIYASA_TZ);
+  const secenekler = donemSecenekleri(p.tur, new Date(), tz); const i = secenekler.findIndex((s) => s.kod === p.kod);
   const etiket = secenekler[i]?.etiket ?? p.kod;
   const donemsiz = p.sekme === "risk";
   const [menu, setMenu] = useState(false); const menuRef = useRef<HTMLDivElement>(null); const dugmeRef = useRef<HTMLButtonElement>(null);

@@ -80,7 +80,7 @@ export function MutabakatSekmesi({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) 
         <div className="sira-2 fem-sira">
           <Kart baslik={KART.hesap.baslik} alt={KART.hesap.alt}>
             <dl className="kunye fem-kunye">
-              <div><dt>Dönem</dt><dd>{donemEtiket(o.donem.kod)}<span className="kunye-not">{gunYaz(o.donem.bas)} – {sonGunYaz(o.donem.bit)}{o.donem.kirpildi && "; süren dönem, bugüne kadar"}</span></dd></div>
+              <div><dt>Dönem</dt><dd>{donemEtiket(o.donem.kod)}<span className="kunye-not">{gunYaz(o.donem.bas)} – {sonGunYaz(o.donem.bit)}{(o.donem.suruyor ?? o.donem.kirpildi) && "; süren dönem, bugüne kadar"}</span></dd></div>
               <div><dt>Hesap durumu</dt><dd>{hesapZamani}<span className="kunye-not">{o.kayitli ? "kayıtlı sonuç; yeni hesap yeni kayıt olur, eski kayıt silinmez" : "kaydedilmedi"}</span></dd></div>
               <div><dt>Üretim girdisi</dt><dd>{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.secim_etiket}<span className="kunye-not">santral ayarı: {u.gerceklesen.ayar_etiketi ?? u.gerceklesen.secim_etiket}</span></dd></div>
               <div><dt>Program</dt><dd>{u.planlanan.kaynak_etiket}</dd></div>

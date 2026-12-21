@@ -1,6 +1,7 @@
 import type { PencereDurumu, PilotHazirlik, FinansRisk, SayacRevizyonlar, YenidenUretim, KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi, PortfoyGenelT, PortfoyProgramT, PortfoyNetlesmeT, PortfoyUyelikT, PortfoySantralProgramiT, PortfoyKararYaniti , MeteoKaynaklar, MeteoTercih, MeteoPlan, KalibrasyonCalistirSonuc, DeneyDurum, KanitSonucu, MeteoOneri, MeteoLiteratur } from "./types";
 import { donemSecenekleri } from "../lib/donem";   // 16.11: ısıtma — Finansal etki varsayılan dönemi
 import type { ScadaKarar } from "../lib/yuklemeKarari";   // T4.5-B (D06-03)
+import { PIYASA_TZ } from "../lib/takvim";   // T4.5-C (F-16)
 import { damgaYay } from "../shell/damgaOlay";   // 18.11 bayat-önce: taze yanıt gelince açık sayfa yenilenir
 import { ornekOzet, ornekTahmin, ornekKarne, ornekAylik, ornekBagimsiz, ornekFinansalEtki } from "./ornek";
 
@@ -298,6 +299,10 @@ function saatlikKiyasYolu(p: string, donem?: string | null, uretim?: string | nu
 export type OnayKarari = "onaylandi" | "reddedildi" | "geri_cekildi";
 export const bellekten = {
   ozet: (p: string): SantralOzeti | undefined => { const g = bellektenOku<OzetYanit>(`/v1/plants/${p}/summary`); return g ? uyarlaOzet(g) : undefined; },
+  /** T4.5-C (F-16): santralin saat dilimi (plants.tz) — bellekteki özetten ya da santral listesinden; ikisi de yoksa (ve örnek kipte) piyasa dilimi.
+   *  Dönem seçicileri «bugün»ü bu dilimde hesaplar (sunucu: santral günü). Ağa çıkmaz. */
+  santralTz: (p: string): string => bellektenOku<OzetYanit>(`/v1/plants/${p}/summary`)?.plant?.tz
+    || bellektenOku<SantralKisa[]>(`/v1/plants`)?.find((x) => x.id === p)?.tz || PIYASA_TZ,
   tahmin: (p: string, u: Ufuk): TahminSerisi | undefined => { const g = bellektenOku<ForecastYanit>(`/v1/plants/${p}/forecast?hours=${UFUK_SAAT[u]}`); return g ? uyarla(g) : undefined; },
   /** v2.673: santralın bellekteki EN YENİ tahmin yanıtından servis edilen mod (ufuklar arasında run_at en büyük); yanıt yoksa undefined — iddia yok.
    *  plant_id yanıtın kendi alanıdır (istek yolundan türetilmez): santral geçişinde eski santralın yanıtı eşleşmez. */

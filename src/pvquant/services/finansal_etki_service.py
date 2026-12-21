@@ -226,7 +226,7 @@ def girdi_referanslari(tenant_id, plant: dict, g: dict, u: dict, fo: dict) -> di
            "ayar_sha16": _sozluk_sha16(ayar),
            "sozlukler": {"fem": SURUM, "finans": fn.SOZLUK_SURUMU, "kalite": _ks.SOZLUK_SURUMU, **_kss.meta_damgasi()}}   # fem: derleme sürümü (düzeltme sonrası sha değişir)
     ref["sha16"] = _sozluk_sha16({"olcum": ref["olcum"]["sha16"], "program": ref["program"]["sha16"], "fiyat": fiyat_sha, "ayar": ref["ayar_sha16"],
-                                  "sozlukler": ref["sozlukler"], "donem": {k: str(v) for k, v in g["donem"].items()}})
+                                  "sozlukler": ref["sozlukler"], "donem": {k: str(v) for k, v in g["donem"].items() if k not in fn.DONEM_EK_ALANLAR}})   # T4.5-C: takvim ek alanları özete girmez (geçmiş kayıtların özeti değişmez)
     return ref
 
 

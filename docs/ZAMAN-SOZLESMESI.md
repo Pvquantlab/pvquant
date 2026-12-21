@@ -37,3 +37,15 @@ Tarih: 12 Kasım 2026. Kod: `src/pvquant/zaman.py` (saf, tek yer). Testler: `tes
   üretici bir yardımcıya taşınması sonraki rötuş.
 - `skill_daily.date` UTC günü (madde 4) — belgelendi, değiştirilmedi.
 - Web yükleme sihirbazında `damga_tipi` seçimi yok (API alanı var); F4-K.
+
+## Dönem: takvim, «sürüyor mu» ve hesap anı (T4.5-C)
+
+- **Takvim** — dönemin tam aralığı `[bas, takvim_bit)`; `takvim_gun`, `takvim_saat`. Aralık 744 saattir; bu tek başına hata değildir.
+- **Pencere** — `[bas, bit)`: süren dönemde bugün dâhil kırpılır (`kirpildi`). Dönemin son gününde pencere takvim sonudur (`kirpildi = false`).
+- **Sürüyor mu** — `suruyor = bas ≤ bugün < takvim_bit`. Son gün dâhildir: gün bitmeden dönem kapanmaz. «Süren dönem» etiketi buna bağlıdır.
+- **Hesap anı ve tamamlanan saat** — dönem sözlüğünde yoktur (her çağrıda değişir; sözlük kayıtlı hesapların girdi özetine girer).
+  `finans.tamamlanan_saat(donem, simdi)` ayrı saf işlevdir. Henüz yaşanmamış saat eksik ölçüm değildir.
+- **Girdi özeti** — `DONEM_EK_ALANLAR` kayıtlı hesap özetinin dışında tutulur; geçmiş dönemlerin özeti değişmez, tutar yeniden yazılmaz.
+- **«Bugün» kimin günü** — sunucuda ve istemcide aynı: santrale bağlı işlevde santralin dilimi (`plants.tz`), piyasa işlevinde
+  (portföy, mutabakat, paylaşım bitişi) `PIYASA_TZ`. İstemci cihazın saat dilimini hiçbir gün hesabında kullanmaz
+  (`web/src/lib/takvim.ts`); saatler de piyasa dilimiyle yazılır.

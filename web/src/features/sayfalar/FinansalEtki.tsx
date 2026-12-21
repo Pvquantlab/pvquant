@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, bellekten } from "../../api/client";
 import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansDonemTur, FinansMercekAd, SantralKisa } from "../../api/types";
-import { donemEtiket, donemSecenekleri } from "../../lib/donem";
+import { donemEtiket, donemSurenNotu, varsayilanDonem } from "../../lib/donem";
+import { PIYASA_TZ } from "../../lib/takvim";
 import { gunYaz, sonGunYaz } from "../../lib/bicim";
 import { SEKMELER, durumHapi, tlIsaretli, type FemSekme } from "../../lib/finansMetin";
 import { YerTutucu, sayiTr } from "./parcalar";
@@ -38,7 +39,9 @@ const bagAnahtar = (p: string, k: string, u: string | null, poz: "program" | "ur
 export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId: string; santraller?: SantralKisa[]; onSantral?: (id: string) => void }) {
   const ds = useDamgaSurumu();
   const [tur, setTur] = useState<FinansDonemTur>("ay");
-  const [kod, setKod] = useState<string>(() => donemSecenekleri("ay")[1]?.kod ?? donemSecenekleri("ay")[0].kod);   // varsayılan son tam ay
+  // T4.5-C (F-16): dönem «bugün»ü cihazın değil SANTRALİN dilimindedir (sunucu: finansal_etki_service.donem → plants.tz); liste henüz yoksa piyasa dilimi
+  const santralTz = santraller.find((x) => x.id === plantId)?.tz || PIYASA_TZ;
+  const [kod, setKod] = useState<string>(() => varsayilanDonem("ay", new Date(), santralTz));   // varsayılan son tam ay
   const [uretim, setUretim] = useState<string | null>(null);
   const [pozisyon, setPozisyon] = useState<"program" | "uretim">("program");
   const [sekme, setSekme] = useState<Sekme>(sekmeOku);
@@ -69,7 +72,7 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
     }, (h: unknown) => { if (acik) { setO((e) => e ?? null); setHataKodu(hataKoduOku(h)); } });
     return () => { acik = false; };
   }, [plantId, kod, uretim, pozisyon, ds, yenile]);
-  const turDegis = (t: FinansDonemTur) => { setTur(t); const s = donemSecenekleri(t); setKod((t === "ay" || t === "ceyrek" || t === "yil") && s[1] ? s[1].kod : s[0].kod); };
+  const turDegis = (t: FinansDonemTur) => { setTur(t); setKod(varsayilanDonem(t, new Date(), santralTz)); };
   const gecmisAc = () => { if (gecmis !== undefined) return; const k = anahtar; api.finansalEtkiGecmis(plantId, kod).then((v) => { if (anahtarRef.current === k) setGecmis(v); }, () => { if (anahtarRef.current === k) setGecmis(null); }); };   // T4.3 (F-04): geç gelen eski geçmiş yanıtı yeni bağlamı ezmez
   const ayar: FemAyar = { uretim, pozisyon, kapsam };
   const ayarDegis = (a: Partial<FemAyar>) => { if (a.uretim !== undefined) setUretim(a.uretim); if (a.pozisyon) setPozisyon(a.pozisyon); if (a.kapsam) setKapsam(a.kapsam); };
@@ -91,7 +94,7 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
   const hap = durumHapi(o?.uzlastirma, kapsam);
   const abonelik = useAbonelik();
   // T4.3 (F-02): kayıt penceresi boşsa (gece hesabı henüz yok) aralık yerine durum yazılır; kapanmış ama henüz hesaplanmamış dönem «süren» değildir
-  const donemAraligi = o ? (o.donem.saat === 0 ? `${gunYaz(o.donem.bas)} – gece hesabı henüz yok, 0 saat` : `${gunYaz(o.donem.bas)} – ${sonGunYaz(o.donem.bit)}${o.donem.kirpildi ? ((o.donem as { suren?: boolean }).suren === false ? " (gece hesabı bekleniyor)" : " (süren)") : ""}, ${sayiTr(o.donem.saat)} saat`) : null;
+  const donemAraligi = o ? (o.donem.saat === 0 ? `${gunYaz(o.donem.bas)} – gece hesabı henüz yok, 0 saat` : `${gunYaz(o.donem.bas)} – ${sonGunYaz(o.donem.bit)}${donemSurenNotu(o.donem)}, ${sayiTr(o.donem.saat)} saat`) : null;
   return (
     <div className="fem">
       <FemUst plantId={plantId} santraller={santraller} onSantral={onSantral} tur={tur} kod={kod} onTur={turDegis} onKod={setKod} donemAraligi={donemAraligi}

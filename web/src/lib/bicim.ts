@@ -53,9 +53,11 @@ export function yuzdeTr(v: number | null | undefined, hane = 1, isaret = false):
   return `${on}%${govde}`;
 }
 
-export function zamanTr(s: string | null | undefined): string {
+export function zamanTr(s: string | null | undefined, tz: string = "Europe/Istanbul"): string {
   // 15.11.2026 (Genel bakış turu): gün ve ay iki haneli — «1.10.2026 03:55» ile «24.10.2026 06:12» aynı kolonda farklı genişlikteydi.
-  return s ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(s)) : "—";
+  // T4.5-C (F-16): saat CİHAZIN değil piyasanın dilimiyle yazılır (varsayılan Europe/Istanbul; santrale bağlı yerde santralin dilimi verilir).
+  // Eskiden dilim belirtilmiyordu: 03:55 TSİ gece hesabı Berlin'deki kullanıcıya 01:55, Tokyo'dakine 09:55 görünüyordu. İstanbul cihazında değişiklik yok.
+  return s ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(s)) : "—";
 }
 
 /** v2.641 (Parti 3, 02B-B6): Türkçe yazılmış sayıyı okur — «12.000,5» → 12000.5, «12,5» → 12.5, «12.5» → 12.5, «12.000» → 12000
