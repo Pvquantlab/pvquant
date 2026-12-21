@@ -141,7 +141,7 @@ export function metrikTablolari(d: ModCYonetim): MetrikTablosu[] {
     const satirlar = (["A", "B", "C"] as const).map((m): MetrikSatiri => {
       const x = k.mod?.[m]; const b = k.bant?.mod?.[m];
       const mt = sira === 0 && f.durum === "var" ? f.mod_tl?.[m] : undefined;
-      const mf = sira === 0 && f.durum === "var" && m !== "B" ? f.fark_tl?.[`${m}-B` as "A-B" | "C-B"] : undefined;
+      const mf = sira === 0 && f.durum === "var" && m !== "B" ? f.fark_tl?.[`B-${m}` as "B-A" | "B-C"]   /* T5-Ek2: B − aday */ : undefined;
       return { mod: m, ad: `Mod ${m}`, hata: yuzdeTr(x?.wmape_pct, 1), sapma: yuzdeTr(x?.sapma_pct, 1, true),
                fark: m === "B" ? "referans" : x?.fark_pt == null ? TIRE : `${x.fark_pt > 0 ? "+" : x.fark_pt < 0 ? "\u2212" : ""}${sayi(Math.abs(x.fark_pt), 1)} puan`,
                kapsama: yuzdeTr(b?.picp80_pct, 0), genislik: b?.genislik_kw == null ? TIRE : `${sayi(b.genislik_kw)} kW`,
@@ -152,7 +152,7 @@ export function metrikTablolari(d: ModCYonetim): MetrikTablosu[] {
 }
 export function maliyetNotu(d: ModCYonetim): string {
   const f = d.maliyet;
-  if (f.durum === "var") return `Dengesizlik maliyeti ${sayi(f.saat ?? null)} ortak saatte hesaplandı; artı fark Mod B'den pahalı demektir. ${f.uyari ?? ""}`.trim();
+  if (f.durum === "var") return `Dengesizlik maliyeti ${sayi(f.saat ?? null)} ortak saatte hesaplandı; fark Mod B eksi adaydır; artı fark adayın varsayımsal maliyetinin B'den düşük olduğunu gösterir, kazanç değildir. ${f.uyari ?? ""}`.trim();
   return f.neden ? `Dengesizlik maliyeti farkı: ${f.neden.charAt(0).toLocaleLowerCase("tr-TR")}${f.neden.slice(1)}.` : "Dengesizlik maliyeti farkı hesaplanamadı.";
 }
 

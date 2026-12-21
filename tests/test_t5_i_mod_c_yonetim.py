@@ -184,10 +184,10 @@ def test_metrik_ve_f4b_farki_ortak_saatlerden():
     assert d["metrikler"]["durum"] == "var" and k["n"] == 270 and k["mod"]["C"] == {"wmape_pct": 12.0, "sapma_pct": 1.5, "nmae_pct": 2.4, "fark_pt": -3.0}
     assert k["bant"]["mod"]["B"] == {"picp80_pct": 79.0, "genislik_kw": 240.0} and "aktivasyon kararı değildir" in d["metrikler"]["uyari"]
     m = d["maliyet"]
-    assert m["durum"] == "var" and m["mod_tl"] == {"A": 5200.0, "B": 4100.0, "C": 3650.0} and m["fark_tl"] == {"A-B": 1100.0, "C-B": -450.0} and m["saat"] == 250
+    assert m["durum"] == "var" and m["mod_tl"] == {"A": 5200.0, "B": 4100.0, "C": 3650.0} and m["fark_tl"] == {"B-A": -1100.0, "B-C": 450.0} and m["saat"] == 250
     eksik = girdi(30)
     eksik["maliyet"]["uclu"]["mod"]["C"]["tl"] = None
-    assert my.durum_saf(eksik)["maliyet"]["fark_tl"]["C-B"] is None                 # eksikten fark (0 ya da kazanç) üretilmez
+    assert my.durum_saf(eksik)["maliyet"]["fark_tl"]["B-C"] is None                 # eksikten fark (0 ya da kazanç) üretilmez
     assert my.durum_saf(girdi(30, maliyet=None, maliyet_hata="ValueError"))["maliyet"] == {"durum": "hesaplanamadi", "neden": "Dengesizlik maliyeti karşılaştırması hesaplanamadı"}
 
 

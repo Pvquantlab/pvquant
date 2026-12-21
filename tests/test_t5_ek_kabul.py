@@ -20,3 +20,13 @@ def test_ikili_gun_sayisi_uclu_karari_tasimaz(n):
     assert r["uclu"].get("gun", 0) == n
     assert r["karar"]["eslesmis_gun"] == n
     assert r["karar"]["durum"] == ("beklemede" if n < 30 else "degerlendirilebilir")
+
+def test_ortak_saatlerde_panel_ve_motor_ayni_yon():
+    idx = pd.date_range("2026-12-12T07:00Z", periods=4, freq="h")
+    m = mk.maliyet_topla(pd.DataFrame({"A": [80, 0, 100, 40], "B": [60, 20, 80, 10],
+                                        "C": [40, 0, None, 50]}, index=idx))
+    assert m["ikili"]["A-B"]["mod"]["A"]["fark_tl"] == -50
+    p = panel._maliyet({"maliyet": m})
+    assert p["saat"] == 3
+    for aday, fark in (("A", -30), ("C", 0)):
+        assert p["fark_tl"][f"B-{aday}"] == m["uclu"]["mod"][aday]["fark_tl"] == fark

@@ -81,9 +81,11 @@ test("30 gün tam kanıt: sunucunun sayıları aynen; ön şartlar karşılansa 
     assert.ok(t.includes(s.maliyet) && s.maliyet.endsWith(" TL"));
   }
   assert.equal(ilk.satirlar[1].fark, "referans"); assert.equal(ilk.satirlar[1].maliyetFark, "referans");
-  assert.match(ilk.satirlar[2].maliyetFark, /^\u2212[\d.]+ TL$/, "Mod C farkı eksi işaretli (B'den ucuz)");
-  assert.match(ilk.satirlar[0].maliyetFark, /^\+[\d.]+ TL$/);
-  assert.equal(Math.round(Math.abs(TAM.maliyet.fark_tl["C-B"])).toLocaleString("tr-TR"), ilk.satirlar[2].maliyetFark.replace(/[^\d.]/g, ""));
+  // T5-Ek2: fark B − aday (motorla aynı yön): C ucuz → artı, A pahalı → eksi
+  assert.match(ilk.satirlar[2].maliyetFark, /^\+[\d.]+ TL$/, "Mod C farkı artı işaretli (B eksi C > 0: C ucuz)");
+  assert.match(ilk.satirlar[0].maliyetFark, /^\u2212[\d.]+ TL$/, "Mod A farkı eksi (A pahalı)");
+  assert.equal(Math.round(Math.abs(TAM.maliyet.fark_tl["B-C"])).toLocaleString("tr-TR"), ilk.satirlar[2].maliyetFark.replace(/[^\d.]/g, ""));
+  assert.match(m.maliyetNotu(TAM), /Mod B eksi aday/);
   assert.ok(ikinci.satirlar.every((s: { maliyet: string }) => s.maliyet === m.TIRE), "maliyet yalnız hesaplandığı tabloda; öbüründe tire");
   assert.match(t, /Varsayımsal karşılaştırmadır.*Resmî uzlaştırma ya da fatura değildir/);
   assert.match(t, /Hibrit model etkin · sürüm 3 · kimlik 5a5a5a5a/); assert.match(t, /Kalibrasyon bağı uyumlu/); assert.match(t, /Genel anahtar açık/);

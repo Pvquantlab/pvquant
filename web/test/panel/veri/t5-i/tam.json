@@ -116,11 +116,11 @@
   }
  },
  "maliyet": {
-  "birim": "TL (dengesizlik maliyeti; artı = B'den pahalı)",
+  "birim": "TL (dengesizlik maliyeti farkı, Mod B eksi aday; artı = aday B'den ucuz)",
   "durum": "var",
   "fark_tl": {
-   "A-B": 8854.001400000021,
-   "C-B": -4191.146999999976
+   "B-A": -8854.001400000021,
+   "B-C": 4191.146999999976
   },
   "gun": 30,
   "karar": "degerlendirilebilir",
@@ -131,7 +131,9 @@
    "C": 2586.458400000024
   },
   "saat": 330,
-  "uyari": "Varsayımsal karşılaştırmadır: her modun tahmini program olsaydı hesaplanan dengesizlik maliyeti. Resmî uzlaştırma ya da fatura değildir."
+  "uyari": "Varsayımsal karşılaştırmadır: her modun tahmini program olsaydı hesaplanan dengesizlik maliyeti. Resmî uzlaştırma ya da fatura değildir.",
+  "fark_tanimi": "B − aday",
+  "gun_takvimi": "piyasa günü (Europe/Istanbul)"
  },
  "metrikler": {
   "birimler": {

@@ -229,7 +229,7 @@ def test_otuz_gun_tam_kanitta_on_kosullar_karsilanir_ama_izin_yoktur(iki_kurulus
     # finansal fark: aynı saatlerde üç modelin maliyeti; hatası küçük olan ucuz (C < B < A)
     f = d["maliyet"]
     assert f["durum"] == "var" and f["gun"] >= 29 and f["mod_tl"]["C"] < f["mod_tl"]["B"] < f["mod_tl"]["A"]
-    assert f["fark_tl"]["C-B"] == pytest.approx(f["mod_tl"]["C"] - f["mod_tl"]["B"]) and f["fark_tl"]["C-B"] < 0 < f["fark_tl"]["A-B"]
+    assert f["fark_tl"]["B-C"] == pytest.approx(f["mod_tl"]["B"] - f["mod_tl"]["C"]) and f["fark_tl"]["B-A"] < 0 < f["fark_tl"]["B-C"]   # T5-Ek2: B − aday
     assert d["model"]["etkin"] is True and d["model"]["guncel"] is True and d["model"]["kimlik"] == SHA16[:8] and d["model"]["surum"] == 3
     assert d["kalibrasyon"] == {"etkin_var": True, "bag_uyumlu": True} and d["santral_onayi"]["durum"] == "acik" and d["santral_onayi"]["model_eslesiyor"] is True
     assert d["veri"]["son_olcum"] is not None and d["golge"]["durum"] == "var" and d["golge"]["modlar"] == ["A", "B", "C"]

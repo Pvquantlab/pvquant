@@ -140,8 +140,16 @@ def _maliyet(g: dict) -> dict:
     if u.get("durum") == "yok" or not u.get("saat"):
         return {"durum": "yok", "neden": "Üç modun ortak, fiyatı ve kuralı bilinen saati yok", "uyari": MALIYET_UYARISI}
     tl = {k: _sayi((v or {}).get("tl")) for k, v in (u.get("mod") or {}).items()}
-    fark = {f"{a}-B": (None if tl.get(a) is None or tl.get("B") is None else tl[a] - tl["B"]) for a in ("A", "C")}
-    return {"durum": "var", "saat": u.get("saat"), "gun": u.get("gun"), "mod_tl": tl, "fark_tl": fark, "birim": "TL (dengesizlik maliyeti; artı = B'den pahalı)",
+    # T5-Ek2 (21.12.2026, bağımsız inceleme): tek işaret kuralı — motorun referans farkı (B − aday; artı = adayın varsayımsal maliyeti B'den
+    # DÜŞÜK). Eski «aday − B» anahtarları (A-B, C-B) kaldırıldı; ters anlamla yeniden kullanılmaz. Eksik tutar None kalır (0 ile karışmaz).
+    def _fark(a):
+        v = _sayi(((u.get("mod") or {}).get(a) or {}).get("fark_tl"))
+        if v is None and tl.get(a) is not None and tl.get("B") is not None:
+            v = tl["B"] - tl[a]
+        return v
+    fark = {f"B-{a}": _fark(a) for a in ("A", "C")}
+    return {"durum": "var", "saat": u.get("saat"), "gun": u.get("gun"), "gun_takvimi": f"piyasa günü ({PIYASA_TZ})", "mod_tl": tl, "fark_tl": fark,
+            "fark_tanimi": "B − aday", "birim": "TL (dengesizlik maliyeti farkı, Mod B eksi aday; artı = aday B'den ucuz)",
             "kupst": m.get("kupst"), "uyari": MALIYET_UYARISI, "karar": (m.get("karar") or {}).get("durum")}
 
 
@@ -330,8 +338,8 @@ def ozet_metni(d: dict) -> str:
         v = (kova.get("mod") or {}).get(mod)
         if v and v.get("wmape_pct") is not None:
             s.append(f"Mod {mod}: hata {_yz(v['wmape_pct'])}, sapma {_yz(v['sapma_pct'], 1, True)}")
-    if d["maliyet"].get("durum") == "var" and d["maliyet"]["fark_tl"].get("C-B") is not None:
-        s.append(f"Dengesizlik maliyeti farkı (Mod C eksi Mod B): {_tl(d['maliyet']['fark_tl']['C-B'])}, {d['maliyet']['saat']} ortak saat (varsayımsal)")
+    if d["maliyet"].get("durum") == "var" and d["maliyet"]["fark_tl"].get("B-C") is not None:   # T5-Ek2: motorla aynı yön
+        s.append(f"Dengesizlik maliyeti farkı (Mod B eksi Mod C; artı = C ucuz): {_tl(d['maliyet']['fark_tl']['B-C'])}, {d['maliyet']['saat']} ortak saat (varsayımsal)")
     s.append("Ön kontrol: " + {"engel_var": "açık engel var", "belirsiz": "ölçülemeyen adım var", "on_kosullar_tamam": "ön şartlar karşılandı"}[ok["sonuc"]])
     s += [f"- {a['ad']}: {({'gecti': 'karşılandı', 'kaldi': 'karşılanmadı', 'bilinmiyor': 'ölçülemedi'})[a['durum']]}" + (f" ({a['deger']})" if a["deger"] else "") for a in ok["adimlar"]]
     s.append("Aktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.")

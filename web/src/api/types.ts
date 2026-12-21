@@ -1233,7 +1233,7 @@ export interface ModCYonetim {
   metrikler: { durum: "var" | "yok" | "hesaplanamadi"; neden: string | null; kovalar: Record<string, ModCKovaMetrik>; uyari?: string };
   maliyet: {
     durum: "var" | "yok" | "hesaplanamadi"; neden?: string; saat?: number; gun?: number; mod_tl?: Partial<Record<ModCHarf, number | null>>;
-    fark_tl?: Partial<Record<"A-B" | "C-B", number | null>>; birim?: string; kupst?: string | null; uyari?: string | null; karar?: string | null;
+    /** T5-Ek2: motorla aynı yön — B − aday; artı = aday B'den ucuz. Eski A-B / C-B (aday − B) kaldırıldı. */ fark_tl?: Partial<Record<"B-A" | "B-C", number | null>>; fark_tanimi?: string; gun_takvimi?: string; birim?: string; kupst?: string | null; uyari?: string | null; karar?: string | null;
   };
   model: {
     var: boolean; etkin: boolean; bekleyen_aday: number; neden?: string; surum?: number | string | null; kimlik?: string | null; olusturma?: string | null;
