@@ -1,0 +1,2 @@
+# Kabul örnekleri görev arşivinden BİREBİR kopyadır (CRLF satır sonu dahil); satır sonu dönüştürülmez, boşluk denetimi CR’yi hata saymaz.
+*.csv -text whitespace=cr-at-eol

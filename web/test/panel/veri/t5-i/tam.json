@@ -1,0 +1,359 @@
+{
+ "aktivasyon": {
+  "bu_ekrandan": false,
+  "izin": false,
+  "not": "Bu ekran yalnız gösterir. Mod C'nin müşteriye sunulması sahibin ayrı ve açık kararıdır; 30 gün gözlem tek başına izin vermez. Buradan onay kaydı yazılamaz, anahtar değiştirilemez, otomatik geçiş yoktur."
+ },
+ "anahtarlar": {
+  "mod_c_golge": true,
+  "mod_c_musteri": true,
+  "onayli_liste_dolu": false
+ },
+ "bekci_on_hukmu": {
+  "geri_donus": null,
+  "mod": "C",
+  "not": "Ön hükümdür: model dosyasının yüklenmesi ve yazılımla uyumu yalnız tahmin anında denetlenir."
+ },
+ "donus_provasi": {
+  "b_hazir": {
+   "aciklama": "Dönülecek kalibre model hazır: etkin kalibrasyon var.",
+   "durum": true,
+   "etkin_kalibrasyon_var": true
+  },
+  "hepsi_b_ye_doner": true,
+  "not": "Provadır: hiçbir kayıt yazılmadı, hiçbir anahtar değişmedi. Gerçek geri dönüş sahibin ayrı adımıdır ve bir sonraki tahminde etkili olur.",
+  "prova": true,
+  "simdi_sunulan": "B",
+  "simdiki_on_hukum": "C",
+  "yazma": "yok",
+  "yollar": [
+   {
+    "aciklama": "Santral için «kapalı» onay kaydı eklenirse (yalnız ekleme; eski kayıtlar durur).",
+    "ad": "Santral onayını kapatma",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "mod_c_santral_onaysiz",
+     "metin": "Bu santral için açık onay kaydı yok"
+    },
+    "kod": "santral_onayi_kapat",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Mod C genel anahtarı kapatılırsa (bütün santraller).",
+    "ad": "Genel anahtarı kapatma",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "mod_c_kapali",
+     "metin": "Mod C genel anahtarı kapalı"
+    },
+    "kod": "genel_anahtar_kapat",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Etkin kalibrasyon değişir ve hibrit model eskisine bağlı kalırsa.",
+    "ad": "Kalibrasyon değişirse",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "hibrit_kalibrasyon_uyumsuz",
+     "metin": "Hibrit model etkin kalibrasyona bağlı değil"
+    },
+    "kod": "kalibrasyon_degisirse",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Etkin hibrit model kaydı yoksa ya da okunamazsa.",
+    "ad": "Model kaydı kullanılamazsa",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "hibrit_artefakt_yok",
+     "metin": "Kullanılabilir hibrit model kaydı yok"
+    },
+    "kod": "model_kaydi_yoksa",
+    "sonuc_modu": "B"
+   }
+  ]
+ },
+ "engeller": [],
+ "geri_donus_gerekcesi": {
+  "kod": "mod_c_kapali",
+  "metin": "Mod C genel anahtarı kapalı"
+ },
+ "golge": {
+  "durum": "var",
+  "listede": false,
+  "modlar": [
+   "A",
+   "B",
+   "C"
+  ],
+  "pencere_gun": 30,
+  "son_kosu": "2026-12-20T21:00:00+00:00"
+ },
+ "kalibrasyon": {
+  "bag_uyumlu": true,
+  "etkin_var": true
+ },
+ "kanit": {
+  "asgari_gun": 30,
+  "durum": "var",
+  "eksik_gunler": [],
+  "eksik_mod": [],
+  "eslesmis_saat": 330,
+  "gecerli_gun": 30,
+  "kova": "00-24",
+  "neden": null,
+  "pencere": {
+   "bas": "2026-11-20T21:00:00+00:00",
+   "bit": "2026-12-20T21:00:00+00:00",
+   "gun": 30,
+   "takvim": "santral yerel günü (Europe/Istanbul); başlangıç dâhil, bitiş hariç"
+  },
+  "uc_mod_var": true,
+  "yinelenen": {
+   "celiskili_saat": 0,
+   "not": "yinelenen satır günü ikinci kez saymaz",
+   "olcum_celiskili_saat": 0,
+   "tekrar_grubu": 0
+  }
+ },
+ "maliyet": {
+  "birim": "TL (dengesizlik maliyeti farkı, Mod B eksi aday; artı = aday B'den ucuz)",
+  "durum": "var",
+  "fark_tanimi": "B − aday",
+  "fark_tl": {
+   "B-A": -8854.001400000021,
+   "B-C": 4191.146999999976
+  },
+  "gun": 30,
+  "gun_takvimi": "piyasa günü (Europe/Istanbul)",
+  "karar": "degerlendirilebilir",
+  "kupst": "uygulanir",
+  "mod_tl": {
+   "A": 15631.606800000021,
+   "B": 6777.6054,
+   "C": 2586.458400000024
+  },
+  "saat": 330,
+  "uyari": "Varsayımsal karşılaştırmadır: her modun tahmini program olsaydı hesaplanan dengesizlik maliyeti. Resmî uzlaştırma ya da fatura değildir."
+ },
+ "metrikler": {
+  "birimler": {
+   "bant_genisligi": "kW",
+   "kapsama": "%",
+   "sapma": "% (tahmin − gerçekleşen)",
+   "wmape": "%"
+  },
+  "durum": "var",
+  "kovalar": {
+   "00-24": {
+    "bant": {
+     "mod": {
+      "A": {
+       "genislik_kw": 48.3363636363636,
+       "picp80_pct": 0.0
+      },
+      "B": {
+       "genislik_kw": 241.6818181818182,
+       "picp80_pct": 100.0
+      },
+      "C": {
+       "genislik_kw": 82.64418181818182,
+       "picp80_pct": 81.81818181818183
+      }
+     },
+     "n": 330
+    },
+    "durum": "var",
+    "gun": 30,
+    "kapsam_pct": 100.0,
+    "mod": {
+     "A": {
+      "fark_pt": 9.999999999999995,
+      "nmae_pct": 9.667272727272728,
+      "sapma_pct": 20.0,
+      "wmape_pct": 20.0
+     },
+     "B": {
+      "fark_pt": null,
+      "nmae_pct": 4.833636363636366,
+      "sapma_pct": 10.000000000000005,
+      "wmape_pct": 10.000000000000005
+     },
+     "C": {
+      "fark_pt": -6.000000000000001,
+      "nmae_pct": 1.9334545454545475,
+      "sapma_pct": 4.000000000000004,
+      "wmape_pct": 4.000000000000004
+     }
+    },
+    "n": 330
+   },
+   "24-48": {
+    "bant": {
+     "mod": {
+      "A": {
+       "genislik_kw": 53.175555555555505,
+       "picp80_pct": 0.0
+      },
+      "B": {
+       "genislik_kw": 265.8777777777778,
+       "picp80_pct": 100.0
+      },
+      "C": {
+       "genislik_kw": 92.82911111111112,
+       "picp80_pct": 88.88888888888889
+      }
+     },
+     "n": 270
+    },
+    "durum": "var",
+    "gun": 30,
+    "kapsam_pct": 100.0,
+    "mod": {
+     "A": {
+      "fark_pt": 9.999999999999995,
+      "nmae_pct": 10.635111111111112,
+      "sapma_pct": 20.0,
+      "wmape_pct": 20.0
+     },
+     "B": {
+      "fark_pt": null,
+      "nmae_pct": 5.317555555555558,
+      "sapma_pct": 10.000000000000005,
+      "wmape_pct": 10.000000000000005
+     },
+     "C": {
+      "fark_pt": -6.0,
+      "nmae_pct": 2.127022222222225,
+      "sapma_pct": 4.000000000000005,
+      "wmape_pct": 4.000000000000005
+     }
+    },
+    "n": 270
+   }
+  },
+  "neden": null,
+  "uyari": "Ölçümdür; üstünlük, kabul ya da aktivasyon kararı değildir."
+ },
+ "model": {
+  "bagli_kalibrasyon_var": true,
+  "bekleyen_aday": 0,
+  "etkin": true,
+  "guncel": true,
+  "kimlik": "5a5a5a5a",
+  "olusturma": "2026-12-21T15:20:57.485414+00:00",
+  "onay_durumu": "sampiyon",
+  "surum": 3,
+  "var": true,
+  "yas_gun": 0,
+  "yas_siniri_gun": 90
+ },
+ "on_kontrol": {
+  "adimlar": [
+   {
+    "aciklama": "30 farklı gün eşleşti. Bu şart tek başına izin vermez.",
+    "ad": "Eşleşmiş gözlem günü",
+    "deger": "30 / 30",
+    "durum": "gecti",
+    "kod": "kanit_gun",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Son 30 günün her gününde eşleşmiş gözlem var.",
+    "ad": "Eksik gözlem günü",
+    "deger": "0 gün",
+    "durum": "gecti",
+    "kod": "eksik_gozlem",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Yinelenen kayıt bir kez sayıldı; çelişen kayıt yok.",
+    "ad": "Yinelenen ve çelişkili kayıt",
+    "deger": "0 yinelenen, 0 çelişkili",
+    "durum": "gecti",
+    "kod": "yinelenen_gun",
+    "tur": "kanit"
+   },
+   {
+    "aciklama": "Mod C mevcut değerlendirme eşiklerinin içinde.",
+    "ad": "Mod C ölçütleri",
+    "deger": "hata %4,0 · sapma +%4,0 · aralık içinde %82",
+    "durum": "gecti",
+    "kod": "metrik",
+    "tur": "metrik"
+   },
+   {
+    "aciklama": "Etkin model güncel. Dosyanın yüklenmesi ve yazılımla uyumu tahmin anında ayrıca denetlenir.",
+    "ad": "Hibrit model",
+    "deger": "0 gün",
+    "durum": "gecti",
+    "kod": "model",
+    "tur": "model"
+   },
+   {
+    "aciklama": "Bu model sürümü için açık onay kaydı var.",
+    "ad": "Santral onayı",
+    "deger": "açık",
+    "durum": "gecti",
+    "kod": "santral_onayi",
+    "tur": "onay"
+   },
+   {
+    "aciklama": "Hibrit model etkin kalibrasyona bağlı.",
+    "ad": "Kalibrasyon bağı",
+    "deger": null,
+    "durum": "gecti",
+    "kod": "kalibrasyon_bagi",
+    "tur": "kalibrasyon"
+   },
+   {
+    "aciklama": "Mod C genel anahtarı açık.",
+    "ad": "Genel anahtar",
+    "deger": "açık",
+    "durum": "gecti",
+    "kod": "genel_anahtar",
+    "tur": "anahtar"
+   }
+  ],
+  "ayrim": {
+   "calisma_zamani": "Her tahminde ayrıca verilen karar; model dosyası ve yazılım uyumu yalnız orada denetlenir.",
+   "kullanici_onayi": "Sahibin açık kararı: santral onay kaydı ve genel anahtar. Bu ekrandan verilemez.",
+   "on_kontrol": "Bu liste: kayıtlardan okunan ön şartlar."
+  },
+  "bilinmeyen": [],
+  "izin": false,
+  "kalan": [],
+  "not": "Ön şartların tümü karşılansa da bu ekran aktivasyon yapmaz; 30 gün gözlem tek başına izin değildir.",
+  "sonuc": "on_kosullar_tamam",
+  "yazma": "yok"
+ },
+ "ozet_metni": "Mod C değerlendirme özeti: T5 K1 GES\nOkuma zamanı (UTC): 2026-12-21 15:21\nSunulan mod: B (Mod C genel anahtarı kapalı)\nParalel tahminde çalışan modlar: A, B, C\nEşleşmiş gözlem günü: 30 / 30 (eksik 0 gün)\nMod A: hata %20,0, sapma +%20,0\nMod B: hata %10,0, sapma +%10,0\nMod C: hata %4,0, sapma +%4,0\nDengesizlik maliyeti farkı (Mod B eksi Mod C; artı = C ucuz): +4.191 TL, 330 ortak saat (varsayımsal)\nÖn kontrol: ön şartlar karşılandı\n- Eşleşmiş gözlem günü: karşılandı (30 / 30)\n- Eksik gözlem günü: karşılandı (0 gün)\n- Yinelenen ve çelişkili kayıt: karşılandı (0 yinelenen, 0 çelişkili)\n- Mod C ölçütleri: karşılandı (hata %4,0 · sapma +%4,0 · aralık içinde %82)\n- Hibrit model: karşılandı (0 gün)\n- Santral onayı: karşılandı (açık)\n- Kalibrasyon bağı: karşılandı\n- Genel anahtar: karşılandı (açık)\nAktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.",
+ "salt_okunur": true,
+ "santral": {
+  "ad": "T5 K1 GES",
+  "id": "11111111-1111-4111-8111-111111111111",
+  "kurulu_guc_kwp": 1000.0,
+  "saat_dilimi": "Europe/Istanbul"
+ },
+ "santral_onayi": {
+  "durum": "acik",
+  "model_eslesiyor": true,
+  "tarih": "2026-12-21T15:20:57.485414+00:00"
+ },
+ "sunulan": {
+  "durum": "var",
+  "geri_donus": {
+   "kod": "mod_c_kapali",
+   "metin": "Mod C genel anahtarı kapalı"
+  },
+  "kosu_zamani": "2026-12-21T13:00:00+00:00",
+  "mod": "B",
+  "yas_saat": 2.4
+ },
+ "surum": "t5-i-1",
+ "veri": {
+  "son_basarili_golge": "2026-12-20T21:00:00+00:00",
+  "son_olcum": "2026-12-21T15:00:00+00:00"
+ },
+ "zaman": "2026-12-21T15:21:01.170988+00:00"
+}

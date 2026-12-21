@@ -11,12 +11,16 @@ import numpy as np
 import pandas as pd
 import pvlib
 
+UG_M3_TO_G_M3 = 1e-6   # µg/m³ → g/m³ (pvlib.soiling.hsu birimi)
+
 
 def soiling_hsu(yagis_mm: pd.Series, pm2_5: pd.Series, pm10: pd.Series, tilt: float, temizleme_esik_mm: float = 1.0,
                 depo_hizi_pm2_5: float = 0.0009, depo_hizi_pm10: float = 0.004) -> pd.Series:
-    """HSU modeli; girdiler saatlik (yağış mm/saat, PM µg/m³). Döner soiling_ratio (1 = temiz)."""
-    return pvlib.soiling.hsu(yagis_mm, temizleme_esik_mm, tilt, pm2_5.astype(float), pm10.astype(float),
-                             depo_velocity={"2_5": depo_hizi_pm2_5, "10": depo_hizi_pm10})
+    """HSU modeli; girdiler saatlik (yağış mm/saat, PM µg/m³). Döner soiling_ratio (1 = temiz).
+    21.12.2026 (T5-G): pvlib anahtarı `depo_veloc` (eski `depo_velocity` her çağrıda TypeError veriyordu) ve pvlib parçacık yoğunluğunu
+    g/m³ bekler — sözleşmedeki µg/m³ burada 1e-6 ile çevrilir (çevrilmezse oran ilk saatte modelin ~0,656 tabanına iner)."""
+    return pvlib.soiling.hsu(yagis_mm, temizleme_esik_mm, tilt, pm2_5.astype(float) * UG_M3_TO_G_M3, pm10.astype(float) * UG_M3_TO_G_M3,
+                             depo_veloc={"2_5": depo_hizi_pm2_5, "10": depo_hizi_pm10})
 
 
 def soiling_kimber(yagis_mm: pd.Series, gunluk_kayip: float = 0.0015, tavan: float = 0.30, temizleme_esik_mm: float = 6.0,

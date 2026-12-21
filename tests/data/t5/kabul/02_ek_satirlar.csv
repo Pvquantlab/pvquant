@@ -1,0 +1,5 @@
+tenant,plant,capacity_kwp,ts_utc,run_at,run_id,mode,etiket,ufuk_saat,gercek_kw,p50_kw,p10_kw,p90_kw
+K1,S1,1000,2026-12-12T07:00:00Z,2026-12-11T15:00:00Z,gec-A,A,golge,16,100,150,135,165
+K2,S1,1000,2026-12-12T07:00:00Z,2026-12-11T14:00:00Z,k2-B,B,golge,17,100,880,860,900
+K1,S1,1000,2026-12-12T07:00:00Z,2026-12-11T14:00:00Z,rev-C,C,gun_ici,17,100,850,840,860
+K1,S1,1000,2026-12-12T07:00:00Z,2026-12-11T14:00:00Z,geri-B,B,backtest,17,100,890,880,900
