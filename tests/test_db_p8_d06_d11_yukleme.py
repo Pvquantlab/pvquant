@@ -253,7 +253,10 @@ def test_db_basarisiz_yukleme_geri_alinir_damga_ve_onbellek_oynamaz(ortam, onbel
 
     def bozuk_bayrak(*a, **k):
         df, rapor = gercek(*a, **k)
-        df = df.copy(); df.iloc[-1, df.columns.get_loc("flag")] = "tanimsiz_bayrak"
+        # T4.5-Ek (21.12.2026): kayıtlı GEÇERLİ saate geçersiz işaretli satır artık yazım kararında reddedilir (CHECK'e ulaşmaz);
+        # yazma aşaması hatası için bozuk bayrak kayıtsız YENİ bir saate (son saat + 1) konur → eklenecek satır → CHECK kısıtı → 500.
+        ek = df.iloc[[-1]].copy(); ek.index = [df.index[-1] + pd.Timedelta(hours=1)]
+        df = pd.concat([df, ek]); df.iloc[-1, df.columns.get_loc("flag")] = "tanimsiz_bayrak"
         return df, rapor
     monkeypatch.setattr(_hat, "validate", bozuk_bayrak)
     y = ortam.yukle(ortam.p1, _csv(C))

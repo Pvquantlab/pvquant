@@ -174,11 +174,18 @@ def test_db_C_isinimsiz_revizyon_isinimi_korur_toplam_650_ikinci_yukleme_net_deg
 def test_db_D_gercek_sifir_korunur_ham_enerji_400(ortam):
     ortam.yukle(A_ILK)
     once, y, sonra = _onizle_sonra_yukle(ortam, D_SIFIR)
-    assert sonra.loc[T8, "power_kw"] == 0.0 and not pd.isna(sonra.loc[T8, "power_kw"]) and sonra["power_kw"].sum() == 400.0
-    assert _say(y["karar"]) == (3, 3, 0, 1, 2, 0, 0)
-    assert y["karar"]["ornek"]["degisen"] == [{"ts_utc": "2026-06-30T08:00:00Z", "alanlar": {"power_kw": [200.0, 0.0], "flag": ["valid", "sifir_gunduz"]}}]
-    assert ortam.disa()[2] == "2026-06-30T08:00:00Z,0.0,,650.0,,,,sifir_gunduz,False", "dışa aktarımda sayısal 0; kalite kuralı (şüpheli sıfır) değişmedi"
+    # T4.5-Ek (21.12.2026, ürün sahibi kararı): 'sifir_gunduz' (ŞÜPHELİ) işaretli yeni satır kayıtlı GEÇERLİ 200 kW'ı ezmez → reddedilir;
+    # kayıtlı değer ve işaret korunur. (Eski beklenti: 0 yazılır, toplam 400.) Kalite kuralı değişmedi: dosya raporu hâlâ şüpheli sıfırı sayar.
+    assert sonra.loc[T8, "power_kw"] == 200.0 and sonra.loc[T8, "flag"] == "valid" and sonra["power_kw"].sum() == 600.0
+    assert _say(y["karar"]) == (3, 2, 0, 0, 2, 0, 1) and y["karar"]["ret_nedeni"] == {"isaretli:sifir_gunduz": 1}
+    assert y["karar"]["ornek"]["degisen"] == [] and y["karar"]["ornek"]["reddedilen"][0]["ts_utc"] == "2026-06-30T08:00:00Z"
+    assert y["karar"]["ornek"]["reddedilen"][0]["yeni_isaret"] == "sifir_gunduz" and y["karar"]["ornek"]["reddedilen"][0]["korunan_guc_kw"] == 200.0
+    assert ortam.disa()[2].startswith("2026-06-30T08:00:00Z,200.0,,650.0,") and ",valid," in ortam.disa()[2], "dışa aktarımda kayıtlı geçerli 200 korundu"
     assert y["report"]["flag_counts"] == {"valid": 2, "sifir_gunduz": 1}
+    # kayıt yoksa gerçek sıfır işaretiyle yazılır (D06-03 R02 korunur)
+    ortam.c.delete(f"/v1/plants/{ortam.p1}/scada?baslangic=2026-06-30&bitis=2026-06-30")
+    y2 = ortam.yukle(D_SIFIR); d2 = ortam.satirlar()
+    assert d2.loc[T8, "power_kw"] == 0.0 and d2.loc[T8, "flag"] == "sifir_gunduz" and d2["power_kw"].sum() == 400.0 and y2["karar"]["eklenen"] == 3
 
 
 # ------------------------------------------------------------------ ilk yükleme, düzeltme, silme, tutarlılık
@@ -218,9 +225,13 @@ def test_db_enerji_cifti_guc_ayniysa_korunur_degistiyse_tasinmaz(ortam):
     assert _say(y["karar"]) == (3, 3, 0, 0, 3, 3, 0) and list(ortam.satirlar()["energy_kwh"]) == [95.0, 190.0, 285.0], "enerji sütunu olmayan aynı güç: enerji korundu"
     y = ortam.yukle(C_REVIZE)
     d = ortam.satirlar()
-    assert d.loc[T8, "power_kw"] == 250.0 and pd.isna(d.loc[T8, "energy_kwh"]) and list(d.loc[[T7, T9], "energy_kwh"]) == [95.0, 285.0]
-    assert y["karar"]["eski_enerji_birakilan"] == 1 and any("enerji güçten hesaplanır" in m for m in y["karar"]["aciklama"])
-    assert ortam.haziran_mwh() == 0.63, "95 + 250 + 285 = 630 kWh: güç ile enerji tutarlı"
+    # T4.5-Ek (21.12.2026, ürün sahibi kararı): güç değişti, dosyada enerji yok, kayıtlı 190 kWh kaybolacaktı → satır REDDEDİLİR,
+    # kayıtlı güç ve enerji korunur (eski beklenti: 250 yazılır, enerji sessizce düşer).
+    assert d.loc[T8, "power_kw"] == 200.0 and d.loc[T8, "energy_kwh"] == 190.0 and list(d.loc[[T7, T9], "energy_kwh"]) == [95.0, 285.0]
+    assert _say(y["karar"]) == (3, 2, 0, 0, 2, 2, 1) and y["karar"]["ret_nedeni"] == {"enerji_dusecek": 1} and y["karar"]["eski_enerji_birakilan"] == 0
+    assert y["karar"]["ornek"]["reddedilen"][0]["korunan_enerji_kwh"] == 190.0 and y["karar"]["ornek"]["reddedilen"][0]["yeni_guc_kw"] == 250.0
+    assert any("enerji" in m and "alınmadı" in m for m in y["karar"]["aciklama"])
+    assert ortam.haziran_mwh() == 0.57, "95 + 190 + 285 = 570 kWh: kayıtlı çift bozulmadı"
 
 
 def test_db_isinimsiz_sifir_revizyonu_korunan_isinimla_supheli_kalir(ortam):
