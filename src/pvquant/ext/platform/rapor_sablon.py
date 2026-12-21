@@ -17,21 +17,30 @@ import pandas as pd
 @dataclass
 class Rapor:
     baslik: str; donem: str; santral: str; bolumler: list[tuple[str, pd.DataFrame | str]]; kunye: str = ""
+    # T4.5-D (D08-02): `bos` verilmişse tablolardaki hesaplanamayan (NaN) hücre bu metinle basılır; verilmemişse eski çıktı aynen korunur (öteki
+    # şablonların görünümü değişmez). `ozet`: aynı raporun makinece okunur özeti (tablo ile aynı sayılar; sınama ve kıyas içindir).
+    bos: str | None = None; ozet: dict | None = None
+
+    def _md_tablo(self, govde: pd.DataFrame) -> str:
+        if self.bos is None:
+            return govde.to_markdown(floatfmt=".2f")
+        return govde.astype(object).where(govde.notna(), None).to_markdown(floatfmt=".2f", missingval=self.bos)
 
     def markdown(self) -> str:
         p = [f"# {self.baslik}", f"**Santral:** {self.santral}  ·  **Dönem:** {self.donem}", ""]
         for ad, govde in self.bolumler:
             p.append(f"## {ad}")
-            p.append(govde.to_markdown(floatfmt=".2f") if isinstance(govde, pd.DataFrame) else str(govde)); p.append("")
+            p.append(self._md_tablo(govde) if isinstance(govde, pd.DataFrame) else str(govde)); p.append("")
         if self.kunye:
             p += ["---", self.kunye]
         return "\n".join(p)
 
     def html(self) -> str:
         p = [f"<h1>{self.baslik}</h1><p><b>Santral:</b> {self.santral} · <b>Dönem:</b> {self.donem}</p>"]
+        ek = {} if self.bos is None else {"na_rep": self.bos}
         for ad, govde in self.bolumler:
             p.append(f"<h2>{ad}</h2>")
-            p.append(govde.to_html(float_format=lambda x: f"{x:,.2f}", border=0) if isinstance(govde, pd.DataFrame) else f"<p>{govde}</p>")
+            p.append(govde.to_html(float_format=lambda x: f"{x:,.2f}", border=0, **ek) if isinstance(govde, pd.DataFrame) else f"<p>{govde}</p>")
         if self.kunye:
             p.append(f"<hr><small>{self.kunye}</small>")
         return "\n".join(p)
@@ -64,16 +73,52 @@ def kapasite_testi(guc_ac_kw: pd.Series, poa: pd.Series, temp_air: pd.Series, wi
     return Rapor("Kapasite testi", donem, santral, [("Sonuç", tablo), ("Raporlama koşulları", rc), ("Karar", karar)]), sonuc
 
 
-def beklenen_gerceklesen(beklenen_kwh: pd.Series, gercek_kwh: pd.Series, santral: str = "", donem: str = "", tz: str = PIYASA_TZ) -> tuple[Rapor, pd.DataFrame]:
-    idx = beklenen_kwh.index.intersection(gercek_kwh.index)
-    b = beklenen_kwh.loc[idx].tz_convert(tz); g = gercek_kwh.loc[idx].tz_convert(tz)
-    ay = pd.DataFrame({"Beklenen (kWh)": b.resample("ME").sum(), "Gerçekleşen (kWh)": g.resample("ME").sum()})
-    ay["Fark (kWh)"] = ay["Gerçekleşen (kWh)"] - ay["Beklenen (kWh)"]; ay["Fark (%)"] = ay["Fark (kWh)"] / ay["Beklenen (kWh)"].replace(0, np.nan) * 100
-    ay.index = ay.index.strftime("%Y-%m")
-    toplam = ay[["Beklenen (kWh)", "Gerçekleşen (kWh)", "Fark (kWh)"]].sum(); toplam["Fark (%)"] = toplam["Fark (kWh)"] / toplam["Beklenen (kWh)"] * 100
-    ay.loc["Toplam"] = toplam
-    en_kotu = ay.drop("Toplam").sort_values("Fark (%)").head(3).index.tolist()
-    return Rapor("Beklenen – gerçekleşen", donem, santral, [("Aylık", ay), ("Not", f"En zayıf aylar: {', '.join(en_kotu)}")]), ay
+def beklenen_gerceklesen(beklenen_kwh: pd.Series, gercek_kwh: pd.Series, santral: str = "", donem: str = "", tz: str = PIYASA_TZ, birim: str = "gün") -> tuple[Rapor, pd.DataFrame]:
+    """Beklenen – gerçekleşen karşılaştırması; yalnız İKİ değerin de bulunduğu noktalar (günlük seride: ortak günler) toplanır.
+
+    T4.5-D (D08-02) kuralları:
+      • Eksik değer (NaN/boş) sıfır DEĞİLDİR: o nokta o tarafta «yok» sayılır, toplamlara girmez; tek taraflı noktalar ayrı sayılır ve gösterilir.
+      • Gerçek sıfır (0,0) veridir: ortak noktadaysa toplama ve orana girer.
+      • Ay satırı yalnız ortak noktası olan aylar için üretilir (arada veri olmayan aya 0/0/0 satırı uydurulmaz).
+      • Beklenen toplamı sıfırsa ya da ortak nokta yoksa oran hesaplanmaz (NaN; çıktıda «—»), sıfır/sonsuz yazılmaz.
+    Döner: (Rapor, ay tablosu). Tablo sayısaldır; «Toplam» satırı sondadır. Ortak nokta yoksa tablo boştur. `rapor.ozet` aynı sayıların sözlüğüdür."""
+    b = pd.to_numeric(beklenen_kwh, errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+    g = pd.to_numeric(gercek_kwh, errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+    ortak = b.index.intersection(g.index)
+    n_yalniz_b = int(len(b.index.difference(g.index))); n_yalniz_g = int(len(g.index.difference(b.index)))
+    b = b.loc[ortak].tz_convert(tz); g = g.loc[ortak].tz_convert(tz)
+    kolonlar = ["Beklenen (kWh)", "Gerçekleşen (kWh)", "Fark (kWh)", "Fark (%)", f"Ortak {birim}"]
+    n_ortak = int(len(ortak)); n_sifir = int((g == 0).sum())
+    top_b = float(b.sum()) if n_ortak else None; top_g = float(g.sum()) if n_ortak else None
+    oran = ((top_g - top_b) / top_b * 100.0) if (n_ortak and top_b and top_b > 0) else None
+    ozet = {"ortak": n_ortak, "yalniz_beklenen": n_yalniz_b, "yalniz_gerceklesen": n_yalniz_g, "ortakta_sifir_gerceklesen": n_sifir,
+            "beklenen_kwh": top_b, "gerceklesen_kwh": top_g, "fark_kwh": (top_g - top_b) if n_ortak else None, "fark_pct": oran, "birim": birim}
+    kapsam = pd.DataFrame({"Sayı": [n_ortak, n_yalniz_b, n_yalniz_g, n_sifir]},
+                          index=[f"Karşılaştırılan {birim} (iki değer de var)", f"Yalnız beklentisi olan {birim} (ölçüm yok)",
+                                 f"Yalnız ölçümü olan {birim} (beklenti yok)", f"Karşılaştırılanlar içinde ölçümü sıfır olan {birim}"])
+    kapsam_notu = ("Toplamlar ve fark yalnız iki değerin de bulunduğu kayıtlardan hesaplanır; tek taraflı kayıtlar toplamlara girmez. "
+                   "Eksik ölçüm sıfır sayılmaz; ölçülen sıfır üretim sıfır olarak hesaba girer.")
+    if n_ortak == 0:
+        ay = pd.DataFrame(columns=kolonlar)
+        metin = f"Karşılaştırılabilir {birim} yok: beklenen ve gerçekleşen değerin birlikte bulunduğu {birim} olmadığı için toplam, fark ve oran hesaplanmadı."
+        return Rapor("Beklenen – gerçekleşen", donem, santral, [("Aylık", metin), ("Kapsam", kapsam), ("Kapsam notu", kapsam_notu)], bos="—", ozet=ozet), ay
+    anahtar = b.index.strftime("%Y-%m")
+    ay = pd.DataFrame({"Beklenen (kWh)": b.groupby(anahtar).sum(), "Gerçekleşen (kWh)": g.groupby(anahtar).sum()}).sort_index()
+    ay["Fark (kWh)"] = ay["Gerçekleşen (kWh)"] - ay["Beklenen (kWh)"]
+    ay["Fark (%)"] = (ay["Fark (kWh)"] / ay["Beklenen (kWh)"].where(ay["Beklenen (kWh)"] > 0) * 100).astype(float)
+    ay[kolonlar[4]] = b.groupby(anahtar).size().reindex(ay.index).astype(int)
+    en_kotu = ay.dropna(subset=["Fark (%)"]).sort_values("Fark (%)").head(3).index.tolist()
+    ay.loc["Toplam"] = [top_b, top_g, top_g - top_b, (np.nan if oran is None else oran), n_ortak]
+    ay[kolonlar[4]] = ay[kolonlar[4]].astype(int)
+    bolumler: list[tuple[str, pd.DataFrame | str]] = [("Aylık", ay), ("Kapsam", kapsam), ("Kapsam notu", kapsam_notu)]
+    notlar = []
+    if en_kotu:
+        notlar.append(f"En zayıf aylar: {', '.join(en_kotu)}")
+    if ay["Fark (%)"].isna().any():
+        notlar.append("Beklenen toplamı sıfır olan satırda oran hesaplanmaz («—»).")
+    if notlar:
+        bolumler.append(("Not", " ".join(notlar)))
+    return Rapor("Beklenen – gerçekleşen", donem, santral, bolumler, bos="—", ozet=ozet), ay
 
 
 def fatura(uretim_mwh: pd.Series, gelir_tl: pd.Series, dengesizlik_tl: pd.Series | None = None, kdv: float = 0.20,

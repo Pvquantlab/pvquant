@@ -49,3 +49,15 @@ Tarih: 12 Kasım 2026. Kod: `src/pvquant/zaman.py` (saf, tek yer). Testler: `tes
 - **«Bugün» kimin günü** — sunucuda ve istemcide aynı: santrale bağlı işlevde santralin dilimi (`plants.tz`), piyasa işlevinde
   (portföy, mutabakat, paylaşım bitişi) `PIYASA_TZ`. İstemci cihazın saat dilimini hiçbir gün hesabında kullanmaz
   (`web/src/lib/takvim.ts`); saatler de piyasa dilimiyle yazılır.
+
+## Beklenen – gerçekleşen karşılaştırması: tek aralık, ortak günler (T4.5-D)
+
+- **Tek aralık** — «Beklenen – gerçekleşen» şablonu iki tarafı aynı yerel tarih aralığından okur: santralın yerel gününe göre tamamlanmış son
+  `gun` gün, `[bugün − gun, bugün)`. Ölçüm sorgusunun UTC sınırları bu yerel günlerin başlangıç anlarıdır (yaz saati günleri 23/25 saat).
+  İçinde bulunulan gün karşılaştırmaya girmez: beklentisi tam gün, ölçümü yarımdır.
+- **Ortak günler** — toplam, fark ve oran yalnız iki değerin de bulunduğu günlerden hesaplanır. Yalnız beklentisi ya da yalnız ölçümü olan günler
+  toplamlara girmez; sayıları «Kapsam» tablosunda gösterilir. Dönem raporunun özet sapması ve ay satırlarının sapması aynı kuralı kullanır.
+- **Eksik ≠ sıfır** — değeri olmayan gün sıfır kWh sayılmaz. Ölçülen sıfır üretim veridir; ortak gündeyse toplama ve orana girer.
+- **Hesaplanamayan oran** — ortak gün yoksa ya da beklenen toplamı sıfırsa oran yazılmaz (tabloda «—»); sıfır ya da sonsuz üretilmez.
+- **Excel** — saatlik sayfada isteğe bağlı fizik kolonlarında (DC güç, POA, hücre sıcaklığı) değeri olmayan saat boş hücredir; gerçek sıfır
+  sayısal 0 olarak yazılır.

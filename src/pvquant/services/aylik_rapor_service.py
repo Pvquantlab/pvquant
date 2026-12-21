@@ -209,7 +209,12 @@ def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = 
     if d["tur"] != "ay":
         x = df.copy(); x["ay"] = pd.to_datetime(x["gun"]).dt.strftime("%Y-%m")
         a = x.groupby("ay").agg(uretim_kwh=("kwh", lambda s: float(s.fillna(0).sum())), beklenen_kwh=("p50_kwh", lambda s: float(s.fillna(0).sum())), saat=("saat", "sum"), gun=("gun", "count")).reset_index()
-        a["sapma_pct"] = ((a["uretim_kwh"] - a["beklenen_kwh"]) / a["beklenen_kwh"] * 100).where(a["beklenen_kwh"] > 0)
+        # T4.5-D (D08-02): ay satırının sapması da özetle AYNI kuralla — yalnız iki değerin de bulunduğu günlerden — hesaplanır (raporun kendi notu:
+        # «sapma yalnız iki değerin de bulunduğu günlerde»). Eskiden satırdaki iki toplamdan bölünüyordu; ölçümü ya da beklentisi eksik günü olan ayda
+        # sapma yapay büyüyordu. Satırdaki üretim/beklenen toplamları ve alan adları değişmez; ortak günü olmayan ya da beklentisi sıfır ayda sapma boş.
+        o = x[ortak.values].groupby("ay").agg(_u=("kwh", "sum"), _b=("p50_kwh", "sum"))
+        a = a.merge(o, left_on="ay", right_index=True, how="left")
+        a["sapma_pct"] = ((a["_u"] - a["_b"]) / a["_b"] * 100).where(a["_b"] > 0); a = a.drop(columns=["_u", "_b"])
         aylik = [{k: (None if pd.isna(v) else (round(float(v), 1) if isinstance(v, float) else int(v) if not isinstance(v, str) else v)) for k, v in r.items()} for r in a.to_dict("records")]
     gun_satirlari = [{"gun": str(r["gun"]), "kwh": (None if pd.isna(r["kwh"]) else round(float(r["kwh"]), 1)), "saat": int(r["saat"]),
                       "p50_kwh": (None if pd.isna(r["p50_kwh"]) else round(float(r["p50_kwh"]), 1)), "p10_kwh": (None if pd.isna(r["p10_kwh"]) else round(float(r["p10_kwh"]), 1)),
