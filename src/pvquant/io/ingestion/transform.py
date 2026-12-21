@@ -477,6 +477,12 @@ def transform_to_canonical(
     for canon, src in opt_map.items():
         if src is not None:
             raw[canon] = coerce_numeric(df[src], decimal).values
+    # T4.5-B (D06-04): ölçüm hücresi BOŞ mu, yoksa dolu ama sayıya çevrilemiyor mu — ikisi de NaN olur ama aynı şey değildir. Boş hücre
+    # «o saat için veri yok» (eksik), bozuk metin «okunamayan değer»dir. Güç sütunu varsa ona, yoksa enerji sütununa bakılır.
+    _olcum_kol = mapping.power if mapping.power is not None else mapping.energy
+    if _olcum_kol is not None:
+        _ham = df[_olcum_kol]
+        raw["_olcum_dolu"] = (~(_ham.isna() | _ham.astype(str).str.strip().eq(""))).astype(float).values
     dst_series = pd.Series(dst_flag.values, index=utc_index)
 
     # Zamanı çözülemeyen satırlar index'lenemez → düş (rapora yazılır); v2.599: DST yok-saat satırları ayrıca sayılır
@@ -499,7 +505,7 @@ def transform_to_canonical(
             # alanlardan beslenir. v2.373: mükerrerler birebir kopya mı ölçülür
             # (yalnız mükerrer damgalar üzerinde, ucuz) — öneri ona göre değişir.
             cift = raw.index.duplicated(keep=False)
-            kopya = bool(cift.any() and raw[cift].groupby(level=0).nunique().max().max() <= 1)
+            kopya = bool(cift.any() and raw[cift].drop(columns=["_olcum_dolu"], errors="ignore").groupby(level=0).nunique().max().max() <= 1)   # T4.5-B: yardımcı sütun kopya ölçümüne girmez
             raise DuplicateTimestampsError(
                 rows=n_rows, timestamps=n_ts, ratio=spec.rows_per_timestamp,
                 identical=kopya)
@@ -569,11 +575,15 @@ def transform_to_canonical(
         if e_ornek is not None:
             work.loc[e_ornek.reindex(work.index).fillna(0) == 0, "energy_kwh"] = float("nan")   # boş saat 0 değil, bilinmiyor
         work["kapsama_dk"] = (n_ornek.reindex(work.index).fillna(0) * source_step).clip(upper=60).where(n_ornek.reindex(work.index).fillna(0) > 0)
+        if "_olcum_dolu" in raw.columns:   # T4.5-B (D06-04): yalnız ölçüm hücresi DOLU kaynak satırları sayılır — hepsi boş hücreli saat «eksik»tir
+            n_satir = (raw["_olcum_dolu"] > 0).astype(int).resample("1h").sum()
         work["n_kaynak_satir"] = n_satir.reindex(work.index).fillna(0).astype(int)
         dst_series = dst_series.resample("1h").max().fillna(False)
         spec.timestep_minutes = 60
     elif source_step < 1440:
         work["kapsama_dk"] = work["power_kw"].notna().map({True: 60.0, False: float("nan")})   # saatlik kaynak: satır varsa tam saat
+        if "_olcum_dolu" in raw.columns:   # T4.5-B (D06-04): saatlik kaynakta boş güç hücresi «eksik», bozuk metin «okunamayan» (önceden ikisi de okunamayan)
+            work["n_kaynak_satir"] = (raw["_olcum_dolu"].reindex(work.index).fillna(0) > 0).astype(int)
     # günlük özet (≥1440 dk): kapsama tanımsız, kolon yok
 
     return work, spec, dst_series.astype(bool)

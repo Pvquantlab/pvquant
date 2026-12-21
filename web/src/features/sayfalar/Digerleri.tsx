@@ -12,6 +12,7 @@ import { api, bellekten, ayniysaEskisi, rolum, RaporDenetimHata, type DenetimBul
 import type { KalibrasyonOzeti, Kayma, Hijyen, EpiasUretim, KayipAgaci, GucMatrisi, Isler, SaatProfili, KayipAyrisimi } from "../../api/types";
 import { Cipler, GrafikIskeleti, Kart, Sayfa, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, sayiTr, YerTutucu, Katla } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
+import { kararAyrintilari, kararSatirlari } from "../../lib/yuklemeKarari";   // T4.5-B (D06-03): yeniden yükleme kararı dökümü
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { JsonOnizleme } from "./JsonOnizleme";   // v2.351: JSON panel içi önizleme
@@ -281,6 +282,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
     night_production: "Gece üretimi", over_capacity: "Kapasite üstü",
     frozen_value: "Donmuş değer", duplicate_time: "Tekrarlanan zaman",
     dst_ambiguous: "Yaz saati belirsizliği", unparseable: "Okunamayan",
+    eksik: "Boş saat",   // T4.5-B (D06-04): boş güç hücresi artık «okunamayan» değil
   };
 
   const eslemeler = on
@@ -489,6 +491,26 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
             )}
           </Kart>
 
+          {/* T4.5-B (D06-03): onaydan ÖNCE kayıtlı veriyle karşılaştırma — sunucu yazmadan hesaplar; boş/okunamayan/eksik alan kayıtlı değeri silmez */}
+          {(on.karar || on.karar_notu) && (
+            <Kart baslik="Kayıtlı veriyle karşılaştırma">
+              {on.karar ? (
+                <>
+                  <table className="veri"><tbody>
+                    {kararSatirlari(on.karar, false).map(([a, b]) => sr(a, sayiTr(b)))}
+                  </tbody></table>
+                  {kararAyrintilari(on.karar).length > 0 && (
+                    <ul className="not-listesi" style={{ color: "var(--soluk)", marginTop: 12 }}>
+                      {kararAyrintilari(on.karar).map((n) => <li key={n}>{n}</li>)}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <p className="t-ikincil" style={{ color: "var(--ikincil)", margin: 0, lineHeight: 1.65 }}>{on.karar_notu}</p>
+              )}
+            </Kart>
+          )}
+
           <Kart baslik="Kolon eşlemesi">
             <table className="veri">
               <thead><tr><th>Alan</th><th>Dosyadaki kolon</th><th>Güven</th></tr></thead>
@@ -592,6 +614,19 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
               </ul>
             )}
           </Kart>
+          {/* T4.5-B (D06-03): uygulanan karar — kaç saat eklendi, değişti, aynı kaldı, korundu, alınmadı */}
+          {karne.karar && (
+            <Kart baslik="Kayıtlı veriyle karşılaştırma">
+              <table className="veri"><tbody>
+                {kararSatirlari(karne.karar, true).map(([a, b]) => sr(a, sayiTr(b)))}
+              </tbody></table>
+              {kararAyrintilari(karne.karar).length > 0 && (
+                <ul className="not-listesi" style={{ color: "var(--soluk)", marginTop: 12 }}>
+                  {kararAyrintilari(karne.karar).map((n) => <li key={n}>{n}</li>)}
+                </ul>
+              )}
+            </Kart>
+          )}
           <Kart baslik="Sırada ne var">
             <p className="t-ikincil" style={{ color: "var(--ikincil)", margin: 0, lineHeight: 1.65 }}>
               Model bu veriyle gece yeniden değerlendirilir; doğruluk karneniz

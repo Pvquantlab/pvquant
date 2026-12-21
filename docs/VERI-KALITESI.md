@@ -89,6 +89,22 @@ ile yalnız boş saate yazar (değişmedi).
 - **İş sonucu:** `jobs_log.sonuc_json` — iş sözlük dönerse yapılı yazılır; veri yolu durumu regex yerine bunu okur
   (eski satırlarda metin ayrıştırması kalır). «İş başarılı ≠ veri taze» kararı bu alandan verilir.
 
+## Yeniden yükleme kuralı (T4.5-B, D06-03 / D06-04)
+
+Aynı saatler yeniden yüklendiğinde dosyadaki boş, okunamayan ya da dosyada hiç bulunmayan alan kayıtlı geçerli değeri silmez:
+
+- **Güç boş ya da okunamıyor, o saat için kayıtlı güç var:** satır alınmaz (reddedilir); kayıtlı satırın tamamı — güç, enerji, bayrak,
+  kaynak, parti — olduğu gibi kalır. Şemada alan başına kaynak tutulmadığı için yarım satır yazılmaz. Kayıtlı güç yoksa satır
+  bayrağıyla yazılır (boş hücre `eksik`, bozuk metin `unparseable`; hiçbiri 0 olmaz).
+- **Güç geçerli, ışınım / sıcaklık / rüzgâr dosyada yok ya da boş:** bu alanlar kayıtlı değerle korunur. Işınım korunduysa
+  «gündüz sıfır üretim» kuralı korunan ışınıma göre yeniden değerlendirilir.
+- **Enerji güçle çifttir:** güç aynıysa kayıtlı enerji korunur; güç değiştiyse ve dosyada enerji yoksa eski enerji taşınmaz
+  (enerji güçten hesaplanır) ve bu sayılır.
+- **Gerçek sıfır bir ölçümdür:** yazılır. Bilinçli silme (`DELETE /scada`) bu kuralın dışındadır.
+- **Açıklama:** önizleme (`/scada/preview`, yazmadan) ve kayıt (`/scada`) yanıtındaki `karar` alanı eklenen, değişen, aynı kalan,
+  korunan ve alınmayan saat sayılarını, örnek saatleri ve nedenleri verir; kayıtta aynı döküm parti kaydına da yazılır
+  (`ingestion_batches.quality_json.yazim_karari`). Ezilen eski değerlerin kalıcı arşivi yoktur (ayrı karar).
+
 ## Arayüz
 
 Portföy satırı `veri_durumu` {kod, nitelik, etiket, yas_saat} taşır (ortak sözlük). Web rozetlerinin bu alana ve
