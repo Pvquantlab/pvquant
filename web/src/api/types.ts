@@ -957,16 +957,19 @@ export interface FinansSorumlu { sorumlu: "santral" | "karsi_taraf" | "beyan_yok
 export interface FinansBasabas { kayip_mwh_basina_tl: number | null; kayip_tl: number | null; gerceklesen_mwh: number | null; kapsam_saat: number | null; beklenen_saat: number | null; nitelik: FinansNitelik; kaynak: string; not: string }
 /** F2 (02.12.2026): saatlik finansal risk — senaryo dağılımı; kapı geçilmemişse beklenen alanlar null */
 export interface FinansRiskGun { tarih: string; program_mwh: number | null; program_kaynak: "bildirilen" | "karisik" | "son_tahmin" | "yok"; bant_mwh: { p10: number | null; p50: number | null; p90: number | null };
-  saat: number; bant_saat: number; beklenen_tl: number | null; kantil_tl: { p10: number | null; p50: number | null; p90: number | null } | null; edt_kayip_tl: number | null; kupst_tl: number | null }
+  saat: number; bant_saat: number; beklenen_tl: number | null; kantil_tl: { p10: number | null; p50: number | null; p90: number | null } | null; edt_kayip_tl: number | null; kupst_tl: number | null;
+  /** T4.6 A: nokta tahmini (saatlik ortancaların toplamı), bildirim saati, aralığın kaynağı ve gün kapsamı; eski yanıtlarda yoktur. */
+  nokta_mwh?: number | null; bildirilen_saat?: number; bant_kaynak?: "senaryo" | "nokta" | null; dagilim_saat?: number; kapsam?: "tam" | "kismi" | "sinir_eksik" | "yok" }
+export interface FinansRiskKapsam { saat: number; bant_saat: number; dagilim_saat: number; hesap_saat: number; hesap_gun: number; durum: "tam" | "kismi" | "yok" }
 export interface FinansRiskSaat { zaman: string; program_mwh: number; p10_mwh: number; p90_mwh: number; bildirilen_mwh: number | null; beklenen_tl: number | null; p90_tl: number | null; kupst_tl: number | null; kayip_tl: number | null; ptf: number; fiyat_kaynak: string }
 export interface FinansRiskSenaryo { etiket: string; beklenen_tl: number | null; kantil_tl?: Record<string, number | null>; tau?: number; tau_ort?: number; saat?: number }
 export interface FinansRisk { plant_id: string; surum: string; nitelik: "senaryo"; ufuk: { bas: string; bit: string; gun: number };
   kapi: { durum: string; durum_ad?: string; aciklama?: string; picp80: number | null; n_gun: number; n_saat?: number; kabul_araligi?: number[]; gecti: boolean; neden: string | null; pencere_gun: number };
-  kalibre: boolean; kosu: { run_id: string; run_at: string; model: string; mode: string | null } | null; bant_hata: string | null;
+  kalibre: boolean; kosu: { run_id: string; run_at: string; model: string; mode: string | null } | null; bant_hata: string | null; fiyat_hata?: string | null; kapsam?: FinansRiskKapsam;
   fiyat: { kaynak_saat: Record<string, number>; spread: { acik: number; fazla: number }; spread_kaynak: string }; yon: { kaynak: string; gun: number };
   kesim: { teslim_gunu: string; zaman: string; gecti: boolean; sonraki_zaman: string; dayanak: string }; varsayimlar: { kod: string; metin: string }[]; n_senaryo: number; seed: number; kural_surumu: string | null;
   gunler: FinansRiskGun[]; saatlik: FinansRiskSaat[]; donem?: { beklenen_tl: number | null; kantil_tl: { p10: number | null; p50: number | null; p90: number | null } };
-  kgup_senaryolari: { durum: "ok" | "kalibre_degil"; neden?: string | null; p50?: FinansRiskSenaryo; tau_kural?: FinansRiskSenaryo; tau_senaryo?: FinansRiskSenaryo; bildirilen?: FinansRiskSenaryo | null;
+  kgup_senaryolari: { durum: "ok" | "kalibre_degil" | "hesaplanamadi"; neden?: string | null; p50?: FinansRiskSenaryo; tau_kural?: FinansRiskSenaryo; tau_senaryo?: FinansRiskSenaryo; bildirilen?: FinansRiskSenaryo | null;
     fark?: { p50_eksi_tau_senaryo_tl: number; p50_eksi_tau_kural_tl: number; etiket: string; not: string } } | null; notlar: string[] }
 /** F3: sayaç revizyon günlüğü özeti ve kayıtlı sonucun yeniden üretimi */
 export interface SayacRevizyonlar { durum: "ok" | "tablo_yok"; hata?: string; satir: number; saat: number; yuklemeler: { yukleme_id: string; kaynak: string; kaynak_etiket: string; n: number; bas: string; bit: string; zaman: string }[];

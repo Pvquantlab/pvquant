@@ -36,15 +36,16 @@ def _son_kosu_bandi(tahmin: pd.DataFrame, izgara: pd.DatetimeIndex) -> tuple[pd.
     bos = pd.DataFrame(index=izgara, columns=["p10_kw", "p50_kw", "p90_kw"], dtype=float)
     if tahmin is None or tahmin.empty:
         return bos, None
-    t = tahmin.copy()
-    if "etiket" in t.columns:
-        t = t[~t["etiket"].isin(kk.GERIYE_BAKISLI_ETIKET)]
-    if "model" in t.columns:
-        t = t[t["model"].astype(str) != "backtest"]
+    # T4.6 A1 (T-09): önce yayımlanma kuralı (karne ve bağımsız doğrulamayla AYNI süzgeç: gölge, geriye bakışlı etiket, backtest modeli,
+    # arşiv/sentetik meteo dışarıda; NULL/yayin/elle/gun_ici içeride), sonra saat başına en yeni koşu. Girdi çerçevesi değiştirilmez.
+    t = tahmin.loc[~kk.geriye_bakisli(tahmin)].copy()
     if t.empty:
         return bos, None
     t["ts_utc"] = pd.to_datetime(t["ts_utc"], utc=True); t["run_at"] = pd.to_datetime(t["run_at"], utc=True)
     son = t.sort_values(["ts_utc", "run_at"]).groupby("ts_utc").tail(1).set_index("ts_utc")
+    son = son[son.index.isin(izgara)]   # künye, bandı oluşturan satırlardan (aynı uygun seçim)
+    if son.empty:
+        return bos, None
     b = son[["p10_kw", "p50_kw", "p90_kw"]].astype(float).reindex(izgara)
     r = son.sort_values("run_at").iloc[-1]
     return b, {"run_id": str(r.get("run_id")), "run_at": r["run_at"].isoformat(), "model": str(r.get("model")), "mode": str(r.get("mode")) if "mode" in son.columns else None}
@@ -131,21 +132,26 @@ def risk(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None = None, 
     try:
         tahmin, _ = bd.tahmin_oku(tenant_id, plant["id"], bas.to_pydatetime(), bit.to_pydatetime())
         bant, kosu = _son_kosu_bandi(tahmin, izgara)
-    except Exception as ex:
-        bant, kosu = _son_kosu_bandi(None, izgara), None; bant_hata = type(ex).__name__
+    except Exception as ex:   # T4.6 A3: okuma hatası → boş bant + boş künye (eski satır demet atıyor, ikinci bir TypeError üretiyordu)
+        bant, kosu = _son_kosu_bandi(None, izgara); bant_hata = type(ex).__name__
     else:
         bant_hata = None
     p10 = (bant["p10_kw"] / 1000.0).to_numpy(float); p50 = (bant["p50_kw"] / 1000.0).to_numpy(float); p90 = (bant["p90_kw"] / 1000.0).to_numpy(float)
-    bant_var = np.isfinite(p50)
+    bant_var = np.isfinite(p50)                                  # nokta tahmini (P50) olan saat
+    dag_var = bant_var & np.isfinite(p10) & np.isfinite(p90)     # T4.6 A3: dağılımı (üç kantil) tam olan saat
     # bildirilen KGÜP (varsa)
     try:
         bil = ds.bildirilen_serisi(tenant_id, plant["id"], pj, 1).reindex(izgara).astype(float)
+        bil = bil.where(np.isfinite(bil.to_numpy(float)))        # sonlu olmayan bildirim eksik sayılır (JSON'a sızmaz)
     except Exception:
         bil = pd.Series(np.nan, index=izgara)
     # fiyat (D-1 PTF epias_gop ya da senaryo; SMF geleceğe yok → yayılım senaryosu)
-    fiyat = piyasa_service.fiyatlar(izgara)
+    try:
+        fiyat = piyasa_service.fiyatlar(izgara); fiyat_hata = None
+    except Exception as ex:   # T4.6 A3: fiyat okunamazsa ham istisna yok; enerji bandı döner, TL dönmez
+        fiyat = pd.DataFrame({"ptf": np.nan, "smf": np.nan, "kaynak": None}, index=izgara); fiyat_hata = type(ex).__name__
     ptf = pd.to_numeric(fiyat["ptf"], errors="coerce").reindex(izgara); smf = pd.to_numeric(fiyat["smf"], errors="coerce").reindex(izgara)
-    kaynak_saat = {str(k): int(v) for k, v in fiyat["kaynak"].fillna("senaryo").value_counts().items()}
+    kaynak_saat = {} if fiyat_hata else {str(k): int(v) for k, v in fiyat["kaynak"].fillna("senaryo").value_counts().items()}
     gy = gecmis_yon_ve_yayilim(tenant_id, plant)
     kapi = kapsama_kapisi(tenant_id, plant, b)
     kesim = _kesim(bas_g, tz, simdi)
@@ -159,31 +165,61 @@ def risk(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None = None, 
         {"kod": "kupst", "metin": "KÜPST: yürürlükteki m/n ve taban (kural sicili); BUDÜP = program, UEÇM = 0 (SCADA varsayımı)"},
     ]
     out = {"plant_id": str(plant["id"]), "surum": SURUM, "nitelik": "senaryo", "ufuk": {"bas": bas_g.isoformat(), "bit": bit_g.isoformat(), "gun": gun_ileri},
-           "kapi": kapi, "kalibre": bool(kapi.get("gecti")), "kosu": kosu, "bant_hata": bant_hata, "fiyat": {"kaynak_saat": kaynak_saat, "spread": gy["spread"], "spread_kaynak": gy["spread_kaynak"]},
+           "kapi": kapi, "kalibre": bool(kapi.get("gecti")), "kosu": kosu, "bant_hata": bant_hata, "fiyat_hata": fiyat_hata,
+           "fiyat": {"kaynak_saat": kaynak_saat, "spread": gy["spread"], "spread_kaynak": gy["spread_kaynak"]},
            "yon": {"kaynak": gy["yon_kaynak"], "gun": gy["yon_gun"]}, "kesim": kesim, "varsayimlar": varsayimlar, "n_senaryo": n_senaryo, "seed": seed, "kural_surumu": None,
            "gunler": [], "saatlik": [], "kgup_senaryolari": None, "notlar": [
                "Senaryo hesabıdır; EPİAŞ uzlaştırma sonucu ya da vaat değildir. Eksi tutar santralin ödeyeceği beklenen maliyettir (artı = lehte).",
                "Bildirim yalnız KGÜP sayfasında yapılır; bu sekme program önermez, maliyet dağılımını gösterir."]}
-    gunler = []
+    # T4.6 A2–A4: gün satırı. program_kaynak YALNIZ o günün saatlerinden (eski ifade bütün ufka bakıyor, çok günlü ufukta «bildirilen» hiç
+    # dönmüyordu). bant_mwh artık saatlik kantillerin toplamı DEĞİL: aşağıda senaryo gün toplamlarının kantiliyle doldurulur; dağılımı eksik
+    # günde uçlar boş kalır (np.nansum'ın ürettiği sahte 0,0 yok), nokta tahmini (Σ saatlik P50) `nokta_mwh` ve `bant_mwh.p50` içinde korunur.
+    # kapsam: tam | kismi (bazı saatlerde tahmin yok; hesap olan saatlerde) | sinir_eksik (P50 var, P10/P90 eksik; bant ve TL yok) | yok.
+    gunler = []; hesap_disi = np.zeros(len(izgara), dtype=bool); bil_var = bil.notna().to_numpy()
     for g in gun_listesi:
         m = (gun_yerel.values == g)
-        gunler.append({"tarih": g.isoformat(), "program_mwh": (float(np.nansum(np.where(m & bil.notna().values, bil.values, np.nan))) if (m & bil.notna().values).any() else None),
-                       "program_kaynak": ("bildirilen" if (m & bil.notna().values).all() else "karisik" if (m & bil.notna().values).any() else ("son_tahmin" if (m & bant_var).any() else "yok")),
-                       "bant_mwh": {"p10": float(np.nansum(p10[m])) if (m & bant_var).any() else None, "p50": float(np.nansum(p50[m])) if (m & bant_var).any() else None,
-                                    "p90": float(np.nansum(p90[m])) if (m & bant_var).any() else None},
-                       "saat": int(m.sum()), "bant_saat": int((m & bant_var).sum()), "beklenen_tl": None, "kantil_tl": None, "edt_kayip_tl": None, "kupst_tl": None})
+        n_saat, n_bant, n_dag, n_bil = int(m.sum()), int((m & bant_var).sum()), int((m & dag_var).sum()), int((m & bil_var).sum())
+        nokta = float(p50[m & bant_var].sum()) if n_bant else None
+        kapsam = "yok" if n_bant == 0 else ("sinir_eksik" if n_dag < n_bant else ("tam" if n_bant == n_saat else "kismi"))
+        if kapsam == "sinir_eksik":
+            hesap_disi |= m
+        gunler.append({"tarih": g.isoformat(), "program_mwh": (float(bil.to_numpy(float)[m & bil_var].sum()) if n_bil else None),
+                       "program_kaynak": ("bildirilen" if n_bil == n_saat else "karisik" if n_bil else ("son_tahmin" if n_bant else "yok")),
+                       "bildirilen_saat": n_bil, "nokta_mwh": nokta,
+                       "bant_mwh": {"p10": None, "p50": (nokta if kapsam == "sinir_eksik" else None), "p90": None},
+                       "bant_kaynak": ("nokta" if kapsam == "sinir_eksik" else None),
+                       "saat": n_saat, "bant_saat": n_bant, "dagilim_saat": n_dag, "kapsam": kapsam,
+                       "beklenen_tl": None, "kantil_tl": None, "edt_kayip_tl": None, "kupst_tl": None})
     out["gunler"] = gunler
+    # hesap yalnız dağılımı tam saatlerde; eksik saat 0 sayılmaz; ucu eksik günün hiçbir saati dağılıma girmez (bozuk dağılımdan bant/TL türetilmez)
+    sec = dag_var & ~hesap_disi
+    out["kapsam"] = {"saat": int(len(izgara)), "bant_saat": int(bant_var.sum()), "dagilim_saat": int(dag_var.sum()), "hesap_saat": int(sec.sum()),
+                     "hesap_gun": int(len(set(gun_idx[sec]))), "durum": ("yok" if not sec.any() else ("tam" if sec.all() else "kismi"))}
     if not bant_var.any():
         out["notlar"].append("Gelecek günler için yayımlanmış tahmin bandı yok; dağılım hesaplanamadı.")
-        return out
-    # hesap yalnız bant olan saatlerde; eksik saat 0 sayılmaz
-    sec = bant_var
+        return _json_temiz(out)
+    if hesap_disi.any():
+        out["notlar"].append("Bazı günlerde tahminin alt/üst sınırı (P10/P90) eksik; o günler için enerji aralığı ve maliyet hesaplanmadı, yalnız nokta tahmini gösterilir.")
+    if not sec.any():
+        return _json_temiz(out)
     izg = izgara[sec]; gi = gun_idx[sec]; gi = np.array([sorted(set(gi)).index(x) for x in gi]); gun_sec = [gun_listesi[i] for i in sorted(set(gun_idx[sec]))]
     q10, q50, q90 = p10[sec], p50[sec], p90[sec]
     kap = float(plant.get("capacity_kwp") or 0.0) / 1000.0 or None
+    sen = rm.senaryo_uret(q10, q50, q90, gi, n=n_senaryo, seed=seed, ust_sinir=kap)   # TEK senaryo kümesi: enerji bandı ve TL aynı kümeden
+    # T4.6 A2 (T-08): günlük enerji bandı = her senaryoda o yerel günün saatleri toplanır, sonra senaryolar arasında doğrusal P10/P50/P90
+    for i, g in enumerate(gun_sec):
+        j = next(k for k, x in enumerate(gunler) if x["tarih"] == g.isoformat())
+        alt, orta, ust = (float(v) for v in np.quantile(sen[:, gi == i].sum(axis=1), [0.10, 0.50, 0.90]))
+        gunler[j]["bant_mwh"] = {"p10": alt, "p50": orta, "p90": ust}; gunler[j]["bant_kaynak"] = "senaryo"
+    # T4.6 A3: fiyat okunamadıysa ya da hesaba giren bir saatin PTF'si yoksa TL türetilmez (enerji bandı yukarıda kaldı)
+    ptf_eksik = int((~np.isfinite(ptf.reindex(izg).to_numpy(float))).sum())
+    if fiyat_hata or ptf_eksik:
+        neden = "fiyat okunamadı" if fiyat_hata else f"fiyat eksik ({ptf_eksik} saat)"
+        out["notlar"].append(f"Maliyet hesaplanamadı: {neden}; program ve enerji aralığı bilgi amaçlıdır.")
+        out["kgup_senaryolari"] = {"durum": "hesaplanamadi", "neden": neden}
+        return _json_temiz(out)
     fc = rm.fiyat_cercevesi(izg, ptf, gy["spread"], kat, seg, ariza, bool(pj.get("luy_istisna")), smf=smf if smf.reindex(izg).notna().all() else None)
     out["kural_surumu"] = " | ".join(fc.kural_surumu)
-    sen = rm.senaryo_uret(q10, q50, q90, gi, n=n_senaryo, seed=seed, ust_sinir=kap)
     yon = rm.yon_senaryolari(_yon_tablosu(gy["yon_olasilik"], izg), gi, n_senaryo, seed=seed + 1)
     r50 = rm.degerlendir(q50, sen, yon, fc, gi)
     tarihler = list(izg.tz_convert(tz).date)
@@ -207,19 +243,30 @@ def risk(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None = None, 
     if not out["kalibre"]:
         out["notlar"].append(f"Bant kalibrasyon kapısı geçilmedi ({kapi.get('neden') or kapi.get('durum')}); beklenen maliyet ve kantiller gösterilmez, program ve bant bilgi amaçlıdır.")
         out["kgup_senaryolari"] = {"durum": "kalibre_degil", "neden": kapi.get("neden")}
-        return out
+        return _json_temiz(out)
     for i, g in enumerate(gun_sec):
         j = next(k for k, x in enumerate(gunler) if x["tarih"] == g.isoformat()); rg = r50["gunler"][i]
         gunler[j].update({"beklenen_tl": _tl(rg["ortalama"]), "kantil_tl": {"p10": _tl(rg["p90"]), "p50": _tl(rg["p50"]), "p90": _tl(rg["p10"])},   # maliyet kantili → FEM işaretinde ters sıra
                           "edt_kayip_tl": _tl(rg["edt_kayip_tl"]), "kupst_tl": _tl(rg["kupst_tl"])})
-    ilk = gi == 0
+    ilk = np.asarray(gun_yerel.values[sec] == gun_listesi[0])   # T4.6 A4: saatlik döküm yalnız ufkun İLK günü (yarın); o gün hesap dışıysa başka gün gösterilmez
     out["saatlik"] = [{"zaman": izg[k].tz_convert(tz).isoformat(), "program_mwh": round(float(q50[k]), 3), "p10_mwh": round(float(q10[k]), 3), "p90_mwh": round(float(q90[k]), 3),
                        "bildirilen_mwh": (None if pd.isna(bil_sec.iloc[k]) else round(float(bil_sec.iloc[k]), 3)),
                        "beklenen_tl": _tl(r50["saatlik_beklenen_tl"][k]), "p90_tl": _tl(r50["saatlik_p90_tl"][k]), "kupst_tl": _tl(r50["saatlik_kupst_tl"][k]), "kayip_tl": _tl(r50["saatlik_kayip_tl"][k]),
                        "ptf": round(float(fc.ptf[k]), 2), "fiyat_kaynak": str(fiyat["kaynak"].reindex(izg).iloc[k] or "senaryo")} for k in range(len(izg)) if ilk[k]]
     out["kgup_senaryolari"] = {"durum": "ok", **sen_ozeti}
     out["donem"] = {"beklenen_tl": _tl(r50["donem"]["ortalama"]), "kantil_tl": {"p10": _tl(r50["donem"]["p90"]), "p50": _tl(r50["donem"]["p50"]), "p90": _tl(r50["donem"]["p10"])}}
-    return out
+    return _json_temiz(out)
+
+
+def _json_temiz(x):
+    """T4.6 A3: yanıtta sonlu olmayan sayı (NaN / ±Infinity) kalmaz — boş (None) olur; katı JSON'a çevrilebilir. Sonlu değerlere dokunmaz."""
+    if isinstance(x, dict):
+        return {k: _json_temiz(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_json_temiz(v) for v in x]
+    if isinstance(x, (float, np.floating)):
+        return float(x) if np.isfinite(x) else None
+    return x
 
 
 def _kesim(teslim_gunu: date, tz: str, simdi: datetime) -> dict:
