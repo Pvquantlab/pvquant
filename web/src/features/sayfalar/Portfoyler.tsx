@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ayniysaEskisi, bellekten, rolum } from "../../api/client";
+import { api, ayniysaEskisi, bellekten, rolum, secimYaz } from "../../api/client";
 import type { FinansDonemTur, PortfoyGenelT, PortfoyKisa, PortfoyNetlesmeT, PortfoyProgramT, PortfoyUyelikT } from "../../api/types";
 import { donemEtiket, donemSecenekleri } from "../../lib/donem";
 import { SEKMELER, TUR_ACIKLAMA, TUR_AD, durumHapi, turSinifi, type PortfoySekme } from "../../lib/portfoyMetin";
@@ -48,7 +48,7 @@ export function Portfoyler() {
     return () => { acik = false; };
   }, [yenile]);   // eslint-disable-line react-hooks/exhaustive-deps -- seçim yalnız ilk listede düzeltilir
   useEffect(() => {   // Genel bakış alanı + üst şerit (kurulu güç, santral sayısı) her sekmede
-    if (!secili) return; localStorage.setItem("pvq_portfoy", secili);
+    if (!secili) return; secimYaz("pvq_portfoy", secili);   // T4.5: seçim ortak depoya yalnız geçerli oturumun sekmesinden yazılır
     let acik = true; setGenel(bellekten.portfoyGenel(secili, kod));
     // 14.12 P-A: iki aşamalı — hafif parça (kpi/finans/üretim/santraller) önce çizilir; ek parça (yarın beklentisi + eylemler) gelince birleştirilir.
     // Hafif yanıt tam yanıtın alt kümesidir (aynı sayılar); ek gelmeden «yükleniyor» görünür, sayı uydurulmaz.

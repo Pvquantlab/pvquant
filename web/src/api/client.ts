@@ -68,6 +68,67 @@ let bellekNesli = 0;   // QA İ-6: boşaltma/eskitme sonrası gelen ESKİ uçuş
  *  yanıtı (başarılı, boş, hatalı ya da 401) belleğe / olumsuz belleğe yazılmaz, bekleyenine teslim edilmez, yeni oturumu düşüremez. */
 let oturumNesli = 0;
 const ASLA = <T,>(): Promise<T> => new Promise<T>(() => {});   // v2.84 kalıbı: eski oturumun sözü çözülmez (konsol gürültüsü yok)
+/** T4.5 (D07-03): SEKME KİMLİĞİ — aynı tarayıcı profilindeki sekmeler jetonu ve seçimi ORTAK depoda (localStorage) tutar; ama görünüm, seçim,
+ *  bellek ve yoldaki istekler sekmeye özeldir. Bu sekmenin elindeki her şeyin HANGİ oturuma ait olduğu burada tutulur (kullanıcı + kuruluş +
+ *  görüntüleme işareti; jetonun kendisi değil — aynı hesabın jeton yenilemesi kimliği DEĞİŞTİRMEZ). Depodaki jetonun kimliği bundan farklıysa
+ *  oturumu BAŞKA BİR SEKME değiştirmiştir: bu sekmenin eski görünümü, seçimi, belleği ve istekleri kapatılır; ortak anahtarlara DOKUNULMAZ
+ *  (onlar artık yeni, geçerli oturumundur). Doğrulama yalnız `storage` olayına bağlı değildir: sekme görünür olunca, odak alınca, geçmişten
+ *  dönülünce ve HER ağ çağrısından önce / sonra yeniden yapılır (uyuyan sekme olayı kaçırır). */
+function depoJetonu(): string | null { try { return localStorage.getItem("pvq_token"); } catch { return null; } }
+export function jetonKimligi(jeton: string | null): string | null {
+  if (!jeton) return null;
+  try {
+    const g = JSON.parse(atob(jeton.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: unknown; tenant_id?: unknown; temsil?: unknown };
+    if (g && typeof g.sub === "string" && g.sub) return `${g.sub}|${typeof g.tenant_id === "string" ? g.tenant_id : ""}|${typeof g.temsil === "string" ? g.temsil : ""}`;
+  } catch { /* çözülemeyen jeton */ }
+  return `ham:${jeton}`;   // gövdesi okunamayan jeton: kimlik jetonun kendisidir (her değişim kullanıcı değişimi sayılır — güvenli taraf)
+}
+let sekmeKimligi: string | null = TABAN == null ? null : jetonKimligi(depoJetonu());
+const degisimDinleyenler = new Set<(oturumVar: boolean) => void>();
+/** T4.5: başka sekme oturumu değiştirdiğinde çağrılır — `oturumVar`: depoda şimdi geçerli bir oturum var mı (yoksa giriş ekranı). */
+export function oturumDegisince(f: (oturumVar: boolean) => void): () => void {
+  degisimDinleyenler.add(f);
+  return () => { degisimDinleyenler.delete(f); if (degisimDinleyenler.size === 0) gecisKilidi = false; };   // kilidi açacak taraf kalmadıysa kilit de kalmaz
+}
+/** T4.5: bu sekmenin kimliği depodaki oturumla aynı mı? Farklıysa sekme YERELDE kapatılır / yeni oturuma geçirilir ve dinleyenlere bildirilir.
+ *  Dönüş `false` = çağıranın elindeki iş ESKİ oturuma aittir (istek atılmaz, yanıt teslim edilmez, depoya yazılmaz).
+ *  Sekmede oturum yokken (giriş / vitrin ekranı) depoya oturum gelmişse eski veri yoktur: oturum devralınır ve `true` döner. */
+export function oturumDogrula(): boolean {
+  if (TABAN == null) return true;
+  const k = jetonKimligi(depoJetonu());
+  if (k === sekmeKimligi) return !gecisKilidi;
+  const eskiVar = sekmeKimligi !== null;
+  sekmeKimligi = k;
+  if (eskiVar) { kopusSayisi++; yerelKapat(); gecisKilidi = degisimDinleyenler.size > 0; oturumKanal.yay(); }
+  for (const f of [...degisimDinleyenler]) f(k !== null);
+  return !eskiVar;
+}
+/** T4.5: GEÇİŞ KİLİDİ — sekme eski oturumdan koparıldığı anda eski görünümün bileşenleri hâlâ takılıdır (React henüz çizmedi) ve zamanlayıcıları,
+ *  görünürlük dinleyicileri ya da düğmeleri yeni oturumun jetonuyla ESKİ santral için istek atabilir. Kilit, görünümü yöneten taraf (App) eski
+ *  ağacı söküp `oturumGecisiBitti()` diyene dek bu sekmenin bütün kimlikli isteklerini ve seçim yazımlarını durdurur. Dinleyen yoksa (görünüm
+ *  yok) kilit kurulmaz. */
+let gecisKilidi = false;
+export function oturumGecisiBitti(): void { gecisKilidi = false; }
+/** T4.5: bu sekmenin başka sekme yüzünden eski oturumdan KOPARILMA sayısı. Kopuştan önce atılmış her isteğin yanıtı (GET, kayıt, dosya, indirme)
+ *  kilit açıldıktan sonra gelse de teslim edilmez. Aynı sekmedeki çıkış / giriş bunu artırmaz (orada oturum nesli ve jeton karşılaştırması var). */
+let kopusSayisi = 0;
+/** T4.5: seçim (santral / portföy) ortak depoya YALNIZ sekme depodaki oturumun sekmesiyken yazılır ya da silinir — eski oturumun sekmesi
+ *  yeni oturumun seçimini ezemez, silemez. */
+export function secimYaz(anahtar: "pvq_plant" | "pvq_portfoy", deger: string | null): void {
+  if (!oturumDogrula()) return;
+  try { if (deger) localStorage.setItem(anahtar, deger); else localStorage.removeItem(anahtar); } catch { /* depo yok */ }
+}
+/** T4.5: KİMLİKLİ AĞ ÇAĞRISI — panelin kimlik taşıyan bütün istekleri buradan geçer. İstekten önce ve yanıt geldiğinde sekme kimliği yeniden
+ *  doğrulanır: eski oturumun sekmesi yeni oturumun jetonuyla istek ATMAZ (kayıt dahil), oturum değiştikten sonra dönen başarı / hata / 401
+ *  bu sekmeye teslim edilmez (söz çözülmez) ve yeni oturumu düşüremez. */
+async function ag(adres: string, secenek?: RequestInit): Promise<Response> {
+  if (!oturumDogrula()) return ASLA<Response>();
+  const kopus = kopusSayisi;
+  let y: Response;
+  try { y = await fetch(adres, secenek); } catch (h) { if (!oturumDogrula() || kopus !== kopusSayisi) return ASLA<Response>(); throw h; }
+  if (!oturumDogrula() || kopus !== kopusSayisi) return ASLA<Response>();   // kopuş: istek eski oturumun sekmesinden atılmıştı (sekme yenisine geçmiş olsa bile)
+  return y;
+}
 /** T4.4 (F-13, D07-02): boşaltma uçuştaki GET kayıtlarını da düşürür — yazmadan / çıkıştan SONRAKİ okuma, ÖNCE başlamış isteğe katılmaz.
  *  Aynı nesildeki (aynı oturum, arada yazma / damga yok) eşdeğer okumalar yine TEK istekte birleşir. */
 function bellekBosalt(): void { bellekte.clear(); olumsuz.clear(); ucustakiler.clear(); bellekNesli++; }
@@ -86,7 +147,7 @@ function getir<T>(yol: string): Promise<T> {
     const jeton = localStorage.getItem("pvq_token");
     let y: Response;
     try {
-      y = await fetch(`${TABAN}${yol}`, {
+      y = await ag(`${TABAN}${yol}`, {
         headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     } catch (h) { if (oturum !== oturumNesli) return ASLA<T>(); throw h; }
     if (oturum !== oturumNesli) return ASLA<T>();   // T4.4 (D07-02): yanıt geldiğinde oturum değişmiş — yeni oturuma veri, hata ya da 401 düşüşü taşınmaz
@@ -325,7 +386,7 @@ export function hataDetayi(e: unknown): string | undefined { const d = (e as { d
 /** 09.12 M3: bellek DIŞI GET — iş durumu yoklaması gibi her çağrıda taze yanıt gereken uçlar için (getir 10 dk bellekler). */
 async function tazeGetir<T>(yol: string): Promise<T> {
   const jeton = localStorage.getItem("pvq_token");
-  const y = await fetch(`${TABAN}${yol}`, { cache: "no-store", headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) } });
+  const y = await ag(`${TABAN}${yol}`, { cache: "no-store", headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) } });
   surumIsle(y.headers.get("x-pvq-yazilim"));
   if (y.status === 401) { oturumDustu(jeton); return new Promise<T>(() => {}); }
   if (!y.ok) {
@@ -338,7 +399,7 @@ async function tazeGetir<T>(yol: string): Promise<T> {
 
 async function gonder<T>(yol: string, method: "POST" | "DELETE" | "PUT" | "PATCH", govde?: unknown): Promise<T> {
   const jeton = localStorage.getItem("pvq_token");
-  const y = await fetch(`${TABAN}${yol}`, {
+  const y = await ag(`${TABAN}${yol}`, {
     method, body: govde === undefined ? undefined : JSON.stringify(govde),
     headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...(govde === undefined ? {} : { "Content-Type": "application/json" }) } });
   surumIsle(y.headers.get("x-pvq-yazilim"));   // 19.11 Bulgu 7
@@ -413,7 +474,10 @@ export async function giris(email: string, sifre: string, kod?: string):
   if (g.iki_adim_gerekli) return "iki_adim";
   if (!g.token) return "hata";
   if (localStorage.getItem("pvq_token") !== g.token) { oturumNesli++; isitildi.clear(); oturumJetonlari.clear(); bellekBosalt(); }   // T4.4: başka jetonla giriş de oturum sınırıdır (arada cikis() çağrılmamış olsa bile)
+  // T4.5 (D07-03): depoda BAŞKA kimliğin oturumu duruyorsa (öteki sekmede açık kalmış) onun seçimi ve görüntüleme işareti yeni oturuma taşınmaz
+  if (jetonKimligi(depoJetonu()) !== jetonKimligi(g.token)) { localStorage.removeItem("pvq_plant"); localStorage.removeItem("pvq_portfoy"); localStorage.removeItem("pvq_temsil"); }
   localStorage.setItem("pvq_token", g.token);
+  sekmeKimligi = jetonKimligi(g.token);   // bu sekme artık yeni oturumun sekmesi (öteki sekmeler `storage` olayı ya da ilk doğrulamada öğrenir)
   return "ok";
 }
 
@@ -430,15 +494,42 @@ const oturumJetonlari = new Set<string>();   // bu oturumda yenilemeyle bırakı
 const oturumKanal = kanal();
 export const oturumKapaninca = oturumKanal.dinle;
 
+/** T4.5: sekmenin YEREL oturum durumu kapanır — oturumu başka sekme değiştirdiğinde (oturumDogrula). cikis() ile aynı yerel temizlik (bayat
+ *  yenilemeler, ısıtma kaydı, yenilenmiş jeton kümesi, bellek, uçuştaki GET kayıtları; oturum nesli artar → yoldaki yanıtlar teslim edilmez);
+ *  ortak depoya DOKUNMAZ: oradaki jeton ve seçim yeni oturumundur. */
+function yerelKapat(): void {
+  bayatlar.clear(); bayatYay(); for (const z of bayatZamanlayici.values()) window.clearTimeout(z); bayatZamanlayici.clear();
+  oturumNesli++; isitildi.clear(); oturumJetonlari.clear();
+  bellekBosalt();
+}
 export function cikis(): void {
   bayatlar.clear(); bayatYay(); for (const z of bayatZamanlayici.values()) window.clearTimeout(z); bayatZamanlayici.clear();   // 18.11: bekleyen bayat yenilemeleri hesapla birlikte düşer
-  localStorage.removeItem("pvq_token");
-  localStorage.removeItem("pvq_temsil");   // 26.10 denetim-2: görüntüleme işareti oturumla birlikte gider (süresi dolan temsil sonraki girişte şerit bırakmasın)
-  // T4.4 (D07-02): kullanıcıya bağlı SEÇİM de oturumla gider — sonraki kullanıcı önceki kuruluşun santral / portföy kimliğiyle istek atmasın
-  localStorage.removeItem("pvq_plant"); localStorage.removeItem("pvq_portfoy");
+  // T4.5 (D07-03): ortak anahtarlar YALNIZ bu sekmenin oturumuna aitse silinir. Başka sekme arada başka kullanıcıyla girdiyse (bu sekme henüz
+  // fark etmeden çıkışa basıldı ya da eski isteğin 401'i geldi) depodaki jeton ve seçim YENİ oturumundur: silinmez, yalnız bu sekme kapanır.
+  const benim = TABAN == null || sekmeKimligi === null || jetonKimligi(depoJetonu()) === sekmeKimligi;
+  if (benim) {
+    localStorage.removeItem("pvq_token");
+    localStorage.removeItem("pvq_temsil");   // 26.10 denetim-2: görüntüleme işareti oturumla birlikte gider (süresi dolan temsil sonraki girişte şerit bırakmasın)
+    // T4.4 (D07-02): kullanıcıya bağlı SEÇİM de oturumla gider — sonraki kullanıcı önceki kuruluşun santral / portföy kimliğiyle istek atmasın
+    localStorage.removeItem("pvq_plant"); localStorage.removeItem("pvq_portfoy");
+  }
+  sekmeKimligi = null;   // sekmede oturum kalmadı; depoda başka oturum varsa ilk doğrulamada (odak, görünürlük, istek) devralınır
   oturumNesli++; isitildi.clear(); oturumJetonlari.clear();
   bellekBosalt();   // v2.325: hesap sınırı — sonraki oturum önceki hesabın verisini bellekte bulmasın; T4.4: uçuştaki GET kayıtları da düşer
   oturumKanal.yay();
+}
+
+/** T4.5 (D07-03): sekme kimliği doğrulamasının tetikleyicileri. `storage` olayı görünür / arka plandaki sekmeye hemen haber verir; uyuyan
+ *  (dondurulmuş) sekme ve geçmişten (bfcache) dönen sayfa olayı KAÇIRIR — bu yüzden görünürlük, uyanış, odak ve pageshow da doğrular.
+ *  Hiçbiri gelmezse bile her ağ çağrısı (ag) ve her seçim yazımı (secimYaz) kendi doğrulamasını yapar. Örnek kipte oturum yoktur. */
+if (TABAN != null && typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  const dogrula = () => { oturumDogrula(); };
+  window.addEventListener("storage", (e) => { if (e.key === null || e.key === "pvq_token") oturumDogrula(); });
+  window.addEventListener("focus", dogrula); window.addEventListener("pageshow", dogrula); window.addEventListener("popstate", dogrula);
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") oturumDogrula(); });
+    document.addEventListener("resume", dogrula);
+  }
 }
 
 /** v2.88: SCADA onizleme yaniti — apps/api/main.py v2.87 ile birebir. */
@@ -523,7 +614,7 @@ async function dosyaGonder<T>(yol: string, dosya: File,
   veri.append("dosya", dosya);
   if (alanlar)
     for (const [k, v] of Object.entries(alanlar)) veri.append(k, v);
-  const y = await fetch(`${TABAN}${yol}`, {
+  const y = await ag(`${TABAN}${yol}`, {
     method: "POST", body: veri,
     headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
   if (y.status === 401) {
@@ -670,7 +761,7 @@ export const api = {
     if (TABAN == null) throw new Error(
       "Örnek kipte koşu tetiklenmez — VITE_API_URL tanımlı değil.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/forecast/run`, {
+    const y = await ag(`${TABAN}/v1/plants/${p}/forecast/run`, {
       method: "POST",
       headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) {
@@ -705,7 +796,7 @@ export const api = {
     if (TABAN == null) throw new Error(
       "Örnek kipte rapor üretimi yok — VITE_API_URL tanımlı değil.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/report?fmt=${fmt}`, {
+    const y = await ag(`${TABAN}/v1/plants/${p}/report?fmt=${fmt}`, {
       headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) {
       oturumDustu(jeton);
@@ -744,7 +835,7 @@ export const api = {
     if (TABAN == null) throw new Error(
       "Örnek kipte rapor üretimi yok — VITE_API_URL tanımlı değil.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/report?fmt=json`, {
+    const y = await ag(`${TABAN}/v1/plants/${p}/report?fmt=json`, {
       headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) {
       oturumDustu(jeton);
@@ -885,7 +976,7 @@ export const api = {
   damga: async (p: string, etag: string | null): Promise<{ etag: string | null; veri: Damga | null; degisti: boolean }> => {
     if (TABAN == null) return { etag: null, veri: null, degisti: false };
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/damga`, { headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...(etag ? { "If-None-Match": etag } : {}) } });
+    const y = await ag(`${TABAN}/v1/plants/${p}/damga`, { headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...(etag ? { "If-None-Match": etag } : {}) } });
     surumIsle(y.headers.get("x-pvq-yazilim"));   // 19.11 Bulgu 7 (inceleme): boşta duran sekme kaymayı 30 s'lik yoklamadan öğrenir (304'te de başlık var; middleware her yanıta yazar)
     if (y.status === 304) return { etag, veri: null, degisti: false };
     if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
@@ -922,7 +1013,7 @@ export const api = {
     if (TABAN == null) throw new Error("Örnek kipte dışa aktarma yok.");
     const jeton = localStorage.getItem("pvq_token");
     const q = [baslangic ? `baslangic=${baslangic}` : "", bitis ? `bitis=${bitis}` : ""].filter(Boolean).join("&");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/scada/disa${q ? `?${q}` : ""}`,
+    const y = await ag(`${TABAN}/v1/plants/${p}/scada/disa${q ? `?${q}` : ""}`,
       { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) throw new Error(`Dışa aktarma başarısız (${y.status}).`);
@@ -960,7 +1051,9 @@ export const api = {
       // T4.4 (D07-02): yenileme yanıtı geldiğinde oturum değişmişse (çıkış + başka kullanıcının girişi) ESKİ kullanıcının jetonu YENİ oturumun
       // üzerine yazılmaz ve kimliği kabuğa verilmez.
       if (oturum !== oturumNesli) return null;
-      if (y?.token) { if (onceki && onceki !== y.token) oturumJetonlari.add(onceki); localStorage.setItem("pvq_token", y.token); }
+      // T4.5 (D07-03): başka sekme arada oturumu değiştirdiyse bu yanıt buraya hiç ulaşmaz (ag teslim etmez) — A'nın geç yenilemesi B'nin jetonunu ezemez.
+      // Yenilenen jeton aynı hesabındır; sekme kimliği onunla eşitlenir (öteki sekmeler için kimlik değişmez: kullanıcı değişimi sayılmaz).
+      if (y?.token) { if (onceki && onceki !== y.token) oturumJetonlari.add(onceki); localStorage.setItem("pvq_token", y.token); sekmeKimligi = jetonKimligi(y.token); }
       return y ? { role: y.role, firma: y.firma, email: y.email, iki_adim_kurulmali: !!y.iki_adim_kurulmali } : null;
     } catch { return null; /* ağ hatası: mevcut jetonla devam */ }
   },
@@ -1048,7 +1141,7 @@ export const api = {
   kgupIndir: async (p: string, gun?: string, kantil = "p50", fmt: "csv" | "eak" = "csv"): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte KGÜP dosyası yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/kgup?kantil=${kantil}${gun ? `&gun=${gun}` : ""}${fmt === "eak" ? "&fmt=eak" : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/kgup?kantil=${kantil}${gun ? `&gun=${gun}` : ""}${fmt === "eak" ? "&fmt=eak" : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
@@ -1064,7 +1157,7 @@ export const api = {
   kgupBildirilenYukle: async (p: string, gun: string, dosya: File): Promise<{ kayit: { surum: number; sha256: string; yeni: boolean; toplam_mwh: number }; kiyas: KgupKiyas }> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/kgup/bildirilen?gun=${gun}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/kgup/bildirilen?gun=${gun}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
@@ -1074,7 +1167,7 @@ export const api = {
   kgupSablonOgren: async (p: string, dosya: File): Promise<{ sablon: NonNullable<KgupOnizleme["sablon"]>; eslesme: Record<string, string>; eslesmeyen: string[]; uyarilar: string[] }> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/kgup/sablon`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/kgup/sablon`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
@@ -1091,7 +1184,7 @@ export const api = {
   saatlikYukle: async (p: string, dosya: File, donem?: string | null): Promise<SaatlikYuklemeYanit> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/mutabakat/saatlik${donem ? `?donem=${donem}` : ""}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/mutabakat/saatlik${donem ? `?donem=${donem}` : ""}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<SaatlikYuklemeYanit>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
@@ -1099,7 +1192,7 @@ export const api = {
   saatlikKiyasIndir: async (p: string, donem: string, uretim?: string | null): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte indirme yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/mutabakat/saatlik?donem=${donem}&fmt=csv${uretim ? `&uretim=${uretim}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/mutabakat/saatlik?donem=${donem}&fmt=csv${uretim ? `&uretim=${uretim}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
@@ -1109,7 +1202,7 @@ export const api = {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
     const q = [donem ? `donem=${donem}` : "", surum ? `surum=${surum}` : ""].filter(Boolean).join("&");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/mutabakat${q ? `?${q}` : ""}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/mutabakat${q ? `?${q}` : ""}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
@@ -1122,7 +1215,7 @@ export const api = {
   sayacYukle: async (p: string, dosya: File, kaynak: SayacKaynak): Promise<SayacYuklemeYanit> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/sayac?kaynak=${kaynak}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/sayac?kaynak=${kaynak}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
@@ -1132,7 +1225,7 @@ export const api = {
   veriYoluNoktaTablosu: async (p: string, dosya: File): Promise<{ n: number; alanlar: string[]; tablo: { ioa: number; alan: string; carpan: number; ad: string | null }[] }> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/veri-yolu/iec104-nokta-tablosu`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/veri-yolu/iec104-nokta-tablosu`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
@@ -1142,7 +1235,7 @@ export const api = {
   sayacIndir: async (p: string, gun = 30): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte indirme yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/sayac.csv?gun=${gun}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/sayac.csv?gun=${gun}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const b = await y.blob(); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = `pvquant_sayac_scada_${gun}g.csv`; a.click(); URL.revokeObjectURL(u);
   },
@@ -1151,7 +1244,7 @@ export const api = {
   raporDonemIndir: async (p: string, donem: string): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte rapor üretimi yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/rapor-donem?donem=${donem}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/rapor-donem?donem=${donem}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
@@ -1165,7 +1258,7 @@ export const api = {
   portfoyDsgIndir: async (gun = 30, anahtar: DsgAnahtar = "sapma", grup?: string | null): Promise<void> => {   // v2.539: grup
     if (TABAN == null) throw new Error("Örnek kipte indirme yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/portfoy/dsg.csv?gun=${gun}&anahtar=${anahtar}${grup ? `&grup=${encodeURIComponent(grup)}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/portfoy/dsg.csv?gun=${gun}&anahtar=${anahtar}${grup ? `&grup=${encodeURIComponent(grup)}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const b = await y.blob(); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = `pvquant_dsg_uye_dagilimi_${gun}g_${anahtar}.csv`; a.click(); URL.revokeObjectURL(u);
   },
@@ -1192,7 +1285,7 @@ export const api = {
   kgupSurumIndir: async (p: string, surumId: string): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte arşiv yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/kgup/surumler/${surumId}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/kgup/surumler/${surumId}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
@@ -1203,7 +1296,7 @@ export const api = {
   toplayiciIndir: async (p: string, fmt: "csv" | "xlsx" = "csv", adim: 60 | 15 = 60, gun?: string): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte toplayıcı dosyası yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/toplayici?fmt=${fmt}&adim=${adim}${gun ? `&gun=${gun}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/toplayici?fmt=${fmt}&adim=${adim}${gun ? `&gun=${gun}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
@@ -1238,7 +1331,7 @@ export const api = {
   raporSablonIndir: async (p: string, ad: "kapasite-testi" | "fatura" | "kullanilabilirlik" | "beklenen-gerceklesen" | "bagimsiz-dogrulama" | "finansal-etki"): Promise<void> => {   // v2.576: bağımsız doğrulama raporu
     if (TABAN == null) throw new Error("Örnek kipte şablon rapor yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/rapor-sablon/${ad}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/rapor-sablon/${ad}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
@@ -1303,7 +1396,7 @@ export const api = {
   pilotReferans: async (p: string, dosya: File, sinir: string, saatSonu = false): Promise<ReferansKiyasOzet> => {   // v2.640: saat sonu etiketi
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/pilot/referans?sinir=${encodeURIComponent(sinir)}&saat_sonu=${saatSonu ? 1 : 0}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/pilot/referans?sinir=${encodeURIComponent(sinir)}&saat_sonu=${saatSonu ? 1 : 0}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
@@ -1347,7 +1440,7 @@ export const api = {
   olayGuncelle: (p: string, id: string, g: Partial<OlayGiris> & { durum?: "iptal" }): Promise<Olay> => gonder(`/v1/plants/${p}/olaylar/${id}`, "PUT", g),
   olaylarIndir: async (p: string, gun = 365): Promise<void> => {
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/olaylar.csv?gun=${gun}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/olaylar.csv?gun=${gun}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) throw new Error(`Dışa aktarma başarısız (${y.status}).`);
     const es = /filename="([^"]+)"/.exec(y.headers.get("Content-Disposition") ?? "");
@@ -1372,7 +1465,7 @@ export const api = {
   santralSinifiAyarla: (p: string, g: { santral_turu?: string; veri_turu?: string }): Promise<SantralSinifi> => gonder(`/v1/plants/${p}/santral-sinifi`, "PUT", g),
   segmentAyarla: async (p: string, segment: string, uevcb?: string, ek?: { dsg_kodu?: string; toplayici_portfoyu?: boolean; yek_g_kayitli?: boolean; piyasa_katilimcisi?: string; lisans_yillik_uretim_mwh?: number | null; gts_toplayici_adi?: string; depolama?: Record<string, unknown> }): Promise<{ segment: string | null; dengesizlik_sahibi: string | null; kgup_yukumlu: boolean | null; dsg_kodu?: string | null; toplayici_portfoyu?: boolean; yek_g_kayitli?: boolean; bildirim?: BildirimBilgisi }> => {   // v2.539: DSG kodu / toplayıcı portföyü; v2.540: YEK-G; G4-B: bildirim muhatabı
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/segment`, { method: "PUT", headers: { "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) }, body: JSON.stringify({ segment, uevcb, ...(ek ?? {}) }) });
+    const y = await ag(`${TABAN}/v1/plants/${p}/segment`, { method: "PUT", headers: { "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) }, body: JSON.stringify({ segment, uevcb, ...(ek ?? {}) }) });
     if (!y.ok) throw new Error(`${y.status} segment`);
     return y.json();
   },
@@ -1388,7 +1481,7 @@ export const api = {
   },
   dengesizlikSaatlikIndir: async (p: string, fmt: "csv" | "xlsx", gun = 90): Promise<void> => {
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/dengesizlik/saatlik?gun=${gun}&fmt=${fmt}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/dengesizlik/saatlik?gun=${gun}&fmt=${fmt}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) throw new Error(`Dışa aktarma başarısız (${y.status}).`);
     const es = /filename="([^"]+)"/.exec(y.headers.get("Content-Disposition") ?? "");

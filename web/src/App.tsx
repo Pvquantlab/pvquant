@@ -1,5 +1,5 @@
 import { Suspense, lazy, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { cikis, oturumDusunce_kaydet, oturumKapaninca } from "./api/client";
+import { cikis, oturumDegisince, oturumDusunce_kaydet, oturumGecisiBitti, oturumKapaninca, secimYaz } from "./api/client";
 import { Vitrin } from "./features/vitrin/Vitrin";
 import { Yontem } from "./features/vitrin/Yontem";
 import type { SayfaId } from "./shell/Kabuk";
@@ -114,6 +114,12 @@ function SantralYok() {
   );
 }
 
+/** T4.5: müşteri panelini çizmeyen yollar (App'in alt kısmındaki dallarla aynı liste). */
+function ozelYol(): boolean {
+  const y = window.location.pathname;
+  return y === "/yonetim" || y.startsWith("/yonetim/") || y === "/yontem" || y === "/parola-yenile" || new URLSearchParams(window.location.search).has("vitrin");
+}
+
 /** v2.525 (B16): «#takvim/<santral>» → {sayfa, santral}; bilinmeyen sayfa adı yok sayılır */
 function hashBaglanti(): { sayfa?: SayfaId; santral?: string } {
   const h = window.location.hash.replace(/^#\/?/, "").split("?")[0];   // Faz 3 tur 2 P7: #kgup/<santral>?portfoy=&senaryo= — sorgu sayfaya kalır (Kgup önizleme)
@@ -159,6 +165,31 @@ export default function App() {
     if (window.location.pathname === "/" && window.location.hash.includes("/"))
       history.replaceState(history.state, "", window.location.hash.split("/")[0]);
   }), []);
+  // T4.5 (D07-03): oturumu BAŞKA SEKME değiştirdi (çıkış, başka kullanıcının girişi, görüntüleme kipi başlangıcı / bitişi). İstemci bu sekmenin
+  // eski belleğini ve isteklerini kapattı ve geçiş kilidini kurdu; burada eski GÖRÜNÜM kapanır. İki adım:
+  //  (1) `perde`: panel / giriş dalı o çizimde HİÇBİR ŞEY basmaz. Bu çizim askıya alınamaz (tembel parça yok), bu yüzden eski kuruluşun kabuğu
+  //      ve sayfaları — bütün durumlarıyla — hemen sökülür; ekranda eski kuruluşun bilgisi yeni parça / veri beklenirken kalmaz.
+  //  (2) perde çiziminin yerleşim etkisinde kilit açılır ve hedef görünüm kurulur: depoda geçerli oturum varsa panel SIFIRDAN takılır (liste onun
+  //      jetonuyla istenir, seçim listeden gelir), yoksa giriş ekranı.
+  // Özel yollar (/yonetim, /yontem, /parola-yenile, ?vitrin) müşteri panelini çizmez: orada yalnız seçim sıfırlanır ve kilit açılır; `girdi`
+  // değişmez, müşteri ucu çağrılmaz (platform sekmesi görüntüleme başlatınca kendi içinde müşteri paneli istekleri atmasın).
+  const [perde, setPerde] = useState(false);
+  useEffect(() => oturumDegisince((oturumVar) => {
+    oturumKusagi.current++;
+    setPlantId(""); setSantraller([]); setListeHazir(false);
+    if (window.location.pathname === "/" && window.location.hash.includes("/"))
+      history.replaceState(history.state, "", window.location.hash.split("/")[0]);
+    if (!ozelYol()) {
+      setGirdi(oturumVar);
+      if (!oturumVar) { setGorunum("giris"); setGirisNo((n) => n + 1); }
+    }
+    setPerde(true);
+  }), []);
+  useLayoutEffect(() => {
+    if (!perde) return;
+    oturumGecisiBitti(); setPerde(false);
+    if (girdi && !ozelYol()) santralYenile();
+  }, [perde]);   // eslint-disable-line react-hooks/exhaustive-deps -- yalnız perde çiziminden sonra; girdi o çizimde hedef değerindedir
   // 19.10: giriş ekranı URL değil durum — vitrinden girişe geçiş geçmişe kayıt düşmüyordu, tarayıcının Geri tuşu
   // vitrine dönmek yerine siteden çıkıyordu. Geçiş aynı adrese bir kayıt ekler; Geri/İleri kaydın durumunu izler.
   const giriseGec = () => {
@@ -178,8 +209,11 @@ export default function App() {
       // v2.353: liste BOŞSA da seçim temizlenir. Eski hâlinde `l.length &&`
       // koşulu yüzünden boş listede hiçbir şey olmuyor, geçersiz kimlik asılı
       // kalıyordu; son santral arşivlenince de aynı tuzak doğardı.
+      // T4.5: seçim boşsa (oturum bu sekmeye başka sekmeden geldi) önce GEÇERLİ oturumun ortak depodaki seçimine bakılır — öteki sekmede
+      // seçilmiş santral ilk santralla ezilmesin. Depodaki değer de listede yoksa (yabancı / eski) ilk santral.
+      let kayitli = ""; try { kayitli = localStorage.getItem("pvq_plant") ?? ""; } catch { /* depo yok */ }
       setPlantId((mevcut) =>
-        l.some((x) => x.id === mevcut) ? mevcut : (l.length ? l[0].id : ""));
+        l.some((x) => x.id === mevcut) ? mevcut : l.some((x) => x.id === kayitli) ? kayitli : (l.length ? l[0].id : ""));
     }).catch(() => { setListeHazir(true); });   // liste alınamadıysa eski davranış: kapı metni görünür (sonsuz boş alan olmaz)
   };
   useEffect(() => { if (girdi) santralYenile(); }, [girdi]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -217,10 +251,13 @@ export default function App() {
   // v2.353: kalıcılık TEK yerde — seçim nereden değişirse değişsin (kullanıcı
   // tıklaması, otomatik ilk santral, son santral arşivlenince boşalma) depo
   // izler. Eskiden yalnız elle seçim yazıyordu; otomatik geçişler kaydolmuyordu.
+  // T4.5 (D07-03): yazma ve silme secimYaz üzerinden — sekme depodaki oturumun sekmesi değilse (başka sekme oturumu değiştirdi) ortak seçime
+  // dokunulmaz. Boş seçim yalnız liste GELDİKTEN sonra silinir (liste boş / son santral arşivlendi); oturum kapanırken silmeyi cikis() yapar,
+  // başka sekmenin oturumuna geçerken ise seçim silinmez (o oturumun öteki sekmede yaptığı seçimdir).
   useEffect(() => {
-    if (plantId) localStorage.setItem("pvq_plant", plantId);
-    else localStorage.removeItem("pvq_plant");
-  }, [plantId]);
+    if (plantId) secimYaz("pvq_plant", plantId);
+    else if (listeHazir) secimYaz("pvq_plant", null);
+  }, [plantId, listeHazir]);
   // v2.525 (P10 B16): derin bağlantı — adres çubuğu #sayfa/santral'ı izler (panelde, yonetim/yontem dışında; replaceState: geçmişe kayıt eklemez, elle yazılan/yapıştırılan adres sayfayı seçer)
   useEffect(() => {
     if (!girdi || window.location.pathname !== "/") return;
@@ -249,6 +286,8 @@ export default function App() {
   // müşteriye göstermeden önce kendi gözünle denetle; "Panele giriş" adresi temizler).
   else if (new URLSearchParams(window.location.search).has("vitrin"))
     icerik = <Vitrin onPanel={() => { window.location.search = ""; }} />;
+  else if (perde)
+    icerik = null;   // T4.5: oturum başka sekmede değişti — eski görünüm bu çizimde sökülür (yukarıdaki açıklama)
   else if (!girdi)
     icerik = gorunum === "vitrin"
       ? <Vitrin onPanel={giriseGec} />   // v2.81
