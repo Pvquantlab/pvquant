@@ -4051,6 +4051,7 @@ def tarife_ayarla(plant_id: str, p: TarifeIstek, claims=Depends(yazma_yetkisi())
     if row is None:
         raise HTTPException(404, "santral yok")
     try:
+        tarife_service.baz_yili_koru(p.tarife, tarife_service.tarife_getir(row))   # RC8-1: kayıtlı baz yılı yılsız gövdeyle sessizce silinmez (422)
         t = tarife_service.dogrula(p.tarife) if p.tarife else None
     except ValueError as e:
         raise HTTPException(422, str(e))

@@ -121,10 +121,29 @@ def test_ilgisiz_ayar_duzenlemesi_baz_yilini_silmez(ortam):
 
 
 def test_put_tam_degistirme_sozlesmesi_ve_kaldirma(ortam):
-    """Mevcut sözleşme: PUT tarife nesnesinin TAMAMINI değiştirir (null → kaldırır). Baz yılı taşımayan bir gövde yılı kaldırır ve hesap 2026 bazına döner;
-    bu, alanı bilinçli silmenin tek yoludur. Ekran turu alanı taşıdığı için (yukarıdaki test) ekran düzenlemesi yılı silmez."""
-    c, pid, tid = ortam["c"], ortam["pid"], ortam["tid"]
+    """PUT tarife nesnesinin TAMAMINI değiştirir (null → kaldırır) — bu kısım korunur. RC8 ek düzeltme 1 (21.12.2026, sahip kararı):
+    kayıtlı baz yılı VARKEN yılı taşımayan bir gövde yılı sessizce silip hesabı 2026 bazına çeviremez → açıklayıcı 422, kayıt değişmez.
+    Yılı bilerek 2026 yapmak için istemci baz_yili=2026 gönderir. Kayıtlı yıl yoksa (ilk kayıt, eski kayıt, kaldırma sonrası) yılsız gövde 200'dür."""
+    c, pid, tid, eski_pid = ortam["c"], ortam["pid"], ortam["tid"], ortam["eski_pid"]
     assert c.put(f"/v1/plants/{pid}/tarife", json={"tarife": {"tip": "sabit", "tl_mwh": 1000, "eskalasyon_yillik": 0.10, "baz_yili": 2027}}).status_code == 200
+    assert _fiyatlar(_kayitli(tid, pid)) == [1000.0, 1000.0, 1100.0]
+    # eski istemci: yıl alanını atlar → 422; kayıt, fiyatlar ve diğer alanlar değişmez (2028 hâlâ 1.100)
+    r = c.put(f"/v1/plants/{pid}/tarife", json={"tarife": {"tip": "sabit", "tl_mwh": 1250, "eskalasyon_yillik": 0.10}})
+    assert r.status_code == 422, r.text
+    assert "baz_yili" in r.json()["detail"] and "2027" in r.json()["detail"] and "2026" in r.json()["detail"], "istemciye kayıtlı yıl ve bilerek 2026 seçeneği söylenir"
+    k = _kayitli(tid, pid)
+    assert k == {"tip": "sabit", "tl_mwh": 1000.0, "eskalasyon_yillik": 0.1, "baz_yili": 2027} and _fiyatlar(k) == [1000.0, 1000.0, 1100.0]
+    # boş nesne ve null yıl korumayı aşamaz
+    assert c.put(f"/v1/plants/{pid}/tarife", json={"tarife": {}}).status_code == 422
+    assert c.put(f"/v1/plants/{pid}/tarife", json={"tarife": {"tip": "sabit", "tl_mwh": 1000, "eskalasyon_yillik": 0.10, "baz_yili": None}}).status_code == 422
+    assert _kayitli(tid, pid) == k
+    # bilerek 2026: açık alanla kabul edilir, hesap 2026 bazına döner
+    r = c.put(f"/v1/plants/{pid}/tarife", json={"tarife": {"tip": "sabit", "tl_mwh": 1000, "eskalasyon_yillik": 0.10, "baz_yili": 2026}})
+    assert r.status_code == 200 and r.json()["tarife"]["baz_yili"] == 2026 and _fiyatlar(_kayitli(tid, pid)) == [1000.0, 1100.0, 1210.0]
+    # açık kaldırma çalışır; kaldırma sonrası yılsız gövde yeniden 200 (kayıtlı yıl yok → 2026 varsayımı)
+    assert c.put(f"/v1/plants/{pid}/tarife", json={"tarife": None}).json() == {"tarife": None} and _kayitli(tid, pid) is None
     r = c.put(f"/v1/plants/{pid}/tarife", json={"tarife": {"tip": "sabit", "tl_mwh": 1000, "eskalasyon_yillik": 0.10}})
     assert r.status_code == 200 and "baz_yili" not in r.json()["tarife"] and _fiyatlar(_kayitli(tid, pid)) == [1000.0, 1100.0, 1210.0]
-    assert c.put(f"/v1/plants/{pid}/tarife", json={"tarife": None}).json() == {"tarife": None} and _kayitli(tid, pid) is None
+    # eski kayıt (yıl alanı hiç yok): yılsız gövde 200, geçmiş kayda yıl yazılmaz
+    r = c.put(f"/v1/plants/{eski_pid}/tarife", json={"tarife": {"tip": "sabit", "tl_mwh": 1100, "eskalasyon_yillik": 0.10}})
+    assert r.status_code == 200 and "baz_yili" not in _kayitli(tid, eski_pid)

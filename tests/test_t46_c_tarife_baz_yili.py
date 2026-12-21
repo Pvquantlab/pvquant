@@ -164,3 +164,23 @@ def test_finansal_etki_geliri_baz_yilini_kullanir_ve_varsayimi_not_eder():
     assert "kayıtlı değil" in n_yok and "2026" in n_yok
     assert "artış" not in n_duz and "baz yılı" not in n_duz   # oransız tarifede ek not yok (eski çıktı aynı)
     assert g_duz["notlar"] == [n for n in g27["notlar"] if "baz yılı" not in n]
+
+
+# ---------------------------------------------------------------- RC8 ek düzeltme 1: kayıtlı baz yılı sessizce silinmez ----
+@pytest.mark.parametrize("yeni", [SABIT, {}, {"tip": "sabit", "tl_mwh": 1000, "eskalasyon_yillik": 0.0}])
+def test_baz_yili_koru_kayitli_yil_varken_yilsiz_govde_reddedilir(yeni):
+    """Kayıtlı 2027 varken yıl alanını taşımayan gövde (eski istemci, boş nesne, oransız tarife) reddedilir; mesaj kayıtlı yılı ve bilerek 2026 seçeneğini söyler."""
+    with pytest.raises(ValueError) as e:
+        ts.baz_yili_koru(yeni, {**SABIT, "baz_yili": 2027})
+    m = str(e.value)
+    assert "baz_yili" in m and "2027" in m and "2026" in m and "null" in m
+
+
+@pytest.mark.parametrize("yeni", [{**SABIT, "baz_yili": 2027}, {**SABIT, "baz_yili": 2026}, {**SABIT, "baz_yili": 2030}, None])
+def test_baz_yili_koru_yil_tasiyan_govde_ve_kaldirma_gecer(yeni):
+    ts.baz_yili_koru(yeni, {**SABIT, "baz_yili": 2027})   # istisna yok
+
+
+@pytest.mark.parametrize("kayitli", [None, SABIT, {"tip": "ptf", "prim_oran": 0.1, "eskalasyon_yillik": 0.0}])
+def test_baz_yili_koru_kayitli_yil_yoksa_serbest(kayitli):
+    ts.baz_yili_koru(SABIT, kayitli); ts.baz_yili_koru({}, kayitli); ts.baz_yili_koru(None, kayitli)

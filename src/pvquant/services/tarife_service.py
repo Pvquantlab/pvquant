@@ -57,6 +57,19 @@ def _baz_yili(t: dict) -> int | None:
     return v
 
 
+def baz_yili_koru(yeni: dict | None, kayitli: dict | None) -> None:
+    """RC8 ek düzeltme 1 (21.12.2026, sahip kararı): PUT tam değiştirmedir; kayıtlı baz yılı VARKEN yılı taşımayan bir gövde (eski API istemcisi,
+    boş nesne) yılı sessizce silip hesabı 2026 bazına çevirirdi (1.000 TL/MWh, %10: 2028 fiyatı 1.100 → 1.210). Böyle bir gövde reddedilir;
+    istemci kayıtlı yılı gönderir ya da bilerek 2026 seçer. Kaldırma (None) ve kayıtlı yıl yokken yılsız gövde serbesttir; kısmi güncelleme yapılmaz."""
+    if yeni is None or not isinstance(kayitli, dict) or kayitli.get("baz_yili") is None:
+        return
+    if isinstance(yeni, dict) and "baz_yili" in yeni:   # değerin kendisi dogrula() ile denetlenir (null / metin → hata)
+        return
+    k = kayitli["baz_yili"]
+    raise ValueError(f"Kayıtlı tarifede baz_yili {k} var; yılı taşımayan gövde bu yılı sessizce silerdi. baz_yili alanını gönderin: "
+                     f"kayıtlı yılı korumak için {k}, eski hesaba dönmek için bilerek {VARSAYILAN_BAZ_YILI}. Tarifeyi kaldırmak için tarife=null gönderin.")
+
+
 def artis_ozeti(t: dict | None) -> dict | None:
     """Yıllık fiyat artışı uygulanıyorsa oran, baz yılı ve bazın nereden geldiği (kayit | varsayim); artış yoksa None. Varsayım kullanıcıya açık yazılır."""
     if not t or not t.get("eskalasyon_yillik"):
