@@ -30,3 +30,34 @@ def test_ortak_saatlerde_panel_ve_motor_ayni_yon():
     assert p["saat"] == 3
     for aday, fark in (("A", -30), ("C", 0)):
         assert p["fark_tl"][f"B-{aday}"] == m["uclu"]["mod"][aday]["fark_tl"] == fark
+
+@pytest.mark.parametrize("tz", ["Europe/Berlin", "Europe/Istanbul"])
+@pytest.mark.parametrize("an,ilk,son", [
+    ("2026-04-10T12:00Z", "2026-03-11", "2026-04-10"),
+    ("2026-11-10T12:00Z", "2026-10-11", "2026-11-10"),
+])
+def test_otuz_tam_yerel_gun(tz, an, ilk, son):
+    bas, bit = panel.kanit_penceresi(an, tz)
+    assert bas == pd.Timestamp(ilk, tz=tz)
+    assert bit == pd.Timestamp(son, tz=tz)
+    dates = pd.date_range(ilk, periods=30, freq="D").strftime("%Y-%m-%d").tolist()
+    g = {"plant": {"tz": tz}, "pencere": {"bas": bas, "bit": bit},
+         "eslesmis_gunler": dates[:29] + [ilk, son]}
+    k = panel._kanit(g)
+    assert k["pencere"]["gun"] == 30
+    assert k["gecerli_gun"] == 29
+    assert k["eksik_gunler"] == [dates[-1]]
+
+
+@pytest.mark.parametrize("tz,an,saat", [
+    ("Europe/Berlin", "2026-04-10T12:00Z", 719),      # 29 Mart ileri alma penceresinin içinde: 30 yerel gün = 719 saat
+    ("Europe/Berlin", "2026-11-10T12:00Z", 721),      # 25 Ekim geri alma: 721 saat
+    ("Europe/Istanbul", "2026-04-10T12:00Z", 720),    # yaz saati yok: 720 saat
+    ("Europe/Istanbul", "2026-11-10T12:00Z", 720),
+])
+def test_pencere_saat_sayisi_yaz_saatinde_719_721_istanbulda_720(tz, an, saat):
+    """T5-Ek3: pencere yerel takvimde 30 tam gün; saat sayısı yaz saati geçişinde 719 / 721, İstanbul'da 720 (eski kod hep 720 saat alıyordu)."""
+    bas, bit = panel.kanit_penceresi(an, tz)
+    assert (bit - bas) == pd.Timedelta(hours=saat)
+    assert bas.tz_convert(tz).hour == 0 and bit.tz_convert(tz).hour == 0, "iki sınır da yerel gece yarısı"
+    assert panel._kanit({"plant": {"tz": tz}, "pencere": {"bas": bas, "bit": bit}, "eslesmis_gunler": []})["pencere"]["gun"] == 30

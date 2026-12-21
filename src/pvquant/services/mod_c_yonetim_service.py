@@ -78,8 +78,12 @@ def geri_donus_metni(kod: str | None) -> str | None:
 def kanit_penceresi(simdi, tz: str) -> tuple[pd.Timestamp, pd.Timestamp]:
     """Kanıt penceresi: santralin yerel takvimiyle TAMAMLANMIŞ son 30 gün — [bugün 00:00 − 30 gün, bugün 00:00). İçinde bulunulan (yarım)
     gün pencereye girmez; yoksa her sabah «bugün eksik» görünürdü."""
-    bit = pd.Timestamp(simdi).tz_convert(tz).normalize()
-    return (bit - pd.Timedelta(days=PENCERE_GUN)).tz_convert("UTC"), bit.tz_convert("UTC")
+    # T5-Ek3 (21.12.2026, bağımsız inceleme): sınırlar YEREL takvimde seçilir ve ayrı ayrı UTC'ye çevrilir. Eski «bugün 00:00 − 720 saat»
+    # yaz saati geçen bölgelerde yanlış sınır veriyordu (Europe/Berlin 10 Nisan → 10 Mart 23:00, 31 takvim günü; 10 Kasım → 11 Ekim 01:00).
+    # Başlangıç dâhil, bitiş (bugün 00:00) hariç: önceki günün son saati ve bugünün ilk saati dışarıda kalır.
+    bit_yerel = pd.Timestamp(simdi).tz_convert(tz).normalize()
+    bas_yerel = (bit_yerel.tz_localize(None) - pd.Timedelta(days=PENCERE_GUN)).tz_localize(tz)
+    return bas_yerel.tz_convert("UTC"), bit_yerel.tz_convert("UTC")
 
 
 # ---- SAF: derlenmiş girdiden durum ---------------------------------------------------------------------------------------------------------
@@ -87,13 +91,15 @@ def _kanit(g: dict) -> dict:
     bas, bit = pd.Timestamp(g["pencere"]["bas"]), pd.Timestamp(g["pencere"]["bit"])
     tz = g["plant"].get("tz") or PIYASA_TZ
     takvim = [d.date().isoformat() for d in pd.date_range(bas.tz_convert(tz).normalize(), (bit - pd.Timedelta(seconds=1)).tz_convert(tz).normalize(), freq="D")]
-    gunler = sorted(set(g.get("eslesmis_gunler") or []))
+    # T5-Ek3: yalnız pencere içindeki farklı yerel günler sayılır (bugünün tarihi ve pencere öncesi gün dışarıda; tekrar ikinci kez sayılmaz)
+    gunler = sorted(set(g.get("eslesmis_gunler") or []) & set(takvim))
     kiyas = g.get("kiyas") or {}
     kova = ((kiyas.get("kovalar") or {}).get(KANIT_KOVASI) or {})
     uclu = kova.get("uclu") or {}
     secim = kiyas.get("secim") or {}
     eksik_mod = [m for m in MODLAR if m not in (kova.get("mevcut_modlar") or [])]
-    out = {"pencere": {"bas": _iso(bas), "bit": _iso(bit), "gun": len(takvim)}, "kova": KANIT_KOVASI, "asgari_gun": PENCERE_GUN,
+    out = {"pencere": {"bas": _iso(bas), "bit": _iso(bit), "gun": len(takvim), "takvim": f"santral yerel günü ({tz}); başlangıç dâhil, bitiş hariç"},
+           "kova": KANIT_KOVASI, "asgari_gun": PENCERE_GUN,
            "gecerli_gun": len(gunler), "eksik_gunler": [d for d in takvim if d not in gunler], "eslesmis_saat": (uclu.get("n") if uclu.get("durum") != "yok" else 0),
            "yinelenen": {"tekrar_grubu": int(secim.get("tekrar_grubu") or 0), "celiskili_saat": len(secim.get("celiskili") or []),
                          "olcum_celiskili_saat": len(secim.get("gercek_celiskili_saat") or []), "not": "yinelenen satır günü ikinci kez saymaz"},
