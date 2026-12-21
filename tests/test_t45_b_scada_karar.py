@@ -88,10 +88,12 @@ def test_C_isinim_sutunu_olmayan_revizyon_gucu_gunceller_kayitli_isinimi_korur_i
 
 
 def test_D_gercek_sifir_olcumdur_yazilir_ham_enerji_400(tmp_path):
+    # T4.5-Ek (21.12.2026, ürün sahibi kararı): ışınım 650 W/m² iken tam sıfır okuma hattında 'sifir_gunduz' (ŞÜPHELİ) işaretlenir; şüpheli
+    # işaretli yeni satır kayıtlı GEÇERLİ 200 kW'ı ezmez (reddedilir). Kayıt yoksa ya da kayıt geçerli değilse değer 0 olarak, işaretiyle saklanır.
     yaz, k = _karar(tmp_path, D_SIFIR, _kayitli())
-    assert yaz[T8]["power_kw"] == 0.0 and yaz[T8]["power_kw"] is not None and sum(v["power_kw"] for v in yaz.values()) == 400.0
-    assert (k["degisen"], k["ayni"], k["reddedilen"]) == (1, 2, 0)
-    assert k["ornek"]["degisen"][0]["alanlar"]["power_kw"] == [200.0, 0.0]
+    assert T8 not in yaz and (k["degisen"], k["ayni"], k["reddedilen"]) == (0, 2, 1) and k["ret_nedeni"] == {"isaretli:sifir_gunduz": 1}
+    yaz, k = _karar(tmp_path, D_SIFIR, {})
+    assert yaz[T8]["power_kw"] == 0.0 and yaz[T8]["power_kw"] is not None and sum(v["power_kw"] for v in yaz.values()) == 400.0 and k["eklenen"] == 3
     assert yaz[T8]["flag"] == "sifir_gunduz", "kalite kuralı değişmedi: ışınım 650 W/m² iken tam sıfır şüpheli işaretlenir, değer yine 0 olarak saklanır"
 
 
@@ -103,10 +105,10 @@ def test_enerji_gucle_cifttir_guc_ayniysa_korunur_guc_degistiyse_tasinmaz_ve_say
     assert [yaz[t]["energy_kwh"] for t in (T7, T8, T9)] == [95.0, 190.0, 285.0] and k["korunan_alan"] == {"energy_kwh": 3, "poa_wm2": 3}
     assert (k["degisen"], k["ayni"], k["eski_enerji_birakilan"]) == (0, 3, 0)
     yaz, k = _karar(tmp_path, C_REVIZE, kayitli)
-    assert yaz[T8]["power_kw"] == 250.0 and yaz[T8]["energy_kwh"] is None, "190 kWh, 250 kW ile tutarsız olurdu: taşınmaz (enerji güçten hesaplanır)"
-    assert yaz[T7]["energy_kwh"] == 95.0 and yaz[T9]["energy_kwh"] == 285.0 and k["eski_enerji_birakilan"] == 1
-    assert k["ornek"]["degisen"] == [{"ts_utc": "2026-06-30T08:00:00Z", "alanlar": {"power_kw": [200.0, 250.0], "energy_kwh": [190.0, None]}}]
-    assert any("enerji güçten hesaplanır" in m for m in isv.karar_aciklamasi(k, uygulandi=True))
+    # T4.5-Ek (21.12.2026, ürün sahibi kararı): 190 kWh, 250 kW ile tutarsız olurdu ve kaybolurdu → satır REDDEDİLİR (eskiden enerji sessizce düşüyordu)
+    assert T8 not in yaz and k["reddedilen"] == 1 and k["ret_nedeni"] == {"enerji_dusecek": 1} and k["eski_enerji_birakilan"] == 0
+    assert yaz[T7]["energy_kwh"] == 95.0 and yaz[T9]["energy_kwh"] == 285.0 and k["ornek"]["degisen"] == []
+    assert any("enerji" in m and "alınmadı" in m for m in isv.karar_aciklamasi(k, uygulandi=True))
 
 
 def test_korunan_isinimla_sifir_guc_bayragi_yeniden_degerlendirilir(tmp_path):

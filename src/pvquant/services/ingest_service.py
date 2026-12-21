@@ -60,8 +60,9 @@ def kullanilabilir_satir_denetle(df) -> None:
 #    bayrak, kaynak, parti — olduğu gibi kalır. Yarım satır yazmak (ör. yalnız ışınımı güncellemek) güç ile parti/kaynak bilgisini
 #    ayırırdı; şemada alan başına kaynak tutulmadığı için tutarlı koruma mümkün değildir, bu yüzden satır açık nedenle reddedilir.
 #  - Gücü geçerli satırda dosyada bulunmayan/boş yardımcı ölçüm (ışınım, sıcaklık, rüzgâr) kayıtlı değerle KORUNUR.
-#  - Enerji güçle bir çifttir: güç aynıysa kayıtlı enerji korunur; güç değiştiyse ve dosyada enerji yoksa eski enerji yeni güçle
-#    tutarsız olur, bırakılır (enerji güçten hesaplanır) ve bu açıkça sayılır.
+#  - Enerji güçle bir çifttir: güç aynıysa kayıtlı enerji korunur; güç değiştiyse ve dosyada enerji yoksa satır REDDEDİLİR
+#    (T4.5-Ek, 21.12.2026: kayıtlı enerji sessizce düşmez; enerji kolonlu dosya ya da aynı güç ile yeniden yükleme serbesttir).
+#  - Sayısal ama geçersiz kalite işaretli yeni satır (kapasite üstü, negatif güç, donmuş değer…) kayıtlı GEÇERLİ ölçümü ezmez (T4.5-Ek).
 #  - Işınım korunduysa «gündüz sıfır üretim» bayrağı korunan ışınıma göre yeniden değerlendirilir (bayrak ile veri tutarlı kalır).
 #  - Gerçek sıfır bir ölçümdür: yazılır. Bilinçli silme (scada_sil) bu kuralın dışındadır, değişmedi.
 _YARDIMCI_ALANLAR = ("poa_wm2", "t_air", "t_module", "wind_ms")
@@ -69,7 +70,17 @@ _KIYAS_ALANLARI = ("power_kw", "energy_kwh", "poa_wm2", "t_air", "t_module", "wi
 _ALAN_ADI = {"power_kw": "güç", "energy_kwh": "enerji", "poa_wm2": "ışınım", "t_air": "ortam sıcaklığı", "t_module": "modül sıcaklığı",
              "wind_ms": "rüzgâr hızı", "flag": "kalite işareti", "kapsama_dk": "ölçüm kapsaması"}
 KARAR_ORNEK_SINIRI = 20
-RET_NEDENI = {"guc_bos": "güç değeri boş", "guc_okunamadi": "güç değeri okunamadı"}
+RET_NEDENI = {"guc_bos": "güç değeri boş", "guc_okunamadi": "güç değeri okunamadı",
+              "enerji_dusecek": "güç değişti ve dosyada enerji değeri yok (kayıtlı enerji kaybolacaktı)"}   # T4.5-Ek (21.12.2026)
+# T4.5-Ek: kayıtlı satırın «geçerli ölçüm» sayıldığı işaretler — bunların üzerine sayısal ama geçersiz işaretli yeni satır yazılmaz
+GECERLI_KAYIT_ISARETLERI = ("valid", "kisinti", "gunluk_ozet")
+
+
+def ret_nedeni_adi(neden: str) -> str:
+    """`isaretli:<işaret>` nedenleri işaret adıyla okunur; bilinmeyen neden kodu olduğu gibi kalır."""
+    if neden.startswith("isaretli:"):
+        return f"yeni satır geçersiz kalite işareti taşıyor ({_FLAG_ADI.get(neden[9:], neden[9:])})"
+    return RET_NEDENI.get(neden, neden)
 
 
 def _sayi(v):
@@ -142,17 +153,34 @@ def yazim_karari(df: pd.DataFrame, mevcut: dict, *, latitude=None, longitude=Non
                 ornek["reddedilen"].append({"ts_utc": _damga(ts), "neden": neden, "korunan_guc_kw": float(m["power_kw"]),
                                             "korunan_isaret": m.get("flag")})
             continue
+        # T4.5-Ek (21.12.2026, ürün sahibi kararı): sayısal ama GEÇERSİZ kalite işaretli yeni satır (kapasite üstü, negatif, donmuş, gece üretimi…)
+        # kayıtlı GEÇERLİ ölçümü (gerçek sıfır dâhil) ezmez; satır nedeniyle reddedilir, kayıtlı satır olduğu gibi kalır. Kayıtlı satır da geçersizse
+        # korunacak geçerli ölçüm yoktur → eski davranış (yazılır). Geçerli → geçerli yazım (düzeltme, gerçek sıfır) kısıtlanmaz.
+        if yeni["flag"] not in GECERLI_KAYIT_ISARETLERI and m.get("flag") in GECERLI_KAYIT_ISARETLERI and m.get("power_kw") is not None:
+            neden = f"isaretli:{yeni['flag']}"
+            say["reddedilen"] += 1
+            ret_neden[neden] = ret_neden.get(neden, 0) + 1
+            if len(ornek["reddedilen"]) < KARAR_ORNEK_SINIRI:
+                ornek["reddedilen"].append({"ts_utc": _damga(ts), "neden": neden, "korunan_guc_kw": float(m["power_kw"]), "korunan_isaret": m.get("flag"),
+                                            "yeni_guc_kw": yeni["power_kw"], "yeni_isaret": yeni["flag"]})
+            continue
+        # T4.5-Ek: güç değişir ve dosyada enerji yoksa kayıtlı enerji yeni güçle tutarsız kalır; eskiden sessizce düşürülüyordu (veri kaybı).
+        # Ürün sahibi kararı: satır gerekçesiyle reddedilir; enerji kolonlu dosyayla ya da aynı güçle yeniden yükleme serbesttir.
+        if yeni["energy_kwh"] is None and m.get("energy_kwh") is not None and not _esit(yeni["power_kw"], _sayi(m.get("power_kw"))):
+            say["reddedilen"] += 1
+            ret_neden["enerji_dusecek"] = ret_neden.get("enerji_dusecek", 0) + 1
+            if len(ornek["reddedilen"]) < KARAR_ORNEK_SINIRI:
+                ornek["reddedilen"].append({"ts_utc": _damga(ts), "neden": "enerji_dusecek", "korunan_guc_kw": _sayi(m.get("power_kw")), "korunan_isaret": m.get("flag"),
+                                            "korunan_enerji_kwh": float(m["energy_kwh"]), "yeni_guc_kw": yeni["power_kw"]})
+            continue
         korunanlar = []
         for a in _YARDIMCI_ALANLAR:
             if yeni[a] is None and m.get(a) is not None:
                 yeni[a] = float(m[a])
                 korunanlar.append(a)
-        if yeni["energy_kwh"] is None and m.get("energy_kwh") is not None:
-            if _esit(yeni["power_kw"], _sayi(m.get("power_kw"))):
-                yeni["energy_kwh"] = float(m["energy_kwh"])
-                korunanlar.append("energy_kwh")
-            else:
-                enerji_birakilan += 1
+        if yeni["energy_kwh"] is None and m.get("energy_kwh") is not None:   # güç aynı (farklıysa yukarıda reddedildi): kayıtlı enerji taşınır
+            yeni["energy_kwh"] = float(m["energy_kwh"])
+            korunanlar.append("energy_kwh")
         if "poa_wm2" in korunanlar and yeni["flag"] == "valid" and yeni["power_kw"] == 0.0 and yeni["poa_wm2"] > _vd.ZERO_DAYTIME_IRRADIANCE_WM2:
             sifir_aday.append(len(yazilacak))
         if m.get("flag") == "kisinti" and yeni["flag"] == "valid":
@@ -198,7 +226,7 @@ def karar_aciklamasi(karar: dict, *, uygulandi: bool) -> list[str]:
         out = [f"Dosyadaki {karar['satir']} saatten {e} saat eklenecek, {d} saat değişecek, {a} saat aynı kalacak, {r} saat alınmayacak."]
     for neden, n in sorted(karar.get("ret_nedeni", {}).items()):
         ilk = next((o["ts_utc"] for o in karar["ornek"]["reddedilen"] if o["neden"] == neden), None)
-        out.append(f"{n} saatte {RET_NEDENI.get(neden, neden)}: bu satırlar " + ("alınmadı" if uygulandi else "alınmayacak")
+        out.append(f"{n} saatte {ret_nedeni_adi(neden)}: bu satırlar " + ("alınmadı" if uygulandi else "alınmayacak")
                    + ", kayıtlı ölçüm olduğu gibi " + ("korundu" if uygulandi else "korunacak") + (f" (ilk saat: {ilk})." if ilk else "."))
     if karar["korunan"]:
         dokum = ", ".join(f"{_ALAN_ADI.get(k, k)}: {v} saat" for k, v in sorted(karar["korunan_alan"].items()))

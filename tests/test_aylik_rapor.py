@@ -60,7 +60,11 @@ def test_veri_rapor_html(kiraci, monkeypatch):
     tid, plant = kiraci
     v = ar.veri(tid, plant, "2026-10", bugun=date(2026, 11, 2))
     oz = v["ozet"]
-    assert oz["uretim_kwh"] == 20000.0 and oz["beklenen_kwh"] == 34100.0 and oz["ortak_gun"] == 20 and oz["sapma_pct"] == round((20000 - 22000) / 22000 * 100, 1)
+    assert oz["uretim_kwh"] == 20000.0 and oz["beklenen_kwh"] == 34100.0, "bütün dönem toplamları (dış API sözleşmesi) değişmedi"
+    # T4.5-Ek (21.12.2026): günler 08–17 TSİ ölçülü; Ekim'de Konya'da 07 saat başı da gündüzdür (güneş ~07:00'de doğar) → her gün KISMİ sayılır,
+    # tam gün gibi değerlendirilmez: karşılaştırılan gün 0, kısmi 20, sapma yok (eskiden 20 ortak gün ve −%9,1 sapma veriliyordu)
+    assert oz["ortak_gun"] == 0 and oz["kismi_gun"] == 20 and oz["sapma_pct"] is None
+    assert oz["karsilastirma"] == {"uretim_kwh": None, "beklenen_kwh": None, "ortak_gun": 0, "kismi_gun": 20, "yalniz_beklenen_gun": 11, "yalniz_uretim_gun": 0, "sapma_pct": None}
     assert oz["saat"] == 200 and oz["beklenen_saat"] == 744 and oz["kapsam_pct"] == 26.9 and oz["veri_gun"] == 20 and oz["olay"] == 2 and oz["ariza"] == 1
     assert len(v["gunler"]) == 31 and v["gunler"][0]["kwh"] == 1000.0 and v["gunler"][0]["sapma_pct"] == -9.1 and v["gunler"][25]["kwh"] is None and v["aylar"] is None
     # olay kaydına göre kullanılabilirlik: arıza 4 sa × 500/1000 = 2 eşdeğer saat / 744; planlı bakım istisna (3 sa × 1)
@@ -76,6 +80,7 @@ def test_veri_rapor_html(kiraci, monkeypatch):
     assert v["ozet"]["veri_durumu"] == "kismi" and v["ozet"]["veri_durumu_metni"].startswith("Kısmi: 200/744") and "Kısmi: 200/744" in h and "Kaynaklar:" in h
     bos = ar.veri(tid, plant, "2026-09", bugun=date(2026, 11, 2))
     assert bos["ozet"]["uretim_kwh"] is None and bos["ozet"]["beklenen_kwh"] is None and bos["ozet"]["veri_durumu"] == "yok" and bos["ozet"]["sapma_pct"] is None
+    assert "karşılaştırılan günler" in h and "bütün dönem" in h, "HTML özeti karşılaştırılan ve bütün dönem toplamlarını ayrı yazar (T4.5-Ek)"
     assert "—" in ar.html(ar.rapor(tid, plant, "2026-09", bugun=date(2026, 11, 2))[0])
     # çeyrek: aylık tablo, günlük tablo yok, uzlaştırma yok (not)
     c = ar.veri(tid, plant, "2026-Q4", bugun=date(2026, 11, 2)); assert c["gunler"] == [] and c["aylar"][0]["ay"] == "2026-10" and c["aylar"][0]["uretim_kwh"] == 20000.0 and c["uzlastirma"] is None

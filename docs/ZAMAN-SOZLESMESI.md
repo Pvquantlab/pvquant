@@ -61,3 +61,15 @@ Tarih: 12 Kasım 2026. Kod: `src/pvquant/zaman.py` (saf, tek yer). Testler: `tes
 - **Hesaplanamayan oran** — ortak gün yoksa ya da beklenen toplamı sıfırsa oran yazılmaz (tabloda «—»); sıfır ya da sonsuz üretilmez.
 - **Excel** — saatlik sayfada isteğe bağlı fizik kolonlarında (DC güç, POA, hücre sıcaklığı) değeri olmayan saat boş hücredir; gerçek sıfır
   sayısal 0 olarak yazılır.
+
+## Karşılaştırma: kısmi gün, enerji kaynağı ve saat etiketi (T4.5-Ek, 21.12.2026)
+
+- **Kısmi gün tam gün gibi değerlendirilmez.** Günlük karşılaştırmada (dönem raporu özeti/ay satırları ve «Beklenen – gerçekleşen» şablonu) bir gün
+  ancak GÜNDÜZ saat başlarının hepsi (saat ortasında güneş yüksekliği > 0°) geçerli ölçülmüşse tamdır; gece saatlerinin eksikliği günü kısmi yapmaz.
+  Konum yoksa günün bütün saatleri gerekir. Kısmi günler karşılaştırma dışıdır ve sayıları gösterilir (`aylik_rapor_service.gun_kapsami`).
+- **Karşılaştırılan toplamlar ortak günlerden.** Dönem raporunda «Üretim/Beklenen, karşılaştırılan günler» yalnız iki değeri de bulunan tam günlerden
+  (`ozet.karsilastirma`); «bütün dönem» toplamları (`ozet.uretim_kwh`, `ozet.beklenen_kwh`; dış API sözleşmesi) ayrı gösterilir.
+- **Enerji kaynağı tek:** dönem raporu ve şablon `COALESCE(energy_kwh, power_kw)` toplar (enerji kaydı yoksa güç × 1 saat). `report_service` ve
+  `paylasim_service` hâlâ `sum(power_kw)` kullanır — inceleme bulgusu, bu pakette değiştirilmedi.
+- **Saat etiketi.** Panelde piyasa saatleri «TSİ» etiketiyle (`bicim.zamanTr`), santrale bağlı saatler santralin yerel saati + dilim kısa adıyla
+  (`saatDilimiEtiketi`, örn. «GMT+9»). Yabancı santralin yerel saati korunur.

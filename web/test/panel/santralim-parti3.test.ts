@@ -21,7 +21,7 @@ test("sayiOku: Türkçe binlik/ondalık", () => {
 
 test("depolama ve alarm eşikleri sayiOku ile; YEK-G yalnız başarıda", () => {
   const s = oku("../../src/features/santralim/Santralim.tsx");
-  assert.match(s, /import \{ sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr \} from "\.\.\/\.\.\/lib\/bicim";/);   // dosyadaki yerel tarife sayiOku ile çakışmasın
+  assert.match(s, /import \{ sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr(?:, [A-Za-z, ]+)? \} from "\.\.\/\.\.\/lib\/bicim";/);   // dosyadaki yerel tarife sayiOku ile çakışmasın
   assert.match(s, /depolama_gucu_mw: sayiOkuTr\(df\.guc\), depolama_kapasite_mwh: sayiOkuTr\(df\.kap\)/);
   assert.doesNotMatch(s, /Number\(df\.guc\.replace/);
   assert.match(s, /const v = sayiOkuTr\(ham\); if \(v === null\) \{ setAkMesaj\(`Geçersiz eşik: «\$\{a\.etiket\}» sayı olmalı/);

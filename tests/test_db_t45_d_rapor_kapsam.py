@@ -47,13 +47,19 @@ def _beklenen(tid, pid, rid, gunler: dict) -> None:
                   [{"t": tid, "p": pid, "r": rid, "g": g, "v": float(v)} for g, v in gunler.items()])
 
 
-def _olcum(tid, pid, tz: str, gun: date, saatler: dict, flag: str = "valid") -> None:
-    """saatler: {yerel saat: kWh ya da None}. Güç ve enerji aynı değerdir (saatlik)."""
+def _olcum(tid, pid, tz: str, gun: date, saatler: dict, flag: str = "valid", doldur: bool = True) -> None:
+    """saatler: {yerel saat: kWh ya da None}. Güç ve enerji aynı değerdir (saatlik).
+    T4.5-Ek (21.12.2026): kısmi gün karşılaştırmaya girmediğinden, günün verilmeyen saatleri varsayılan olarak GEÇERLİ SIFIR ölçümle doldurulur
+    (gün tam; günlük toplam değişmez). `doldur=False`: yalnız verilen saatler yazılır (kısmi / işaretli gün senaryoları)."""
     dilim = ZoneInfo(tz)
+    satirlar = {h: v for h, v in saatler.items()}
+    if doldur:
+        for h in range(24):
+            satirlar.setdefault(h, 0.0)
     with sistem_baglami() as s:
         s.execute(text("INSERT INTO scada_hourly(tenant_id, plant_id, ts_utc, power_kw, energy_kwh, flag, kapsama_dk) VALUES(:t, :p, :ts, :v, :v, :f, 60)"),
-                  [{"t": tid, "p": pid, "f": flag, "v": (None if v is None else float(v)), "ts": datetime.combine(gun, time(h), tzinfo=dilim).astimezone(timezone.utc)}
-                   for h, v in saatler.items()])
+                  [{"t": tid, "p": pid, "f": (flag if h in saatler else "valid"), "v": (None if v is None else float(v)), "ts": datetime.combine(gun, time(h), tzinfo=dilim).astimezone(timezone.utc)}
+                   for h, v in satirlar.items()])
 
 
 def _sil(tid: str) -> None:
@@ -104,7 +110,7 @@ def test_db_donem_raporu_ayni_veride_ayni_sapmayi_verir(basvuru):
     assert ceyrek["ozet"]["sapma_pct"] == -10.0
     kasim = next(a for a in ceyrek["aylar"] if a["ay"] == "2026-11")
     assert kasim["sapma_pct"] == -10.0, "ay satırının sapması özetle aynı kuralla (ortak günler)"
-    assert kasim["uretim_kwh"] == 370.0 and kasim["beklenen_kwh"] == 700.0 and set(kasim) == {"ay", "uretim_kwh", "beklenen_kwh", "saat", "gun", "sapma_pct"}
+    assert kasim["uretim_kwh"] == 370.0 and kasim["beklenen_kwh"] == 700.0 and set(kasim) >= {"ay", "uretim_kwh", "beklenen_kwh", "saat", "gun", "sapma_pct"}   # T4.5-Ek: + uretim_ortak_kwh, beklenen_ortak_kwh, ortak_gun, kismi_gun
     ekim = next(a for a in ceyrek["aylar"] if a["ay"] == "2026-10")
     assert ekim["sapma_pct"] is None and ekim["uretim_kwh"] == 0.0, "ortak günü olmayan ayda sapma boş"
 
@@ -122,8 +128,8 @@ def test_db_gercek_sifir_olculen_gun_korunur(basvuru):
 def test_db_olcumu_bos_gun_sifir_sayilmaz(basvuru):
     """3 Kasım'da satır var ama güç değeri boş: gün «ölçüm yok»tur, 0 kWh değildir. Bayraklı (geçersiz) satır da ölçüm sayılmaz."""
     tid, pid = basvuru; plant = _plant(pid)
-    _olcum(tid, pid, IST, date(2026, 11, 3), {10: None, 11: None})
-    _olcum(tid, pid, IST, date(2026, 11, 3), {12: 55.0}, flag="over_capacity")
+    _olcum(tid, pid, IST, date(2026, 11, 3), {10: None, 11: None}, doldur=False)
+    _olcum(tid, pid, IST, date(2026, 11, 3), {12: 55.0}, flag="over_capacity", doldur=False)
     r = sr.beklenen_gerceklesen(tid, plant, gun=4, bugun=date(2026, 11, 5)); t = _toplam(r)
     assert t["Beklenen (kWh)"] == 300.0 and t["Gerçekleşen (kWh)"] == 270.0 and t["Fark (%)"] == pytest.approx(-10.0)
     assert r.ozet["yalniz_beklenen"] == 1 and r.ozet["ortak"] == 2 and r.ozet["ortakta_sifir_gerceklesen"] == 0

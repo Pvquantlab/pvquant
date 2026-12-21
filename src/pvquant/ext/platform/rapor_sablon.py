@@ -73,7 +73,8 @@ def kapasite_testi(guc_ac_kw: pd.Series, poa: pd.Series, temp_air: pd.Series, wi
     return Rapor("Kapasite testi", donem, santral, [("Sonuç", tablo), ("Raporlama koşulları", rc), ("Karar", karar)]), sonuc
 
 
-def beklenen_gerceklesen(beklenen_kwh: pd.Series, gercek_kwh: pd.Series, santral: str = "", donem: str = "", tz: str = PIYASA_TZ, birim: str = "gün") -> tuple[Rapor, pd.DataFrame]:
+def beklenen_gerceklesen(beklenen_kwh: pd.Series, gercek_kwh: pd.Series, santral: str = "", donem: str = "", tz: str = PIYASA_TZ, birim: str = "gün",
+                         kismi_gun: int | None = None) -> tuple[Rapor, pd.DataFrame]:
     """Beklenen – gerçekleşen karşılaştırması; yalnız İKİ değerin de bulunduğu noktalar (günlük seride: ortak günler) toplanır.
 
     T4.5-D (D08-02) kuralları:
@@ -81,6 +82,8 @@ def beklenen_gerceklesen(beklenen_kwh: pd.Series, gercek_kwh: pd.Series, santral
       • Gerçek sıfır (0,0) veridir: ortak noktadaysa toplama ve orana girer.
       • Ay satırı yalnız ortak noktası olan aylar için üretilir (arada veri olmayan aya 0/0/0 satırı uydurulmaz).
       • Beklenen toplamı sıfırsa ya da ortak nokta yoksa oran hesaplanmaz (NaN; çıktıda «—»), sıfır/sonsuz yazılmaz.
+      • T4.5-Ek (21.12.2026): `kismi_gun` verilirse (çağıran, gündüz ölçümü eksik günleri KARŞILAŞTIRMA DIŞI bırakıp sayısını geçirir) Kapsam
+        tablosuna ve özete «Kısmi gün» satırı eklenir; verilmezse çıktı eskisiyle bayt bayt aynıdır.
     Döner: (Rapor, ay tablosu). Tablo sayısaldır; «Toplam» satırı sondadır. Ortak nokta yoksa tablo boştur. `rapor.ozet` aynı sayıların sözlüğüdür."""
     b = pd.to_numeric(beklenen_kwh, errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
     g = pd.to_numeric(gercek_kwh, errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
@@ -93,11 +96,16 @@ def beklenen_gerceklesen(beklenen_kwh: pd.Series, gercek_kwh: pd.Series, santral
     oran = ((top_g - top_b) / top_b * 100.0) if (n_ortak and top_b and top_b > 0) else None
     ozet = {"ortak": n_ortak, "yalniz_beklenen": n_yalniz_b, "yalniz_gerceklesen": n_yalniz_g, "ortakta_sifir_gerceklesen": n_sifir,
             "beklenen_kwh": top_b, "gerceklesen_kwh": top_g, "fark_kwh": (top_g - top_b) if n_ortak else None, "fark_pct": oran, "birim": birim}
-    kapsam = pd.DataFrame({"Sayı": [n_ortak, n_yalniz_b, n_yalniz_g, n_sifir]},
-                          index=[f"Karşılaştırılan {birim} (iki değer de var)", f"Yalnız beklentisi olan {birim} (ölçüm yok)",
-                                 f"Yalnız ölçümü olan {birim} (beklenti yok)", f"Karşılaştırılanlar içinde ölçümü sıfır olan {birim}"])
+    sayilar = [n_ortak, n_yalniz_b, n_yalniz_g, n_sifir]
+    satir_adlari = [f"Karşılaştırılan {birim} (iki değer de var)", f"Yalnız beklentisi olan {birim} (ölçüm yok)",
+                    f"Yalnız ölçümü olan {birim} (beklenti yok)", f"Karşılaştırılanlar içinde ölçümü sıfır olan {birim}"]
     kapsam_notu = ("Toplamlar ve fark yalnız iki değerin de bulunduğu kayıtlardan hesaplanır; tek taraflı kayıtlar toplamlara girmez. "
                    "Eksik ölçüm sıfır sayılmaz; ölçülen sıfır üretim sıfır olarak hesaba girer.")
+    if kismi_gun is not None:   # T4.5-Ek
+        sayilar.append(int(kismi_gun)); satir_adlari.append("Kısmi gün (gündüz ölçümü eksik; karşılaştırma dışı)")
+        ozet["kismi_gun"] = int(kismi_gun)
+        kapsam_notu += " Gündüz saatlerinin tamamı ölçülmemiş (kısmi) günler tam gün gibi değerlendirilmez; sayıları ayrıca gösterilir."
+    kapsam = pd.DataFrame({"Sayı": sayilar}, index=satir_adlari)
     if n_ortak == 0:
         ay = pd.DataFrame(columns=kolonlar)
         metin = f"Karşılaştırılabilir {birim} yok: beklenen ve gerçekleşen değerin birlikte bulunduğu {birim} olmadığı için toplam, fark ve oran hesaplanmadı."

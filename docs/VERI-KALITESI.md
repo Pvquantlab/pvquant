@@ -105,6 +105,16 @@ Aynı saatler yeniden yüklendiğinde dosyadaki boş, okunamayan ya da dosyada h
   korunan ve alınmayan saat sayılarını, örnek saatleri ve nedenleri verir; kayıtta aynı döküm parti kaydına da yazılır
   (`ingestion_batches.quality_json.yazim_karari`). Ezilen eski değerlerin kalıcı arşivi yoktur (ayrı karar).
 
+## Yeniden yükleme kuralı — ek (T4.5-Ek, 21.12.2026, ürün sahibi kararı)
+
+- **İşaretli sayısal satır geçerli kaydı ezmez.** Yeni satır sayısal ama geçersiz kalite işareti taşıyorsa (`over_capacity`, `negative_power`,
+  `night_production`, `frozen_value`, `sifir_gunduz`, `duplicate_time`, `dst_ambiguous`…) ve o saatte kayıtlı satır GEÇERLİ ise (`valid`, `kisinti`,
+  `gunluk_ozet`; gerçek sıfır dâhil), satır yazılmaz; karar dökümünde `ret_nedeni["isaretli:<işaret>"]` ve örnekte yeni/korunan değerler görünür.
+  Kayıtlı satır da geçersizse ya da hiç yoksa yeni satır işaretiyle yazılır (eski davranış).
+- **Enerji kaybı reddi.** Güç değişir ve dosyada enerji değeri yoksa, kayıtlı enerji yeni güçle tutarsız kalacağı için satır REDDEDİLİR
+  (`ret_nedeni["enerji_dusecek"]`); eskiden enerji sessizce düşürülüyordu. Enerji kolonlu dosyayla ya da aynı güçle yükleme serbesttir.
+- **Önizleme = kayıt.** `/scada/preview` ve kayıt aynı saf `yazim_karari` işlevini aynı girdiyle çağırır; açıklama metinleri yalnız fiil kipiyle ayrılır.
+
 ## Arayüz
 
 Portföy satırı `veri_durumu` {kod, nitelik, etiket, yas_saat} taşır (ortak sözlük). Web rozetlerinin bu alana ve

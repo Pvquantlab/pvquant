@@ -6,7 +6,7 @@ import { Cipler, Kart, Kpi, Sayfa, sayiTr, YerTutucu } from "./parcalar";
 import { donemEtiket, varsayilanDonem } from "../../lib/donem";   // 18.11: dönem eyebrow'u ortak biçimle
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
-import { tarihBicimi, yuzdeTr } from "../../lib/bicim";
+import { tarihBicimi, yuzdeTr, zamanTr } from "../../lib/bicim";
 
 /** v2.522 (P2b-1) — Mutabakat: müşterinin EPYS'den indirdiği «Uzlaştırma Bildirimi» dosyası (CSV/XLSX) yüklenir; kalemler tanınır ve PVQuant'ın
  *  yeniden hesabıyla (enerji dengesizlik tutarı, KGÜP sapma tutarı, lisanslı YEKDEM'de YEK alacağı) kalem kalem yan yana konur. Bildirim esastır;
@@ -17,7 +17,7 @@ const DURUM: Record<string, { etiket: string; sinif: string }> = {
   uyumlu: { etiket: "uyumlu", sinif: "rozet-ok" }, fark: { etiket: "fark var", sinif: "rozet-uyari" }, senaryo: { etiket: "senaryo hesabı", sinif: "rozet-notr" },
   hesaplanamaz: { etiket: "yalnız bildirim", sinif: "rozet-notr" }, bildirimde_yok: { etiket: "bildirimde yok", sinif: "rozet-notr" }, hesap_yok: { etiket: "hesaplanamadı", sinif: "rozet-notr" } };
 const GUVEN_SINIF: Record<string, string> = { gercek: "rozet-ok", kismi: "rozet-notr", senaryo: "rozet-uyari", veri_yok: "rozet-notr" };
-const saatTr = (iso: string | null | undefined) => iso ? tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "—";
+const saatTr = (iso: string | null | undefined) => zamanTr(iso);   // T4.5-Ek: yükleme anı piyasa saatiyle ve «TSİ» etiketli (eskiden cihaz dilimi, etiketsiz)
 const gunTr = (iso: string | null | undefined) => iso ? tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso.slice(0, 10) + "T12:00:00")) : "—";
 const ayAd = (d: string) => donemEtiket(d);   // 18.11 Grup 3: «10.2026» → «Ekim 2026» (ortak biçim; seçici, mesajlar, KPI etiketi)
 const tl = (v: number | null | undefined) => v == null ? "—" : sayiTr(v, 2);   // kuruşlu: bildirimdeki tutarla birebir

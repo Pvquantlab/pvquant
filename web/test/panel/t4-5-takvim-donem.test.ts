@@ -194,7 +194,7 @@ test("D09-02: «bugün / dün» sunucunun gün sınırıyla (İstanbul) eşleşi
 // ------------------------------------------------------------------ gerçek kip: saat yazımı ve kaynak pinleri
 test("F-16: saat yazımı cihazdan bağımsız — 03:55 TSİ gece hesabı her cihazda 03:55; santral dilimi verilirse o dilim", () => {
   assert.deepEqual(herCihazda(() => [bc.zamanTr("2026-12-19T00:55:00Z"), bc.zamanTr("2026-12-31T21:30:00Z"), bc.zamanTr("2026-12-19T00:55:00Z", "Europe/Berlin"), bc.zamanTr(null)]),
-    ["19.12.2026 03:55", "01.01.2027 00:30", "19.12.2026 01:55", "—"]);
+    ["19.12.2026 03:55 TSİ", "01.01.2027 00:30 TSİ", `19.12.2026 01:55 ${bc.saatDilimiEtiketi("Europe/Berlin")}`, "—"]);   // T4.5-Ek: dilim etiketi
 });
 
 test("kaynak pinleri: cihaz tarihinden gün türeten eski kalıplar kalktı; seçiciler işlevin dilimini kullanır", () => {

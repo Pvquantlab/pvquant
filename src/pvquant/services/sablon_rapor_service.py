@@ -121,18 +121,29 @@ def beklenen_gerceklesen(tenant_id, plant: dict, gun: int = 180, bugun: date | N
     with tenant_baglami(tenant_id) as s:
         b = pd.read_sql(text("SELECT gun, p50_kwh FROM forecast_daily WHERE plant_id=:p AND gun >= :bas AND gun < :bit ORDER BY gun"),
                         s.connection(), params={"p": plant["id"], "bas": bas, "bit": bit}, parse_dates=["gun"])
+        # T4.5-Ek (21.12.2026): enerji kaynağı dönem raporuyla AYNI — energy_kwh varsa o, yoksa power_kw (×1 sa); eskiden yalnız power_kw
+        # toplanıyordu ve enerji kolonu güçten farklı santralde iki rapor farklı toplam veriyordu.
         g = pd.read_sql(text(
-            "SELECT date_trunc('day', ts_utc AT TIME ZONE :tz) AS gun, sum(power_kw) AS kwh FROM scada_hourly "
+            "SELECT date_trunc('day', ts_utc AT TIME ZONE :tz) AS gun, sum(COALESCE(energy_kwh, power_kw)) AS kwh FROM scada_hourly "
             f"WHERE plant_id=:p AND {_ks.sql_kosulu('rapor')} AND ts_utc >= :a AND ts_utc < :b GROUP BY 1 ORDER BY 1"),
             s.connection(), params={"p": plant["id"], "a": a_utc, "b": b_utc, "tz": tz}, parse_dates=["gun"])
+        ts_rows = s.execute(text(f"SELECT ts_utc FROM scada_hourly WHERE plant_id=:p AND {_ks.sql_kosulu('rapor')} AND ts_utc >= :a AND ts_utc < :b"),
+                            {"p": plant["id"], "a": a_utc, "b": b_utc}).scalars().all()
     if b.empty or g.empty:
         raise ValueError("beklenen–gerçekleşen için günlük beklenti arşivi ve ölçüm gerekir (her gece birikir)")
     bek = pd.Series(b["p50_kwh"].values, index=pd.DatetimeIndex(b["gun"]).tz_localize(tz))
     ger = pd.Series(g["kwh"].values, index=pd.DatetimeIndex(g["gun"]).tz_localize(tz))
+    # T4.5-Ek: kısmi gün (gündüz ölçümü eksik) tam gün gibi değerlendirilmez — karşılaştırma dışı bırakılır ve sayılır (aylik_rapor_service.gun_kapsami)
+    from pvquant.services.aylik_rapor_service import gun_kapsami
+    kapsam = gun_kapsami(ts_rows, bas, bit, tz, plant.get("lat", plant.get("latitude")), plant.get("lon", plant.get("longitude")))
+    kismi_gunler = {pd.Timestamp(r["gun"]) for _, r in kapsam.iterrows() if r["saat"] > 0 and not r["tam"]}
+    ger_tam = ger[[pd.Timestamp(t.date()) not in kismi_gunler for t in ger.index]]
     son = bit - timedelta(days=1)
-    rapor, _ = rs.beklenen_gerceklesen(bek, ger, santral=plant["name"], donem=f"son {gun} gün ({bas:%d.%m.%Y} – {son:%d.%m.%Y}, santral yerel günü)", tz=tz)
+    rapor, _ = rs.beklenen_gerceklesen(bek, ger_tam, santral=plant["name"], donem=f"son {gun} gün ({bas:%d.%m.%Y} – {son:%d.%m.%Y}, santral yerel günü)", tz=tz,
+                                       kismi_gun=len(kismi_gunler))
     rapor.bolumler.append(("Not", "Beklenen = gün başlamadan verilmiş koşunun günlük P50 toplamı (arşiv; geriye dönük değişmez). "
-                                  "İçinde bulunulan gün tamamlanmadığı için karşılaştırmaya girmez."))
+                                  "Gerçekleşen = geçerli ölçümlerin enerjisi (enerji kaydı yoksa güç × 1 saat; dönem raporuyla aynı kaynak). "
+                                  "İçinde bulunulan gün tamamlanmadığı için karşılaştırmaya girmez; gündüz ölçümü eksik günler kısmi sayılır ve karşılaştırılmaz."))
     rapor.kunye = _kunye()
     return rapor
 
