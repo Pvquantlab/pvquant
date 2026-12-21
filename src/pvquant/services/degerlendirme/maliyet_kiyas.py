@@ -156,9 +156,18 @@ def program_maliyetleri(programlar: dict, gercek_kw: pd.Series, fiyat: pd.DataFr
             "ortak_saat_modellerle": (None if ort is None else int(ort.sum())),
             "ortak_saatte_tl": (None if ort is None or not ort.any() else {"bildirilen": float(tb[ort.values].sum()), **{m: float(tablo[m][ort.values].sum()) for m in u["modlar"]}}),
             "not": "gerçekte bildirilen KGÜP'ün aynı motorla hesabı; model senaryolarından ayrı referanstır"}
-    en_cok = max([k.get("gun", 0) for k in [ozet["uclu"], *ozet["ikili"].values()] if k.get("durum") != "yok"] or [0])
-    ozet["karar"] = {"durum": "beklemede" if en_cok < ASGARI_KARAR_GUN else "degerlendirilebilir", "eslesmis_gun": int(en_cok), "asgari_gun": ASGARI_KARAR_GUN,
-                     "not": "Gerçek eşleşmiş gölge gözlemi 30 günden azsa karar beklemede kalır."}
+    # T5-Ek1 (21.12.2026, bağımsız inceleme): karar gün sayısı bütün kümelerin EN ÇOĞU değil, ÜÇLÜ kümenin (A, B ve C'nin fiyatı, programı,
+    # ölçümü ve kuralı ortak geçerli saatlerinin ait olduğu günler) kendi sayısıdır. Eski ifade A/B 30 günken üçlü 0 günde bile «değerlendirilebilir»
+    # diyordu. Üçlü yoksa 0 gün ve beklemede. Her küme (ikililer dâhil) kendi süresiyle ayrıca karar taşır; A/B tanısı korunur.
+    for kume in [ozet["uclu"], *ozet["ikili"].values()]:
+        if kume.get("durum") != "yok":
+            kume["karar"] = {"durum": "beklemede" if int(kume.get("gun") or 0) < ASGARI_KARAR_GUN else "degerlendirilebilir",
+                             "gun": int(kume.get("gun") or 0), "asgari_gun": ASGARI_KARAR_GUN}
+    uclu_gun = int(ozet["uclu"].get("gun") or 0) if ozet["uclu"].get("durum") != "yok" else 0
+    ozet["karar"] = {"durum": "beklemede" if uclu_gun < ASGARI_KARAR_GUN else "degerlendirilebilir", "eslesmis_gun": uclu_gun, "asgari_gun": ASGARI_KARAR_GUN,
+                     "kapsam": "uclu", "ikili_gun": {ad: int(k.get("gun") or 0) for ad, k in ozet["ikili"].items() if k.get("durum") != "yok"},
+                     "not": "Karar yalnız üç modun ortak geçerli saatlerinin günlerini sayar; ikili kümeler kendi gün sayısıyla ayrı raporlanır. "
+                            "Gerçek eşleşmiş gölge gözlemi 30 günden azsa karar beklemede kalır; 30 gün tek başına izin vermez."}
     ozet["uyari"] = UYARI
     ozet["kunye"] = kunye
     ozet["saatlik_tl"] = tablo

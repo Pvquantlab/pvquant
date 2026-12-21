@@ -174,7 +174,8 @@ def test_cekis_ve_pozisyon_ucune_de_ayni_verilir_yalniz_program_degisir():
 
 
 def test_otuz_gunden_az_eslesmis_gozlemde_karar_beklemede():
-    assert _hesap()["karar"] == {"durum": "beklemede", "eslesmis_gun": 1, "asgari_gun": 30, "not": "Gerçek eşleşmiş gölge gözlemi 30 günden azsa karar beklemede kalır."}
+    k = _hesap()["karar"]   # T5-Ek1: karar üçlü günü sayar; «kapsam» ve «ikili_gun» alanları eklendi, not genişledi
+    assert (k["durum"], k["eslesmis_gun"], k["asgari_gun"], k["kapsam"]) == ("beklemede", 1, 30, "uclu") and "30 günden azsa karar beklemede kalır" in k["not"]
     idx = pd.date_range("2026-11-01T00:00Z", periods=24 * 31, freq="h")
     g = pd.Series(np.clip(np.sin((idx.hour - 4) / 10 * np.pi), 0, None) * 500.0, index=idx)
     r = _hesap({"A": g * 1.1, "B": g * 0.97, "C": g * 1.02}, g, _fiyat(idx))
