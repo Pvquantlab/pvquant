@@ -152,3 +152,29 @@ def bolgesel_girdiler(n_santral: int = 4, *, tenant_id: str = "sentetik-kurulus"
         out.append({"plant": plant, "scada": scada_uret(plant, md, tohum=tohum + 300 + i), "meteo_getir": meteo_getirici(md, ayar),
                     "deney_id": f"t5-e-{i + 1}", "olusturma": "2026-08-01T00:00:00+00:00"})
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# T5-G — kar ve kirlenme senaryosu: kuru dönem + temizleyen yağış + iki kar olayı. «Gerçek» üretim, seçilen kayıp modelleri AÇIK motorla
+# kurulur (gercek=("kimber","nrel")) ya da kayıpsız (gercek=("none","none")); değerlendirme bunu bilmeden dört senaryoyu ölçer.
+def kar_kirlenme_girdileri(*, bas: str = "2026-01-05", gun: int = 60, lat: float = 39.9, lon: float = 41.3, gercek: tuple[str, str] = ("kimber", "nrel"),
+                           gunluk_kayip: float = 0.004, eta_bos: float = 0.85, gurultu: float = 0.02, tohum: int = TOHUM, kar_olaylari=((5, 20, 6, 2.0), (35, 18, 5, 3.0)),
+                           yagis_olaylari=((26, 9, 4, 3.0), (51, 10, 2, 1.0))) -> dict:
+    """`kar_olaylari` / `yagis_olaylari`: (gün no, başlangıç saati UTC, süre saat, şiddet [cm/sa | mm/sa]). Varsayılan: 25 gün kuru → 12 mm
+    yağış (temizler) → 24 gün kuru → 2 mm (temizlemez); 5. ve 35. günlerde kar. Döner: {plant, spec, meteo, olcum_kw, gercek}."""
+    import dataclasses
+    ix = pd.date_range(bas, periods=gun * 24, freq="h", tz="UTC")
+    yagis = pd.Series(0.0, index=ix)
+    kar = pd.Series(0.0, index=ix)
+    for seri, olaylar in ((kar, kar_olaylari), (yagis, yagis_olaylari)):
+        for g_no, saat, sure, siddet in olaylar:
+            if g_no < gun:
+                b = g_no * 24 + saat
+                seri.iloc[b:b + sure] = float(siddet)
+    md = meteo(bas, gun, lat=lat, lon=lon, tohum=tohum, yagis=yagis, kar=kar)
+    plant = santral(1000.0, lat=lat, lon=lon, ad="Sentetik Kar/Kirlenme GES", id="sentetik-ges-kar")
+    spec = dataclasses.replace(plant_spec(plant, {"eta_bos": eta_bos}), soiling_gunluk_kayip=gunluk_kayip)
+    gercek_spec = dataclasses.replace(spec, soiling_model=gercek[0], kar_model=gercek[1])
+    p = model_ciktisi(md, gercek_spec)["p_ac_kw"].astype(float)
+    olcum = (p * np.exp(np.random.default_rng(tohum + 7).normal(0.0, gurultu, len(p)))).clip(lower=0.0, upper=float(plant["ac_limit_kw"]))
+    return {"plant": plant, "spec": spec, "meteo": md, "olcum_kw": olcum, "gercek": {"soiling_model": gercek[0], "kar_model": gercek[1]}}
