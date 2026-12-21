@@ -175,7 +175,8 @@
   "pencere": {
    "bas": "2026-11-20T21:00:00+00:00",
    "bit": "2026-12-20T21:00:00+00:00",
-   "gun": 30
+   "gun": 30,
+   "takvim": "santral yerel günü (Europe/Istanbul); başlangıç dâhil, bitiş hariç"
   },
   "uc_mod_var": false,
   "yinelenen": {
@@ -296,7 +297,7 @@
   "sonuc": "engel_var",
   "yazma": "yok"
  },
- "ozet_metni": "Mod C değerlendirme özeti: T5 K3 GES\nOkuma zamanı (UTC): 2026-12-21 12:47\nSunulan mod: tahmin kaydı yok\nParalel tahminde çalışan modlar: yok\nEşleşmiş gözlem günü: 0 / 30 (eksik 30 gün)\nÖn kontrol: açık engel var\n- Eşleşmiş gözlem günü: karşılanmadı (0 / 30)\n- Eksik gözlem günü: karşılanmadı (30 gün)\n- Yinelenen ve çelişkili kayıt: karşılandı (0 yinelenen, 0 çelişkili)\n- Mod C ölçütleri: ölçülemedi\n- Hibrit model: karşılanmadı\n- Santral onayı: karşılanmadı (kayıt yok)\n- Kalibrasyon bağı: karşılanmadı\n- Genel anahtar: karşılanmadı (kapalı)\nAktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.",
+ "ozet_metni": "Mod C değerlendirme özeti: T5 K3 GES\nOkuma zamanı (UTC): 2026-12-21 15:21\nSunulan mod: tahmin kaydı yok\nParalel tahminde çalışan modlar: yok\nEşleşmiş gözlem günü: 0 / 30 (eksik 30 gün)\nÖn kontrol: açık engel var\n- Eşleşmiş gözlem günü: karşılanmadı (0 / 30)\n- Eksik gözlem günü: karşılanmadı (30 gün)\n- Yinelenen ve çelişkili kayıt: karşılandı (0 yinelenen, 0 çelişkili)\n- Mod C ölçütleri: ölçülemedi\n- Hibrit model: karşılanmadı\n- Santral onayı: karşılanmadı (kayıt yok)\n- Kalibrasyon bağı: karşılanmadı\n- Genel anahtar: karşılanmadı (kapalı)\nAktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.",
  "salt_okunur": true,
  "santral": {
   "ad": "T5 K3 GES",
@@ -320,5 +321,5 @@
   "son_basarili_golge": null,
   "son_olcum": null
  },
- "zaman": "2026-12-21T12:47:26.150505+00:00"
+ "zaman": "2026-12-21T15:21:16.829250+00:00"
 }

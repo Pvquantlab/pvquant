@@ -141,7 +141,8 @@
   "pencere": {
    "bas": "2026-11-20T21:00:00+00:00",
    "bit": "2026-12-20T21:00:00+00:00",
-   "gun": 30
+   "gun": 30,
+   "takvim": "santral yerel günü (Europe/Istanbul); başlangıç dâhil, bitiş hariç"
   },
   "uc_mod_var": true,
   "yinelenen": {
@@ -154,11 +155,13 @@
  "maliyet": {
   "birim": "TL (dengesizlik maliyeti farkı, Mod B eksi aday; artı = aday B'den ucuz)",
   "durum": "var",
+  "fark_tanimi": "B − aday",
   "fark_tl": {
    "B-A": -8558.86802000002,
    "B-C": 4051.442099999977
   },
   "gun": 29,
+  "gun_takvimi": "piyasa günü (Europe/Istanbul)",
   "karar": "beklemede",
   "kupst": "uygulanir",
   "mod_tl": {
@@ -167,9 +170,7 @@
    "C": 2500.2431200000233
   },
   "saat": 319,
-  "uyari": "Varsayımsal karşılaştırmadır: her modun tahmini program olsaydı hesaplanan dengesizlik maliyeti. Resmî uzlaştırma ya da fatura değildir.",
-  "fark_tanimi": "B − aday",
-  "gun_takvimi": "piyasa günü (Europe/Istanbul)"
+  "uyari": "Varsayımsal karşılaştırmadır: her modun tahmini program olsaydı hesaplanan dengesizlik maliyeti. Resmî uzlaştırma ya da fatura değildir."
  },
  "metrikler": {
   "birimler": {
@@ -362,7 +363,7 @@
   "sonuc": "engel_var",
   "yazma": "yok"
  },
- "ozet_metni": "Mod C değerlendirme özeti: T5 K2 GES\nOkuma zamanı (UTC): 2026-12-21 12:47\nSunulan mod: tahmin kaydı yok\nParalel tahminde çalışan modlar: A, B, C\nEşleşmiş gözlem günü: 29 / 30 (eksik 1 gün)\nMod A: hata %20,0, sapma +%20,0\nMod B: hata %10,0, sapma +%10,0\nMod C: hata %4,0, sapma +%4,0\nDengesizlik maliyeti farkı (Mod C eksi Mod B): −4.051 TL, 319 ortak saat (varsayımsal)\nÖn kontrol: açık engel var\n- Eşleşmiş gözlem günü: karşılanmadı (29 / 30)\n- Eksik gözlem günü: karşılanmadı (1 gün)\n- Yinelenen ve çelişkili kayıt: karşılandı (0 yinelenen, 0 çelişkili)\n- Mod C ölçütleri: karşılandı (hata %4,0 · sapma +%4,0 · aralık içinde %82)\n- Hibrit model: karşılanmadı\n- Santral onayı: karşılanmadı (kayıt yok)\n- Kalibrasyon bağı: karşılanmadı\n- Genel anahtar: karşılanmadı (kapalı)\nAktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.",
+ "ozet_metni": "Mod C değerlendirme özeti: T5 K2 GES\nOkuma zamanı (UTC): 2026-12-21 15:21\nSunulan mod: tahmin kaydı yok\nParalel tahminde çalışan modlar: A, B, C\nEşleşmiş gözlem günü: 29 / 30 (eksik 1 gün)\nMod A: hata %20,0, sapma +%20,0\nMod B: hata %10,0, sapma +%10,0\nMod C: hata %4,0, sapma +%4,0\nDengesizlik maliyeti farkı (Mod B eksi Mod C; artı = C ucuz): +4.051 TL, 319 ortak saat (varsayımsal)\nÖn kontrol: açık engel var\n- Eşleşmiş gözlem günü: karşılanmadı (29 / 30)\n- Eksik gözlem günü: karşılanmadı (1 gün)\n- Yinelenen ve çelişkili kayıt: karşılandı (0 yinelenen, 0 çelişkili)\n- Mod C ölçütleri: karşılandı (hata %4,0 · sapma +%4,0 · aralık içinde %82)\n- Hibrit model: karşılanmadı\n- Santral onayı: karşılanmadı (kayıt yok)\n- Kalibrasyon bağı: karşılanmadı\n- Genel anahtar: karşılanmadı (kapalı)\nAktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.",
  "salt_okunur": true,
  "santral": {
   "ad": "T5 K2 GES",
@@ -384,7 +385,7 @@
  "surum": "t5-i-1",
  "veri": {
   "son_basarili_golge": "2026-12-20T21:00:00+00:00",
-  "son_olcum": "2026-12-21T12:00:00+00:00"
+  "son_olcum": "2026-12-21T15:00:00+00:00"
  },
- "zaman": "2026-12-21T12:47:25.050202+00:00"
+ "zaman": "2026-12-21T15:21:13.365692+00:00"
 }

@@ -105,7 +105,8 @@
   "pencere": {
    "bas": "2026-11-20T21:00:00+00:00",
    "bit": "2026-12-20T21:00:00+00:00",
-   "gun": 30
+   "gun": 30,
+   "takvim": "santral yerel günü (Europe/Istanbul); başlangıç dâhil, bitiş hariç"
   },
   "uc_mod_var": true,
   "yinelenen": {
@@ -118,11 +119,13 @@
  "maliyet": {
   "birim": "TL (dengesizlik maliyeti farkı, Mod B eksi aday; artı = aday B'den ucuz)",
   "durum": "var",
+  "fark_tanimi": "B − aday",
   "fark_tl": {
    "B-A": -8854.001400000021,
    "B-C": 4191.146999999976
   },
   "gun": 30,
+  "gun_takvimi": "piyasa günü (Europe/Istanbul)",
   "karar": "degerlendirilebilir",
   "kupst": "uygulanir",
   "mod_tl": {
@@ -131,9 +134,7 @@
    "C": 2586.458400000024
   },
   "saat": 330,
-  "uyari": "Varsayımsal karşılaştırmadır: her modun tahmini program olsaydı hesaplanan dengesizlik maliyeti. Resmî uzlaştırma ya da fatura değildir.",
-  "fark_tanimi": "B − aday",
-  "gun_takvimi": "piyasa günü (Europe/Istanbul)"
+  "uyari": "Varsayımsal karşılaştırmadır: her modun tahmini program olsaydı hesaplanan dengesizlik maliyeti. Resmî uzlaştırma ya da fatura değildir."
  },
  "metrikler": {
   "birimler": {
@@ -240,7 +241,7 @@
   "etkin": true,
   "guncel": true,
   "kimlik": "5a5a5a5a",
-  "olusturma": "2026-12-21T12:47:17.439768+00:00",
+  "olusturma": "2026-12-21T15:20:57.485414+00:00",
   "onay_durumu": "sampiyon",
   "surum": 3,
   "var": true,
@@ -326,7 +327,7 @@
   "sonuc": "on_kosullar_tamam",
   "yazma": "yok"
  },
- "ozet_metni": "Mod C değerlendirme özeti: T5 K1 GES\nOkuma zamanı (UTC): 2026-12-21 12:47\nSunulan mod: B (Mod C genel anahtarı kapalı)\nParalel tahminde çalışan modlar: A, B, C\nEşleşmiş gözlem günü: 30 / 30 (eksik 0 gün)\nMod A: hata %20,0, sapma +%20,0\nMod B: hata %10,0, sapma +%10,0\nMod C: hata %4,0, sapma +%4,0\nDengesizlik maliyeti farkı (Mod C eksi Mod B): −4.191 TL, 330 ortak saat (varsayımsal)\nÖn kontrol: ön şartlar karşılandı\n- Eşleşmiş gözlem günü: karşılandı (30 / 30)\n- Eksik gözlem günü: karşılandı (0 gün)\n- Yinelenen ve çelişkili kayıt: karşılandı (0 yinelenen, 0 çelişkili)\n- Mod C ölçütleri: karşılandı (hata %4,0 · sapma +%4,0 · aralık içinde %82)\n- Hibrit model: karşılandı (0 gün)\n- Santral onayı: karşılandı (açık)\n- Kalibrasyon bağı: karşılandı\n- Genel anahtar: karşılandı (açık)\nAktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.",
+ "ozet_metni": "Mod C değerlendirme özeti: T5 K1 GES\nOkuma zamanı (UTC): 2026-12-21 15:21\nSunulan mod: B (Mod C genel anahtarı kapalı)\nParalel tahminde çalışan modlar: A, B, C\nEşleşmiş gözlem günü: 30 / 30 (eksik 0 gün)\nMod A: hata %20,0, sapma +%20,0\nMod B: hata %10,0, sapma +%10,0\nMod C: hata %4,0, sapma +%4,0\nDengesizlik maliyeti farkı (Mod B eksi Mod C; artı = C ucuz): +4.191 TL, 330 ortak saat (varsayımsal)\nÖn kontrol: ön şartlar karşılandı\n- Eşleşmiş gözlem günü: karşılandı (30 / 30)\n- Eksik gözlem günü: karşılandı (0 gün)\n- Yinelenen ve çelişkili kayıt: karşılandı (0 yinelenen, 0 çelişkili)\n- Mod C ölçütleri: karşılandı (hata %4,0 · sapma +%4,0 · aralık içinde %82)\n- Hibrit model: karşılandı (0 gün)\n- Santral onayı: karşılandı (açık)\n- Kalibrasyon bağı: karşılandı\n- Genel anahtar: karşılandı (açık)\nAktivasyon: bu ekrandan yapılamaz; 30 gün gözlem tek başına izin vermez.",
  "salt_okunur": true,
  "santral": {
   "ad": "T5 K1 GES",
@@ -337,7 +338,7 @@
  "santral_onayi": {
   "durum": "acik",
   "model_eslesiyor": true,
-  "tarih": "2026-12-21T12:47:17.439768+00:00"
+  "tarih": "2026-12-21T15:20:57.485414+00:00"
  },
  "sunulan": {
   "durum": "var",
@@ -345,14 +346,14 @@
    "kod": "mod_c_kapali",
    "metin": "Mod C genel anahtarı kapalı"
   },
-  "kosu_zamani": "2026-12-21T10:00:00+00:00",
+  "kosu_zamani": "2026-12-21T13:00:00+00:00",
   "mod": "B",
-  "yas_saat": 2.8
+  "yas_saat": 2.4
  },
  "surum": "t5-i-1",
  "veri": {
   "son_basarili_golge": "2026-12-20T21:00:00+00:00",
-  "son_olcum": "2026-12-21T12:00:00+00:00"
+  "son_olcum": "2026-12-21T15:00:00+00:00"
  },
- "zaman": "2026-12-21T12:47:18.561542+00:00"
+ "zaman": "2026-12-21T15:21:01.170988+00:00"
 }
