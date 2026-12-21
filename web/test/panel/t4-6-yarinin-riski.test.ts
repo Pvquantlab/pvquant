@@ -25,7 +25,10 @@ test("A4: tam bildirimde program bildirilen toplamdır (sıfır geçerlidir); k�
   assert.equal(b.programMwh, 0); assert.equal(b.kaynak, "bildirilen KGÜP");
   const k = gunEnerjisi(gun({ program_kaynak: "karisik", program_mwh: 1.5, bildirilen_saat: 6 }));
   assert.equal(k.programMwh, 5.0, "kısmi bildirimde program alanı yalnız bildirilen saatleri toplar; ekranda nokta tahmini gösterilir");
-  assert.match(k.kaynak, /^kısmen bildirilen \(6 saat bildirilen, kalan saatler son tahmin\)$/);
+  // RC8 ek düzeltme 2 (21.12.2026): metin sayıyla çelişmez — «kalan saatler son tahmin» birleşik hesabı (bildirim + kalan) tarif ediyordu; gösterilen değer nokta tahminidir
+  assert.match(k.kaynak, /^6 saat için KGÜP bildirildi\. Gösterilen tahmin bu bildirimi içermez\.$/);
+  assert.equal(k.baslik, "Yarının üretim tahmini");
+  assert.equal(b.baslik, "Program (yarın)", "tam bildirim program olarak tanıtılır");
 });
 
 test("A3: ucu eksik aralık yazılmaz, sıfır uydurulmaz; nokta tahmini korunur", () => {
@@ -71,4 +74,27 @@ test("Görünüm: program ve aralık yardımcıdan gelir; eksik uç için 0 yaza
   const t = oku("api/types.ts");
   assert.match(t, /kgup_senaryolari: \{ durum: "ok" \| "kalibre_degil" \| "hesaplanamadi";/);
   assert.match(t, /nokta_mwh\?: number \| null; bildirilen_saat\?: number; bant_kaynak\?: "senaryo" \| "nokta" \| null; dagilim_saat\?: number; kapsam\?: "tam" \| "kismi" \| "sinir_eksik" \| "yok" \}/);
+});
+
+
+test("RC8-2: kısmi KGÜP örneği (kanit/kismi_KGUP.json) — sayı nokta tahmini (2 MWh) kalır, başlık ve açıklama bildirimi içermediğini söyler", () => {
+  // 10.00 ve 11.00 TSİ birer MWh, diğer saatler sıfır; yalnız 10.00 için KGÜP 0,25 MWh. Bildirim + kalan tahmin 1,25 olurdu; ekran 2 gösterir ve öyle de adlandırır.
+  const e = gunEnerjisi(gun({ program_kaynak: "karisik", program_mwh: 0.25, bildirilen_saat: 1, nokta_mwh: 2, bant_mwh: { p10: 0.9804016209269426, p50: 1.9807762866642835, p90: 2.851271758952487 } }));
+  assert.equal(e.programMwh, 2);
+  assert.notEqual(e.programMwh, 1.25); assert.notEqual(e.programMwh, 0.25);
+  assert.equal(e.baslik, "Yarının üretim tahmini");
+  assert.equal(e.kaynak, "1 saat için KGÜP bildirildi. Gösterilen tahmin bu bildirimi içermez.");
+  assert.equal(e.kapsam, "tam"); assert.equal(e.kapsamNot, null);
+  // saat sayısı bilinmiyorsa kapsamı abartmadan söyler
+  assert.equal(gunEnerjisi(gun({ program_kaynak: "karisik", program_mwh: 0.25, bildirilen_saat: null, nokta_mwh: 2 })).kaynak, "KGÜP kısmen bildirildi. Gösterilen tahmin bu bildirimi içermez.");
+  // tam bildirim: KGÜP toplamı ve gerçek sıfır korunur; son tahmin ve yok: başlık değişmez (yeni davranış yalnız kısmi bildirimde)
+  const tam = gunEnerjisi(gun({ program_kaynak: "bildirilen", program_mwh: 0, bildirilen_saat: 24 })); assert.equal(tam.programMwh, 0); assert.equal(tam.baslik, "Program (yarın)");
+  assert.equal(gunEnerjisi(gun()).baslik, "Program (yarın)");
+  // kısmi kapsam + kısmi bildirim: kaç saatin hesaba katıldığı ayrıca söylenir
+  const kk = gunEnerjisi(gun({ program_kaynak: "karisik", program_mwh: 0.25, bildirilen_saat: 1, nokta_mwh: 2, bant_saat: 20, dagilim_saat: 20, kapsam: "kismi" }));
+  assert.equal(kk.kapsamNot, "24 saatin 20 saatinde tahmin var; toplamlar yalnız bu saatleri kapsar");
+  // bileşen: başlık ve açıklama aynı yardımcıdan okunur; tablo/ufuk satırları aynı kaynak metnini kullanır
+  const k = oku("features/sayfalar/finans/YarininRiski.tsx");
+  assert.match(k, /\{e0\?\.baslik \?\? "Program \(yarın\)"\}/, "sabit «Program (yarın)» başlığı yardımcıdan gelir");
+  assert.doesNotMatch(k, />Program \(yarın\)</, "sabit başlık metni kalmadı");
 });

@@ -62,7 +62,7 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
               </div>)}
           </div>
           <div className="fem-hucre s5">
-            <div className="fem-etiket">Program (yarın)</div>
+            <div className="fem-etiket">{e0?.baslik ?? "Program (yarın)"}</div>   {/* RC8-2: kısmi KGÜP durumunda «Yarının üretim tahmini» */}
             <p className="fem-deger kucuk">{e0?.programMwh == null ? "—" : <>{sayiTr(e0.programMwh, 1)}<small> MWh</small></>}</p>
             <p className="fem-not">{e0 ? `${e0.aralik ? `günlük enerji aralığı ${sayiTr(e0.aralik.p10, 1)} – ${sayiTr(e0.aralik.p90, 1)} MWh` : "günlük enerji aralığı hesaplanmadı"}; ${e0.kaynak}` : "gün verisi yok"}</p>
             {e0?.kapsamNot ? <p className="fem-not" role="note">{e0.kapsamNot}.</p> : null}

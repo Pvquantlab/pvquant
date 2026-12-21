@@ -36,19 +36,22 @@ export function kesimDurumu(kesim: FinansRisk["kesim"], simdiMs: number): { acik
 
 /** T4.6 A: gün satırının ekran karşılığı (saf). Program (nokta) ile enerji aralığı AYRI alanlardan okunur; aralığın bir ucu yoksa aralık yazılmaz
  *  (eksik uç 0 sayılmaz); eksik kapsam cümleyle söylenir. Eski yanıtta `nokta_mwh`/`kapsam` yoksa mevcut alanlardan türetilir. */
-export function gunEnerjisi(g: FinansRiskGun): { programMwh: number | null; kaynak: string; aralik: { p10: number; p90: number } | null; kapsam: "tam" | "kismi" | "sinir_eksik" | "yok"; kapsamNot: string | null } {
+export function gunEnerjisi(g: FinansRiskGun): { programMwh: number | null; baslik: string; kaynak: string; aralik: { p10: number; p90: number } | null; kapsam: "tam" | "kismi" | "sinir_eksik" | "yok"; kapsamNot: string | null } {
   const nokta = g.nokta_mwh !== undefined ? g.nokta_mwh : g.bant_mwh.p50;
   const programMwh = g.program_kaynak === "bildirilen" && g.program_mwh != null ? g.program_mwh : nokta ?? null;
   const p10 = g.bant_mwh.p10, p90 = g.bant_mwh.p90;
   const aralik = p10 != null && p90 != null && Number.isFinite(p10) && Number.isFinite(p90) ? { p10, p90 } : null;
   const kapsam = g.kapsam ?? (g.bant_saat <= 0 ? "yok" : g.bant_saat < g.saat ? "kismi" : "tam");
   const kaynak = g.program_kaynak === "bildirilen" ? "bildirilen KGÜP"
-    : g.program_kaynak === "karisik" ? `kısmen bildirilen${g.bildirilen_saat != null ? ` (${g.bildirilen_saat} saat bildirilen, kalan saatler son tahmin)` : ""}`
+    // RC8 ek düzeltme 2 (21.12.2026): kısmi bildirimde gösterilen sayı nokta tahminidir (bildirimi içermez); eski metin «kalan saatler son tahmin»
+    // bildirim + kalan tahmin birleşimini (örnekte 1,25 MWh) tarif ediyordu, sayı ise 2 MWh idi. Kısmi gün tam bildirim gibi tanıtılmaz.
+    : g.program_kaynak === "karisik" ? `${g.bildirilen_saat != null ? `${g.bildirilen_saat} saat için KGÜP bildirildi` : "KGÜP kısmen bildirildi"}. Gösterilen tahmin bu bildirimi içermez.`
     : g.program_kaynak === "son_tahmin" ? "son tahmin (ortanca)" : "program yok";
   const kapsamNot = kapsam === "kismi" ? `${g.saat} saatin ${g.bant_saat} saatinde tahmin var; toplamlar yalnız bu saatleri kapsar`
     : kapsam === "sinir_eksik" ? "tahminin alt ve üst sınırı eksik; enerji aralığı ve maliyet hesaplanmadı"
     : kapsam === "yok" ? "bu gün için yayımlanmış tahmin yok" : null;
-  return { programMwh, kaynak, aralik, kapsam, kapsamNot };
+  const baslik = g.program_kaynak === "karisik" ? "Yarının üretim tahmini" : "Program (yarın)";   // RC8-2: yalnız kısmi bildirimde başlık değişir
+  return { programMwh, baslik, kaynak, aralik, kapsam, kapsamNot };
 }
 
 /** T4.6 A: dönem toplamı kaç günü kapsıyor — ufuktaki her gün hesaba girmediyse başlık bunu söyler. */
