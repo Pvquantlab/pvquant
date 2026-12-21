@@ -116,6 +116,7 @@ const ESIK_ALANLARI: { k: string; etiket: string; yuzde?: boolean; aralik: strin
 ];
 import { sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr, zamanTr, saatDilimiEtiketi } from "../../lib/bicim";   // v2.641: dosyadaki yerel tarife sayiOku ile çakışmasın
 import { rolum } from "../../api/client";   // v2.641: izleyici rolünde yazma kontrolleri pasif
+import { yillikArtisNotu } from "../../lib/tarifeMetin";   // T4.6 (B6): yıllık artış ve baz yılı varsayımı ekranda açık yazılır
 import { simdiDegeri, simdiGercekSon, dilimle } from "../sayfalar/tahminPencere";
 import { useT0 } from "../../lib/useT0";   // G4-C1: kadran son tamamlanmış saatin ölçümü
 /** G4-C1 (QA İ-2): kadran ve not — veri türüne göre ad; sentetik/arşiv «SCADA ölçümü» denmez. */
@@ -1526,6 +1527,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                       {" "}{yk.fiyat?.toplam_tl_mwh != null ? <>Bugünkü fiyat {sayiTr(yk.fiyat.toplam_tl_mwh, 0)} TL/MWh: {yk.fiyat.kaynak_etiket}{yk.fiyat.yerli_tl_mwh ? `; yerli katkı ${sayiTr(yk.fiyat.yerli_tl_mwh, 0)} TL/MWh dâhil` : ""}.</>
                         : yk.fiyat ? <>Bugün fiyat hesaplanamadı: {yk.fiyat.kaynak_etiket}.</> : "Kaydedince bugünkü fiyat burada görünür."}</>}
                 </p></>}
+              {yillikArtisNotu(tarife) && <p className="form-not satir-tam">{yillikArtisNotu(tarife)}</p>}
               <div className="satir-tam">
                 <button className="dugme" onClick={tarifeKaydet}>Kaydet</button>
                 <button className="dugme" onClick={() => api.tarifeAyarla(plantId, null).then(() => { setTarife({ tip: "sabit" }); setTarifeMetin({}); setTarifeMesaj("Kaldırıldı."); }).catch((e) => setTarifeMesaj(`Kaldırılamadı: ${String((e as Error).message ?? e)}`))}>Kaldır</button>

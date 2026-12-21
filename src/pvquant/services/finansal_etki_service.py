@@ -666,6 +666,9 @@ def satis_geliri_saf(donem: dict, izgara: pd.DatetimeIndex, uretim_kwh: pd.Serie
             nitelik = fn.Nitelik.SOZLESME_TAHMINI
         if fiyat_yok:
             notlar.append(f"{fiyat_yok} ölçüm saatinde tarife fiyatı yok (YEKDEM ilanı/kur eksik ya da destek süresi dışı); bu saatler gelire girmedi.")
+        artis = tarife_service.artis_ozeti(tarife)   # T4.6 (B6): yıllık artış ve baz yılı (kayıtlı değilse 2026 varsayımı) gelirin yanında açık yazılır
+        if artis:
+            notlar.append(artis["etiket"])
         top = float(gelir.sum(skipna=True)) if gelir.notna().any() else None
         b = fn.Bilesen(KOD_GELIR, "Enerji satışı", tutar_tl=(fn.fem_isareti("tarife.gelir_tl", top) if top is not None else None), nitelik=nitelik,
                        kaynak=f"gerçekleşen üretim × tarife ({TARIFE_ETIKET[tip]})", kapsam_saat=int(gelir.notna().sum()), beklenen_saat=len(izgara),

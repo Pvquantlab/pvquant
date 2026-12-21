@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, bellekten } from "../../../api/client";
 import type { FinansalEtki as FinansalEtkiT, KalibrasyonOzeti } from "../../../api/types";
-import { KABUL_PENCERESI, MODEL_SEKMESI, basabasGirdi, basabasHesap, modelDurumu } from "../../../lib/finansMercek";
+import { MODEL_SEKMESI, basabasGirdi, basabasHesap, kabulPenceresiDurumu, modelDurumu } from "../../../lib/finansMercek";
 import { tlTam } from "../../../lib/finansMetin";
 import { gunYaz } from "../../../lib/bicim";
 import { Kart, sayiTr } from "../parcalar";
@@ -23,8 +23,8 @@ export function AbonelikDegeri({ plantId, o }: { plantId: string; o: FinansalEtk
     return () => { canli = false; };
   }, [plantId, servis, kalib]);
   const simdi = Date.now(); const d = modelDurumu(servis, kalib, plantId, simdi);
-  const bas = Date.parse(KABUL_PENCERESI.bas), bit = Date.parse(KABUL_PENCERESI.bit);
-  const ilerleme = Math.max(0, Math.min(1, (simdi - bas) / (bit - bas + 86_400_000)));
+  const kabul = kabulPenceresiDurumu(simdi);   // T4.6 (B6): pencere tarihsel; bittiyse «süreç bitti, açıklanmış sonuç yok»
+  const ilerleme = kabul.ilerleme;
   const varsayilanBirim = o?.basabas?.kayip_mwh_basina_tl ?? null;
   const bedelG = basabasGirdi(bedelMetin); const birimG = basabasGirdi(birimMetin);
   const birim = birimMetin.trim() === "" ? varsayilanBirim : birimG.deger;
@@ -37,10 +37,10 @@ export function AbonelikDegeri({ plantId, o }: { plantId: string; o: FinansalEtk
         <div className="fem-izgara">
           <div className="fem-hucre s6">
             <span className="fem-etiket">PVQuant kendini karşılıyor mu?</span>
-            <p className="fem-deger"><span className="fem-deger-yok">{MODEL_SEKMESI.durum}</span></p>
-            <p className="fem-ozet-cumle">{MODEL_SEKMESI.metin}</p>
+            <p className="fem-deger"><span className="fem-deger-yok">{kabul.baslik}</span></p>
+            <p className="fem-ozet-cumle">{kabul.metin}</p>
             <div className="fem-zaman-cizgisi" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ilerleme * 100)} aria-label="Kabul penceresi"><i style={{ width: `${ilerleme * 100}%` }} /></div>
-            <p className="fem-not">Kabul penceresi {gunYaz(KABUL_PENCERESI.bas)} – {gunYaz(KABUL_PENCERESI.bit)}; {KABUL_PENCERESI.durum}. Pencere boyunca tahmin ve kalibrasyon değişmez.</p>
+            <p className="fem-not">Kabul penceresi {gunYaz(kabul.bas)} – {gunYaz(kabul.bit)}; {kabul.durum}. {kabul.ek}</p>
           </div>
           <div className="fem-hucre s6">
             <div className="fem-etiket">{KART.durum.baslik}</div>
