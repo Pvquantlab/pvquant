@@ -5259,15 +5259,17 @@ _SOZLESME_ACIK_ALANLAR = {"id", "tur", "gecerli_bas", "gecerli_bit", "dagilim_et
 _GIZLI_ANAHTARLAR = {"parametreler_json", "parametreler", "belge_sha256", "ucret_paylari", "paylar", "yonetim_ucreti_tl", "ucret_tl_mwh"}
 
 
-def _sozlesme_gizle(obj):
+def _sozlesme_gizle(obj, _ust=None):
     """Y-01 (Faz 3 tur 2 P3): `sozlesme:oku` yetkisi olmayan rolde sözleşme ayrıntısı yanıttan çıkar — sözleşme sözlükleri (dagitim_yontemi/belge_sha256
-    taşıyan) yalnız varlık/etiket alanlarıyla, iç içe her yerde pay/ücret/belge özeti anahtarları düşer. Önbelleğe bu biçim yazılır (sınıf anahtarda)."""
+    taşıyan) yalnız varlık/etiket alanlarıyla, iç içe her yerde pay/ücret/belge özeti anahtarları düşer. Önbelleğe bu biçim yazılır (sınıf anahtarda).
+    T4.6 D1 (AT-33): dağılım sonucunun iç içe sözleşme özeti (`…sozlesmesel.sozlesme`: id/dogrulama/belge_adi/geçerlilik) işaret anahtarı taşımadığı
+    için belge adını bırakıyordu; `sozlesme` anahtarı altındaki belge adı taşıyan sözlük de sözleşme sözlüğü sayılır. Girdi değiştirilmez (yeni nesne)."""
     if isinstance(obj, list):
-        return [_sozlesme_gizle(x) for x in obj]
+        return [_sozlesme_gizle(x, _ust) for x in obj]
     if isinstance(obj, dict):
-        if "dagitim_yontemi" in obj or "belge_sha256" in obj:
+        if "dagitim_yontemi" in obj or "belge_sha256" in obj or (_ust == "sozlesme" and "belge_adi" in obj):
             return {k: v for k, v in obj.items() if k in _SOZLESME_ACIK_ALANLAR}
-        return {k: _sozlesme_gizle(v) for k, v in obj.items() if k not in _GIZLI_ANAHTARLAR}
+        return {k: _sozlesme_gizle(v, k) for k, v in obj.items() if k not in _GIZLI_ANAHTARLAR}
     return obj
 
 
@@ -5414,7 +5416,7 @@ def portfoy_gecmis(portfoy_id: str, tur: str | None = None, donem: str | None = 
     if not (1 <= n <= 100):
         raise HTTPException(422, "n 1-100")
     _pf_kapi(claims, portfoy_id)
-    return {"kayitlar": pv.sonuc_gecmisi(claims["tenant_id"], portfoy_id, tur, donem, n)}
+    return {"kayitlar": _pf_gorunur(claims, pv.sonuc_gecmisi(claims["tenant_id"], portfoy_id, tur, donem, n))}   # T4.6 D1 (AT-33): kayıt metasındaki sözleşme anlık görüntüsü canlı uçlarla aynı kuralla
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/gecmis/{kayit_id}")
@@ -5428,8 +5430,8 @@ def portfoy_gecmis_kayit(portfoy_id: str, kayit_id: str, claims=Depends(gecerli_
                       {"i": kayit_id, "p": portfoy_id}).mappings().first()
     if r is None:
         raise HTTPException(404, "kayıt yok")
-    return {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(), "tur": r["tur"], "donem_kodu": r["donem_kodu"], "donem_bas": r["donem_bas"].isoformat(),
-            "donem_bit": r["donem_bit"].isoformat(), "sonuc": r["sonuc_json"], "meta": r["meta_json"], "kayitli": True}
+    return _pf_gorunur(claims, {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(), "tur": r["tur"], "donem_kodu": r["donem_kodu"], "donem_bas": r["donem_bas"].isoformat(),
+                                "donem_bit": r["donem_bit"].isoformat(), "sonuc": r["sonuc_json"], "meta": r["meta_json"], "kayitli": True})   # T4.6 D1 (AT-33)
 
 
 # ---------------------------------------------------------------- Faz 3 tur 2 P6 — alan uçları (03 §4.6): tek istekte alanın bütün verisi
