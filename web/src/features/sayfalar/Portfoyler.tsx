@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { api, ayniysaEskisi, bellekten, rolum } from "../../api/client";
+import { api, ayniysaEskisi, bellekten, rolum, secimYaz } from "../../api/client";
 import type { FinansDonemTur, PortfoyGenelT, PortfoyKisa, PortfoyNetlesmeT, PortfoyProgramT, PortfoyUyelikT } from "../../api/types";
-import { donemEtiket, donemSecenekleri } from "../../lib/donem";
+import { donemEtiket, varsayilanDonem } from "../../lib/donem";
+import { gunEkle, PIYASA_TZ, yerelGun } from "../../lib/takvim";   // T4.5-C (F-16): portföy günü piyasa dilimindedir (sunucu: IST_AD)
 import { SEKMELER, TUR_ACIKLAMA, TUR_AD, durumHapi, turSinifi, type PortfoySekme } from "../../lib/portfoyMetin";
 import { ModulNotu } from "./Abonelik";
 import { AlanUst } from "./portfoy/AlanUst";
@@ -21,8 +22,8 @@ import { AlanIskeleti, Bos, Hata, Yuzey, type Yuk } from "./portfoy/ortak";
 const SEKME_ANAHTAR = "pvq_pf_sekme";
 const sekmeOku = (): PortfoySekme => { try { const v = localStorage.getItem(SEKME_ANAHTAR); return (SEKMELER.some((s) => s.kod === v) ? v : "genel") as PortfoySekme; } catch { return "genel"; } };
 const sekmeYaz = (v: PortfoySekme) => { try { localStorage.setItem(SEKME_ANAHTAR, v); } catch { /* özel pencere */ } };
-const bugunIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const yarinIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const bugunIso = () => yerelGun(new Date(), PIYASA_TZ);
+const yarinIso = () => gunEkle(bugunIso(), 1);
 const PANEL_ID = "pf-panel";
 const yukle = <T,>(p: Promise<T | null>, set: (f: (e: Yuk<T>) => Yuk<T>) => void, acik: () => boolean) =>
   p.then((v) => { if (acik()) set((e) => (v ? ayniysaEskisi(e ?? undefined, v) : v)); }, () => { if (acik()) set((e) => e ?? null); });   // tazeleme düşerse bellekteki kalır
@@ -32,7 +33,7 @@ export function Portfoyler() {
   const [liste, setListe] = useState<Yuk<PortfoyKisa[]>>(() => bellekten.portfoyler());   // bayat-önce
   const [secili, setSecili] = useState<string>(() => localStorage.getItem("pvq_portfoy") ?? "");
   const [tur, setTur] = useState<FinansDonemTur>("ay");
-  const [kod, setKod] = useState<string>(() => donemSecenekleri("ay")[1]?.kod ?? donemSecenekleri("ay")[0].kod);   // varsayılan son tam ay
+  const [kod, setKod] = useState<string>(() => varsayilanDonem("ay"));   // varsayılan son tam ay (piyasa dilimi)
   const [sekme, setSekme] = useState<PortfoySekme>(sekmeOku);
   const [senaryo, setSenaryo] = useState("taslak"); const [anahtar, setAnahtar] = useState<string | null>(null);
   const [genel, setGenel] = useState<Yuk<PortfoyGenelT>>(() => (secili ? bellekten.portfoyGenel(secili, kod) : undefined));
@@ -48,7 +49,7 @@ export function Portfoyler() {
     return () => { acik = false; };
   }, [yenile]);   // eslint-disable-line react-hooks/exhaustive-deps -- seçim yalnız ilk listede düzeltilir
   useEffect(() => {   // Genel bakış alanı + üst şerit (kurulu güç, santral sayısı) her sekmede
-    if (!secili) return; localStorage.setItem("pvq_portfoy", secili);
+    if (!secili) return; secimYaz("pvq_portfoy", secili);   // T4.5: seçim ortak depoya yalnız geçerli oturumun sekmesinden yazılır
     let acik = true; setGenel(bellekten.portfoyGenel(secili, kod));
     // 14.12 P-A: iki aşamalı — hafif parça (kpi/finans/üretim/santraller) önce çizilir; ek parça (yarın beklentisi + eylemler) gelince birleştirilir.
     // Hafif yanıt tam yanıtın alt kümesidir (aynı sayılar); ek gelmeden «yükleniyor» görünür, sayı uydurulmaz.
@@ -76,7 +77,7 @@ export function Portfoyler() {
     return () => { acik = false; };
   }, [secili, sekme, yenile]);
 
-  const turDegis = (t: FinansDonemTur) => { setTur(t); const s = donemSecenekleri(t); setKod((t === "ay" || t === "ceyrek" || t === "yil") && s[1] ? s[1].kod : s[0].kod); };
+  const turDegis = (t: FinansDonemTur) => { setTur(t); setKod(varsayilanDonem(t)); };
   const sekmeDegis = (v: PortfoySekme) => { setSekme(v); sekmeYaz(v); };
   const portfoyDegis = (id: string) => { setSecili(id); setAnahtar(null); setSenaryo("taslak"); };
   const cekmeceKapat = () => { const id = cekmece?.acanId; setCekmece(null); if (id) requestAnimationFrame(() => document.getElementById(id)?.focus()); };   // odak açan düğmeye döner (boyut değişse de kimlikle)

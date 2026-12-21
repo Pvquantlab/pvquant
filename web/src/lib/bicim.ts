@@ -53,9 +53,23 @@ export function yuzdeTr(v: number | null | undefined, hane = 1, isaret = false):
   return `${on}%${govde}`;
 }
 
-export function zamanTr(s: string | null | undefined): string {
-  // 15.11.2026 (Genel bakış turu): gün ve ay iki haneli — «1.10.2026 03:55» ile «24.10.2026 06:12» aynı kolonda farklı genişlikteydi.
-  return s ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(s)) : "—";
+/** T4.5-Ek (21.12.2026): saat diliminin kısa etiketi — Türkiye piyasa saati «TSİ»; başka dilimde Intl kısa adı (örn. GMT+9, UTC). */
+export function saatDilimiEtiketi(tz: string | null | undefined): string {
+  const dilim = tz || "Europe/Istanbul";
+  if (dilim === "Europe/Istanbul") return "TSİ";
+  try {
+    const parca = new Intl.DateTimeFormat("tr-TR", { timeZone: dilim, timeZoneName: "short" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName");
+    return parca?.value ?? dilim;
+  } catch { return dilim; }
+}
+
+export function zamanTr(s: string | null | undefined, tz: string = "Europe/Istanbul", etiket: boolean = true): string {
+  // T4.5-C (F-16): saat CİHAZIN değil piyasanın dilimiyle yazılır (varsayılan Europe/Istanbul; santrale bağlı yerde santralin dilimi verilir).
+  // Eskiden dilim belirtilmiyordu: 03:55 TSİ gece hesabı Berlin'deki kullanıcıya 01:55, Tokyo'dakine 09:55 görünüyordu. İstanbul cihazında değişiklik yok.
+  // T4.5-Ek (21.12.2026): dilim etiketi eklenir («TSİ»; yabancı santralde yerel saat + o dilimin kısa adı). `etiket=false` ile kapatılabilir.
+  if (!s) return "—";
+  const metin = new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(s));
+  return etiket ? `${metin} ${saatDilimiEtiketi(tz)}` : metin;
 }
 
 /** v2.641 (Parti 3, 02B-B6): Türkçe yazılmış sayıyı okur — «12.000,5» → 12000.5, «12,5» → 12.5, «12.5» → 12.5, «12.000» → 12000

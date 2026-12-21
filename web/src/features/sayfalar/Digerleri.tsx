@@ -1,5 +1,5 @@
 import { Fragment, startTransition, useEffect, useMemo, useRef, useState } from "react";
-import { AYLAR, donemEtiket } from "../../lib/donem";
+import { donemEtiket, raporDonemSecenekleri, raporOncekiAy } from "../../lib/donem";
 import { isDurumu } from "../../lib/sozluk";
 import { gunlereGrupla, grupOzeti } from "../../lib/isler";   // P-1 (24.11): gün bloğu gruplama
 import { useDamgaSurumu } from "../../shell/damgaOlay";
@@ -12,6 +12,8 @@ import { api, bellekten, ayniysaEskisi, rolum, RaporDenetimHata, type DenetimBul
 import type { KalibrasyonOzeti, Kayma, Hijyen, EpiasUretim, KayipAgaci, GucMatrisi, Isler, SaatProfili, KayipAyrisimi } from "../../api/types";
 import { Cipler, GrafikIskeleti, Kart, Sayfa, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, sayiTr, YerTutucu, Katla } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
+import { PIYASA_TZ, yerelParca } from "../../lib/takvim";   // T4.5-C (F-16)
+import { kararAyrintilari, kararSatirlari } from "../../lib/yuklemeKarari";   // T4.5-B (D06-03): yeniden yükleme kararı dökümü
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { JsonOnizleme } from "./JsonOnizleme";   // v2.351: JSON panel içi önizleme
@@ -281,6 +283,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
     night_production: "Gece üretimi", over_capacity: "Kapasite üstü",
     frozen_value: "Donmuş değer", duplicate_time: "Tekrarlanan zaman",
     dst_ambiguous: "Yaz saati belirsizliği", unparseable: "Okunamayan",
+    eksik: "Boş saat",   // T4.5-B (D06-04): boş güç hücresi artık «okunamayan» değil
   };
 
   const eslemeler = on
@@ -489,6 +492,26 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
             )}
           </Kart>
 
+          {/* T4.5-B (D06-03): onaydan ÖNCE kayıtlı veriyle karşılaştırma — sunucu yazmadan hesaplar; boş/okunamayan/eksik alan kayıtlı değeri silmez */}
+          {(on.karar || on.karar_notu) && (
+            <Kart baslik="Kayıtlı veriyle karşılaştırma">
+              {on.karar ? (
+                <>
+                  <table className="veri"><tbody>
+                    {kararSatirlari(on.karar, false).map(([a, b]) => sr(a, sayiTr(b)))}
+                  </tbody></table>
+                  {kararAyrintilari(on.karar).length > 0 && (
+                    <ul className="not-listesi" style={{ color: "var(--soluk)", marginTop: 12 }}>
+                      {kararAyrintilari(on.karar).map((n) => <li key={n}>{n}</li>)}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <p className="t-ikincil" style={{ color: "var(--ikincil)", margin: 0, lineHeight: 1.65 }}>{on.karar_notu}</p>
+              )}
+            </Kart>
+          )}
+
           <Kart baslik="Kolon eşlemesi">
             <table className="veri">
               <thead><tr><th>Alan</th><th>Dosyadaki kolon</th><th>Güven</th></tr></thead>
@@ -592,6 +615,19 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
               </ul>
             )}
           </Kart>
+          {/* T4.5-B (D06-03): uygulanan karar — kaç saat eklendi, değişti, aynı kaldı, korundu, alınmadı */}
+          {karne.karar && (
+            <Kart baslik="Kayıtlı veriyle karşılaştırma">
+              <table className="veri"><tbody>
+                {kararSatirlari(karne.karar, true).map(([a, b]) => sr(a, sayiTr(b)))}
+              </tbody></table>
+              {kararAyrintilari(karne.karar).length > 0 && (
+                <ul className="not-listesi" style={{ color: "var(--soluk)", marginTop: 12 }}>
+                  {kararAyrintilari(karne.karar).map((n) => <li key={n}>{n}</li>)}
+                </ul>
+              )}
+            </Kart>
+          )}
           <Kart baslik="Sırada ne var">
             <p className="t-ikincil" style={{ color: "var(--ikincil)", margin: 0, lineHeight: 1.65 }}>
               Model bu veriyle gece yeniden değerlendirilir; doğruluk karneniz
@@ -1058,25 +1094,17 @@ function kalibrasyonCercevesi(kayipAgaci: React.ReactNode, gucMatrisi: React.Rea
 
 /** v2.525 (raporlama; IH-096/105/107, B14/B17) — Dönem raporu: ay / çeyrek / yıl seçici, geçmiş dönem yeniden üretilebilir; önizleme (özet)
  *  ve HTML indirme. Zamanlanmış gönderim: ayın gününde önceki ayın raporu alıcılara e-posta (SMTP yoksa dürüstçe söylenir). */
-function donemSecenekleri(): { kod: string; etiket: string }[] {
-  const d = new Date(); const y = d.getFullYear(), m = d.getMonth() + 1; const out: { kod: string; etiket: string }[] = [];
-  for (let i = 1; i <= 12; i++) { let yy = y, mm = m - i; while (mm <= 0) { mm += 12; yy -= 1; } out.push({ kod: `${yy}-${String(mm).padStart(2, "0")}`, etiket: `${AYLAR[mm - 1]} ${yy}` }); }
-  const qBu = Math.ceil(m / 12 * 4);
-  for (let i = 0; i < 4; i++) { let q = qBu - i, yy = y; while (q <= 0) { q += 4; yy -= 1; } if (i > 0 || m % 3 !== 1) out.push({ kod: `${yy}-Q${q}`, etiket: `${yy} ${q}. çeyrek` }); }
-  out.push({ kod: String(y), etiket: `${y} yılı (bugüne kadar)` }, { kod: String(y - 1), etiket: `${y - 1} yılı` });
-  return out;
-}
-const donemOncekiAy = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const GONDERIM_DURUM: Record<string, string> = { gonderildi: "gönderildi", gonderim_hatasi: "gönderilemedi (e-posta)", rapor_hatasi: "rapor üretilemedi", posta_yapilandirilmadi: "e-posta sunucusu yapılandırılmadı", alici_yok: "alıcı yok" };
 const VERI_DURUMU: Record<string, { etiket: string; sinif: string }> = { tam: { etiket: "tam veri", sinif: "rozet-ok" }, kismi: { etiket: "kısmi veri", sinif: "rozet-dikkat" }, yok: { etiket: "veri yok", sinif: "rozet-notr" } };
-const zamanTr = (iso: string) => { const d = new Date(iso); const iki = (x: number) => String(x).padStart(2, "0"); return `${iki(d.getDate())}.${iki(d.getMonth() + 1)}.${d.getFullYear()} ${iki(d.getHours())}:${iki(d.getMinutes())}`; };   // panelin diğer tarihleriyle aynı biçim (gg.aa.yyyy ss:dd)
+const zamanTr = (iso: string) => { const p = yerelParca(new Date(iso), PIYASA_TZ); const iki = (x: number) => String(x).padStart(2, "0"); return `${iki(p.d)}.${iki(p.m)}.${p.y} ${iki(p.saat)}:${iki(p.dakika)}`; };   // panelin diğer tarihleriyle aynı biçim (gg.aa.yyyy ss:dd)
 
 function DonemRaporuKarti({ plantId }: { plantId: string }) {
-  const [donem, setDonem] = useState(donemOncekiAy());
+  const santralTz = bellekten.santralTz(plantId);
+  const [donem, setDonem] = useState(() => raporOncekiAy(new Date(), santralTz));
   const [v, setV] = useState<RaporDonemVeri | null>(null);
   const [mesgul, setMesgul] = useState<"onizle" | "indir" | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const secenekler = useMemo(donemSecenekleri, []);
+  const secenekler = useMemo(() => raporDonemSecenekleri(new Date(), santralTz), [santralTz]);
   const dene = async (ne: "onizle" | "indir") => {
     setHata(null); setMesgul(ne);
     try { if (ne === "onizle") setV(await api.raporDonem(plantId, donem)); else await api.raporDonemIndir(plantId, donem); }
@@ -1098,8 +1126,11 @@ function DonemRaporuKarti({ plantId }: { plantId: string }) {
             <span className="soluk">{oz.veri_durumu_metni} Üretim zamanı {zamanTr(v.uretim_zamani)}; «HTML indir» aynı veriden o anda yeniden üretilir.</span>
           </p>
           <div className="ızgara satir-4" style={{ marginBottom: 12 }}>
-            <Kpi etiket={`Üretim (${v.donem.etiket})`} deger={oz.uretim_kwh != null ? sayiTr(oz.uretim_kwh / 1000, 1) : "—"} birim={oz.uretim_kwh != null ? "MWh" : undefined} alt={oz.uretim_kwh != null ? `${sayiTr(oz.saat)} / ${sayiTr(oz.beklenen_saat)} saat veri (${yuzdeTr(oz.kapsam_pct ?? 0, 0)})` : "dönemde SCADA ölçümü yok"} />
-            <Kpi etiket="Beklenti (gün başı P50)" deger={oz.beklenen_kwh != null ? sayiTr(oz.beklenen_kwh / 1000, 1) : "—"} birim={oz.beklenen_kwh != null ? "MWh" : undefined} alt={oz.beklenen_kwh == null ? "arşivde gün başı tahmini yok" : oz.sapma_pct != null ? `sapma ${yuzde(oz.sapma_pct)} (${sayiTr(oz.ortak_gun)} ortak gün)` : "ortak gün yok"} />
+            {/* T4.5-Ek (21.12.2026): karşılaştırılan üretim/beklenen yalnız ortak ve TAM günlerden; bütün dönem toplamı altta ayrı; kısmi günler sayılır */}
+            <Kpi etiket={`Üretim, karşılaştırılan günler (${v.donem.etiket})`} deger={oz.karsilastirma?.uretim_kwh != null ? sayiTr(oz.karsilastirma.uretim_kwh / 1000, 1) : "—"} birim={oz.karsilastirma?.uretim_kwh != null ? "MWh" : undefined}
+              alt={oz.uretim_kwh != null ? `bütün dönem ${sayiTr(oz.uretim_kwh / 1000, 1)} MWh; ${sayiTr(oz.saat)} / ${sayiTr(oz.beklenen_saat)} saat veri (${yuzdeTr(oz.kapsam_pct ?? 0, 0)})` : "dönemde SCADA ölçümü yok"} />
+            <Kpi etiket="Beklenti, karşılaştırılan günler (gün başı P50)" deger={oz.karsilastirma?.beklenen_kwh != null ? sayiTr(oz.karsilastirma.beklenen_kwh / 1000, 1) : "—"} birim={oz.karsilastirma?.beklenen_kwh != null ? "MWh" : undefined}
+              alt={oz.beklenen_kwh == null ? "arşivde gün başı tahmini yok" : oz.sapma_pct != null ? `sapma ${yuzde(oz.sapma_pct)}; ${sayiTr(oz.ortak_gun)} karşılaştırılan gün${(oz.kismi_gun ?? 0) > 0 ? `, ${sayiTr(oz.kismi_gun ?? 0)} kısmi gün karşılaştırma dışı` : ""}; bütün dönem ${sayiTr(oz.beklenen_kwh / 1000, 1)} MWh` : `karşılaştırılabilir tam gün yok${(oz.kismi_gun ?? 0) > 0 ? ` (${sayiTr(oz.kismi_gun ?? 0)} kısmi gün)` : ""}; bütün dönem ${sayiTr(oz.beklenen_kwh / 1000, 1)} MWh`} />
             <Kpi etiket="Kullanılabilirlik (olay kaydı)" deger={v.kullanilabilirlik ? yuzdeTr(v.kullanilabilirlik.oran * 100, 1) : "—"} alt={v.kullanilabilirlik ? `${sayiTr(oz.olay)} olay, ${sayiTr(oz.ariza)} arıza/hasar; ${sayiTr(v.kullanilabilirlik.ariza_esdeger_saat, 1)} eşdeğer saat` : "olay kaydı yok"} />
             <Kpi etiket="Performans oranı (temel)" deger={v.pr ? sayiTr(v.pr.pr, 3) : "—"} alt={v.pr ? `${sayiTr(v.pr.gun)} gün ölçülen ışınımla; sıcaklık düzeltmesiz` : "ölçülen düzlem ışınımı yok"} />
             {/* v2.542 (P8b-2): dönemin ölçülen havayla beklenen üretimi — raporda ayrı bölüm; burada yalnız EPI */}
@@ -1147,7 +1178,7 @@ function GonderimKarti({ plantId }: { plantId: string }) {
         <label className="girdi-etiket form-tam">Alıcılar (virgülle; boşsa alarm alıcıları{g.varsayilan_alicilar.length ? `: ${g.varsayilan_alicilar.join(", ")}` : ""})
           <input className="girdi" value={alicilar} onChange={(e) => setAlicilar(e.target.value)} placeholder="ornek@sirket.com, mali@sirket.com" /></label>
         <div className="form-tam dugme-sira"><button className="dugme" disabled={mesgul} onClick={kaydet}>Kaydet</button>
-          <button className="dugme" disabled={mesgul} onClick={simdi} title="Son tam ayın raporunu alıcılara şimdi gönderir">Şimdi gönder ({donemEtiket(donemOncekiAy())})</button>
+          <button className="dugme" disabled={mesgul} onClick={simdi} title="Son tam ayın raporunu alıcılara şimdi gönderir">Şimdi gönder ({donemEtiket(raporOncekiAy(new Date(), bellekten.santralTz(plantId)))})</button>
           {durum && <span className={`ayar-durum ${durum.ton}`}>{durum.metin}</span>}</div>
       </div>
       <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>

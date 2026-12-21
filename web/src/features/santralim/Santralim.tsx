@@ -11,6 +11,7 @@ const KESINLIK_AD: Record<string, string> = { dogrulandi: "doğrulandı", kismen
 import type { UevcbArama } from "../../api/types";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi } from "../../api/client";
+import { yerelGun } from "../../lib/takvim";   // T4.5-C (F-16)
 import { golgeMetni, modelDurumu, SAPMA_ETIKETI, SAPMA_NOTU } from "../../lib/modEtiketi";   // K2 (§70 F2): servis edilen mod kalibrasyon kaydından çıkarılmaz
 import type { SantralOzeti, TahminSerisi, GunesYolu, SaatAyMatrisi } from "../../api/types";
 import { EChart } from "../../lib/EChart";
@@ -69,7 +70,7 @@ const FT_SAYISAL = {
 } as const;
 const KAYNAK_ETIKET: Record<string, string> = { fusionsolar: "FusionSolar bulutu", scada_dosya: "SCADA dosyası", sayac_dosya: "sayaç dosyası", iec104: "IEC 104", modbus_sunspec: "Modbus / SunSpec", epias_seffaflik: "EPİAŞ Şeffaflık", bulut: "bulut API" };   // v2.550: gölge kartı; kod müşteri yüzüne çıkmaz
 const SINAMA_ETIKET: Record<string, string> = { ok: "bağlantı başarılı", kismi: "cihaza erişildi, inverter modeli yok", veri_modeli_yok: "cihaza erişildi, veri modeli desteklenmiyor", protokol_yaniti_yok: "istasyona ulaşıldı, 104 onayı yok", kimlik_hatasi: "kimlik doğrulanamadı", saglayici_desteklenmiyor: "sağlayıcı desteklenmiyor", saglayici_kapandi: "üretici API'si kapandı", onay_yok: "onay yok", adres_reddedildi: "adres reddedildi", ayar_hatasi: "ayar hatası", baglanti_hatasi: "ulaşılamadı" };
-const tarihSaatKisa = (iso: string) => tarihBicimi("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(new Date(iso));   // 08.11 inceleme II: değerlendirme anı
+const tarihSaatKisa = (iso: string) => zamanTr(iso);   // T4.5-Ek: piyasa saati, «TSİ» etiketli   // 08.11 inceleme II: değerlendirme anı
 /** Alarm kuralları konuya göre gruplanır; sözlükte olmayan yeni kural son gruba düşer (etiket bozulmaz). */
 const KURAL_GRUPLARI: { ad: string; kurallar: string[] }[] = [
   { ad: "Veri ve model", kurallar: ["veri_gelmedi", "skill_dustu", "iletisim_kesintisi", "pr_dustu", "clipping_orani_yuksek", "kullanilabilirlik_dustu", "sensor_kalibrasyon"] },
@@ -113,8 +114,9 @@ const ESIK_ALANLARI: { k: string; etiket: string; yuzde?: boolean; aralik: strin
   { k: "ariza_esik", etiket: "Arıza sayacı (adet)", aralik: "1–30" },
   { k: "sayac_eksik_esik_saat", etiket: "Eksik sayaç saati (adet)", aralik: "1–744" },   // v2.526 (P7b)
 ];
-import { sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr } from "../../lib/bicim";   // v2.641: dosyadaki yerel tarife sayiOku ile çakışmasın
+import { sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr, zamanTr, saatDilimiEtiketi } from "../../lib/bicim";   // v2.641: dosyadaki yerel tarife sayiOku ile çakışmasın
 import { rolum } from "../../api/client";   // v2.641: izleyici rolünde yazma kontrolleri pasif
+import { yillikArtisNotu } from "../../lib/tarifeMetin";   // T4.6 (B6): yıllık artış ve baz yılı varsayımı ekranda açık yazılır
 import { simdiDegeri, simdiGercekSon, dilimle } from "../sayfalar/tahminPencere";
 import { useT0 } from "../../lib/useT0";   // G4-C1: kadran son tamamlanmış saatin ölçümü
 /** G4-C1 (QA İ-2): kadran ve not — veri türüne göre ad; sentetik/arşiv «SCADA ölçümü» denmez. */
@@ -779,7 +781,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   // v2.318: gercek_kw=0 da ölçümdür (gece) — ?? sıfırı korur, yalnız null'da düşer.
   const gosterilen = nowGercek?.kw ?? nowVal;
   const olcumMu = nowGercek !== null;
-  const olcumSaati = nowGercek ? new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: o.tz }).format(new Date(nowGercek.ts)) : null;
+  const olcumSaati = nowGercek ? `${new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: o.tz }).format(new Date(nowGercek.ts))} ${saatDilimiEtiketi(o.tz)}` : null;   // T4.5-Ek: santralin yerel saati + dilim etiketi (yabancı santralde yerel saat korunur)
   const olcumAdi = OLCUM_ADI[veriTuru ?? ""] ?? "ölçüm";
   const anlikPay = gosterilen !== null && tavan ? Math.max(0, Math.min(1, gosterilen / tavan)) : null;
   return (
@@ -1525,6 +1527,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                       {" "}{yk.fiyat?.toplam_tl_mwh != null ? <>Bugünkü fiyat {sayiTr(yk.fiyat.toplam_tl_mwh, 0)} TL/MWh: {yk.fiyat.kaynak_etiket}{yk.fiyat.yerli_tl_mwh ? `; yerli katkı ${sayiTr(yk.fiyat.yerli_tl_mwh, 0)} TL/MWh dâhil` : ""}.</>
                         : yk.fiyat ? <>Bugün fiyat hesaplanamadı: {yk.fiyat.kaynak_etiket}.</> : "Kaydedince bugünkü fiyat burada görünür."}</>}
                 </p></>}
+              {yillikArtisNotu(tarife) && <p className="form-not satir-tam">{yillikArtisNotu(tarife)}</p>}
               <div className="satir-tam">
                 <button className="dugme" onClick={tarifeKaydet}>Kaydet</button>
                 <button className="dugme" onClick={() => api.tarifeAyarla(plantId, null).then(() => { setTarife({ tip: "sabit" }); setTarifeMetin({}); setTarifeMesaj("Kaldırıldı."); }).catch((e) => setTarifeMesaj(`Kaldırılamadı: ${String((e as Error).message ?? e)}`))}>Kaldır</button>
@@ -1577,7 +1580,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                   <input className="girdi" inputMode="decimal" placeholder="ör. 98" value={kullSoz} onChange={(e) => dokun("kullSoz", setKullSoz)(e.target.value.replace(/[^0-9.,]/g, ""))} /></label>
                 <div className="form-tam ayar-grup">Bakım ve temizlik</div>
                 <label className="girdi-etiket" title="Son modül temizliğinin tarihi. Girilirse kirlenme kaybı tahmininin temiz referansı bu tarihten sonraki açık günlere bağlanır (en az 3 açık gün gerekir).">Son temizlik tarihi (isteğe bağlı)
-                  <input className="girdi" type="date" max={new Date().toISOString().slice(0, 10)} value={sonTemizlik} onChange={(e) => dokun("sonTemizlik", setSonTemizlik)(e.target.value)} /></label>
+                  <input className="girdi" type="date" max={yerelGun(new Date(), bellekten.santralTz(plantId))} value={sonTemizlik} onChange={(e) => dokun("sonTemizlik", setSonTemizlik)(e.target.value)} /></label>
                 <label className="girdi-etiket" title="Santralın tamamı için BİR temizlik işleminin toplam bedeli (TL; modül başına değil). Kirlenme kaybı tahmini bu bedelle karşılaştırılır ve geri ödeme süresi gösterilir.">Santral temizlik maliyeti (TL, bir temizlik; isteğe bağlı)
                   <input className="girdi" inputMode="decimal" placeholder="ör. 45.000" value={temizlikTl} onChange={(e) => dokun("temizlik", setTemizlikTl)(e.target.value.replace(/[^0-9.,]/g, ""))} /></label>
                 {/* v2.608 (Faz 5 F5-E) aşamalı açılım: seyrek değişen alanlar katlı; aynı Kaydet hepsini yazar, alanlar DOM'da */}

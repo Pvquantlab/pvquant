@@ -33,6 +33,15 @@ CO2_KAYNAK = ("ETKB EVÇED «Türkiye Elektrik Üretimi ve Elektrik Tüketim Nok
               "hesaplanır; marjinal santral yaklaşımı değildir, yıl ve karma değiştikçe güncellenir. Kaçınılan CO₂ bir karbon kredisi/sertifika (I-REC, Gold Standard vb.) değeri değildir; "
               "raporlama göstergesidir (B-12, AK-0790).")
 
+def _sayi_ya_da_bos(v) -> float | None:
+    """Hücreye yazılabilir sonlu sayı ya da None (boş hücre). None/NaN/sonsuz/sayıya çevrilemeyen → None; 0 → 0.0 (gerçek sıfır korunur)."""
+    try:
+        d = float(v)
+    except (TypeError, ValueError):
+        return None
+    return d if d == d and d not in (float("inf"), float("-inf")) else None
+
+
 def build_excel(ctx) -> bytes:
     buf = BytesIO()
     wb = xlsxwriter.Workbook(buf, {"in_memory": True,
@@ -85,12 +94,19 @@ def build_excel(ctx) -> bytes:
             hour=0, minute=0), F["tarih"])
         for j, (ad, fmt) in enumerate((("poa", "sayi0"), ("temp_cell", "sayi1"),
                                        ("p_dc_kw", "sayi1")), start=2):
-            if _kolon_var[ad]:
-                ws_s.write_number(i, j, float(row[ad]), F[fmt])
+            # T4.5-D (D08-04): kolon var ama o saatin değeri boşsa (NULL/NaN) hücre BOŞ kalır — eskiden float(None)/NaN yazımı
+            # dosyanın tamamını düşürüyordu (HTTP 500). Gerçek sıfır sayısal 0 olarak yazılır; boş değer sıfıra çevrilmez.
+            _d = _sayi_ya_da_bos(row[ad]) if _kolon_var[ad] else None
+            if _d is not None:
+                ws_s.write_number(i, j, _d, F[fmt])
             else:
                 ws_s.write_blank(i, j, None, F["hucre"])
-        ws_s.write_number(i, 5, float(row["p50_kw"]), F["sayi1"])
-        ws_s.write_number(i, 6, float(row["energy_kwh"]), F["sayi1"])
+        for j, ad in ((5, "p50_kw"), (6, "energy_kwh")):
+            _d = _sayi_ya_da_bos(row[ad])
+            if _d is not None:
+                ws_s.write_number(i, j, _d, F["sayi1"])
+            else:
+                ws_s.write_blank(i, j, None, F["hucre"])
         ws_s.write_blank(i, 7, None, F["hucre"])
     ws_s.set_column(0, 0, 16)
     ws_s.set_column(1, 1, 10, None, {"hidden": True})   # SUMIFS anahtarı
@@ -330,7 +346,8 @@ def _sayfa_gunluk_ozet(wb, ctx, F):
     grup = hu.groupby(hu.index.date) if hu is not None else None
     tmax = (grup["temp_cell"].max()
             if hu is not None and "temp_cell" in hu.columns else None)
-    poa_g = (grup["poa"].sum() / 1000.0
+    # T4.5-D (D08-04): günün bütün POA değerleri boşsa toplam 0 DEĞİL boştur (min_count=1); boş değer hücreye sıfır olarak sızmaz
+    poa_g = (grup["poa"].sum(min_count=1) / 1000.0
              if hu is not None and "poa" in hu.columns else None)
     bant = ctx.has_band
     for i, (gun, kwh) in enumerate(ctx.daily_kwh.items(), start=1):
@@ -348,14 +365,12 @@ def _sayfa_gunluk_ozet(wb, ctx, F):
         kf = float(kwh) / (float(ctx.capacity_kwp) * 24.0) * 100.0
         ws.write_number(i, 4, kf, F["sayi1"])
         anahtar = ts.date()
-        if tmax is not None and anahtar in tmax.index:
-            ws.write_number(i, 5, float(tmax.loc[anahtar]), F["sayi1"])
-        else:
-            ws.write_blank(i, 5, None, F["hucre"])
-        if poa_g is not None and anahtar in poa_g.index:
-            ws.write_number(i, 6, float(poa_g.loc[anahtar]), F["sayi1"])
-        else:
-            ws.write_blank(i, 6, None, F["hucre"])
+        for j, seri in ((5, tmax), (6, poa_g)):   # T4.5-D (D08-04): o günün değeri boşsa hücre boş (eskiden NaN yazımı dosyayı düşürürdü)
+            _d = _sayi_ya_da_bos(seri.loc[anahtar]) if seri is not None and anahtar in seri.index else None
+            if _d is not None:
+                ws.write_number(i, j, _d, F["sayi1"])
+            else:
+                ws.write_blank(i, j, None, F["hucre"])
     n = len(ctx.daily_kwh)
     ws.set_column(0, 0, 12)
     ws.set_column(1, 6, 18)

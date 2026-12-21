@@ -85,6 +85,20 @@ def uretim_secimi(pj) -> str:
     return v if v in URETIM_SECENEKLERI else "scada"
 
 
+def uretim_kunyesi(secim: str, kaynak=None) -> dict:
+    """T4.6 (B3): hesabın üretim kaynağı künyesi — seçim (scada | sayac), etiketi ve saat sayımı (sayaç ölçülmüş / sayaç tahmini / SCADA).
+    `kaynak`: hesaba giren saatlerin uretim_kaynak değerleri (boş/None → sayım 0). Döküm ve simülasyon aynı künyeyi taşır."""
+    k = pd.Series(list(kaynak) if kaynak is not None else [], dtype=object)
+    return {"secim": secim, "etiket": URETIM_SECENEKLERI[secim], "sayac_olculmus_saat": int((k == "sayac_olculmus").sum()),
+            "sayac_tahmini_saat": int((k == "sayac_tahmini").sum()), "scada_saat": int((k == "scada").sum())}
+
+
+def _uretim_izi(secim: str, df) -> dict:
+    """T4.6 (B3): DSG ve UEVÇB özetlerinde santral başına program künyesine eklenen üretim izi — seçim ve sayaçtan alınan saat sayısı."""
+    n = int(df["uretim_kaynak"].astype(str).str.startswith("sayac").sum()) if df is not None and not df.empty and "uretim_kaynak" in df.columns else 0
+    return {"uretim": secim, "sayac_saat": n}
+
+
 def program_penceresi_ipucu(tenant_id, plant_id, asgari_gun: int) -> None:
     """Paket 8 (D10): açık istek kapsamında bu santralın program çerçevesinin EN AZ `asgari_gun` günle de isteneceğini bildirir (ör. finans özeti:
     dönem penceresinden sonra ≥120 günlük teminat penceresi). İlk okuma üst küme olarak yapılır; kapsam yoksa etkisizdir."""
@@ -874,7 +888,8 @@ def _kgup_takvim() -> dict:
 
 def simulasyon(tenant_id, plant: dict, gun: int = 90) -> dict:
     from pvquant.services import piyasa_service
-    df = program_df(tenant_id, plant["id"], gun)
+    uretim = uretim_secimi(plant.get("params_json"))   # T4.6 (B3): döküm ve _girdiler ile aynı kaynak — santral ayarı (uzlastirma_girdi); yoksa SCADA
+    df = program_df(tenant_id, plant["id"], gun, uretim)
     idx = pd.DatetimeIndex(df["ts_utc"]) if not df.empty else pd.DatetimeIndex([], tz="UTC")
     fiyat = piyasa_service.fiyatlar(idx)
     pj = _pj(plant.get("params_json"))
@@ -884,12 +899,17 @@ def simulasyon(tenant_id, plant: dict, gun: int = 90) -> dict:
     bil = bildirilen_serisi(tenant_id, plant["id"], pj, gun); poz = pozisyon_ayari(pj)   # v2.517 (P2a): fiilî bildirim ve pozisyon ayarı
     out = hesapla_df(df, fiyat, kat, segment=seg["segment"], ariza_sayisi=ariza, luy_istisna=luy, bildirilen_mwh=bil, pozisyon=poz,
                      risk_katsayisi=_risk_katsayisi(pj))   # v2.522 (P2b): teminat risk katsayısı Santral ayarlarından
+    pv_y = None
     if out.get("toplam"):   # v2.541 (EK-3 DK-804): yıl içi negatif dengesizlik miktarı ↔ YEÜM (Karar 14626); pencere kadar, alt sınır
         try:
             pv_y, _, _, _ = saatlik_hesap(df, fiyat, kat, seg["segment"], ariza, luy, bil, poz)
             out["toplam"]["yeum"] = {**yeum_izleme(pv_y, pj), "pencere_gun": gun}
         except Exception:   # noqa: BLE001 — gösterge; hesap sonucunu bozmaz
+            pv_y = None
             out["toplam"]["yeum"] = {**yeum_izleme(None, pj), "pencere_gun": gun}
+    # T4.6 (B3): hesaba giren saatlerin üretim kaynağı — dökümdeki künyeyle aynı biçim ve aynı sayım
+    out["uretim_kaynak"] = uretim_kunyesi(uretim, df.set_index("ts_utc")["uretim_kaynak"].reindex(pv_y.index).fillna("scada").values
+                                          if pv_y is not None and not pv_y.empty and "uretim_kaynak" in df.columns else None)
     out["oneri"] = oneri_kantili(fiyat, kat)   # v2.287
     out["pencere_gun"] = gun
     out["segment"] = seg; out["luy_istisna"] = luy
@@ -1103,7 +1123,9 @@ def portfoy_kupst_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma"
         return {**bos, "not": "portföyde dağıtıma bağlı lisanssız santral yok"}
     programlar = {}; program_kaynak = {}
     for p in uyeler:   # v2.522 (P2b): program = bildirilen KGÜP (varsa), kalan öneri
-        programlar[p["name"]], program_kaynak[p["name"]] = program_bildirilenle(tenant_id, str(p["id"]), _pj(p.get("params_json")), program_df(tenant_id, str(p["id"]), gun), gun)
+        pj_p = _pj(p.get("params_json")); uretim_p = uretim_secimi(pj_p)   # T4.6 (B3): her santral kendi üretim kaynağıyla (uzlastirma_girdi; yoksa SCADA)
+        programlar[p["name"]], program_kaynak[p["name"]] = program_bildirilenle(tenant_id, str(p["id"]), pj_p, program_df(tenant_id, str(p["id"]), gun, uretim_p), gun)
+        program_kaynak[p["name"]] = {**program_kaynak[p["name"]], **_uretim_izi(uretim_p, programlar[p["name"]])}
     K: dict[str, pd.Series] = {}; G: dict[str, pd.Series] = {}
     for ad, df in programlar.items():
         if df is None or df.empty:
@@ -1320,8 +1342,9 @@ def dsg_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma", grup: st
         santraller = [dict(r._mapping) for r in s.execute(text("SELECT id, name, params_json FROM plants WHERE NOT archived ORDER BY name"))]
     programlar = {}; program_kaynak = {}; pozisyonlar = {}
     for p in santraller:   # v2.522 (P2b; v2.517 sınırı): program = bildirilen KGÜP (varsa) + pozisyon ayarı
-        pj_p = _pj(p.get("params_json"))
-        programlar[p["name"]], program_kaynak[p["name"]] = program_bildirilenle(tenant_id, str(p["id"]), pj_p, program_df(tenant_id, str(p["id"]), gun), gun)
+        pj_p = _pj(p.get("params_json")); uretim_p = uretim_secimi(pj_p)   # T4.6 (B3): her santral kendi üretim kaynağıyla (uzlastirma_girdi; yoksa SCADA)
+        programlar[p["name"]], program_kaynak[p["name"]] = program_bildirilenle(tenant_id, str(p["id"]), pj_p, program_df(tenant_id, str(p["id"]), gun, uretim_p), gun)
+        program_kaynak[p["name"]] = {**program_kaynak[p["name"]], **_uretim_izi(uretim_p, programlar[p["name"]])}
         pozisyonlar[p["name"]] = _pozisyon_serisi(pj_p, programlar[p["name"]])
     segmentler = {p["name"]: segment_bilgisi(p.get("params_json"))["segment"] for p in santraller}
     ariza = {p["name"]: _ariza(tenant_id, p) for p in santraller}   # v2.521 (P1a): olay kaydındaki arıza sayısı ∨ elle giriş

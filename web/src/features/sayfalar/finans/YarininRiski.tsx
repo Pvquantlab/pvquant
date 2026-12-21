@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, ornekKip } from "../../../api/client";
 import type { FinansRisk, FinansalEtki as FinansalEtkiT } from "../../../api/types";
-import { KAPI_AD, kesimDurumu, senaryoFarkMetni } from "../../../lib/finansRisk";
+import { KAPI_AD, donemGunMetni, gunEnerjisi, kesimDurumu, senaryoFarkMetni } from "../../../lib/finansRisk";
 import { tlIsaretli, tlTam } from "../../../lib/finansMetin";
 import { gunYaz, sonGunYaz, yuzdeTr } from "../../../lib/bicim";
 import { Kart, Katla, SatirlarIskeleti, sayiTr } from "../parcalar";
@@ -11,8 +11,6 @@ import { KART, Nitelik, saatYaz, sol } from "./ortak";
 import { AralikCizgisi } from "./grafik/AralikCizgisi";
 import { SaatlikRisk } from "./grafik/SaatlikRisk";
 import { ProgramSecenekleri, type Secenek } from "./grafik/ProgramSecenekleri";
-
-const kaynakAd = (k: string) => k === "bildirilen" ? "bildirilen KGÜP" : k === "karisik" ? "kısmen bildirilen" : k === "son_tahmin" ? "son tahmin (ortanca)" : "program yok";
 
 export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string }) {
   const [r, setR] = useState<FinansRisk | null | undefined>(undefined);
@@ -23,6 +21,7 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
   if (r === undefined) return <div className="akis fem-akis" aria-busy="true"><section className="bolum fem-yuzey"><SatirlarIskeleti satir={5} /></section><span className="gorsel-gizli" role="status">Risk hesabı yükleniyor…</span></div>;
   if (r === null) return <div className="akis fem-akis"><section className="bolum"><div className="bos-durum"><div className="bos-bas">Risk hesabı alınamadı</div><p>{ornekKip ? "Örnek kipte risk hesabı yok." : "Risk ucuna ulaşılamadı; sayfayı yenileyin."}</p></div><KgupBaglari plantId={plantId} u={u} /></section></div>;
   const kesim = kesimDurumu(r.kesim, simdi); const g0 = r.gunler[0]; const ks = r.kgup_senaryolari;
+  const e0 = g0 ? gunEnerjisi(g0) : null;   // T4.6 A: program (nokta), enerji aralığı ve kapsam ayrı okunur
   const kapiAd = KAPI_AD[r.kapi.durum] ?? r.kapi.durum_ad ?? r.kapi.durum;
   const fiyatCip = Object.entries(r.fiyat.kaynak_saat).map(([k, v]) => `${sayiTr(v)} saat ${k === "epias_gop" ? "gün öncesi PTF" : k === "epias" ? "EPİAŞ" : "senaryo fiyatı"}`).join(", ");
   // Kıyaslanabilir seçenekler: aynı 24 saat, aynı senaryo kümesi, KGÜP sapma tutarı DÂHİL → p50, KÜPST'lü kantil, bildirilen. Kural tabanlı kantil KÜPST içermez → ayrı.
@@ -52,19 +51,21 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
               <div className="fem-kahraman">
                 <span className="fem-etiket">Yarın beklenen maliyet ({g0 ? gunYaz(g0.tarih) : "—"})</span>
                 <p className="fem-deger">{g0?.beklenen_tl == null ? <span className="fem-deger-yok">Hesaplanmadı</span> : <>{tlTam(g0.beklenen_tl)}<small> TL</small></>}</p>
+                {g0?.beklenen_tl == null && (e0?.kapsamNot || (ks && ks.durum !== "ok" && ks.neden)) ? <p className="fem-not">{e0?.kapsamNot ?? ks?.neden}</p> : null}
                 <div className="fem-kahraman-alt"><Nitelik n="senaryo" /> <span className="soluk">{sayiTr(r.n_senaryo)} senaryo; {fiyatCip}; {kapiAd}</span></div>
                 <AralikCizgisi p10={g0?.kantil_tl?.p10 ?? null} p50={g0?.kantil_tl?.p50 ?? null} p90={g0?.kantil_tl?.p90 ?? null} beklenen={g0?.beklenen_tl ?? null} id="fem-aralik" />
                 <dl className="fem-olcutler">
                   <div><dt>Dengesizlik kaybı</dt><dd>{g0?.edt_kayip_tl == null ? "—" : `${tlIsaretli(g0.edt_kayip_tl)} TL`}</dd></div>
                   <div><dt>KGÜP sapma tutarı</dt><dd>{g0?.kupst_tl == null ? "—" : `${tlIsaretli(g0.kupst_tl)} TL`}</dd></div>
-                  <div><dt>{sayiTr(r.ufuk.gun)} günün toplamı</dt><dd>{r.donem?.beklenen_tl == null ? "—" : `${tlIsaretli(r.donem.beklenen_tl)} TL`}<small>{r.donem?.kantil_tl ? ` (${tlTam(r.donem.kantil_tl.p10)} … ${tlTam(r.donem.kantil_tl.p90)})` : ""}; 24 saatlik programla kıyaslanmaz</small></dd></div>
+                  <div><dt>{donemGunMetni(r, (n) => sayiTr(n))}</dt><dd>{r.donem?.beklenen_tl == null ? "—" : `${tlIsaretli(r.donem.beklenen_tl)} TL`}<small>{r.donem?.kantil_tl ? ` (${tlTam(r.donem.kantil_tl.p10)} … ${tlTam(r.donem.kantil_tl.p90)})` : ""}; 24 saatlik programla kıyaslanmaz</small></dd></div>
                 </dl>
               </div>)}
           </div>
           <div className="fem-hucre s5">
-            <div className="fem-etiket">Program (yarın)</div>
-            <p className="fem-deger kucuk">{g0?.bant_mwh.p50 == null ? "—" : <>{sayiTr(g0.bant_mwh.p50, 1)}<small> MWh</small></>}</p>
-            <p className="fem-not">{g0 ? `tahmin aralığı ${g0.bant_mwh.p10 != null ? sayiTr(g0.bant_mwh.p10, 1) : "—"} – ${g0.bant_mwh.p90 != null ? sayiTr(g0.bant_mwh.p90, 1) : "—"} MWh; ${kaynakAd(g0.program_kaynak)}` : "gün verisi yok"}</p>
+            <div className="fem-etiket">{e0?.baslik ?? "Program (yarın)"}</div>   {/* RC8-2: kısmi KGÜP durumunda «Yarının üretim tahmini» */}
+            <p className="fem-deger kucuk">{e0?.programMwh == null ? "—" : <>{sayiTr(e0.programMwh, 1)}<small> MWh</small></>}</p>
+            <p className="fem-not">{e0 ? `${e0.aralik ? `günlük enerji aralığı ${sayiTr(e0.aralik.p10, 1)} – ${sayiTr(e0.aralik.p90, 1)} MWh` : "günlük enerji aralığı hesaplanmadı"}; ${e0.kaynak}` : "gün verisi yok"}</p>
+            {e0?.kapsamNot ? <p className="fem-not" role="note">{e0.kapsamNot}.</p> : null}
             <dl className="kunye fem-kunye">
               <div><dt>Gelecek günler</dt><dd>{Object.entries(ma.kaynak).map(([k, v]) => `${sayiTr(v)} saat ${k === "bildirilen" ? "bildirilen KGÜP" : "son tahmin"}`).join(", ") || "program yok"}<span className="kunye-not">{gunYaz(ma.ufuk.bas)} – {sonGunYaz(ma.ufuk.bit)}</span></dd></div>
             </dl>
@@ -86,12 +87,12 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
           </Kart>
         </div>
         <Katla ozet={KART.ufuk.baslik} not={`${sayiTr(r.ufuk.gun)} gün; toplam ${r.donem?.beklenen_tl == null || !r.kalibre ? "—" : `${tlIsaretli(r.donem.beklenen_tl)} TL`}`} className="fem-katla">
-            <ul className="fem-gunler" aria-label="Önümüzdeki günler, beklenen maliyet">{r.gunler.map((g) => <li key={g.tarih}><span>{gunYaz(g.tarih)}</span><b>{r.kalibre && g.beklenen_tl != null ? `${tlIsaretli(g.beklenen_tl)} TL` : "—"}</b><span className="soluk">{g.bant_mwh.p50 != null ? `${sayiTr(g.bant_mwh.p50, 1)} MWh` : "program yok"}</span></li>)}</ul>
+            <ul className="fem-gunler" aria-label="Önümüzdeki günler, beklenen maliyet">{r.gunler.map((g) => { const pm = gunEnerjisi(g).programMwh; return <li key={g.tarih}><span>{gunYaz(g.tarih)}</span><b>{r.kalibre && g.beklenen_tl != null ? `${tlIsaretli(g.beklenen_tl)} TL` : "—"}</b><span className="soluk">{pm != null ? `${sayiTr(pm, 1)} MWh` : "program yok"}</span></li>; })}</ul>
             <Katla ozet="Gün gün tablo" not="program, aralık, temkinli ve iyimser" className="fem-katla"><div className="grafik-kaydir"><table className="veri sayisal dar">
               <thead><tr><th style={sol}>Gün</th><th>Program (MWh)</th><th>Aralık (MWh)</th><th>Beklenen (TL)</th><th>Temkinli</th><th>İyimser</th></tr></thead>
-              <tbody>{r.gunler.map((g) => <tr key={g.tarih}><td style={sol}>{gunYaz(g.tarih)}<div className="hucre-alt soluk">{kaynakAd(g.program_kaynak)}</div></td>
-                <td className="mono">{g.bant_mwh.p50 != null ? sayiTr(g.bant_mwh.p50, 1) : "—"}</td><td className="mono">{g.bant_mwh.p10 != null ? `${sayiTr(g.bant_mwh.p10, 1)} – ${sayiTr(g.bant_mwh.p90 ?? 0, 1)}` : "—"}</td>
-                <td className="mono">{r.kalibre && g.beklenen_tl != null ? tlIsaretli(g.beklenen_tl) : "—"}</td><td className="mono">{r.kalibre && g.kantil_tl ? tlIsaretli(g.kantil_tl.p10) : "—"}</td><td className="mono">{r.kalibre && g.kantil_tl ? tlIsaretli(g.kantil_tl.p90) : "—"}</td></tr>)}</tbody>
+              <tbody>{r.gunler.map((g) => { const e = gunEnerjisi(g); return <tr key={g.tarih}><td style={sol}>{gunYaz(g.tarih)}<div className="hucre-alt soluk">{e.kaynak}{e.kapsamNot ? `; ${e.kapsamNot}` : ""}</div></td>
+                <td className="mono">{e.programMwh != null ? sayiTr(e.programMwh, 1) : "—"}</td><td className="mono">{e.aralik ? `${sayiTr(e.aralik.p10, 1)} – ${sayiTr(e.aralik.p90, 1)}` : "—"}</td>
+                <td className="mono">{r.kalibre && g.beklenen_tl != null ? tlIsaretli(g.beklenen_tl) : "—"}</td><td className="mono">{r.kalibre && g.kantil_tl ? tlIsaretli(g.kantil_tl.p10) : "—"}</td><td className="mono">{r.kalibre && g.kantil_tl ? tlIsaretli(g.kantil_tl.p90) : "—"}</td></tr>; })}</tbody>
             </table></div></Katla>
             {ma.nitelik === "senaryo" && ma.aralik_tl ? <Katla ozet="Geçmiş oran göstergesi" not="son dönemin MWh başına net oranının çeyrekleri; dağılım değil, bilgi" className="fem-katla">
               <dl className="kunye fem-kunye">

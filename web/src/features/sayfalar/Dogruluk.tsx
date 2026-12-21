@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sonGunYaz, zamanTr, yuzdeTr } from "../../lib/bicim";
 import { BAYRAK_AD, OLAY_AD } from "../../lib/durum";   // T4 (19.12): Finansal etki ile ortak sözlük
 import { referansAdi, referansKiyasi } from "../../lib/referansKiyas";   // K3 (§70 F3b/F3c)
@@ -315,6 +315,12 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   // v2.575 (Faz 1 F1-D): bağımsız doğrulama — dönem segmenti ve kural (program / gün öncesi) ile yeniden çekilir; mevcut karneden ayrı istek
   const [bdKural, setBdKural] = useState<"program" | "gun_oncesi">("program");
   const [bd, setBd] = useState<BagimsizDogrulama | null | undefined>(() => bellekten.bagimsizDogrulama(plantId, donem, bdKural));
+  // T4.5 (D07-04): BAĞLAM = santral × dönem. Geç gelen yanıt yalnız isteği atan bağlam hâlâ ekrandaysa yazılır — dönem düğmesine art arda
+  // basıldığında ya da yanıt yoldayken santral değiştiğinde eski sonuç, hata ya da yüklenme durumu yeni bağlama taşınmaz. (Efekt temizliği tek başına
+  // yetmez: santral efekti dönemi, dönem efekti santralı bağımlılık almıyor; biri değişince ötekinin `acik` bayrağı açık kalıyordu.)
+  const santralRef = useRef(plantId); const donemRef = useRef(donem);
+  useLayoutEffect(() => { santralRef.current = plantId; donemRef.current = donem; }, [plantId, donem]);
+  const bagdas = (p: string, d?: number) => santralRef.current === p && (d === undefined || donemRef.current === d);
   useEffect(() => {
     let acik = true; setBd(bellekten.bagimsizDogrulama(plantId, donem, bdKural));
     api.bagimsizDogrulama(plantId, donem, bdKural).then((v) => { if (acik) setBd(v); }, () => { if (acik) setBd(null); });
@@ -328,7 +334,8 @@ export function Dogruluk({ plantId }: { plantId: string }) {
     setGv(bellekten.guvenilirlik(plantId)); setDz(bellekten.dengesizlik(plantId)); setHd(bellekten.hataDagilimi(plantId)); setYk(bellekten.yekdem(plantId));   // kapılı ikili (gv, dz): bellekte varsa anında; ağ yalnız kart görünür olunca
     // Denendi, alınmadı (24.10, perf/analiz/acik-tema/deney): yanıt yazımlarını startTransition'a almak 4× CPU'da «tam»
     // süresini uzattı (sıcak 211 → 471 ms); düz setState kaldı.
-    api.karne(plantId, donem).then((v) => { if (acik) { setK((e) => ayniysaEskisi(e, v)); setKD("tamam"); } }, () => { if (acik) { setK((e) => e ?? null); setKD("hata"); } });
+    const d0 = donem;   // T4.5: istek atıldığı andaki dönem — yanıt gelene dek dönem değiştiyse (dönem efekti kendi isteğini attı) bu yanıt yazılmaz
+    api.karne(plantId, d0).then((v) => { if (acik && bagdas(plantId, d0)) { setK((e) => ayniysaEskisi(e, v)); setKD("tamam"); } }, () => { if (acik && bagdas(plantId, d0)) { setK((e) => e ?? null); setKD("hata"); } });
     api.konformal(plantId).then((v) => { if (acik) setKf(v); }, () => { if (acik) setKf({ aktif: false }); });
     // 18.11 Parti 3: hata dağılımı üstteki «Günlük sapma (ortalama)» KPI'ını besler — alt kartın kapısına bağlıyken KPI kaydırılana dek «hesaplanıyor» kalıyordu;
     // YEKDEM kartı segmenti yanıtın kendisinden (uygulanir) bilir, dz'yi beklemez (önceden dz gelince araya giriyordu: CLS 0,355)
@@ -353,7 +360,14 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   const [ilkDonem, setIlkDonem] = useState(true);
   useEffect(() => {
     if (ilkDonem) { setIlkDonem(false); return; }   // ilk değer kapıda çekildi
-    api.karne(plantId, donem).then(setK);
+    // T4.5 (D07-04): dönem isteği de bağlamlı ve durumlu. Eski hâli (`.then(setK)`) korumasızdı: 30 → 90 geçişinde geç gelen 30 günlük yanıt 90 gün
+    // seçiliyken ekrana yazılıyor, yanıt yoldayken santral değişirse önceki santralın karnesi yeni santralın başlığı altında görünüyor, istek
+    // düşerse hiçbir durum gösterilmiyordu. Şimdi: yoldayken «güncelleniyor», düşerse «güncellenemedi» (ekrandaki karne kendi «Kapsanan dönem»
+    // satırıyla etiketli kalır; seçili dönemin sonucu gibi sunulmaz), yalnız seçili santral × dönemin yanıtı yazılır.
+    let acik = true; const p0 = plantId, d0 = donem;
+    setKD("bekliyor");
+    api.karne(p0, d0).then((v) => { if (acik && bagdas(p0, d0)) { setK(v); setKD("tamam"); } }, () => { if (acik && bagdas(p0, d0)) setKD("hata"); });
+    return () => { acik = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [donem]);
   // v2.271: güvenilirlik diyagramı — x nominal τ, y gözlenen P(y ≤ q_τ); köşegen ideal. Ham ince/soluk, kalibre kalın mavi.
@@ -952,7 +966,9 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                 </tbody>
               </table>
             </div>
-            <SaatlikDokum plantId={plantId} gun={dz.pencere_gun} />
+            {/* T4.5 (D07-04): anahtar santral × pencere — yeni santralın uzlaştırma kartı bellekten anında geldiğinde bileşen yerinde kalıyor, önceki
+                santralın açılmış saatlik dökümü (ve geç gelen yanıtı / indirme hatası) yeni santralın altında görünüyordu. Anahtar değişince sıfırdan kurulur. */}
+            <SaatlikDokum key={`${plantId}|${dz.pencere_gun}`} plantId={plantId} gun={dz.pencere_gun} />
             <p className="t-ikincil" style={{ marginTop: 10, marginBottom: 0 }}>
               {dz.toplam?.yeum && <>Piyasadan alım sınırı göstergesi ({dz.toplam.yeum.yil}): {dz.toplam.yeum.negatif_dengesizlik_mwh != null ? <>yıl içi negatif dengesizlik miktarı <b>{sayiTr(dz.toplam.yeum.negatif_dengesizlik_mwh, 1)} MWh</b> ({sayiTr(dz.toplam.yeum.saat)} hesaplanan saat; pencere {sayiTr(dz.toplam.yeum.pencere_gun ?? 0)} gün)</> : "hesaplanan saat yok"}
                 {dz.toplam.yeum.yeum_mwh != null ? <>; YEÜM {sayiTr(dz.toplam.yeum.yeum_mwh, 0)} MWh, oran <b>{yuzdeTr(dz.toplam.yeum.oran_pct ?? 0, 1)}</b></> : <>; YEÜM için Santralim › Santral ayarları'na lisanstaki yıllık üretimi girin</>}
@@ -994,7 +1010,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
       {/* v2.503 (F-07): 12 aylık geri test — aylık tablo + karşı-olgu sütunları; istek yalnız kart açılınca (ağır sorgu) */}
       <Kart baslik="Uzlaştırma kalemleri geri testi — son 12 ay, varsayımsal yeniden hesap"
         sag={<span className="cip">{gt ? <Meta items={[`${sayiTr(gt.gun_sayisi)} gün`, gt.mekanizma && gt.mekanizma.senaryo_saat > 0 ? `senaryo fiyatı ${sayiTr(gt.mekanizma.senaryo_saat)} saat` : "fiyat: EPİAŞ"]} /> : gt === null ? "alınamadı" : "kapalı"}</span>}>
-        <details className="aciklama genis" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && gt === undefined) api.dengesizlikGeriTest(plantId).then((v) => setGt(v), () => setGt(null)); }}>
+        <details className="aciklama genis" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && gt === undefined) { const p0 = plantId; api.dengesizlikGeriTest(p0).then((v) => { if (bagdas(p0)) setGt(v); }, () => { if (bagdas(p0)) setGt(null); }); } }}>   {/* T4.5 (D07-04): yanıt yoldayken santral değiştiyse yazılmaz */}
           <summary>Aylık tablo ve kural karşılaştırmaları</summary>
           {gt === undefined ? <p className="soluk">açılınca hesaplanır…</p>
            : gt === null ? <p className="soluk">Geri test alınamadı (sunucu hatası ya da örnek kip).</p>

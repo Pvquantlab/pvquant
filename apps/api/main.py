@@ -4051,6 +4051,7 @@ def tarife_ayarla(plant_id: str, p: TarifeIstek, claims=Depends(yazma_yetkisi())
     if row is None:
         raise HTTPException(404, "santral yok")
     try:
+        tarife_service.baz_yili_koru(p.tarife, tarife_service.tarife_getir(row))   # RC8-1: kayıtlı baz yılı yılsız gövdeyle sessizce silinmez (422)
         t = tarife_service.dogrula(p.tarife) if p.tarife else None
     except ValueError as e:
         raise HTTPException(422, str(e))
@@ -4451,11 +4452,41 @@ _DOSYA_OKUNAMADI = ("Dosya okunamadı: biçimi beklenenden farklı. Hiçbir şey
                     "sorun sürerse zaman ve güç sütunlarını eşleme adımında elle seçin.")
 
 
+def _scada_onizleme_karari(tenant_id, plant_id, row, yol, tz, tekrar, damga) -> tuple[dict | None, str | None]:
+    """T4.5-B (D06-03): önizlemede YAZMADAN yeniden yükleme kararı — kayıt ucunun otomatik eşleme dalıyla AYNI okuma, AYNI karar
+    fonksiyonu. Karar üretilemiyorsa (cihaz bazlı dosya, kullanılabilir satır yok…) önizleme bozulmaz: karar boş, nedeni notta."""
+    from pvquant.io.ingestion.pipeline import MappingFailedError, ingest_file
+    from pvquant.io.ingestion.transform import DuplicateTimestampsError
+    from pvquant.services import ingest_service
+    try:
+        res = ingest_file(yol, capacity_kwp=float(row["capacity_kwp"]), latitude=row["lat"], longitude=row["lon"],
+                          source_timezone=tz, duplicate_policy=tekrar, damga_tipi=damga, ac_limit_kw=row.get("ac_limit_kw"))
+        return ingest_service.yukleme_onizle(tenant_id, plant_id, res, latitude=row["lat"], longitude=row["lon"]), None
+    except DuplicateTimestampsError:
+        return None, "Dosya cihaz bazlı görünüyor: satırların nasıl birleştirileceğini seçtikten sonra karar kayıt yanıtında bildirilir."
+    except MappingFailedError:
+        return None, "Sütun eşlemesi tamamlanmadan karar hesaplanamaz; kayıt yanıtında bildirilir."
+    except ValueError as e:
+        return None, str(e)
+    except Exception:   # noqa: BLE001 — karar yardımcıdır; önizlemenin kendisi bozulmaz, ayrıntı günlüğe
+        _log_scada.exception("scada onizleme: karar hesaplanamadi")
+        return None, "Karar şu anda hesaplanamadı; kayıt yanıtında bildirilir."
+
+
 @app.post("/v1/plants/{plant_id}/scada/preview")
 def scada_preview(plant_id: str, dosya: UploadFile = File(...),
+                  source_timezone: str | None = Form(None),    # T4.5-B: verilirse karar bu seçimle hesaplanır (kayıt ucuyla aynı alanlar)
+                  duplicate_policy: str | None = Form(None),
+                  damga_tipi: str | None = Form(None),
                   claims=Depends(gecerli_kullanici)):
-    """v2.87 Faz 1: algila + esle — KAYDETME YOK. Onay ekranini besler."""
+    """v2.87 Faz 1: algila + esle — KAYDETME YOK. Onay ekranini besler.
+    T4.5-B: yanıta `karar` eklenir — aynı dosya kaydedilirse kaç saatin ekleneceği, değişeceği, aynı kalacağı, korunacağı, alınmayacağı."""
     from pvquant.io.ingestion.pipeline import MappingFailedError, preview_file
+    if duplicate_policy is not None and duplicate_policy not in ("sum", "mean"):
+        raise HTTPException(422, "duplicate_policy yalnız 'sum' ya da 'mean' olabilir")
+    from pvquant.zaman import DAMGA_TIPLERI as _DT
+    if damga_tipi is not None and damga_tipi not in _DT:
+        raise HTTPException(422, "damga_tipi yalnız aralik_basi, aralik_sonu ya da anlik olabilir")
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
@@ -4482,6 +4513,9 @@ def scada_preview(plant_id: str, dosya: UploadFile = File(...),
     except Exception:   # noqa: BLE001 — Paket 5 (D06-01/D11-02): okuma aşamasındaki beklenmeyen hata 500 değil, açıklamalı 422
         _log_scada.exception("scada onizleme: dosya okunamadi")
         raise HTTPException(422, _DOSYA_OKUNAMADI)
+    else:
+        karar, karar_notu = _scada_onizleme_karari(claims["tenant_id"], plant_id, row, yol, source_timezone or row["tz"],
+                                                   duplicate_policy or "error", damga_tipi or "aralik_basi")   # T4.5-B: yalnız okur
     finally:
         _os.unlink(yol)
     return {"file_format": pv.file_format.to_dict(),
@@ -4490,7 +4524,8 @@ def scada_preview(plant_id: str, dosya: UploadFile = File(...),
             "sample_rows": _ornek_satirlar(pv.sample_rows),
             "matched_template": pv.matched_template,
             "notes": pv.notes,
-            "onerilen_tz": row["tz"]}
+            "onerilen_tz": row["tz"],
+            "karar": karar, "karar_notu": karar_notu}
 
 
 @app.post("/v1/plants/{plant_id}/scada")
@@ -4596,7 +4631,8 @@ def scada_yukle(plant_id: str, dosya: UploadFile = File(...),
         _os.unlink(yol)
     _denetim.kaydet("musteri", "scada_yukle", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="plant", nesne_id=plant_id,   # v2.602 (F4-H): dosya içeriği yazılmaz
                     ayrinti={"dosya": dosya.filename, "damga_tipi": damga_tipi, "duplicate_policy": duplicate_policy, "sinir": (out or {}).get("sinir"),   # G4-P5
-                             **{k: v for k, v in (out or {}).items() if isinstance(v, (int, str)) and k in ("batch_id", "parti_id", "satir", "yazilan", "ilk", "son", "rows_written", "n_satir")}})
+                             **{k: v for k, v in (out or {}).items() if isinstance(v, (int, str)) and k in ("batch_id", "parti_id", "satir", "yazilan", "ilk", "son", "rows_written", "n_satir")},
+                             **{k: v for k, v in ((out or {}).get("karar") or {}).items() if k in ("eklenen", "degisen", "ayni", "korunan", "reddedilen")}})   # T4.5-B
     return {**out, "report": res.report.to_dict(),
             "transform": res.transform.to_dict()}
 
@@ -5224,15 +5260,17 @@ _SOZLESME_ACIK_ALANLAR = {"id", "tur", "gecerli_bas", "gecerli_bit", "dagilim_et
 _GIZLI_ANAHTARLAR = {"parametreler_json", "parametreler", "belge_sha256", "ucret_paylari", "paylar", "yonetim_ucreti_tl", "ucret_tl_mwh"}
 
 
-def _sozlesme_gizle(obj):
+def _sozlesme_gizle(obj, _ust=None):
     """Y-01 (Faz 3 tur 2 P3): `sozlesme:oku` yetkisi olmayan rolde sözleşme ayrıntısı yanıttan çıkar — sözleşme sözlükleri (dagitim_yontemi/belge_sha256
-    taşıyan) yalnız varlık/etiket alanlarıyla, iç içe her yerde pay/ücret/belge özeti anahtarları düşer. Önbelleğe bu biçim yazılır (sınıf anahtarda)."""
+    taşıyan) yalnız varlık/etiket alanlarıyla, iç içe her yerde pay/ücret/belge özeti anahtarları düşer. Önbelleğe bu biçim yazılır (sınıf anahtarda).
+    T4.6 D1 (AT-33): dağılım sonucunun iç içe sözleşme özeti (`…sozlesmesel.sozlesme`: id/dogrulama/belge_adi/geçerlilik) işaret anahtarı taşımadığı
+    için belge adını bırakıyordu; `sozlesme` anahtarı altındaki belge adı taşıyan sözlük de sözleşme sözlüğü sayılır. Girdi değiştirilmez (yeni nesne)."""
     if isinstance(obj, list):
-        return [_sozlesme_gizle(x) for x in obj]
+        return [_sozlesme_gizle(x, _ust) for x in obj]
     if isinstance(obj, dict):
-        if "dagitim_yontemi" in obj or "belge_sha256" in obj:
+        if "dagitim_yontemi" in obj or "belge_sha256" in obj or (_ust == "sozlesme" and "belge_adi" in obj):
             return {k: v for k, v in obj.items() if k in _SOZLESME_ACIK_ALANLAR}
-        return {k: _sozlesme_gizle(v) for k, v in obj.items() if k not in _GIZLI_ANAHTARLAR}
+        return {k: _sozlesme_gizle(v, k) for k, v in obj.items() if k not in _GIZLI_ANAHTARLAR}
     return obj
 
 
@@ -5379,7 +5417,7 @@ def portfoy_gecmis(portfoy_id: str, tur: str | None = None, donem: str | None = 
     if not (1 <= n <= 100):
         raise HTTPException(422, "n 1-100")
     _pf_kapi(claims, portfoy_id)
-    return {"kayitlar": pv.sonuc_gecmisi(claims["tenant_id"], portfoy_id, tur, donem, n)}
+    return {"kayitlar": _pf_gorunur(claims, pv.sonuc_gecmisi(claims["tenant_id"], portfoy_id, tur, donem, n))}   # T4.6 D1 (AT-33): kayıt metasındaki sözleşme anlık görüntüsü canlı uçlarla aynı kuralla
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/gecmis/{kayit_id}")
@@ -5393,8 +5431,8 @@ def portfoy_gecmis_kayit(portfoy_id: str, kayit_id: str, claims=Depends(gecerli_
                       {"i": kayit_id, "p": portfoy_id}).mappings().first()
     if r is None:
         raise HTTPException(404, "kayıt yok")
-    return {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(), "tur": r["tur"], "donem_kodu": r["donem_kodu"], "donem_bas": r["donem_bas"].isoformat(),
-            "donem_bit": r["donem_bit"].isoformat(), "sonuc": r["sonuc_json"], "meta": r["meta_json"], "kayitli": True}
+    return _pf_gorunur(claims, {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(), "tur": r["tur"], "donem_kodu": r["donem_kodu"], "donem_bas": r["donem_bas"].isoformat(),
+                                "donem_bit": r["donem_bit"].isoformat(), "sonuc": r["sonuc_json"], "meta": r["meta_json"], "kayitli": True})   # T4.6 D1 (AT-33)
 
 
 # ---------------------------------------------------------------- Faz 3 tur 2 P6 — alan uçları (03 §4.6): tek istekte alanın bütün verisi

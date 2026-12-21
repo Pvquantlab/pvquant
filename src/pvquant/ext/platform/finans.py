@@ -290,10 +290,21 @@ def yerel_gun_baslangici_utc(d: date, tz: str = IST_AD) -> datetime:
     return datetime.combine(d, datetime.min.time(), tzinfo=ZoneInfo(tz)).astimezone(timezone.utc)
 
 
+# T4.5-C (F-02): donem_cozumle'nin eklediği TAKVİM alanları. Kayıtlı hesapların girdi parmak izi (finansal_etki_service: ref["sha16"]) dönem
+# sözlüğünü içerir; bu alanlar o özetin DIŞINDA tutulur ki geçmiş dönemlerin kayıtlı özeti değişmesin (geçmiş tutar yeniden yazılmaz).
+DONEM_EK_ALANLAR = ("suruyor", "takvim_bit", "takvim_gun", "takvim_saat")
+
+
 def donem_cozumle(s: str | None, bugun: date | None = None, tz: str = IST_AD) -> dict:
-    """Dönem kodu → {tur, kod, bas, bit (hariç), bas_utc, bit_utc, etiket, kirpildi, gun, saat}.
+    """Dönem kodu → {tur, kod, bas, bit (hariç), bas_utc, bit_utc, etiket, kirpildi, gun, saat, tz, suruyor, takvim_bit, takvim_gun, takvim_saat}.
     Verilmezse son tam ay. Gelecek dönem ValueError; süren dönem bugüne (bugün dâhil) kırpılır. Saat sayısı yerel dilimden hesaplanır
-    (yaz saati geçişli dilimde 23/25 saatlik gün). Tutarsız tarih (30 Şubat) ValueError."""
+    (yaz saati geçişli dilimde 23/25 saatlik gün). Tutarsız tarih (30 Şubat) ValueError.
+
+    T4.5-C (F-02): üç olgu ayrıdır —
+      • TAKVİM: dönemin tam aralığı [bas, takvim_bit); `takvim_gun`, `takvim_saat` (Aralık = 744 saat; tek başına hata değildir).
+      • SÜRÜYOR MU: `suruyor` = bas ≤ bugün < takvim_bit. Dönemin SON GÜNÜNDE de doğrudur (gün bitmeden dönem kapanmaz); «süren» etiketi buna
+        bağlıdır. `kirpildi` eski anlamını korur: pencere bitişi takvim bitişinden önce mi (son günde pencere takvim sonudur → False).
+      • HESAP ANI ve TAMAMLANAN SAAT bu sözlükte YOKTUR (her çağrıda değişir): `tamamlanan_saat(donem, simdi)` ayrı saf işlevdir."""
     b = bugun or datetime.now(ZoneInfo(tz)).date()
     if not s:
         ilk = b.replace(day=1)
@@ -324,13 +335,27 @@ def donem_cozumle(s: str | None, bugun: date | None = None, tz: str = IST_AD) ->
         raise ValueError("donem YYYY-MM-DD, YYYY-Wnn, YYYY-MM, YYYY-QN ya da YYYY olmalı")
     if bas > b:
         raise ValueError("gelecek dönem için finansal etki hesaplanmaz")
+    takvim_bit = bit
+    suruyor = b < takvim_bit   # T4.5-C (F-02): bugün dönemin içinde (bas ≤ b yukarıda sağlandı) — son gün dâhil
     kirpildi = bit > b + timedelta(days=1)
     if kirpildi:
         bit = b + timedelta(days=1)
     bas_utc, bit_utc = yerel_gun_baslangici_utc(bas, tz), yerel_gun_baslangici_utc(bit, tz)
     return {"tur": tur, "kod": s, "bas": bas, "bit": bit, "bas_utc": bas_utc, "bit_utc": bit_utc,
-            "etiket": etiket + (" (süren dönem, bugüne kadar)" if kirpildi else ""), "kirpildi": kirpildi,
-            "gun": (bit - bas).days, "saat": round((bit_utc - bas_utc).total_seconds() / 3600), "tz": tz}
+            "etiket": etiket + ((" (süren gün)" if tur == "gun" else " (süren dönem, bugüne kadar)") if suruyor else ""), "kirpildi": kirpildi,
+            "gun": (bit - bas).days, "saat": round((bit_utc - bas_utc).total_seconds() / 3600), "tz": tz,
+            "suruyor": suruyor, "takvim_bit": takvim_bit, "takvim_gun": (takvim_bit - bas).days,
+            "takvim_saat": round((yerel_gun_baslangici_utc(takvim_bit, tz) - bas_utc).total_seconds() / 3600)}
+
+
+def tamamlanan_saat(donem: dict, simdi: datetime | None = None) -> int:
+    """T4.5-C (F-12). SAF: dönem penceresinin [bas_utc, bit_utc) `simdi` anına kadar TAMAMLANMIŞ saat sayısı (saat damgası aralık başıdır: H saati
+    H+1 olunca tamamlanır). Henüz yaşanmamış saat eksik ölçüm değildir: bekleyen = donem["saat"] − tamamlanan. `simdi` verilmezse şimdiki an;
+    naif an UTC sayılır. Kapanmış dönemde donem["saat"] döner."""
+    an = simdi or datetime.now(timezone.utc)
+    an = an.replace(tzinfo=timezone.utc) if an.tzinfo is None else an.astimezone(timezone.utc)
+    gecen = (min(donem["bit_utc"], an) - donem["bas_utc"]).total_seconds() // 3600
+    return int(max(0, min(int(donem["saat"]), gecen)))
 
 
 def saat_kumesi(donem: dict) -> pd.DatetimeIndex:

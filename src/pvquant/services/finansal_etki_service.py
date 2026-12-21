@@ -226,7 +226,7 @@ def girdi_referanslari(tenant_id, plant: dict, g: dict, u: dict, fo: dict) -> di
            "ayar_sha16": _sozluk_sha16(ayar),
            "sozlukler": {"fem": SURUM, "finans": fn.SOZLUK_SURUMU, "kalite": _ks.SOZLUK_SURUMU, **_kss.meta_damgasi()}}   # fem: derleme sürümü (düzeltme sonrası sha değişir)
     ref["sha16"] = _sozluk_sha16({"olcum": ref["olcum"]["sha16"], "program": ref["program"]["sha16"], "fiyat": fiyat_sha, "ayar": ref["ayar_sha16"],
-                                  "sozlukler": ref["sozlukler"], "donem": {k: str(v) for k, v in g["donem"].items()}})
+                                  "sozlukler": ref["sozlukler"], "donem": {k: str(v) for k, v in g["donem"].items() if k not in fn.DONEM_EK_ALANLAR}})   # T4.5-C: takvim ek alanları özete girmez (geçmiş kayıtların özeti değişmez)
     return ref
 
 
@@ -666,6 +666,9 @@ def satis_geliri_saf(donem: dict, izgara: pd.DatetimeIndex, uretim_kwh: pd.Serie
             nitelik = fn.Nitelik.SOZLESME_TAHMINI
         if fiyat_yok:
             notlar.append(f"{fiyat_yok} ölçüm saatinde tarife fiyatı yok (YEKDEM ilanı/kur eksik ya da destek süresi dışı); bu saatler gelire girmedi.")
+        artis = tarife_service.artis_ozeti(tarife)   # T4.6 (B6): yıllık artış ve baz yılı (kayıtlı değilse 2026 varsayımı) gelirin yanında açık yazılır
+        if artis:
+            notlar.append(artis["etiket"])
         top = float(gelir.sum(skipna=True)) if gelir.notna().any() else None
         b = fn.Bilesen(KOD_GELIR, "Enerji satışı", tutar_tl=(fn.fem_isareti("tarife.gelir_tl", top) if top is not None else None), nitelik=nitelik,
                        kaynak=f"gerçekleşen üretim × tarife ({TARIFE_ETIKET[tip]})", kapsam_saat=int(gelir.notna().sum()), beklenen_saat=len(izgara),
@@ -942,7 +945,8 @@ def _dsg_donem(tenant_id, plant: dict, g: dict, anahtar: str = "sapma") -> dict 
     programlar, pozisyonlar, segmentler, ariza, luy, kodlar = {}, {}, {}, {}, {}, {}
     for p in uyeler:
         pj_p = ds._pj(p.get("params_json")); pid = str(p["id"])
-        df, _ = ds.program_bildirilenle(tenant_id, pid, pj_p, ds.program_df(tenant_id, pid, gun), gun)
+        uretim_p = g["uretim"] if pid == str(plant["id"]) else ds.uretim_secimi(pj_p)   # T4.6 (B3): santralin kendisi bu hesabın üretim seçimiyle, diğer üyeler kendi ayarıyla
+        df, _ = ds.program_bildirilenle(tenant_id, pid, pj_p, ds.program_df(tenant_id, pid, gun, uretim_p), gun)
         if df is not None and not df.empty:
             df = df[pd.DatetimeIndex(pd.to_datetime(df["ts_utc"], utc=True)).isin(izgara)]
         programlar[p["name"]] = df; pozisyonlar[p["name"]] = ds._pozisyon_serisi(pj_p, df)

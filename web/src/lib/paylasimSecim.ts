@@ -2,6 +2,7 @@
  *  Kural: form varsayılanı GLOBAL seçili santraldır; listenin ilk öğesine sessiz düşüş YOKTUR. Onay, formun imzasına bağlıdır; alan değişince
  *  onay geçersizleşir; gönderilen gövde onaylanan imzadan türetilir. Arka uç kuralları değişmedi: bitiş boş → süresiz (paylasim_service.paylas
  *  bitis None → `aktif` iptal edilene dek), bitiş günü dâhil (+1 gün), izin kümesi PAYLASILABILIR, yalnız yönetici (yonetici_yetkisi). */
+import { gecerliGun, PIYASA_TZ, yerelGun } from "./takvim.ts";
 export type SantralKisa = { id: string; ad: string };
 export type PaylasimFormu = { santral: string; eposta: string; izinler: string[]; bitis: string; takmaAd: string };
 export type EtkinSantral = { id: string; ad: string | null; kaynak: "secim" | "global" | "yok"; neden?: string };
@@ -24,14 +25,17 @@ export function globalSantralOku(hash: string, saklanan: string | null): string 
 }
 
 const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Doğrulama hataları (boş dizi = gönderilebilir). `bugun` YYYY-MM-DD (santral yerel günü). */
+/** Doğrulama hataları (boş dizi = gönderilebilir). `bugun` YYYY-MM-DD: PİYASA günü (Europe/Istanbul) — sunucudaki paylasim_service.bitis_dogrula
+ *  ile aynı gün sınırı ve aynı takvim denetimi (T4.5-C, D09-02). Eskiden çağıran UTC gününü veriyor, 21:00–24:00 UTC arasında sunucunun
+ *  reddedeceği «dün» burada geçiyordu; Date.parse da takvimde olmayan günü (2027-02-29, 2026-02-30) kabul ediyordu. */
+export const paylasimBugun = (simdi: Date = new Date()): string => yerelGun(simdi, PIYASA_TZ);
 export function dogrula(f: PaylasimFormu, etkin: EtkinSantral, bugun: string): string[] {
   const h: string[] = [];
   if (etkin.kaynak === "yok") h.push(etkin.neden ?? "santral seçin");
   if (!EPOSTA.test(f.eposta.trim())) h.push("karşı tarafın e-posta adresi geçersiz");
   if (f.izinler.length === 0) h.push("en az bir kapsam seçin");
   if (f.bitis) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.bitis) || Number.isNaN(Date.parse(f.bitis + "T00:00:00Z"))) h.push("bitiş tarihi geçersiz");
+    if (!gecerliGun(f.bitis)) h.push("bitiş tarihi geçersiz");
     else if (f.bitis < bugun) h.push("bitiş tarihi geçmişte kalamaz");
   }
   return h;

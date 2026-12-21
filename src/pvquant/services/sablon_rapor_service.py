@@ -101,25 +101,49 @@ def kullanilabilirlik(tenant_id, plant: dict, gun: int = 30) -> rs.Rapor:
     return rapor
 
 
-def beklenen_gerceklesen(tenant_id, plant: dict, gun: int = 180) -> rs.Rapor:
+def beklenen_gerceklesen(tenant_id, plant: dict, gun: int = 180, bugun: date | None = None) -> rs.Rapor:
     """v2.288 — aylık beklenen (gün başında verilmiş koşuların günlük P50 arşivi) vs gerçekleşen (SCADA).
-    v2.571 (Faz 0 VZ-06): gün = santral yerel günü (`plants.tz`); eskiden sabit İstanbul'du ve yabancı santralde beklenen (yerel gün) ile gerçekleşen (İstanbul günü) ayrı gün tanımındaydı."""
+    v2.571 (Faz 0 VZ-06): gün = santral yerel günü (`plants.tz`); eskiden sabit İstanbul'du ve yabancı santralde beklenen (yerel gün) ile gerçekleşen (İstanbul günü) ayrı gün tanımındaydı.
+    T4.5-D (D08-02): iki taraf TEK yerel tarih aralığını kullanır — santralın yerel gününe göre tamamlanmış son `gun` gün, [bugün − gun, bugün).
+    Eskiden beklenen `current_date − gun` (veritabanı günü, bugün dâhil), gerçekleşen `now() − gun gün` (kayan an) ile süzülüyordu: ilk gün ve
+    içinde bulunulan gün bir tarafta tam, öbür tarafta kısmi kalıyor, fark yapay olarak büyüyordu. Bugün (henüz bitmemiş gün) karşılaştırmaya girmez.
+    `bugun`: santral yerel günü (sınama ve geçmiş tarihli üretim için); verilmezse şimdiki an santral saat dilimine çevrilir."""
+    from datetime import datetime, time, timedelta
+    from zoneinfo import ZoneInfo
+
     from sqlalchemy import text
+
     from pvquant.db import tenant_baglami
     tz = plant.get("tz") or PIYASA_TZ
+    dilim = ZoneInfo(tz)
+    bit = bugun or datetime.now(dilim).date(); bas = bit - timedelta(days=int(gun))          # [bas, bit): tamamlanmış yerel günler
+    a_utc = datetime.combine(bas, time.min, tzinfo=dilim); b_utc = datetime.combine(bit, time.min, tzinfo=dilim)   # aynı aralığın UTC anları (yaz saati dâhil)
     with tenant_baglami(tenant_id) as s:
-        b = pd.read_sql(text("SELECT gun, p50_kwh FROM forecast_daily WHERE plant_id=:p AND gun >= current_date - :g ORDER BY gun"),
-                        s.connection(), params={"p": plant["id"], "g": gun}, parse_dates=["gun"])
+        b = pd.read_sql(text("SELECT gun, p50_kwh FROM forecast_daily WHERE plant_id=:p AND gun >= :bas AND gun < :bit ORDER BY gun"),
+                        s.connection(), params={"p": plant["id"], "bas": bas, "bit": bit}, parse_dates=["gun"])
+        # T4.5-Ek (21.12.2026): enerji kaynağı dönem raporuyla AYNI — energy_kwh varsa o, yoksa power_kw (×1 sa); eskiden yalnız power_kw
+        # toplanıyordu ve enerji kolonu güçten farklı santralde iki rapor farklı toplam veriyordu.
         g = pd.read_sql(text(
-            "SELECT date_trunc('day', ts_utc AT TIME ZONE :tz) AS gun, sum(power_kw) AS kwh FROM scada_hourly "
-            f"WHERE plant_id=:p AND {_ks.sql_kosulu('rapor')} AND ts_utc >= now() - (:g * INTERVAL '1 day') GROUP BY 1 ORDER BY 1"),
-            s.connection(), params={"p": plant["id"], "g": gun, "tz": tz}, parse_dates=["gun"])
+            "SELECT date_trunc('day', ts_utc AT TIME ZONE :tz) AS gun, sum(COALESCE(energy_kwh, power_kw)) AS kwh FROM scada_hourly "
+            f"WHERE plant_id=:p AND {_ks.sql_kosulu('rapor')} AND ts_utc >= :a AND ts_utc < :b GROUP BY 1 ORDER BY 1"),
+            s.connection(), params={"p": plant["id"], "a": a_utc, "b": b_utc, "tz": tz}, parse_dates=["gun"])
+        ts_rows = s.execute(text(f"SELECT ts_utc FROM scada_hourly WHERE plant_id=:p AND {_ks.sql_kosulu('rapor')} AND ts_utc >= :a AND ts_utc < :b"),
+                            {"p": plant["id"], "a": a_utc, "b": b_utc}).scalars().all()
     if b.empty or g.empty:
         raise ValueError("beklenen–gerçekleşen için günlük beklenti arşivi ve ölçüm gerekir (her gece birikir)")
     bek = pd.Series(b["p50_kwh"].values, index=pd.DatetimeIndex(b["gun"]).tz_localize(tz))
     ger = pd.Series(g["kwh"].values, index=pd.DatetimeIndex(g["gun"]).tz_localize(tz))
-    rapor, _ = rs.beklenen_gerceklesen(bek, ger, santral=plant["name"], donem=f"son {gun} gün", tz=tz)
-    rapor.bolumler.append(("Not", "Beklenen = gün başlamadan verilmiş koşunun günlük P50 toplamı (arşiv; geriye dönük değişmez)."))
+    # T4.5-Ek: kısmi gün (gündüz ölçümü eksik) tam gün gibi değerlendirilmez — karşılaştırma dışı bırakılır ve sayılır (aylik_rapor_service.gun_kapsami)
+    from pvquant.services.aylik_rapor_service import gun_kapsami
+    kapsam = gun_kapsami(ts_rows, bas, bit, tz, plant.get("lat", plant.get("latitude")), plant.get("lon", plant.get("longitude")))
+    kismi_gunler = {pd.Timestamp(r["gun"]) for _, r in kapsam.iterrows() if r["saat"] > 0 and not r["tam"]}
+    ger_tam = ger[[pd.Timestamp(t.date()) not in kismi_gunler for t in ger.index]]
+    son = bit - timedelta(days=1)
+    rapor, _ = rs.beklenen_gerceklesen(bek, ger_tam, santral=plant["name"], donem=f"son {gun} gün ({bas:%d.%m.%Y} – {son:%d.%m.%Y}, santral yerel günü)", tz=tz,
+                                       kismi_gun=len(kismi_gunler))
+    rapor.bolumler.append(("Not", "Beklenen = gün başlamadan verilmiş koşunun günlük P50 toplamı (arşiv; geriye dönük değişmez). "
+                                  "Gerçekleşen = geçerli ölçümlerin enerjisi (enerji kaydı yoksa güç × 1 saat; dönem raporuyla aynı kaynak). "
+                                  "İçinde bulunulan gün tamamlanmadığı için karşılaştırmaya girmez; gündüz ölçümü eksik günler kısmi sayılır ve karşılaştırılmaz."))
     rapor.kunye = _kunye()
     return rapor
 

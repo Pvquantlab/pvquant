@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "../../../api/client";
 import type { OnayDurumu, PortfoyUyelikT, UyelikParca } from "../../../api/types";
 import type { OnayKarari } from "../../../api/client";
-import { DOGRULAMA_AD, HAZIRLIK_DURUM_AD, SOZLESME_TUR_AD, SORUMLU_AD, anahtarAd, gunKisa, gunUzun, parcaEtiketi, zamanKisa, type TurSinifi } from "../../../lib/portfoyMetin";
+import { DOGRULAMA_AD, HAZIRLIK_DURUM_AD, SOZLESME_TUR_AD, SORUMLU_AD, anahtarAd, gunKisa, gunUzun, kararHataMetni, parcaEtiketi, zamanKisa, type TurSinifi } from "../../../lib/portfoyMetin";
 import { yuzdeTr } from "../../../lib/bicim";
 import { sayiTr } from "../parcalar";
 import { AlanIskeleti, Bolum, Bos, Etiket, Hap, Hata, Hucre, OnayHapi, Yuzey, sol, type Yuk } from "./ortak";
@@ -14,7 +14,7 @@ const ISKELET = [{ baslik: "Üyelikler", satir: 5 }, { baslik: "Sözleşme ve ha
 export type CekmeceTuru = "uyelik" | "sozlesme" | "portfoy";
 type Props = { u: Yuk<PortfoyUyelikT>; tur: TurSinifi; yazabilir: boolean; yonetici: boolean; santralSayisi: number | null; bugun: string; portfoyId: string; onCekmece: (t: CekmeceTuru, acanId: string) => void; onYenile: () => void };
 
-function hataMetni(e: unknown): string { const m = e instanceof Error ? e.message : String(e); return /403/.test(m) ? "Bu işlem için yetkiniz yok; onay ve ret yöneticinin, geri çekme kaydı açanındır." : /409/.test(m) ? "Kayıt artık onay beklemiyor." : m.replace(/^\d{3}\s*/, "") || "İşlem yapılamadı."; }
+const hataMetni = kararHataMetni;   // T4.6 D4 (AS-1): neden + yapılacak iş (lib/portfoyMetin)
 
 export function UyelikSozlesme({ u, tur, yazabilir, yonetici, santralSayisi, bugun, portfoyId, onCekmece, onYenile }: Props) {
   const [mesaj, setMesaj] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function UyelikSozlesme({ u, tur, yazabilir, yonetici, santralSayisi, bug
               <OnayHapi d={p.durum} /><span><b style={{ fontWeight: 600 }}>{s.santral}</b>, {gunUzun(p.bas)}'den{p.bit ? ` ${gunUzun(p.bit)}'e` : ""}; {p.dogrulama ? DOGRULAMA_AD[p.dogrulama].toLocaleLowerCase("tr-TR") : "beyan"}</span>
               {yazabilir && <span className="pf-dugme-sira">{yonetici && <><button type="button" className="dugme" onClick={() => karar(p, "onaylandi")}>Onayla</button><button type="button" className="dugme" onClick={() => karar(p, "reddedildi")}>Reddet</button></>}<button type="button" className="dugme" onClick={() => karar(p, "geri_cekildi")}>Geri çek</button></span>}
             </li>)}</ul>
-            <p className="pf-not">Onay ve ret yöneticinin; kaydı açan yönetici kendi kaydını onaylayamaz. Geri çekme yalnız kaydı açana aittir.</p>
+            <p className="pf-not">Onay ve ret yöneticinin; kaydı açan yönetici kendi kaydını onaylayamaz, kararı başka bir yönetici verir. Geri çekme yalnız kaydı açana aittir. Bekleyen kayıtla dağılım sözleşmeye dayalı sayılmaz, varsayımsal olarak gösterilir.</p>
           </div>}
         </Hucre></Yuzey>
       </Bolum>

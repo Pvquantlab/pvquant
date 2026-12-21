@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, ayniysaEskisi, bellekten, hataDurumu, hataDetayi } from "../../api/client";
 import type { KgupRevizyon, KgupOnizleme, KgupSurum, KgupKiyas, PortfoySantralProgramiT } from "../../api/types";
@@ -27,27 +27,36 @@ export function Kgup({ plantId }: { plantId: string }) {
   // (P10 seçip 1.062,9 MWh görüp 665,7 MWh indirmek). Artık önizleme seçili seviyeyi izler; yoldayken eski değer solgun bekler (iskelet seçiciyi sökerdi).
   const [kgupBekliyor, setKgupBekliyor] = useState(false);
   const [surumler, setSurumler] = useState<KgupSurum[] | undefined>(undefined);   // v2.502 (F-06): indirilen dosyaların sürüm geçmişi
-  const surumleriYenile = () => { api.kgupSurumler(plantId).then((v) => setSurumler(v)); };
+  // T4.5 (D07-04): BAĞLAM = ekrandaki santral. Açılır alanların, yükleme / şablon kayıtlarının ve indirmelerin yanıtı efekt temizliğine bağlı
+  // değildi: yanıt yoldayken santral değişirse önceki santralın sürüm listesi, kıyası, işlem mesajı, indirme hatası ve yeniden çekilen önizlemesi
+  // yeni santralın ekranına yazılıyordu. Her yanıt artık yalnız isteği atan santral hâlâ ekrandaysa yazılır (önizleme için seviye de aynıysa).
+  const santralRef = useRef(plantId); const kantilRef = useRef(kgupKantil);
+  useLayoutEffect(() => { santralRef.current = plantId; kantilRef.current = kgupKantil; }, [plantId, kgupKantil]);
+  const bagdas = (p: string) => santralRef.current === p;
+  const hataYaz = (p: string) => (e: unknown) => { if (bagdas(p)) setKgupHata(String((e as Error).message ?? e)); };
+  const onizlemeYenile = (p: string, k: KgupKantil) => { api.kgupOnizleme(p, undefined, k).then((v) => { if (bagdas(p) && kantilRef.current === k) setKgup(v); }).catch(() => {}); };
+  const surumleriYenile = () => { const p = plantId; api.kgupSurumler(p).then((v) => { if (bagdas(p)) setSurumler(v); }); };
   const [kiyas, setKiyas] = useState<KgupKiyas | null>(null);   // v2.503: bildirilen ↔ öneri
   const [yukleMesaj, setYukleMesaj] = useState<string | null>(null);
   // 29.10 (v2.506): dışa aktarma biçimi müşterinin dosyasından öğrenilebilir; v2.512: varsayılan artık resmî TPYS KGUP.csv ile birebir
   const [sablonMesaj, setSablonMesaj] = useState<string | null>(null);
   const sablonOgren = (dosya: File) => {
-    setSablonMesaj(null);
-    api.kgupSablonOgren(plantId, dosya).then((r) => {
+    setSablonMesaj(null); const p = plantId;
+    api.kgupSablonOgren(p, dosya).then((r) => {
+      if (!bagdas(p)) return;
       setSablonMesaj(`Öğrenildi: ${r.sablon.kolonlar.join(" · ")}; ayraç «${r.sablon.ayrac}», ondalık «${r.sablon.ondalik}».${r.eslesmeyen.length ? ` Yazılmayan kolonlar: ${r.eslesmeyen.join(", ")}.` : ""}${r.uyarilar.length ? ` ${r.uyarilar.join(" ")}` : ""}`);
-      api.kgupOnizleme(plantId, undefined, kgupKantil).then((v) => setKgup(v)).catch(() => {});
-    }).catch((e) => setSablonMesaj(String((e as Error).message ?? e)));
+      onizlemeYenile(p, kantilRef.current);
+    }).catch((e) => { if (bagdas(p)) setSablonMesaj(String((e as Error).message ?? e)); });
   };
   const sablonSifirla = () => {
-    setSablonMesaj(null);
-    api.kgupSablonSifirla(plantId).then(() => { setSablonMesaj("Varsayılan biçime dönüldü."); api.kgupOnizleme(plantId, undefined, kgupKantil).then((v) => setKgup(v)).catch(() => {}); })
-      .catch((e) => setSablonMesaj(String((e as Error).message ?? e)));
+    setSablonMesaj(null); const p = plantId;
+    api.kgupSablonSifirla(p).then(() => { if (!bagdas(p)) return; setSablonMesaj("Varsayılan biçime dönüldü."); onizlemeYenile(p, kantilRef.current); })
+      .catch((e) => { if (bagdas(p)) setSablonMesaj(String((e as Error).message ?? e)); });
   };
   const bildirilenYukle = (gun: string, dosya: File) => {
-    setYukleMesaj(null);
-    api.kgupBildirilenYukle(plantId, gun, dosya).then((r) => { setKiyas(r.kiyas); setYukleMesaj(r.kayit.yeni ? `Kaydedildi: bildirilen sürüm ${r.kayit.surum}, ${sayiTr(r.kayit.toplam_mwh, 1)} MWh.` : "Aynı içerik zaten kayıtlı."); surumleriYenile(); })
-      .catch((e) => setYukleMesaj(String((e as Error).message ?? e)));
+    setYukleMesaj(null); const p = plantId;
+    api.kgupBildirilenYukle(p, gun, dosya).then((r) => { if (!bagdas(p)) return; setKiyas(r.kiyas); setYukleMesaj(r.kayit.yeni ? `Kaydedildi: bildirilen sürüm ${r.kayit.surum}, ${sayiTr(r.kayit.toplam_mwh, 1)} MWh.` : "Aynı içerik zaten kayıtlı."); surumleriYenile(); })
+      .catch((e) => { if (bagdas(p)) setYukleMesaj(String((e as Error).message ?? e)); });
   };
   const [rv, setRv] = useState<KgupRevizyon | null | undefined>(() => bellekten.kgupRevizyon(plantId));   // v2.507 (F-10); 17.11 bayat-önce
   useEffect(() => {
@@ -107,17 +116,17 @@ export function Kgup({ plantId }: { plantId: string }) {
                   <select className="girdi" aria-label="Program seviyesi (kantil)" value={kgupKantil} onChange={(e) => setKgupKantil(e.target.value as KgupKantil)}>
                     {KGUP_KANTILLER.map((k) => <option key={k} value={k}>{k.toUpperCase()}{k === "p50" ? " (beklenen)" : k === "p10" ? " (temkinli)" : k === "p90" ? " (iddialı)" : ""}</option>)}
                   </select>
-                  <button className="dugme dugme-ana" disabled={kgupBekliyor} onClick={() => { setKgupHata(null); api.kgupIndir(plantId, undefined, kgupKantil).then(surumleriYenile).catch((e) => setKgupHata(String(e.message ?? e))); }}>KGÜP (CSV)</button>
+                  <button className="dugme dugme-ana" disabled={kgupBekliyor} onClick={() => { setKgupHata(null); { const p = plantId; api.kgupIndir(p, undefined, kgupKantil).then(() => { if (bagdas(p)) surumleriYenile(); }).catch(hataYaz(p)); } }}>KGÜP (CSV)</button>
                   {/* v2.512: EAK TPYS'de ayrı ekran ve ayrı dosya (EAK.csv; 09:00–15:30); kurulu güç farkı «kaynak yetersizliği» sütununda */}
-                  <button className="dugme" disabled={kgupBekliyor} title="TPYS «EAK giriş» ekranı için ayrı dosya (EAK.csv biçimi); bildirim saati 09:00–15:30" onClick={() => { setKgupHata(null); api.kgupIndir(plantId, undefined, kgupKantil, "eak").catch((e) => setKgupHata(String(e.message ?? e))); }}>EAK (CSV)</button>
+                  <button className="dugme" disabled={kgupBekliyor} title="TPYS «EAK giriş» ekranı için ayrı dosya (EAK.csv biçimi); bildirim saati 09:00–15:30" onClick={() => { setKgupHata(null); api.kgupIndir(plantId, undefined, kgupKantil, "eak").catch(hataYaz(plantId)); }}>EAK (CSV)</button>
                 </div>
               </div>
               {/* v2.275: toplayıcı/DSG çıktısı — bantlı saatlik ve 15 dk (2027 hazırlığı) */}
               <div>
                 <div className="etiket-ust">Toplayıcı / DSG</div>
                 <div className="dugme-sira">
-                  <button className="dugme" onClick={() => { setKgupHata(null); api.toplayiciIndir(plantId, "xlsx", 60).catch((e) => setKgupHata(String(e.message ?? e))); }}>Toplayıcı (Excel, saatlik)</button>
-                  <button className="dugme" onClick={() => { setKgupHata(null); api.toplayiciIndir(plantId, "csv", 15).catch((e) => setKgupHata(String(e.message ?? e))); }}>Toplayıcı (CSV, 15 dk)</button>
+                  <button className="dugme" onClick={() => { setKgupHata(null); api.toplayiciIndir(plantId, "xlsx", 60).catch(hataYaz(plantId)); }}>Toplayıcı (Excel, saatlik)</button>
+                  <button className="dugme" onClick={() => { setKgupHata(null); api.toplayiciIndir(plantId, "csv", 15).catch(hataYaz(plantId)); }}>Toplayıcı (CSV, 15 dk)</button>
                 </div>
               </div>
             </div>
@@ -148,7 +157,7 @@ export function Kgup({ plantId }: { plantId: string }) {
                           <td>{v.indiren ?? "API"}</td>
                           <td>{new Date(v.olusturma).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}</td>
                           <td title={v.sha256}>{v.sha256.slice(0, 12)}…</td>
-                          <td><button className="dugme" onClick={() => { setKgupHata(null); api.kgupSurumIndir(plantId, v.id).catch((e) => setKgupHata(String(e.message ?? e))); }}>İndir</button></td>
+                          <td><button className="dugme" onClick={() => { setKgupHata(null); api.kgupSurumIndir(plantId, v.id).catch(hataYaz(plantId)); }}>İndir</button></td>
                         </tr>))}
                     </tbody>
                   </table>
@@ -156,7 +165,7 @@ export function Kgup({ plantId }: { plantId: string }) {
               )}
             </details>
             {/* v2.503 (F-06): müşterinin TPYS'ye bildirdiği dosya — beyan kaydı + öneriyle saat saat kıyas */}
-            <details className="aciklama genis" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && kiyas === null) api.kgupKiyas(plantId, kgup.gun).then((v) => { if (v) setKiyas(v); }); }}>
+            <details className="aciklama genis" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && kiyas === null) { const p = plantId; api.kgupKiyas(p, kgup.gun).then((v) => { if (v && bagdas(p)) setKiyas(v); }); } }}>
               <summary>Bildirilen KGÜP ile kıyas</summary>
               <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>
                 TPYS'ye yüklediğiniz dosyayı buraya da yükleyin; beyan olarak değiştirilemez biçimde saklanır ve PVQuant önerisiyle saat saat kıyaslanır. TPYS kabulü burada doğrulanmaz.

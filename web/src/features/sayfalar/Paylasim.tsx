@@ -6,7 +6,7 @@ import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası t
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { useAbonelik } from "../../lib/abonelik";   // K5: abonelik notu (politika değişmez)
-import { abonelikNotu, basariMetni, dogrula, etkinSantral, globalSantralOku, imza, istekGovdesi, ozet, type PaylasimFormu } from "../../lib/paylasimSecim";   // K5 (§70 F6)
+import { abonelikNotu, basariMetni, dogrula, etkinSantral, globalSantralOku, imza, istekGovdesi, ozet, paylasimBugun, type PaylasimFormu } from "../../lib/paylasimSecim";   // K5 (§70 F6)
 
 /** v2.608 (Faz 5 F5-A) — PAYLAŞIM sayfası: «Kuruluşlar arası paylaşım» kartı Ayarlar'dan (Kurulus.tsx) TAŞINDI — bileşen ve mantığı
  *  aynen (bayat-önce liste, izin seçenekleri uçtan, yazma yalnız yönetici); Yönetim grubunda kendi hedefi, Ayarlar'da kalmadı (çift hedef yok). */
@@ -54,7 +54,7 @@ function Paylasimlar({ santraller }: { santraller: { id: string; ad: string }[] 
   const simdiImza = imza(form, etkin);
   const onayBayat = onay !== null && onay !== simdiImza;   // alan değişti → önceki onay geçersiz
   useEffect(() => { if (onay !== null && onayRef.current) onayRef.current.focus(); }, [onay]);
-  const bugun = new Date().toISOString().slice(0, 10);
+  const bugun = paylasimBugun();   // T4.5-C (D09-02): piyasa günü (sunucuyla aynı sınır); eskiden UTC günü
   const hatalar = dogrula(form, etkin, bugun);
   const yenile = () => { api.paylasimlar().then(setListe).catch((e) => setHata(String((e as Error).message ?? e))); };
   useEffect(yenile, []);
@@ -178,7 +178,7 @@ function Paylasimlar({ santraller }: { santraller: { id: string; ad: string }[] 
               </div>
             </div>
             <label className="girdi-etiket">Bitiş (isteğe bağlı)
-              <input className="girdi" type="date" value={bitis} onChange={(e) => setBitis(e.target.value)} /></label>
+              <input className="girdi" type="date" min={bugun} value={bitis} onChange={(e) => setBitis(e.target.value)} /></label>
             <label className="girdi-etiket">Takma ad (isteğe bağlı)
               <input className="girdi" value={takmaAd} onChange={(e) => setTakmaAd(e.target.value)} placeholder="ör. GES-A" /></label>
             <button className="dugme" type="submit" disabled={santraller === null || gonderiliyor || (onay !== null && !onayBayat)}>Paylaş</button>

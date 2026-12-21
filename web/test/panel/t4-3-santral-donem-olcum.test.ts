@@ -9,7 +9,10 @@ const oku = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
 
 /** T4.3 (19.12.2026) — Duet bağımsız denetimi F-01…F-04: aynı ayda santral değişimi, süren dönem/hesap zamanı, örnek zaman çizelgesi, üst şerit tazelik ışığı. */
 
-const D = (y: number, m: number, d: number, h = 12, mi = 0) => new Date(y, m - 1, d, h, mi);
+// T4.5-C (F-17): D(...) TSİ duvar saatidir (Europe/Istanbul, yıl boyu UTC+3) — mutlak an olarak kurulur. Eski tanım `new Date(y, m - 1, d, h, mi)` cihazın yerel
+// saatini kullanıyordu: beklentiler yalnız İstanbul cihazında «TSİ» anlamına geliyordu (UTC'de ürün de cihaz saatini kullandığı için tesadüfen geçiyor, Tokyo'da
+// düşüyordu). Ürün artık cihazdan bağımsız piyasa dilimini kullanır; aşağıdaki beklenti DEĞERLERİ değişmedi, yalnız girdinin anlamı sabitlendi.
+const D = (y: number, m: number, d: number, h = 12, mi = 0) => new Date(Date.UTC(y, m - 1, d, h - 3, mi));
 
 test("T4.3 F-02: hesap zamanı asla gelecekte değil — 03:54'te dünkü, 03:55'te bugünkü gece hesabı", () => {
   assert.equal(+sonGeceHesabi(D(2026, 12, 19, 3, 54)), +D(2026, 12, 18, 3, 55));
