@@ -48,6 +48,8 @@ def tablo_uret(df: pd.DataFrame, gun: date, uevcb: str, eak_mw: float, lat: floa
         p50 = p50[(p50.index >= d0) & (p50.index < d1)]
     dagitim_yontemi = getattr(p50, "attrs", {}).get("yontem") if adim == 15 else None   # v2.599: 15 dk satırlar dağıtımdır, çıktı künyesine yazılır
     yerel = p50.index.tz_convert(IST)
+    kirpmalar = _kirpma_izi({"P10": p10.reindex(p50.index) if p10 is not None else None, "P50": p50,
+                             "P90": p90.reindex(p50.index) if p90 is not None else None}, yerel, eak_mw, adim)   # P6 V2 T1: değerleri değiştirmez
     out = pd.DataFrame({"Tarih": yerel.strftime("%d.%m.%Y"), "Saat": yerel.hour, "Ceyrek": yerel.minute, "UEVCB": uevcb,
                         "P10_MW": (p10.reindex(p50.index).clip(upper=eak_mw).round(3).values if p10 is not None else None),
                         "P50_MW": p50.clip(upper=eak_mw).round(3).values,
@@ -57,7 +59,25 @@ def tablo_uret(df: pd.DataFrame, gun: date, uevcb: str, eak_mw: float, lat: floa
         out = out.drop(columns=["Ceyrek"])
     if dagitim_yontemi:
         out.attrs["dagitim_yontemi"] = dagitim_yontemi
-    return out.reset_index(drop=True)
+    out = out.reset_index(drop=True)
+    out.attrs["kirpmalar"] = kirpmalar   # P6 V2 T1: kolonlar ve değerler aynı; iz yalnız attrs içinde (dosyaya yazılmaz)
+    return out
+
+
+def _kirpma_izi(seriler: dict, yerel: pd.DatetimeIndex, eak_mw: float, adim: int) -> list[dict]:
+    """P6 V2 T1 — SAF. P10/P50/P90'ın EAK'ye kırpıldığı satırlar: {saat, [ceyrek], kantil, ham_mw, sinir_mw, neden}. Tablo değerlerine dokunmaz."""
+    out: list[dict] = []
+    for i in range(len(yerel)):
+        for kantil, s in seriler.items():
+            if s is None:
+                continue
+            v = s.iloc[i]
+            if pd.notna(v) and float(v) > float(eak_mw) + 1e-9:
+                k = {"saat": int(yerel[i].hour), "kantil": kantil, "ham_mw": round(float(v), 6), "sinir_mw": round(float(eak_mw), 6), "neden": "eak"}
+                if adim == 15:
+                    k["ceyrek"] = int(yerel[i].minute)
+                out.append(k)
+    return out
 
 
 def eslesme_uygula(tablo: pd.DataFrame, sablon: dict | None) -> pd.DataFrame:
@@ -102,8 +122,10 @@ def uret(tenant_id, plant: dict, gun: date, fmt: str = "csv", adim: int = 60, se
     pj = plant.get("params_json") or {}
     eak = eak_etkin(plant, gun)
     tablo = tablo_uret(df.set_index("ts_utc"), gun, pj.get("uevcb") or str(plant["id"])[:8].upper(), eak["eak_mw"], float(plant["lat"]), float(plant["lon"]), adim)
+    kirpmalar = list(tablo.attrs.get("kirpmalar") or [])   # P6 V2 T1: eşleme yeniden adlandırmasından önce alınır
     tablo = eslesme_uygula(tablo, pj.get("toplayici_sablon"))
     icerik, mime, uz = dosya(tablo, fmt)
     return {"gun": gun.isoformat(), "adim": adim, "satir": int(len(tablo)), "kosu": kosu, "eak": eak, "icerik": icerik, "mime": mime, "senaryo": senaryo_notu,
+            "kirpmalar": kirpmalar,   # P6 V2 T1: dosya içeriği aynı; iz yanıt alanında ve X-PVQ-Kirpma başlığında
             "dosya_adi": f"TOPLAYICI_{pj.get('uevcb') or 'UEVCB'}_{gun.isoformat()}_{adim}dk.{uz}",
             "not": "smartPulse/Volue resmî şablonu teyit edilemedi; kolon adları params_json.toplayici_sablon ile eşlenir"}

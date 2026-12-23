@@ -117,6 +117,32 @@ def saat_araliklari(saatler) -> str:
     return ", ".join(parcalar)
 
 
+def kirpma_izi(kirpmalar: list[dict], eak_kaynak: str | None = None) -> list[dict]:
+    """P6 V2 T1 — SAF. Çekirdeğin kırpma izini yanıt satırlarına çevirir: neden etiketi, kırpılan miktar ve EAK sınırının kaynağı eklenir.
+    «ham_mw» tahminin ilk değeridir; aynı saat iki sınıra da takıldıysa iki satır olur (önce kurulu güç, sonra EAK)."""
+    out = []
+    for k in kirpmalar or []:
+        out.append({"saat": int(k["saat"]), "ham_mw": float(k["ham_mw"]), "sinir_mw": float(k["sinir_mw"]), "neden": k["neden"],
+                    "neden_etiket": kg.KIRPMA_NEDENLERI.get(k["neden"], k["neden"]),
+                    "kirpilan_mw": round(float(k["ham_mw"]) - float(k["sinir_mw"]), 6) if k["neden"] != "negatif" else round(-float(k["ham_mw"]), 6),
+                    "sinir_kaynagi": (eak_kaynak if k["neden"] == "eak" else None)})
+    return out
+
+
+def kirpma_notu(iz: list[dict]) -> str | None:
+    """P6 V2 T1 — kırpma izinin tek cümlelik özeti (ekran ve dış API için); iz boşsa None."""
+    if not iz:
+        return None
+    parca = []
+    for neden, etiket in kg.KIRPMA_NEDENLERI.items():
+        saatler = sorted({k["saat"] for k in iz if k["neden"] == neden})
+        if saatler:
+            parca.append(f"{etiket}: saat {saat_araliklari(saatler)}")
+    n = len({k["saat"] for k in iz})
+    return (f"Program {n} saatte sınıra göre değiştirildi ({'; '.join(parca)}). Dosyaya sınırlanmış değer yazılır; "
+            "tahminin ilk değeri ve uygulanan sınır aşağıdaki listededir.")
+
+
 def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | None = None) -> dict:
     """Program tablosu + doğrulama + TPYS CSV metni. Koşu yoksa {'hata': ..., 'kod': 409}; eksik saat varsa {'hata', 'kod': 422, 'eksik_saatler'}."""
     import json as _j
@@ -168,7 +194,9 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
         oneri = dengesizlik_service.oneri_kantili(piyasa_service.fiyatlar(idx), dengesizlik_service.katsayilar(plant.get("params_json")))
     except Exception:   # noqa: BLE001 — öneri süsleme; KGÜP üretimi düşmez
         oneri = None
+    iz = kirpma_izi(son.kirpmalar, eak_bilgi.get("kaynak"))   # P6 V2 T1: yalnız ek alan; tablo, CSV ve uyarılar aynı
     return {"gun": gun.isoformat(), "kantil": kantil, "kosu": kosu, "uyarilar": uyarilar, "sicrama_saatleri": son.sicrama_saatleri,
+            "kirpmalar": iz, "kirpma_notu": kirpma_notu(iz),
             "dengeleme_birimi": dengeleme_birimi, "luy_istisna": bool(pj.get("luy_istisna")), "gip": gip, "oneri": oneri,
             "toplam_mwh": round(float(son.tablo["kgup_mwh"].sum()), 3), "eak": eak_bilgi,   # v2.275
             "satirlar": [{"saat": int(r.saat), "kgup_mwh": float(r.kgup_mwh), "eak_mw": float(r.eak_mw), "eak_mwh": float(r.eak_mw)}   # eak_mwh: eski alan adı (aynı değer, MW); yeni istemciler eak_mw okur

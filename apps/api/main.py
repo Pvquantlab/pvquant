@@ -2618,7 +2618,8 @@ def _toplayici_yaniti(tenant_id: str, plant_id: str, gun: str | None, fmt: str, 
     r = toplayici_service.uret(tenant_id, row, g, fmt, adim)
     if "hata" in r:
         raise HTTPException(409, r["hata"])
-    return Response(content=r["icerik"], media_type=r["mime"], headers={"Content-Disposition": _indirme_basligi(r["dosya_adi"]), "X-PVQ-Not": "toplayici sablonu"})
+    return Response(content=r["icerik"], media_type=r["mime"], headers={"Content-Disposition": _indirme_basligi(r["dosya_adi"]), "X-PVQ-Not": "toplayici sablonu",
+                                                                         "X-PVQ-Kirpma": str(len(r.get("kirpmalar") or []))})   # P6 V2 T1: EAK'ye kırpılan satır sayısı (dosya aynı)
 
 
 @app.get("/v1/plants/{plant_id}/toplayici")

@@ -88,6 +88,13 @@ class KgupSonucu:
     sicrama_saatleri: list[int]
     uyarilar: list[str] = field(default_factory=list)
     eksik_saatler: list[int] = field(default_factory=list)   # tahmini olmayan saatler (dosya üretilmez)
+    # P6 V2 T1: program_uret'in değeri değiştirdiği her saat — {saat, ham_mw, sinir_mw, neden}; neden KIRPMA_NEDENLERI anahtarı. Tablo ve CSV bundan etkilenmez.
+    kirpmalar: list[dict] = field(default_factory=list)
+
+
+# P6 V2 T1: kırpma izi nedenleri (sıra = uygulanma sırası). «ham_mw» her kayıtta tahminin ilk değeridir; aynı saat iki sınıra da takılırsa iki kayıt olur.
+KIRPMA_NEDENLERI = {"negatif": "sıfırın altındaki tahmin", "kurulu_guc": "kurulu güç", "bakim": "bakım saati", "eak": "EAK"}
+_KIRPMA_PAYI = 1e-9
 
 
 def piyasa_gunu(gun: str | pd.Timestamp) -> pd.DatetimeIndex:
@@ -106,6 +113,14 @@ def program_uret(tahmin_mw: pd.Series, gun: str, uevcb: str, kurulu_guc_mw: floa
     eksik = [int(h) for h in np.where(k.isna().values)[0]]
     if eksik:
         uyar.append(f"{len(eksik)} saat tahmin yok (saat {', '.join(map(str, eksik))}) → dosya üretilmez; 0 yazılmaz"); k = k.fillna(0.0)
+    ham = k.copy(); kirp: list[dict] = []   # T1: kırpma izi (değerleri değiştirmez)
+
+    def _iz(h: int, sinir: float, neden: str) -> None:
+        kirp.append({"saat": int(idx.hour[h]), "ham_mw": round(float(ham.iloc[h]), 6), "sinir_mw": round(float(sinir), 6), "neden": neden})
+    for h in np.where(ham.values < -_KIRPMA_PAYI)[0]:
+        _iz(int(h), 0.0, "negatif")
+    for h in np.where(ham.values > float(kurulu_guc_mw) + _KIRPMA_PAYI)[0]:
+        _iz(int(h), float(kurulu_guc_mw), "kurulu_guc")
     k = k.clip(lower=0.0, upper=kurulu_guc_mw)
     if eak_mw is None:
         eak = pd.Series(kurulu_guc_mw, index=idx)
@@ -115,12 +130,18 @@ def program_uret(tahmin_mw: pd.Series, gun: str, uevcb: str, kurulu_guc_mw: floa
         e = eak_mw.copy(); e.index = e.index.tz_convert(IST) if e.index.tz is not None else e.index.tz_localize("UTC").tz_convert(IST)
         eak = e.reindex(idx).fillna(kurulu_guc_mw)
     if bakim_saatleri:
+        for h in bakim_saatleri:
+            if float(k.iloc[h]) > _KIRPMA_PAYI:
+                _iz(int(h), 0.0, "bakim")
         eak.iloc[bakim_saatleri] = 0.0; k.iloc[bakim_saatleri] = 0.0; uyar.append(f"bakım saatleri {bakim_saatleri}: KGÜP ve EAK 0")
+    for h in np.where(k.values > eak.values + _KIRPMA_PAYI)[0]:
+        _iz(int(h), float(eak.iloc[h]), "eak")
+    kirp.sort(key=lambda x: x["saat"])   # kararlı sıralama: aynı saatte uygulanma sırası korunur
     k = pd.concat([k, eak], axis=1).min(axis=1)   # KGÜP ≤ EAK
     fark = k.diff().abs().fillna(0.0)
     sicrama = [int(h) for h in np.where(fark.values >= SICRAMA_ESIK_MWH)[0]]
     tablo = pd.DataFrame({"tarih": idx.date, "saat": idx.hour, "uevcb": uevcb, "kgup_mwh": np.round(k.values, 3), "eak_mw": np.round(eak.values, 3)})
-    return KgupSonucu(tablo, sicrama, uyar, eksik)
+    return KgupSonucu(tablo, sicrama, uyar, eksik, kirp)
 
 
 def ceyrek_dilimle(sonuc: KgupSonucu, tahmin_15dk_mw: pd.Series | None = None) -> pd.DataFrame:

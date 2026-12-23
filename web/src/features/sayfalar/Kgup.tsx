@@ -5,6 +5,7 @@ import type { KgupRevizyon, KgupOnizleme, KgupSurum, KgupKiyas, PortfoySantralPr
 import { Kart, Sayfa, sayiTr } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { Meta } from "../../lib/Meta";
+import { kirpmaListesi } from "../../lib/kgupIz";   // P6 V2 T1: kırpma izi metni
 
 /** v2.608 (Faz 5 F5-A) — KGÜP sayfası: «Üretim programı (KGÜP) — yarının saatlik programı» ve «Bugünün programı — revizyon önerisi»
  *  kartları Tahminler'den TAŞINDI (bileşen gövdeleri, api çağrıları ve durumlar aynen; Tahminler'de yalnız bağlantı kaldı). Piyasa ve
@@ -136,6 +137,13 @@ export function Kgup({ plantId }: { plantId: string }) {
               {kgup.sablon && ` Dosya biçimi: ${kgup.sablon.kaynak ? "müşteri dosyasından öğrenildi" : "TPYS şablonu (KGUP.csv, EAK.csv)"}.`}{kgup.sha256 && <> Dosya özeti (SHA-256): <span className="kimlik">{kgup.sha256.slice(0, 12)}…</span></>}
             </p>
             {kgup.uyarilar.length > 0 && <ul className="not-listesi uyari">{kgup.uyarilar.map((u) => <li key={u}>{u}</li>)}</ul>}
+            {/* P6 V2 T1: kırpma izi — tahminin ilk değeri ve uygulanan sınır; dosyadaki değer değişmez */}
+            {kgup.kirpmalar && kgup.kirpmalar.length > 0 && (() => { const iz = kirpmaListesi(kgup.kirpmalar); return (
+              <details className="aciklama genis" open>
+                <summary>Sınıra göre değiştirilen saatler ({sayiTr(iz.saat)})</summary>
+                {kgup.kirpma_notu && <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>{kgup.kirpma_notu}</p>}
+                <ul className="not-listesi">{iz.satirlar.map((m) => <li key={m}>{m}</li>)}{iz.kalan > 0 && <li>ve {sayiTr(iz.kalan)} satır daha</li>}</ul>
+              </details>); })()}
             {kgup.sicrama_saatleri.length > 0 && <p className="t-ikincil" style={{ margin: "8px 0 0" }}>≥200 MWh ani değişim: saat {kgup.sicrama_saatleri.join(", ")}; dosyada 15 dakikalık adımlar.</p>}
             {/* v2.502 (F-06): sürüm geçmişi — her indirme değiştirilemez kayıt; aynı içerik yeni sürüm açmaz; dosya bayt bayt geri alınır */}
             <details className="aciklama genis" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && surumler === undefined) surumleriYenile(); }}>   {/* 17.11: açılınca istenir */}
