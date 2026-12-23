@@ -87,7 +87,7 @@ test("C: yıl sonundan sonra otomatik sonuç, yeni pencere ya da mod açılış�
 test("C: 2027 kural belirsizliği metinleri yerinde", () => {
   assert.match(oku("features/sayfalar/Dogruluk.tsx"), /dz\.kural\?\.belirsiz_2027 && " 1\.1\.2027 sonrası kural metni hukuken belirsiz; 2026 kuralı sürdürüldü\."/);
   for (const f of ["features/sayfalar/portfoy/GenelBakis.tsx", "features/sayfalar/portfoy/NetlesmeMaliyet.tsx"]) assert.match(oku(f), /kural_durumu === "belirsiz_2027"/, f);
-  assert.match(oku("features/sayfalar/Portfoyler.tsx"), /2027 oranı yayımlanınca güncellenir/);
+  assert.match(oku("features/sayfalar/Portfoyler.tsx"), /2026'da %5; 1 Ocak 2027'den %4,9 \(Karar 15046\)/);   // M2: «2027 oranı yayımlanınca güncellenir» notu yayımlanan oranla değişti (teknik/05 satır 18); koruma eşdeğer: üye eşiği notu yerinde ve yayımlanan oranı taşıyor
   const py = readFileSync(depo + "src/pvquant/services/dengesizlik_service.py", "utf8");
   assert.match(py, /1\.1\.2027 m\.110 metni hukuken belirsiz \(varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım\)/);
 });

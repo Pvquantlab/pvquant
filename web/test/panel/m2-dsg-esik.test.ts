@@ -33,6 +33,8 @@ test("eşik ekranlarında yuvarlayan kalıp kalmadı", () => {
   assert.doesNotMatch(n, /2027 oranı yayımlanmadı|2027 için üye eşiği/, "oran yayımlandı; yayımlanmadı metni kalmadı");
   assert.match(kaynak("features/sayfalar/Hakkinda.tsx"), /\{oranTr\(r\.dsg_esik\)\}/, "Hakkında kural tablosu oranı kayıpsız yazar");
   assert.doesNotMatch(kaynak("features/sayfalar/Hakkinda.tsx"), /sayiMi\(r\.dsg_esik, 2\)/);
+  assert.match(kaynak("features/sayfalar/Portfoyler.tsx"), /1 Ocak 2027'den %4,9 \(Karar 15046\)/);
+  assert.doesNotMatch(kaynak("features/sayfalar/Portfoyler.tsx"), /2027 oranı yayımlanınca güncellenir/);
 });
 
 for (const [ad, beklenen, karar, donemAd] of [["2025-06-10", "%10", "32755", "10 Haziran 2025"], ["2026-12-30", "%5", "13869", "30 Aralık 2026"], ["2027-01-02", "%4,9", "15046", "2 Ocak 2027"]] as const) {
