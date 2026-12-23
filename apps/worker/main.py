@@ -666,7 +666,10 @@ def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
             else:
                 d_on = sd.donem(tid, pid, onceki, bugun=bugun) if pf["tur"] == "dsg" else None
                 fk = pfs.donem(tid, pid, onceki, bugun=bugun, dsg_sonuc=d_on, kapanis_oku=False)
-            if fk.get("durum") == "ok" and fk["toplam"]["tutar_tl"] is not None and fk["meta"].get("hesap_durumu") in ("tam", "kismi"):
+            from pvquant.ext.turkiye import on_hesap as _oh
+            if fk.get("durum") == "ok" and _oh.kesin_engeli(fk):   # K-1 (M4b): 2027 saati içeren ayın sonucu ön hesaptır — kapanış (kesin kayıt) yazılmaz; ara kayıt etiketiyle servis edilir
+                parca.append(f"kapanis {onceki}: yazılmadı ({_oh.ETIKET})")
+            elif fk.get("durum") == "ok" and fk["toplam"]["tutar_tl"] is not None and fk["meta"].get("hesap_durumu") in ("tam", "kismi"):
                 pv.sonuc_kaydet(tid, pid, "kapanis", {"kod": onceki, "bas": fk["donem"]["bas"], "bit": fk["donem"]["bit"]}, fk, {**fk["meta"], "kapanis": True})
                 parca.append(f"kapanis {onceki}: {fk['toplam']['tutar_tl']} TL ({fk['meta']['hesap_durumu']})")
             else:

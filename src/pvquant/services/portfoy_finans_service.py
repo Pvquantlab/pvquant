@@ -8,6 +8,7 @@ import pandas as pd
 
 from pvquant.ext.platform import finans as fn
 from pvquant.ext.platform import portfoy_finans as pf
+from pvquant.ext.turkiye import on_hesap as _oh  # K-1 (M4b)
 from pvquant.services import finansal_etki_service as fe
 from pvquant.services import kural_sicili_service as _kss  # v2.600 (F4-F): sonuç meta damgası
 from pvquant.services import portfoy_dsg_service as sd
@@ -26,6 +27,13 @@ def kapanis_kaydi(tenant_id, portfoy_id, donem_kodu: str) -> dict | None:
     out = dict(r["sonuc_json"] or {})
     out["kayitli"] = True; out["kesin"] = True
     out["kayit"] = {"id": r["id"], "hesap_zamani": r["hesap_zamani"], "tur": "kapanis", "revizyon_no": r.get("revizyon_no"), "neden": r.get("neden")}
+    # K-1 (M4b, ON-06): 2027 teslim günü içeren ve K-1 damgası taşımayan (M öncesi yazılmış) kapanış kaydı teyitsiz EDT içerebilir — kayıt DEĞİŞTİRİLMEZ,
+    # ama KESİN sunulmaz: `kesin=False` ve makinece okunur ön hesap durumu eklenir (tutarlar kayıttaki gibi; ayrıştırılamaz → `eski_kayit`).
+    bas, bit = _kss._gun(r.get("donem_bas")), _kss._gun(r.get("donem_bit"))
+    if bas and bit and ((out.get("meta") or {}).get("k1") != _oh.SURUM or _oh.kesin_engeli(out)):
+        d_on = out.get("on_hesap") or _oh.donem_durumu(bas, bit, eski_kayit=True)
+        if d_on:
+            out["kesin"] = False; out["on_hesap"] = d_on
     return out
 
 
@@ -99,6 +107,8 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
             # Koruma BURADADIR; `fe.son` (tek santral yolu) değişmedi.
             if o is not None and _kss.ara_kayit_reddi(o.get("meta"), dn["bit"] - timedelta(days=1)):
                 o = None; kimlik_reddi.append(p["name"])
+            if o is not None and _oh.etiketsiz_2027_kaydi(o):   # K-1 (ON-06): etiketsiz teyitsiz tutar taşıyabilecek kayıt toplanmaz → hafif yeniden hesap
+                o = None
             if o is None:
                 o = fe.ozet(tenant_id, plant, dn["kod"], uretim, bugun, hafif=True); kaynak[p["name"]] = "anında"
             else:
@@ -128,7 +138,30 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
                          # v2.601 (F4-G): girdi referansları — santral başına kayıt/anında + girdi sha, DSG fiyat damgası; hesap durumu en zayıf üye
                          "cikti_surumu": fe.CIKTI_SURUMU, "girdi": _girdi_referanslari(ozetler, kaynak, dsg),
                          "hesap_durumu": _hesap_durumu(ozetler, dsg if dsg and dsg.get("durum") == "ok" else None)}})
+    # K-1 (M4b): portföy sonucunun ön hesap durumu — santrallerin ve (varsa) DSG hesabının durumlarından; toplamlara ön hesap GİRMEZ (pf.birlestir)
+    on = _on_hesap_portfoy(ozetler, dsg if dsg and dsg.get("durum") == "ok" else None, dn)
+    out["on_hesap"] = on; out["meta"]["k1"] = _oh.SURUM; out["meta"]["on_hesap"] = on
+    if on:
+        out["kesin"] = False
     return out
+
+
+def _on_hesap_portfoy(ozetler: dict, dsg: dict | None, dn: dict) -> dict | None:
+    """K-1 (M4b): üye santrallerin FEM ön hesap durumları (2027 saatlerinin EDT'si, toplanmayan bileşen) ve DSG hesabının durumu tek sözlükte.
+    `santral_tutar_tl` yalnız HER ön hesaplı santralin tutarı varsa toplamdır (eksik 0 sayılmaz); DSG tutarları `dsg` altında aynen."""
+    sant = {ad: o["on_hesap"] for ad, o in ozetler.items() if isinstance(o, dict) and isinstance(o.get("on_hesap"), dict) and o["on_hesap"].get("durum") == _oh.DURUM}
+    d_on = (dsg or {}).get("on_hesap") if dsg else None
+    if not sant and not d_on:
+        return None
+    a = _oh.donem_araligi(dn["bas"], dn["bit"])
+    if a is None:   # dönem künyesi ile saat bayrağı ayrışırsa (saat dilimi) durumların kendi dönemi
+        ilk = min(date.fromisoformat(x["donem"]["bas"]) for x in [*sant.values(), *([d_on] if d_on else [])]); son = max(date.fromisoformat(x["donem"]["bit"]) for x in [*sant.values(), *([d_on] if d_on else [])])
+    else:
+        ilk, son = a
+    tutarlar = [v.get("tutar_tl") for v in sant.values()]
+    return _oh.durum(ilk, son, None, santral_sayisi=len(sant), santraller=sorted(sant),
+                     santral_tutar_tl=(round(sum(float(t) for t in tutarlar), 2) if tutarlar and all(t is not None for t in tutarlar) else None),
+                     dsg=({k: d_on.get(k) for k in ("tutarlar", "kesin_tutarlar", "saat", "kesin_saat", "donem")} if d_on else None))
 
 
 def _kimlik_birlesimi(ozetler: dict, dsg: dict | None) -> str | None:

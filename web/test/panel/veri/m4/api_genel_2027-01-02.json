@@ -1,0 +1,551 @@
+{
+ "belirsiz_gerekce": "(i) m.110(1)-(2): RG 21.1.2025-32789 Md.13 (tek EDT_f; V/B/AFL ve EDTA/EDTB kalkar) yürürlük tarihi RG'de 1.1.2027 yazılı, ama 33122/33405 aynı fıkraları sonradan yeniden yazdı — ilişkisi hukuken belirsiz; tek k/l kararı yok (üç aylık duyuru süresinin 1.10.2026'da dolması çıkarım). (ii) m.110(3)-(4): Md.13 KÜPST'yi 15 dakikalık «ç» bazına alır; «ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2028'den önce başlatılmaz (RG 05.12.2026-33451 Md.5), fiilî başlangıç ilan edilmedi. (iv) SMF_N/SMF_P çeyrek SMF ister; Karar 14968 Şeffaflık'ta SMF'yi yalnız saatlik listeler. Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; RG'ler izlenir (kanıt kesimi 22.12.2026; haftalık RG taraması; T-06, AK-0018). Bu belirsizlik dengesizlik formülüne aittir; DSG üye eşiği ayrı kayıttır (dsg.esik).",
+ "donem": {
+  "bas": "2027-01-02",
+  "bas_utc": "2027-01-01T21:00:00+00:00",
+  "bit": "2027-01-03",
+  "bit_utc": "2027-01-02T21:00:00+00:00",
+  "etiket": "2 Ocak 2027",
+  "gun": 1,
+  "kirpildi": false,
+  "kod": "2027-01-02",
+  "saat": 24,
+  "suruyor": false,
+  "takvim_bit": "2027-01-03",
+  "takvim_gun": 1,
+  "takvim_saat": 24,
+  "tur": "gun",
+  "tz": "Europe/Istanbul"
+ },
+ "durum": "ok",
+ "eylem_notu": "Öneriler ayrı yükleniyor",
+ "eylemler": [],
+ "finans": {
+  "ara_not": null,
+  "bakislar": {
+   "h_disi_tek_basina_tl": 0.0,
+   "kural_H_tl": 1091.0,
+   "netlesme_farki_H_tl": 54.0,
+   "not": "Tek başına ve DSG içi tutarlar aynı saat kümesinde (H); H dışı saatlerde ölçümü olan üye tek başına sayılır, netleşme varsayılmaz; ölçümü olmayan üye o saatte hesaba girmez (sıfır uydurulmaz). Netleşme farkı yalnız H'de ve bilgi satırıdır.",
+   "portfoy_dengesizlik_tl": 1091.0,
+   "saat_kumesi": {
+    "beklenen_saat": 24,
+    "eksik_saat": {
+     "Sentetik A": 0,
+     "Sentetik B": 0
+    },
+    "h_disi_saat": 0,
+    "h_disi_uye": {
+     "Sentetik A": 0.0,
+     "Sentetik B": 0.0
+    },
+    "h_saat": 24
+   },
+   "tek_basina_H_tl": 1037.0
+  },
+  "eski_bicim": [],
+  "gorunum": "nakit",
+  "hesap_durumu": "senaryo",
+  "hesap_zamani": null,
+  "isaret": "artı = santral lehine (alacak), eksi = santral aleyhine (borç)",
+  "kalemler": [
+   {
+    "ad": "Enerji satışı",
+    "kod": "satis_geliri",
+    "nitelik": "senaryo",
+    "taban": "pozisyon_ptf",
+    "toplanir": true,
+    "tutar_tl": 27393.79
+   },
+   {
+    "ad": "Enerji dengesizlik tutarı (bağımsız santral toplamı)",
+    "kod": "dengesizlik",
+    "nitelik": "eksik",
+    "taban": null,
+    "toplanir": true,
+    "tutar_tl": null
+   },
+   {
+    "ad": "KGÜP sapma tutarı (santral bazında)",
+    "kod": "kupst",
+    "nitelik": "senaryo",
+    "taban": null,
+    "toplanir": true,
+    "tutar_tl": -64.39
+   },
+   {
+    "ad": "Enerji dengesizlik tutarı (DSG uzlaştırması: ortak saatlerde grup, kalan saatlerde tek başına) (Ön hesap — kurum teyidi bekliyor)",
+    "kod": "dengesizlik_on_hesap_dsg",
+    "nitelik": "senaryo",
+    "taban": "edt_brut",
+    "toplanir": false,
+    "tutar_tl": 1091.0
+   },
+   {
+    "ad": "Enerji dengesizlik tutarı (DSG içi, ortak saatler)",
+    "kod": "dengesizlik_dsg",
+    "nitelik": "senaryo",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": 1091.0
+   },
+   {
+    "ad": "Netleşme farkı (ortak saatlerde: DSG içi − tek başına)",
+    "kod": "netlesme_farki",
+    "nitelik": "senaryo",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": 54.0
+   },
+   {
+    "ad": "Sözleşmesel dağılım — Ön hesap — kurum teyidi bekliyor",
+    "kod": "sozlesmesel_dagilim",
+    "nitelik": "senaryo",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": 1091.0
+   },
+   {
+    "ad": "Üretim düşüklüğü (gelir kaybı tahmini)",
+    "kod": "uretim_dusuklugu",
+    "nitelik": "eksik",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": null
+   },
+   {
+    "ad": "Kullanılabilirlik sözleşme açığı",
+    "kod": "sozlesme_acigi",
+    "nitelik": "eksik",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": null
+   },
+   {
+    "ad": "Enerji dengesizlik tutarı (resmî bildirim)",
+    "kod": "dengesizlik_resmi",
+    "nitelik": "eksik",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": null
+   },
+   {
+    "ad": "KGÜP sapma tutarı (resmî bildirim)",
+    "kod": "kupst_resmi",
+    "nitelik": "eksik",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": null
+   },
+   {
+    "ad": "Teminat göstergesi",
+    "kod": "teminat",
+    "nitelik": "eksik",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": null
+   },
+   {
+    "ad": "İleriye dönük maruziyet (senaryo)",
+    "kod": "ileri_maruziyet",
+    "nitelik": "eksik",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": null
+   },
+   {
+    "ad": "Enerji dengesizlik tutarı, 2027 saatleri (Ön hesap — kurum teyidi bekliyor) — santral toplamı",
+    "kod": "dengesizlik_on_hesap",
+    "nitelik": "senaryo",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": 1037.19
+   },
+   {
+    "ad": "Hesaplanan − resmî bildirim (fark)",
+    "kod": "resmi_fark",
+    "nitelik": "eksik",
+    "taban": null,
+    "toplanir": false,
+    "tutar_tl": null
+   }
+  ],
+  "kapsam": {
+   "rejim_alt_toplam": {
+    "ptf": {
+     "nitelik": "senaryo",
+     "santral": 2,
+     "tutar_tl": 27329.4
+    }
+   },
+   "saat_tamlik": {
+    "etiket": "tam",
+    "kismi_santral": [],
+    "tam_santral": 2
+   },
+   "santral_saat_beklenen": 48,
+   "santral_saat_kapsam": 48,
+   "santral_saat_kapsama_pct": 100.0
+  },
+  "kaynak": "donem",
+  "kesin": false,
+  "kismi": {
+   "etiket": "tam",
+   "santraller": []
+  },
+  "kural_durumu": "belirsiz_2027",
+  "net": {
+   "etiket": "enerji satışı + DSG uzlaştırması (ortak saatlerde grup, kalan saatlerde tek başına) + KGÜP sapma tutarı (bağımsız dengesizlik tutarının yerine)",
+   "nitelik": "senaryo",
+   "tutar_tl": 27329.4
+  },
+  "nitelik": "senaryo",
+  "not": null,
+  "on_hesap": {
+   "belirsiz_2027": true,
+   "donem": {
+    "bas": "2027-01-02",
+    "bit": "2027-01-02"
+   },
+   "dsg": {
+    "donem": {
+     "bas": "2027-01-02",
+     "bit": "2027-01-02"
+    },
+    "kesin_saat": 0,
+    "kesin_tutarlar": null,
+    "saat": 24,
+    "tutarlar": {
+     "edt_bireysel_tl": 674.0,
+     "edt_dsg_tl": 1091.0,
+     "edt_grup_tl": 416.0,
+     "edt_tek_tl": 1037.0,
+     "netlesme_farki_tl": 54.0
+    }
+   },
+   "durum": "on_hesap",
+   "etiket": "Ön hesap — kurum teyidi bekliyor",
+   "formul_dayanagi": "2026 dengesizlik formülü 2027 saatlerine uygulandı (kurum teyidi bekleniyor). Uygulanan formülün dayanağı: DUY m.110(1)-(2) (RG 29.12.2025-33122 Md.17); Karar 14030 (k/l); Karar 14911 (V = 100; «yayımı takip eden fatura dönemi» → 1.11.2026 çıkarım, EPİAŞ uygulama duyurusu bulunamadı); EPİAŞ günlük bülteni 01.11.2026 12:00 P(+) = 94,00 = 100·(1−0,06) — V = 100 ile tutarlı; ikinci bağımsız kaynak (müşteri Kasım bildirimi) beklenir (T-05, AK-0015); EDTA/EDTB dönem bazlı max/min (RG 19.10.2026-33405 Md.22); AFL 4500: Karar 14459 (RG 3.4.2026-33213 s.47)",
+   "kesin_kullanim": false,
+   "kod": "edt_2027_teyitsiz",
+   "kullanim_notu": "Ön hesap: 1.1.2027 sonrası saatlerde dengesizlik formülü için kurum teyidi bekleniyor; tutar 2026 formülüyle hesaplandı. Kesin toplam, kapanış, rapor toplamı, fatura, kesin üye payı ve uyarı eşiği olarak kullanılmaz.",
+   "saat": null,
+   "santral_sayisi": 2,
+   "santral_tutar_tl": 1037.19,
+   "santraller": [
+    "Sentetik A",
+    "Sentetik B"
+   ],
+   "surum": "k1-1"
+  },
+  "rejimler": {
+   "ptf": {
+    "nitelik": "senaryo",
+    "santral": 2,
+    "tutar_tl": 27329.4
+   }
+  },
+  "satis": {
+   "ad": "Enerji satışı",
+   "kod": "satis_geliri",
+   "nitelik": "senaryo",
+   "taban": "pozisyon_ptf",
+   "toplanir": true,
+   "tutar_tl": 27393.79
+  },
+  "toplam": {
+   "nitelik": "senaryo",
+   "tutar_tl": 27329.4
+  },
+  "toplama_girmeyen": []
+ },
+ "finans_durumu": "ok",
+ "finans_notu": null,
+ "gunluk": [
+  {
+   "eksik": false,
+   "gerceklesen_mwh": 10.802,
+   "gun": "2027-01-02",
+   "program_mwh": 10.332,
+   "saat": 24,
+   "sapma_mwh": 0.471
+  }
+ ],
+ "kpi": {
+  "dengesizlik": {
+   "etiket": "DSG içinde (Ön hesap — kurum teyidi bekliyor)",
+   "on_hesap": true,
+   "santral_toplami_kismi": false,
+   "santral_toplami_tl": null,
+   "tek_basina_tl": 1037.0,
+   "tl": 1091.0
+  },
+  "kurulu_mw": 1.6,
+  "santral": 2,
+  "sapma": {
+   "karsit_mwh": null,
+   "mwh": 0.472,
+   "pct": 4.57
+  },
+  "tam_veri_pct": 100.0,
+  "yarin": {
+   "bekliyor": true,
+   "dogrulama": null,
+   "neden": "yükleniyor",
+   "p10": null,
+   "p50": null,
+   "p90": null
+  }
+ },
+ "kural_durumu": "belirsiz_2027",
+ "meta": {
+  "finans_meta": {
+   "cikti_surumu": "1.2",
+   "girdi": {
+    "dsg_fiyat": {
+     "epias_saat": 0,
+     "itibariyle": null,
+     "senaryo_saat": 24,
+     "sha16": "9a2d5fa35974b39d"
+    },
+    "santraller": {
+     "Sentetik A": {
+      "girdi_sha16": "c21823bb07ad2288",
+      "hata": null,
+      "hesap_durumu": "senaryo",
+      "kayit_id": null,
+      "kaynak": "anında"
+     },
+     "Sentetik B": {
+      "girdi_sha16": "ca2a59dd519833a9",
+      "hata": null,
+      "hesap_durumu": "senaryo",
+      "kayit_id": null,
+      "kaynak": "anında"
+     }
+    },
+    "sha16": "762fc084cf9d7c40"
+   },
+   "gorunum": "santraller",
+   "hesap_durumu": "senaryo",
+   "k1": "k1-1",
+   "kimlik_reddi": [],
+   "kural_sicili_sha": "d00970ac9a65fe11",
+   "kural_sicili_surumu": "2026-12-22-M3",
+   "kural_surumu_tam": "edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg4_9 | edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg4_9",
+   "on_hesap": {
+    "belirsiz_2027": true,
+    "donem": {
+     "bas": "2027-01-02",
+     "bit": "2027-01-02"
+    },
+    "dsg": {
+     "donem": {
+      "bas": "2027-01-02",
+      "bit": "2027-01-02"
+     },
+     "kesin_saat": 0,
+     "kesin_tutarlar": null,
+     "saat": 24,
+     "tutarlar": {
+      "edt_bireysel_tl": 674.0,
+      "edt_dsg_tl": 1091.0,
+      "edt_grup_tl": 416.0,
+      "edt_tek_tl": 1037.0,
+      "netlesme_farki_tl": 54.0
+     }
+    },
+    "durum": "on_hesap",
+    "etiket": "Ön hesap — kurum teyidi bekliyor",
+    "formul_dayanagi": "2026 dengesizlik formülü 2027 saatlerine uygulandı (kurum teyidi bekleniyor). Uygulanan formülün dayanağı: DUY m.110(1)-(2) (RG 29.12.2025-33122 Md.17); Karar 14030 (k/l); Karar 14911 (V = 100; «yayımı takip eden fatura dönemi» → 1.11.2026 çıkarım, EPİAŞ uygulama duyurusu bulunamadı); EPİAŞ günlük bülteni 01.11.2026 12:00 P(+) = 94,00 = 100·(1−0,06) — V = 100 ile tutarlı; ikinci bağımsız kaynak (müşteri Kasım bildirimi) beklenir (T-05, AK-0015); EDTA/EDTB dönem bazlı max/min (RG 19.10.2026-33405 Md.22); AFL 4500: Karar 14459 (RG 3.4.2026-33213 s.47)",
+    "kesin_kullanim": false,
+    "kod": "edt_2027_teyitsiz",
+    "kullanim_notu": "Ön hesap: 1.1.2027 sonrası saatlerde dengesizlik formülü için kurum teyidi bekleniyor; tutar 2026 formülüyle hesaplandı. Kesin toplam, kapanış, rapor toplamı, fatura, kesin üye payı ve uyarı eşiği olarak kullanılmaz.",
+    "saat": null,
+    "santral_sayisi": 2,
+    "santral_tutar_tl": 1037.19,
+    "santraller": [
+     "Sentetik A",
+     "Sentetik B"
+    ],
+    "surum": "k1-1"
+   },
+   "sozlesme_anlik": [],
+   "surum": "2026-12-04",
+   "taze": false,
+   "uretim_girdisi": "santral ayarı",
+   "uyelik_anlik": [
+    {
+     "dogrulama": "dogrulandi",
+     "dogrulama_etkin": "dogrulandi",
+     "gecerli_bas": "2025-01-01",
+     "gecerli_bit": null,
+     "karar_veren_id": "00000000-0000-4000-8000-0000000000b1",
+     "karar_zamani": "2026-12-22T13:20:15.281587+00:00",
+     "kaynak": "beyan",
+     "olusturan_id": "00000000-0000-4000-8000-00000000a680",
+     "onay_durumu": "onaylandi",
+     "plant_id": "e072f9d3-1122-4d17-bcbb-861120e4d01e",
+     "santral": "Sentetik A"
+    },
+    {
+     "dogrulama": "dogrulandi",
+     "dogrulama_etkin": "dogrulandi",
+     "gecerli_bas": "2025-01-01",
+     "gecerli_bit": null,
+     "karar_veren_id": "00000000-0000-4000-8000-0000000000b1",
+     "karar_zamani": "2026-12-22T13:20:15.281587+00:00",
+     "kaynak": "beyan",
+     "olusturan_id": "00000000-0000-4000-8000-00000000a680",
+     "onay_durumu": "onaylandi",
+     "plant_id": "1f5fc3bc-549d-40c8-8597-6ac02fa6d04f",
+     "santral": "Sentetik B"
+    }
+   ]
+  },
+  "gorunum": "nakit",
+  "isaret": "artı = santral lehine (alacak), eksi = santral aleyhine (borç)",
+  "kaynaklar": {
+   "finans": "portfoy_finans_service.donem (kapanış kaydı önce; Faz 2 motoru)",
+   "sapma": "portfoy_sapma_service.donem",
+   "yarin": "portfoy_tahmin_service.saatlik (program kuralı)"
+  },
+  "parca": "hafif",
+  "sapma_meta": {
+   "isaret": {
+    "fizik_sapma": "gerçekleşen − fizik beklentisi",
+    "program_sapma": "gerçekleşen − program (artı = fazla üretim)",
+    "tahmin_hata": "tahmin − gerçekleşen"
+   },
+   "netlesme": "fiziksel ofset; finansal netleşme DSG üyeliği ve sözleşmeye bağlıdır (F3-D)",
+   "program": "bildirilen KGÜP › PVQuant önerisi (15:30 kesimi)",
+   "surum": "2026-11-11",
+   "tahmin_secimi": "gün öncesi (yerel gün başlamadan önceki son yayın); fizik beklentisi aynı yayından",
+   "uretim_girdisi": "santral ayarı",
+   "uyelik_anlik": [
+    {
+     "dogrulama": "dogrulandi",
+     "dogrulama_etkin": "dogrulandi",
+     "gecerli_bas": "2025-01-01",
+     "gecerli_bit": null,
+     "karar_veren_id": "00000000-0000-4000-8000-0000000000b1",
+     "karar_zamani": "2026-12-22T13:20:15.281587+00:00",
+     "kaynak": "beyan",
+     "olusturan_id": "00000000-0000-4000-8000-00000000a680",
+     "onay_durumu": "onaylandi",
+     "plant_id": "e072f9d3-1122-4d17-bcbb-861120e4d01e",
+     "santral": "Sentetik A"
+    },
+    {
+     "dogrulama": "dogrulandi",
+     "dogrulama_etkin": "dogrulandi",
+     "gecerli_bas": "2025-01-01",
+     "gecerli_bit": null,
+     "karar_veren_id": "00000000-0000-4000-8000-0000000000b1",
+     "karar_zamani": "2026-12-22T13:20:15.281587+00:00",
+     "kaynak": "beyan",
+     "olusturan_id": "00000000-0000-4000-8000-00000000a680",
+     "onay_durumu": "onaylandi",
+     "plant_id": "1f5fc3bc-549d-40c8-8597-6ac02fa6d04f",
+     "santral": "Sentetik B"
+    }
+   ],
+   "uyelik_tarihi": "2027-01-02"
+  },
+  "surum": "2026-12-04"
+ },
+ "on_hesap": {
+  "belirsiz_2027": true,
+  "donem": {
+   "bas": "2027-01-02",
+   "bit": "2027-01-02"
+  },
+  "dsg": {
+   "donem": {
+    "bas": "2027-01-02",
+    "bit": "2027-01-02"
+   },
+   "kesin_saat": 0,
+   "kesin_tutarlar": null,
+   "saat": 24,
+   "tutarlar": {
+    "edt_bireysel_tl": 674.0,
+    "edt_dsg_tl": 1091.0,
+    "edt_grup_tl": 416.0,
+    "edt_tek_tl": 1037.0,
+    "netlesme_farki_tl": 54.0
+   }
+  },
+  "durum": "on_hesap",
+  "etiket": "Ön hesap — kurum teyidi bekliyor",
+  "formul_dayanagi": "2026 dengesizlik formülü 2027 saatlerine uygulandı (kurum teyidi bekleniyor). Uygulanan formülün dayanağı: DUY m.110(1)-(2) (RG 29.12.2025-33122 Md.17); Karar 14030 (k/l); Karar 14911 (V = 100; «yayımı takip eden fatura dönemi» → 1.11.2026 çıkarım, EPİAŞ uygulama duyurusu bulunamadı); EPİAŞ günlük bülteni 01.11.2026 12:00 P(+) = 94,00 = 100·(1−0,06) — V = 100 ile tutarlı; ikinci bağımsız kaynak (müşteri Kasım bildirimi) beklenir (T-05, AK-0015); EDTA/EDTB dönem bazlı max/min (RG 19.10.2026-33405 Md.22); AFL 4500: Karar 14459 (RG 3.4.2026-33213 s.47)",
+  "kesin_kullanim": false,
+  "kod": "edt_2027_teyitsiz",
+  "kullanim_notu": "Ön hesap: 1.1.2027 sonrası saatlerde dengesizlik formülü için kurum teyidi bekleniyor; tutar 2026 formülüyle hesaplandı. Kesin toplam, kapanış, rapor toplamı, fatura, kesin üye payı ve uyarı eşiği olarak kullanılmaz.",
+  "saat": null,
+  "santral_sayisi": 2,
+  "santral_tutar_tl": 1037.19,
+  "santraller": [
+   "Sentetik A",
+   "Sentetik B"
+  ],
+  "surum": "k1-1"
+ },
+ "portfoy": {
+  "ad": "DSG-M2",
+  "dsg_kodu": "DSG-M2",
+  "tur": "dsg"
+ },
+ "portfoy_id": "00000000-0000-4000-8000-0000000k1001",
+ "santraller": [
+  {
+   "ad": "Sentetik A",
+   "beklenen_saat": 24,
+   "dogrulama": "dogrulandi",
+   "gerceklesen_mwh": 7.345,
+   "hata": null,
+   "katilimci": null,
+   "mw": 1.0,
+   "net_tl": 17071.76,
+   "nitelik": "eksik",
+   "olculen_saat": 24,
+   "pay_pct": 188.4,
+   "plant_id": "e072f9d3-1122-4d17-bcbb-861120e4d01e",
+   "program_mwh": 6.456,
+   "rejim": "ptf",
+   "sapma_mwh": 0.889,
+   "segment": "lisansli_serbest",
+   "tek_basina_tl": null,
+   "uyelik_durumu": "onaylandi"
+  },
+  {
+   "ad": "Sentetik B",
+   "beklenen_saat": 24,
+   "dogrulama": "dogrulandi",
+   "gerceklesen_mwh": 3.457,
+   "hata": null,
+   "katilimci": null,
+   "mw": 0.6,
+   "net_tl": 10257.64,
+   "nitelik": "eksik",
+   "olculen_saat": 24,
+   "pay_pct": -88.4,
+   "plant_id": "1f5fc3bc-549d-40c8-8597-6ac02fa6d04f",
+   "program_mwh": 3.874,
+   "rejim": "ptf",
+   "sapma_mwh": -0.417,
+   "segment": "lisansli_serbest",
+   "tek_basina_tl": null,
+   "uyelik_durumu": "onaylandi"
+  }
+ ],
+ "sapma_durumu": "ok",
+ "sapma_kaynak": "donem",
+ "sapma_not": null,
+ "uretim": {
+  "gerceklesen_mwh": 10.802,
+  "program_mwh": 10.33,
+  "saat": 24,
+  "sapma_mwh": 0.472
+ }
+}

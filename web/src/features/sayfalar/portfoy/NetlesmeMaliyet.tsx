@@ -3,6 +3,7 @@
 import type { PortfoyNetlesmeT } from "../../../api/types";
 import { KURAL_BELIRSIZ_AD, VARSAYIMSAL_AD, anahtarAd, mwh0, tlIsaretli, tlTam, type TurSinifi } from "../../../lib/portfoyMetin";
 import { esikGosterimi, esikKaynagi, yuzdeTr, type EsikDilimi } from "../../../lib/bicim";
+import { ON_HESAP_ETIKETI, onHesapSeridi } from "../../../lib/onHesap";
 import { sayiTr } from "../parcalar";
 import { AlanIskeleti, Bolum, Bos, Etiket, FinansHapi, Hap, Hata, Hucre, Notlar, Yuzey, sol, type Yuk } from "./ortak";
 import { IraksakCubuk } from "./grafik/IraksakCubuk";
@@ -28,6 +29,7 @@ export function NetlesmeMaliyet({ n, tur, donemAd, anahtar, onAnahtar, santralSa
   return (
     <div className="pf-akis">
       {belirsiz && <p className="pf-serit dikkat" role="note"><span className="pf-serit-ad">{KURAL_BELIRSIZ_AD}</span><span>{n.belirsiz_gerekce ?? "Ocak 2027 için dengesizlik formülü kurum teyidi bekliyor; tutarlar 2026 formülüyle hesaplandı, 2026 dönemleriyle aynı toplamda gösterilmez."}</span></p>}
+      {n.on_hesap && <p className="pf-serit dikkat" role="note"><span className="pf-serit-ad">{ON_HESAP_ETIKETI}</span><span>{onHesapSeridi(n.on_hesap)}</span></p>}   {/* K-1: dönem 2027 saati içeriyor — tutarlar ve üye dağılımı ön hesap */}
       <Bolum baslik="Netleşme" alt={dsg ? "üç bakış: tek başına, grup içinde, sözleşmeye göre" : "tek başına ve toplayıcı düzeyinde"} id="pf-netlesme">
         <Yuzey izgara>
           <Hucre span={7}>
@@ -64,7 +66,7 @@ export function NetlesmeMaliyet({ n, tur, donemAd, anahtar, onAnahtar, santralSa
       <Bolum baslik="Maliyet paylaşımı" id="pf-dagilim">
         <Yuzey><Hucre>
           <div className="pf-ic-bas" style={{ justifyContent: "space-between" }}>
-            <span style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}><h3>{dsg ? "Üyelere dağılım" : "Santrallere yansıtma"}</h3>{varsayimsal ? <Hap sinif="varsayim">{VARSAYIMSAL_AD} maliyet dağılımı</Hap> : <Hap sinif="dogrulandi">Sözleşmeye dayalı dağılım</Hap>}</span>
+            <span style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}><h3>{dsg ? "Üyelere dağılım" : "Santrallere yansıtma"}</h3>{n.on_hesap ? <Hap sinif="varsayim">{ON_HESAP_ETIKETI}</Hap> : varsayimsal ? <Hap sinif="varsayim">{VARSAYIMSAL_AD} maliyet dağılımı</Hap> : <Hap sinif="dogrulandi">Sözleşmeye dayalı dağılım</Hap>}</span>
             <span className="pf-segment" role="group" aria-label="Dağıtım anahtarı">{ANAHTARLAR.map((a) => <button key={a} type="button" aria-pressed={secili === a} onClick={() => onAnahtar(a === sozlesmeAnahtari ? null : a)}>{anahtarAd(a)}{a === sozlesmeAnahtari ? " (sözleşme)" : ""}</button>)}</span>
           </div>
           <p className="pf-not">{karsilastirma ? "Karşılaştırma görünümü: sözleşmede olmayan bir anahtarla yeniden dağıtım; kaydedilmez." : !sozlesmeAnahtari ? "Sözleşmede dağılım anahtarı yok; paylar varsayımdır, sonuç bağlayıcı sayılmaz." : belirsiz ? "2027 kuralı belirsiz; paylar varsayımdır." : d?.nedenler?.length ? d.nedenler.join(" ") : "Sözleşmedeki anahtar uygulanıyor; sözleşme ve bütün üyelikler doğrulandı."}</p>

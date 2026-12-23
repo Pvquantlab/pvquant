@@ -999,6 +999,11 @@ def sonuc_kaydet(tenant_id, portfoy_id, tur: str, donem: dict, sonuc: dict, meta
     """donem = {"kod", "bas", "bit"}; meta üyelik/sözleşme anlık görüntüsünü içermeli (çağıran `uyelik_anlik` ile doldurur).
     Faz 3 tur 2 (D-9): `kapanis` kaydı aynı dönem için yeniden yazılırsa yeni REVİZYON açılır (revizyon_no + 1, onceki_id, neden zorunlu); eski kayıt okunur kalır."""
     tur = _secenek(tur, SONUC_TURLERI, "sonuç türü")
+    if tur == "kapanis":   # K-1 (M4b, ON-03): ön hesap taşıyan sonuç KAPANIŞ (kesin) olarak yazılmaz — hangi yoldan gelirse gelsin (gece işi, geçmiş düzeltme, doğrudan çağrı)
+        from pvquant.ext.turkiye import on_hesap as _oh
+        engel = _oh.kesin_engeli(sonuc)
+        if engel:
+            raise PortfoyHatasi(f"kapanış kaydı yazılmaz — {engel}")
     with tenant_baglami(tenant_id) as s:
         rev, onceki = 1, None
         if tur == "kapanis":
@@ -1065,6 +1070,10 @@ def gecmis_duzeltme_uygula(tenant_id, portfoy_id, donem_kodlari, neden: str, akt
                 raise TypeError("hesap sonucu sözlük olmalı")
         except Exception as ex:   # noqa: BLE001 — hesap hatası kaydı durdurmaz, raporlanır
             sonuc = {"durum": "hata", "donem_kodu": kod}; hata = f"{type(ex).__name__}: {ex}"
+        from pvquant.ext.turkiye import on_hesap as _oh
+        engel = _oh.kesin_engeli(sonuc)
+        if engel:   # K-1 (M4b): ön hesaplı dönem için kapanış revizyonu yazılmaz; eski revizyon aynen kalır
+            out.append({"donem_kodu": kod, "durum": "on_hesap", "not": engel, "onceki_id": str(onceki.id)}); continue
         son_gun = onceki.donem_bit - timedelta(days=1)
         meta = {"gecmis_duzeltme": True, "neden": neden.strip(), "aktor_id": _aktor_id(aktor), "onceki_id": str(onceki.id), "onceki_revizyon_no": int(onceki.revizyon_no),
                 "uyelik_anlik": uyelik_anlik(tenant_id, portfoy_id, son_gun), "sozlesme_anlik": sozlesme_anlik(tenant_id, portfoy_id, son_gun), "hata": hata,

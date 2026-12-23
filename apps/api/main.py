@@ -4788,7 +4788,7 @@ def _finansal_etki_uret(plant_id: str, donem: str | None = None, uretim: str | N
     if itibariyle:   # v2.601 (F4-G, M6): fiyat o andaki sürümle — kayıtlı sonucun yeniden kurulması (kaydedilmez)
         return fe.ozet(claims["tenant_id"], row, kod, ur, itibariyle=_zaman_cozumle(itibariyle))
     if not taze:
-        s = fe.son(claims["tenant_id"], plant_id, kod, ur, donem_bit=d["bit"], plant=row)   # v2.587: dönem sonu ve santral ayarındaki girdiyle eşleşen kayıt
+        s = fe.son_etiketli(claims["tenant_id"], plant_id, kod, ur, donem_bit=d["bit"], plant=row)   # v2.587: dönem sonu ve santral ayarındaki girdiyle eşleşen kayıt; K-1 (ON-06): etiketsiz 2027 kaydı servis edilmez (yeniden hesap)
         if s:
             return s
     return fe.ozet(claims["tenant_id"], row, kod, ur)

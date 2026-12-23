@@ -363,7 +363,8 @@ def dsg_saatlik(programlar: dict[str, pd.Series], gerceklesenler: dict[str, pd.S
                         "kupst_uye": kupst_top.where(~kupst_eksik, np.nan), "kural_surumu": f["kural_surumu"],
                         "kural_surumu_tam": _dsg_surum_tam(prm["surum_tam"], esik),   # M4: DSG parçası UYGULANAN eşikten (dışarıdan verilen dâhil; eşik yok → dsg-yok)
                         "durum": np.where(f["yon_eksik"].values, "yon_eksik", np.where(kupst_eksik.values, "kupst_hesaplanamaz", "ok")),
-                        "dagitilamayan": dagitilamayan, "dagitim_durumu": dagitim_durumu})
+                        "dagitilamayan": dagitilamayan, "dagitim_durumu": dagitim_durumu,
+                        "belirsiz_2027": f["belirsiz_2027"]})   # K-1 (M4b): dengesizlik formülü teyitsiz saat (birim fiyat çerçevesinden; tutarlar aynı)
     uyarilar = []
     if uecm_yok:
         uyarilar.append("İç tüketim (UEÇM) verisi yok; PH = max(A, F) varsayıldı: " + ", ".join(uecm_yok))

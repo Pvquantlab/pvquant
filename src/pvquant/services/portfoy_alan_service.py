@@ -13,6 +13,7 @@ from sqlalchemy import text
 from pvquant.db import sistem_baglami
 from pvquant.ext.platform import finans as fn
 from pvquant.ext.turkiye import kurallar as kr
+from pvquant.ext.turkiye import on_hesap as _oh  # K-1 (M4b)
 from pvquant.services import portfoy_dsg_service as sd
 from pvquant.services import istek_onbellegi as _io
 from pvquant.services import kural_sicili_service as _kss  # M4: ara kayıt kimlik koruması (yazan ve okuyan aynı damga)
@@ -246,13 +247,14 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
                     for b in (f.get("bilesenler") or [])]
         satis = next((b for b in kalemler if b["kod"] == "satis_geliri"), None)
         fin = {"gorunum": gorunum, "kismi": f.get("kismi"), "kural_durumu": "belirsiz_2027" if belirsiz else "gecerli", "satis": satis, "kalemler": kalemler,
+               "on_hesap": f.get("on_hesap"),   # K-1 (M4b): makinece okunur ön hesap durumu (yoksa None); toplam ve net ön hesap HARİÇ
                "net": {"tutar_tl": net.get("tutar_tl"), "nitelik": net.get("nitelik"), "etiket": net.get("etiket")}, "toplam": {"tutar_tl": top.get("tutar_tl"), "nitelik": top.get("nitelik")},
                "nitelik": net.get("nitelik") or top.get("nitelik"), "rejimler": f.get("rejimler"), "kapsam": f.get("kapsam"), "bakislar": f.get("bakislar"), "eski_bicim": f.get("eski_bicim"),
                "toplama_girmeyen": f.get("toplama_girmeyen"), "hesap_durumu": (f.get("meta") or {}).get("hesap_durumu"),
                # 08.12 T3: kapanış kaydı `kapanis_kaydi` ile gelince `kayitli=True` taşır (kapanis bayrağı meta_json sütununda kalıyordu → etiket hep «donem» idi)
                # 14.12 P-A: üç kaynak — kapanis (KESİN), ara_kayit (gece hesabı, kesin değil), donem (anında hesap, kesin değil); `kesin` yalnız kapanışta True
                "kaynak": ("ara_kayit" if f.get("ara") else ("kapanis" if (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) else "donem")),
-               "kesin": bool(not f.get("ara") and (f.get("kayitli") or (f.get("meta") or {}).get("kapanis"))),
+               "kesin": bool(not f.get("ara") and (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) and f.get("kesin") is not False),   # K-1: ön hesaplı (eski) kapanış kesin sunulmaz
                "hesap_zamani": ((f.get("kayit") or {}).get("hesap_zamani").isoformat() if hasattr((f.get("kayit") or {}).get("hesap_zamani"), "isoformat")
                                 else (f.get("kayit") or {}).get("hesap_zamani")),
                "ara_not": f.get("ara_not"),
@@ -268,7 +270,10 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
            "yarin": (dict(YARIN_BEKLIYOR) if parca == "hafif" else _yarin(tenant_id, portfoy_id, bugun, _damga)),   # P-A: hafif parçada canlı tahmin okunmaz; P-B: ara kayıt
            "sapma": {"mwh": sap.get("mwh"), "pct": sap.get("pct"), "karsit_mwh": ((s.get("katkilar") or {}).get("karsit_sapma_mwh") if s.get("durum") == "ok" else None)},
            "dengesizlik": {"tl": bak.get("portfoy_dengesizlik_tl") if bak else (((f.get("net") or {}).get("tutar_tl")) if f.get("durum") == "ok" and p_bilgi["tur"] != "dsg" else None),
-                           "tek_basina_tl": (bak.get("tek_basina_H_tl") if bak else None), "etiket": "DSG içinde" if bak else "tek başına"}}
+                           "tek_basina_tl": (bak.get("tek_basina_H_tl") if bak else None),
+                           # K-1 (M4b): DSG tutarı 2027 saati içeriyorsa etiket tutarın yanında; DSG dışı portföyde net toplam ön hesap hariçtir
+                           "etiket": ("DSG içinde" if bak else "tek başına") + ((" (" + _oh.ETIKET + ")") if (bak and f.get("on_hesap")) else (" (2027 dengesizlik tutarı hariç)" if f.get("on_hesap") else "")),
+                           "on_hesap": bool(f.get("on_hesap")) if f.get("durum") == "ok" else None}}
     santraller = []
     for u in uyeler.values():
         ad = u.get("santral"); fr = next((x for x in (f.get("santraller") or []) if x.get("plant_id") == u["plant_id"] or x.get("ad") == ad), {}) if f.get("durum") == "ok" else {}
@@ -292,6 +297,7 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
             "sapma_durumu": s.get("durum"), "sapma_kaynak": ("ara_kayit" if s.get("ara") else "donem"), "sapma_not": s.get("ara_not"),   # 14.12 P-A
             "gunluk": gunluk, "santraller": santraller, "eylemler": eylemler, "eylem_notu": eylem_notu,
             "kural_durumu": "belirsiz_2027" if belirsiz else "gecerli", "belirsiz_gerekce": kr.BELIRSIZ_2027_GEREKCE if belirsiz else None,
+            "on_hesap": (f.get("on_hesap") if f.get("durum") == "ok" else None),   # K-1 (M4b)
             "meta": {"surum": SURUM, "gorunum": gorunum, "parca": parca, "finans_meta": (f.get("meta") if f.get("durum") == "ok" else None), "sapma_meta": (s.get("meta") if s.get("durum") == "ok" else None),
                      "kaynaklar": {"finans": "portfoy_finans_service.donem (kapanış kaydı önce; Faz 2 motoru)", "sapma": "portfoy_sapma_service.donem", "yarin": "portfoy_tahmin_service.saatlik (program kuralı)"},
                      "isaret": fn.ISARET_KURALI}}
@@ -359,6 +365,7 @@ def netlesme(tenant_id, portfoy_id, donem: str | None = None, anahtar: str | Non
                         "durum": dag.get("durum", "ok"), "dagitilamayan_tl": dag.get("dagitilamayan_tl"), "nedenler": nedenler, "uyeler": uyeler, "kontrol": dag.get("kontrol")},
             "sozlesme": sozlesme_suz(soz, gorur), "kurallar": _kural_satirlari(kur, tur, dn), "katilimci_gruplari": o.get("katilimci_gruplari"),
             "mutabakat": {"durum": "yok", "not": "EPİAŞ uzlaştırma bildirimiyle mutabakat ayrı adım (resmî belge yüklenince)."}, "uye_detay": o.get("uye_detay"),
+            "on_hesap": o.get("on_hesap"),   # K-1 (M4b): 2027 saati içeren dönemde tutarlar ve üye dağılımı ön hesap (etiket, formül dayanağı, dönem, kesin/ön hesap grup tutarları)
             "notlar": o.get("notlar"), "fiyat": o.get("fiyat"), "meta": {**(o.get("meta") or {}), "surum": SURUM, "gorunurluk": gorunurluk_sinifi(claims)}}
 
 

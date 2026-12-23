@@ -227,7 +227,15 @@ def hazirla(tenant_id, portfoy_id, hedef: str = "yarin", simdi=None, n_senaryo: 
     if hedef not in HEDEFLER:
         raise ValueError("hedef " + "|".join(HEDEFLER))
     t = _an(simdi)
-    return _hazirla_cekirdek(tenant_id, portfoy_id, hedef, t, n_senaryo, tohum)
+    out = _hazirla_cekirdek(tenant_id, portfoy_id, hedef, t, n_senaryo, tohum)
+    # K-1 (M4b): TL senaryosu GÖSTERİLİYORSA (kapı zaten açık) ve hedef gün 2027 teslim günüyse durum eklenir — tutarlar ve kapı koşulu aynı;
+    # kapı kapalıyken (senaryolar None) hiçbir şey eklenmez: etiket yeni gösterim/erişim sağlamaz.
+    if out.get("senaryolar") and out.get("gun"):
+        from pvquant.ext.turkiye import on_hesap as _oh
+        g_ = date.fromisoformat(str(out["gun"])[:10])
+        if _oh.gun_on_hesap_mi(g_):
+            out["on_hesap"] = _oh.durum(g_, g_)
+    return out
 
 
 def santral_programi(h: dict, kod: str) -> dict:

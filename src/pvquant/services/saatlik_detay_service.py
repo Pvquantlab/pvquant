@@ -362,6 +362,10 @@ def kiyas(tenant_id, plant: dict, donem: date, uretim: str | None = None, bugun:
                          "nedenler": [ad for ad, m in (("fiyat", fiyat_f), ("uretim", uretim_f), ("program", program_f), ("pozisyon", pozisyon_f), ("yuvarlama", yuvarlama_f), ("kural", kural_f)) if bool(m.iloc[i])]})
     en = sorted((s for s in satirlar if s["edt_fark_tl"] is not None), key=lambda s: -abs(s["edt_fark_tl"]))[:en_buyuk]
     sonuc.update({"toplam": toplam, "ayristirma": ayr, "en_buyuk": en, "satirlar": satirlar, "neden_aciklama": NEDEN_ACIKLAMA})
+    from pvquant.ext.turkiye import on_hesap as _oh
+    if _oh.gun_on_hesap_mi(donem):   # K-1 (M4b): 2027 ayında PVQuant tarafındaki dengesizlik tutarları ön hesaptır
+        sonuc["on_hesap"] = _oh.donem_durumu(donem.replace(day=1), (donem.replace(day=28) + timedelta(days=4)).replace(day=1), int(len(j)))
+        sonuc["not"] = f"{sonuc.get('not') or ''} {_oh.NOT_GOSTERIM}".strip()
     return sonuc
 
 

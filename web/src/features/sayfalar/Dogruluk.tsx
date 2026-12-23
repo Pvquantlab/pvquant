@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sonGunYaz, zamanTr, yuzdeTr } from "../../lib/bicim";
+import { onHesapCumlesi } from "../../lib/onHesap";
 import { BAYRAK_AD, OLAY_AD } from "../../lib/durum";   // T4 (19.12): Finansal etki ile ortak sözlük
 import { referansAdi, referansKiyasi } from "../../lib/referansKiyas";   // K3 (§70 F3b/F3c)
 import { useDamgaSurumu } from "../../shell/damgaOlay";
@@ -954,7 +955,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                 <thead><tr><th>Ay</th><th>Üretim (MWh)</th><th>Sapma (MWh)</th><th>EDT borç (TL)</th><th>EDT alacak (TL)</th><th>Dengesizlik maliyeti (TL)</th><th>KÜPST (TL)</th><th title="KGÜP sapma tutarı doğuran saat sayısı: sapmanın toleransı (m × program) aştığı saatler">Tolerans dışı saat</th><th title="KGÜP sapma miktarı (KÜPSM): toleransın üstündeki sapma toplamı, MWh">KÜPSM (MWh)</th><th>Toplam (TL)</th><th>Referans (TL)</th><th>Fark (TL)</th><th>Hesaplanamayan saat</th></tr></thead>
                 <tbody className="mono">
                   {dz.aylar.map((a) => (
-                    <tr key={a.ay} title={a.kural_surumu ? `kural: ${a.kural_surumu}` : undefined}><td>{a.ay}</td><td>{sayiTr(a.uretim_mwh, 1)}</td><td>{sayiTr(a.sapma_mwh, 1)}</td>
+                    <tr key={a.ay} title={a.kural_surumu ? `kural: ${a.kural_surumu}` : undefined}><td>{a.ay}{a.on_hesap ? " (ön hesap)" : ""}</td><td>{sayiTr(a.uretim_mwh, 1)}</td><td>{sayiTr(a.sapma_mwh, 1)}</td>
                       <td>{a.edtb_tl != null ? sayiTr(a.edtb_tl) : "—"}</td><td>{a.edta_tl != null ? sayiTr(a.edta_tl) : "—"}</td>
                       <td>{a.dengesizlik_tl != null ? sayiTr(a.dengesizlik_tl) : "—"}</td>
                       <td>{a.kupst_tl != null ? sayiTr(a.kupst_tl) : "—"}</td>
@@ -988,6 +989,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
               Bu kart yürürlükteki kuralla yapılan bir yeniden hesaptır; EPİAŞ uzlaştırma sonucu değildir. Referans sütunu, dünün aynı saatteki üretimini program kabul eden basit referansın aynı kuralla maliyetidir; fark varsayımsaldır.
               {dz.fiyat.senaryo_saat > 0 && " Senaryo fiyatı: EPİAŞ piyasa fiyatı bağlı olmadığından EPDK 2025 yıllık ortalaması kullanılmış, sistem yönü dengede varsayılmıştır; piyasa kimliği tanımlandığında gerçek saatlik fiyat ve yönle hesaplanır."}
               {dz.kural?.belirsiz_2027 && " 1.1.2027 sonrası kural metni hukuken belirsiz; 2026 kuralı sürdürüldü."}
+              {dz.on_hesap && ` ${onHesapCumlesi(dz.on_hesap)} Bu pencerenin toplamları ön hesap içerir.`}
             </p>
             <details className="aciklama">
               <summary>Hesap yöntemi ve formüller</summary>

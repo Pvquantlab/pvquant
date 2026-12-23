@@ -400,7 +400,10 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
     # yalnız brüt dağılım resmî kalemle karşılaştırılabilir hâle gelir. Aylık karne satırı yoksa (eski döküm) saatlik toplama düşülür ve not yazılır.
     edt_alacak, edt_borc, edt_not = edta_edtb_kalemi(ozet, ay, edt_alacak, edt_borc)
     kupst_s = pd.to_numeric(x["kupst_tl"], errors="coerce")
-    out = {"imbalance": {"alacak_tl": round(edt_alacak, 2), "borc_tl": round(edt_borc, 2), "not": edt_not},
+    from pvquant.ext.turkiye import on_hesap as _oh
+    on_ay = _oh.gun_on_hesap_mi(donem)   # K-1 (M4b): 2027 ayı — PVQuant dengesizlik tutarı ön hesaptır; uyum/fark hükmü verilmez
+    out = {"imbalance": {"alacak_tl": round(edt_alacak, 2), "borc_tl": round(edt_borc, 2), "not": ((_oh.ETIKET + ". ") if on_ay else "") + (edt_not or ""),
+                         **({"on_hesap": True} if on_ay else {})},
            "kupst": {"alacak_tl": 0.0, "borc_tl": (round(float(kupst_s.sum()), 2) if kupst_s.notna().any() and not kupst_s.isna().all() else None),
                      "not": "KÜPSM × max(taban; PTF; SMF) × n" if kupst_s.notna().any() else "KÜPST hesaplanamadı (segment/katsayı yok)",
                      "dayanak": "KÜPST yalnız borç kalemidir: DUY m.110(4) ve m.113(2) (RG 19.10.2026-33405); katsayılar Karar 14907 (RG 19.10.2026-33405)",
@@ -543,6 +546,8 @@ def mutabakat(tenant_id, plant: dict, donem, surum: str | None = None, bugun: da
             esik = lambda x: max(UYUM_TL, abs(x) * UYUM_PCT / 100)
             uyumlu = abs(fa) <= esik(ba) and abs(fb) <= esik(bb)
             durum = "senaryo" if guven["durum"] == "senaryo" else ("hesap_yok" if guven["durum"] == "veri_yok" else ("uyumlu" if uyumlu else "fark"))
+            if p.get("on_hesap") and durum in ("uyumlu", "fark"):   # K-1 (M4b): ön hesapla uyum/fark HÜKMÜ verilmez (eşik değerlendirmesine girmez)
+                durum = "senaryo"; satir["on_hesap"] = True
             # 02.11 inceleme: «uyumlu / fark var» hükmü yalnız gerçek verilerle (tam ay, EPİAŞ fiyatı, bildirilen KGÜP) doğrulanmış sayılır;
             # kısmi kapsamda hüküm korunur ama «kısmi» nitelikli — EPİAŞ tutarı bütün ayı, PVQuant tutarı yalnız hesaplanan saatleri kapsar
             satir.update({"fark_tl": round(fark, 2), "fark_pct": (round(100 * fark / taban, 1) if taban > 0 else None),
@@ -587,6 +592,10 @@ def mutabakat(tenant_id, plant: dict, donem, surum: str | None = None, bugun: da
                  + ". Yalnız bildirimden gelen kalemleri EPYS'de kontrol edin.")
     else:
         eylem = None
+    if any(s.get("on_hesap") for s in satirlar):   # K-1 (M4b)
+        from pvquant.ext.turkiye import on_hesap as _oh
+        eylem = (f"Dengesizlik kalemi {_oh.ETIKET.lower()} niteliğindedir (2027 formülü teyit bekliyor): bu kalemdeki fark doğrulanmış sayılmaz ve uyum hükmüne katılmadı. "
+                 + (eylem or ""))
     if es:   # eş kapsamlı kıyas bildirim olmasa da anlamlıdır; kapsam notundan SONRA gelir (aylık tablo kısmi, saatlik kıyas eş kapsamlı)
         eylem = (kismi_on + es + eylem[len(kismi_on):]) if (eylem and kismi_on and eylem.startswith(kismi_on)) else es + (eylem or "")
     return {"donem": d.isoformat()[:7], "donem_etiket": d.strftime("%m.%Y"), "bildirim": ({k: v for k, v in bil.items() if k != "kalemler"} if bil else None),

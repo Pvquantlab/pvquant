@@ -322,7 +322,7 @@ def finansal(tenant_id, plant: dict, d: dict, bugun: date | None = None) -> dict
         from pvquant.services import finansal_etki_service as fe
         from pvquant.services.sablon_rapor_service import FINANS_NITELIK_AD, finansal_durum
         kod = d["kod"]
-        s = (fe.son(tenant_id, plant["id"], kod, donem_bit=d["bit"], plant=plant) if bugun is None else None) or fe.ozet(tenant_id, plant, kod, bugun=bugun)   # v2.587
+        s = (fe.son_etiketli(tenant_id, plant["id"], kod, donem_bit=d["bit"], plant=plant) if bugun is None else None) or fe.ozet(tenant_id, plant, kod, bugun=bugun)   # v2.587
         kodlar = {b["kod"]: b for b in s.get("bilesenler") or []}
         top = s.get("toplam") or {}; durum, _ = finansal_durum(s)
         return {"durum": durum, "toplam_tl": top.get("tutar_tl"), "nitelik": top.get("nitelik"), "nitelik_ad": FINANS_NITELIK_AD.get(top.get("nitelik"), top.get("nitelik")),
@@ -330,7 +330,8 @@ def finansal(tenant_id, plant: dict, d: dict, bugun: date | None = None) -> dict
                              for k, b in kodlar.items()],
                 "planlanan_mwh": (s.get("uretim") or {}).get("planlanan", {}).get("mwh"), "gerceklesen_mwh": (s.get("uretim") or {}).get("gerceklesen", {}).get("mwh"),
                 "sapma_pct": (s.get("uretim") or {}).get("sapma", {}).get("pct"), "oneriler": [x["metin"] for x in (s.get("oneriler") or [])][:5],
-                "kayitli": bool(s.get("kayitli")), "hesap_zamani": s.get("hesap_zamani") or (s.get("meta") or {}).get("hesap_zamani"), "isaret": (s.get("meta") or {}).get("isaret")}
+                "kayitli": bool(s.get("kayitli")), "hesap_zamani": s.get("hesap_zamani") or (s.get("meta") or {}).get("hesap_zamani"), "isaret": (s.get("meta") or {}).get("isaret"),
+                "on_hesap": s.get("on_hesap")}   # K-1 (M4b): toplam ön hesap HARİÇ; ön hesap satırı ayrı (etiket adında) + makinece okunur durum
     except Exception as e:   # noqa: BLE001
         return {"hata": f"{type(e).__name__}: {e}"}
 
@@ -386,7 +387,10 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
         bol.append(("Finansal etki özeti (Finansal Etki Merkezi)", ft))
         bol.append(("Finansal etki notu", f"{fi['durum']}: toplam {_tl(fi['toplam_tl'])} net ({fi['nitelik_ad']}; {fi['isaret']}). Planlanan {fi['planlanan_mwh']} MWh, gerçekleşen {fi['gerceklesen_mwh']} MWh"
                     + (f", fark %{fi['sapma_pct']}" if fi.get("sapma_pct") is not None else "") + ". " + (f"Gece kaydı {fi['hesap_zamani']}." if fi.get("kayitli") else "Anlık hesap.")
-                    + (" Gözlemler: " + " ".join(fi["oneriler"]) if fi.get("oneriler") else "") + " Resmî uzlaştırma belgesi değildir; ayrıntı Finansal etki sayfası ve şablon raporunda."))
+                    + (" Gözlemler: " + " ".join(fi["oneriler"]) if fi.get("oneriler") else "")
+                    + (f" {fi['on_hesap']['etiket']}: {fi['on_hesap']['donem']['bas']}–{fi['on_hesap']['donem']['bit']} teslim günlerinin enerji dengesizlik tutarı "
+                       f"({_tl(fi['on_hesap'].get('tutar_tl'))}) rapor toplamına KATILMADI; toplam bu yüzden kesin değildir." if fi.get("on_hesap") else "")
+                    + " Resmî uzlaştırma belgesi değildir; ayrıntı Finansal etki sayfası ve şablon raporunda."))
     elif fi and fi.get("hata"):
         bol.append(("Finansal etki özeti", f"Hesap alınamadı: {fi['hata']}"))
     if v["pr"]:
