@@ -198,10 +198,13 @@ def ilk_surum(tenant_id, plant_id, *, dc_kwp, ac_kw=None, gecerli_bas: date | No
 
 
 # ---- güç tanımları (saf) -----------------------------------------------------------------------------------------------
-def guc_tanimlari(plant: dict, gun: date | None = None, kunye: dict | None = None) -> dict:
+def guc_tanimlari(plant: dict, gun: date | None = None, kunye: dict | None = None, ac_esasi: bool | None = None) -> dict:
     """SAF. DC kurulu güç, AC tavanı, EAK (emre amade kapasite) ve ihracat sınırı — her biri kaynağıyla.
     Öncelik: künye (verilmişse) > plants sütunu > params_json. EAK kuralı (v2.275 ile aynı): geçici kısıt (bitişe kadar) > EAK alanı >
-    AC tavanı > kurulu güç; EAK AC/DC'yi aşamaz. İhracat sınırı = EAK'nin kW hâli (program/anomali tavanı)."""
+    AC tavanı > kurulu güç; EAK AC/DC'yi aşamaz. İhracat sınırı = EAK'nin kW hâli (program/anomali tavanı).
+    P6 V2 T3 (karar K-5 ve kurum teyidi bekliyor; varsayılan KAPALI): `ac_esasi` açıkken EAK alanı AC sınırını da aşamaz ve sınırlama
+    `eak.sinirlandi` alanında görünür. None → ayar (AC_ESASI_AYARI); kapalıyken çıktı tabandakiyle aynıdır (yeni anahtar yok)."""
+    esas = ac_esasi_acik() if ac_esasi is None else bool(ac_esasi)
     gun = gun or date.today()
     pj = _pj(plant)
     k = kunye or {}
@@ -222,6 +225,9 @@ def guc_tanimlari(plant: dict, gun: date | None = None, kunye: dict | None = Non
     except (TypeError, ValueError, KeyError):
         if eak_alani:
             eak = {"eak_mw": round(min(eak_alani / 1000.0, kap_mw), 3), "kaynak": "eak_alani"}
+            if esas and ac_mw and ac_mw < min(eak_alani / 1000.0, kap_mw) - 1e-9:   # T3: yalnız karar açıkken; AC sınırı DC sınırından önce bağlıyorsa
+                eak = {"eak_mw": round(ac_mw, 3), "kaynak": "eak_alani",
+                       "sinirlandi": {"istenen_mw": round(eak_alani / 1000.0, 3), "sinir_mw": round(ac_mw, 3), "neden": "ac_tavani"}}
         elif ac_mw:
             eak = {"eak_mw": round(ac_mw, 3), "kaynak": "ac_tavani"}
         else:
@@ -238,6 +244,12 @@ def guc_tanimlari_db(tenant_id, plant: dict, gun: date | None = None) -> dict:
 
 # ---- P6 V2 T2: EAK kaynağının kökü ve engelleme ayarı (saf; guc_tanimlari çıktısı DEĞİŞMEZ) -----------------------------------
 EAK_KAYNAK_ENGELI_AYARI = "PVQ_KGUP_EAK_KAYNAK_ENGELI"   # karar K-4 bekliyor: varsayılan KAPALI; yalnız "1" açar
+AC_ESASI_AYARI = "PVQ_KGUP_AC_ESASI"   # P6 V2 T3 — karar K-5 ve kurum teyidi (T-08) bekliyor: varsayılan KAPALI; yalnız "1" açar
+
+
+def ac_esasi_acik() -> bool:
+    """T3: EAK.csv eksik kapasite gerekçesinde esas güç DC yerine AC/MWe; EAK alanı AC sınırını aşamaz. Kapalıyken bugünkü DC hesabı."""
+    return os.environ.get(AC_ESASI_AYARI, "0") == "1"
 
 
 def eak_kaynak_koku(kaynak) -> str:

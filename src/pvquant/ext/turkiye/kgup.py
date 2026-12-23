@@ -197,7 +197,9 @@ def eak_csv_metni(tablo: pd.DataFrame, kurulu_guc_mw: float, ic_tuketim_mw: floa
                   gerekce_saat: dict | None = None) -> str:
     """v2.512 — TPYS EAK.csv (146796) biçiminde EAK dosyası: saat 0–23 tam sayı, Miktar = EAK (MW); kurulu güç − EAK − iç tüketim farkı
     `gerekce` sütununa (TPYS Bildirim Dokümanı, iletime bağlı lisanssız için: başka bir neden yoksa «kaynak yetersizliği»; gece kurulu gücün tamamı — ürün varsayılanı, TEİAŞ teyidi yok),
-    öbür gerekçe hücreleri boş (şablondaki gibi). Arıza/bakım TPYS «Arıza ve Bakım bildirimleri» sayfasından ayrıca bildirilir. CRLF, BOM yok."""
+    öbür gerekçe hücreleri boş (şablondaki gibi). Arıza/bakım TPYS «Arıza ve Bakım bildirimleri» sayfasından ayrıca bildirilir. CRLF, BOM yok.
+    P6 V2 T3: `kurulu_guc_mw` eksik kapasitenin ESAS aldığı güçtür; çağıran seçer — bugün DC kurulu güç, karar K-5 açılırsa AC/MWe
+    (kgup_service.uret; varsayılan kapalı). Bu işlevin hesabı ve çıktısı değişmedi."""
     if gerekce not in EAK_GEREKCE:
         raise ValueError(f"gerekçe {sorted(EAK_GEREKCE)} içinden olmalı")
     t = tablo.drop_duplicates("saat").sort_values("saat")   # çeyrek satırlarında EAK saatlik ve aynı (bölünmez)

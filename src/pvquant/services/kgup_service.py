@@ -183,6 +183,10 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
     seri = pd.Series(df["kw"].values, index=pd.DatetimeIndex(df["ts_utc"])) / 1000.0   # kW → MW
     kap = float(plant["capacity_kwp"]) / 1000.0
     eak_bilgi = eak_etkin(plant, gun); eak = eak_bilgi["eak_mw"]   # v2.275: EAK alanı / geçici kısıt
+    # P6 V2 T3 (karar K-5; varsayılan kapalı): EAK.csv eksik kapasite gerekçesinde esas güç — kapalıyken bugünkü DC, açıkken AC/MWe (tanımlıysa)
+    from pvquant.services import santral_kunye_service as _sk
+    ac_esasi = _sk.ac_esasi_acik(); _ac_kw = _sk.guc_tanimlari(plant, gun).get("ac_kw")
+    esas_mw, esas_kaynak = (float(_ac_kw) / 1000.0, "ac_tavani") if (ac_esasi and _ac_kw) else (kap, "dc_kurulu_guc")
     # v2.521 (P1a): olay kaydı (planlı bakım, arıza, acil kesme, şebeke kesintisi, hasar) saat bazında EAK'yi düşürür; gerekçe sütunu olaydan
     from pvquant.services import olay_service
     etki = olay_service.saatlik_etki(tenant_id, plant, gun)
@@ -206,7 +210,7 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
     tablo = kg.ceyrek_dilimle(son) if (son.sicrama_saatleri and dengeleme_birimi) else son.tablo
     sab = kg.Sablon.params_json_dan(pj)
     baytlar = kg.csv_baytlari(tablo, sab)
-    eak_metin = kg.eak_csv_metni(son.tablo, kap, gerekce_saat=gerekce_saat)   # v2.512: TPYS EAK.csv; fark «kaynak yetersizliği»; v2.521: olay gerekçesi
+    eak_metin = kg.eak_csv_metni(son.tablo, esas_mw, gerekce_saat=gerekce_saat)   # v2.512: TPYS EAK.csv; fark «kaynak yetersizliği»; v2.521: olay gerekçesi; T3: esas güç (kapalıyken = kap)
     uyarilar = son.uyarilar + hatalar   # v2.513 rötuş: şablon durumu artık uyarı değil (sablon.durum alanında; v2.512'den beri TPYS ile birebir)
     seg_notu = segment_notu(pj)   # v2.641 (02B-B5): KGUP yukumlu olmayan segment / secilmemis segment uyari satiri
     if seg_notu:
@@ -227,9 +231,16 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
     eak_uyarisi = eak_kaynak_uyarisi(eak_bilgi)   # P6 V2 T2: EAK kurulu güçten türetildiyse görünür uyarı (dosya tabandaki gibi üretilir)
     if eak_uyarisi:
         uyarilar.append(eak_uyarisi["metin"])
+    if ac_esasi:   # P6 V2 T3: karar açıkken sınırlama ve esas güç görünür nedenle yazılır
+        sn = eak_bilgi.get("sinirlandi")
+        if sn:
+            uyarilar.append(f"EAK alanı ({_mw_yaz(sn['istenen_mw'])} MW) AC sınırının ({_mw_yaz(sn['sinir_mw'])} MW) üstünde; EAK {_mw_yaz(sn['sinir_mw'])} MW ile sınırlandı (AC esası).")
+        if esas_kaynak != "ac_tavani":
+            uyarilar.append("AC sınırı tanımlı değil; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç).")
     iz = kirpma_izi(son.kirpmalar, eak_bilgi.get("kaynak"))   # P6 V2 T1: yalnız ek alan; tablo ve CSV aynı
     return {"gun": gun.isoformat(), "kantil": kantil, "kosu": kosu, "uyarilar": uyarilar, "sicrama_saatleri": son.sicrama_saatleri,
             "kirpmalar": iz, "kirpma_notu": kirpma_notu(iz), "eak_kaynak_uyarisi": eak_uyarisi,
+            "eak_esas_guc": {"mw": round(float(esas_mw), 3), "kaynak": esas_kaynak, "ac_esasi": ac_esasi},   # P6 V2 T3: EAK.csv eksik kapasitesinin esas aldığı güç
             "dengeleme_birimi": dengeleme_birimi, "luy_istisna": bool(pj.get("luy_istisna")), "gip": gip, "oneri": oneri,
             "toplam_mwh": round(float(son.tablo["kgup_mwh"].sum()), 3), "eak": eak_bilgi,   # v2.275
             "satirlar": [{"saat": int(r.saat), "kgup_mwh": float(r.kgup_mwh), "eak_mw": float(r.eak_mw), "eak_mwh": float(r.eak_mw)}   # eak_mwh: eski alan adı (aynı değer, MW); yeni istemciler eak_mw okur

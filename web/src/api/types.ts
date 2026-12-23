@@ -242,7 +242,11 @@ export interface KgupOnizleme {
   bom?: boolean; eak_dosya_adi?: string; eak_sha256?: string;
   takvim?: { pencere_acilis: string; bytm_son: string; son: string; teyit: string }; bildirim?: string; dengeleme_birimi?: boolean; luy_istisna?: boolean;
   /** v2.275: o gün için etkin EAK ve kaynağı (gecici | eak_alani | ac_tavani | kurulu_guc) */
-  eak?: { eak_mw: number; kaynak: string; bitis?: string };
+  eak?: { eak_mw: number; kaynak: string; bitis?: string;
+          /** P6 V2 T3 (karar açıkken): EAK alanı AC sınırıyla sınırlandıysa istenen ve uygulanan değer */
+          sinirlandi?: { istenen_mw: number; sinir_mw: number; neden: string } };
+  /** P6 V2 T3: EAK.csv eksik kapasite gerekçesinin esas aldığı güç (dc_kurulu_guc | ac_tavani) ve kararın durumu (varsayılan kapalı) */
+  eak_esas_guc?: { mw: number; kaynak: string; ac_esasi: boolean };
   /** P6 V2 T1: programın sınıra göre değiştirildiği saatler (tahminin ilk değeri, uygulanan sınır, neden); dosya değerleri aynı */
   kirpmalar?: { saat: number; ham_mw: number; sinir_mw: number; neden: string; neden_etiket?: string; kirpilan_mw?: number; sinir_kaynagi?: string | null }[];
   kirpma_notu?: string | null;

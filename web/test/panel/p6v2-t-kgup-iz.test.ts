@@ -1,5 +1,5 @@
-/** P6 V2 T — tek santral KGÜP/EAK ek alanlarının ekran metni (T1 kırpma izi, T2 EAK kaynağı uyarısı).
- *  Sunucu tarafı: tests/test_t1_kgup_kirpma_izi.py, tests/test_t2_eak_kaynak_uyarisi.py. Dosya içeriği (KGUP.csv, EAK.csv) bu alanlardan etkilenmez. */
+/** P6 V2 T — tek santral KGÜP/EAK ek alanlarının ekran metni (T1 kırpma izi, T2 EAK kaynağı uyarısı, T3 AC esası).
+ *  Sunucu tarafı: tests/test_t1_kgup_kirpma_izi.py, tests/test_t2_eak_kaynak_uyarisi.py, tests/test_t3_ac_esasi.py. Dosya içeriği (KGUP.csv, EAK.csv) bu alanlardan etkilenmez. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,4 +44,14 @@ test("T2: EAK kaynağı uyarısı mevcut uyarı listesinde görünür; engelleme
   assert.match(s, /kurulu_guc: "kurulu güç"/, "EAK çipi kaynağı adıyla yazar");
   const t = oku("api/types.ts");
   assert.match(t, /eak_kaynak_uyarisi\?: \{ kod: string; kaynak: string \| null; engelleme: boolean; metin: string \} \| null;/);
+});
+
+test("T3: tür tanımı esas gücü ve AC sınırlamasını taşır; görünür neden `uyarilar` listesinden çizilir (karar varsayılan kapalı)", () => {
+  const t = oku("api/types.ts");
+  assert.match(t, /sinirlandi\?: \{ istenen_mw: number; sinir_mw: number; neden: string \} \};/);
+  assert.match(t, /eak_esas_guc\?: \{ mw: number; kaynak: string; ac_esasi: boolean \};/);
+  const py = readFileSync(fileURLToPath(new URL("../../../src/pvquant/services/santral_kunye_service.py", import.meta.url)), "utf8");
+  assert.match(py, /^AC_ESASI_AYARI = "PVQ_KGUP_AC_ESASI"/m);
+  assert.match(py, /return os\.environ\.get\(AC_ESASI_AYARI, "0"\) == "1"/, "karar yalnız açıkça 1 verilince açılır");
+  assert.match(py, /return os\.environ\.get\(EAK_KAYNAK_ENGELI_AYARI, "0"\) == "1"/, "engelleme yalnız açıkça 1 verilince açılır");
 });
