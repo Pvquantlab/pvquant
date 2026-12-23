@@ -746,6 +746,9 @@ def _artefakt_yaz(tenant_id, plant: dict, hyb, res, gate: dict | None, servis: d
     - bağ: `training_report_json.kalibrasyon_baglami` (değişmez tetikleyici kapsamında) = eğitimde sabitlenen Mod B kalibrasyonu (id, η_BoS, BG)
     - idempotent: aynı sha256 aynı kalibrasyona zaten kayıtlıysa dosya/satır yazılmaz
     - `kalibrasyon_mode_c`: servis kalibrasyonu bu koşuda yazılan yeni kayıtsa ve hibrit kapıyı geçtiyse mode 'C' aynı işlemde damgalanır."""
+    if kalibrasyon_mode_c:   # B02: mode 'C' damgası yalnız hibrit kapısı açıkça geçtiyse; aksi hâlde artefakt da yazılmaz (çağıran hatayı görünür kaydeder)
+        from pvquant.services import kalibrasyon_bekcisi as _kb
+        _kb.mod_c_damga_kilidi(gate)
     _bayt = pickle.dumps(hyb.model)
     _sha256 = hashlib.sha256(_bayt).hexdigest()
     _kesim = ((getattr(hyb.model, "_bolme", None) or {}).get("kesim_holdout"))
@@ -939,6 +942,8 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
         return atl
     # ── 2. Mod B kapısı geçti → kalibrasyon kaydı TEK işlemde, hibritten BAĞIMSIZ ve ÖNCE (mode 'B'; hibrit geçerse 'C' artefakt işleminde damgalanır)
     from pvquant.surum import yazilim_surumu as _ys   # Faz 0 P0-04 (20.11): kalite kaydına sürüm ve değerlendirme sınıfı damgası
+    from pvquant.services import kalibrasyon_bekcisi as _kb
+    _kb.aktiflestirme_kilidi(kapi_kaydi)   # B02: önceki aktif kayıt pasife alınmadan ÖNCE; kabul kapısı kaydı gecti=true değilse hiçbir şey yazılmaz
     with tenant_baglami(tenant_id) as s:
         s.execute(text(
             "UPDATE calibrations SET active=false WHERE plant_id=:p"),
@@ -1003,11 +1008,12 @@ def aktif_kalibrasyon(tenant_id, plant_id):
     """UI'nin tek kalibrasyon okuması. Yoksa None."""
     from sqlalchemy import text
     from pvquant.db import tenant_baglami
+    from pvquant.services import kalibrasyon_bekcisi as _kb
     with tenant_baglami(tenant_id) as s:
         return s.execute(text(
             "SELECT id, mode, params_json, quality_json, gate_json,"
             " n_valid_hours, created_at FROM calibrations "
-            "WHERE plant_id=:p AND active "
+            f"WHERE plant_id=:p AND active AND {_kb.SERVIS_KOSULU_SQL} "   # B02: kabul kapısı açıkça false olan aktif satır okunmaz
             "ORDER BY created_at DESC LIMIT 1"),
             {"p": plant_id}).first()
 

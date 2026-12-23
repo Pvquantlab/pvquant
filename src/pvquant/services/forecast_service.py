@@ -113,14 +113,19 @@ def girdileri_topla(tenant_id, plant: dict, days: int) -> TahminGirdisi:
     """DB/disk/DB: aktif kalibrasyon + aktif ML modeli (artefakt yükleme), GEFS üyeleri, katman ayarları.
     v2.80 kuralı korunur: DB 'aktif model var' der, disk 'yok' derse koşu ÖLMEZ, Mod B'ye düşülür."""
     from pvquant.services import ensemble_service as _es
+    from pvquant.services import kalibrasyon_bekcisi as _kb
     from pvquant.services import konformal_service as _kf
     from pvquant.services import sapma_service as _sp
     from pvquant.services import ufuk_service as _uf
     with tenant_baglami(tenant_id) as s:
         cal = s.execute(text(
             "SELECT id, mode, params_json, created_at FROM calibrations "
-            "WHERE plant_id=:p AND active "
+            f"WHERE plant_id=:p AND active AND {_kb.SERVIS_KOSULU_SQL} "   # B02: kabul kapısı açıkça false olan aktif satır servis edilmez
             "ORDER BY created_at DESC LIMIT 1"), {"p": plant["id"]}).first()
+        if cal is None and s.execute(text("SELECT 1 FROM calibrations WHERE plant_id=:p AND active LIMIT 1"), {"p": plant["id"]}).first():
+            # B02: aktif işaretli ama kabul kapısı false satır var — servis edilmedi, kalibrasyonsuz (Mod A) yola düşüldü. Sessiz geçilmez.
+            import logging as _lg
+            _lg.getLogger(__name__).warning("kalibrasyon bekçisi: santral %s için aktif işaretli kalibrasyon kabul kapısını geçmemiş; servis edilmedi (Mod A)", plant["id"])
         ml = s.execute(text(
             "SELECT id, artifact_path, artefakt_sha16, "
             " training_report_json->'kalibrasyon_baglami'->>'kalibrasyon_id' AS bagli_kalibrasyon_id FROM ml_models "   # 07.12 ayrışma: eğitim bağı
