@@ -47,7 +47,7 @@ sha yeni değilse satır eklenmez. `GET /v1/kurallar/sicil` sicili ve son anlık
 |---|---|---|
 | `2027-belirsiz` | belirsiz | RG 21.1.2025-32789 Md.13 (tek EDT_f, 15 dk «ç» bazlı KÜPST); 2026 rejimi sürer, sonuç «belirsiz» etiketli |
 | `dsg-4_9` | yorum | Karar 15046 (RG 05.12.2026-33451): 1.1.2027'den %4,9; oran karar metninden, grupta sayılan payın oran × PH alınması yorum. Eski `dsg-5-2027-varsayim` kaydının yerine (M2, 22.12.2026) |
-| `dgp-15dk-belirsiz` | belirsiz | 15 dk DGP fiilî başlangıcı ilan edilmedi; arşiv saatlik (ZAMAN-SOZLESMESI) |
+| `dgp-15dk-belirsiz` | belirsiz | 15 dk DGP 1.1.2028 tarihinden önce başlatılmaz (RG 05.12.2026-33451 Md.5); tarih başlangıç ilanı değildir, otomatik geçiş yok; arşiv saatlik (ZAMAN-SOZLESMESI) |
 | `kupst-2025-iletim-belirsiz`, `kupst-dagitim-portfoy-belirsiz` | dogrulanamadi / belirsiz | katsayı doğrulanamadı → hesap «hesaplanamaz» |
 | `edt-2025`, `kupst-7524`, AFL 2015/2017 | dogrulanamadi | karar numarası/dönem bulunamadı; değer ikincil kaynaktan |
 

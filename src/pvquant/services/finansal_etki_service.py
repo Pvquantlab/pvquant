@@ -832,7 +832,7 @@ def uzlastirma_bilesenleri_saf(donem: dict, izgara: pd.DatetimeIndex, pv: pd.Dat
         if senaryo and kapsam:
             edt.notlar.append(f"{int(fo.get('senaryo_saat') or 0)} saatte senaryo fiyatı kullanıldı, sistem yönü dengede varsayıldı; tutar senaryo niteliğindedir.")
         if kapsam and "belirsiz_2027" in pv.columns and bool(pv["belirsiz_2027"].any()):
-            edt.notlar.append("2027 saatlerinde kural belirsiz (tek k/l, 15 dakikalık DGP); yürürlükteki 2026 kuralı uygulandı.")
+            edt.notlar.append("2027 saatlerinde dengesizlik formülü belirsiz (kurum teyidi bekleniyor); 2026 formülü uygulandı.")
         if kapsam and kapsam < n:
             edt.notlar.append(f"{n - kapsam} saat hesaba girmedi (ölçüm, program ya da fiyat yok).")
             if dokum and fo.get("kapsam"):

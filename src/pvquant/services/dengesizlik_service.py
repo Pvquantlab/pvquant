@@ -58,7 +58,7 @@ _UTC_ADLARI = frozenset({"UTC", "Etc/UTC", "GMT", "Etc/GMT", "Etc/Universal", "U
 # v2.535 dayanak künyeleri [DUY, KARAR_14968, KARAR_14907, TUE] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     "Karar 14968: EPDK Kurul Kararı 14968 (15.10.2026; Şeffaflık Platformu veri listesi, 1.1.2027'den; Md.2 Karar 10711'i kaldırır), RG 20.10.2026-33406; öncesi Karar 10711 (06.01.2022, RG'de yayımlanmadı); "
     'Karar 14907: EPDK Kurul Kararı 14907 (KÜPST, 1.11.2026 çıkarım), RG 19.10.2026-33405; '
     'Teminat U&E: Teminat Usul ve Esasları, Karar 6282-3, RG 28.05.2016-29725; son değişiklik Karar 14954, RG 21.10.2026-33407'
@@ -1093,7 +1093,7 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
             "esik": (float(sa["esik"].iloc[-1]) if pd.notna(sa["esik"].iloc[-1]) else None), "esik_kaynak": r["esik_kaynak"],   # None → eşik yok (1.1.2025 öncesi)
             "esik_dilimleri": r.get("esik_dilimleri") or [],   # M2: dönemde birden çok eşik varsa (yıl sınırı) her dilim ayrı — {bas, bit, esik, kaynak, saat}; `esik`/`esik_kaynak` son saate ait kalır
             "kural_surumu": " | ".join(sorted(set(sa["kural_surumu"].astype(str)))),   # T-25 (AK-0205): anahtar yorum satırında kalmıştı
-            "gecici_m39": kr.gecici_m39_notu(pd.Timestamp(idx[-1]).tz_convert(IST).date()),   # v2.513: dağıtım/GTŞ DSG'lerinde %100 (1.1.2027'ye kadar)
+            "gecici_m39": kr.gecici_m39_notu(pd.Timestamp(idx[-1]).tz_convert(IST).date()),   # v2.513: dağıtım/GTŞ DSG'lerinde %100 (M3: 1.1.2029'a kadar; yalnız not, uygulanan eşik değişmez)
             "dagitim_anahtari": r["dagitim_anahtari"], "dagitim_etiket": d.DAGITIM_ETIKET[r["dagitim_anahtari"]],
             "hesaplanamayan_saat": int((sa["durum"] != "ok").sum()), "disi": r["disi"], "gosterge": False,
             "dagitilamayan_tl": round(float(sa["dagitilamayan"].sum()), 0), "dagitim_hesaplanamayan_saat": int((sa["dagitim_durumu"] == "hesaplanamadi").sum()),
@@ -1416,7 +1416,7 @@ def dsg_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma", grup: st
                        + (f" Senaryo fiyatlı {out['fiyat']['senaryo_saat']} saatte sistem yönü dengede varsayılmıştır (senaryo SMF ≠ PTF ile tutarsız; maliyet alt sınır niteliğinde)." if out["fiyat"].get("senaryo_saat") else "")
                        + (f" Üyelere dağıtım: {out['dagitim_etiket']}; anahtar DSG sözleşmesinde belirlenir." if out.get("dagitim_etiket") else "")
                        + grup_notu)
-    if out.get("gecici_m39") and out["santral"] > 1:   # v2.513 rötuş: dağıtım/GTŞ DSG'lerinde 1.1.2027'ye kadar %100 (DUY Geçici m.39) — dsg_ozet dipnotu
+    if out.get("gecici_m39") and out["santral"] > 1:   # v2.513 rötuş: dağıtım/GTŞ DSG'lerinde 1.1.2029'a kadar %100 (DUY Geçici m.39; M3) — dsg_ozet dipnotu
         out["not"] += " " + kr.GECICI_M39_DIPNOT
     return out
 

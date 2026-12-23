@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from functools import lru_cache
 
-SURUM = "2026-12-22-M2"   # M2 (P6-20261222-V2): DSG üye eşiği %4,9 (Karar 15046); önceki sürüm 2026-11-12 (sha16 5d38266c1be520fa)
+SURUM = "2026-12-22-M3"   # M3 (P6-20261222-V2): Geçici m.40 (15 dk DGP en erken 1.1.2028); M2: DSG üye eşiği %4,9 (Karar 15046); önceki yayın sürümü 2026-11-12 (sha16 5d38266c1be520fa)
 DOGRULAMA = ("dogrulandi", "cikarim", "yorum", "varsayim", "belirsiz", "dogrulanamadi")
 YONLER = ("acik", "fazla", "dengede")
 BASLANGIC = date(2000, 1, 1)   # «kapsam başı» — daha eski tarihler motorun son dalına düşer (eski davranış)
@@ -213,15 +213,17 @@ _PIYASA_KAYITLARI: tuple[KuralKaydi, ...] = (
 BELIRSIZ_2027_GEREKCE = (
     "(i) m.110(1)-(2): RG 21.1.2025-32789 Md.13 (tek EDT_f; V/B/AFL ve EDTA/EDTB kalkar) yürürlük tarihi RG'de 1.1.2027 yazılı, ama 33122/33405 aynı "
     "fıkraları sonradan yeniden yazdı — ilişkisi hukuken belirsiz; tek k/l kararı yok (üç aylık duyuru süresinin 1.10.2026'da dolması çıkarım). (ii) m.110(3)-(4): Md.13 KÜPST'yi 15 dakikalık «ç» bazına alır; "
-    "«ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2027'den önce başlamaz, "
+    "«ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2028'den önce başlatılmaz (RG 05.12.2026-33451 Md.5), "
     "fiilî başlangıç ilan edilmedi. (iv) SMF_N/SMF_P çeyrek SMF ister; Karar 14968 Şeffaflık'ta SMF'yi yalnız saatlik listeler. "
     "Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; RG'ler izlenir (kanıt kesimi 22.12.2026; haftalık RG taraması; T-06, AK-0018). Bu belirsizlik dengesizlik formülüne aittir; DSG üye eşiği ayrı kayıttır (dsg.esik)."
 )
 _GELECEK_KAYITLARI: tuple[KuralKaydi, ...] = (
     KuralKaydi("2027", "2027-belirsiz", "1.1.2027 DUY m.110 değişikliği (RG 21.1.2025-32789 Md.13)", date(2027, 1, 1), None, None, "DUY", "RG 21.1.2025-32789 Md.13, Md.20(b)", "21.1.2025-32789", "belirsiz",
                BELIRSIZ_2027_GEREKCE),
-    KuralKaydi("dgp.15dk", "dgp-15dk-belirsiz", "15 dakikalık DGP / uzlaştırma çözünürlüğü", date(2027, 1, 1), None, None, "DUY", "DUY m.91(2) + Geçici 40", "21.1.2025-32789", "belirsiz",
-               "15 dakikalık DGP 1.1.2027'den önce başlamaz; fiilî başlangıç ilan edilmedi — arşiv saatlik, 15 dk tahmin iddia edilmez (docs/ZAMAN-SOZLESMESI.md)"),
+    # M3 (P6-20261222-V2): başlangıç 2027-01-01 → 2028-01-01 (RG 05.12.2026-33451 Md.5). Durum `belirsiz` kalır: tarih «başlatılmaz» sınırıdır, başlangıç ilanı
+    # değildir. Değer None: bu kaydı hiçbir hesap okumaz — sistem saati 2028'e gelince saatlik hesap DEĞİŞMEZ (otomatik aktivasyon yok).
+    KuralKaydi("dgp.15dk", "dgp-15dk-belirsiz", "15 dakikalık DGP / uzlaştırma çözünürlüğü", date(2028, 1, 1), None, None, "DUY", "DUY m.91(2) + Geçici 40 (RG 05.12.2026-33451 Md.5)", "05.12.2026-33451", "belirsiz",
+               "15 dakikalık DGP 1.1.2028 tarihinden önce başlatılmaz; bu tarih başlangıç ilanı değildir — arşiv saatlik, 15 dk tahmin iddia edilmez (docs/ZAMAN-SOZLESMESI.md)"),
 )
 
 

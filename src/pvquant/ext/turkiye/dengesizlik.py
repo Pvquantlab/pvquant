@@ -1,7 +1,7 @@
 """Uzlaştırma kalemleri simülatörü — EDT (DUY m.110(1)-(2)) ve KÜPST (m.110(3)-(6)); kural TARİHE göre (kurallar.py, F-01).
 
-Saatlik (uzlaştırma dönemi u = saat, m.91(1) değişmedi; 15 dakikaya geçen yalnız DGP «ç» alt dönemi (m.91(2), Geçici 40: 1.1.2027'den önce
-başlamaz) — o zaman SMF_N/SMF_P çeyrek SMF'lerin max/min'i olur; 2026'da saat içinde tek SMF var, SMF_N = SMF_P = saatlik SMF — çıkarım, metinde açık hüküm yok):
+Saatlik (uzlaştırma dönemi u = saat, m.91(1) değişmedi; 15 dakikaya geçen yalnız DGP «ç» alt dönemi (m.91(2), Geçici 40: 1.1.2028'den önce
+başlatılmaz) — o zaman SMF_N/SMF_P çeyrek SMF'lerin max/min'i olur; 2026'da saat içinde tek SMF var, SMF_N = SMF_P = saatlik SMF — çıkarım, metinde açık hüküm yok):
   EDM = gerçekleşen − piyasa pozisyonu (pozisyon verilmezse KGÜP; MWh).
   2025 rejimi (≤31.12.2025): P(−) = max(PTF, SMF)·(1+k); P(+) = min(PTF, SMF)·(1−l); k = l = 0,03.
   2026 rejimi (≥1.1.2026): P(−) = max(V, PTF, SMF_N)·(1+k_yön); max(PTF, SMF_N) = AFL ise P(−) = AFL·1,05·(1+k_yön) [AFL dalı].
@@ -36,7 +36,7 @@ from pvquant.ext.turkiye import kurallar as kr
 # v2.535 dayanak künyeleri [DUY, KARAR_13025, KARAR_14029, KARAR_14030, KARAR_14907, KARAR_14911, KARAR_13869, KARAR_15046, AFL_UE, TUE, TOPLAYICI, YAZ_SAATI] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'Karar 13025: EPDK Kurul Kararı 13025 (KÜPST 2025), RG 17.12.2024-32755; '
     'Karar 14029: EPDK Kurul Kararı 14029 (KÜPST 2026), RG 29.12.2025-33122; '
     'Karar 14030: EPDK Kurul Kararı 14030 (yöne bağlı k/l, 1.1.2026), RG 29.12.2025-33122; '

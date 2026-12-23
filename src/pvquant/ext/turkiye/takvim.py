@@ -24,7 +24,7 @@ from pvquant.ext.turkiye import kunye as _kunye   # v2.535: dayanak künyesi sic
 # v2.535 dayanak künyeleri [DUY, LISANS, LUY, YEK_YON, 5346, 6446, SEBEKE, 2429, KARAR_14907, KARAR_14911, AYM, TPYS, GIP_KAPI, CK2949, CK7189, KARAR_5905] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'Lisans Yön.: Elektrik Piyasası Lisans Yönetmeliği, RG 02.11.2013-28809; değişiklikler RG 24.02.2017-29989, 10.03.2022-31774, 17.12.2024-32755, 21.01.2025-32789, 29.04.2026-33238, 19.10.2026-33405; '
     'LÜY: Elektrik Piyasasında Lisanssız Elektrik Üretim Yönetmeliği, RG 12.05.2019-30772; değişiklikler RG 09.05.2021-31479, 17.12.2024-32755, 02.04.2026-33212, 19.10.2026-33405; '
     'YEK Yön.: Yenilenebilir Enerji Kaynaklarının Belgelendirilmesi ve Desteklenmesine İlişkin Yönetmelik, RG 01.10.2013-28782; değişiklikler RG 29.04.2016-29698 (m.16–17 mülga), 23.08.2019-30867, 19.08.2021-31573, 17.12.2024-32755 (m.3(1)(dd) YEK Fiyatı tanımı), 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405 (m.23(6)); '
@@ -265,12 +265,13 @@ def sabit_tarihler(bugun: date) -> list[dict]:
               kapsam=("lisanssiz_dagitim",), islem="dogrulama", sorumlu="santral",
               not_="Yükümlülük DUY m.75(4) kapsamındaki (GTŞ/toplayıcı portföyündeki) lisanssız üreticiler içindir; hangi anlaşmalar için zorunlu olduğu doğrulanmadı; "
                    "yayım günü sayılırsa temkinli son gün 17.12.2026. Dağıtım şirketinizin duyurusuna bakın."),
-        _olay("m110_2027", "DUY m.110 yeni rejim (15 dk DGP, tek k/l, «ç» bazlı KÜPSM) — uygulama belirsiz", date(2027, 1, 1),
-              kaynak="RG 21.1.2025-32789 Md.13, Md.20(b); Karar 14907 Geçici m.1 (RG 19.10.2026-33405); 14.11.2026'ya kadar tek k/l ve «ç» bazlı KÜPSM kararı yok", kaynak_turu="mevzuat",   # 08-01; T-06 (AK-0018/0073)
-              kapsam=HEPSI, islem="mevzuat", sorumlu="Kurul", not_="Yürürlük tarihi yazılı; uygulama ayrıntıları (DGP 15 dk, tek k/l, «ç» bazlı KÜPSM) Kurul kararı çıkana kadar belirsiz. Hesap yürürlükteki kuralla. "
+        # M3 (P6-20261222-V2): 15 dakikalık DGP metinden çıkarıldı (en erken 1.1.2028; RG 05.12.2026-33451 Md.5); olay tarihi ve anahtarı aynı.
+        _olay("m110_2027", "DUY m.110 dengesizlik formülü: 1 Ocak 2027 metni (tek k/l, «ç» bazlı KÜPSM) — uygulama belirsiz", date(2027, 1, 1),
+              kaynak="RG 21.1.2025-32789 Md.13, Md.20(b); Karar 14907 Geçici m.1 (RG 19.10.2026-33405); 22.12.2026'ya kadar tek k/l ve «ç» bazlı KÜPSM kararı yok", kaynak_turu="mevzuat",   # 08-01; T-06 (AK-0018/0073)
+              kapsam=HEPSI, islem="mevzuat", sorumlu="Kurul", not_="Yürürlük tarihi yazılı; uygulama ayrıntıları (tek k/l, «ç» bazlı KÜPSM) kurum teyidine kadar belirsiz. Hesap 2026 formülüyle, ön hesap olarak. 15 dakikalık DGP en erken 1.1.2028 (DUY Geçici m.40). "
                                                                  "Aynı değişikliğin Md.5'i ile 1.1.2027'den DUY m.50(2): frekans kontrol rezervi tedariki gecikirse GÖP süreçleri ötelenebilir; KGÜP penceresi daralabilir."),
-        _olay("gecici_m39_bitis", "DUY Geçici m.39 sona erer: dağıtım ve GTŞ DSG'lerinde %100 üye eşiği biter, genel eşik uygulanır", date(2027, 1, 1),
-              kaynak="DUY Geçici m.39", kaynak_turu="mevzuat", kapsam=LISANSLI, islem="dogrulama", sorumlu="DSG yöneticisi",
+        _olay("gecici_m39_bitis", "DUY Geçici m.39 sona erer: dağıtım ve GTŞ DSG'lerinde %100 üye eşiği biter, genel eşik uygulanır", date(2029, 1, 1),   # M3: 1.1.2029 (RG 05.12.2026-33451 Md.4); kurallar.GECICI_M39_BITIS ile aynı gün (test eşler)
+              kaynak="DUY Geçici m.39 (süre RG 05.12.2026-33451 Md.4 ile 1.1.2029'a uzatıldı)", kaynak_turu="mevzuat", kapsam=LISANSLI, islem="dogrulama", sorumlu="DSG yöneticisi",
               not_="Yalnız dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerin üyelerini etkiler; DSG'nizin türü PVQuant'ta kayıtlı değil."),
         _olay("sktt_2027", "SKTT 2027 tüketim limitleri yürürlükte (Karar 15005)", date(2027, 1, 1),
               kaynak="RG 31.10.2026-33416, Karar 15005", kaynak_turu="mevzuat", kapsam=("oz_tuketim_saatlik",), islem="mevzuat", sorumlu="EPDK"),

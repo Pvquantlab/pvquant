@@ -85,7 +85,7 @@ export function NetlesmeMaliyet({ n, tur, donemAd, anahtar, onAnahtar, santralSa
           <details className="pf-ayrinti"><summary>Kullanılan kurallar<span className="pf-not">dayanak ve doğrulama durumu</span></summary>
             <div className="pf-ic"><dl className="pf-kunye">
               {dsg && !(n.kurallar ?? []).some((k) => k.kod === "dsg.esik") && <><dt>DSG üye eşiği</dt><dd>{esikGosterimi(ky?.esik, ky?.esik_dilimleri) ?? "—"}<span className="pf-not">{esikKaynagi(ky?.esik_kaynak, ky?.esik_dilimleri) ?? "—"}</span></dd></>}
-              <dt>1 Ocak 2027 sonrası</dt><dd>{belirsiz ? "Belirsiz" : "2026 kuralı geçerli"}<span className="pf-not">yeni düzenleme bekleniyor</span></dd>
+              <dt>1 Ocak 2027 sonrası</dt><dd>{belirsiz ? "Dengesizlik formülü belirsiz" : "Bu dönem 2026 kuralıyla"}<span className="pf-not">formül kurum teyidi bekliyor; 15 dakikalık uzlaştırma en erken 1 Ocak 2028</span></dd>
               <dt>Dağıtım anahtarı</dt><dd>{sozlesmeAnahtari ? `Sözleşmeden: ${anahtarAd(sozlesmeAnahtari)}` : "Sözleşmede yok"}<span className="pf-not">mevzuat düzenlemez; belge yoksa varsayımsal</span></dd>
               {(n.kurallar ?? []).map((k, i) => <KuralSatiri key={i} k={k} />)}
             </dl></div></details>
