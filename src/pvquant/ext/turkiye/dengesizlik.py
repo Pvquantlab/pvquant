@@ -154,7 +154,7 @@ def saatlik(kgup_mwh: pd.Series, gerceklesen_mwh: pd.Series, ptf: pd.Series, smf
                          "pozitif_gelir": edt_poz, "negatif_gider": edt_neg,          # eski kolon adları (API/rapor uyumu)
                          "referans_gelir": referans_gelir, "gerceklesen_gelir": gerceklesen_gelir,
                          "dengesizlik_maliyeti": kayip, "kupsm": kupsm, "kupst_m": m, "kupst_n": n, "kupst": kupst_s,
-                         "toplam_maliyet": toplam, "kural_surumu": prm["surum"].values, "rejim": f["rejim"], "durum": durum,   # YB-1 (15.11.2026): etiket KÜPST çerçevesinden — LÜY istisnası / portföy koşulunu taşır; fiyat çerçevesi (f) bayrağı bilmez
+                         "toplam_maliyet": toplam, "kural_surumu": prm["surum"].values, "kural_surumu_tam": prm["surum_tam"].values, "rejim": f["rejim"], "durum": durum,   # YB-1 (15.11.2026): etiket KÜPST çerçevesinden — LÜY istisnası / portföy koşulunu taşır; fiyat çerçevesi (f) bayrağı bilmez
                          "belirsiz_2027": f["belirsiz_2027"], "net_sapma": net, "uecm": uecm.values})   # v2.532: net sapma bayrağı ve UEÇM (MWh)
 
 
@@ -233,6 +233,20 @@ DAGITIM_ANAHTARLARI = ("sapma", "esit", "uretim")   # 29.10: grubun EDT'sinin ü
 DAGITIM_ETIKET = {"sapma": "sapma payına göre", "esit": "eşit", "uretim": "üretime göre"}
 
 
+def _dsg_surum_tam(surum_tam: pd.Series, esik: pd.Series) -> list[str]:
+    """M4 (P6-20261222-V2): saatlik TAM kural kimliği — sicilin o saatteki `surum_tam`ının (EDT+KÜPST+AFL) DSG parçası hesapta UYGULANAN eşikle yeniden yazılır.
+    Eşik sicilden geldiyse sonuç `Kural.surum_tam` ile aynıdır; dışarıdan verildiyse (ör. toplayıcı: eşik yok → `dsg-yok`) kimlik gerçekte uygulanan değeri taşır."""
+    onbellek: dict[tuple[str, str], str] = {}
+    out = []
+    for s, e in zip(surum_tam.astype(str).values, esik.values):
+        et = kr.dsg_etiketi(None if pd.isna(e) else float(e))
+        a = (s, et)
+        if a not in onbellek:
+            onbellek[a] = s.rsplit("+", 1)[0] + "+" + et
+        out.append(onbellek[a])
+    return out
+
+
 def dsg_saatlik(programlar: dict[str, pd.Series], gerceklesenler: dict[str, pd.Series], ptf: pd.Series, smf: pd.Series, *,
                 yon=None, segmentler: dict[str, str | None] | None = None, pozisyonlar: dict[str, pd.Series] | None = None,
                 esik_oran: float | None = None, ariza_sayilari: dict[str, int] | None = None,
@@ -261,7 +275,7 @@ def dsg_saatlik(programlar: dict[str, pd.Series], gerceklesenler: dict[str, pd.S
       KÜPST her bileşen için ayrı `saatlik()` ile hesaplanır ve TOPLANIR (birleşik seriden değil). Dengesizlik oranı/EDM katılımcı bazında kalır.
       Üyenin `kupst_uevcb` {bileşen ad: Series} döner; PK-01/ÖR-2b için `bilesen_edm` {ad: Series}.
     * `katsayilar[ad]` — üye başına `Katsayilar` (santral ayarı kupst_n / kupst_tolerans geçersiz kılması) KÜPST çağrısına geçer.
-    Dönüş: {"saatlik": DataFrame (edt_tek, edt_dsg, edt_grup, edt_bireysel, netlesme_farki, kayip_tek, kayip_dsg, kupst_uye, esik, kural_surumu, durum, dagitilamayan, dagitim_durumu),
+    Dönüş: {"saatlik": DataFrame (edt_tek, edt_dsg, edt_grup, edt_bireysel, netlesme_farki, kayip_tek, kayip_dsg, kupst_uye, esik, kural_surumu, kural_surumu_tam, durum, dagitilamayan, dagitim_durumu),
             "uyeler": {ad: DataFrame (…, uretim, pay, edt_dsg, netlesme_farki)}, "disi": [ad…], "esik_kaynak": str, "dagitim_anahtari": str, "uyarilar": [..], "ph_kaynak": {ad: str},
             "kupst_uevcb": {ad: {bileşen: Series}}, "bilesen_edm": {ad: {bileşen: Series}}}."""
     if dagitim_anahtari not in DAGITIM_ANAHTARLARI:
@@ -347,6 +361,7 @@ def dsg_saatlik(programlar: dict[str, pd.Series], gerceklesenler: dict[str, pd.S
                         "edt_tek": tek_edt, "netlesme_farki": (grup_edt + birey_edt) - tek_edt,
                         "kayip_tek": kayip_tek, "kayip_dsg": kayip_grup + kayip_birey,
                         "kupst_uye": kupst_top.where(~kupst_eksik, np.nan), "kural_surumu": f["kural_surumu"],
+                        "kural_surumu_tam": _dsg_surum_tam(prm["surum_tam"], esik),   # M4: DSG parçası UYGULANAN eşikten (dışarıdan verilen dâhil; eşik yok → dsg-yok)
                         "durum": np.where(f["yon_eksik"].values, "yon_eksik", np.where(kupst_eksik.values, "kupst_hesaplanamaz", "ok")),
                         "dagitilamayan": dagitilamayan, "dagitim_durumu": dagitim_durumu})
     uyarilar = []

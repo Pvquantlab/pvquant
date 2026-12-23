@@ -1093,6 +1093,8 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
             "esik": (float(sa["esik"].iloc[-1]) if pd.notna(sa["esik"].iloc[-1]) else None), "esik_kaynak": r["esik_kaynak"],   # None → eşik yok (1.1.2025 öncesi)
             "esik_dilimleri": r.get("esik_dilimleri") or [],   # M2: dönemde birden çok eşik varsa (yıl sınırı) her dilim ayrı — {bas, bit, esik, kaynak, saat}; `esik`/`esik_kaynak` son saate ait kalır
             "kural_surumu": " | ".join(sorted(set(sa["kural_surumu"].astype(str)))),   # T-25 (AK-0205): anahtar yorum satırında kalmıştı
+            # M4: TAM kimlik (EDT+KÜPST+AFL+uygulanan DSG eşiği) — hesaba giren saatlerin farklı değerleri, sıralı; `kural_surumu` aynen kalır
+            "kural_surumu_tam": (" | ".join(sorted(set(sa["kural_surumu_tam"].astype(str)))) if "kural_surumu_tam" in sa else None),
             "gecici_m39": kr.gecici_m39_notu(pd.Timestamp(idx[-1]).tz_convert(IST).date()),   # v2.513: dağıtım/GTŞ DSG'lerinde %100 (M3: 1.1.2029'a kadar; yalnız not, uygulanan eşik değişmez)
             "dagitim_anahtari": r["dagitim_anahtari"], "dagitim_etiket": d.DAGITIM_ETIKET[r["dagitim_anahtari"]],
             "hesaplanamayan_saat": int((sa["durum"] != "ok").sum()), "disi": r["disi"], "gosterge": False,

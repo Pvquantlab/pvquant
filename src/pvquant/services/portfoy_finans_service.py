@@ -43,6 +43,16 @@ def ara_kaydi(tenant_id, portfoy_id, donem_kodu: str, azami_yas_saat: float | No
     out = dict(r["sonuc_json"] or {})
     if out.get("durum") != "ok":
         return None
+    # M4 (MT-405 / PT-1001): 2027 kuralından etkilenen dönemde (dönem kodunun TAKVİM son günü ya da kaydın yazıldığı andaki son günü ≥ 01.01.2027) kayıt
+    # bugünkü kural siciliyle yazılmamışsa (eski ya da boş kimlik) kullanılmaz → None, çağıran anında hesaplar. `donem_bit` hariç uçtur (son gün = bit − 1).
+    # Takvim sonu saatten bağımsızdır (duvar saatine bakılmaz): yıl sınırını geçen hafta, 2027 saati dolmadan önce de «etkilenen» sayılır (temkinli).
+    kayit_bit = _kss._gun(r.get("donem_bit"))
+    try:
+        istenen_son = fn.donem_cozumle(donem_kodu, date(9000, 1, 1), tz=fn.IST_AD)["takvim_bit"] - timedelta(days=1)
+    except (ValueError, KeyError, OverflowError):
+        istenen_son = None
+    if _kss.ara_kayit_reddi(out.get("meta") or r.get("meta_json"), istenen_son, (kayit_bit - timedelta(days=1)) if kayit_bit else None):
+        return None
     out["kayitli"] = True; out["ara"] = True; out["kesin"] = False; out["ara_not"] = ARA_KAYIT_NOTU
     out["kayit"] = {"id": r["id"], "hesap_zamani": r["hesap_zamani"], "tur": "finans", "revizyon_no": r.get("revizyon_no"), "neden": r.get("neden")}
     return out
@@ -78,12 +88,17 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
     if not plants:
         return {"durum": "uye_yok", "portfoy_id": str(portfoy_id), "donem_kodu": dn["kod"], "not": "Bu tarihte portföyün geçerli üyesi yok."}
     ozetler, kaynak = {}, {}
+    kimlik_reddi: list[str] = []   # M4: kural kimliği uymadığı için kullanılmayan kayıtlı santral sonuçları (yeniden hesaplandı)
     for p in plants:
         plant = {"id": p["id"], "name": p["name"], "capacity_kwp": p["capacity_kwp"], "tz": p["tz"], "lat": p.get("lat"), "lon": p.get("lon"), "params_json": p.get("params_json") or {}, "archived": False}
         try:
             o = None if taze else fe.son(tenant_id, p["id"], dn["kod"], uretim, donem_bit=dn["bit"], plant=plant)
             if o is not None and pf.eski_bicim(o):   # FD-02: F0 öncesi kayıt toplanmaz → hafif yeniden hesap
                 o = None
+            # M4 (MT-405 / PT-1001): portföy, 2027 kuralından etkilenen dönemde eski ya da boş sicil kimlikli santral kaydını toplamaz → hafif yeniden hesap.
+            # Koruma BURADADIR; `fe.son` (tek santral yolu) değişmedi.
+            if o is not None and _kss.ara_kayit_reddi(o.get("meta"), dn["bit"] - timedelta(days=1)):
+                o = None; kimlik_reddi.append(p["name"])
             if o is None:
                 o = fe.ozet(tenant_id, plant, dn["kod"], uretim, bugun, hafif=True); kaynak[p["name"]] = "anında"
             else:
@@ -108,10 +123,22 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
                 "kaynaklar": kaynak, "dsg_durum": (dsg or {}).get("durum") if p_bilgi["tur"] == "dsg" else "dsg_degil", "dsg_not": (dsg or {}).get("not") if dsg and dsg.get("durum") != "ok" else None,
                 "meta": {"surum": SURUM, **_kss.meta_damgasi(), "uretim_girdisi": uretim or "santral ayarı", "gorunum": gorunum, "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, uyelik_tarihi),
                          "sozlesme_anlik": pv.sozlesme_anlik(tenant_id, portfoy_id, uyelik_tarihi), "taze": bool(taze),
+                         # M4: tam kural kimliği (üye santrallerin ve DSG hesabının farklı `surum_tam` değerleri) ve kimliği uymadığı için yeniden hesaplanan kayıtlar
+                         "kural_surumu_tam": _kimlik_birlesimi(ozetler, dsg), "kimlik_reddi": kimlik_reddi,
                          # v2.601 (F4-G): girdi referansları — santral başına kayıt/anında + girdi sha, DSG fiyat damgası; hesap durumu en zayıf üye
                          "cikti_surumu": fe.CIKTI_SURUMU, "girdi": _girdi_referanslari(ozetler, kaynak, dsg),
                          "hesap_durumu": _hesap_durumu(ozetler, dsg if dsg and dsg.get("durum") == "ok" else None)}})
     return out
+
+
+def _kimlik_birlesimi(ozetler: dict, dsg: dict | None) -> str | None:
+    """M4: sonuca giren tam kural kimlikleri — santral özetlerinin `meta.kural_surumu_tam`ı ile (varsa) DSG hesabınınki; parçalar ayrıştırılıp sıralı ve tekil yazılır."""
+    parca: set[str] = set()
+    for o in list(ozetler.values()) + ([dsg] if dsg else []):
+        v = ((o or {}).get("meta") or {}).get("kural_surumu_tam")
+        if v:
+            parca.update(x.strip() for x in str(v).split(" | ") if x.strip())
+    return " | ".join(sorted(parca)) or None
 
 
 _DURUM_SIRA = {"hesaplanamadi": 0, "senaryo": 1, "kismi": 2, "tam": 3}

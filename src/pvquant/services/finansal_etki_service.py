@@ -902,6 +902,8 @@ def uzlastirma_bilesenleri_saf(donem: dict, izgara: pd.DatetimeIndex, pv: pd.Dat
     toplam = fn.toplam(bil)
     return {"bilesenler": [x.sozluk() for x in bil], "toplam": toplam, "fiyat": fo,
             "hesaplanamayan_saat": (0 if bos else int((pv["durum"] != "ok").sum())), "kural_surumu": (None if bos else " | ".join(sorted(set(pv["kural_surumu"].astype(str))))),
+            # M4 (P6-20261222-V2): TAM kimlik — hesaba giren saatlerin farklı `surum_tam` değerleri (sıralı, « | »); sütunu olmayan eski çağıran → None (ekran yedeği sürer)
+            "kural_surumu_tam": (None if bos or "kural_surumu_tam" not in pv.columns else " | ".join(sorted(set(pv["kural_surumu_tam"].astype(str))))),
             "segment": segment, "santral_tasir": tasir, "notlar": notlar, "_nesneler": bil}
 
 

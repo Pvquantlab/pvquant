@@ -121,11 +121,13 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
             "uyeler": [{"santral": p["name"], "kapasite_kwp": p["capacity_kwp"], "segment": segmentler.get(p["name"]), **p["uyelik"], "program": kaynak.get(p["name"])} for p in plants],
             "katilimci_gruplari": kb["gruplar"], "dsg": {k: dsg.get(k) for k in ("n_saat", "edt_tek_tl", "edt_dsg_tl", "edt_grup_tl", "edt_bireysel_tl", "netlesme_farki_tl", "kupst_uye_tl",
                                                                                    "hesaplanamayan_saat", "sapma_net_mwh", "sapma_ayri_mwh", "uretim_mwh", "dagitim_anahtari", "not",
-                                                                                   "dagitilamayan_tl", "dagitim_hesaplanamayan_saat", "uyarilar", "ph_kaynak")},
+                                                                                   "dagitilamayan_tl", "dagitim_hesaplanamayan_saat", "uyarilar", "ph_kaynak",
+                                                                                   "kural_surumu", "kural_surumu_tam")},   # M4: kimlik sonuçta
             "uye_detay": {a: {k: v.get(k) for k in ("kupst_uevcb", "santraller", "dagitim_durumu", "ph_kaynak", "pay_pct")} for a, v in uy.items()},
             "perspektifler": per, "bakislar": bakislar, "sozlesme": ({k: soz.get(k) for k in ("id", "tur", "gecerli_bas", "gecerli_bit", "dagitim_yontemi", "dogrulama", "belge_adi", "dagilim_etiketi", "taraf_a_ad", "taraf_b_ad")} if soz else None),
             "yontem": yontem, "yontem_ad": dg.YONTEM_AD.get(yontem, yontem), "kural": kural, "fiyat": fiyat_ozeti, "notlar": notlar,
-            "meta": {"surum": SURUM, **_kss.meta_damgasi(), "uretim_girdisi": uretim or "santral ayarı", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, uyelik_tarihi),
+            "meta": {"surum": SURUM, **_kss.meta_damgasi(), "kural_surumu": dsg.get("kural_surumu"), "kural_surumu_tam": dsg.get("kural_surumu_tam"),   # M4
+                     "uretim_girdisi": uretim or "santral ayarı", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, uyelik_tarihi),
                      "sozlesme_anlik": pv.sozlesme_anlik(tenant_id, portfoy_id, uyelik_tarihi), "uyelik_pencerede_degisti": bool(uyelik_degisti), "isaret": fn.ISARET_KURALI,
                      "cekirdek": "dengesizlik_service.dsg_hesapla_df (dsg_saatlik); formül değişmedi",
                      # v2.601 (F4-G): fiyat damgası (M6), hesap durumu, çıktı sürümü

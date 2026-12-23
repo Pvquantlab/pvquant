@@ -48,3 +48,37 @@ def gece_kural_sicili(_plant=None) -> dict:
 def meta_damgasi(tarih: date | None = None) -> dict:
     """Sonuç meta'ları için: {kural_sicili_sha, kural_sicili_surumu}."""
     return {"kural_sicili_sha": ks.sicil_sha16(), "kural_sicili_surumu": ks.SURUM}
+
+
+# ---------------- M4 (P6-20261222-V2; MT-405 / PT-1001): ara kayıt kimlik koruması ----------------
+KIMLIK_SINIRI = date(2027, 1, 1)   # bu teslim gününden itibaren saat içeren dönem «2027 kuralından etkilenir» (DSG eşiği %4,9; dengesizlik formülü teyitsiz)
+RED_KIMLIK_YOK = "kimlik_yok"       # kayıt sicil özetini hiç taşımıyor
+RED_SICIL_ESKI = "sicil_eski"       # kayıt başka bir kural sicili sürümüyle hesaplanmış
+
+
+def _gun(v) -> date | None:
+    if v is None:
+        return None
+    if isinstance(v, date) and not hasattr(v, "hour"):
+        return v
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None
+
+
+def kimlik_gerekir(*son_gunler) -> bool:
+    """Verilen SON teslim günlerinden (dâhil) biri 01.01.2027 ya da sonrası mı. None/okunamayan gün sayılmaz; hiçbiri okunamazsa False (2027 öncesi davranış)."""
+    return any(g is not None and g >= KIMLIK_SINIRI for g in (_gun(x) for x in son_gunler))
+
+
+def ara_kayit_reddi(meta: dict | None, *son_gunler) -> str | None:
+    """Önceden hesaplanmış (ara) kaydın BUGÜNKÜ kural sicilinden olup olmadığı. Döner: None → kayıt kullanılabilir; aksi hâlde ret nedeni.
+    Yalnız 2027 kuralından etkilenen dönemlerde denetlenir (`kimlik_gerekir`); 2027 öncesi dönemlerde her kayıt eskisi gibi kullanılır.
+    Yazıcılar `meta_damgasi()` ile aynı kimliği yazar; okuyucu burada karşılaştırır (yazan ve okuyan taraf tek tanım)."""
+    if not kimlik_gerekir(*son_gunler):
+        return None
+    sha = (meta or {}).get("kural_sicili_sha")
+    if not sha:
+        return RED_KIMLIK_YOK
+    return None if sha == ks.sicil_sha16() else RED_SICIL_ESKI

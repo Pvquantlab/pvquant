@@ -15,6 +15,7 @@ from pvquant.ext.platform import finans as fn
 from pvquant.ext.turkiye import kurallar as kr
 from pvquant.services import portfoy_dsg_service as sd
 from pvquant.services import istek_onbellegi as _io
+from pvquant.services import kural_sicili_service as _kss  # M4: ara kayıt kimlik koruması (yazan ve okuyan aynı damga)
 from pvquant.services import portfoy_finans_service as pfs
 from pvquant.services import portfoy_sapma_service as sp
 from pvquant.services import portfoy_tahmin_service as pt
@@ -100,6 +101,10 @@ def _ara_kayit(tenant_id, portfoy_id, tur: str, kod: str, damga: str | None) -> 
         return None
     if not r or (r.get("meta_json") or {}).get("yayin_damgasi") != damga:
         return None
+    # M4 (MT-405 / PT-1001): kaydın hedef günü (bu kayıtlarda `donem_bit` dâhil uçtur: yarın) 2027 kuralından etkileniyorsa kayıt bugünkü kural siciliyle
+    # yazılmış olmalı; eski ya da boş kimlik → None (canlı hesap). Yazıcı (`yayin_sonrasi_ara_yaz`) aynı damgayı yazar.
+    if _kss.ara_kayit_reddi(r.get("meta_json"), r.get("donem_bit")):
+        return None
     o = r.get("sonuc_json") or {}
     return o if o.get("durum") == "ok" else None
 
@@ -167,7 +172,7 @@ def yayin_sonrasi_ara_yaz(tenant_id, portfoy_id, bugun: date) -> dict:
         t = pt.saatlik(tenant_id, portfoy_id, kural="program", bugun=bugun)
         if t.get("durum") == "ok" and (t.get("pencere") or {}).get("n_saat"):
             pv.sonuc_kaydet(tenant_id, portfoy_id, "tahmin", {"kod": bugun.isoformat() + YARIN_KOD_EKI, "bas": bugun.isoformat(), "bit": yarin}, t,
-                            {"yayin_damgasi": damga, "kural": "program", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
+                            {"yayin_damgasi": damga, **_kss.meta_damgasi(), "kural": "program", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
             out["tahmin"] = "yazıldı"
         else:
             out["tahmin"] = f"atlandı: {t.get('not') or t.get('durum')}"
@@ -177,7 +182,7 @@ def yayin_sonrasi_ara_yaz(tenant_id, portfoy_id, bugun: date) -> dict:
         o = rv.oneriler(tenant_id, portfoy_id, "yarin")
         if o.get("durum") == "ok":
             pv.sonuc_kaydet(tenant_id, portfoy_id, "revizyon", {"kod": bugun.isoformat() + EYLEM_KOD_EKI, "bas": o.get("gun") or yarin, "bit": o.get("gun") or yarin}, o,
-                            {"yayin_damgasi": damga, "hedef": "yarin", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
+                            {"yayin_damgasi": damga, **_kss.meta_damgasi(), "hedef": "yarin", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
             out["revizyon"] = "yazıldı"
         else:
             out["revizyon"] = f"atlandı: {o.get('not') or o.get('durum')}"
