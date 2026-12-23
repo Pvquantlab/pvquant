@@ -86,7 +86,10 @@ def fatura(tenant_id, plant: dict, ay: str | None = None) -> rs.Rapor:
                          ek_kalemler=None)
     if on_hesap_ay:
         from pvquant.ext.turkiye import on_hesap as _oh
-        rapor.bolumler.append((_oh.ETIKET, f"Bu ayın dengesizlik kalemi ({_tl(float(satir['pvquant_tl']))}) "
+        # Bağımsız denetim (23.12.2026): tutar boş olabilir (yön ya da fiyat eksik ay → None / NaN) — rapor yine üretilir; tutar uydurulmaz, 0 yazılmaz
+        _tutar = pd.to_numeric(satir.get("pvquant_tl"), errors="coerce")
+        _tutar_metni = _tl(float(_tutar)) if pd.notna(_tutar) else "tutar hesaplanamadı"
+        rapor.bolumler.append((_oh.ETIKET, f"Bu ayın dengesizlik kalemi ({_tutar_metni}) "
                                f"<b>{_oh.ETIKET}</b> niteliğindedir; yukarıdaki kalemlere, ara toplama, KDV'ye ve genel toplama KATILMADI. {_oh.NOT_KULLANIM}"))
     rapor.bolumler.append(("Tarife", f"{t['tip']} · ortalama {g['fiyat_tl_mwh'].mean():,.0f} TL/MWh" + (" (PTF: senaryo/EPİAŞ karışık olabilir)" if t["tip"] == "ptf" else "")))
     rapor.kunye = _kunye()

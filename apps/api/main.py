@@ -1727,7 +1727,9 @@ def kgup_dosyasi(plant_id: str, gun: str | None = None, kantil: str = "p50", fmt
     from pvquant.services import yanit_isitici as _isitici
     g = gun or _isitici.gunler()["yarin"]
     govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kgup?gun={g}&kantil={kantil}&fmt=json", lambda: _kgup_dosyasi_uret(plant_id=plant_id, gun=g, kantil=kantil, fmt="json", claims=claims), ttl_sn=600)
-    if isinstance(govde, dict) and govde.get("eak_kaynak_uyarisi"):   # P6 V2 T2: engelleme ayarı açıldıysa ayardan önce saklanmış önizleme de dönmez
+    # P6 V2 T2: engelleme ayarı açıldıysa ayardan önce saklanmış önizleme de dönmez. Bağımsız denetim (23.12.2026): denetim uyarı alanına değil
+    # EAK kaynağına bakar — uyarı alanını hiç taşımayan (T2 öncesi saklanmış) gövde de aynı kapıdan geçer; ayar kapalıyken sonuç hep None
+    if isinstance(govde, dict) and (govde.get("eak_kaynak_uyarisi") or govde.get("eak")):
         from datetime import date as _d
 
         from pvquant.services import kgup_service as _ks

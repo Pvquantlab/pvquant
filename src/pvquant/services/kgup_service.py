@@ -186,7 +186,9 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
     # P6 V2 T3 (karar K-5; varsayılan kapalı): EAK.csv eksik kapasite gerekçesinde esas güç — kapalıyken bugünkü DC, açıkken AC/MWe (tanımlıysa)
     from pvquant.services import santral_kunye_service as _sk
     ac_esasi = _sk.ac_esasi_acik(); _ac_kw = _sk.guc_tanimlari(plant, gun).get("ac_kw")
-    esas_mw, esas_kaynak = (float(_ac_kw) / 1000.0, "ac_tavani") if (ac_esasi and _ac_kw) else (kap, "dc_kurulu_guc")
+    # Bağımsız denetim (23.12.2026): esas güç kurulu DC gücü AŞMAZ — AC sınırı DC'nin üstündeyse (AC > DC) esas güç DC'dir (min(AC, DC)) ve nedeni görünür
+    _ac_mw = (float(_ac_kw) / 1000.0) if _ac_kw else None
+    esas_mw, esas_kaynak = (_ac_mw, "ac_tavani") if (ac_esasi and _ac_mw and _ac_mw <= kap + 1e-9) else (kap, "dc_kurulu_guc")
     # v2.521 (P1a): olay kaydı (planlı bakım, arıza, acil kesme, şebeke kesintisi, hasar) saat bazında EAK'yi düşürür; gerekçe sütunu olaydan
     from pvquant.services import olay_service
     etki = olay_service.saatlik_etki(tenant_id, plant, gun)
@@ -236,7 +238,8 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
         if sn:
             uyarilar.append(f"EAK alanı ({_mw_yaz(sn['istenen_mw'])} MW) AC sınırının ({_mw_yaz(sn['sinir_mw'])} MW) üstünde; EAK {_mw_yaz(sn['sinir_mw'])} MW ile sınırlandı (AC esası).")
         if esas_kaynak != "ac_tavani":
-            uyarilar.append("AC sınırı tanımlı değil; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç).")
+            uyarilar.append((f"AC sınırı ({_mw_yaz(_ac_mw)} MW) kurulu DC gücün ({_mw_yaz(kap)} MW) üstünde" if _ac_mw else "AC sınırı tanımlı değil")
+                            + "; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç).")
     iz = kirpma_izi(son.kirpmalar, eak_bilgi.get("kaynak"))   # P6 V2 T1: yalnız ek alan; tablo ve CSV aynı
     return {"gun": gun.isoformat(), "kantil": kantil, "kosu": kosu, "uyarilar": uyarilar, "sicrama_saatleri": son.sicrama_saatleri,
             "kirpmalar": iz, "kirpma_notu": kirpma_notu(iz), "eak_kaynak_uyarisi": eak_uyarisi,

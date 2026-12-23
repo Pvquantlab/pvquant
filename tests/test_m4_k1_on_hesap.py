@@ -297,7 +297,8 @@ def test_on02_hesap_durumu_alani_on_hesapla_degismez_ve_ozet_istek_kapsaminda():
 
 
 def test_on02_ileri_risk_ciktisi_isaretlenir_tutar_degismez():
-    ham = {"ufuk": {"bas": "2026-12-31", "bit": "2027-01-02", "gun": 3}, "gunler": [{"gun": "2026-12-31", "beklenen_tl": -1.0}, {"gun": "2027-01-01", "beklenen_tl": -2.0}, {"gun": "2027-01-02", "beklenen_tl": -3.0}],
+    # Bağımsız denetim düzeltmesi (23.12.2026): `ufuk.bit` gerçek çıktıda HARİÇ uçtur (3 gün: 31.12, 01.01, 02.01 → bit 03.01); örnek girdi buna göre düzeltildi
+    ham = {"ufuk": {"bas": "2026-12-31", "bit": "2027-01-03", "gun": 3}, "gunler": [{"gun": "2026-12-31", "beklenen_tl": -1.0}, {"gun": "2027-01-01", "beklenen_tl": -2.0}, {"gun": "2027-01-02", "beklenen_tl": -3.0}],
            "notlar": ["x"], "nitelik": "senaryo"}
     import copy
     o = frs._k1_isaretle(copy.deepcopy(ham))
