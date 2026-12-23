@@ -121,11 +121,15 @@ def uret(tenant_id, plant: dict, gun: date, fmt: str = "csv", adim: int = 60, se
         senaryo_notu = f"program senaryo seçeneğinden ({int(var.sum())} saat); koşu kantilleri yalnız bant"
     pj = plant.get("params_json") or {}
     eak = eak_etkin(plant, gun)
+    engel = kgup_service.eak_kaynak_engeli(eak, gun)   # P6 V2 T2: ayar kapalıyken (varsayılan) None; açıkken EAK kaynağı eksikse dosya yok
+    if engel:
+        return {**engel, "kosu": kosu}
     tablo = tablo_uret(df.set_index("ts_utc"), gun, pj.get("uevcb") or str(plant["id"])[:8].upper(), eak["eak_mw"], float(plant["lat"]), float(plant["lon"]), adim)
     kirpmalar = list(tablo.attrs.get("kirpmalar") or [])   # P6 V2 T1: eşleme yeniden adlandırmasından önce alınır
     tablo = eslesme_uygula(tablo, pj.get("toplayici_sablon"))
     icerik, mime, uz = dosya(tablo, fmt)
     return {"gun": gun.isoformat(), "adim": adim, "satir": int(len(tablo)), "kosu": kosu, "eak": eak, "icerik": icerik, "mime": mime, "senaryo": senaryo_notu,
             "kirpmalar": kirpmalar,   # P6 V2 T1: dosya içeriği aynı; iz yanıt alanında ve X-PVQ-Kirpma başlığında
+            "eak_kaynak_uyarisi": kgup_service.eak_kaynak_uyarisi(eak),   # P6 V2 T2: dosya aynı; uyarı yanıt alanında ve X-PVQ-EAK-Uyari başlığında
             "dosya_adi": f"TOPLAYICI_{pj.get('uevcb') or 'UEVCB'}_{gun.isoformat()}_{adim}dk.{uz}",
             "not": "smartPulse/Volue resmî şablonu teyit edilemedi; kolon adları params_json.toplayici_sablon ile eşlenir"}

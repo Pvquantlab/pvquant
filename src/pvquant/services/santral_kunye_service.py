@@ -10,6 +10,7 @@ Belge: docs/SANTRAL-KIMLIGI.md.
 from __future__ import annotations
 
 import json
+import os
 from datetime import date
 
 from sqlalchemy import text
@@ -233,6 +234,25 @@ def guc_tanimlari(plant: dict, gun: date | None = None, kunye: dict | None = Non
 def guc_tanimlari_db(tenant_id, plant: dict, gun: date | None = None) -> dict:
     """DB: o günkü künyeyle güç tanımları."""
     return guc_tanimlari(plant, gun, guncel(tenant_id, plant["id"], gun))
+
+
+# ---- P6 V2 T2: EAK kaynağının kökü ve engelleme ayarı (saf; guc_tanimlari çıktısı DEĞİŞMEZ) -----------------------------------
+EAK_KAYNAK_ENGELI_AYARI = "PVQ_KGUP_EAK_KAYNAK_ENGELI"   # karar K-4 bekliyor: varsayılan KAPALI; yalnız "1" açar
+
+
+def eak_kaynak_koku(kaynak) -> str:
+    """«eak_alani+olay» → «eak_alani»: olay kaydı EAK'yi düşürür ama kaynağın kökünü değiştirmez."""
+    return str(kaynak or "").split("+")[0]
+
+
+def eak_kaynagi_eksik_mi(kaynak) -> bool:
+    """EAK geçici kısıt, EAK alanı ya da AC sınırından gelmiyorsa (kök «kurulu_guc»; «kurulu_guc+olay» dâhil) EAK kaynağı eksiktir:
+    değer kurulu güçten türetilmiştir."""
+    return eak_kaynak_koku(kaynak) == "kurulu_guc"
+
+
+def eak_kaynak_engeli_acik() -> bool:
+    return os.environ.get(EAK_KAYNAK_ENGELI_AYARI, "0") == "1"
 
 
 # ---- beyan → üyelik geçişi --------------------------------------------------------------------------------------------

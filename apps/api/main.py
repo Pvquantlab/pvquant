@@ -1727,6 +1727,13 @@ def kgup_dosyasi(plant_id: str, gun: str | None = None, kantil: str = "p50", fmt
     from pvquant.services import yanit_isitici as _isitici
     g = gun or _isitici.gunler()["yarin"]
     govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kgup?gun={g}&kantil={kantil}&fmt=json", lambda: _kgup_dosyasi_uret(plant_id=plant_id, gun=g, kantil=kantil, fmt="json", claims=claims), ttl_sn=600)
+    if isinstance(govde, dict) and govde.get("eak_kaynak_uyarisi"):   # P6 V2 T2: engelleme ayarı açıldıysa ayardan önce saklanmış önizleme de dönmez
+        from datetime import date as _d
+
+        from pvquant.services import kgup_service as _ks
+        _engel = _ks.eak_kaynak_engeli(govde.get("eak"), _d.fromisoformat(str(govde.get("gun") or g)))
+        if _engel:
+            raise HTTPException(int(_engel["kod"]), _engel["hata"])
     return {**govde, "teslim": _kg.teslim_durumu()}
 
 def _kgup_dosyasi_uret(plant_id: str, gun: str | None = None, kantil: str = "p50", fmt: str = "csv", claims=Depends(gecerli_kullanici)):
@@ -2617,9 +2624,12 @@ def _toplayici_yaniti(tenant_id: str, plant_id: str, gun: str | None, fmt: str, 
     g = date.fromisoformat(gun) if gun else (pd.Timestamp.now(tz=PIYASA_TZ).date() + timedelta(days=1))
     r = toplayici_service.uret(tenant_id, row, g, fmt, adim)
     if "hata" in r:
-        raise HTTPException(409, r["hata"])
-    return Response(content=r["icerik"], media_type=r["mime"], headers={"Content-Disposition": _indirme_basligi(r["dosya_adi"]), "X-PVQ-Not": "toplayici sablonu",
-                                                                         "X-PVQ-Kirpma": str(len(r.get("kirpmalar") or []))})   # P6 V2 T1: EAK'ye kırpılan satır sayısı (dosya aynı)
+        raise HTTPException(int(r.get("kod", 409)), r["hata"])   # P6 V2 T2: EAK kaynağı engeli 422 (ayar kapalıyken oluşmaz); öbür hatalar 409
+    basliklar = {"Content-Disposition": _indirme_basligi(r["dosya_adi"]), "X-PVQ-Not": "toplayici sablonu",
+                 "X-PVQ-Kirpma": str(len(r.get("kirpmalar") or []))}   # P6 V2 T1: EAK'ye kırpılan satır sayısı (dosya aynı)
+    if r.get("eak_kaynak_uyarisi"):   # P6 V2 T2: EAK kurulu güçten türetildi (dosya aynı; başlık yalnız ASCII kod taşır)
+        basliklar["X-PVQ-EAK-Uyari"] = str(r["eak_kaynak_uyarisi"]["kod"])
+    return Response(content=r["icerik"], media_type=r["mime"], headers=basliklar)
 
 
 @app.get("/v1/plants/{plant_id}/toplayici")

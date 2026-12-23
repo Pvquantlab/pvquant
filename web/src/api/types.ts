@@ -246,6 +246,8 @@ export interface KgupOnizleme {
   /** P6 V2 T1: programın sınıra göre değiştirildiği saatler (tahminin ilk değeri, uygulanan sınır, neden); dosya değerleri aynı */
   kirpmalar?: { saat: number; ham_mw: number; sinir_mw: number; neden: string; neden_etiket?: string; kirpilan_mw?: number; sinir_kaynagi?: string | null }[];
   kirpma_notu?: string | null;
+  /** P6 V2 T2: EAK kurulu güçten türetildiyse uyarı (metin ayrıca `uyarilar` listesindedir); `engelleme` ayrı ayarın durumu (varsayılan kapalı) */
+  eak_kaynak_uyarisi?: { kod: string; kaynak: string | null; engelleme: boolean; metin: string } | null;
   /** v2.287: GİP revizyon kapısı + önerilen kantil */
   gip?: { kural: string; ornek_teslimat: string; ornek_kapi: string; ornek_revizyon_son: string };
   oneri?: { durum: string; kantil: string | null; tau?: number; not?: string } | null;

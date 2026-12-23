@@ -1,5 +1,5 @@
-/** P6 V2 T — tek santral KGÜP/EAK ek alanlarının ekran metni (T1 kırpma izi).
- *  Sunucu tarafı: tests/test_t1_kgup_kirpma_izi.py. Dosya içeriği (KGUP.csv, EAK.csv) bu alanlardan etkilenmez. */
+/** P6 V2 T — tek santral KGÜP/EAK ek alanlarının ekran metni (T1 kırpma izi, T2 EAK kaynağı uyarısı).
+ *  Sunucu tarafı: tests/test_t1_kgup_kirpma_izi.py, tests/test_t2_eak_kaynak_uyarisi.py. Dosya içeriği (KGUP.csv, EAK.csv) bu alanlardan etkilenmez. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,4 +35,13 @@ test("T1: KGÜP sayfası izi yalnız kayıt varsa, mevcut uyarı listesinden ayr
   const t = oku("api/types.ts");
   assert.match(t, /kirpmalar\?: \{ saat: number; ham_mw: number; sinir_mw: number; neden: string;/);
   assert.match(t, /kirpma_notu\?: string \| null;/);
+});
+
+test("T2: EAK kaynağı uyarısı mevcut uyarı listesinde görünür; engelleme (422) sunucu gerekçesiyle «dosya üretilemedi» durumuna düşer", () => {
+  const s = oku("features/sayfalar/Kgup.tsx");
+  assert.match(s, /<ul className="not-listesi uyari">\{kgup\.uyarilar\.map/, "uyarı metni `uyarilar` listesinden çizilir (T2 metni buradadır)");
+  assert.match(s, /kgupNeden \? \(kgupNeden\.durum === 422 \? "dosya üretilemedi" : "alınamadı"\)/, "422 boş durum değildir; gerekçe gösterilir");
+  assert.match(s, /kurulu_guc: "kurulu güç"/, "EAK çipi kaynağı adıyla yazar");
+  const t = oku("api/types.ts");
+  assert.match(t, /eak_kaynak_uyarisi\?: \{ kod: string; kaynak: string \| null; engelleme: boolean; metin: string \} \| null;/);
 });

@@ -143,6 +143,33 @@ def kirpma_notu(iz: list[dict]) -> str | None:
             "tahminin ilk değeri ve uygulanan sınır aşağıdaki listededir.")
 
 
+def _mw_yaz(v) -> str:
+    return f"{float(v):g}".replace(".", ",")
+
+
+def eak_kaynak_uyarisi(eak_bilgi: dict | None) -> dict | None:
+    """P6 V2 T2 — EAK kurulu güçten türetildiyse (kök «kurulu_guc», olay düşümü dâhil) görünür uyarı; değilse None.
+    `engelleme` ayrı ayarın (santral_kunye_service.EAK_KAYNAK_ENGELI_AYARI; karar K-4, varsayılan kapalı) o anki durumudur."""
+    from pvquant.services import santral_kunye_service as sk
+    e = eak_bilgi or {}
+    if not sk.eak_kaynagi_eksik_mi(e.get("kaynak")):
+        return None
+    deger = f" ({_mw_yaz(e['eak_mw'])} MW)" if e.get("eak_mw") is not None else ""
+    return {"kod": "eak_kaynagi_kurulu_guc", "kaynak": e.get("kaynak"), "engelleme": sk.eak_kaynak_engeli_acik(),
+            "metin": (f"EAK kaynağı eksik: EAK alanı, AC sınırı ya da geçici kısıt girilmemiş; emre amade kapasite kurulu güçten{deger} türetildi. "
+                      "Bildirimden önce Santral ayarları › Program sınırları bölümünden EAK ya da AC sınırı girin.")}
+
+
+def eak_kaynak_engeli(eak_bilgi: dict | None, gun: date) -> dict | None:
+    """P6 V2 T2 — engelleme ayarı AÇIK ve EAK kaynağı eksikse dosya üretilmez: {'hata', 'kod': 422, 'neden': 'eak_kaynagi_eksik'}; değilse None."""
+    u = eak_kaynak_uyarisi(eak_bilgi)
+    if not u or not u["engelleme"]:
+        return None
+    return {"hata": (f"EAK kaynağı eksik: {gun.strftime('%d.%m.%Y')} dosyası üretilmedi. Emre amade kapasite kurulu güçten türetilmiş; "
+                     "Santral ayarları › Program sınırları bölümünden EAK ya da AC sınırı girin, ardından yeniden deneyin."),
+            "gun": gun.isoformat(), "kod": 422, "neden": "eak_kaynagi_eksik", "eak": eak_bilgi, "eak_kaynak_uyarisi": u}
+
+
 def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | None = None) -> dict:
     """Program tablosu + doğrulama + TPYS CSV metni. Koşu yoksa {'hata': ..., 'kod': 409}; eksik saat varsa {'hata', 'kod': 422, 'eksik_saatler'}."""
     import json as _j
@@ -167,6 +194,9 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
                      "kaynak": eak_bilgi["kaynak"] + "+olay"}
     else:
         eak_seri = eak
+    engel = eak_kaynak_engeli(eak_bilgi, gun)   # P6 V2 T2: ayar kapalıyken (varsayılan) her zaman None
+    if engel:
+        return {**engel, "kosu": kosu}
     son = kg.program_uret(seri, gun.isoformat(), uevcb or plant.get("uevcb") or str(plant["id"])[:8].upper(), kap, eak_mw=eak_seri, kantil=None)
     if son.eksik_saatler:
         return {"hata": f"{gun.strftime('%d.%m.%Y')} programı üretilemedi: {saat_araliklari(son.eksik_saatler)} saatleri için tahmin yok; KGÜP'e 0 yazılmaz. Tahmin yayını tamamlanınca yeniden deneyin.",   # QA İ-2: uç ?gun= ile her gün için çağrılır   # G4-6 (UAT 21.11): müşteri dili, saat aralıkları
@@ -194,9 +224,12 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
         oneri = dengesizlik_service.oneri_kantili(piyasa_service.fiyatlar(idx), dengesizlik_service.katsayilar(plant.get("params_json")))
     except Exception:   # noqa: BLE001 — öneri süsleme; KGÜP üretimi düşmez
         oneri = None
-    iz = kirpma_izi(son.kirpmalar, eak_bilgi.get("kaynak"))   # P6 V2 T1: yalnız ek alan; tablo, CSV ve uyarılar aynı
+    eak_uyarisi = eak_kaynak_uyarisi(eak_bilgi)   # P6 V2 T2: EAK kurulu güçten türetildiyse görünür uyarı (dosya tabandaki gibi üretilir)
+    if eak_uyarisi:
+        uyarilar.append(eak_uyarisi["metin"])
+    iz = kirpma_izi(son.kirpmalar, eak_bilgi.get("kaynak"))   # P6 V2 T1: yalnız ek alan; tablo ve CSV aynı
     return {"gun": gun.isoformat(), "kantil": kantil, "kosu": kosu, "uyarilar": uyarilar, "sicrama_saatleri": son.sicrama_saatleri,
-            "kirpmalar": iz, "kirpma_notu": kirpma_notu(iz),
+            "kirpmalar": iz, "kirpma_notu": kirpma_notu(iz), "eak_kaynak_uyarisi": eak_uyarisi,
             "dengeleme_birimi": dengeleme_birimi, "luy_istisna": bool(pj.get("luy_istisna")), "gip": gip, "oneri": oneri,
             "toplam_mwh": round(float(son.tablo["kgup_mwh"].sum()), 3), "eak": eak_bilgi,   # v2.275
             "satirlar": [{"saat": int(r.saat), "kgup_mwh": float(r.kgup_mwh), "eak_mw": float(r.eak_mw), "eak_mwh": float(r.eak_mw)}   # eak_mwh: eski alan adı (aynı değer, MW); yeni istemciler eak_mw okur
