@@ -102,6 +102,31 @@ class KupstKurali:
         return self.n
 
 
+def _yuzde_kayipsiz(oran: float) -> str:
+    """Oranın yüzde karşılığı, yuvarlamasız ve gereksiz sıfırsız ('5', '10', '4.9', '4.95', '100'). Kayan nokta artığı (0,049·100 = 4,9000000000000004)
+    ondalık gösterim üzerinden giderilir: sayı önce en kısa ondalık yazımına (repr) çevrilir, yüzde ondalık aritmetikle alınır."""
+    from decimal import Decimal
+    y = Decimal(repr(float(oran))) * 100
+    m = format(y.normalize(), "f")
+    return m.rstrip("0").rstrip(".") if "." in m else m
+
+
+def dsg_etiketi(esik: float | None) -> str:
+    """M1 (22.12.2026): `surum_tam` içindeki DSG parçası, KAYIPSIZ. Eşik yok/NaN → 'dsg-yok'; 0,10 → 'dsg10'; 0,05 → 'dsg5'; 0,049 → 'dsg4_9';
+    0,0495 → 'dsg4_95'; 1,00 → 'dsg100'. Ondalık ayırıcı alt çizgidir ('+', '.' ve boşluk kimlikte kullanılmaz). Eski biçim tam sayıya yuvarlıyordu:
+    0,05 ile 0,049 aynı 'dsg5' kimliğini alıyordu."""
+    if esik is None or esik != esik:   # None ya da NaN (toplayıcı: eşik uygulanmaz)
+        return "dsg-yok"
+    return "dsg" + _yuzde_kayipsiz(esik).replace(".", "_")
+
+
+def esik_yuzde_metni(esik: float | None) -> str | None:
+    """Görünür metin için tek biçim: 0,10 → '%10', 0,05 → '%5', 0,049 → '%4,9' ('%5,0' yazılmaz; yuvarlama yok). None/NaN → None."""
+    if esik is None or esik != esik:
+        return None
+    return "%" + _yuzde_kayipsiz(esik).replace(".", ",")
+
+
 @dataclass(frozen=True)
 class Kural:
     tarih: date
@@ -121,8 +146,7 @@ class Kural:
     def surum_tam(self) -> str:
         """v2.600 (F4-F, bulgu M5): AFL ve DSG eşiğini de kapsayan tam sürüm — bu ikisi değişince ayırt edilir; sonuç meta'larına yazılır."""
         afl_ = f"afl{int(afl(self.tarih))}"   # o gün yürürlükteki AFL (EDT formülü kullanmasa da sicilde tarihli)
-        dsg_ = f"dsg{int(round(self.dsg_esik * 100))}" if self.dsg_esik is not None else "dsg-yok"
-        return f"{self.surum}+{afl_}+{dsg_}"
+        return f"{self.surum}+{afl_}+{dsg_etiketi(self.dsg_esik)}"   # M1 (22.12.2026): oran kayıpsız — 0,05 → dsg5, 0,049 → dsg4_9
 
     @property
     def sicil_sha16(self) -> str:

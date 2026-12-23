@@ -31,6 +31,8 @@ Sicil 71 kayıt: AFL zinciri 37, EDT 8, KÜPST 16, DSG 4, KGÜP 3, piyasa 1, 202
 - `Kural.surum` = `edt+kupst` — **biçimi değişmedi**: sonuç kayıtlarındaki `kural_surumu` geçmişle karşılaştırılabilir kalır.
 - `Kural.surum_tam` = `edt+kupst+afl<değer>+dsg<yüzde>` — AFL ya da DSG eşiği değişince ayırt eder; `parametre_cercevesi` `surum_tam`
   sütunu taşır; sonuç meta'ları `kural_surumu_tam` alır.
+  DSG parçası oranı **kayıpsız** yazar (M1, 22.12.2026): `dsg-yok`, `dsg10`, `dsg5`, `dsg4_9` (0,049), `dsg4_95` (0,0495), `dsg100`;
+  ondalık ayırıcı alt çizgidir. Önceki biçim tam sayıya yuvarlıyordu (0,05 ile 0,049 aynı `dsg5`).
 - `kural_sicili_sha` (sicil JSON'unun SHA-256 ilk 16 hex'i) — hangi kural kümesiyle hesaplandı; FEM, portföy finans/DSG ve bağımsız
   doğrulama meta'larında.
 
