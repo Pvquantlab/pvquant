@@ -173,7 +173,7 @@ def ctx_to_json(ctx, plant: dict, karne_bos_kabul=False) -> dict:
         J["accuracy"] = {
             "skill_basis": "akilli-sureklilik (EPRI naif referans)",
             "wmape_0_24": round(float(g24.mape.mean()), 1),
-            "skill": int(round(float(g24.skill_vs_naive.dropna().mean()))),
+            "skill": _donem_becerisi_tam(g24),   # B03: karne özeti, vitrin, Excel ve API ile AYNI tanım (günlük oranların ortalaması değil)
             "uninterrupted_days": _zorunlu(ctx, "uninterrupted_days"),  # B1 (worker)
             "report_card": _karne_satirlari(
                 k, getattr(ctx, "karne_kapsama", None),
@@ -413,6 +413,18 @@ def _tipik_gun(ctx):
     return {"base_kw": base,
             "peak_kw": float(int(round(tepe * 1.065 / 100.0)) * 100),
             "band_method": "quantile"}
+
+
+def _donem_becerisi_tam(g24) -> int:
+    """B03 — raporun «basit referansa üstünlük» sayısı (tam sayı, %). Tanım tek yerdedir: `karne_kurali.donem_becerisi_pct` (dönem ortalamalarının oranı).
+    Eskiden günlük beceri ORANLARININ ortalamasıydı; aynı veriden karne özeti ve panelden farklı, referansın neredeyse hatasız olduğu günde ters işaretli sayı
+    çıkarabiliyordu. Referans WMAPE'si saklanmamış eski satırda özdeşlikten türetilir. Tanımsızsa sayı uydurulmaz: rapor verisi eksik sayılır."""
+    from pvquant.services import karne_kurali as _kk
+    b = _kk.donem_becerisi_pct((_kk.gunluk_referans_wmape(getattr(r, "mape", None), getattr(r, "naive_wmape", None), getattr(r, "skill_vs_naive", None)),
+                                getattr(r, "skill_vs_naive", None)) for r in g24.itertuples())
+    if b is None:
+        raise RaporVerisiEksik("accuracy.skill (dönem becerisi: referansı ve beceri puanı olan gün yok)")
+    return int(round(b))
 
 
 def _karne_satirlari(k, kapsama=None, bos_kabul=False):

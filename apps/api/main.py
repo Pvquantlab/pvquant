@@ -3377,24 +3377,20 @@ def _skill_uret(plant_id: str, bucket: str = "0-24", gun: int = 120,
     # T-03: dönem becerisi model ile referansı AYNI gün ve saatlerde karşılaştırır. Günlük satır referans WMAPE'sini (ortak saatlerde) ve beceriyi
     # saklar; modelin aynı saatlerdeki WMAPE'si ikisinden türetilir: referans × (1 − beceri / 100). Yalnız beceri puanı olan günler girer.
     # (Eskiden pay günün TÜM saatlerdeki WMAPE'siydi.) Şema değişmez; eski satırlar yeniden yazılmaz.
-    def _ortak_cift(r):
-        n, sv = _naif_wmape(r), r.get("skill_vs_naive")   # saklanan naif WMAPE; göç öncesi satırda v2.76 türetmesi (aynı özdeşlik)
-        if n is None or sv is None or pd.isna(n) or pd.isna(sv):
-            return None
-        return float(n) * (1 - float(sv) / 100.0), float(n)
-    naif_cift = [c for c in (_ortak_cift(r) for _, r in kova.iterrows()) if c is not None] if len(kova) else []
-    beceri = None
-    if naif_cift:
-        naif_ort = sum(n for _, n in naif_cift) / len(naif_cift)
-        beceri = _kw((1 - (sum(m for m, _ in naif_cift) / len(naif_cift)) / naif_ort) * 100) if naif_ort > 0 else None
+    # B03: hesap tek işlevde (`karne_kurali.donem_becerisi_pct`); naif için sonuç AYNIDIR. Sıkı referans (CLIPER) becerisi günlük oranların ortalamasıydı —
+    # aynı sayfada naif için bırakılmış olan D-2 kusuru; artık aynı tanımla hesaplanır, eski ortalama ayrı alanda kalır (cliper_ustunluk_gun_ort_pct).
+    beceri = _kw(_kk.donem_becerisi_pct((_naif_wmape(r), r.get("skill_vs_naive")) for _, r in kova.iterrows())) if len(kova) else None
+    cliper_beceri = (_kw(_kk.donem_becerisi_pct(zip(kova["cliper_wmape"], kova["skill_vs_cliper"], strict=True)))
+                     if len(kova) and "cliper_wmape" in kova and "skill_vs_cliper" in kova else None)
     return {
         "kova": bucket,
         "kova_aciklama": _kk.KOVA_ACIKLAMA.get(bucket),                      # G1: kovanın gerçek ufku ve koşu seçimi
         "wmape_tanim": _kk.WMAPE_TANIM["karne"],                              # G1: bu sayfadaki WMAPE günlük ortalamadır (havuz değil)
-        "beceri_yontem": "1 − ort(günlük model WMAPE) / ort(günlük referans WMAPE); ikisi de ölçüm, model ve referansın birlikte geçerli olduğu saatlerde, beceri puanı olan günler",
+        "beceri_yontem": _kk.BECERI_TANIM,                                  # B03: metin tek yerden (içerik aynı)
         "naife_ustunluk_gun_ort_pct": _kw(sv.mean()) if len(sv) else None,   # eski gösterim: günlük beceri oranlarının ortalaması
         "nmae_ort": _ort("nmae"), "nrmse_ort": _ort("nrmse"), "nmbe_ort": _ort("nmbe"),
-        "cliper_wmape_ort": _ort("cliper_wmape"), "cliper_ustunluk_pct": _ort("skill_vs_cliper"),   # v2.279 (Yang 2019 referansı)
+        "cliper_wmape_ort": _ort("cliper_wmape"), "cliper_ustunluk_pct": cliper_beceri,   # v2.279 (Yang 2019 referansı); B03: naifle AYNI dönem tanımı
+        "cliper_ustunluk_gun_ort_pct": _ort("skill_vs_cliper"),             # eski gösterim: günlük beceri oranlarının ortalaması
         "olasiliksal": _ol(),
         "gun_sayisi": int(kova["date"].nunique()) if len(kova) else 0,
         "wmape_ort": _kw(kova["mape"].mean()) if len(kova) else None,
