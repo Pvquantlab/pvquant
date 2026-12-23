@@ -192,7 +192,10 @@ def _finans_karti(r, tenant_id, plant: dict, hs_santral: dict | None, simdi: dt.
     else:
         top = r["toplam_json"] or {}; meta = r["meta_json"] or {}; ma = r["maruziyet_json"] or {}
         hd = meta.get("hesap_durumu")
+        on_hesap = meta.get("on_hesap") if isinstance(meta.get("on_hesap"), dict) else None   # K-1 (M4b)
         fem_durum = {"tam": ds.Durum.SAGLIKLI, "kismi": ds.Durum.DIKKAT, "senaryo": ds.Durum.DOGRULANAMADI, "hesaplanamadi": ds.Durum.DIKKAT}.get(hd, ds.Durum.DOGRULANAMADI)
+        if on_hesap and fem_durum == ds.Durum.SAGLIKLI:   # K-1: ön hesaplı dönemin toplamı kesin değildir — «sağlıklı/hazır» gösterilmez
+            fem_durum = ds.Durum.DIKKAT
         if hd == "hesaplanamadi" or top.get("tutar_tl") is None:
             hesaplanamiyor = "ölçüm ya da fiyat eksik; tutar hesaplanamadı"
         q = (ma.get("aralik_tl") or {}) if isinstance(ma, dict) else {}
@@ -200,6 +203,7 @@ def _finans_karti(r, tenant_id, plant: dict, hs_santral: dict | None, simdi: dt.
                "hesap_zamani": r["hesap_zamani"].isoformat(timespec="minutes"), "yas_saat": ds.yas_saat(r["hesap_zamani"], simdi),
                "tutar_tl": top.get("tutar_tl"), "alacak_tl": top.get("alacak_tl"), "borc_tl": top.get("borc_tl"), "nitelik_ad": top.get("nitelik_ad"), "eksik": top.get("eksik"),
                "hesap_durumu": hd, "nitelik": "tahmini", "isaret": top.get("isaret"),
+               **({"on_hesap": {"etiket": on_hesap.get("etiket"), "donem": on_hesap.get("donem")}} if on_hesap else {}),   # K-1 (M4b): toplam 2027 dengesizlik tutarı HARİÇ
                "maruziyet": ({"aralik_tl": q, "ufuk": ma.get("ufuk"), "nitelik": "senaryo", "program_mwh": ma.get("program_mwh")} if q else None)}
     # resmî: yüklü EPİAŞ bildirimi (son yükleme)
     epias = None
@@ -220,8 +224,12 @@ def _finans_karti(r, tenant_id, plant: dict, hs_santral: dict | None, simdi: dt.
     durum = ds.en_kotu(durumlar)
     mutabakat_sorunu = bool(m and m["durum"] in ("dikkat", "kritik"))
     etiket = FEM_ETIKET.get(fem["hesap_durumu"] or "") if fem and not hesaplanamiyor and not mutabakat_sorunu else None   # sorun varsa sözlük sözcüğü kalır
+    on_ek = ""
+    if fem and fem.get("on_hesap"):   # K-1 (M4b): «hazır» yerine kısmi sözcüğü; neden satırında etiket
+        etiket = FEM_ETIKET["kismi"] if etiket == FEM_ETIKET["tam"] else etiket
+        on_ek = f"; 2027 dengesizlik tutarı toplam dışı ({fem['on_hesap']['etiket']})"
     neden = hesaplanamiyor or (m["neden"] if m and m["durum"] in ("dikkat", "kritik") else
-                               (f"son kayıtlı dönem {fem['donem_kodu']}, {HESAP_DURUMU_AD.get(fem['hesap_durumu'], 'hesap durumu kayıtta yok')}" if fem else "—"))
+                               (f"son kayıtlı dönem {fem['donem_kodu']}, {HESAP_DURUMU_AD.get(fem['hesap_durumu'], 'hesap durumu kayıtta yok')}{on_ek}" if fem else "—"))
     return _kart(durum, neden, etiket=etiket, son_sonuc=fem, epias=epias, hesaplanamiyor=hesaplanamiyor, kapsam="seçili santral",
                  eylem=(m["neden"] if m and m["durum"] == "dikkat" else None), baglanti=BAGLANTI["finans"],
                  not_="Tahmini tutarlar PVQuant hesabıdır; resmî alacak/borç yalnız yüklenen EPİAŞ bildirimindeki tutardır. Maruziyet senaryodur.")

@@ -13,8 +13,10 @@ from sqlalchemy import text
 from pvquant.db import sistem_baglami
 from pvquant.ext.platform import finans as fn
 from pvquant.ext.turkiye import kurallar as kr
+from pvquant.ext.turkiye import on_hesap as _oh  # K-1 (M4b)
 from pvquant.services import portfoy_dsg_service as sd
 from pvquant.services import istek_onbellegi as _io
+from pvquant.services import kural_sicili_service as _kss  # M4: ara kayıt kimlik koruması (yazan ve okuyan aynı damga)
 from pvquant.services import portfoy_finans_service as pfs
 from pvquant.services import portfoy_sapma_service as sp
 from pvquant.services import portfoy_tahmin_service as pt
@@ -100,6 +102,10 @@ def _ara_kayit(tenant_id, portfoy_id, tur: str, kod: str, damga: str | None) -> 
         return None
     if not r or (r.get("meta_json") or {}).get("yayin_damgasi") != damga:
         return None
+    # M4 (MT-405 / PT-1001): kaydın hedef günü (bu kayıtlarda `donem_bit` dâhil uçtur: yarın) 2027 kuralından etkileniyorsa kayıt bugünkü kural siciliyle
+    # yazılmış olmalı; eski ya da boş kimlik → None (canlı hesap). Yazıcı (`yayin_sonrasi_ara_yaz`) aynı damgayı yazar.
+    if _kss.ara_kayit_reddi(r.get("meta_json"), r.get("donem_bit")):
+        return None
     o = r.get("sonuc_json") or {}
     return o if o.get("durum") == "ok" else None
 
@@ -167,7 +173,7 @@ def yayin_sonrasi_ara_yaz(tenant_id, portfoy_id, bugun: date) -> dict:
         t = pt.saatlik(tenant_id, portfoy_id, kural="program", bugun=bugun)
         if t.get("durum") == "ok" and (t.get("pencere") or {}).get("n_saat"):
             pv.sonuc_kaydet(tenant_id, portfoy_id, "tahmin", {"kod": bugun.isoformat() + YARIN_KOD_EKI, "bas": bugun.isoformat(), "bit": yarin}, t,
-                            {"yayin_damgasi": damga, "kural": "program", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
+                            {"yayin_damgasi": damga, **_kss.meta_damgasi(), "kural": "program", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
             out["tahmin"] = "yazıldı"
         else:
             out["tahmin"] = f"atlandı: {t.get('not') or t.get('durum')}"
@@ -177,7 +183,7 @@ def yayin_sonrasi_ara_yaz(tenant_id, portfoy_id, bugun: date) -> dict:
         o = rv.oneriler(tenant_id, portfoy_id, "yarin")
         if o.get("durum") == "ok":
             pv.sonuc_kaydet(tenant_id, portfoy_id, "revizyon", {"kod": bugun.isoformat() + EYLEM_KOD_EKI, "bas": o.get("gun") or yarin, "bit": o.get("gun") or yarin}, o,
-                            {"yayin_damgasi": damga, "hedef": "yarin", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
+                            {"yayin_damgasi": damga, **_kss.meta_damgasi(), "hedef": "yarin", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, bugun), "kaynak": "yayin_sonrasi"})
             out["revizyon"] = "yazıldı"
         else:
             out["revizyon"] = f"atlandı: {o.get('not') or o.get('durum')}"
@@ -241,13 +247,14 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
                     for b in (f.get("bilesenler") or [])]
         satis = next((b for b in kalemler if b["kod"] == "satis_geliri"), None)
         fin = {"gorunum": gorunum, "kismi": f.get("kismi"), "kural_durumu": "belirsiz_2027" if belirsiz else "gecerli", "satis": satis, "kalemler": kalemler,
+               "on_hesap": f.get("on_hesap"),   # K-1 (M4b): makinece okunur ön hesap durumu (yoksa None); toplam ve net ön hesap HARİÇ
                "net": {"tutar_tl": net.get("tutar_tl"), "nitelik": net.get("nitelik"), "etiket": net.get("etiket")}, "toplam": {"tutar_tl": top.get("tutar_tl"), "nitelik": top.get("nitelik")},
                "nitelik": net.get("nitelik") or top.get("nitelik"), "rejimler": f.get("rejimler"), "kapsam": f.get("kapsam"), "bakislar": f.get("bakislar"), "eski_bicim": f.get("eski_bicim"),
                "toplama_girmeyen": f.get("toplama_girmeyen"), "hesap_durumu": (f.get("meta") or {}).get("hesap_durumu"),
                # 08.12 T3: kapanış kaydı `kapanis_kaydi` ile gelince `kayitli=True` taşır (kapanis bayrağı meta_json sütununda kalıyordu → etiket hep «donem» idi)
                # 14.12 P-A: üç kaynak — kapanis (KESİN), ara_kayit (gece hesabı, kesin değil), donem (anında hesap, kesin değil); `kesin` yalnız kapanışta True
                "kaynak": ("ara_kayit" if f.get("ara") else ("kapanis" if (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) else "donem")),
-               "kesin": bool(not f.get("ara") and (f.get("kayitli") or (f.get("meta") or {}).get("kapanis"))),
+               "kesin": bool(not f.get("ara") and (f.get("kayitli") or (f.get("meta") or {}).get("kapanis")) and f.get("kesin") is not False),   # K-1: ön hesaplı (eski) kapanış kesin sunulmaz
                "hesap_zamani": ((f.get("kayit") or {}).get("hesap_zamani").isoformat() if hasattr((f.get("kayit") or {}).get("hesap_zamani"), "isoformat")
                                 else (f.get("kayit") or {}).get("hesap_zamani")),
                "ara_not": f.get("ara_not"),
@@ -263,7 +270,10 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
            "yarin": (dict(YARIN_BEKLIYOR) if parca == "hafif" else _yarin(tenant_id, portfoy_id, bugun, _damga)),   # P-A: hafif parçada canlı tahmin okunmaz; P-B: ara kayıt
            "sapma": {"mwh": sap.get("mwh"), "pct": sap.get("pct"), "karsit_mwh": ((s.get("katkilar") or {}).get("karsit_sapma_mwh") if s.get("durum") == "ok" else None)},
            "dengesizlik": {"tl": bak.get("portfoy_dengesizlik_tl") if bak else (((f.get("net") or {}).get("tutar_tl")) if f.get("durum") == "ok" and p_bilgi["tur"] != "dsg" else None),
-                           "tek_basina_tl": (bak.get("tek_basina_H_tl") if bak else None), "etiket": "DSG içinde" if bak else "tek başına"}}
+                           "tek_basina_tl": (bak.get("tek_basina_H_tl") if bak else None),
+                           # K-1 (M4b): DSG tutarı 2027 saati içeriyorsa etiket tutarın yanında; DSG dışı portföyde net toplam ön hesap hariçtir
+                           "etiket": ("DSG içinde" if bak else "tek başına") + ((" (" + _oh.ETIKET + ")") if (bak and f.get("on_hesap")) else (" (2027 dengesizlik tutarı hariç)" if f.get("on_hesap") else "")),
+                           "on_hesap": bool(f.get("on_hesap")) if f.get("durum") == "ok" else None}}
     santraller = []
     for u in uyeler.values():
         ad = u.get("santral"); fr = next((x for x in (f.get("santraller") or []) if x.get("plant_id") == u["plant_id"] or x.get("ad") == ad), {}) if f.get("durum") == "ok" else {}
@@ -287,12 +297,34 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
             "sapma_durumu": s.get("durum"), "sapma_kaynak": ("ara_kayit" if s.get("ara") else "donem"), "sapma_not": s.get("ara_not"),   # 14.12 P-A
             "gunluk": gunluk, "santraller": santraller, "eylemler": eylemler, "eylem_notu": eylem_notu,
             "kural_durumu": "belirsiz_2027" if belirsiz else "gecerli", "belirsiz_gerekce": kr.BELIRSIZ_2027_GEREKCE if belirsiz else None,
+            "on_hesap": (f.get("on_hesap") if f.get("durum") == "ok" else None),   # K-1 (M4b)
             "meta": {"surum": SURUM, "gorunum": gorunum, "parca": parca, "finans_meta": (f.get("meta") if f.get("durum") == "ok" else None), "sapma_meta": (s.get("meta") if s.get("durum") == "ok" else None),
                      "kaynaklar": {"finans": "portfoy_finans_service.donem (kapanış kaydı önce; Faz 2 motoru)", "sapma": "portfoy_sapma_service.donem", "yarin": "portfoy_tahmin_service.saatlik (program kuralı)"},
                      "isaret": fn.ISARET_KURALI}}
 
 
 # ---------------------------------------------------------------- netleşme ve maliyet
+EDT_2027_AD = "Dengesizlik formülü (1 Ocak 2027 sonrası)"
+EDT_2027_ETIKET = "2026 formülüyle ön hesap"
+EDT_2027_KAYNAK = "1.1.2027 dengesizlik formülü için kurum teyidi bekleniyor; tutarlar 2026 formülüyle hesaplanır"
+
+
+def _kural_satirlari(kural: dict, tur: str, dn: dict) -> list[dict]:
+    """M2 (MT-208, MT-209) — «Kullanılan kurallar» satırları. Her satır `kod` ve `ad` taşır (ekran yalnız adı olan satırı çizer; eski tek satırda ikisi de yoktu):
+    `dsg.esik` (yalnız DSG; eşik kural nesnesinden, belirsiz DEĞİL — oran Karar 15046 ile yayımlandı) ve yalnız 2027 saatine değen dönemlerde
+    `edt.formul_2027` (belirsiz: formül teyitsiz). Kural nesnesinin kendi alanları ve `belirsiz_2027` bayrağı geriye uyum için ilk satırda aynen durur."""
+    out: list[dict] = []
+    if not kural:
+        return out
+    if tur == "dsg":
+        out.append({**kural, "kod": "dsg.esik", "ad": "DSG üye eşiği", "kaynak": kural.get("esik_kaynak"), "etiket": kr.esik_yuzde_metni(kural.get("esik")) or "eşik yok",
+                    "belirsiz_2027": False, "formul_belirsiz_2027": bool(kural.get("belirsiz_2027"))})
+    if kural.get("belirsiz_2027"):
+        out.append({"kod": "edt.formul_2027", "ad": EDT_2027_AD, "etiket": EDT_2027_ETIKET, "kaynak": EDT_2027_KAYNAK, "belirsiz_2027": True,
+                    "belirsiz_gerekce": kural.get("belirsiz_gerekce")})
+    return out
+
+
 @_io.kapsamli
 def netlesme(tenant_id, portfoy_id, donem: str | None = None, anahtar: str | None = None, bugun: date | None = None, claims: dict | None = None) -> dict:
     """03 §4.6 `GET /v1/portfoyler/{id}/netlesme`: tur, bakislar (NS-01..04), saat_kumesi, kural_durumu, kaynak, dagilim (PK-01/02; sözleşme anahtarı),
@@ -323,15 +355,17 @@ def netlesme(tenant_id, portfoy_id, donem: str | None = None, anahtar: str | Non
                        "tek_basina_tl": s_.get("edt_tek_tl"), "pay_pct": s_.get("pay_pct"), "dagitilan_tl": s_.get("grup_payi_tl"), "fark_tl": s_.get("netlesme_farki_tl"),
                        "kupst_tl": s_.get("kupst_tl"), "ucret_tl": s_.get("ucret_tl"), "durum": s_.get("durum", "ok")})
     soz = o.get("sozlesme")
+    kur = o.get("kural") or {}   # M2 (MT-208): eşik ve kaynağı kural nesnesinde durur (portfoy_dsg_service.donem); eskiden `dsg` içinde aranıyor, hep boş dönüyordu
     nedenler = [n for n in (dag.get("notlar") or []) if n]
     return {**ortak, "bakislar": {k: b.get(k) for k in ("tek_basina_H_tl", "kural_H_tl", "netlesme_farki_H_tl", "h_disi_tek_basina_tl", "portfoy_dengesizlik_tl", "not")},
-            "saat_kumesi": b.get("saat_kumesi"), "kaynak": {"esik": d.get("esik") if tur == "dsg" else None, "esik_kaynak": d.get("esik_kaynak"), "asim_tl": d.get("edt_bireysel_tl"),
+            "saat_kumesi": b.get("saat_kumesi"), "kaynak": {"esik": kur.get("esik") if tur == "dsg" else None, "esik_kaynak": kur.get("esik_kaynak"), "esik_dilimleri": (kur.get("esik_dilimleri") or []) if tur == "dsg" else [], "asim_tl": d.get("edt_bireysel_tl"),
                                                              "grup_tl": d.get("edt_grup_tl"), "kupst_tl": d.get("kupst_uye_tl"), "karsit_mwh": None if d.get("sapma_ayri_mwh") is None or d.get("sapma_net_mwh") is None
                                                              else _r(d["sapma_ayri_mwh"] - d["sapma_net_mwh"], 1), "dagitilamayan_tl": d.get("dagitilamayan_tl"), "uyarilar": d.get("uyarilar") or []},
             "dagilim": {"anahtar": o.get("yontem"), "anahtar_ad": o.get("yontem_ad"), "sozlesme_anahtari": (soz or {}).get("dagitim_yontemi"), "nitelik": dag.get("nitelik"), "etiket": dag.get("etiket"),
                         "durum": dag.get("durum", "ok"), "dagitilamayan_tl": dag.get("dagitilamayan_tl"), "nedenler": nedenler, "uyeler": uyeler, "kontrol": dag.get("kontrol")},
-            "sozlesme": sozlesme_suz(soz, gorur), "kurallar": [o.get("kural")] if o.get("kural") else [], "katilimci_gruplari": o.get("katilimci_gruplari"),
+            "sozlesme": sozlesme_suz(soz, gorur), "kurallar": _kural_satirlari(kur, tur, dn), "katilimci_gruplari": o.get("katilimci_gruplari"),
             "mutabakat": {"durum": "yok", "not": "EPİAŞ uzlaştırma bildirimiyle mutabakat ayrı adım (resmî belge yüklenince)."}, "uye_detay": o.get("uye_detay"),
+            "on_hesap": o.get("on_hesap"),   # K-1 (M4b): 2027 saati içeren dönemde tutarlar ve üye dağılımı ön hesap (etiket, formül dayanağı, dönem, kesin/ön hesap grup tutarları)
             "notlar": o.get("notlar"), "fiyat": o.get("fiyat"), "meta": {**(o.get("meta") or {}), "surum": SURUM, "gorunurluk": gorunurluk_sinifi(claims)}}
 
 

@@ -1,0 +1,36 @@
+{
+ "aciklama": "Tum girdiler SENTETIKTIR. EDT isareti: arti = alacak, eksi = borc. Tolerans TL 0.01, MWh 1e-6.",
+ "ortak": {"V": 100, "B": 100, "AFL": 4500, "kl": {"acik": {"k": 0.06, "l": 0.03}, "fazla": {"k": 0.03, "l": 0.06}, "dengede": {"k": 0.03, "l": 0.03}}},
+ "edt": [
+  {"id": "S1", "edm": -10, "nptf": 4500, "smf": 4500, "yon": "acik",  "devam_2026": -50085.00, "metin_2027": -47700.00, "ayrisir": true},
+  {"id": "S2", "edm": 10,  "nptf": 50,   "smf": 0,    "yon": "fazla", "devam_2026": -1060.00,  "metin_2027": 0.00,      "ayrisir": true},
+  {"id": "S3", "edm": 10,  "nptf": 2000, "smf": 1500, "yon": "fazla", "devam_2026": 14100.00,  "metin_2027": 14100.00,  "ayrisir": false},
+  {"id": "S4", "edm": -10, "nptf": 50,   "smf": 20,   "yon": "fazla", "devam_2026": -1030.00,  "metin_2027": -515.00,   "ayrisir": true},
+  {"id": "S5", "edm": -10, "nptf": 2000, "smf": 2400, "yon": "acik",  "devam_2026": -25440.00, "metin_2027": -25440.00, "ayrisir": false}
+ ],
+ "edt_toplam": {"devam_2026": {"alacak": 14100.00, "borc": 77615.00, "net": -63515.00}, "metin_2027": {"alacak": 14100.00, "borc": 73655.00, "net": -59555.00}, "fark_net": 3960.00, "ayrisan_saat": 3},
+ "dsg_ortak": {"program": 100, "nptf": 2000, "smf": 2400, "yon": "acik", "p_neg": 2544.00, "p_poz": 1940.00, "dagitim": "sapma"},
+ "dsg": [
+  {"id": "D1", "gerceklesen": {"A": 92, "B": 108},
+   "0.05":  {"grup": {"A": -5.0, "B": 5.4},   "bireysel": {"A": -3.0, "B": 2.6},   "edt_grup": 776.00,    "edt_bireysel": -2588.00, "edt_dsg": -1812.00,  "edt_tek": -4832.00, "netlesme_farki": 3020.00, "uye": {"A": -7258.92, "B": 5446.92}},
+   "0.049": {"grup": {"A": -4.9, "B": 5.292}, "bireysel": {"A": -3.1, "B": 2.708}, "edt_grup": 760.48,    "edt_bireysel": -2632.88, "edt_dsg": -1872.40,  "edt_tek": -4832.00, "netlesme_farki": 2959.60, "uye": {"A": -7520.78, "B": 5648.38}}},
+  {"id": "D2", "gerceklesen": {"A": 95.05, "B": 104},
+   "0.05":  {"grup": {"A": -4.95, "B": 4.0},  "bireysel": {"A": 0.0, "B": 0.0},    "edt_grup": -2416.80,  "edt_bireysel": 0.00,     "edt_dsg": -2416.80,  "edt_tek": -4832.80, "netlesme_farki": 2416.00, "uye": {"A": -1336.67, "B": -1080.13}},
+   "0.049": {"grup": {"A": -4.9, "B": 4.0},   "bireysel": {"A": -0.05, "B": 0.0},  "edt_grup": -2289.60,  "edt_bireysel": -127.20,  "edt_dsg": -2416.80,  "edt_tek": -4832.80, "netlesme_farki": 2416.00, "uye": {"A": -1387.77, "B": -1029.03}}},
+  {"id": "D3", "gerceklesen": {"A": 95.1, "B": 100},
+   "0.05":  {"grup": {"A": -4.9, "B": 0.0},   "bireysel": {"A": 0.0, "B": 0.0},    "edt_grup": -12465.60, "edt_bireysel": 0.00,     "edt_dsg": -12465.60, "edt_tek": -12465.60, "netlesme_farki": 0.00, "uye": {"A": -12465.60, "B": 0.00}},
+   "0.049": {"grup": {"A": -4.9, "B": 0.0},   "bireysel": {"A": 0.0, "B": 0.0},    "edt_grup": -12465.60, "edt_bireysel": 0.00,     "edt_dsg": -12465.60, "edt_tek": -12465.60, "netlesme_farki": 0.00, "uye": {"A": -12465.60, "B": 0.00}}},
+  {"id": "D4", "gerceklesen": {"A": 95, "B": 100},
+   "0.05":  {"grup": {"A": -5.0, "B": 0.0},   "bireysel": {"A": 0.0, "B": 0.0},    "edt_grup": -12720.00, "edt_bireysel": 0.00,     "edt_dsg": -12720.00, "edt_tek": -12720.00, "netlesme_farki": 0.00, "uye": {"A": -12720.00, "B": 0.00}},
+   "0.049": {"grup": {"A": -4.9, "B": 0.0},   "bireysel": {"A": -0.1, "B": 0.0},   "edt_grup": -12465.60, "edt_bireysel": -254.40,  "edt_dsg": -12720.00, "edt_tek": -12720.00, "netlesme_farki": 0.00, "uye": {"A": -12720.00, "B": 0.00}}}
+ ],
+ "dsg_yil_siniri": {"girdi": "D1, 31.12.2026 23:00 ve 01.01.2027 00:00 (Europe/Istanbul)", "esikler": ["0.05", "0.049"], "edt_dsg": -3684.40, "edt_tek": -9664.00, "netlesme_farki": 5979.60},
+ "kupst": [
+  {"id": "K1", "donem": "2026-10-31", "net_sapma": false, "budup": 10, "uevm": 9, "uecm": 1, "m": 0.08, "n": 0.05, "nptf": 2000, "smf": 2000, "kupsm": 0.2, "kupst": 20.00},
+  {"id": "K2", "donem": "2026-11-01", "net_sapma": true,  "budup": 10, "uevm": 9, "uecm": 1, "m": 0.08, "n": 0.05, "nptf": 2000, "smf": 2000, "kupsm": 1.2, "kupst": 120.00},
+  {"id": "K3", "donem": "2027-01-15", "net_sapma": true,  "budup": 10, "uevm": 9, "uecm": 1, "m": 0.08, "n": 0.05, "nptf": 2000, "smf": 2000, "kupsm": 1.2, "kupst": 120.00},
+  {"id": "K4", "donem": "2027-01-15", "net_sapma": true,  "budup": 10, "uevm": 9, "uecm": 1, "m": 0.08, "n": 0.05, "nptf": 300,  "smf": 300,  "kupsm": 1.2, "kupst": 45.00}
+ ],
+ "dsg_etiketi": [["0.05", "dsg5"], ["0.1", "dsg10"], ["0.10", "dsg10"], [null, "dsg-yok"], ["0.049", "dsg4_9"], ["0.0495", "dsg4_95"], ["0.048", "dsg4_8"], ["1.0", "dsg100"]],
+ "esik_gosterimi": [["0.1", "%10"], ["0.05", "%5"], ["0.049", "%4,9"], ["1.0", "%100"]]
+}

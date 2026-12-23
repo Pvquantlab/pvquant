@@ -108,7 +108,7 @@ export function Portfoyler() {
         <div><dt>Santral sonuçları</dt><dd>Finansal etki kayıtlı sonuçları<span className="kunye-not"> aynı saat kümesi, aynı işaret sözleşmesi</span></dd></div>
         <div><dt>Portföy aralığı</dt><dd>Santraller arası bağımlılıkla birleştirilir<span className="kunye-not"> bağımsızlık varsayılmaz; son günlerin gün öncesi hatalarından</span></dd></div>
         <div><dt>Maliyet senaryosu</dt><dd>Yalnız üç şart birlikte sağlanınca<span className="kunye-not"> aynı yayın kuralı ve ufuk; saatlik ve günlük toplam aralık sınavı</span></dd></div>
-        {ts === "dsg" && <div><dt>Üye eşiği</dt><dd>Yürürlükteki kural<span className="kunye-not"> 2027 oranı yayımlanınca güncellenir</span></dd></div>}
+        {ts === "dsg" && <div><dt>Üye eşiği</dt><dd>Yürürlükteki kural<span className="kunye-not"> 2026'da %5; 1 Ocak 2027'den %4,9 (Karar 15046)</span></dd></div>}
         <div><dt>Tutarlar</dt><dd>Ön hesap<span className="kunye-not"> EPİAŞ uzlaştırma sonucu ya da fatura değildir</span></dd></div>
       </dl></>);
   return (

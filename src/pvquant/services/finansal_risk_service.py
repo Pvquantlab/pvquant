@@ -113,7 +113,38 @@ def _yon_tablosu(olasilik: pd.DataFrame | None, izgara: pd.DatetimeIndex) -> pd.
     return t[list(rm.YONLER)].astype(float)
 
 
+def _k1_isaretle(out: dict) -> dict:
+    """K-1 (M4b): ufuk 2027 teslim günü içeriyorsa beklenen dengesizlik tutarı ÖN HESAPTIR — makinece okunur durum, gün satırlarında işaret ve not eklenir.
+    Tutarlar ve senaryo yöntemi değişmez (çıktı zaten «senaryo» niteliğindedir); 2027 günü yoksa çıktı AYNEN döner (anahtar eklenmez)."""
+    from pvquant.ext.turkiye import on_hesap as _oh
+    try:
+        bas = date.fromisoformat(out["ufuk"]["bas"]); bit = date.fromisoformat(out["ufuk"]["bit"])
+    except (KeyError, TypeError, ValueError):
+        return out
+    # Bağımsız denetim düzeltmesi (23.12.2026): `ufuk.bit` HARİÇ uçtur (`_risk_hesap`: bit = bas + gün sayısı). Eskiden bir gün eklenip dâhil sayılıyordu:
+    # ufku 31.12.2026'da biten çıktı 2027 günü içermediği hâlde işaretleniyor, dönem bitişi de bir gün fazla yazılıyordu.
+    d_on = _oh.donem_durumu(bas, bit)
+    if not d_on:
+        return out
+    out["on_hesap"] = d_on
+    for g in out.get("gunler") or []:
+        try:
+            # Bağımsız denetim (23.12.2026): gün satırının anahtarı `tarih`tir (`_risk_hesap`); eski `gun` anahtarı da okunur
+            if _oh.gun_on_hesap_mi(date.fromisoformat(str(g.get("tarih") or g.get("gun"))[:10])):
+                g["on_hesap"] = True; g["on_hesap_etiket"] = _oh.ETIKET
+        except ValueError:
+            continue
+    out.setdefault("notlar", []).append(f"{_oh.ETIKET}: {d_on['donem']['bas']}–{d_on['donem']['bit']} teslim günlerinin beklenen dengesizlik tutarı 2026 formülüyle hesaplandı; "
+                                        "kesin toplam, uyarı eşiği ya da otomatik işlem için kullanılmaz.")
+    return out
+
+
 def risk(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None = None, n_senaryo: int = N_SENARYO, seed: int = 0, simdi: datetime | None = None) -> dict:
+    """Gelecek günlerin senaryo tabanlı beklenen maliyeti (`_risk_hesap`) + K-1 işareti (`_k1_isaretle`)."""
+    return _k1_isaretle(_risk_hesap(tenant_id, plant, gun_ileri, bugun, n_senaryo, seed, simdi))
+
+
+def _risk_hesap(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None = None, n_senaryo: int = N_SENARYO, seed: int = 0, simdi: datetime | None = None) -> dict:
     from pvquant.services import bagimsiz_dogrulama_service as bd
     from pvquant.services import piyasa_service
     tz = _tz(plant); simdi = simdi or datetime.now(ZoneInfo(tz)); b = bugun or simdi.date()

@@ -3,6 +3,7 @@
 import type { PortfoyGenelT, PortfoyOneri } from "../../../api/types";
 import { EYLEM_TUR_AD, KALEM_AD, KURAL_BELIRSIZ_AD, SAYFA_AD, aralikEtiketi, isaretliMwh, mwh0, sapmaYonu, tlTam, yuzde, type PortfoySekme, type TurSinifi } from "../../../lib/portfoyMetin";
 import { yuzdeTr } from "../../../lib/bicim";
+import { ON_HESAP_ETIKETI, onHesapSeridi } from "../../../lib/onHesap";
 import { sayiTr } from "../parcalar";
 import { AlanIskeleti, Bolum, Bos, Etiket, FinansHapi, Hap, Hata, Hucre, Notlar, OnayHapi, Yuzey, sol, type Yuk } from "./ortak";
 import { GunlukSeyir } from "./grafik/GunlukSeyir";
@@ -28,6 +29,7 @@ export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<Por
   return (
     <div className="pf-akis">
       {belirsiz && <p className="pf-serit dikkat" role="note"><span className="pf-serit-ad">{KURAL_BELIRSIZ_AD}</span><span>{g.belirsiz_gerekce ?? "Ocak 2027 için dengesizlik formülü yayımlanmadı; tutarlar 2026 kuralıyla hesaplandı, kesin değildir."}</span></p>}
+      {g.on_hesap && <p className="pf-serit dikkat" role="note"><span className="pf-serit-ad">{ON_HESAP_ETIKETI}</span><span>{onHesapSeridi(g.on_hesap)}</span></p>}   {/* K-1: tutar etiketiyle; toplamlara girmez */}
       <Bolum baslik="Durum" alt={`${donemAd}, ${g.portfoy?.ad ?? ""}`} id="pf-durum">
         <Yuzey className="pf-kpi-satir">
           <Hucre><Etiket>Kurulu güç</Etiket><div className="pf-kpi2">{k.kurulu_mw == null ? "—" : sayiTr(k.kurulu_mw, 1)}<small>MW</small></div><div className="pf-kpi-alt">{sayiTr(k.santral)} santral{k.tam_veri_pct != null ? `, ölçüm kapsamı ${yuzdeTr(k.tam_veri_pct, 0)}` : ""}</div></Hucre>

@@ -53,6 +53,20 @@ export function yuzdeTr(v: number | null | undefined, hane = 1, isaret = false):
   return `${on}%${govde}`;
 }
 
+/** M2 (P6-20261222-V2) — ORAN gösteriminin tek yardımcısı: oran (0,10 / 0,05 / 0,049) → «%10» / «%5» / «%4,9». YUVARLAMAZ, gereksiz sıfır yazmaz
+ *  («%5,0» yok). Eskiden dört ayrı yerde `yuzdeTr(oran * 100, 0)` ya da iki haneli sayı %4,9'u %5 gösteriyordu. Değer yoksa tire. */
+export function oranYuzdeTr(oran: number | null | undefined): string {
+  if (oran == null || Number.isNaN(oran)) return "—";
+  const y = Number((oran * 100).toPrecision(12));   // 0,049 × 100 = 4,9000000000000004 → 4,9
+  return `%${sayiBicimi("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 6 }).format(y)}`;
+}
+
+/** M2: oranın kendisi (yüzde değil) kayıpsız — en az iki hane, gerekirse daha çok: 0,05 → «0,05», 0,10 → «0,10», 0,049 → «0,049». Değer yoksa tire. */
+export function oranTr(oran: number | null | undefined): string {
+  if (oran == null || Number.isNaN(oran)) return "—";
+  return sayiBicimi("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(Number(oran.toPrecision(12)));
+}
+
 /** T4.5-Ek (21.12.2026): saat diliminin kısa etiketi — Türkiye piyasa saati «TSİ»; başka dilimde Intl kısa adı (örn. GMT+9, UTC). */
 export function saatDilimiEtiketi(tz: string | null | undefined): string {
   const dilim = tz || "Europe/Istanbul";
@@ -84,4 +98,16 @@ export function sayiOku(metin: string | null | undefined): number | null {
   else duz = s;
   const v = Number(duz);
   return Number.isFinite(v) ? v : null;
+}
+
+export type EsikDilimi = { bas: string; bit: string; esik: number | null; kaynak?: string | null };
+/** M2: dönem birden çok eşik dilimi içeriyorsa her dilimin KENDİ kaynağı yazılır (tek kaynak, öteki dilimin oranını da o karara bağlamış gibi okunurdu). */
+export function esikKaynagi(kaynak: string | null | undefined, dilimler?: EsikDilimi[] | null): string | null {
+  const ayri = dilimler && dilimler.length > 1 ? [...new Set(dilimler.map((d) => d.kaynak).filter((x): x is string => typeof x === "string" && x.length > 0))] : [];
+  return ayri.length > 1 ? ayri.join("; ") : kaynak ?? null;
+}
+/** M2 (MT-207, MT-208): üye eşiği yuvarlanmadan (%10, %5, %4,9); dönem birden çok oran içeriyorsa hepsi, tarih aralığıyla. Eşik yoksa null. */
+export function esikGosterimi(esik: number | null | undefined, dilimler?: EsikDilimi[] | null): string | null {
+  if (dilimler && dilimler.length > 1) return dilimler.map((d) => `${gunYaz(d.bas)}–${gunYaz(d.bit)}: ${d.esik == null ? "eşik yok" : oranYuzdeTr(d.esik)}`).join("; ");
+  return esik == null ? null : oranYuzdeTr(esik);
 }

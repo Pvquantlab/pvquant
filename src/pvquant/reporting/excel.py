@@ -745,4 +745,10 @@ def _sayfa_finansal(wb, ctx, F):
                   ("pozisyon", (meta.get("pozisyon") or {}).get("kaynak")), ("fiyat_epias_saat", (uz.get("fiyat") or {}).get("epias_saat")), ("fiyat_senaryo_saat", (uz.get("fiyat") or {}).get("senaryo_saat")),
                   ("yazilim_surumu", meta.get("yazilim_surumu") or "—"), ("hesap_zamani", s.get("hesap_zamani") or meta.get("hesap_zamani")), ("kayit", s.get("id") or "kaydedilmedi")):
         yaz(ad, v)
+    on = s.get("on_hesap") or meta.get("on_hesap")
+    if on:   # K-1 (M4b): ön hesap durumu makinece okunur satırlarda — tutar toplam satırına KATILMAZ (satırlar yalnız ön hesap varsa yazılır)
+        for ad, v in (("on_hesap_durum", on.get("durum")), ("on_hesap_etiket", on.get("etiket")), ("on_hesap_kod", on.get("kod")), ("on_hesap_donem_bas", (on.get("donem") or {}).get("bas")),
+                      ("on_hesap_donem_bit", (on.get("donem") or {}).get("bit")), ("on_hesap_saat", on.get("saat")), ("on_hesap_tutar_tl", on.get("tutar_tl")),
+                      ("on_hesap_toplama_girer", "hayır"), ("on_hesap_kesin_kullanim", "hayır"), ("on_hesap_formul_dayanagi", on.get("formul_dayanagi"))):
+            yaz(ad, v)
     ws.set_column(0, 0, 44); ws.set_column(1, 1, 60); ws.set_column(2, 10, 18)

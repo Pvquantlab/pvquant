@@ -1,0 +1,290 @@
+{
+ "actual_mwh": 50.649,
+ "components": [
+  {
+   "code": "satis_geliri",
+   "coverage_hours": 168,
+   "credit_tl": 134310.94,
+   "debit_tl": 0.0,
+   "expected_hours": 168,
+   "included_in_total": true,
+   "missing_hours": null,
+   "name": "Enerji satışı",
+   "net_tl": 134310.94,
+   "notes": [],
+   "partial": false,
+   "quality": "senaryo",
+   "required_hours": null,
+   "rule_version": null,
+   "source": "gerçekleşen üretim × PTF (tarife girilmedi)"
+  },
+  {
+   "code": "dengesizlik",
+   "coverage_hours": 96,
+   "credit_tl": 7100.49,
+   "debit_tl": 0.0,
+   "expected_hours": 168,
+   "included_in_total": true,
+   "missing_hours": {
+    "fiyat_yok": 0,
+    "olcum_ve_program_yok": 0,
+    "olcum_yok": 0,
+    "on_hesap": 72,
+    "program_yok": 0,
+    "yon_eksik": 0
+   },
+   "name": "Enerji dengesizlik tutarı",
+   "net_tl": 7100.49,
+   "notes": [
+    "Kısmi: tutar, ölçümü ve programı olan 168 saatin 96 saatinde hesaplandı; kalan 72 saatin tutarı bu toplamda yok.",
+    "168 saatte senaryo fiyatı kullanıldı, sistem yönü dengede varsayıldı; tutar senaryo niteliğindedir.",
+    "2027 teslim saatlerinin (72 saat) enerji dengesizlik tutarı bu satırda yok; ön hesap olarak ayrı satırda (Ön hesap — kurum teyidi bekliyor)."
+   ],
+   "partial": true,
+   "quality": "senaryo",
+   "required_hours": 168,
+   "rule_version": "edt-2026-V100-edta_ayrik+kupst-14907",
+   "source": "PVQuant yeniden hesabı (Doğruluk ve Mutabakat ile aynı saatlik hesap)"
+  },
+  {
+   "code": "kupst",
+   "coverage_hours": 168,
+   "credit_tl": 0.0,
+   "debit_tl": 250.93,
+   "expected_hours": 168,
+   "included_in_total": true,
+   "missing_hours": {
+    "fiyat_yok": 0,
+    "katsayi_yok": 0
+   },
+   "name": "KGÜP sapma tutarı (KÜPST)",
+   "net_tl": -250.93,
+   "notes": [],
+   "partial": false,
+   "quality": "senaryo",
+   "required_hours": 168,
+   "rule_version": "edt-2026-V100-edta_ayrik+kupst-14907",
+   "source": "kural tablosu"
+  },
+  {
+   "code": "dengesizlik_on_hesap",
+   "coverage_hours": 72,
+   "credit_tl": 6253.0,
+   "debit_tl": 0.0,
+   "expected_hours": 168,
+   "included_in_total": false,
+   "missing_hours": null,
+   "name": "Enerji dengesizlik tutarı, 2027 saatleri (Ön hesap — kurum teyidi bekliyor)",
+   "net_tl": 6253.0,
+   "notes": [
+    "Ön hesap: 1.1.2027 sonrası saatlerde dengesizlik formülü için kurum teyidi bekleniyor; tutar 2026 formülüyle hesaplandı. Kesin toplam, kapanış, rapor toplamı, fatura, kesin üye payı ve uyarı eşiği olarak kullanılmaz.",
+    "Senaryo fiyatı / varsayılan sistem yönü kullanılan saatler içerir."
+   ],
+   "partial": false,
+   "quality": "senaryo",
+   "required_hours": 72,
+   "rule_version": "edt-2026-V100-edta_ayrik+kupst-14907",
+   "source": "PVQuant ön hesabı (2026 formülü, 2027 teslim saatleri)"
+  },
+  {
+   "code": "dsg",
+   "coverage_hours": 168,
+   "credit_tl": 9132.0,
+   "debit_tl": 0.0,
+   "expected_hours": 168,
+   "included_in_total": false,
+   "missing_hours": null,
+   "name": "DSG içinde enerji dengesizlik tutarı (Ön hesap — kurum teyidi bekliyor)",
+   "net_tl": 9132.0,
+   "notes": [
+    "DSG içindeki tutar tek başına dengesizlik tutarının yerine geçer, onunla toplanmaz; üyelik ve dağıtım anahtarı sözleşme verisi olmadığından senaryo niteliğindedir.",
+    "Ön hesap: 1.1.2027 sonrası saatlerde dengesizlik formülü için kurum teyidi bekleniyor; tutar 2026 formülüyle hesaplandı. Kesin toplam, kapanış, rapor toplamı, fatura, kesin üye payı ve uyarı eşiği olarak kullanılmaz.",
+    "Tek başına 13.353 TL; netleşme farkı -4.221 TL (artı = lehte. varsayımsal); üye payı %65,9,",
+    "Üye eşiği %4,9 (PH = max(A, F))."
+   ],
+   "partial": false,
+   "quality": "senaryo",
+   "required_hours": null,
+   "rule_version": null,
+   "source": "DSG «DSG-M2», 2 üye, dağıtım: sapma payına göre"
+  },
+  {
+   "code": "teminat",
+   "coverage_hours": null,
+   "credit_tl": null,
+   "debit_tl": null,
+   "expected_hours": null,
+   "included_in_total": false,
+   "missing_hours": null,
+   "name": "Dengesizlik teminatı (gösterge)",
+   "net_tl": null,
+   "notes": [
+    "Risk katsayısı girilmedi ya da yeterli ay yok; tutar verilmez."
+   ],
+   "partial": false,
+   "quality": "eksik",
+   "required_hours": null,
+   "rule_version": null,
+   "source": "EPİAŞ teminat tanımı"
+  },
+  {
+   "code": "uretim_dusuklugu",
+   "coverage_hours": null,
+   "credit_tl": null,
+   "debit_tl": null,
+   "expected_hours": null,
+   "included_in_total": false,
+   "missing_hours": null,
+   "name": "Üretim düşüklüğü (gelir kaybı tahmini)",
+   "net_tl": null,
+   "notes": [
+    "Beklenen üretim verisi yok."
+   ],
+   "partial": false,
+   "quality": "eksik",
+   "required_hours": null,
+   "rule_version": null,
+   "source": "kayıp ayrışımı"
+  },
+  {
+   "code": "sozlesme_acigi",
+   "coverage_hours": null,
+   "credit_tl": null,
+   "debit_tl": null,
+   "expected_hours": null,
+   "included_in_total": false,
+   "missing_hours": null,
+   "name": "Kullanılabilirlik sözleşme açığı (kıyas tabanı)",
+   "net_tl": null,
+   "notes": [
+    "Sözleşme eşiği girilmedi ya da kullanılabilirlik hesaplanamadı."
+   ],
+   "partial": false,
+   "quality": "eksik",
+   "required_hours": null,
+   "rule_version": null,
+   "source": "santral ayarı"
+  },
+  {
+   "code": "ileri_maruziyet",
+   "coverage_hours": null,
+   "credit_tl": null,
+   "debit_tl": null,
+   "expected_hours": null,
+   "included_in_total": false,
+   "missing_hours": null,
+   "name": "İleriye dönük maruziyet (senaryo)",
+   "net_tl": null,
+   "notes": [
+    "Gelecek günler için program yok."
+   ],
+   "partial": false,
+   "quality": "eksik",
+   "required_hours": null,
+   "rule_version": null,
+   "source": ""
+  }
+ ],
+ "computed_at": "2026-12-22T13:20:14+00:00",
+ "deviation_direction": "fazla",
+ "deviation_mwh": 5.454,
+ "deviation_pct": 12.07,
+ "dictionary_version": "2026-11-11",
+ "expected_hours": 168,
+ "forecast_mwh": 45.195,
+ "is_scenario": false,
+ "market_position": "program",
+ "measured_hours": 168,
+ "measurement_boundary": "plant_gross_ac",
+ "official_available": false,
+ "official_differences_tl": {},
+ "official_statuses": {},
+ "period_code": "2026-W53",
+ "period_end": "2027-01-04",
+ "period_hours": 168,
+ "period_start": "2026-12-28",
+ "period_type": "hafta",
+ "planned_mwh": 45.195,
+ "price_epias_hours": 0,
+ "price_scenario_hours": 168,
+ "production_input": "scada",
+ "program_source": "oneri",
+ "provisional": {
+  "alacak_tl": 6253.0,
+  "borc_tl": 0.0,
+  "donem": {
+   "bas": "2027-01-01",
+   "bit": "2027-01-03"
+  },
+  "durum": "on_hesap",
+  "etiket": "Ön hesap — kurum teyidi bekliyor",
+  "formul_dayanagi": "2026 dengesizlik formülü 2027 saatlerine uygulandı (kurum teyidi bekleniyor). Uygulanan formülün dayanağı: DUY m.110(1)-(2) (RG 29.12.2025-33122 Md.17); Karar 14030 (k/l); Karar 14911 (V = 100; «yayımı takip eden fatura dönemi» → 1.11.2026 çıkarım, EPİAŞ uygulama duyurusu bulunamadı); EPİAŞ günlük bülteni 01.11.2026 12:00 P(+) = 94,00 = 100·(1−0,06) — V = 100 ile tutarlı; ikinci bağımsız kaynak (müşteri Kasım bildirimi) beklenir (T-05, AK-0015); EDTA/EDTB dönem bazlı max/min (RG 19.10.2026-33405 Md.22); AFL 4500: Karar 14459 (RG 3.4.2026-33213 s.47)",
+  "hesaplanan_saat": 72,
+  "kesin_kullanim": false,
+  "kod": "edt_2027_teyitsiz",
+  "saat": 72,
+  "surum": "k1-1",
+  "toplam_dahil_tl": 132950.41,
+  "toplam_haric_tl": 126697.41,
+  "tutar_tl": 6253.0
+ },
+ "recommendations": [
+  {
+   "code": "sapma_buyuk",
+   "kind": "eylem",
+   "page": "kgup",
+   "text": "Üretim programınız ile gerçekleşen üretim arasındaki fark %12,1 (fazla üretim). Güncel tahmini Tahminler, gün içi program düzeltme önerisini KGÜP sayfasında kontrol edin."
+  },
+  {
+   "code": "piyasa_verisi_eksik",
+   "kind": "eylem",
+   "page": "kurulus",
+   "text": "Bu dönemdeki mali etki, eksik piyasa verisi nedeniyle kesinleştirilemedi: 168 saatte senaryo fiyatı kullanıldı. EPİAŞ piyasa verisi bağlantısını Ayarlar sayfasından kontrol edin."
+  },
+  {
+   "code": "resmi_ay",
+   "kind": "bilgi",
+   "page": null,
+   "text": "Resmî karşılık aylık EPİAŞ bildiriminden alınır; gün, hafta, çeyrek ve yıl dönemlerinde yalnız PVQuant hesabı gösterilir (ay dönemini seçin)."
+  },
+  {
+   "code": "tarife_yok",
+   "kind": "eylem",
+   "page": "santralim",
+   "text": "Satış tarifesi girilmediğinden gelir piyasa fiyatı varsayımıyla hesaplandı; Santral ayarlarından satış tarifesini girin."
+  },
+  {
+   "code": "bildirilen_yok",
+   "kind": "bilgi",
+   "page": "kgup",
+   "text": "Bildirilen KGÜP yüklü olmadığından program PVQuant önerisidir; TPYS'ye bildirdiğiniz dosyayı KGÜP sayfasından yüklerseniz hesap fiilî programla yapılır."
+  },
+  {
+   "code": "sozlesme_esigi",
+   "kind": "bilgi",
+   "page": "santralim",
+   "text": "Kullanılabilirlik sözleşme eşiği girilmediğinden sözleşme açığı hesaplanmadı; O&M sözleşmenizdeki eşiği Santral ayarlarına girebilirsiniz."
+  }
+ ],
+ "record_id": "bd5ac542-b344-4052-b0a3-a2297fbb297d",
+ "rule_version": "edt-2026-V100-edta_ayrik+kupst-14907",
+ "sign_convention": "artı = santral lehine (alacak), eksi = santral aleyhine (borç)",
+ "software_version": null,
+ "status": "SENARYO HESABI",
+ "tariff_sha": null,
+ "tariff_type": null,
+ "timezone": "Europe/Istanbul",
+ "total_credit_tl": 126948.35,
+ "total_debit_tl": 250.93,
+ "total_included": [
+  "satis_geliri",
+  "dengesizlik",
+  "kupst"
+ ],
+ "total_missing": [],
+ "total_net_tl": 126697.41,
+ "total_partial": [
+  "dengesizlik"
+ ],
+ "total_quality": "senaryo"
+}

@@ -14,6 +14,7 @@ Kurallar (02 §7 FD-01…FD-09, NS-01…NS-09):
 from __future__ import annotations
 
 from pvquant.ext.platform import finans as fn
+from pvquant.ext.turkiye import on_hesap as _oh  # K-1 (M4b): ön hesap sunum ve kullanım kuralı
 
 SURUM = "2026-12-04"
 CIKTI_ASGARI = 1.2
@@ -179,6 +180,13 @@ def birlestir(ozetler: dict[str, dict | None], dsg: dict | None = None, kapasite
     sat = satirlar(ozetler, kapasiteler)
     ana = [_topla(ozetler, k, a, True) for k, a in TOPLANAN]
     bilgi = [x for x in (_toplanmayan(ozetler, k, a) for k, a in TOPLANAN) if x is not None] + [_topla(ozetler, k, a, False) for k, a in BILGI]
+    on_santral = [ad for ad, o in ozetler.items() if any(b.get("kod") == _oh.KOD_BILESEN for b in _bilgi_bilesenler(o))]
+    if on_santral:   # K-1 (M4b): santrallerin 2027 saatleri EDT ön hesabı — yalnız bilgi satırı (toplanmaz); ön hesap yoksa satır hiç eklenmez
+        b_on = _topla(ozetler, _oh.KOD_BILESEN, _oh.AD_BILESEN + " — santral toplamı", False)
+        if b_on.nitelik != fn.Nitelik.EKSIK:
+            b_on.nitelik = fn.en_zayif(b_on.nitelik, fn.Nitelik.SENARYO)
+        b_on.notlar.append(_oh.NOT_KULLANIM)
+        bilgi.append(b_on)
     fark_var, fark = [], 0.0
     for ad, o in ozetler.items():
         kod = {b["kod"]: b for b in _bilgi_bilesenler(o)}
@@ -189,6 +197,8 @@ def birlestir(ozetler: dict[str, dict | None], dsg: dict | None = None, kapasite
                             notlar=["Yalnız resmî bildirimi yüklenmiş santrallarda; fark = hesaplanan − resmî, artı = PVQuant hesabı bildirimden lehte (santral FEM ile aynı işaret)."]) if fark_var
                  else fn.Bilesen.eksik("resmi_fark", "Hesaplanan − resmî bildirim (fark)", "Resmî bildirim yüklü santral yok.", toplanir=False))
     toplam = fn.toplam(ana)   # taban bekçisi burada çalışır (FD-03)
+    if on_santral:
+        toplam["on_hesap_haric"] = True   # K-1: santrallerin 2027 saatleri EDT'si bu toplamda yok (santral kalemi kısmi/eksik) — toplam kesin değildir
     eski = [s["ad"] for s in sat if s.get("eski_bicim")]
     net = None; toplam_dsg = None; dsg_satirlar = []; dsg_ozet = None; bakislar = None
     if dsg and dsg.get("durum") == "ok":
@@ -212,6 +222,14 @@ def birlestir(ozetler: dict[str, dict | None], dsg: dict | None = None, kapasite
             dengesizlik_portfoy = fn.Bilesen(KOD_DSG_ICI, "Enerji dengesizlik tutarı (DSG uzlaştırması: ortak saatlerde grup, kalan saatlerde tek başına)", tutar_tl=round(float(pd_tl), 2),
                                              nitelik=n_ici, kaynak="kural tutarı(H) + Σ tek başına(H dışı) — NS-04", toplanir=True, taban="edt_brut",
                                              notlar=[f"Ortak saat {bk.get('saat_kumesi', {}).get('h_saat')} / H dışı santral-saat {bk.get('saat_kumesi', {}).get('h_disi_saat')}" if bk else NOT_DSG])
+            if dsg.get("on_hesap"):   # K-1 (M4b): 2027 saati içeren dönemde DSG uzlaştırma tutarı ÖN HESAPTIR → toplanmaz; toplamda kesin tutar EKSİK görünür (0 değil)
+                dengesizlik_portfoy.toplanir = False; dengesizlik_portfoy.kod = _oh.KOD_BILESEN + "_dsg"
+                dengesizlik_portfoy.ad = f"{dengesizlik_portfoy.ad} ({_oh.ETIKET})"
+                dengesizlik_portfoy.nitelik = fn.en_zayif(dengesizlik_portfoy.nitelik, fn.Nitelik.SENARYO); dengesizlik_portfoy.notlar.append(_oh.NOT_KULLANIM)
+                bilgi = [dengesizlik_portfoy] + bilgi
+                dengesizlik_portfoy = fn.Bilesen.eksik(KOD_DSG_ICI, "Enerji dengesizlik tutarı (DSG uzlaştırması)",
+                                                       f"Kesin tutar yok: dönem 2027 teslim saati içeriyor; DSG uzlaştırma tutarı ön hesap olarak ayrı satırda ({_oh.ETIKET}).",
+                                                       kaynak="K-1")
             kalemler = [b for b in ana if b.kod != KOD_EDT] + [dengesizlik_portfoy]
             ucret_tl = dt.get("ucret_tl")
             if ucret_tl is not None and abs(float(ucret_tl)) > 0:
@@ -223,6 +241,8 @@ def birlestir(ozetler: dict[str, dict | None], dsg: dict | None = None, kapasite
                                                notlar=["Santraller toplamı görünümü: ücret DST'ye ödenir; DST görünümünde gelir olur; ikisi aynı toplamda yer almaz."]))
             net = {**fn.toplam(kalemler), "gorunum": gorunum, "etiket": "enerji satışı + DSG uzlaştırması (ortak saatlerde grup, kalan saatlerde tek başına) + KGÜP sapma tutarı"
                    + (" + yönetim ücreti" if ucret_tl else "") + " (bağımsız dengesizlik tutarının yerine)"}
+            if dsg.get("on_hesap"):
+                net["on_hesap_haric"] = True
             toplam_dsg = net   # geriye uyum: eski ad
         dsg_satirlar = [{"santral": s["santral"], "edt_tek_tl": s["edt_tek_tl"], "kupst_tl": s["kupst_tl"], "uyelik_dogrulama": s["uyelik_dogrulama"],
                          "sozlesmesel": next((x for x in dag.get("satirlar", []) if x["santral"] == s["santral"]), None)} for s in per["bagimsiz"]["satirlar"]]

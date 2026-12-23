@@ -1,0 +1,216 @@
+{
+ "bakislar": {
+  "h_disi_tek_basina_tl": 0.0,
+  "kural_H_tl": 1091.0,
+  "netlesme_farki_H_tl": 54.0,
+  "not": "Tek başına ve DSG içi tutarlar aynı saat kümesinde (H); H dışı saatlerde ölçümü olan üye tek başına sayılır, netleşme varsayılmaz; ölçümü olmayan üye o saatte hesaba girmez (sıfır uydurulmaz). Netleşme farkı yalnız H'de ve bilgi satırıdır.",
+  "portfoy_dengesizlik_tl": 1091.0,
+  "tek_basina_H_tl": 1037.0
+ },
+ "belirsiz_gerekce": "(i) m.110(1)-(2): RG 21.1.2025-32789 Md.13 (tek EDT_f; V/B/AFL ve EDTA/EDTB kalkar) yürürlük tarihi RG'de 1.1.2027 yazılı, ama 33122/33405 aynı fıkraları sonradan yeniden yazdı — ilişkisi hukuken belirsiz; tek k/l kararı yok (üç aylık duyuru süresinin 1.10.2026'da dolması çıkarım). (ii) m.110(3)-(4): Md.13 KÜPST'yi 15 dakikalık «ç» bazına alır; «ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2028'den önce başlatılmaz (RG 05.12.2026-33451 Md.5), fiilî başlangıç ilan edilmedi. (iv) SMF_N/SMF_P çeyrek SMF ister; Karar 14968 Şeffaflık'ta SMF'yi yalnız saatlik listeler. Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; RG'ler izlenir (kanıt kesimi 22.12.2026; haftalık RG taraması; T-06, AK-0018). Bu belirsizlik dengesizlik formülüne aittir; DSG üye eşiği ayrı kayıttır (dsg.esik).",
+ "dagilim": {
+  "anahtar": "sapma",
+  "anahtar_ad": "sapma payına göre",
+  "dagitilamayan_tl": 0.0,
+  "durum": "ok",
+  "etiket": "Varsayımsal maliyet dağılımı",
+  "kontrol": true,
+  "nedenler": [
+   "Dağılım anahtarı doğrulanmış bir sözleşme belgesine dayanmıyor; gösterilen paylar varsayımsal bir hesaptır, DSG iç faturası değildir.",
+   "KÜPST santral (UEVÇB) başına hesaplanır, DSG içinde netleşmez ve dağılıma girmez; ayrı satırda gösterilir."
+  ],
+  "nitelik": "senaryo",
+  "sozlesme_anahtari": null,
+  "uyeler": [
+   {
+    "dagitilan_tl": 277.33,
+    "durum": "ok",
+    "fark_tl": -603.67,
+    "kupst_tl": -49.0,
+    "pay_pct": 66.7,
+    "plant_id": "5968024a-6686-4ee5-be73-0220025fbf9c",
+    "santral": "Sentetik A",
+    "tek_basina_tl": 2176.0,
+    "ucret_tl": -0.0
+   },
+   {
+    "dagitilan_tl": 138.67,
+    "durum": "ok",
+    "fark_tl": 657.67,
+    "kupst_tl": -15.0,
+    "pay_pct": 33.3,
+    "plant_id": "d41557f9-ab6b-4bc4-ae89-0d2e43c909e5",
+    "santral": "Sentetik B",
+    "tek_basina_tl": -1139.0,
+    "ucret_tl": -0.0
+   }
+  ]
+ },
+ "donem": {
+  "bas": "2027-01-02",
+  "bas_utc": "2027-01-01T21:00:00+00:00",
+  "bit": "2027-01-03",
+  "bit_utc": "2027-01-02T21:00:00+00:00",
+  "etiket": "2 Ocak 2027",
+  "gun": 1,
+  "kirpildi": false,
+  "kod": "2027-01-02",
+  "saat": 24,
+  "suruyor": false,
+  "takvim_bit": "2027-01-03",
+  "takvim_gun": 1,
+  "takvim_saat": 24,
+  "tur": "gun",
+  "tz": "Europe/Istanbul"
+ },
+ "durum": "ok",
+ "fiyat": {
+  "epias_saat": 0,
+  "senaryo_saat": 24
+ },
+ "katilimci_gruplari": {},
+ "kaynak": {
+  "asim_tl": 674.0,
+  "dagitilamayan_tl": 0.0,
+  "esik": 0.049,
+  "esik_dilimleri": [
+   {
+    "bas": "2027-01-02",
+    "bit": "2027-01-02",
+    "esik": 0.049,
+    "kaynak": "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum",
+    "saat": 24
+   }
+  ],
+  "esik_kaynak": "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum",
+  "grup_tl": 416.0,
+  "karsit_mwh": 1.1,
+  "kupst_tl": 64.0,
+  "uyarilar": [
+   "İç tüketim (UEÇM) verisi yok; PH = max(A, F) varsayıldı: Sentetik A, Sentetik B"
+  ]
+ },
+ "kural_durumu": "belirsiz_2027",
+ "kurallar": [
+  {
+   "ad": "DSG üye eşiği",
+   "belirsiz_2027": false,
+   "belirsiz_gerekce": "(i) m.110(1)-(2): RG 21.1.2025-32789 Md.13 (tek EDT_f; V/B/AFL ve EDTA/EDTB kalkar) yürürlük tarihi RG'de 1.1.2027 yazılı, ama 33122/33405 aynı fıkraları sonradan yeniden yazdı — ilişkisi hukuken belirsiz; tek k/l kararı yok (üç aylık duyuru süresinin 1.10.2026'da dolması çıkarım). (ii) m.110(3)-(4): Md.13 KÜPST'yi 15 dakikalık «ç» bazına alır; «ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2028'den önce başlatılmaz (RG 05.12.2026-33451 Md.5), fiilî başlangıç ilan edilmedi. (iv) SMF_N/SMF_P çeyrek SMF ister; Karar 14968 Şeffaflık'ta SMF'yi yalnız saatlik listeler. Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; RG'ler izlenir (kanıt kesimi 22.12.2026; haftalık RG taraması; T-06, AK-0018). Bu belirsizlik dengesizlik formülüne aittir; DSG üye eşiği ayrı kayıttır (dsg.esik).",
+   "dsg_dayanak": "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum",
+   "esik": 0.049,
+   "esik_dilimleri": [
+    {
+     "bas": "2027-01-02",
+     "bit": "2027-01-02",
+     "esik": 0.049,
+     "kaynak": "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum",
+     "saat": 24
+    }
+   ],
+   "esik_kaynak": "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum",
+   "etiket": "%4,9",
+   "formul_belirsiz_2027": true,
+   "gecici_m39": "DUY Geçici m.39: dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerde üye eşiği 1.1.2029'a kadar %100 (RG 17.12.2024-32755 Md.29; süre RG 05.12.2026-33451 Md.4 ile uzatıldı); DSG'niz bu türdeyse burada gösterilen genel oran yerine %100 uygulanır",
+   "kaynak": "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum",
+   "kod": "dsg.esik"
+  },
+  {
+   "ad": "Dengesizlik formülü (1 Ocak 2027 sonrası)",
+   "belirsiz_2027": true,
+   "belirsiz_gerekce": "(i) m.110(1)-(2): RG 21.1.2025-32789 Md.13 (tek EDT_f; V/B/AFL ve EDTA/EDTB kalkar) yürürlük tarihi RG'de 1.1.2027 yazılı, ama 33122/33405 aynı fıkraları sonradan yeniden yazdı — ilişkisi hukuken belirsiz; tek k/l kararı yok (üç aylık duyuru süresinin 1.10.2026'da dolması çıkarım). (ii) m.110(3)-(4): Md.13 KÜPST'yi 15 dakikalık «ç» bazına alır; «ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2028'den önce başlatılmaz (RG 05.12.2026-33451 Md.5), fiilî başlangıç ilan edilmedi. (iv) SMF_N/SMF_P çeyrek SMF ister; Karar 14968 Şeffaflık'ta SMF'yi yalnız saatlik listeler. Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; RG'ler izlenir (kanıt kesimi 22.12.2026; haftalık RG taraması; T-06, AK-0018). Bu belirsizlik dengesizlik formülüne aittir; DSG üye eşiği ayrı kayıttır (dsg.esik).",
+   "etiket": "2026 formülüyle ön hesap",
+   "kaynak": "1.1.2027 dengesizlik formülü için kurum teyidi bekleniyor; tutarlar 2026 formülüyle hesaplanır",
+   "kod": "edt.formul_2027"
+  }
+ ],
+ "meta": {
+  "cekirdek": "dengesizlik_service.dsg_hesapla_df (dsg_saatlik); formül değişmedi",
+  "cikti_surumu": "1.1",
+  "fiyat": {
+   "epias_saat": 0,
+   "itibariyle": null,
+   "senaryo_saat": 24,
+   "sha16": "9a2d5fa35974b39d"
+  },
+  "gorunurluk": "s1:f1",
+  "hesap_durumu": "senaryo",
+  "isaret": "artı = santral lehine (alacak), eksi = santral aleyhine (borç)",
+  "kural_sicili_sha": "d00970ac9a65fe11",
+  "kural_sicili_surumu": "2026-12-22-M3",
+  "kural_surumu": "edt-2026-V100-edta_ayrik+kupst-yok",
+  "kural_surumu_tam": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg4_9",
+  "sozlesme_anlik": [],
+  "surum": "2026-12-04",
+  "uretim_girdisi": "santral ayarı",
+  "uyelik_anlik": [
+   {
+    "dogrulama": "dogrulandi",
+    "dogrulama_etkin": "dogrulandi",
+    "gecerli_bas": "2025-01-01",
+    "gecerli_bit": null,
+    "karar_veren_id": "00000000-0000-4000-8000-0000000000b1",
+    "karar_zamani": "2026-12-22T12:18:25.601007+00:00",
+    "kaynak": "beyan",
+    "olusturan_id": "00000000-0000-4000-8000-00000000a680",
+    "onay_durumu": "onaylandi",
+    "plant_id": "5968024a-6686-4ee5-be73-0220025fbf9c",
+    "santral": "Sentetik A"
+   },
+   {
+    "dogrulama": "dogrulandi",
+    "dogrulama_etkin": "dogrulandi",
+    "gecerli_bas": "2025-01-01",
+    "gecerli_bit": null,
+    "karar_veren_id": "00000000-0000-4000-8000-0000000000b1",
+    "karar_zamani": "2026-12-22T12:18:25.601007+00:00",
+    "kaynak": "beyan",
+    "olusturan_id": "00000000-0000-4000-8000-00000000a680",
+    "onay_durumu": "onaylandi",
+    "plant_id": "d41557f9-ab6b-4bc4-ae89-0d2e43c909e5",
+    "santral": "Sentetik B"
+   }
+  ],
+  "uyelik_pencerede_degisti": false
+ },
+ "mutabakat": {
+  "durum": "yok",
+  "not": "EPİAŞ uzlaştırma bildirimiyle mutabakat ayrı adım (resmî belge yüklenince)."
+ },
+ "notlar": [
+  "Tutarlar PVQuant'ın yürürlükteki kuralla yeniden hesabıdır; EPİAŞ uzlaştırma sonucu ya da DSG faturası değildir.",
+  "Dağılım anahtarı doğrulanmış bir sözleşme belgesine dayanmıyor; gösterilen paylar varsayımsal bir hesaptır, DSG iç faturası değildir.",
+  "24 saatte EPİAŞ fiyatı yok; senaryo fiyatı kullanıldı, sonuç senaryo niteliğindedir."
+ ],
+ "portfoy_id": "00000000-0000-4000-8000-00000000m201",
+ "saat_kumesi": {
+  "beklenen_saat": 24,
+  "eksik_saat": {
+   "Sentetik A": 0,
+   "Sentetik B": 0
+  },
+  "h_disi_saat": 0,
+  "h_disi_uye": {
+   "Sentetik A": 0.0,
+   "Sentetik B": 0.0
+  },
+  "h_saat": 24
+ },
+ "sozlesme": null,
+ "tur": "dsg",
+ "uye_detay": {
+  "Sentetik A": {
+   "dagitim_durumu": "ok",
+   "kupst_uevcb": null,
+   "pay_pct": 65.7,
+   "ph_kaynak": "max(A, F) (iç tüketim verisi yok)",
+   "santraller": null
+  },
+  "Sentetik B": {
+   "dagitim_durumu": "ok",
+   "kupst_uevcb": null,
+   "pay_pct": 34.3,
+   "ph_kaynak": "max(A, F) (iç tüketim verisi yok)",
+   "santraller": null
+  }
+ }
+}

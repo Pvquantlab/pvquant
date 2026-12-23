@@ -187,6 +187,8 @@ def _baglam(tenant_id, plant: dict, secili: list[str]) -> dict:
             from pvquant.services import dengesizlik_service
             sim = dengesizlik_service.simulasyon(tenant_id, {"id": pid, "params_json": plant.get("params_json")}, gun=30)
             oran = (sim.get("toplam") or {}).get("gelir_oran_pct")
+            if sim.get("on_hesap"):   # K-1 (M4b, ON-03): teyitsiz 2027 tutarı uyarı eşiğine girmez — oran yalnız teyitli saatlerden; teyitli saat yoksa uyarı üretilmez
+                oran = ((sim["on_hesap"].get("kesin") or {}).get("gelir_oran_pct"))
             b["dengesizlik_gelir_orani_ay"] = (float(oran) / 100.0) if oran is not None else None
         except Exception:   # noqa: BLE001
             b["dengesizlik_gelir_orani_ay"] = None

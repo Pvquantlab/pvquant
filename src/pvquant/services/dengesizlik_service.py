@@ -58,7 +58,7 @@ _UTC_ADLARI = frozenset({"UTC", "Etc/UTC", "GMT", "Etc/GMT", "Etc/Universal", "U
 # v2.535 dayanak künyeleri [DUY, KARAR_14968, KARAR_14907, TUE] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     "Karar 14968: EPDK Kurul Kararı 14968 (15.10.2026; Şeffaflık Platformu veri listesi, 1.1.2027'den; Md.2 Karar 10711'i kaldırır), RG 20.10.2026-33406; öncesi Karar 10711 (06.01.2022, RG'de yayımlanmadı); "
     'Karar 14907: EPDK Kurul Kararı 14907 (KÜPST, 1.11.2026 çıkarım), RG 19.10.2026-33405; '
     'Teminat U&E: Teminat Usul ve Esasları, Karar 6282-3, RG 28.05.2016-29725; son değişiklik Karar 14954, RG 21.10.2026-33407'
@@ -374,6 +374,8 @@ def kapsam_metni(k: dict | None) -> str | None:
         parca.append(f"{k['fiyat_yok']} saatte fiyat yok")
     if k.get("yon_eksik"):
         parca.append(f"{k['yon_eksik']} saatte sistem yönü yok")
+    if k.get("on_hesap"):   # K-1 (M4b): 2027 teslim saati — tutar ön hesap, kesin hesaba girmez
+        parca.append(f"{k['on_hesap']} saatte tutar ön hesap (2027 teslim saati; kurum teyidi bekliyor)")
     return ("; ".join(parca) + ".") if parca else None
 
 
@@ -426,6 +428,8 @@ def hesapla_df(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | None =
     pvl = pv.copy(); pvl.index = pvl.index.tz_convert(IST)
     ek = pvl.assign(tol=(pvl["kupsm"] > 1e-9).astype(int), bil=(pvl["program_kaynak"] == "bildirilen").astype(int)).resample("ME").agg(
         {"tol": "sum", "kupsm": "sum", "bil": "sum"})
+    from pvquant.ext.turkiye import on_hesap as _oh   # K-1 (M4b): 2027 teslim saati içeren ay ön hesaptır (tutarlar aynı; yalnız işaret)
+    on_m = _oh.maske(pvl); on_ay = on_m.astype(int).resample("ME").sum() if len(pvl) else None
     out_ay = []
     for ay, r in ay_pv.iterrows():
         kn = (float(ay_naif.loc[ay, "toplam_maliyet"]) if ay_naif is not None and ay in ay_naif.index else None)
@@ -442,6 +446,8 @@ def hesapla_df(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | None =
                        # v2.517 (P2a): tolerans dışı saat (KÜPSM > 0) ve KÜPSM toplamı; bildirilen programla hesaplanan saat
                        "tolerans_disi_saat": int(e["tol"]) if e is not None else 0, "kupsm_mwh": round(float(e["kupsm"]), 3) if e is not None else 0.0,
                        "bildirilen_saat": int(e["bil"]) if e is not None else 0})
+        if on_ay is not None and ay in on_ay.index and int(on_ay.loc[ay]):   # K-1: anahtar yalnız ön hesaplı ayda eklenir (öteki ayların satırı aynen)
+            out_ay[-1]["on_hesap"] = True; out_ay[-1]["on_hesap_etiket"] = _oh.ETIKET; out_ay[-1]["on_hesap_saat"] = int(on_ay.loc[ay])
     top_pv = float(pv["toplam_maliyet"].sum(min_count=1)) if pv["toplam_maliyet"].notna().any() else float("nan")
     top_ref = float(pv["referans_gelir"].sum())
     teminat = teminat_gostergesi(pv, risk_katsayisi)   # v2.522 (P2b): mevzuat formülü (3 ay en yüksek negatif EDM × 12 ay SMF ort. × risk katsayısı); doğrulanmadı
@@ -452,7 +458,16 @@ def hesapla_df(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | None =
     uecm_saat = int(pv["uecm"].notna().sum()) if "uecm" in pv else 0   # v2.532: çekişi bilinen saat (sayaç satırı)
     net_saat = int(pv["net_sapma"].astype(bool).sum()) if "net_sapma" in pv else 0
     from pvquant.ext.turkiye import depolama as _dep
+    on_durum = None
+    if bool(on_m.any()):   # K-1 (M4b): pencere 2027 teslim saati içeriyor — toplamlar ön hesap içerir (kesin değil); kesin kısım ayrı verilir (yoksa None)
+        ilk, son = _oh._aralik(pv.index[on_m.values]); kes = pv.loc[~on_m.values]
+        kes_top = float(kes["toplam_maliyet"].sum(min_count=1)) if len(kes) and kes["toplam_maliyet"].notna().any() else None
+        kes_ref = float(kes["referans_gelir"].sum()) if len(kes) else None
+        on_durum = _oh.durum(ilk, son, int(on_m.sum()), kesin_saat=int((~on_m).sum()),
+                             kesin={"pvquant_tl": _r0(kes_top), "referans_gelir_tl": (round(kes_ref, 0) if kes_ref is not None else None),
+                                    "gelir_oran_pct": (round(kes_top / kes_ref * 100, 2) if kes_top is not None and kes_ref else None)} if len(kes) else None)
     return {"gun_sayisi": int(pd.Series(x.index.tz_convert(IST).date).nunique()), "aylar": out_ay,
+            "on_hesap": on_durum,   # K-1 (M4b)
             "cozunurluk": _dep.SMF_COZUNURLUK,   # v2.543 (P9, IH-109): uzlaştırma dönemi/SMF çözünürlüğü saatlik; 15 dk geçişi belirsiz etiketli
             "toplam": {"pvquant_tl": _r0(top_pv), "kupst_tl": _r0(kupst_top),   # v2.275
                        "dengesizlik_tl": round(float(pv["dengesizlik_maliyeti"].sum()), 0),
@@ -593,9 +608,28 @@ DOKUM_NOTU_YEKDEM = (" YEKDEM sütunları (lisanslı YEKDEM, tarife YEKDEM): yek
                      "tespit yorumu | hayir | kapsam_disi); m23_9_mwh program üstü MWh, m23_9_tl = MWh × (YEK fiyatı − PTF), yaklaşık.")
 
 
+DOKUM_NOTU_ON_HESAP = (" on_hesap: 2027 teslim saatleri «evet» işaretlidir. Bu saatlerin dengesizlik tutarları (edt_borc, edt_alacak, dengesizlik maliyeti, toplam) "
+                       "ÖN HESAPTIR — «Ön hesap — kurum teyidi bekliyor»: 1.1.2027 sonrası formül kurum teyidi beklediğinden 2026 formülüyle hesaplanmıştır; "
+                       "kesin hesaba, kapanışa, rapor toplamına ve faturaya girmez.")
+
+
 def dokum_notu(df: pd.DataFrame) -> str:
-    """v2.520: YEKDEM sütunları varsa not ekiyle."""
-    return DOKUM_NOTU + (DOKUM_NOTU_YEKDEM if "m23_6" in df.columns else "") + (DOKUM_NOTU_SAYAC if "uretim_kaynak" in df.columns else "") + (DOKUM_NOTU_TALIMAT if "talimat" in df.columns else "")
+    """v2.520: YEKDEM sütunları varsa not ekiyle. K-1 (M4b): «on_hesap» sütunu varsa ön hesap notuyla."""
+    return (DOKUM_NOTU + (DOKUM_NOTU_YEKDEM if "m23_6" in df.columns else "") + (DOKUM_NOTU_SAYAC if "uretim_kaynak" in df.columns else "")
+            + (DOKUM_NOTU_TALIMAT if "talimat" in df.columns else "") + (DOKUM_NOTU_ON_HESAP if "on_hesap" in df.columns else ""))
+
+
+def dokum_on_hesap_isaretle(df: pd.DataFrame, pv: pd.DataFrame | None) -> pd.DataFrame:
+    """K-1 (M4b): dökümde 2027 teslim saati varsa «on_hesap» sütunu eklenir (evet / boş); tutarlar DEĞİŞMEZ. 2027 saati yoksa çerçeve aynen döner
+    (sütun eklenmez → 2026 ve öncesi dışa aktarım bayt düzeyinde aynı)."""
+    if pv is None or pv.empty or df is None or df.empty or len(df) != len(pv):
+        return df
+    from pvquant.ext.turkiye import on_hesap as _oh
+    m = _oh.maske(pv)
+    if not bool(m.any()):
+        return df
+    df = df.copy(); df["on_hesap"] = np.where(m.values, "evet", "")
+    return df
 
 
 def dokum_csv(df: pd.DataFrame) -> str:
@@ -635,6 +669,8 @@ def dokum_xlsx(df: pd.DataFrame, baslik: str, aylar: list[dict] | None = None) -
         wa = wb.add_worksheet("Aylar")
         kol = ["ay", "uretim_mwh", "sapma_mwh", "edt_neg_tl", "edt_poz_tl", "edta_tl", "edtb_tl", "dengesizlik_tl", "kupst_tl", "pvquant_tl",
                "tolerans_disi_saat", "kupsm_mwh", "bildirilen_saat", "hesaplanamayan_saat", "kural_surumu"]
+        if any(a.get("on_hesap") for a in aylar):   # K-1 (M4b): yalnız ön hesaplı ay varken ek sütunlar
+            kol = kol + ["on_hesap_etiket", "on_hesap_saat"]
         for j, c in enumerate(kol):
             wa.write(0, j, c, kalin)
         for i, a in enumerate(aylar, start=1):
@@ -707,7 +743,7 @@ def dokum(tenant_id, plant: dict, gun: int = 90, uretim: str | None = None) -> t
     pv, _, _, _ = saatlik_hesap(g["df"], g["fiyat"], g["kat"], g["segment"], g["ariza_sayisi"], g["luy_istisna"], g["bildirilen_mwh"], g["pozisyon"])
     ozet = hesapla_df(g["df"], g["fiyat"], g["kat"], segment=g["segment"], ariza_sayisi=g["ariza_sayisi"], luy_istisna=g["luy_istisna"],
                       bildirilen_mwh=g["bildirilen_mwh"], pozisyon=g["pozisyon"])
-    df = dokum_df(pv, yekdem_eki(g["pj"], g["segment"], pv))
+    df = dokum_on_hesap_isaretle(dokum_df(pv, yekdem_eki(g["pj"], g["segment"], pv)), pv)   # K-1 (M4b): 2027 saatleri işaretli
     if pv is not None and not pv.empty and "kaynak" in g["fiyat"]:   # v2.522 (P2b): mutabakat için saat bazında fiyat kaynağı (epias / senaryo); dışa aktarıma girmez
         ozet["saat_fiyat_kaynak"] = [str(k) for k in g["fiyat"]["kaynak"].reindex(pv.index).fillna("yok").values]
     uk = {"secim": g["uretim"], "etiket": URETIM_SECENEKLERI[g["uretim"]], "sayac_olculmus_saat": 0, "sayac_tahmini_saat": 0, "scada_saat": 0}
@@ -1027,6 +1063,22 @@ def _santral_paylari(v: pd.DataFrame, bilesen_edm: dict | None) -> dict | None:
     return out
 
 
+def _dsg_on_hesap(sa: pd.DataFrame) -> dict | None:
+    """K-1 (M4b). DSG saatlik sonucunda dengesizlik formülü teyitsiz (2027) saat varsa durum sözlüğü: dönem, saat ve grup düzeyi EDT tutarlarının
+    AYRIK toplamları — `tutarlar` yalnız ön hesap saatleri, `kesin_tutarlar` yalnız teyitli saatler (hiç yoksa None; 0 yazılmaz). Sayısal yöntem değişmez:
+    dönem toplamı = kesin + ön hesap. Üye payları saat bazında ayrıştırılmaz → 2027 saati içeren dönemin üye dağılımı bütünüyle ön hesaptır (kesin pay yok)."""
+    from pvquant.ext.turkiye import on_hesap as _oh
+    m = _oh.maske(sa)
+    if not bool(m.any()):
+        return None
+    alanlar = (("edt_tek_tl", "edt_tek"), ("edt_dsg_tl", "edt_dsg"), ("edt_grup_tl", "edt_grup"), ("edt_bireysel_tl", "edt_bireysel"), ("netlesme_farki_tl", "netlesme_farki"))
+
+    def _top(mk):
+        return {a: round(float(sa.loc[mk.values, s].sum()), 0) for a, s in alanlar} if bool(mk.any()) else None
+    ilk, son = _oh._aralik(sa.index[m.values])
+    return _oh.durum(ilk, son, int(m.sum()), tutarlar=_top(m), kesin_tutarlar=_top(~m), kesin_saat=int((~m).sum()))
+
+
 def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat: d.Katsayilar | None = None,
                    segmentler: dict[str, str | None] | None = None, ariza_sayilari: dict[str, int] | None = None,
                    dagitim_anahtari: str = "sapma", luy_istisnalar: dict[str, bool] | None = None,
@@ -1034,7 +1086,7 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
                    katsayilar: dict[str, d.Katsayilar | None] | None = None, uecm: dict[str, pd.Series] | None = None,
                    esik_oran: float | None = None) -> dict:
     """SAF (v2.502, F-08). programlar[santral] = program_df çıktısı (ts_utc, gercek_kw, kgup_kw[, cekis_kw]). Yürürlükteki DSG kuralı:
-    üye eşiği (%10 / %5 — 2026+ payın %5 alınması yorum / 2027 varsayım) PH = max(A, F) ile; aşan kısım bireysel EDT olarak DST'ye yansıtılır; KÜPST üye bazında toplanır, netleşmez;
+    üye eşiği (%10 / %5 / 1.1.2027'den %4,9 — payın oran × PH alınması yorum) PH = max(A, F) ile; aşan kısım bireysel EDT olarak DST'ye yansıtılır; KÜPST üye bazında toplanır, netleşmez;
     dengesizlik taşımayan segment portföy dışı. Alan adları sözleşme: ayri_tl = tek başına kayıp, net_tl = DSG kaybı,
     kazanc_tl = fark (ayri − net; «netleşme farkı», vaat değil). Ek: edt_tek_tl, edt_dsg_tl, netlesme_farki_tl, kupst_uye_tl, esik.
     29.10: `dagitim_anahtari` (sapma | esit | uretim; sözleşmesel) ile üye başına edt_dsg_tl / netlesme_farki_tl / pay_pct; Σ üye + dağıtılamayan = grup.
@@ -1091,8 +1143,12 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
             "edt_grup_tl": round(float(sa["edt_grup"].sum()), 0), "edt_bireysel_tl": round(float(sa["edt_bireysel"].sum()), 0),
             "netlesme_farki_tl": round(float(sa["netlesme_farki"].sum()), 0), "kupst_uye_tl": (round(kupst, 0) if kupst is not None else None),
             "esik": (float(sa["esik"].iloc[-1]) if pd.notna(sa["esik"].iloc[-1]) else None), "esik_kaynak": r["esik_kaynak"],   # None → eşik yok (1.1.2025 öncesi)
+            "esik_dilimleri": r.get("esik_dilimleri") or [],   # M2: dönemde birden çok eşik varsa (yıl sınırı) her dilim ayrı — {bas, bit, esik, kaynak, saat}; `esik`/`esik_kaynak` son saate ait kalır
             "kural_surumu": " | ".join(sorted(set(sa["kural_surumu"].astype(str)))),   # T-25 (AK-0205): anahtar yorum satırında kalmıştı
-            "gecici_m39": kr.gecici_m39_notu(pd.Timestamp(idx[-1]).tz_convert(IST).date()),   # v2.513: dağıtım/GTŞ DSG'lerinde %100 (1.1.2027'ye kadar)
+            # M4: TAM kimlik (EDT+KÜPST+AFL+uygulanan DSG eşiği) — hesaba giren saatlerin farklı değerleri, sıralı; `kural_surumu` aynen kalır
+            "kural_surumu_tam": (" | ".join(sorted(set(sa["kural_surumu_tam"].astype(str)))) if "kural_surumu_tam" in sa else None),
+            "on_hesap": _dsg_on_hesap(sa),   # K-1 (M4b): 2027 saati içeren hesapta makinece okunur ön hesap durumu + kesin / ön hesap grup tutarları (yoksa None)
+            "gecici_m39": kr.gecici_m39_notu(pd.Timestamp(idx[-1]).tz_convert(IST).date()),   # v2.513: dağıtım/GTŞ DSG'lerinde %100 (M3: 1.1.2029'a kadar; yalnız not, uygulanan eşik değişmez)
             "dagitim_anahtari": r["dagitim_anahtari"], "dagitim_etiket": d.DAGITIM_ETIKET[r["dagitim_anahtari"]],
             "hesaplanamayan_saat": int((sa["durum"] != "ok").sum()), "disi": r["disi"], "gosterge": False,
             "dagitilamayan_tl": round(float(sa["dagitilamayan"].sum()), 0), "dagitim_hesaplanamayan_saat": int((sa["dagitim_durumu"] == "hesaplanamadi").sum()),
@@ -1184,11 +1240,28 @@ def portfoy_kupst_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma"
                     "farklı GTŞ'lerdeki santrallerin aynı birimde toplanması KÜPST'ü yanlış gösterir — kodu ya da adı girin. " + TOPLULUK_NOTU)}
 
 
-def _esik_cumlesi(esik) -> str:
-    """DSG kartı ilk cümlesi; eşik None → 1.1.2025 öncesi kural (üye eşiği yok, tam netleşme) — 03.11.2026 doğrulama DK-249."""
+def _gun_tr(iso: str) -> str:
+    y, a, g = iso.split("-"); return f"{g}.{a}.{y}"
+
+
+def esik_dilim_metni(dilimler) -> str | None:
+    """M2: birden çok eşik dilimi varsa «28.12.2026–31.12.2026: %5; 01.01.2027–03.01.2027: %4,9» — tek dilimde None (çağıran eski tek değeri yazar)."""
+    d = [x for x in (dilimler or [])]
+    if len(d) < 2:
+        return None
+    return "; ".join(f"{_gun_tr(x['bas'])}–{_gun_tr(x['bit'])}: {kr.esik_yuzde_metni(x['esik']) or 'eşik yok'}" for x in d)
+
+
+def _esik_cumlesi(esik, dilimler=None) -> str:
+    """DSG kartı ilk cümlesi; eşik None → 1.1.2025 öncesi kural (üye eşiği yok, tam netleşme) — 03.11.2026 doğrulama DK-249.
+    M2 (22.12.2026): oran yuvarlanmaz (%10, %5, %4,9); dönem birden çok eşik içeriyorsa dilimlerin hepsi yazılır."""
+    cok = esik_dilim_metni(dilimler)
+    if cok:
+        return (f"Her santralin sapmasının eşik oranı kadarı ({cok}) × PH, DSG içinde netleşir; aşan kısmın tutarı mevzuat gereği DST'ye ayrıca yansıtılır; "
+                "üyeye aktarımı sözleşmeye bağlıdır. ")
     if esik is None:
         return "Bu dönemde üye eşiği yoktur (1.1.2025 öncesi, DUY m.111(3)-(5) henüz yok): santrallerin sapmaları DSG içinde tamamen netleşir. "
-    return f"Her santralin sapmasının eşik oranı kadarı, %{esik * 100:.0f} × PH, DSG içinde netleşir; aşan kısmın tutarı mevzuat gereği DST'ye ayrıca yansıtılır; üyeye aktarımı sözleşmeye bağlıdır. "
+    return f"Her santralin sapmasının eşik oranı kadarı, {kr.esik_yuzde_metni(esik)} × PH, DSG içinde netleşir; aşan kısmın tutarı mevzuat gereği DST'ye ayrıca yansıtılır; üyeye aktarımı sözleşmeye bağlıdır. "
 
 
 GTS_AD_ONEKI = "GTŞ/toplayıcı: "   # v2.541 (DK-267): UEVÇB kodu yerine ada göre kurulan birim anahtarının öneki
@@ -1390,7 +1463,7 @@ def dsg_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma", grup: st
                  else (f" {len(sonuclar)} DSG grubu beyan edildi; gösterilen: «{secili}»." if gr["grup_kaynagi"] == "beyan" and len(sonuclar) > 1
                        else (" Gruplar portföy üyelik kayıtlarından (bugün geçerli üyelik); doğrulanmamış üyelikler beyan niteliğindedir." if gr["grup_kaynagi"] == "uyelik" else "")))
     out["not"] = ("Dengeden Sorumlu Grup içinde tek santral var; karşılıklı netleşecek sapma bulunmadığından fark sıfırdır. İkinci santral bağlandığında burada görünür." if out["santral"] <= 1
-                  else _esik_cumlesi(out.get("esik"))
+                  else _esik_cumlesi(out.get("esik"), out.get("esik_dilimleri"))
                        + "KÜPST santral başına ödenir ve DSG içinde netleşmez. Dayanak: DUY m.111. Bu rakamlar yürürlükteki kuralla yapılmış varsayımsal bir yeniden hesaptır; "
                        + ("program bildirilen KGÜP'tür (yüklü saatlerde), kalan saatlerde PVQuant önerisi; " if out["program"]["bildirilen_saat"] else "bildirilen KGÜP yüklü değil, program PVQuant önerisidir; ")
                        + ("satış Santral ayarlarındaki pozisyon ayarına göre alınmıştır. " if out["program"]["pozisyon_ayarli"] else "satış programa eşit varsayılmıştır. ")
@@ -1398,9 +1471,18 @@ def dsg_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma", grup: st
                        + (f" Senaryo fiyatlı {out['fiyat']['senaryo_saat']} saatte sistem yönü dengede varsayılmıştır (senaryo SMF ≠ PTF ile tutarsız; maliyet alt sınır niteliğinde)." if out["fiyat"].get("senaryo_saat") else "")
                        + (f" Üyelere dağıtım: {out['dagitim_etiket']}; anahtar DSG sözleşmesinde belirlenir." if out.get("dagitim_etiket") else "")
                        + grup_notu)
-    if out.get("gecici_m39") and out["santral"] > 1:   # v2.513 rötuş: dağıtım/GTŞ DSG'lerinde 1.1.2027'ye kadar %100 (DUY Geçici m.39) — dsg_ozet dipnotu
+    if out.get("gecici_m39") and out["santral"] > 1:   # v2.513 rötuş: dağıtım/GTŞ DSG'lerinde 1.1.2029'a kadar %100 (DUY Geçici m.39; M3) — dsg_ozet dipnotu
         out["not"] += " " + kr.GECICI_M39_DIPNOT
     return out
+
+
+def _csv_esik(ozet: dict) -> str:
+    """DSG üye CSV başlığındaki eşik parçası. Tek dilimli dönemde bayt düzeyinde eski biçim (ham değer ya da «yok (1.1.2025 öncesi)»); M2: birden
+    çok dilimde hepsi, tarih aralığıyla."""
+    d = ozet.get("esik_dilimleri") or []
+    if len(d) >= 2:
+        return ", ".join(f"{x['esik'] if x['esik'] is not None else 'yok'} ({x['bas']}–{x['bit']})" for x in d)
+    return str(ozet.get("esik")) if ozet.get("esik") is not None else "yok (1.1.2025 öncesi)"
 
 
 def dsg_uye_csv(ozet: dict) -> str:
@@ -1412,7 +1494,7 @@ def dsg_uye_csv(ozet: dict) -> str:
                  "netlesme_farki_tl": v.get("netlesme_farki_tl"), "kupst_tl": v.get("kupst_tl"), "pay_pct": v.get("pay_pct"), "sapma_mwh": v.get("sapma_mwh"),
                  "grup_payi_mwh": v.get("grup_payi_mwh")} for ad, v in (ozet.get("uyeler") or {}).items()]
     buf = _io.StringIO()
-    buf.write(f"# PVQuant DSG üye dağılımı; DSG grubu: {ozet.get('grup') or 'tek grup varsayımı'}; son {ozet.get('pencere_gun')} gün; dağıtım anahtarı: {ozet.get('dagitim_etiket')}; üye eşiği {ozet.get('esik') if ozet.get('esik') is not None else 'yok (1.1.2025 öncesi)'}; "
+    buf.write(f"# PVQuant DSG üye dağılımı; DSG grubu: {ozet.get('grup') or 'tek grup varsayımı'}; son {ozet.get('pencere_gun')} gün; dağıtım anahtarı: {ozet.get('dagitim_etiket')}; üye eşiği {_csv_esik(ozet)}; "
               f"kural {ozet.get('kural_surumu')}; yeniden hesap, EPİAŞ uzlaştırma sonucu değildir; eksi EDT = üye öder\n")
     pd.DataFrame(satirlar, columns=kol).to_csv(buf, sep=";", decimal=",", index=False, lineterminator="\n")
     return "\ufeff" + buf.getvalue()

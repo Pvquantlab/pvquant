@@ -31,6 +31,8 @@ Sicil 71 kayıt: AFL zinciri 37, EDT 8, KÜPST 16, DSG 4, KGÜP 3, piyasa 1, 202
 - `Kural.surum` = `edt+kupst` — **biçimi değişmedi**: sonuç kayıtlarındaki `kural_surumu` geçmişle karşılaştırılabilir kalır.
 - `Kural.surum_tam` = `edt+kupst+afl<değer>+dsg<yüzde>` — AFL ya da DSG eşiği değişince ayırt eder; `parametre_cercevesi` `surum_tam`
   sütunu taşır; sonuç meta'ları `kural_surumu_tam` alır.
+  DSG parçası oranı **kayıpsız** yazar (M1, 22.12.2026): `dsg-yok`, `dsg10`, `dsg5`, `dsg4_9` (0,049), `dsg4_95` (0,0495), `dsg100`;
+  ondalık ayırıcı alt çizgidir. Önceki biçim tam sayıya yuvarlıyordu (0,05 ile 0,049 aynı `dsg5`).
 - `kural_sicili_sha` (sicil JSON'unun SHA-256 ilk 16 hex'i) — hangi kural kümesiyle hesaplandı; FEM, portföy finans/DSG ve bağımsız
   doğrulama meta'larında.
 
@@ -44,8 +46,8 @@ sha yeni değilse satır eklenmez. `GET /v1/kurallar/sicil` sicili ve son anlık
 | Kayıt | Durum | Not |
 |---|---|---|
 | `2027-belirsiz` | belirsiz | RG 21.1.2025-32789 Md.13 (tek EDT_f, 15 dk «ç» bazlı KÜPST); 2026 rejimi sürer, sonuç «belirsiz» etiketli |
-| `dsg-5-2027-varsayim` | varsayim | yıllık düşürme kararı en geç 1.12.2026; %5 varsayıldı |
-| `dgp-15dk-belirsiz` | belirsiz | 15 dk DGP fiilî başlangıcı ilan edilmedi; arşiv saatlik (ZAMAN-SOZLESMESI) |
+| `dsg-4_9` | yorum | Karar 15046 (RG 05.12.2026-33451): 1.1.2027'den %4,9; oran karar metninden, grupta sayılan payın oran × PH alınması yorum. Eski `dsg-5-2027-varsayim` kaydının yerine (M2, 22.12.2026) |
+| `dgp-15dk-belirsiz` | belirsiz | 15 dk DGP 1.1.2028 tarihinden önce başlatılmaz (RG 05.12.2026-33451 Md.5); tarih başlangıç ilanı değildir, otomatik geçiş yok; arşiv saatlik (ZAMAN-SOZLESMESI) |
 | `kupst-2025-iletim-belirsiz`, `kupst-dagitim-portfoy-belirsiz` | dogrulanamadi / belirsiz | katsayı doğrulanamadı → hesap «hesaplanamaz» |
 | `edt-2025`, `kupst-7524`, AFL 2015/2017 | dogrulanamadi | karar numarası/dönem bulunamadı; değer ikincil kaynaktan |
 

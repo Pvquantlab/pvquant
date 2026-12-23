@@ -251,6 +251,8 @@ class FinancialImpact(BaseModel):
     total_included: list[str] = []
     total_missing: list[str] = []
     total_partial: list[str] = Field(default=[], description="F-24: toplama giren ama kısmi kapsamlı kalem kodları; doluysa toplam kesin değildir")
+    provisional: dict | None = Field(default=None, description="K-1: 2027 teslim saatlerinin enerji dengesizlik tutarı ön hesaptır (kurum teyidi bekliyor) — durum, etiket, "
+                                                               "formül dayanağı, dönem, saat, tutar; `total_*` alanlarına KATILMAZ. Ön hesap yoksa anahtar hiç yazılmaz.")
     official_available: bool = False
     official_differences_tl: dict[str, float] = {}
     official_statuses: dict[str, str] = {}
@@ -291,6 +293,8 @@ def _financial_impact(ctx) -> "FinancialImpact | None":
         price_epias_hours=(uz.get("fiyat") or {}).get("epias_saat"), price_scenario_hours=(uz.get("fiyat") or {}).get("senaryo_saat"),
         tariff_type=(meta.get("tarife") or {}).get("tip"), tariff_sha=(meta.get("tarife") or {}).get("sha"), market_position=(meta.get("pozisyon") or {}).get("kaynak"),
         rule_version=meta.get("kural_surumu"),
+        provisional=({k: _on.get(k) for k in ("durum", "kod", "etiket", "surum", "kesin_kullanim", "formul_dayanagi", "donem", "saat", "hesaplanan_saat", "tutar_tl", "alacak_tl", "borc_tl",
+                                              "toplam_haric_tl", "toplam_dahil_tl")} if (_on := (s.get("on_hesap") or meta.get("on_hesap"))) else None),
         recommendations=[FinancialImpactRecommendation(code=x["kod"], kind=x["tur"], text=x["metin"], page=x.get("sayfa")) for x in (s.get("oneriler") or [])],
         computed_at=str(s.get("hesap_zamani") or meta.get("hesap_zamani")), software_version=meta.get("yazilim_surumu"), record_id=s.get("id"))
 
@@ -438,4 +442,6 @@ def build_json(ctx) -> str:
         d.pop("independent_validation", None)
     if d.get("financial_impact") is None:   # v2.585: yok = YOK
         d.pop("financial_impact", None)
+    elif d["financial_impact"].get("provisional") is None:   # K-1: ön hesap yok = anahtar YOK (2027 öncesi çıktı değişmez)
+        d["financial_impact"].pop("provisional", None)
     return _json.dumps(d, indent=2, ensure_ascii=False)

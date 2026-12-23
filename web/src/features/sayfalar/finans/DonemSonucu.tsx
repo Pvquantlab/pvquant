@@ -7,6 +7,7 @@ import { MERCEK_AD, REJIM_AD, mercekSec, sorumluMetni } from "../../../lib/finan
 import { KAYNAK_KISA, KALEM_AD, MERCEK_BASLIK, MERCEK_KISA, ONERI_TUR_AD, SAYFA_AD, ilkCumle, mwh1, onerileriSirala, oneriBaslik, ozetCumlesi, tlIsaretli, tlTam, durumCumlesi, programFarkiNotu, saatKumesiOzeti, tahminHatasiMetni, yuvarlamaNotu } from "../../../lib/finansMetin";   // K6 (§70 F4)
 import { HesapDurumu, Kart, Katla, SatirlarIskeleti, sayiTr } from "../parcalar";
 import { yuzdeTr } from "../../../lib/bicim";
+import { onHesapCumlesi } from "../../../lib/onHesap";
 import { dislamaAdi } from "../../../lib/durum";
 import { BILESEN_SUTUN, KART, Nitelik, Uyarilar, saatYaz, sol, type Baglam } from "./ortak";
 import { KopruCubugu } from "./grafik/KopruCubugu";
@@ -39,7 +40,7 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
   const hesapZamani = o.kayitli ? `gece hesabı, ${saatYaz(o.hesap_zamani ?? m.hesap_zamani)}` : m.senaryo ? "senaryo hesabı" : `anlık hesap, ${saatYaz(m.hesap_zamani)}`;
   const nedenToplamKwh = du.kayip?.toplam_kayip_kwh ?? null;
   // K6 (§70 F4): saat kümesi özeti, durum cümlesi, yuvarlama notu, tahmin hatası metni — hepsi aynı API yanıtından, formül yok
-  const sk = saatKumesiOzeti(u); const durum = durumCumlesi(o); const yuvarlama = yuvarlamaNotu(mk.bilesenler, top.tutar_tl); const thM = tahminHatasiMetni(th); const pfNot = programFarkiNotu(th, u.sapma.ortak_saat);
+  const sk = saatKumesiOzeti(u); const hdGosterim = o.on_hesap && m.hesap_durumu === "tam" ? "kismi" : m.hesap_durumu; const durum = durumCumlesi(o.on_hesap ? { ...o, meta: { ...o.meta, hesap_durumu: hdGosterim } } : o);   /* K-1: ön hesaplı dönem «tam» gösterilmez (sunucu alanı değişmez) */ const yuvarlama = yuvarlamaNotu(mk.bilesenler, top.tutar_tl); const thM = tahminHatasiMetni(th); const pfNot = programFarkiNotu(th, u.sapma.ortak_saat);
   return (
     <div className="akis fem-akis">
       <Uyarilar uyarilar={o.uyarilar} plantId={ctx.plantId} />
@@ -54,12 +55,13 @@ export function DonemSonucu({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) {
               </div>
               <p className="fem-deger" aria-live="polite">{top.tutar_tl == null ? <span className="fem-deger-yok">Hesaplanmadı</span> : <>{tlTam(top.tutar_tl)}<small> TL</small></>}</p>
               <div className="fem-kahraman-alt">
-                <Nitelik n={top.nitelik} /> <HesapDurumu d={m.hesap_durumu} />
+                <Nitelik n={top.nitelik} /> <HesapDurumu d={hdGosterim} />
                 <span className="soluk">{kismi ? `kısmi kapsam${top.eksik.length ? `: ${top.eksik.length} kalem eksik` : kismiKalem.length ? `: ${kismiKalem.map((k) => KALEM_AD[k] ?? k).join(", ")} bütün saatlerde hesaplanamadı` : ""}` : "tam kapsam"}; {o.donem.etiket}</span>
               </div>
               <p className="fem-ozet-cumle">{top.tutar_tl == null ? `Toplam verilmedi: ${top.eksik.length ? `${top.eksik.map((k) => KALEM_AD[k] ?? k).join(", ")} hesaplanamadı.` : "toplanacak kalem yok."}` : ozet ? ozet.metin : kismi ? "Kapsam kısmi olduğu için özet cümlesi kurulmadı; kalemler aşağıda." : mk.kaynak === "eski_kayit" ? mk.notlar[0] : "Gelir kalemi ayrışmadığı için özet cümlesi kurulmadı."}</p>
               <p className="fem-not">{MERCEK_KISA[mk.ad === "eski" ? "nakit" : mk.ad]} {rejim ? `Gelir tabanı: ${REJIM_AD[rejim] ?? rejim}.` : ""}</p>
               <p className="fem-not fem-durum-cumlesi">{durum}{yuvarlama ? ` ${yuvarlama}` : ""}</p>
+              {o.on_hesap && <p className="fem-not" role="note">{onHesapCumlesi(o.on_hesap, o.on_hesap.tutar_tl == null ? null : `${tlIsaretli(o.on_hesap.tutar_tl)} TL`)}</p>}   {/* K-1: tutar etiketiyle; toplama girmez */}
               {/* T4 (19.12): dar ekranda köprü grafiği yerine hizalı, işaretli kalem satırları (yalnız ≤560 px CSS ile görünür); veri aynı mercek bileşenleri */}
               <dl className="fem-kalem-liste" aria-label="Kalemler">{mk.bilesenler.filter((x) => x.toplanir).map((x) => <div key={x.kod}><dt>{x.ad}</dt><dd>{tlIsaretli(x.tutar_tl)} TL</dd></div>)}<div className="toplam"><dt>Net</dt><dd>{tlIsaretli(top.tutar_tl)} TL</dd></div></dl>
             </div>

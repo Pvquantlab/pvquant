@@ -105,7 +105,7 @@ def test_takvim_senaryo_ve_belirsizlik_tek_kaynak():
     assert kr.BELIRSIZ_2027_GEREKCE is ks.BELIRSIZ_2027_GEREKCE
     oz = ks.ozet(date(2026, 11, 12))
     assert oz["sha16"] == ks.sicil_sha16() and oz["kayit"] == len(ks.SICIL) and "2027-belirsiz" in [g["surum"] for g in oz["gelecek"]]
-    assert any(k["surum"] == "kupst-14907" for k in oz["yururlukte"]) and "dsg-5-2027-varsayim" not in oz["belirsiz"] and "2027-belirsiz" in oz["belirsiz"]   # M-07: 2027 DSG oranı yorum, 1.1.2027 EDT rejimi belirsiz
+    assert any(k["surum"] == "kupst-14907" for k in oz["yururlukte"]) and "dsg-4_9" not in oz["belirsiz"] and "2027-belirsiz" in oz["belirsiz"]   # M-07: 2027 DSG oranı yorum, 1.1.2027 EDT rejimi belirsiz
     assert sum(oz["dogrulama_dagilimi"].values()) == len(ks.SICIL)
 
 

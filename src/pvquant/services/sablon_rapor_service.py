@@ -77,12 +77,20 @@ def fatura(tenant_id, plant: dict, ay: str | None = None) -> rs.Rapor:
     try:
         sim = dengesizlik_service.simulasyon(tenant_id, plant, gun=45)
         satir = next((x for x in sim.get("aylar", []) if x["ay"] == ay), None)
-        if satir:
+        on_hesap_ay = bool(satir and satir.get("on_hesap"))   # K-1 (M4b): teyitsiz 2027 dengesizlik tutarı FATURAYA katılmaz
+        if satir and not on_hesap_ay:
             deng = pd.Series([float(satir["pvquant_tl"])])
     except Exception:   # noqa: BLE001
-        deng = None
+        deng = None; on_hesap_ay = False; satir = None
     rapor, _ = rs.fatura(g["uretim_mwh"], g["gelir_tl"].fillna(0.0), deng, santral=plant["name"], donem=ay,
                          ek_kalemler=None)
+    if on_hesap_ay:
+        from pvquant.ext.turkiye import on_hesap as _oh
+        # Bağımsız denetim (23.12.2026): tutar boş olabilir (yön ya da fiyat eksik ay → None / NaN) — rapor yine üretilir; tutar uydurulmaz, 0 yazılmaz
+        _tutar = pd.to_numeric(satir.get("pvquant_tl"), errors="coerce")
+        _tutar_metni = _tl(float(_tutar)) if pd.notna(_tutar) else "tutar hesaplanamadı"
+        rapor.bolumler.append((_oh.ETIKET, f"Bu ayın dengesizlik kalemi ({_tutar_metni}) "
+                               f"<b>{_oh.ETIKET}</b> niteliğindedir; yukarıdaki kalemlere, ara toplama, KDV'ye ve genel toplama KATILMADI. {_oh.NOT_KULLANIM}"))
     rapor.bolumler.append(("Tarife", f"{t['tip']} · ortalama {g['fiyat_tl_mwh'].mean():,.0f} TL/MWh" + (" (PTF: senaryo/EPİAŞ karışık olabilir)" if t["tip"] == "ptf" else "")))
     rapor.kunye = _kunye()
     return rapor
@@ -373,7 +381,7 @@ def finansal_etki(tenant_id, plant: dict, donem: str | None = None, uretim: str 
     from pvquant.services import finansal_etki_service as fe
     if sonuc is None:
         d = fe.donem(plant, donem, bugun)
-        sonuc = (fe.son(tenant_id, plant["id"], d["kod"], uretim, donem_bit=d["bit"], plant=plant) if bugun is None else None) or fe.ozet(tenant_id, plant, d["kod"], uretim, bugun)   # v2.587
+        sonuc = (fe.son_etiketli(tenant_id, plant["id"], d["kod"], uretim, donem_bit=d["bit"], plant=plant) if bugun is None else None) or fe.ozet(tenant_id, plant, d["kod"], uretim, bugun)   # v2.587
     dn = sonuc["donem"]; u = sonuc["uretim"]; top = sonuc["toplam"]; uz = sonuc["uzlastirma"]; ge = sonuc["gelir"]; du = sonuc.get("dusukluk") or {}; ma = sonuc.get("maruziyet") or {}
     meta = sonuc["meta"]; durum, aciklama = finansal_durum(sonuc)
     bol: list = []
@@ -397,6 +405,10 @@ def finansal_etki(tenant_id, plant: dict, donem: str | None = None, uretim: str 
                 f"toplanan: {', '.join(top.get('giren') or []) or 'yok'}; eksik: {', '.join(top.get('eksik') or []) or 'yok'}"
                 + (f"; kısmi: {', '.join(top.get('kismi'))} (bu kalemler ölçümü ve programı olan saatlerin yalnız bir bölümünde hesaplandı; toplam kesin değildir)" if top.get("kismi") else "")
                 + f". {sonuc.get('toplam_etiket')}."))
+    on = sonuc.get("on_hesap") or (meta.get("on_hesap") if isinstance(meta, dict) else None)
+    if on:   # K-1 (M4b): ön hesap rapor toplamına katılmaz; tutar etiketiyle AYRI bölümde, formül dayanağı ve dönemle
+        bol.append((on["etiket"], f"<b>{_tl(on.get('tutar_tl'))}</b> — {on['donem']['bas']} – {on['donem']['bit']} teslim günlerinin ({on.get('saat')} saat) enerji dengesizlik tutarı, "
+                    f"<b>{on['etiket']}</b>. Bu tutar yukarıdaki toplama KATILMADI; toplam bu yüzden kesin değildir. {on.get('formul_dayanagi')} {on.get('kullanim_notu')}"))
     r = uz.get("resmi") or {}
     if r.get("bilesenler"):
         satir = []

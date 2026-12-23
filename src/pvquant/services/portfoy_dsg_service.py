@@ -14,6 +14,7 @@ import pandas as pd
 from pvquant.ext.platform import dagitim as dg
 from pvquant.ext.platform import finans as fn
 from pvquant.ext.turkiye import kurallar as kr
+from pvquant.ext.turkiye import on_hesap as _oh  # K-1 (M4b)
 from pvquant.services import dengesizlik_service as ds
 from pvquant.services import finansal_etki_service as fe
 from pvquant.services import kural_sicili_service as _kss  # v2.600 (F4-F): sonuç meta damgası
@@ -40,6 +41,19 @@ def _program_df(tenant_id, plant: dict, dn: dict, uretim: str | None) -> tuple[p
 def _sozlesme_sec(tenant_id, portfoy_id, tarih: date) -> dict | None:
     adaylar = [z for z in pv.sozlesmeler(tenant_id, portfoy_id=portfoy_id, tarih=tarih) if z["tur"] == "dsg_uyelik" and z.get("dagitim_yontemi")]
     return adaylar[0] if adaylar else None   # gecerli_bas DESC sıralı → en yeni
+
+
+def _on_hesap_isaretle(dagilim: dict, per: dict, on_hesap: dict) -> None:
+    """K-1 (M4b). Dağılım ve perspektifleri YERİNDE ön hesap olarak işaretler: etiket `Ön hesap — kurum teyidi bekliyor` olur (sözleşme etiketi
+    `etiket_sozlesme`de saklanır), nitelik en çok «senaryo» (eksik aynen), `kesin=False`, kullanım notu ilk sıraya. Tutarlara DOKUNULMAZ (mevcut yöntem)."""
+    def _nit(n):
+        return n if n == fn.Nitelik.EKSIK.value else fn.en_zayif(fn.Nitelik(n), fn.Nitelik.SENARYO).value
+    dagilim["etiket_sozlesme"] = dagilim.get("etiket"); dagilim["etiket"] = _oh.ETIKET
+    dagilim["nitelik"] = _nit(dagilim.get("nitelik") or fn.Nitelik.SENARYO.value); dagilim["kesin"] = False; dagilim["on_hesap"] = True
+    dagilim["notlar"] = [_oh.NOT_KULLANIM, *(dagilim.get("notlar") or [])]
+    for k in ("bagimsiz", "dsg_ici", "ozet"):
+        per[k]["nitelik"] = _nit(per[k].get("nitelik") or fn.Nitelik.SENARYO.value)
+    per["ozet"]["etiket"] = _oh.ETIKET; per["ozet"]["etiket_sozlesme"] = dagilim["etiket_sozlesme"]; per["on_hesap"] = on_hesap
 
 
 def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = None, bugun: date | None = None, tarih: date | None = None,
@@ -94,13 +108,21 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
     hepsi_onayli = all(onay.get(x) == "onaylandi" for a in uy for x in kb["ad_haritasi"].get(a, [a])) if uy else None
     dagilim = dg.dagit(dsg.get("edt_grup_tl"), dag_girdi, yontem, (soz or {}).get("parametreler_json") or {}, soz, tur=("toplayici" if toplayici else "dsg"), uyelikler_onayli=hepsi_onayli)
     per = dg.perspektifler(dsg, dagilim, dog, fiyat_ozeti["senaryo_saat"])
+    on_hesap = dsg.get("on_hesap")
+    if on_hesap:   # K-1 (M4b): 2027 saati içeren dönemde dağılım ve perspektifler ÖN HESAPTIR — kesin üye payı üretilmez (etiket ve nitelik)
+        _on_hesap_isaretle(dagilim, per, on_hesap)
     bakislar = _bakislar(kb["programlar"], fiyat, dsg, kb["segmentler"], kb["ariza"], kb["luy"], kb["pozisyonlar"], izgara)   # Faz 3 tur 2 P1: NS-01..04
     son_gun = dn["bit"] - timedelta(days=1)
     k_son = kr.kural(son_gun)
-    kural = {"esik": dsg.get("esik"), "esik_kaynak": dsg.get("esik_kaynak"), "dsg_dayanak": k_son.dsg_dayanak, "gecici_m39": kr.gecici_m39_notu(son_gun),
+    # M2 (P6-20261222-V2): eşik, kaynağı ve dayanağı AYNI dilime (hesabın son saatine) aittir — eskiden eşik son saatten, kaynak ilk saatten, dayanak dönemin
+    # son gününden geliyordu (yıl sınırını geçen dönemde %4,9 yanında 2026 kararı). Dönemdeki bütün dilimler `esik_dilimleri`nde. Eşik dışarıdan verilmişse
+    # (toplayıcı: eşik yok) dayanak eskisi gibi dönemin son gününün kaydıdır. `belirsiz_2027` dengesizlik FORMÜLÜ için açık kalır (oran belirsiz değil).
+    _ek = dsg.get("esik_kaynak")
+    kural = {"esik": dsg.get("esik"), "esik_kaynak": _ek, "dsg_dayanak": (_ek if _ek and _ek != "parametre" else k_son.dsg_dayanak), "esik_dilimleri": dsg.get("esik_dilimleri") or [],
+             "gecici_m39": kr.gecici_m39_notu(son_gun),
              "belirsiz_2027": bool(k_son.belirsiz_2027 or kr.kural(dn["bas"]).belirsiz_2027), "belirsiz_gerekce": kr.BELIRSIZ_2027_GEREKCE if (k_son.belirsiz_2027 or kr.kural(dn["bas"]).belirsiz_2027) else None}
     uyelik_degisti = any((p["uyelik"]["gecerli_bas"] or "0001-01-01") > dn["bas"].isoformat() for p in plants)
-    notlar = [NOT_HESAP, dagilim["notlar"][0]]
+    notlar = [NOT_HESAP, dagilim["notlar"][0]] + ([_oh.NOT_KULLANIM] if on_hesap and dagilim["notlar"][0] != _oh.NOT_KULLANIM else [])
     if toplayici:
         notlar.append("Toplayıcı portföyü: üye eşiği yok, bütün sapma portföy biriminde netleşir (DUY m.110(6)); KÜPST santral (UEVÇB) bazında; dağılım anahtarı santralin bütün |sapma|sı (PK-01).")
     if kb["gruplar"]:
@@ -116,11 +138,15 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
             "uyeler": [{"santral": p["name"], "kapasite_kwp": p["capacity_kwp"], "segment": segmentler.get(p["name"]), **p["uyelik"], "program": kaynak.get(p["name"])} for p in plants],
             "katilimci_gruplari": kb["gruplar"], "dsg": {k: dsg.get(k) for k in ("n_saat", "edt_tek_tl", "edt_dsg_tl", "edt_grup_tl", "edt_bireysel_tl", "netlesme_farki_tl", "kupst_uye_tl",
                                                                                    "hesaplanamayan_saat", "sapma_net_mwh", "sapma_ayri_mwh", "uretim_mwh", "dagitim_anahtari", "not",
-                                                                                   "dagitilamayan_tl", "dagitim_hesaplanamayan_saat", "uyarilar", "ph_kaynak")},
+                                                                                   "dagitilamayan_tl", "dagitim_hesaplanamayan_saat", "uyarilar", "ph_kaynak",
+                                                                                   "kural_surumu", "kural_surumu_tam", "on_hesap")},   # M4: kimlik sonuçta; K-1: ön hesap durumu
             "uye_detay": {a: {k: v.get(k) for k in ("kupst_uevcb", "santraller", "dagitim_durumu", "ph_kaynak", "pay_pct")} for a, v in uy.items()},
             "perspektifler": per, "bakislar": bakislar, "sozlesme": ({k: soz.get(k) for k in ("id", "tur", "gecerli_bas", "gecerli_bit", "dagitim_yontemi", "dogrulama", "belge_adi", "dagilim_etiketi", "taraf_a_ad", "taraf_b_ad")} if soz else None),
             "yontem": yontem, "yontem_ad": dg.YONTEM_AD.get(yontem, yontem), "kural": kural, "fiyat": fiyat_ozeti, "notlar": notlar,
-            "meta": {"surum": SURUM, **_kss.meta_damgasi(), "uretim_girdisi": uretim or "santral ayarı", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, uyelik_tarihi),
+            "on_hesap": on_hesap, "kesin": (False if on_hesap else None),   # K-1 (M4b): makinece okunur durum; 2027 saati içeren dönem kesinleşmez
+            "meta": {"surum": SURUM, **_kss.meta_damgasi(), "kural_surumu": dsg.get("kural_surumu"), "kural_surumu_tam": dsg.get("kural_surumu_tam"),   # M4
+                     "k1": _oh.SURUM, "on_hesap": on_hesap,   # K-1 (M4b)
+                     "uretim_girdisi": uretim or "santral ayarı", "uyelik_anlik": pv.uyelik_anlik(tenant_id, portfoy_id, uyelik_tarihi),
                      "sozlesme_anlik": pv.sozlesme_anlik(tenant_id, portfoy_id, uyelik_tarihi), "uyelik_pencerede_degisti": bool(uyelik_degisti), "isaret": fn.ISARET_KURALI,
                      "cekirdek": "dengesizlik_service.dsg_hesapla_df (dsg_saatlik); formül değişmedi",
                      # v2.601 (F4-G): fiyat damgası (M6), hesap durumu, çıktı sürümü

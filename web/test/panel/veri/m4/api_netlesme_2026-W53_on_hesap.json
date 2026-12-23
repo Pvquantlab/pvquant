@@ -1,0 +1,30 @@
+{
+ "belirsiz_2027": true,
+ "donem": {
+  "bas": "2027-01-01",
+  "bit": "2027-01-03"
+ },
+ "durum": "on_hesap",
+ "etiket": "Ön hesap — kurum teyidi bekliyor",
+ "formul_dayanagi": "2026 dengesizlik formülü 2027 saatlerine uygulandı (kurum teyidi bekleniyor). Uygulanan formülün dayanağı: DUY m.110(1)-(2) (RG 29.12.2025-33122 Md.17); Karar 14030 (k/l); Karar 14911 (V = 100; «yayımı takip eden fatura dönemi» → 1.11.2026 çıkarım, EPİAŞ uygulama duyurusu bulunamadı); EPİAŞ günlük bülteni 01.11.2026 12:00 P(+) = 94,00 = 100·(1−0,06) — V = 100 ile tutarlı; ikinci bağımsız kaynak (müşteri Kasım bildirimi) beklenir (T-05, AK-0015); EDTA/EDTB dönem bazlı max/min (RG 19.10.2026-33405 Md.22); AFL 4500: Karar 14459 (RG 3.4.2026-33213 s.47)",
+ "kesin_kullanim": false,
+ "kesin_saat": 96,
+ "kesin_tutarlar": {
+  "edt_bireysel_tl": 996.0,
+  "edt_dsg_tl": 2645.0,
+  "edt_grup_tl": 1650.0,
+  "edt_tek_tl": 2430.0,
+  "netlesme_farki_tl": 215.0
+ },
+ "kod": "edt_2027_teyitsiz",
+ "kullanim_notu": "Ön hesap: 1.1.2027 sonrası saatlerde dengesizlik formülü için kurum teyidi bekleniyor; tutar 2026 formülüyle hesaplandı. Kesin toplam, kapanış, rapor toplamı, fatura, kesin üye payı ve uyarı eşiği olarak kullanılmaz.",
+ "saat": 72,
+ "surum": "k1-1",
+ "tutarlar": {
+  "edt_bireysel_tl": 1840.0,
+  "edt_dsg_tl": 3101.0,
+  "edt_grup_tl": 1261.0,
+  "edt_tek_tl": 2942.0,
+  "netlesme_farki_tl": 159.0
+ }
+}
