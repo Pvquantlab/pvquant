@@ -46,6 +46,7 @@ services:
       PVQ_UYARI_TESLIM_DURUMU: ${PVQ_UYARI_TESLIM_DURUMU:-}   # D13-E ADAYI (kritik yol yeniden deneme kuralı; varsayılan kapalı)
       PVQ_UYARI_KRITIK_KONU: ${PVQ_UYARI_KRITIK_KONU:-}   # D13-09 adayı (varsayılan kapalı): kritik varsa konu öneki [PVQuant KRİTİK]
       PVQ_UYARI_YENI_OLAY: ${PVQ_UYARI_YENI_OLAY:-}   # D13.1-08 koruması (varsayılan kapalı): kapanıp yeniden oluşan / kritiğe yükselen uyarı 6 saat beklemez
+      PVQ_KGUP_AC_ESASI: ${PVQ_KGUP_AC_ESASI:-}   # P6 V2 T3 (varsayılan kapalı): api ile aynı değer; güç tanımları (EAK ≤ AC) iki süreçte aynı okunur
       # v2.377: EPİAŞ Şeffaflık kimliği — gece_epias_uretim (gerçekleşen akışı) bunu okur
       PVQUANT_EPIAS_KULLANICI: ${PVQUANT_EPIAS_KULLANICI:-}
       PVQUANT_EPIAS_SIFRE: ${PVQUANT_EPIAS_SIFRE:-}
@@ -103,6 +104,9 @@ services:
       PVQ_ISTEK_ONBELLEK: ${PVQ_ISTEK_ONBELLEK:-1}   # istek kapsamlı okuma tekilleme (istek_onbellegi)
       PVQ_OKUMA_KAPSAMI: ${PVQ_OKUMA_KAPSAMI:-1}     # iç içe salt okunur oturum kapsamı (db.okuma_kapsami)
       PVQ_TOPLU_ON_OKUMA: ${PVQ_TOPLU_ON_OKUMA:-1}   # finansal etki toplu ön okuma (finansal_etki_service)
+      # P6 V2 T2/T3 (tek santral KGÜP/EAK; ikisi de varsayılan KAPALI, yalnız "1" açar; kararlar K-4 ve K-5 bekliyor). worker ile aynı değer verilmelidir.
+      PVQ_KGUP_EAK_KAYNAK_ENGELI: ${PVQ_KGUP_EAK_KAYNAK_ENGELI:-}   # T2: EAK kurulu güçten türetildiyse KGÜP/EAK/toplayıcı dosyası üretilmez (422)
+      PVQ_KGUP_AC_ESASI: ${PVQ_KGUP_AC_ESASI:-}                     # T3: EAK.csv eksik kapasitede AC esası; EAK alanı AC sınırını aşamaz
       # v2.556 (Aşama 3, K1): bulut kimlik kasası ana anahtarı (api şifreler; kasa yoksa kimlik saklama kapalı)
       PVQ_KEK: ${PVQ_KEK:-}
       PVQ_KEK_ID: ${PVQ_KEK_ID:-k1}
