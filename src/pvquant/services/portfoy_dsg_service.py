@@ -97,7 +97,12 @@ def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = No
     bakislar = _bakislar(kb["programlar"], fiyat, dsg, kb["segmentler"], kb["ariza"], kb["luy"], kb["pozisyonlar"], izgara)   # Faz 3 tur 2 P1: NS-01..04
     son_gun = dn["bit"] - timedelta(days=1)
     k_son = kr.kural(son_gun)
-    kural = {"esik": dsg.get("esik"), "esik_kaynak": dsg.get("esik_kaynak"), "dsg_dayanak": k_son.dsg_dayanak, "gecici_m39": kr.gecici_m39_notu(son_gun),
+    # M2 (P6-20261222-V2): eşik, kaynağı ve dayanağı AYNI dilime (hesabın son saatine) aittir — eskiden eşik son saatten, kaynak ilk saatten, dayanak dönemin
+    # son gününden geliyordu (yıl sınırını geçen dönemde %4,9 yanında 2026 kararı). Dönemdeki bütün dilimler `esik_dilimleri`nde. Eşik dışarıdan verilmişse
+    # (toplayıcı: eşik yok) dayanak eskisi gibi dönemin son gününün kaydıdır. `belirsiz_2027` dengesizlik FORMÜLÜ için açık kalır (oran belirsiz değil).
+    _ek = dsg.get("esik_kaynak")
+    kural = {"esik": dsg.get("esik"), "esik_kaynak": _ek, "dsg_dayanak": (_ek if _ek and _ek != "parametre" else k_son.dsg_dayanak), "esik_dilimleri": dsg.get("esik_dilimleri") or [],
+             "gecici_m39": kr.gecici_m39_notu(son_gun),
              "belirsiz_2027": bool(k_son.belirsiz_2027 or kr.kural(dn["bas"]).belirsiz_2027), "belirsiz_gerekce": kr.BELIRSIZ_2027_GEREKCE if (k_son.belirsiz_2027 or kr.kural(dn["bas"]).belirsiz_2027) else None}
     uyelik_degisti = any((p["uyelik"]["gecerli_bas"] or "0001-01-01") > dn["bas"].isoformat() for p in plants)
     notlar = [NOT_HESAP, dagilim["notlar"][0]]

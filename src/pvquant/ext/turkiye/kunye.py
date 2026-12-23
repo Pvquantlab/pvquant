@@ -41,6 +41,7 @@ KUNYE: dict[str, tuple[str, str]] = {
     "KARAR_14030": ("Karar 14030", "EPDK Kurul Kararı 14030 (yöne bağlı k/l, 1.1.2026), RG 29.12.2025-33122"),
     "KARAR_13025": ("Karar 13025", "EPDK Kurul Kararı 13025 (KÜPST 2025), RG 17.12.2024-32755"),
     "KARAR_13869": ("Karar 13869", "EPDK Kurul Kararı 13869 (DSG üye dengesizlik oranı %5), RG 18.10.2025-33051"),
+    "KARAR_15046": ("Karar 15046", "EPDK Kurul Kararı 15046 (19.11.2026; DSG üye dengesizlik oranı %4,9, 1.1.2027'den), RG 05.12.2026-33451"),   # M2 (P6-20261222-V2)
     "KARAR_5905": ("Karar 5905-27", "EPDK Kurul Kararı 5905-27 (02.12.2015; YEKDEM yararlanma yılları) — EPDK listesi, RG'de yayımlanmaz"),
     "KARAR_13995": ("Karar 13995", "Akıllı Sayaç Sistemlerinin Yaygınlaştırılmasına ve Kullanımına İlişkin Usul ve Esaslar, Karar 13995, RG 05.12.2025-33098"),
     "KARAR_14982": ("Karar 14982", "EPDK Kurul Kararı 14982 (dağıtım şirketi mobil uygulaması), RG 24.10.2026-33410"),

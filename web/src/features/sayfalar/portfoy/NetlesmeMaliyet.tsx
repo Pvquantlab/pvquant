@@ -2,7 +2,7 @@
  *  (anahtar segmenti, sözleşme anahtarı işaretli, nitelik hapı, fark çubuğu); kanıt katlanırları. Analitik portföyde açıklayıcı boş durum (API bakislar null). */
 import type { PortfoyNetlesmeT } from "../../../api/types";
 import { KURAL_BELIRSIZ_AD, VARSAYIMSAL_AD, anahtarAd, mwh0, tlIsaretli, tlTam, type TurSinifi } from "../../../lib/portfoyMetin";
-import { yuzdeTr } from "../../../lib/bicim";
+import { esikGosterimi, esikKaynagi, yuzdeTr, type EsikDilimi } from "../../../lib/bicim";
 import { sayiTr } from "../parcalar";
 import { AlanIskeleti, Bolum, Bos, Etiket, FinansHapi, Hap, Hata, Hucre, Notlar, Yuzey, sol, type Yuk } from "./ortak";
 import { IraksakCubuk } from "./grafik/IraksakCubuk";
@@ -27,7 +27,7 @@ export function NetlesmeMaliyet({ n, tur, donemAd, anahtar, onAnahtar, santralSa
   const payT = top((u) => u.pay_pct);
   return (
     <div className="pf-akis">
-      {belirsiz && <p className="pf-serit dikkat" role="note"><span className="pf-serit-ad">{KURAL_BELIRSIZ_AD}</span><span>{n.belirsiz_gerekce ?? "2027 için üye eşiği ve dengesizlik formülü yayımlanmadı; tutarlar 2026 kuralıyla hesaplandı, 2026 dönemleriyle aynı toplamda gösterilmez."}</span></p>}
+      {belirsiz && <p className="pf-serit dikkat" role="note"><span className="pf-serit-ad">{KURAL_BELIRSIZ_AD}</span><span>{n.belirsiz_gerekce ?? "Ocak 2027 için dengesizlik formülü kurum teyidi bekliyor; tutarlar 2026 formülüyle hesaplandı, 2026 dönemleriyle aynı toplamda gösterilmez."}</span></p>}
       <Bolum baslik="Netleşme" alt={dsg ? "üç bakış: tek başına, grup içinde, sözleşmeye göre" : "tek başına ve toplayıcı düzeyinde"} id="pf-netlesme">
         <Yuzey izgara>
           <Hucre span={7}>
@@ -46,7 +46,7 @@ export function NetlesmeMaliyet({ n, tur, donemAd, anahtar, onAnahtar, santralSa
             <Etiket>Netleşmenin kaynağı</Etiket>
             <dl className="pf-kunye">
               {dsg ? <>
-                <dt>Üye eşiği</dt><dd>{ky?.esik != null ? yuzdeTr(ky.esik * 100, 0) : "tanımlı değil"}<span className="pf-not">{ky?.esik_kaynak ?? "eşik içi sapma grupta netleşir"}{belirsiz ? "; 2027 oranı yayımlanmadı" : ""}</span></dd>
+                <dt>Üye eşiği</dt><dd>{esikGosterimi(ky?.esik, ky?.esik_dilimleri) ?? "tanımlı değil"}<span className="pf-not">{esikKaynagi(ky?.esik_kaynak, ky?.esik_dilimleri) ?? "eşik içi sapma grupta netleşir"}</span></dd>
                 <dt>Eşiği aşan kısım</dt><dd>{tlTam(ky?.asim_tl)} TL<span className="pf-not">üyede kalır</span></dd>
                 <dt>Grupta netleşen</dt><dd>{tlTam(ky?.grup_tl)} TL<span className="pf-not">sözleşme anahtarıyla paylaşılır</span></dd>
               </> : <>
@@ -84,7 +84,7 @@ export function NetlesmeMaliyet({ n, tur, donemAd, anahtar, onAnahtar, santralSa
             <div className="pf-ic"><p className="pf-not">{n.mutabakat?.not ?? "Resmî belge yüklendiğinde PVQuant hesabı ile resmî tutar yan yana gösterilir."}</p><a className="dugme" href="#mutabakat">Mutabakat sayfasını aç</a></div></details>
           <details className="pf-ayrinti"><summary>Kullanılan kurallar<span className="pf-not">dayanak ve doğrulama durumu</span></summary>
             <div className="pf-ic"><dl className="pf-kunye">
-              {dsg && <><dt>DSG üye eşiği</dt><dd>{ky?.esik != null ? yuzdeTr(ky.esik * 100, 0) : "—"}<span className="pf-not">{ky?.esik_kaynak ?? "—"}</span></dd></>}
+              {dsg && !(n.kurallar ?? []).some((k) => k.kod === "dsg.esik") && <><dt>DSG üye eşiği</dt><dd>{esikGosterimi(ky?.esik, ky?.esik_dilimleri) ?? "—"}<span className="pf-not">{esikKaynagi(ky?.esik_kaynak, ky?.esik_dilimleri) ?? "—"}</span></dd></>}
               <dt>1 Ocak 2027 sonrası</dt><dd>{belirsiz ? "Belirsiz" : "2026 kuralı geçerli"}<span className="pf-not">yeni düzenleme bekleniyor</span></dd>
               <dt>Dağıtım anahtarı</dt><dd>{sozlesmeAnahtari ? `Sözleşmeden: ${anahtarAd(sozlesmeAnahtari)}` : "Sözleşmede yok"}<span className="pf-not">mevzuat düzenlemez; belge yoksa varsayımsal</span></dd>
               {(n.kurallar ?? []).map((k, i) => <KuralSatiri key={i} k={k} />)}
@@ -97,6 +97,7 @@ export function NetlesmeMaliyet({ n, tur, donemAd, anahtar, onAnahtar, santralSa
 function KuralSatiri({ k }: { k: Record<string, unknown> }) {
   const ad = typeof k.ad === "string" ? k.ad : typeof k.kod === "string" ? k.kod : null;
   if (!ad) return null;
-  const deger = typeof k.esik === "number" ? yuzdeTr(k.esik * 100, 0) : typeof k.etiket === "string" ? k.etiket : "—";
-  return <><dt>{ad}</dt><dd>{deger}<span className="pf-not">{typeof k.esik_kaynak === "string" ? k.esik_kaynak : typeof k.kaynak === "string" ? k.kaynak : ""}{k.belirsiz_2027 ? "; 2027 kuralı henüz yayımlanmadı" : ""}</span></dd></>;
+  const dilimler = Array.isArray(k.esik_dilimleri) ? k.esik_dilimleri as EsikDilimi[] : null;
+  const deger = typeof k.esik === "number" ? esikGosterimi(k.esik, dilimler) ?? "—" : typeof k.etiket === "string" ? k.etiket : "—";
+  return <><dt>{ad}</dt><dd>{deger}<span className="pf-not">{typeof k.esik_kaynak === "string" ? esikKaynagi(k.esik_kaynak, dilimler) : typeof k.kaynak === "string" ? k.kaynak : ""}{k.belirsiz_2027 ? "; kurum teyidi bekleniyor" : ""}</span></dd></>;
 }

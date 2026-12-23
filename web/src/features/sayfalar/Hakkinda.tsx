@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, bellektenOku, ayniysaEskisi } from "../../api/client";
 import type { Hakkinda as HakkindaT, KuralTablosu } from "../../api/types";
 import { Kart, Sayfa, sayiTr, YerTutucu } from "./parcalar";
+import { oranTr } from "../../lib/bicim";
 
 /** v2.270 (Dalga 0) — Hakkında › Veri kaynakları ve lisanslar.
  *  Gizlilik Anayasası v2.245 istisnası: kaynak adı + lisans bağlantısı YALNIZ burada (ve rapor künyesi, README).
@@ -109,7 +110,7 @@ export function Hakkinda() {
                     <td className="mono" title={r.l ? `dengede ${sayiMi(r.l.dengede)}` : undefined}>{yonlu(r.l)}</td>
                     <td className="mono">{sayiMi(r.V, 0)}</td>
                     <td className="mono">{sayiMi(r.kupst.m, 2)} / {sayiMi(r.kupst.n, 2)}{r.kupst.n_ariza != null ? ` (${sayiTr(r.kupst.n_ariza, 2)})` : ""}</td>
-                    <td className="mono" title={r.dsg_dayanak ?? undefined}>{/* 04.11 v2.529: 1.1.2025 öncesi eşik yok → «—», dayanak ipucunda */}{sayiMi(r.dsg_esik, 2)}</td>
+                    <td className="mono" title={r.dsg_dayanak ?? undefined}>{/* 04.11 v2.529: 1.1.2025 öncesi eşik yok → «—», dayanak ipucunda */}{oranTr(r.dsg_esik)}</td>
                     <td style={{ ...sol, whiteSpace: "nowrap" }}>{durumRozeti(r.dogrulama)}</td>
                     {/* v2.535: dayanak açılır metinde — satır sığar, tam metin ve eksik parça notu tıklayınca */}
                     <td className="soluk" style={{ ...sol, minWidth: 140, whiteSpace: "normal" }}>

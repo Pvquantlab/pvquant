@@ -895,7 +895,7 @@ def uzlastirma_bilesenleri_saf(donem: dict, izgara: pd.DatetimeIndex, pv: pd.Dat
             b.notlar.append(f"Tek başına {u['edt_tek_tl']:,.0f} TL; netleşme farkı {u['netlesme_farki_tl']:+,.0f} TL (artı = lehte, varsayımsal); "
                             f"üye payı %{u.get('pay_pct')}.".replace(",", "X").replace(".", ",").replace("X", "."))
         if dsg.get("esik") is not None:
-            b.notlar.append(f"Üye eşiği %{dsg['esik'] * 100:.0f} (PH = max(A, F)).")
+            b.notlar.append(f"Üye eşiği {ds.kr.esik_yuzde_metni(dsg['esik'])} (PH = max(A, F)).")   # M2: yuvarlamasız (%4,9)
         bil.append(b)
     elif dsg and dsg.get("neden"):
         notlar.append(dsg["neden"])

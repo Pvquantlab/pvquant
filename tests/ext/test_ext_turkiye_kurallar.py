@@ -36,7 +36,7 @@ def test_f01_sinir_gunleri():
     assert kr.kural(date(2026, 10, 18)).edt.toplama == "edta_net" and kr.kural(date(2026, 10, 19)).edt.toplama == "edta_ayrik"
     assert kr.kural(date(2026, 10, 31)).kupst.net_sapma is False and kr.kural(date(2026, 11, 1)).kupst.net_sapma is True   # 14907
     assert kr.kural(date(2025, 6, 1)).dsg_esik == 0.10 and kr.kural(date(2026, 6, 1)).dsg_esik == 0.05                  # 13869
-    k27 = kr.kural(date(2027, 1, 1)); assert k27.belirsiz_2027 and "VARSAYILDI" in k27.dsg_dayanak
+    k27 = kr.kural(date(2027, 1, 1)); assert k27.belirsiz_2027 and "15046" in k27.dsg_dayanak   # M2 (teknik/05): oran Karar 15046 ile yayımlandı; formül belirsizliği (bayrak) sürer
     # UTC damgası İstanbul gününe göre seçilir: 31.10.2026 23:00 IST = 20:00 UTC → V 150; 01.11 00:00 IST → V 100
     c = kr.parametre_cercevesi(pd.date_range("2026-10-31 20:00", periods=2, freq="h", tz="UTC"))
     assert list(c["V"]) == [150.0, 100.0]
@@ -206,7 +206,7 @@ def test_dsg_esik_tarihe_gore_ve_dengesizlik_tasimayan_uye_disi():
     assert r["disi"] == ["b"] and r["saatlik"].iloc[0].esik == 0.10 and "%10" in r["esik_kaynak"]
     r27 = d.dsg_saatlik({"a": pd.Series([10.0], index=_saat("2027-02-01 12:00"))}, {"a": pd.Series([9.0], index=_saat("2027-02-01 12:00"))},
                         pd.Series([2000.0], index=_saat("2027-02-01 12:00")), pd.Series([2500.0], index=_saat("2027-02-01 12:00")), yon="acik")
-    assert r27["saatlik"].iloc[0].esik == 0.05 and "VARSAYILDI" in r27["esik_kaynak"]
+    assert r27["saatlik"].iloc[0].esik == 0.049 and "15046" in r27["esik_kaynak"]   # M2 (teknik/05): 1.1.2027'den %4,9
     r_p = d.dsg_saatlik({"a": pd.Series([10.0], index=i)}, {"a": pd.Series([9.0], index=i)}, pd.Series([2000.0], index=i), pd.Series([2500.0], index=i), esik_oran=0.2)
     assert r_p["saatlik"].iloc[0].esik == 0.2 and r_p["esik_kaynak"] == "parametre"
 
@@ -262,7 +262,7 @@ def test_c3_luy_istisnasi():
 
 def test_dsg_2027_etiketi():
     _, day = kr.dsg_esigi(date(2027, 3, 1))
-    assert "13869" in day and "1.12.2026" in day and "VARSAYILDI" in day
+    assert "15046" in day and "33451" in day and "VARSAYILDI" not in day   # M2 (teknik/05): varsayım kaydı yerine Karar 15046
     assert "1.1.2025" in kr.dsg_esigi(date(2025, 6, 1))[1]
 
 

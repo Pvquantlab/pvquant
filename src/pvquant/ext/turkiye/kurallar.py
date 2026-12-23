@@ -21,7 +21,8 @@ bulgular/08–14 — her kararı RG PDF'inden ikinci kez doğruladı, çelişkil
     bağlı tesislere karar uygulanmaz (santral ayarı `luy_istisna` → Ç3); Md.6: 14029 kalkar; Geçici 1: tüketim UEÇB bentleri 1.1.2027'den.
   - Karar 13025 (RG 17.12.2024-32755 s.1–3; 1.1.2025): güneş m 0,10 (Md.3(1)); YEK n: «Arıza =>40 ise 0,05, değil ise 0,03» (Md.2(1)(c)). Zincir
     7524 (RG 18.1.2018) → 9422 (1.8.2020) → 11589-2 (1.2.2023) → 13025 → 14029 (1.1.2026) → 14907 (1.11.2026); 1.8.2020 öncesi etiket 7524 (Ç5).
-  - Karar 13869 (RG 18.10.2025-33051): DSG üyesi dengesizlik oranı ≤ %5 → bireysel miktar grup içinde (1.1.2026'dan; bitiş yok); 2025: %10
+  - Karar 15046 (RG 05.12.2026-33451): DSG üye dengesizlik oranı ≤ %4,9 (1.1.2027'den) — 2027 oranı bu kararla kapandı (M2, 22.12.2026).
+  - Karar 13869 (RG 18.10.2025-33051): DSG üyesi dengesizlik oranı ≤ %5 → bireysel miktar grup içinde (1.1.2026–31.12.2026); 2025: %10
     (DUY m.111(5), RG 17.12.2024 Md.24). m.111(5): oran «her yılın 1 Aralık tarihine kadar» Kurul kararıyla düşürülür (son tarih, karar günü değil).
   - AFL zinciri `_AFL_ZINCIRI`: 1.7.2015'ten 4.4.2026'ya her halka RG karar PDF'iyle (Ç1: 1.9.2022 öncesi 600–4.000, formüllü aylar 563–1.745).
   - RG 21.1.2025-32789 Md.13 + Md.20(b): m.110(1)-(4) 1.1.2027'de değişir (tek EDT_f; V/B/AFL ve EDTA/EDTB yok; tek k/l; KÜPST 15 dk «ç»);
@@ -29,7 +30,7 @@ bulgular/08–14 — her kararı RG PDF'inden ikinci kez doğruladı, çelişkil
     kararları yok → hukuken BELİRSİZ (`BELIRSIZ_2027_GEREKCE`). Varsayılan: 2026 rejimi sürer, her 2027 sonucu «belirsiz» bayrağı taşır.
   - DUY son değişiklik RG 21.10.2026-33407 (m.132/E, teminat; uzlaştırmaya etkisiz).
 Doğrulanamayanlar: 2025 k = l = 0,03'ü koyan kararın numarası (değer EPDK 4-16180 taslağı «Mevcut Metin» ile teyitli); 2025 iletime bağlı
-lisanssız m/n; GTŞ/toplayıcı UEVÇB'si 1.11.2026 öncesi; 2027 DSG oranı (karar en geç 1.12.2026); Karar 7524 0,015 penceresi; 2016 ve 2018–2019 AFL (2017: Karar 6851, v2.532).
+lisanssız m/n; GTŞ/toplayıcı UEVÇB'si 1.11.2026 öncesi; 2027 dengesizlik formülü (DSG oranı Karar 15046 ile kapandı); Karar 7524 0,015 penceresi; 2016 ve 2018–2019 AFL (2017: Karar 6851, v2.532).
 """
 from __future__ import annotations
 
@@ -43,7 +44,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from pvquant.ext.turkiye import kural_sicili as _sicil   # v2.600 (F4-F): değerler ve tarihler sicilden
-# v2.535 dayanak künyeleri [DUY, LUY, KARAR_14907, KARAR_14968, KARAR_14029, KARAR_14030, KARAR_14911, KARAR_13869, KARAR_13025, AFL_UE] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
+# v2.535 dayanak künyeleri [DUY, LUY, KARAR_14907, KARAR_14968, KARAR_14029, KARAR_14030, KARAR_14911, KARAR_13869, KARAR_15046, KARAR_13025, AFL_UE] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
     'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
@@ -54,6 +55,7 @@ DAYANAK_KUNYELERI = (
     'Karar 14030: EPDK Kurul Kararı 14030 (yöne bağlı k/l, 1.1.2026), RG 29.12.2025-33122; '
     'Karar 14911: EPDK Kurul Kararı 14911 (DUY m.110 V = 100 TL/MWh), RG 19.10.2026-33405; '
     'Karar 13869: EPDK Kurul Kararı 13869 (DSG üye dengesizlik oranı %5), RG 18.10.2025-33051; '
+    "Karar 15046: EPDK Kurul Kararı 15046 (19.11.2026; DSG üye dengesizlik oranı %4,9, 1.1.2027'den), RG 05.12.2026-33451; "
     'Karar 13025: EPDK Kurul Kararı 13025 (KÜPST 2025), RG 17.12.2024-32755; '
     "AFL U&E: GÖP ve DGP'de Asgari ve Azami Fiyat Limitlerinin Belirlenmesine İlişkin Usul ve Esaslar, Karar 5629-16, RG 21.06.2015-29393; Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213"
 )

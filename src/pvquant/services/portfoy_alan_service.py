@@ -293,6 +293,27 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
 
 
 # ---------------------------------------------------------------- netleşme ve maliyet
+EDT_2027_AD = "Dengesizlik formülü (1 Ocak 2027 sonrası)"
+EDT_2027_ETIKET = "2026 formülüyle ön hesap"
+EDT_2027_KAYNAK = "1.1.2027 dengesizlik formülü için kurum teyidi bekleniyor; tutarlar 2026 formülüyle hesaplanır"
+
+
+def _kural_satirlari(kural: dict, tur: str, dn: dict) -> list[dict]:
+    """M2 (MT-208, MT-209) — «Kullanılan kurallar» satırları. Her satır `kod` ve `ad` taşır (ekran yalnız adı olan satırı çizer; eski tek satırda ikisi de yoktu):
+    `dsg.esik` (yalnız DSG; eşik kural nesnesinden, belirsiz DEĞİL — oran Karar 15046 ile yayımlandı) ve yalnız 2027 saatine değen dönemlerde
+    `edt.formul_2027` (belirsiz: formül teyitsiz). Kural nesnesinin kendi alanları ve `belirsiz_2027` bayrağı geriye uyum için ilk satırda aynen durur."""
+    out: list[dict] = []
+    if not kural:
+        return out
+    if tur == "dsg":
+        out.append({**kural, "kod": "dsg.esik", "ad": "DSG üye eşiği", "kaynak": kural.get("esik_kaynak"), "etiket": kr.esik_yuzde_metni(kural.get("esik")) or "eşik yok",
+                    "belirsiz_2027": False, "formul_belirsiz_2027": bool(kural.get("belirsiz_2027"))})
+    if kural.get("belirsiz_2027"):
+        out.append({"kod": "edt.formul_2027", "ad": EDT_2027_AD, "etiket": EDT_2027_ETIKET, "kaynak": EDT_2027_KAYNAK, "belirsiz_2027": True,
+                    "belirsiz_gerekce": kural.get("belirsiz_gerekce")})
+    return out
+
+
 @_io.kapsamli
 def netlesme(tenant_id, portfoy_id, donem: str | None = None, anahtar: str | None = None, bugun: date | None = None, claims: dict | None = None) -> dict:
     """03 §4.6 `GET /v1/portfoyler/{id}/netlesme`: tur, bakislar (NS-01..04), saat_kumesi, kural_durumu, kaynak, dagilim (PK-01/02; sözleşme anahtarı),
@@ -323,14 +344,15 @@ def netlesme(tenant_id, portfoy_id, donem: str | None = None, anahtar: str | Non
                        "tek_basina_tl": s_.get("edt_tek_tl"), "pay_pct": s_.get("pay_pct"), "dagitilan_tl": s_.get("grup_payi_tl"), "fark_tl": s_.get("netlesme_farki_tl"),
                        "kupst_tl": s_.get("kupst_tl"), "ucret_tl": s_.get("ucret_tl"), "durum": s_.get("durum", "ok")})
     soz = o.get("sozlesme")
+    kur = o.get("kural") or {}   # M2 (MT-208): eşik ve kaynağı kural nesnesinde durur (portfoy_dsg_service.donem); eskiden `dsg` içinde aranıyor, hep boş dönüyordu
     nedenler = [n for n in (dag.get("notlar") or []) if n]
     return {**ortak, "bakislar": {k: b.get(k) for k in ("tek_basina_H_tl", "kural_H_tl", "netlesme_farki_H_tl", "h_disi_tek_basina_tl", "portfoy_dengesizlik_tl", "not")},
-            "saat_kumesi": b.get("saat_kumesi"), "kaynak": {"esik": d.get("esik") if tur == "dsg" else None, "esik_kaynak": d.get("esik_kaynak"), "asim_tl": d.get("edt_bireysel_tl"),
+            "saat_kumesi": b.get("saat_kumesi"), "kaynak": {"esik": kur.get("esik") if tur == "dsg" else None, "esik_kaynak": kur.get("esik_kaynak"), "esik_dilimleri": (kur.get("esik_dilimleri") or []) if tur == "dsg" else [], "asim_tl": d.get("edt_bireysel_tl"),
                                                              "grup_tl": d.get("edt_grup_tl"), "kupst_tl": d.get("kupst_uye_tl"), "karsit_mwh": None if d.get("sapma_ayri_mwh") is None or d.get("sapma_net_mwh") is None
                                                              else _r(d["sapma_ayri_mwh"] - d["sapma_net_mwh"], 1), "dagitilamayan_tl": d.get("dagitilamayan_tl"), "uyarilar": d.get("uyarilar") or []},
             "dagilim": {"anahtar": o.get("yontem"), "anahtar_ad": o.get("yontem_ad"), "sozlesme_anahtari": (soz or {}).get("dagitim_yontemi"), "nitelik": dag.get("nitelik"), "etiket": dag.get("etiket"),
                         "durum": dag.get("durum", "ok"), "dagitilamayan_tl": dag.get("dagitilamayan_tl"), "nedenler": nedenler, "uyeler": uyeler, "kontrol": dag.get("kontrol")},
-            "sozlesme": sozlesme_suz(soz, gorur), "kurallar": [o.get("kural")] if o.get("kural") else [], "katilimci_gruplari": o.get("katilimci_gruplari"),
+            "sozlesme": sozlesme_suz(soz, gorur), "kurallar": _kural_satirlari(kur, tur, dn), "katilimci_gruplari": o.get("katilimci_gruplari"),
             "mutabakat": {"durum": "yok", "not": "EPİAŞ uzlaştırma bildirimiyle mutabakat ayrı adım (resmî belge yüklenince)."}, "uye_detay": o.get("uye_detay"),
             "notlar": o.get("notlar"), "fiyat": o.get("fiyat"), "meta": {**(o.get("meta") or {}), "surum": SURUM, "gorunurluk": gorunurluk_sinifi(claims)}}
 

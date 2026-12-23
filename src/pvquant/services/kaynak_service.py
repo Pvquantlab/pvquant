@@ -116,7 +116,7 @@ MEVZUAT = [
      "kunye": _kunye.kunye("KARAR_13025") + " · " + _kunye.kunye("KARAR_14029") + " · " + _kunye.kunye("KARAR_14907"),
      "not": "Katsayı (n) ve tolerans santral ayarından geçersiz kılınabilir (Doğruluk'ta etiketlenir); yalnız yükümlü segmentlerde işler."},
     {"ad": "Dengesizlik katsayıları ve fiyat sınırları — Kurul kararları", "kapsam": "k/l (yöne bağlı), V tabanı, azami fiyat limiti, DSG üye oranı",
-     "kunye": _kunye.kunye("KARAR_14030") + " · " + _kunye.kunye("KARAR_14911") + " · " + _kunye.kunye("KARAR_13869") + " · " + _kunye.kunye("AFL_UE"),
+     "kunye": _kunye.kunye("KARAR_14030") + " · " + _kunye.kunye("KARAR_14911") + " · " + _kunye.kunye("KARAR_13869") + " · " + _kunye.kunye("KARAR_15046") + " · " + _kunye.kunye("AFL_UE"),
      "not": "Değerler kural tablosunda tarihe göre seçilir (Hakkında › Kural tablosu)."},
     {"ad": "LÜY — Lisanssız Üretim Yönetmeliği", "kapsam": "Dağıtım bağlı lisanssız üretici", "kunye": _kunye.kunye("LUY"),
      "not": "Dengesizlik sorumluluğu görevli tedarik şirketi ya da toplayıcı portföyündedir; segment seçimi bu kuralları uygular."},

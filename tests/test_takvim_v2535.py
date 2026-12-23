@@ -81,7 +81,7 @@ def test_sorumluluk_ve_durum_siniflari():
     assert "m.51(1)" in pd_["not"] and "çıkarım" in pd_["not"]
     yeka = {o["kod"]: o for o in tk.yaklasan(b, {"isletmeye_giris": "2022-03-01"}, "yeka", 90)}
     assert yeka["yekdem_basvuru"]["islem"] == "dogrulama" and "şartname" in yeka["yekdem_basvuru"]["not"]
-    assert "izlenmez" in {o["kod"]: o for o in tk.sabit_tarihler(b)}["dsg_2027_orani"]["not"]
+    _dsg27 = {o["kod"]: o for o in tk.sabit_tarihler(b)}["dsg_2027_orani"]; assert "15046" in _dsg27["kaynak"] + _dsg27["not"]   # M2 (teknik/05): karar yayımlandı
     assert "m.52(5)" in tk.BAKIM_BILDIRIM_KAYNAK and "çıkarım" in tk.BAKIM_BILDIRIM_KAYNAK
 
 

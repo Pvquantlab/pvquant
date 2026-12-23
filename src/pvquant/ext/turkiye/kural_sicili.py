@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from functools import lru_cache
 
-SURUM = "2026-11-12"
+SURUM = "2026-12-22-M2"   # M2 (P6-20261222-V2): DSG üye eşiği %4,9 (Karar 15046); önceki sürüm 2026-11-12 (sha16 5d38266c1be520fa)
 DOGRULAMA = ("dogrulandi", "cikarim", "yorum", "varsayim", "belirsiz", "dogrulanamadi")
 YONLER = ("acik", "fazla", "dengede")
 BASLANGIC = date(2000, 1, 1)   # «kapsam başı» — daha eski tarihler motorun son dalına düşer (eski davranış)
@@ -184,9 +184,11 @@ _DSG_KAYITLARI: tuple[KuralKaydi, ...] = (
                "DUY m.111(5), RG 17.12.2024-32755 Md.24 (%10; yürürlük 1.1.2025)", degisiklik="dsg-esik-yok"),
     KuralKaydi("dsg.esik", "dsg-5", "DSG üye dengesizlik oranı eşiği %5", date(2026, 1, 1), date(2027, 1, 1), 0.05, "KARAR_13869", "Karar 13869 (RG 18.10.2025-33051)", "18.10.2025-33051", "yorum",
                "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)", degisiklik="dsg-10"),
-    KuralKaydi("dsg.esik", "dsg-5-2027-varsayim", "DSG üye eşiği 2027 (%5 sürer — yorum: Karar 13869 süresiz, yıllık düşürme kararı yok)", date(2027, 1, 1), None, 0.05, "KARAR_13869", "Karar 13869; DUY m.111(5) yıllık düşürme", "18.10.2025-33051", "yorum",
-               "Karar 13869 yürürlükte (süre sınırı yok, %5); DUY m.111(5) uyarınca yıllık düşürme kararı en geç 1.12.2026'da alınır, "
-               "RG yayımı Aralık sonuna sarkabilir; yön riski aşağı — %5 VARSAYILDI", degisiklik="dsg-5"),
+    # M2 (P6-20261222-V2): eski «dsg-5-2027-varsayim» (%5 varsayımı) kaydının yerine. Oran karar metniyle doğrulandı («küçük veya eşit», 1.1.2027'den);
+    # doğrulama alanı `yorum` kalır, çünkü eşiği aşan üyede grupta sayılan payın «oran × PH» alınması yorumdur (2026 kaydıyla aynı gerekçe, G-13).
+    KuralKaydi("dsg.esik", "dsg-4_9", "DSG üye dengesizlik oranı eşiği %4,9", date(2027, 1, 1), None, 0.049, "KARAR_15046", "Karar 15046 Md.1 (RG 05.12.2026-33451)", "05.12.2026-33451", "yorum",
+               "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); "
+               "eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum", degisiklik="dsg-5"),
 )
 
 # ---- KGÜP kesimi ve TPYS takvimi (DUY m.69) -----------------------------------------------------------------------------
@@ -213,7 +215,7 @@ BELIRSIZ_2027_GEREKCE = (
     "fıkraları sonradan yeniden yazdı — ilişkisi hukuken belirsiz; tek k/l kararı yok (üç aylık duyuru süresinin 1.10.2026'da dolması çıkarım). (ii) m.110(3)-(4): Md.13 KÜPST'yi 15 dakikalık «ç» bazına alır; "
     "«ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2027'den önce başlamaz, "
     "fiilî başlangıç ilan edilmedi. (iv) SMF_N/SMF_P çeyrek SMF ister; Karar 14968 Şeffaflık'ta SMF'yi yalnız saatlik listeler. "
-    "Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; Kasım–Aralık 2026 RG'leri izlenir (kanıt kesimi 14.11.2026; haftalık RG taraması; T-06, AK-0018)."
+    "Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; RG'ler izlenir (kanıt kesimi 22.12.2026; haftalık RG taraması; T-06, AK-0018). Bu belirsizlik dengesizlik formülüne aittir; DSG üye eşiği ayrı kayıttır (dsg.esik)."
 )
 _GELECEK_KAYITLARI: tuple[KuralKaydi, ...] = (
     KuralKaydi("2027", "2027-belirsiz", "1.1.2027 DUY m.110 değişikliği (RG 21.1.2025-32789 Md.13)", date(2027, 1, 1), None, None, "DUY", "RG 21.1.2025-32789 Md.13, Md.20(b)", "21.1.2025-32789", "belirsiz",

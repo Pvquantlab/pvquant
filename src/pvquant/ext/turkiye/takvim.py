@@ -252,9 +252,11 @@ def sabit_tarihler(bugun: date) -> list[dict]:
                   sonuc="Sonuç LÜY m.36(2)'de yazılı değil; sistem kullanım bedeli ödenmezse bildirimsiz ayırma (LÜY m.36(3))", sonuc_kisa="m.36(3) ayırma riski"),
         ]
     out += [
-        _olay("dsg_2027_orani", "DSG 2027 üye eşiği için Kurul karar son günü", date(2026, 12, 1),
-              kaynak="DUY m.111(5): yıllık karar en geç 1 Aralık", kaynak_turu="mevzuat", kapsam=LISANSLI, islem="takip", sorumlu="Kurul",   # 08-01
-              not_="Kurul'un yasal son günüdür, kararın çıkıp çıkmadığı PVQuant'ta izlenmez; karar yayımlanınca Doğruluk ve Portföy'deki DSG eşiği kural motorunda güncellenir."),
+        # M2 (P6-20261222-V2): karar yayımlandı — olay «son gün»den (1.12.2026) yürürlük gününe (1.1.2027) taşındı; anahtar aynı.
+        _olay("dsg_2027_orani", "DSG üye eşiği %4,9 yürürlükte (Karar 15046)", date(2027, 1, 1),
+              kaynak="Karar 15046 (RG 05.12.2026-33451); DUY m.111(5)", kaynak_turu="mevzuat", kapsam=LISANSLI, islem="mevzuat", sorumlu="Kurul",   # 08-01
+              not_="Karar yayımlandı: 1 Ocak 2027 teslim gününden itibaren DSG üyesinin dengesizlik oranı eşiği %4,9 (2026'da %5). Doğruluk ve Portföy'deki DSG hesabı "
+                   "teslim gününe göre doğru oranı kendiliğinden seçer; 2026 dönemleri %5 ile kalır."),
         _olay("aym_luy_10yil", "AYM iptali yürürlükte: 5346 m.6(2) 1.–2. cümle (10 yılı dolan lisanssızın lisanslıya geçiş yolu) kalkıyor; fiyat hükmü (3. cümle, CK 11415) yürürlükte", date(2026, 12, 10),
               kaynak="AYM kararı 26.11.2025, E.2024/133 K.2025/233 (RG 10.3.2026); 5346 m.6(2); CK 11415 (13.06.2026'dan fiyat rejimi)", kaynak_turu="mevzuat", kapsam=LISANSSIZ, islem="mevzuat",
               sorumlu="Cumhurbaşkanlığı / EPDK", not_="İptal yalnız lisanslıya geçiş yolunu kapsar; 10 yıl sonrası satış fiyatı CK 11415 formülüyle sürer."),   # v2.535 (DK-663/571)
