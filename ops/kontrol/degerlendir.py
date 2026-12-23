@@ -371,6 +371,33 @@ def _saat(iso: str) -> datetime | None:
         return None
 
 
+_SHA_KALIBI = re.compile(r"^[0-9a-f]{7,40}$")
+SHA_GOSTERIM_HANE = 7
+
+
+def sha_temiz(v) -> str | None:
+    """B01 (SAF). Commit kimliği: boşluklar atılır, küçük harfe çevrilir; 7–40 haneli onaltılık değilse None (boş, «HEAD», hata metni, 7 haneden kısa)."""
+    s = str(v or "").strip().lower()
+    return s if _SHA_KALIBI.match(s) else None
+
+
+def sha_ayni(a, b) -> bool | None:
+    """B01 (SAF). İki commit kimliği aynı commit'i mi gösteriyor? İkisi de tam (40 hane) ise tam eşitlik; biri ya da ikisi kısaysa ORTAK uzunlukta (kısa olanın
+    uzunluğu, en az 7 hane) önek eşitliği. Farklı uzunlukta yazılmış aynı kimlik (ör. 7 ve 8 hane) «farklı» sayılmaz. Biri boş ya da geçersizse None:
+    karşılaştırılamaz (ne eşit ne farklı denir)."""
+    x, y = sha_temiz(a), sha_temiz(b)
+    if x is None or y is None:
+        return None
+    n = min(len(x), len(y))
+    return x[:n] == y[:n]
+
+
+def sha_goster(v) -> str:
+    """Rapor metni için tek tip kısaltma (7 hane); geçersiz değer olduğu gibi ama kısaltılıp tırnak içinde gösterilir (gizlenmez)."""
+    s = sha_temiz(v)
+    return s[:SHA_GOSTERIM_HANE] if s else ("«%s»" % str(v or "boş").strip()[:24])
+
+
 def ci_degerlendir(o: dict, b: Bulgular, simdi: datetime) -> None:
     if "api_hata" in o:
         b.ekle("github_api", "BULGU", tek(o, "api_hata"), "erişilir")
@@ -391,7 +418,13 @@ def ci_degerlendir(o: dict, b: Bulgular, simdi: datetime) -> None:
     b.ekle("ci_son24_toplam", "BILGI", str(len(son24)), "-")
     sunucu, yayin = tek(o, "sunucu_sha"), tek(o, "yayin_dali_sha")
     if yayin:
-        b.ekle("yayin_dali_vs_sunucu", "BILGI" if yayin == sunucu else "BULGU", f"yayın dalı {yayin} / sunucu {sunucu}", "eşit (farklıysa dağıtım bekleyen commit var; yetki ister)")
+        # B01: farklı uzunlukta kısaltılmış aynı kimlik (7 hane ↔ 8 hane) sahte «yayın ≠ canlı» bulgusu üretiyordu. Karşılaştırma sha_ayni ile; geçersiz ya da boş
+        # değer «farklı» diye raporlanmaz, kendi adıyla ayrı bulgu olur (nedeni farklıdır: kimlik okunamadı).
+        esit = sha_ayni(yayin, sunucu)
+        if esit is None:
+            b.ekle("yayin_dali_sha_gecersiz", "BULGU", f"yayın dalı {sha_goster(yayin)} / sunucu {sha_goster(sunucu)}", "iki tarafta da 7–40 haneli commit kimliği (okunamayan değer karşılaştırılmaz)")
+        else:
+            b.ekle("yayin_dali_vs_sunucu", "BILGI" if esit else "BULGU", f"yayın dalı {sha_goster(yayin)} / sunucu {sha_goster(sunucu)}", "eşit (farklıysa dağıtım bekleyen commit var; yetki ister)")
     b.ekle("acik_pr", "BILGI", tek(o, "acik_pr", "?"), "-")
 
 

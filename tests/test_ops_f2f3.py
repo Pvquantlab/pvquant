@@ -274,13 +274,14 @@ GITHUB_PRS = json.dumps([{"number": 81, "head": {"ref": "koruma"}}, {"number": 8
 
 
 def _f2_ortam(tmp: Path, sahte_url: str | None, **kw) -> dict:
+    # B01: sahte dal yanıtındaki commit kimliği 41 haneydi (yazım hatası; gerçek kimlik 40 hanedir). Betik artık kimliği kesmeden yazdığı için düzeltildi.
     env = _ortam(tmp, **kw)
     shim = tmp / "shim"
     _shim(shim, "curl", f'''
 case "$*" in
   *"actions/runs"*) printf '%s' '{GITHUB_RUNS}';;
   *"pulls?state=open"*) printf '%s' '{GITHUB_PRS}';;
-  *"branches/"*) printf '%s' '{{"commit": {{"sha": "68f2dc5aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}}';;
+  *"branches/"*) printf '%s' '{{"commit": {{"sha": "68f2dc5aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}}';;
   *-o*) printf 200;;
   *-sI*) printf "HTTP/2 200\\r\\nx-pvq-yazilim: fable5-baslangic-518-g%s\\r\\n" "$SAHTE_SHA";;
 esac
