@@ -10,6 +10,8 @@ const css = oku("../../src/index.css");
 const yorumsuz = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 const blok = (bas: string) => { const i = css.indexOf(bas); assert.ok(i >= 0, `blok bulunamadı: ${bas}`); return yorumsuz(css.slice(i, css.indexOf("\n}", i))); };
 const jetonlar = (b: string) => new Map([...b.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const));
+/** Rapor diliyle yazılan stil dosyaları (yeniden tasarlanan her ekranın CSS'i buraya eklenir). */
+const RAPOR_STILLERI = ["../../src/features/santralim/veriSaha.css"];
 const SABIT_ACIK_SECICI = ':root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
 const SABIT_KOYU_SECICI = '[data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
 const ACIK = jetonlar(blok(":root {")), KOYU = jetonlar(blok('[data-tema="koyu"] {'));
@@ -50,6 +52,9 @@ test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 ön
     "--uyari-amber-zemin": "#FBF0DC", "--amber-zemin": "#FDF1DE", "--uyari-zemin": "#FBEEEA", "--zemin": "#EAEEF5", "--kart": "#FFFFFF", "--yuzey": "rgba(17,24,39,.05)", "--yuzey2": "rgba(17,24,39,.09)",
     "--metin": "#111827", "--ikincil": "#3B4458", "--soluk": "#5F6982", "--kenar": "#D2D9E6", "--izgara": "rgba(11,14,21,.12)", "--kenar-kontrol": "#7A808C",
     "--yan": "#F3F5FA", "--yan-metin": "#3B4458", "--yan-cizgi": "rgba(11,14,21,.12)", "--kbd-metin": "var(--soluk)", "--chart-surface": "#FFFFFF",
+    // Adım 2: yazı tipi ve köşe (koyu blok bunları tanımlamaz; açık değer iki temada geçerlidir)
+    "--font": "'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif", "--display": "'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif",
+    "--r": "8px", "--rk": "12px", "--r-hap": "999px",
   };
   const ESKI_KOYU: Record<string, string> = {
     "--vurgu": "#7FA6FF", "--vurgu-metin": "#9DBBFF", "--vurgu-zemin": "rgba(127,166,255,.12)", "--vurgu-r": "127,166,255", "--basari-zemin": "rgba(123,217,163,.12)", "--kritik-metin": "#090D16",
@@ -60,7 +65,7 @@ test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 ön
   assert.deepEqual(Object.fromEntries(SABIT_ACIK), ESKI_ACIK, "açık sabit blok = Faz 2 öncesi değerler");
   assert.deepEqual(Object.fromEntries(SABIT_KOYU), ESKI_KOYU, "koyu sabit blok = Faz 2 öncesi değerler");
   // sabit bloklar gerçekten gerekli: listedeki her jeton müşteri panelinde en az bir yüzde farklı değerde
-  for (const j of Object.keys(ESKI_ACIK)) assert.ok(ACIK.get(j) !== ESKI_ACIK[j] || KOYU.get(j) !== ESKI_KOYU[j], `${j} sabit blokta ama müşteri panelinde değişmemiş`);
+  for (const j of Object.keys(ESKI_ACIK)) assert.ok(ACIK.get(j) !== ESKI_ACIK[j] || (j in ESKI_KOYU && KOYU.get(j) !== ESKI_KOYU[j]), `${j} sabit blokta ama müşteri panelinde değişmemiş`);
   // basamak: iki sabit blok ana blokların ARDINDAN ve platformun kendi bloklarından ÖNCE gelir; :where() ek özgüllük taşımaz,
   // böylece platformun [data-yuz="platform"] blokları eskisi gibi üstüne yazar
   const sira = [css.indexOf(":root {"), css.indexOf('[data-tema="koyu"] {'), css.indexOf(SABIT_ACIK_SECICI), css.indexOf(SABIT_KOYU_SECICI), css.indexOf(':root[data-yuz="platform"] {')];
@@ -97,4 +102,38 @@ test("kontrast tabanı (WCAG 2.1 AA): her metin mürekkebi her yüzeyde ≥ 4,5 
   assert.deepEqual(dusuk, [], "eşiğin altında kalan çiftler:\n" + dusuk.join("\n"));
   // --silik'in zeminde yetmediği ölçülüdür: kural «yalnız kart üstü» bu yüzden var (açık zeminde 4,5'in altında)
   assert.ok(kontrast(renk(ACIK.get("--silik")!), renk(ACIK.get("--zemin")!)) < 4.5);
+});
+
+test("yazı tipi: müşteri paneli IBM Plex Sans; dosyalar yalnız panel kabuğuyla inen tembel parçada (vitrin ve giriş demeti yüklemez)", () => {
+  const YIGIN = "'IBM Plex Sans', 'Inter Variable', 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif";
+  assert.equal(ACIK.get("--font"), YIGIN); assert.equal(ACIK.get("--display"), YIGIN, "başlık ve gövde tek aile");
+  assert.ok(!KOYU.has("--font") && !KOYU.has("--display"), "aile temaya göre değişmez");
+  assert.match(ACIK.get("--mono")!, /^'IBM Plex Mono'/, "mono yalnız kod / anahtar / kimlik (değişmedi)");
+  // tek yükleme yeri: shell/panelStil.ts (kendi tembel parçası). Kabuk.tsx giriş demetindedir (SAYFALAR ve logo sabit içe aktarılır): içe aktarım oraya konmaz.
+  const stil = oku("../../src/shell/panelStil.ts");
+  assert.deepEqual([...stil.matchAll(/^import "(@fontsource\/[^"]+)";$/gm)].map((m) => m[1]), ["400", "500", "600", "700"].map((a) => `@fontsource/ibm-plex-sans/${a}.css`), "dört ağırlık, toplu dosyalar (unicode-range'li)");
+  assert.doesNotMatch(stil, /fonts\.(googleapis|gstatic)\.com|latin(-ext)?(-\d{3})?\.css/, "üçüncü taraf yok; tek alt küme dosyası yok");
+  const app = oku("../../src/App.tsx");
+  assert.equal(app.split('import("./shell/panelStil")').length - 1, 1, "App.tsx tembel içe aktarır");
+  assert.doesNotMatch(app, /^import [^\n]*panelStil/m, "sabit içe aktarım yok");
+  assert.match(app, /const Kabuk = tembel\(\(\) => Promise\.all\(\[import\("\.\/shell\/Kabuk"\), panelYazilari\(\)\]\)\.then\(\(\[m\]\) => m\.Kabuk\)\);/, "yazılar panel kabuğuyla birlikte iner");
+  assert.match(app, /window\.setTimeout\(coz, 1200\)/, "yazı beklemesi en çok 1,2 sn");
+  for (const giris of ["../../index.html", "../../src/main.tsx", "../../src/fontlar.ts", "../../src/index.css", "../../src/shell/Kabuk.tsx", "../../src/features/vitrin/fontlar.ts", "../../src/features/vitrin/Vitrin.tsx",
+    "../../src/features/vitrin/vitrin.css", "../../src/features/giris/Giris.tsx", "../../src/features/yonetim/Yonetim.tsx"]) assert.doesNotMatch(giris.endsWith(".css") ? yorumsuz(oku(giris)) : oku(giris), /ibm-plex-sans|panelStil/, `${giris}: Plex Sans yüklemez`);
+});
+
+test("köşe ve ölçek: 3 px keskin köşe, 2 px etiket; rapor ölçeği eski ölçeğin yanında; 12 px altı metin yok", () => {
+  for (const [j, v] of [["--r", "3px"], ["--rk", "3px"], ["--r-hap", "3px"], ["--r-etiket", "2px"]]) assert.equal(ACIK.get(j), v, j);
+  const rapor: Record<string, string> = { "--tr-baslik": "22px", "--tr-bolum": "17px", "--tr-etiket": "14px", "--tr-govde": "14px", "--tr-ikincil": "13px", "--tr-tablo": "12.5px", "--tr-kunye": "12px", "--tr-mikro": "12px" };
+  for (const [j, v] of Object.entries(rapor)) assert.equal(ACIK.get(j), v, j);
+  // henüz taşınmamış sayfaların ölçeği aynen durur (yoğunluk kaymasın)
+  const eskiOlcek: Record<string, string> = { "--t-buyuk": "32px", "--t-baslik": "28px", "--t-bolum": "21px", "--t-kart": "16px", "--t-govde": "15px", "--t-ikincil": "13.5px", "--t-etiket": "12.5px",
+    "--t-kucuk": "12px", "--t-kod": "13px", "--t-veri": "14px", "--t-tablo": "14px", "--t-tablo-dar": "13px" };
+  for (const [j, v] of Object.entries(eskiOlcek)) assert.equal(ACIK.get(j), v, `${j} değişmedi`);
+  // 12 px alt sınırı: ölçek jetonlarının hiçbiri ve rapor diliyle yazılan stil dosyalarındaki hiçbir punto 12'nin altında değil
+  for (const [j, v] of ACIK) if (/^--tr?-/.test(j) && /^[\d.]+px$/.test(v)) assert.ok(parseFloat(v) >= 12, `${j} ${v} < 12 px`);
+  for (const dosya of RAPOR_STILLERI) {
+    const kucuk = [...yorumsuz(oku(dosya)).matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1])).filter((p) => p < 12);
+    assert.deepEqual(kucuk, [], `${dosya}: 12 px altı punto`);
+  }
 });

@@ -52,7 +52,10 @@
   --hata: #CC0000;
   /* v2.306: gövde ailesi Inter — küçük punto okunurluğunda ölçülen en dolgun aile
      (x-yüksekliği 0,546 · x/cap 0,750). Mono eşi ayrı karar; şimdilik Plex Mono. */
-  --font: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  /* Faz 2 (25.12.2026, ürün sahibi kararı): müşteri panelinin TEK ailesi IBM Plex Sans (rapor dili). 16.11 «tek aile Inter» kararının yerine geçer;
+     Inter yığında yedek olarak kalır. Dosyalar tembel parçada (shell/panelStil.ts): vitrin, giriş ve platform yüklemez; o yüzler aşağıdaki
+     sabit blokta Inter'de kalır. Ağırlıklar 400/500/600/700: 450 → 400, 550 → 600, 650 → 700 çizilir. */
+  --font: 'IBM Plex Sans', 'Inter Variable', 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
   /* 22.10: başlık/etiket/düğme/KPI ailesi = vitrinin TEK ailesi Inter Tight (Inter'in sıkı kesimi; dosyalar
      vitrin fontlar.ts'ten zaten ana pakette — ek bayt yok). Space Grotesk kalktı (iki woff2 daha az iner).
      Gövde ve tablo 12–14 px'te Inter Variable kalır: optik boyut ekseni küçük puntoda harfleri açar; Inter Tight
@@ -61,7 +64,7 @@
   /* 16.11 TEK AİLE (sayısal tipografi raporu kararı): panelde başlık/KPI/etiket/düğme de Inter Variable — optik boyut
      ekseni ≥28 px'te zaten sıkı çizim verir; Inter Tight yalnız vitrinde kalır. Rakam biçimi KPI, tablo ve gövdede
      birebir aynı. Plex Mono yalnız kod/anahtar/kimlik (.kod, .cip-kod, .kod-duz, .plat-anahtar, .girdi.mono, kbd). */
-  --display: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --display: 'IBM Plex Sans', 'Inter Variable', 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
   /* tip ölçeği (22.10 üçüncü tur — kullanıcı üç brief'te «yazılar küçük»; 2560 px ekranda 14 px gövde fiziksel
      olarak küçük kalıyordu): sayfa 28 · bölüm 21 · kart 16 · gövde 15 · ikincil 13,5 · etiket 12,5 · KPI 32.
@@ -79,8 +82,13 @@
   --t-sayfa-alt: 14.5px; --t-kart-baslik: 17px; --t-kunye-etiket: 14px; --t-kunye-sayi: 16px; --t-not: 13px; --t-nav: 15px; --t-telemetri: 12.5px;
   --w-baslik: 650; --w-sayi: 550; --w-etiket: 450; --w-govde: 500;
   --satir: 1.55;
+  /* Faz 2 (25.12.2026) — RAPOR ÖLÇEĞİ (onaylı tasarım): yeniden tasarlanan ekranlar ve src/ui bileşenleri bu adları kullanır; yukarıdaki --t-* ölçeği
+     henüz taşınmamış sayfalar için aynen durur (yoğunluk kaymasın). Arayüzde 12 px altı metin yok: mikro etiket de 12. */
+  --tr-baslik: 22px; --tr-bolum: 17px; --tr-etiket: 14px; --tr-govde: 14px; --tr-ikincil: 13px; --tr-tablo: 12.5px; --tr-kunye: 12px; --tr-mikro: 12px;
   /* köşe ölçeği (22.10): kontrol 8 · kart 12 · hap 999 — vitrinin hap düğmesi/çipi panelde de aynı */
-  --r: 8px; --rk: 12px; --r-hap: 999px;
+  /* Faz 2 (25.12.2026): rapor dilinin keskin köşesi — kontrol, kart ve eski «hap» rolleri 3 px; durum etiketi 2 px (dikdörtgen, hap değil).
+     Gerçek daireler (nokta, avatar, radyo imi) jeton kullanmaz. Platform, giriş ve vitrin 8 / 12 / 999 değerinde sabit. */
+  --r: 3px; --rk: 3px; --r-hap: 3px; --r-etiket: 2px;
   /* hero grafik murekkepleri (ProductionForecastChart --chart-* uzayini okur):
      D karari — mavi = tahmin ailesi (brief §3.4'un ozgun dili), amber = YALNIZ
      gerceklesen, AC limiti notr. */
@@ -199,7 +207,8 @@
   --kritik-metin: #FFFFFF; --uyari-amber-zemin: #FBF0DC; --amber-zemin: #FDF1DE; --uyari-zemin: #FBEEEA; --zemin: #EAEEF5; --kart: #FFFFFF;
   --yuzey: rgba(17,24,39,.05); --yuzey2: rgba(17,24,39,.09); --metin: #111827; --ikincil: #3B4458; --soluk: #5F6982; --kenar: #D2D9E6;
   --izgara: rgba(11,14,21,.12); --kenar-kontrol: #7A808C; --yan: #F3F5FA; --yan-metin: #3B4458; --yan-cizgi: rgba(11,14,21,.12);
-  --kbd-metin: var(--soluk); --chart-surface: #FFFFFF;
+  --font: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif; --display: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --kbd-metin: var(--soluk); --r: 8px; --rk: 12px; --r-hap: 999px; --chart-surface: #FFFFFF;
 }
 [data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {
   --vurgu: #7FA6FF; --vurgu-metin: #9DBBFF; --vurgu-zemin: rgba(127,166,255,.12); --vurgu-r: 127,166,255; --basari-zemin: rgba(123,217,163,.12);
@@ -1084,7 +1093,7 @@ body { background: var(--zemin); }
   overflow-y: auto; padding-bottom: 24px; }
 [data-tema="koyu"] .palet-ort { background: rgba(3,8,16,.55); }
 .palet { width: min(440px, calc(100vw - 32px)); background: var(--kart);
-  border: 1px solid var(--kenar); border-radius: 16px; overflow: hidden;
+  border: 1px solid var(--kenar); border-radius: var(--rk); overflow: hidden;
   box-shadow: 0 18px 48px rgba(3,8,16,.28); }
 /* v2.308: 8 alanlı santral formu 440px'te tek sütuna dizilip taşıyordu.
    .palet'ten SONRA gelmeli — aynı özgüllükte kaynak sırası kazanır. */
@@ -1231,7 +1240,7 @@ body { background: var(--zemin); }
 .zil-panel { position: absolute; top: 46px; right: 0; z-index: 40;
   width: min(360px, calc(100vw - 24px));
   background: var(--kart); border: 1px solid var(--kenar);
-  border-radius: 16px; overflow: hidden;
+  border-radius: var(--rk); overflow: hidden;
   display: flex; flex-direction: column;
   box-shadow: 0 18px 48px rgba(3, 8, 16, .28); }
 .zil-govde { overflow-y: auto; max-height: min(420px, 62vh); }

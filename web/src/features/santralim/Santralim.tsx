@@ -112,9 +112,6 @@ const OLCUM_NOTU: Record<string, string> = { sentetik: "Gerçekleşen seri sente
 import { Cubuklar } from "./Cubuklar";
 // UI03 (24.12.2026): 4 sekmeli kokpit — sunum bileşenleri (KokpitParcalari.tsx), saf hesap (kokpitHesap.ts) ve yalnız jetonlardan kurulu stil (santralim.css)
 import "./santralim.css";
-import "@fontsource/ibm-plex-sans/400.css";   // Faz 1 (25.12.2026): «Veri ve Saha Bağlantısı» sekmesinin rapor yazı tipi — kendi sunucumuzdan (KVKK); yalnız o sekme kullanır
-import "@fontsource/ibm-plex-sans/600.css";
-import "@fontsource/ibm-plex-sans/700.css";
 import "./veriSaha.css";
 import { VeriSahaSekmesi } from "./VeriSaha";
 import { PILOT_DURUM, SENSOR_FORM_BOS, baglantiFormu, gunKisa, hedefFormu, hedefGovdesi, type SensorForm } from "./veriSahaHesap";   // Faz 1: sekmenin sözlükleri ve saf hesapları ortak modülde
