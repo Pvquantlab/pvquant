@@ -2,8 +2,22 @@
  *  platform, giriş ekranları ve vitrin Faz 2 öncesi değerlerde sabittir; her metin mürekkebi her yüzeyde WCAG 2.1 AA (≥ 4,5 : 1) verir.
  *  Kaynak metni ve hesap: tarayıcı gerekmez. Değerler ürün sahibinin onayladığı tasarımdan gelir; değişiklik bu dosyayla birlikte yapılır. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { register } from "node:module";
 import test from "node:test";
+register("./t5-i-tsx-yukleyici.mjs", import.meta.url);   // ortak bileşenler Node'da çizilir (stil içe aktarmazlar)
+
+const { createElement } = await import("react");
+const { renderToStaticMarkup } = await import("react-dom/server");
+const { Rozet, Cip } = await import("../../src/ui/Rozet.tsx");
+const { Dugme } = await import("../../src/ui/Dugme.tsx");
+const { Girdi, Alan } = await import("../../src/ui/Girdi.tsx");
+const { OnayKutusu } = await import("../../src/ui/OnayKutusu.tsx");
+const { Tablo, TabloEtiketi } = await import("../../src/ui/Tablo.tsx");
+const { Kart } = await import("../../src/ui/Kart.tsx");
+const { Bilgi } = await import("../../src/ui/Bilgi.tsx");
+const { Acilir } = await import("../../src/ui/Acilir.tsx");
+const { sinif } = await import("../../src/ui/sinif.ts");
 
 const oku = (yol: string) => readFileSync(new URL(yol, import.meta.url), "utf8");
 const css = oku("../../src/index.css");
@@ -11,7 +25,7 @@ const yorumsuz = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 const blok = (bas: string) => { const i = css.indexOf(bas); assert.ok(i >= 0, `blok bulunamadı: ${bas}`); return yorumsuz(css.slice(i, css.indexOf("\n}", i))); };
 const jetonlar = (b: string) => new Map([...b.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const));
 /** Rapor diliyle yazılan stil dosyaları (yeniden tasarlanan her ekranın CSS'i buraya eklenir). */
-const RAPOR_STILLERI = ["../../src/features/santralim/veriSaha.css"];
+const RAPOR_STILLERI = ["../../src/ui/ui.css", "../../src/features/santralim/veriSaha.css"];
 const SABIT_ACIK_SECICI = ':root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
 const SABIT_KOYU_SECICI = '[data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
 const ACIK = jetonlar(blok(":root {")), KOYU = jetonlar(blok('[data-tema="koyu"] {'));
@@ -136,4 +150,59 @@ test("köşe ve ölçek: 3 px keskin köşe, 2 px etiket; rapor ölçeği eski �
     const kucuk = [...yorumsuz(oku(dosya)).matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1])).filter((p) => p < 12);
     assert.deepEqual(kucuk, [], `${dosya}: 12 px altı punto`);
   }
+});
+
+// ---------------------------------------------------------------- Adım 3: ortak bileşenler (src/ui)
+const ciz = (bilesen: unknown, ozellik: Record<string, unknown>, ...cocuk: unknown[]) => renderToStaticMarkup(createElement(bilesen as never, ozellik as never, ...(cocuk as never[])));
+
+test("ortak bileşenler (src/ui): dosyalar, bağımlılık yönü, stil eşleşmesi ve dil listesi", () => {
+  const dosyalar = readdirSync(new URL("../../src/ui/", import.meta.url)).sort();
+  for (const d of ["Acilir.tsx", "Bilgi.tsx", "Dugme.tsx", "Girdi.tsx", "Kart.tsx", "OnayKutusu.tsx", "Rozet.tsx", "Tablo.tsx", "acilirHesap.ts", "sinif.ts", "ui.css"]) assert.ok(dosyalar.includes(d), `src/ui/${d}`);
+  assert.deepEqual(dosyalar.filter((d) => !/\.(tsx?|css)$/.test(d)), [], "src/ui'de yalnız bileşen, saf mantık ve tek stil dosyası durur");
+  assert.deepEqual(dosyalar.filter((d) => d.endsWith(".css")), ["ui.css"], "tek stil dosyası");
+  const uiCss = yorumsuz(oku("../../src/ui/ui.css")); const tanimli = new Set([...uiCss.matchAll(/\.(ui-[a-z0-9-]+)/g)].map((m) => m[1]));
+  const dil = oku("./dil.test.ts");
+  for (const d of dosyalar.filter((x) => /\.tsx?$/.test(x))) {
+    const k = oku(`../../src/ui/${d}`).replace(/\/\*[\s\S]*?\*\//g, "");
+    // bağımlılık yönü: ortak bileşen ekranlara, API'ye ve kabuğa bağlanmaz; stil içe aktarmaz (Node'da çizilebilir, ekranın stil sırasını bozmaz)
+    assert.doesNotMatch(k, /from "\.\.\/|\.css"|\bapi\.[a-zA-Z]+\(|fetch\(/, `ui/${d}: yalnız kendi klasöründen ve react'ten içe aktarır; ağ çağrısı yok`);
+    for (const m of k.matchAll(/(?<![a-z0-9-])(ui-[a-z0-9-]+)/g)) assert.ok(tanimli.has(m[1]), `ui/${d}: .${m[1]} ui.css'te tanımlı değil`);
+    assert.doesNotMatch(k, /(?<![a-z0-9-])vs-[a-z]/, `ui/${d}: ekrana özgü sınıf taşımaz`);
+    assert.doesNotMatch(k, /style=\{\{[^}]*(#[0-9a-fA-F]{3,8}|rgba?\()/, `ui/${d}: satır içi ham renk yok`);
+    assert.ok(dil.includes(`"ui/${d}"`), `ui/${d} dil listesinde değil (test/panel/dil.test.ts DOSYALAR)`);
+  }
+  // stil panel kabuğuyla iner; ekran dosyaları ortak stili kendisi yüklemez (sıra: ui.css önce, ekran stili sonra)
+  assert.match(oku("../../src/shell/panelStil.ts"), /import "\.\.\/ui\/ui\.css";/);
+  for (const giris of ["../../src/main.tsx", "../../src/App.tsx", "../../src/shell/Kabuk.tsx", "../../src/features/santralim/Santralim.tsx", "../../src/features/santralim/VeriSaha.tsx"]) assert.doesNotMatch(oku(giris), /^import [^\n]*ui\.css/m, `${giris}: ui.css'i içe aktarmaz`);
+  // ilk taşınan ekran: «Veri ve Saha Bağlantısı» kökü rapor yüzeyi ve bileşenler src/ui'den
+  const veri = oku("../../src/features/santralim/VeriSaha.tsx");
+  assert.match(veri, /className="ui vs"/, "kök öğe rapor yüzeyi kabı");
+  for (const ad of ["Acilir", "Bilgi", "Dugme", "Girdi", "Kart", "OnayKutusu", "Rozet", "Tablo"]) assert.match(veri, new RegExp(`from "\\.\\./\\.\\./ui/${ad}";`), `${ad} src/ui'den`);
+  assert.doesNotMatch(veri, /function (VsBilgi|VsKart|TabloEtiketi)\b/, "yerel kopya kalmadı");
+  // eski ortak parçalar bu fazda dokunulmadı: ekranlar yeniden tasarlandıkça src/ui'ye geçer
+  assert.match(oku("../../src/features/sayfalar/parcalar.tsx"), /export function Kart\(/);
+});
+
+test("ortak bileşenler çizim sözleşmesi: sınıf adları, nitelik geçişi ve yerel öğeler", () => {
+  assert.equal(sinif("a", false, undefined, " b  c ", null, ""), "a b c");
+  assert.equal(ciz(Rozet, { ton: "ok" }, "tamam"), '<span class="ui-rozet ok">tamam</span>');
+  assert.equal(ciz(Rozet, { ton: "uyari", sar: true, className: "ek", title: "neden" }, "bekliyor"), '<span class="ui-rozet uyari sar ek" title="neden">bekliyor</span>');
+  assert.equal(ciz(Rozet, {}, "nötr"), '<span class="ui-rozet">nötr</span>', "ton yoksa nötr");
+  assert.equal(ciz(Cip, { ton: "ok" }, "3 / 3"), '<span class="ui-cip ok">3 / 3</span>');
+  assert.equal(ciz(Dugme, { ana: true, kucuk: true, disabled: true }, "Kaydet"), '<button type="button" class="ui-dugme kucuk ana" disabled="">Kaydet</button>');
+  assert.equal(ciz(Dugme, { className: "ek" }, "Vazgeç"), '<button type="button" class="ui-dugme ek">Vazgeç</button>', "tür her zaman button: form içinde gönderim yapmaz");
+  assert.equal(ciz(Girdi, { hatali: true, placeholder: "ör. 12", defaultValue: "" }), '<input class="ui-girdi hatali" placeholder="ör. 12" value=""/>');
+  assert.equal(ciz(Alan, { className: "g2", title: "ipucu" }, "Ad"), '<label class="ui-alan g2" title="ipucu">Ad</label>');
+  assert.equal(ciz(OnayKutusu, { className: "g6", title: "açıklama", defaultChecked: true, disabled: true }, " onaylıyorum"),
+    '<label class="ui-onay g6" title="açıklama"><input type="checkbox" disabled="" checked=""/> onaylıyorum</label>', "yerel onay kutusu; sınıf ve başlık etikette, gerisi girdide");
+  assert.equal(ciz(Tablo, { className: "kart-ici" }, createElement("tbody", null)), '<table class="ui-tablo kart-ici"><tbody></tbody></table>');
+  assert.equal(ciz(TabloEtiketi, { no: "2.1", ad: "Saatlik kıyas", ek: "son 24 saat" }), '<div class="ui-tablo-etiket"><b>Tablo 2.1</b><span>Saatlik kıyas</span><span class="ek">son 24 saat</span></div>');
+  assert.equal(ciz(Kart, { id: "k1", no: 3, baslik: "Sensörler", vurgulu: true, className: "ek", sag: "sağ" }, createElement("div", { className: "ui-govde" }, "içerik")),
+    '<section class="ui-kart vurgulu ek" id="k1" aria-labelledby="k1-baslik"><div class="ui-kart-bas"><h2 id="k1-baslik"><span class="ui-no">3</span>Sensörler</h2><div class="ui-sag">sağ</div></div><div class="ui-govde">içerik</div></section>',
+    "kart başlığı bölgeyi adlandırır (aria-labelledby)");
+  const bilgi = ciz(Bilgi, { etiket: "Bu ne demek", baslik: "Açıklama" }, "metin");
+  assert.match(bilgi, /^<button type="button" class="ui-bilgi" aria-label="Bu ne demek" aria-expanded="false">/); assert.doesNotMatch(bilgi, /ui-kutu|metin/, "kutu yalnız açıkken ve sayfa gövdesinde çizilir");
+  const acilir = ciz(Acilir, { value: "a", onChange: () => {}, secenekler: [{ deger: "a", etiket: "Birinci" }, { deger: "b", etiket: "İkinci" }], "aria-label": "Seçim" });
+  assert.match(acilir, /^<button type="button" class="ui-girdi ui-acilir" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="[^"]+" aria-label="Seçim"><span class="ui-acilir-deger">Birinci<\/span>/);
+  assert.doesNotMatch(acilir, /ui-menu|<select/, "menü kapalıyken çizilmez; yerel select yok");
 });
