@@ -1,0 +1,100 @@
+/** Faz 2 (25.12.2026) — tasarım sistemi bekçisi. Rapor paleti müşteri panelinin TEK jeton katmanıdır (index.css ilk iki blok);
+ *  platform, giriş ekranları ve vitrin Faz 2 öncesi değerlerde sabittir; her metin mürekkebi her yüzeyde WCAG 2.1 AA (≥ 4,5 : 1) verir.
+ *  Kaynak metni ve hesap: tarayıcı gerekmez. Değerler ürün sahibinin onayladığı tasarımdan gelir; değişiklik bu dosyayla birlikte yapılır. */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const oku = (yol: string) => readFileSync(new URL(yol, import.meta.url), "utf8");
+const css = oku("../../src/index.css");
+const yorumsuz = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
+const blok = (bas: string) => { const i = css.indexOf(bas); assert.ok(i >= 0, `blok bulunamadı: ${bas}`); return yorumsuz(css.slice(i, css.indexOf("\n}", i))); };
+const jetonlar = (b: string) => new Map([...b.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const));
+const SABIT_ACIK_SECICI = ':root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
+const SABIT_KOYU_SECICI = '[data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
+const ACIK = jetonlar(blok(":root {")), KOYU = jetonlar(blok('[data-tema="koyu"] {'));
+const SABIT_ACIK = jetonlar(blok(SABIT_ACIK_SECICI)), SABIT_KOYU = jetonlar(blok(SABIT_KOYU_SECICI));
+
+// ---- renk hesabı (WCAG 2.1) ----
+type Renk = { r: number; g: number; b: number; a: number };
+const renk = (v: string): Renk => {
+  const h = /^#([0-9a-f]{6})$/i.exec(v);
+  if (h) return { r: parseInt(h[1].slice(0, 2), 16), g: parseInt(h[1].slice(2, 4), 16), b: parseInt(h[1].slice(4, 6), 16), a: 1 };
+  const m = /^rgba?\(([^)]+)\)$/.exec(v); assert.ok(m, `renk çözülemedi: ${v}`);
+  const p = m[1].split(",").map((x) => Number(x.trim())); return { r: p[0], g: p[1], b: p[2], a: p[3] ?? 1 };
+};
+const ustune = (ust: Renk, alt: Renk): Renk => ({ r: ust.r * ust.a + alt.r * (1 - ust.a), g: ust.g * ust.a + alt.g * (1 - ust.a), b: ust.b * ust.a + alt.b * (1 - ust.a), a: 1 });
+const parlaklik = (c: Renk) => { const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+const kontrast = (a: Renk, b: Renk) => { const x = parlaklik(a), y = parlaklik(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+test("rapor paleti: müşteri panelinin açık ve koyu yüzü onaylı değerlerde", () => {
+  const beklenen: [string, string, string][] = [
+    ["--zemin", "#F4F5F7", "#0E1826"], ["--kart", "#FFFFFF", "#16253B"], ["--yan", "#FFFFFF", "#16253B"],
+    ["--dolgu", "#EDEFF1", "#20324C"], ["--dolgu-hafif", "#F4F5F7", "#1B2B43"],
+    ["--metin", "#000000", "#F4F5F7"], ["--ikincil", "#555555", "#D2D6DC"], ["--soluk", "#636363", "#A5ADBA"], ["--silik", "#767676", "#A5ADBA"],
+    ["--kenar", "#D2D6DC", "#364863"], ["--kenar-guclu", "#AAAAAA", "#4B5B75"], ["--kenar-hafif", "#E4E7EA", "#2A3A54"], ["--kenar-kontrol", "#777777", "#7C8BA4"],
+    ["--vurgu", "#16253B", "#F4F5F7"], ["--vurgu-ustu", "#FFFFFF", "#16253B"], ["--vurgu-2", "#364863", "#D2D6DC"], ["--vurgu-metin", "#364863", "#DCE8FF"], ["--odak", "#16253B", "#BED2FA"],
+    ["--basari-metin", "#166534", "#7BD9A3"], ["--uyari-amber-metin", "#8A5206", "#E3B06A"], ["--hata", "#CC0000", "#FF9A9A"],
+    ["--pasif-metin", "#6E6E6E", "#8D9AB1"], ["--menu-zemin", "#FFFFFF", "#20324C"], ["--chart-surface", "#FFFFFF", "#16253B"],
+  ];
+  for (const [j, acik, koyu] of beklenen) { assert.equal(ACIK.get(j), acik, `${j} açık`); assert.equal(KOYU.get(j), koyu, `${j} koyu`); }
+  // rapor dili jetonlarının hepsi iki yüzde de tanımlı (koyu yüz açık değeri miras almaz)
+  for (const j of ["--dolgu", "--dolgu-hafif", "--silik", "--kenar-guclu", "--kenar-hafif", "--vurgu-2", "--vurgu-ustu", "--baglanti-ustu", "--odak", "--halka", "--pasif-metin", "--pasif-zemin", "--pasif-kenar",
+    "--iz", "--bant", "--bant-kenar", "--menu-zemin", "--menu-kenar", "--menu-etkin", "--golge-menu", "--golge-kutu", "--hata"]) { assert.ok(ACIK.has(j), `${j} açık yüzde yok`); assert.ok(KOYU.has(j), `${j} koyu yüzde yok`); }
+});
+
+test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 öncesi değerleri okur", () => {
+  // Faz 2'de değeri değişen her jetonun ESKİ değeri. Bu tablo dondurulmuştur: platform ve giriş yeniden tasarlanana dek değişmez.
+  const ESKI_ACIK: Record<string, string> = {
+    "--vurgu": "#1E40AF", "--vurgu-metin": "#1E40AF", "--vurgu-zemin": "rgba(30,64,175,.08)", "--vurgu-r": "30,64,175", "--basari-zemin": "#E8F3EC", "--kritik-metin": "#FFFFFF",
+    "--uyari-amber-zemin": "#FBF0DC", "--amber-zemin": "#FDF1DE", "--uyari-zemin": "#FBEEEA", "--zemin": "#EAEEF5", "--kart": "#FFFFFF", "--yuzey": "rgba(17,24,39,.05)", "--yuzey2": "rgba(17,24,39,.09)",
+    "--metin": "#111827", "--ikincil": "#3B4458", "--soluk": "#5F6982", "--kenar": "#D2D9E6", "--izgara": "rgba(11,14,21,.12)", "--kenar-kontrol": "#7A808C",
+    "--yan": "#F3F5FA", "--yan-metin": "#3B4458", "--yan-cizgi": "rgba(11,14,21,.12)", "--kbd-metin": "var(--soluk)", "--chart-surface": "#FFFFFF",
+  };
+  const ESKI_KOYU: Record<string, string> = {
+    "--vurgu": "#7FA6FF", "--vurgu-metin": "#9DBBFF", "--vurgu-zemin": "rgba(127,166,255,.12)", "--vurgu-r": "127,166,255", "--basari-zemin": "rgba(123,217,163,.12)", "--kritik-metin": "#090D16",
+    "--uyari-amber-zemin": "#2A2416", "--amber-zemin": "#2A2014", "--uyari-zemin": "#2E1A16", "--zemin": "#090D16", "--kart": "#1A1F2E", "--yuzey": "rgba(255,255,255,.07)", "--yuzey2": "rgba(255,255,255,.11)",
+    "--metin": "#F2F4F8", "--ikincil": "#B7BFCF", "--soluk": "#9AA3B5", "--kenar": "#2F3749", "--izgara": "rgba(255,255,255,.11)", "--kenar-kontrol": "rgba(255,255,255,.38)",
+    "--yan": "#0F1420", "--yan-metin": "#B7BFCF", "--yan-cizgi": "rgba(255,255,255,.10)", "--kbd-metin": "#9AA3B5", "--chart-surface": "#181B23",
+  };
+  assert.deepEqual(Object.fromEntries(SABIT_ACIK), ESKI_ACIK, "açık sabit blok = Faz 2 öncesi değerler");
+  assert.deepEqual(Object.fromEntries(SABIT_KOYU), ESKI_KOYU, "koyu sabit blok = Faz 2 öncesi değerler");
+  // sabit bloklar gerçekten gerekli: listedeki her jeton müşteri panelinde en az bir yüzde farklı değerde
+  for (const j of Object.keys(ESKI_ACIK)) assert.ok(ACIK.get(j) !== ESKI_ACIK[j] || KOYU.get(j) !== ESKI_KOYU[j], `${j} sabit blokta ama müşteri panelinde değişmemiş`);
+  // basamak: iki sabit blok ana blokların ARDINDAN ve platformun kendi bloklarından ÖNCE gelir; :where() ek özgüllük taşımaz,
+  // böylece platformun [data-yuz="platform"] blokları eskisi gibi üstüne yazar
+  const sira = [css.indexOf(":root {"), css.indexOf('[data-tema="koyu"] {'), css.indexOf(SABIT_ACIK_SECICI), css.indexOf(SABIT_KOYU_SECICI), css.indexOf(':root[data-yuz="platform"] {')];
+  assert.ok(sira.every((x) => x >= 0), "bloklar var"); assert.deepEqual([...sira].sort((a, b) => a - b), sira, "blok sırası");
+  // sabit seçici başka hiçbir kuralda kullanılmaz (müşteri paneli kuralı yanlışlıkla sabit yüze bağlanmasın) ve müşteri kabuğunu kapsamaz
+  assert.equal(css.split(':where([data-yuz="platform"], :has(.giris), :has(.vt))').length - 1, 2);
+  assert.doesNotMatch(SABIT_ACIK_SECICI + SABIT_KOYU_SECICI, /kabuk/);
+});
+
+test("kontrast tabanı (WCAG 2.1 AA): her metin mürekkebi her yüzeyde ≥ 4,5 : 1; kontrol sınırı ve odak ≥ 3 : 1 — açık ve koyu", () => {
+  const dusuk: string[] = []; const enKucuk: string[] = [];
+  for (const [ad, j] of [["açık", ACIK], ["koyu", KOYU]] as const) {
+    const al = (n: string) => { const v = j.get(n); assert.ok(v, `${n} ${ad} yüzde yok`); return renk(v); };
+    const kart = al("--kart"), zemin = al("--zemin");
+    const yuzeyler: [string, Renk][] = [
+      ["zemin", zemin], ["kart", kart], ["yan", al("--yan")], ["dolgu", al("--dolgu")], ["dolgu-hafif", al("--dolgu-hafif")], ["bant", al("--bant")], ["menü", al("--menu-zemin")],
+      ["kart + yüzey", ustune(al("--yuzey"), kart)], ["kart + yüzey2", ustune(al("--yuzey2"), kart)], ["zemin + yüzey", ustune(al("--yuzey"), zemin)], ["zemin + yüzey2", ustune(al("--yuzey2"), zemin)],
+      ["kart + vurgu tinti", ustune(al("--vurgu-zemin"), kart)],
+    ];
+    let min = 99;
+    const olc = (mAd: string, m: Renk, yAd: string, y: Renk, esik: number) => { const k = kontrast(m, y); if (k < min) min = k; if (k < esik) dusuk.push(`${ad} ${mAd} / ${yAd} ${k.toFixed(2)} < ${esik}`); };
+    for (const m of ["--metin", "--ikincil", "--soluk", "--vurgu-metin"]) for (const [yAd, y] of yuzeyler) olc(m, al(m), yAd, y, 4.5);
+    olc("--metin", al("--metin"), "menü etkin satır", al("--menu-etkin"), 4.5);
+    olc("--silik", al("--silik"), "kart", kart, 4.5);                                               // yalnız kart yüzeyinde kullanılır
+    olc("--hata", al("--hata"), "kart", kart, 4.5); olc("--hata", al("--hata"), "zemin", zemin, 4.5);
+    olc("--basari-metin", al("--basari-metin"), "başarı zemini", ustune(al("--basari-zemin"), kart), 4.5);
+    olc("--uyari-amber-metin", al("--uyari-amber-metin"), "uyarı zemini", ustune(al("--uyari-amber-zemin"), kart), 4.5);
+    olc("--pasif-metin", al("--pasif-metin"), "pasif zemin", al("--pasif-zemin"), 4.5);
+    olc("--vurgu-ustu", al("--vurgu-ustu"), "vurgu dolgusu", al("--vurgu"), 4.5); olc("--vurgu-ustu", al("--vurgu-ustu"), "vurgu ikinci ton", al("--vurgu-2"), 4.5);
+    for (const [yAd, y] of [["kart", kart], ["zemin", zemin]] as const) { olc("--kenar-kontrol", al("--kenar-kontrol"), yAd, y, 3); olc("--odak", al("--odak"), yAd, y, 3); }
+    enKucuk.push(`${ad} en küçük ${min.toFixed(2)}`);
+  }
+  console.log("  " + enKucuk.join(" · "));
+  assert.deepEqual(dusuk, [], "eşiğin altında kalan çiftler:\n" + dusuk.join("\n"));
+  // --silik'in zeminde yetmediği ölçülüdür: kural «yalnız kart üstü» bu yüzden var (açık zeminde 4,5'in altında)
+  assert.ok(kontrast(renk(ACIK.get("--silik")!), renk(ACIK.get("--zemin")!)) < 4.5);
+});

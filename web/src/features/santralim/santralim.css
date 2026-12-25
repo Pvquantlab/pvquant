@@ -19,7 +19,7 @@
 .snt-eksik { color: var(--soluk); font-weight: 400; }
 
 /* ── sekme şeridi (emsal: .fem-sekmeler / .pf-sekmeler) ──────────────────────────────────────────────────────────── */
-.snt-sekmeler { display: flex; gap: 4px; border-bottom: 1px solid var(--kenar); overflow-x: auto; scrollbar-width: none; }
+.snt-sekmeler { display: flex; gap: 4px; border-bottom: 1px solid var(--kenar-guclu); overflow-x: auto; scrollbar-width: none; }   /* Faz 2: sekme şeridi rapor dilinin güçlü kuralıyla (tablo ve özet şeridi çizgisi) */
 .snt-sekmeler::-webkit-scrollbar { display: none; }
 .snt-sekmeler > button, .snt-sekmeler > span { position: relative; flex: 0 0 auto; padding: 10px 14px 11px; border: 0; background: none;
   font-family: var(--font); font-size: var(--t-govde); font-weight: 500; color: var(--ikincil); white-space: nowrap; border-radius: var(--r) var(--r) 0 0; }
