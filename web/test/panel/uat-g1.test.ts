@@ -181,7 +181,7 @@ test("G3-C: Cipler bileşeni ve beş çok bilgili çip, Santralim katlamaları, 
   const s = oku("../../src/features/santralim/Santralim.tsx");
   // Faz 1 (25.12.2026): veri sekmesinin sunumu VeriSaha.tsx'te. 24 satırlık tablo yine varsayılan kapalı (sekmenin kendi çekmecesi: open niteliği yok)
   const veriSaha = oku("../../src/features/santralim/VeriSaha.tsx");
-  assert.match(veriSaha, /<details className="vs-cekmece">[^\n]*\n\s+<summary><OkSimgesi \/>Saatlik kıyas tablosu <span className="vs-say">\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet yukarıda`\}<\/span><\/summary>/);
+  assert.match(veriSaha, /<details className="ui-cekmece">[^\n]*\n\s+<summary><OkSimgesi \/>Saatlik kıyas tablosu <span className="ui-say">\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet yukarıda`\}<\/span><\/summary>/);
   assert.doesNotMatch(veriSaha, /<details[^>]* open/, "çekmeceler kapalı başlar");
   assert.match(s, /<Katla className="ayar-gelismis form-tam" ozet="YEK-G kaydı ve depolama ünitesi" not="nadiren değişen beyanlar">/);
   assert.match(s, /<Katla className="ayar-gelismis form-tam" ozet="İşletme ayarları" not="üretim programı sınırları, bakım pencereleri, tarife ve bütçe">/);

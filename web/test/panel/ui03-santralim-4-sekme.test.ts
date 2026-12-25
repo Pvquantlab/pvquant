@@ -326,9 +326,9 @@ test("sayfa: sekme adresle eşlenir; boş ve yükleniyor durumları; iskelet say
   // yeniden yazılan parçalarda uzun paragraf yok: açıklama bilgi simgesinde ya da tek satırlık dip notta
   for (const eski of ["Her hücre o ay ve saatteki çok yıllı ortalama gücü (kW) gösterir; \"Tipik gün\"", "Beklenti, her gün için gün başlamadan önce verilmiş son tahminin\n", "Model en güncel verinizle en iyi sonucu verir.", 'className="ozet-bas"'])
     assert.ok(!s.includes(eski), `kalktı: ${eski.slice(0, 40)}`);
-  // Faz 1 (25.12.2026): sekiz kartın beşi veri sekmesinde (VeriSaha.tsx; açıklama kutusu VsBilgi), üçü bu dosyada
+  // Faz 1 (25.12.2026): sekiz kartın beşi veri sekmesinde (VeriSaha.tsx; açıklama kutusu Bilgi), üçü bu dosyada
   assert.equal((s.match(/ bilgi=(?:"|\{`)/g) ?? []).length, 3, "üç kartın uzun açıklaması başlığın yanındaki bilgi simgesinde");
-  assert.equal((oku("../../src/features/santralim/VeriSaha.tsx").match(/ bilgi=\{<VsBilgi /g) ?? []).length, 5, "veri sekmesinin beş kartının açıklaması başlıktaki bilgi simgesinde");
+  assert.equal((oku("../../src/features/santralim/VeriSaha.tsx").match(/ bilgi=\{<Bilgi /g) ?? []).length, 5, "veri sekmesinin beş kartının açıklaması başlıktaki bilgi simgesinde");
   assert.match(oku("../../src/features/sayfalar/parcalar.tsx"), /\{bas\}\{bilgi && <Bilgi metin=\{bilgi\} \/>\}<\/h3>/);
 });
 

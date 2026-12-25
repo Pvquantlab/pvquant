@@ -11,6 +11,9 @@ teknik inandırıcılık, veri yoğunluğu, hiyerarşi, tutarlılık, ayırt edi
 
 ## Karar sırası (her UI işinde)
 
+0. **Envanter (bir dakika, prototipten ÖNCE — Faz 2, 25.12.2026):** ekranın bugünkü bileşenleri (`web/src/ui`,
+   `sayfalar/parcalar.tsx`, ekranın kendi dosyaları) ve o ekranı sabitleyen testler listelenir. Var olan bileşen
+   yeniden yazılmaz; canlıdaki işlev, ipucu ve doğrulama prototipte düşmez.
 1. **Emsal taraması:** [referans/emsaller.md](referans/emsaller.md) — aynı kalıp panelde ya
    da vitrinde çözülmüş mü? Çözülmüşse YENİ kalıp icat edilmez.
 2. **Jetonlar:** [referans/jetonlar.md](referans/jetonlar.md) — renk/font/boşluk/köşe yalnız
@@ -21,7 +24,8 @@ teknik inandırıcılık, veri yoğunluğu, hiyerarşi, tutarlılık, ayırt edi
    option kurulumu [referans/grafik-tema.md](referans/grafik-tema.md) sözleşmesiyle.
 5. **Bileşen işi:** [referans/bilesen-dili.md](referans/bilesen-dili.md) — özellikle
    «ne zaman KULLANMA» kuralları.
-6. **Bitirmeden:** [referans/anti-slop.md](referans/anti-slop.md) öz-denetimi →
+6. **Bitirmeden:** dört görünüm gözle (boş + dolu veri, Açık + Koyu tema; müşteri panelinde rapor dili —
+   [referans/jetonlar.md](referans/jetonlar.md) «Rapor dili») → [referans/anti-slop.md](referans/anti-slop.md) öz-denetimi →
    `betikler/tarama.mjs` (CDP taraması) → [betikler/rubrik.md](betikler/rubrik.md) ile
    ekran görüntüsü yargısı → `web-design-guidelines` denetimi.
 

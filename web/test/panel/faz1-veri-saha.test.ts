@@ -7,7 +7,7 @@
  *  sunucumuzdan. Çatı: depodaki tek test koşucusu (node --test; `npm test`). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { register } from "node:module";
 register("./t5-i-tsx-yukleyici.mjs", import.meta.url);
 
@@ -15,7 +15,7 @@ const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const h = await import("../../src/features/santralim/veriSahaHesap.ts");
 const V = await import("../../src/features/santralim/VeriSaha.tsx");
-const A = await import("../../src/features/santralim/Acilir.tsx");
+const A = await import("../../src/ui/Acilir.tsx");
 const k = await import("../../src/features/santralim/kokpitHesap.ts");
 const P = await import("../../src/features/santralim/KokpitParcalari.tsx");
 
@@ -69,7 +69,7 @@ const OZELLIK = (ek: Record<string, unknown> = {}) => ({
   pilotHaz: PILOT_HAZ, pilotGirdi: {}, setPilotGirdi: f, pilotOnayDurum: null, pilotOnayla: f, tarihliBilgiyeGit: f,
   sens: SENS, sf: h.SENSOR_FORM_BOS, setSf: f, sensMesaj: null, sensKaydet: f, vadeGecti: false,
   pilot: PILOT, pilotHata: null, edge: EDGE, edgeYeni: null, edgeYeniKapat: f, refSinirEtkin: "inverter_ac", setRefSinir: f, refSaatSonu: false, setRefSaatSonu: f, refMesaj: null, pilotKapi: f, pilotRef: f, edgeOlustur: f, edgeIptal: f, ...ek });
-const kartlar = (html: string) => [...html.matchAll(/<h2 id="vs-kart-[a-z]+-baslik"><span class="vs-no">(\d)<\/span>([^<]+)<\/h2>/g)].map((m) => `${m[1]} ${m[2]}`);
+const kartlar = (html: string) => [...html.matchAll(/<h2 id="vs-kart-[a-z]+-baslik"><span class="ui-no">(\d)<\/span>([^<]+)<\/h2>/g)].map((m) => `${m[1]} ${m[2]}`);
 
 // ---------------------------------------------------------------- 1) açılır liste
 const SECENEK = [{ deger: "", etiket: "Hedef bağlantı seçilmedi" }, { deger: "scada", etiket: "SCADA dosyası", grup: "Kullanıma hazır" }, { deger: "v1", etiket: "SolarEdge V1 — devre dışı", grup: "Kurulum gerektiren protokoller", pasif: true },
@@ -108,10 +108,10 @@ test("açılır liste: yazarak atlama Türkçe harf kuralıyla; yerleşim altta 
 
 test("açılır liste (çizim): kapalıyken düğme birleşik kutudur; menü yalnız açıkken ve sayfa gövdesinde çizilir; yerel select yok", () => {
   const html = ciz(A.Acilir, { value: "scada", onChange: f, secenekler: SECENEK, "aria-label": "Hedeflenen veri kaynağı" });
-  assert.match(html, /^<button type="button" class="vs-girdi vs-acilir" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="[^"]+" aria-label="Hedeflenen veri kaynağı">/);
-  assert.match(html, /<span class="vs-acilir-deger">SCADA dosyası<\/span>/); assert.doesNotMatch(html, /role="listbox"|<select|aria-activedescendant/);
-  const kaynak = oku("../../src/features/santralim/Acilir.tsx");
-  assert.match(kaynak, /\{d\.acik && createPortal\(\n\s+<div ref=\{menu\} id=\{menuId\} className="vs-menu" role="listbox"/, "menü gövdeye bağlanır: kart ve kaydırma kapsayıcıları kırpamaz");
+  assert.match(html, /^<button type="button" class="ui-girdi ui-acilir" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="[^"]+" aria-label="Hedeflenen veri kaynağı">/);
+  assert.match(html, /<span class="ui-acilir-deger">SCADA dosyası<\/span>/); assert.doesNotMatch(html, /role="listbox"|<select|aria-activedescendant/);
+  const kaynak = oku("../../src/ui/Acilir.tsx");
+  assert.match(kaynak, /\{d\.acik && createPortal\(\n\s+<div ref=\{menu\} id=\{menuId\} className="ui-menu" role="listbox"/, "menü gövdeye bağlanır: kart ve kaydırma kapsayıcıları kırpamaz");
   assert.match(kaynak, /role="option" aria-selected=\{i === secili\} aria-disabled=\{s\.pasif \|\| undefined\}/); assert.match(kaynak, /role="group" aria-labelledby=\{`\$\{kimlik\}g\$\{n\}`\}/);
   assert.match(kaynak, /onKeyUp=\{\(e\) => \{ if \(e\.key === " "\) e\.preventDefault\(\); \}\}/, "boşluk tuşu ayrıca tıklama üretmez");
   assert.match(kaynak, /if \(s\.deger !== value\) onChange\(s\.deger\);/, "aynı değer yeniden seçilince olay yayılmaz");
@@ -231,13 +231,13 @@ test("sekme (çizim): özet şeridi + beş numaralı kart; beşinci kart kapalı
   assert.match(html, /<b>Tablo 1\.1<\/b><span>Veri kaynakları defteri<\/span>/); assert.match(html, /<table class="veri takvim snt-defter">/);
   for (const b of ['href="#veri/a1">Veri yükleme</a>', 'href="#sayac/a1">Sayaç</a>', 'href="#mutabakat/a1">Uzlaştırma</a>']) assert.ok(html.includes(b), b);
   assert.match(m, /Geçerli ölçüm 14\.812 saat · şüpheli 3\.210 saat/);
-  assert.match(html, /<button type="button" class="vs-dugme ana" disabled="" title="Önce bir hedef seçin">Ayarları kaydet<\/button><button type="button" class="vs-dugme" disabled="" title="Sınanacak cihaz bağlantısı tanımlı değil">Bağlantıyı sına<\/button><\/div>/, "hedef yokken kaydet ve sına pasif, «Seçimi kaldır» yok");
+  assert.match(html, /<button type="button" class="ui-dugme ana" disabled="" title="Önce bir hedef seçin">Ayarları kaydet<\/button><button type="button" class="ui-dugme" disabled="" title="Sınanacak cihaz bağlantısı tanımlı değil">Bağlantıyı sına<\/button><\/div>/, "hedef yokken kaydet ve sına pasif, «Seçimi kaldır» yok");
   assert.match(m, /Bir hedef seçin: yalnız o kaynağın gereksinimleri burada görünür\./);
-  assert.match(html, /<details class="vs-cekmece"><summary>.*?Tüm protokol kuralları<\/summary>/); assert.doesNotMatch(html, /<details[^>]* open/);
+  assert.match(html, /<details class="ui-cekmece"><summary>.*?Tüm protokol kuralları<\/summary>/); assert.doesNotMatch(html, /<details[^>]* open/);
   // defter kartın tepesinde tek gösterim; altında ince çizgiyle ayrılan iki sütun (yeni bağlantı | gereksinimler); en altta kurallar çekmecesi
   assert.doesNotMatch(html, /Etkin veri kaynakları|vs-kaynak-satir/, "yinelenen etkin kaynak listesi yok");
   const sira = ["Tablo 1.1", "Geçerli ölçüm", "Yeni veri bağlantısı", "Bağlantı gereksinimleri", "Tüm protokol kuralları"].map((x) => m.indexOf(x)); assert.ok(sira.every((x, i) => x > 0 && (i === 0 || x > sira[i - 1])), `Kart 1 sırası: ${sira}`);
-  assert.match(html, /<div class="vs-govde vs-iki vs-ayrac">\s*<fieldset class="rol-alan"><div class="vs-bolum-ad">Yeni veri bağlantısı<\/div>/);
+  assert.match(html, /<div class="ui-govde vs-iki ui-ayrac">\s*<fieldset class="rol-alan"><div class="ui-bolum-ad">Yeni veri bağlantısı<\/div>/);
   assert.equal((m.match(/3 Kasım 2026/g) ?? []).length, 1, "kapanan API uyarısı tek yerde");
   assert.match(html, /<div><h5>Yalnızca okuma onayı<\/h5><p>[^<]+<\/p><\/div><div><h5>SolarEdge V1<\/h5><p>SolarEdge V1 Monitoring API 3 Kasım 2026&#x27;da kapatıldı; site API anahtarları geçersiz\. V2 filo anahtarı bağlantısı ayrı kayıttır\.<\/p><\/div>/, "uyarı sağ sütunda, okuma onayının altında kendi bloğunda");
   assert.match(html, /<h5>Genel kurallar<\/h5><ul><li>Dosya kaynakları geçmişe dönük çalışır\.<\/li><li>[^<]+<\/li><li>Diğer protokoller için gerekenler listelenir\. Bu liste ne gerektiğini söyler, tarih vermez\.<\/li><\/ul>/, "genel maddelerde uyarı yok; «Bu liste…» önceki maddede");
@@ -245,18 +245,18 @@ test("sekme (çizim): özet şeridi + beş numaralı kart; beşinci kart kapalı
   assert.match(m, /Son 7 günde «inverter AC çıkışı» sınırında canlı okumadan türetilmiş saat yok\. Modbus \/ SunSpec ya da IEC 104 çekişi açıldığında/); assert.doesNotMatch(html, /vs-olcutler|Tablo 2\.1/);
   // Kart 3: dört sütun, satır başına ⓘ yok, işlemler
   assert.match(html, /<thead><tr><th>Parametre<\/th><th>Değer ve Kaynak<\/th><th>Durum<\/th><th>İşlem<\/th><\/tr><\/thead>/);
-  assert.equal((html.split('id="vs-kart-kunye"')[1].split('id="vs-kart-sensor"')[0].match(/class="vs-bilgi"/g) ?? []).length, 1, "açıklama yalnız kart başlığında");
-  assert.match(html, /<button type="button" class="vs-dugme kucuk">Doğru, onayla<\/button>/); assert.match(html, /<button type="button" class="vs-baglanti">Tarihli santral bilgilerinden gir →<\/button>/);
+  assert.equal((html.split('id="vs-kart-kunye"')[1].split('id="vs-kart-sensor"')[0].match(/class="ui-bilgi"/g) ?? []).length, 1, "açıklama yalnız kart başlığında");
+  assert.match(html, /<button type="button" class="ui-dugme kucuk">Doğru, onayla<\/button>/); assert.match(html, /<button type="button" class="ui-baglanti">Tarihli santral bilgilerinden gir →<\/button>/);
   assert.match(m, /AC sınırı Girilmemiş · tarihli santral bilgisi Eksik Tarihli santral bilgilerinden gir →/); assert.match(m, /Devreye alma tarihi 18\.03\.2024 · tarihli santral bilgisi Farklı tarih de kayıtlı: 01\.04\.2024/, "tarihler Türkçe biçimde");
   assert.match(m, /İzleyici sabit eğim · varsayılan Varsayılan/, "varsayılan değerde de kaynak etiketi var"); assert.doesNotMatch(m, /2024-03-18|2024-04-01/);
-  assert.match(html, /<table class="vs-tablo kart-ici vs-kunye-tablo"><colgroup><col class="vs-sut-ad"\/><col\/><col class="vs-sut-durum"\/><col class="vs-sut-islem"\/><\/colgroup>/);
+  assert.match(html, /<table class="ui-tablo kart-ici vs-kunye-tablo"><colgroup><col class="vs-sut-ad"\/><col\/><col class="vs-sut-durum"\/><col class="vs-sut-islem"\/><\/colgroup>/);
   assert.match(m, /Devreye alma \/ kapasite Yeterli ölçüm yok: 2 ay \(en az 15 günlü\), hüküm için 3 ay gerekir Yetersiz veri/);
   assert.doesNotMatch(m, /6 alanın 1'i doğrulandı|Eksik ve varsayılan alanlar onaylanamaz/, "tablonun altında kural paragrafı yok: kurallar başlıktaki açıklama kutusunda");
-  assert.match(html, /<span class="vs-rozet">1 \/ 6 onaylı · 1 eksik · 1 varsayılan · 2 onay bekliyor · 1 onay yenilenmeli<\/span>/, "sayım kart başlığının sağında");
-  assert.match(html.split('id="vs-kart-kunye"')[1].split('id="vs-kart-sensor"')[0], /<\/table><\/div><\/section><section class="vs-kart[^"]*" $/, "kart tabloyla biter");
+  assert.match(html, /<span class="ui-rozet">1 \/ 6 onaylı · 1 eksik · 1 varsayılan · 2 onay bekliyor · 1 onay yenilenmeli<\/span>/, "sayım kart başlığının sağında");
+  assert.match(html.split('id="vs-kart-kunye"')[1].split('id="vs-kart-sensor"')[0], /<\/table><\/div><\/section><section class="ui-kart[^"]*" $/, "kart tabloyla biter");
   assert.doesNotMatch(html, /params_json|teknik_kaynak/, "teknik kaynak görünür yüzeyde ya da nitelikte yok");
   // Kart 4: gerçek tarih girdisi ve birincil düğme
-  assert.match(html, /<input class="vs-girdi tarih-bos" type="date" value=""\/>/); assert.match(html, /<button type="button" class="vs-dugme ana">\+ Sensör ekle<\/button>/);
+  assert.match(html, /<input class="ui-girdi tarih-bos" type="date" value=""\/>/); assert.match(html, /<button type="button" class="ui-dugme ana">\+ Sensör ekle<\/button>/);
   assert.match(html, /<\/table><\/div><div class="vs-sensor-ekle">\s*<div class="vs-alt-baslik">Yeni sensör ekle<\/div><div class="vs-sensor-form">/, "envanter tablosu ile ekleme formu iki ayrı bölge; form açık (tıklama kapısı yok)");
   assert.match(m, /Kipp & Zonen SMP10 · SMP10-2241 A .* Vade yaklaşıyor \(45 gün\) Kaldır/); assert.match(m, /Periyot \[ay\]/);
   // Kart 5: kapalı; başlıkta canlı durum çipleri
@@ -285,51 +285,57 @@ test("Kart 1: etkin kaynakların tek gösterimi defter tablosudur; dosya adı, s
   assert.deepEqual([...html.matchAll(/<th>([^<]*)<\/th>/g)].map((x) => x[1]).slice(0, 6), ["Kaynak", "Bağlantı", "Son paket", "Son ölçüm", "Gecikme", "Sağlık"]);
   const veri = yorumsuz(oku("../../src/features/santralim/VeriSaha.tsx"));
   assert.doesNotMatch(veri, /vy\.etkin\.map\(|Etkin veri kaynakları/, "kaynaklar sunum dosyasında ikinci kez listelenmez");
-  assert.match(veri, /\{vy && vy\.etkin\.length === 0 && <p className="vs-ipucu">Henüz veri gelmedi:/, "hiç kaynak yokken yönlendirme defterin altında");
+  assert.match(veri, /\{vy && vy\.etkin\.length === 0 && <p className="ui-ipucu">Henüz veri gelmedi:/, "hiç kaynak yokken yönlendirme defterin altında");
 });
 
 test("Kart 5 (kaynak): toplayıcı anahtarı düğmesi her durumda birincil ve kendi genişliğinde; salt okuma notu düğmenin altında", () => {
   const veri = oku("../../src/features/santralim/VeriSaha.tsx"), css = oku("../../src/features/santralim/veriSaha.css");
-  assert.match(veri, /<button type="button" className="vs-dugme ana" onClick=\{edgeOlustur\}>Toplayıcı anahtarı üret<\/button>\n\s+<\/fieldset>\n\s+<p className="vs-ipucu">Sunucu toplayıcıya komut göndermez; yalnızca okunan veriyi alır\. İptal edilen anahtarla gelen veri reddedilir\.<\/p>/);
-  assert.match(css, /\.vs \.vs-alt-panel fieldset\.rol-alan > \.vs-dugme \{ justify-self: start; \}/, "ızgara hücresine yayılmaz");
-  assert.match(veri, /<VsBilgi etiket="Saha toplayıcısı ve anahtar güvenliği"[^\n]*<p>\{edge\.not\}<\/p><\/VsBilgi>/, "sunucunun kendi notu açıklama kutusunda");
-  assert.match(veri, /\{edge\.toplayicilar\.length === 0 \? <p className="vs-ipucu">Tanımlı toplayıcı yok\.<\/p> : \(/, "boş ve dolu durumda aynı düğme ve aynı not");
+  const uiCss = oku("../../src/ui/ui.css");   // Faz 2 Adım 3: ortak bileşen kuralları (onay kutusu, odak halkası, kart gövdesi) buraya taşındı; kapsam .vs → .ui
+  assert.match(veri, /<Dugme ana onClick=\{edgeOlustur\}>Toplayıcı anahtarı üret<\/Dugme>\n\s+<\/fieldset>\n\s+<p className="ui-ipucu">Sunucu toplayıcıya komut göndermez; yalnızca okunan veriyi alır\. İptal edilen anahtarla gelen veri reddedilir\.<\/p>/);
+  assert.match(css, /\.vs \.vs-alt-panel fieldset\.rol-alan > \.ui-dugme \{ justify-self: start; \}/, "ızgara hücresine yayılmaz");
+  assert.match(veri, /<Bilgi etiket="Saha toplayıcısı ve anahtar güvenliği"[^\n]*<p>\{edge\.not\}<\/p><\/Bilgi>/, "sunucunun kendi notu açıklama kutusunda");
+  assert.match(veri, /\{edge\.toplayicilar\.length === 0 \? <p className="ui-ipucu">Tanımlı toplayıcı yok\.<\/p> : \(/, "boş ve dolu durumda aynı düğme ve aynı not");
   // beyan notu açıklama cümlesine eklenmez: altında kendi soluk satırı
   assert.match(veri, /<p className="vs-sart-acik" id=\{`vs-sart-\$\{k\.kod\}-acik`\}>\{sartMetni\(k\)\}<\/p>\n\s+\{k\.kaynak === "saha" && k\.not && <p className="vs-sart-beyan">Beyan notu: \{k\.not\}<\/p>\}/);
-  assert.match(css, /\.vs \.vs-sart-beyan \{ grid-column: 2; font-size: var\(--vs-t-kunye\); color: var\(--vs-murekkep-2\); \}/);
+  assert.match(css, /\.vs \.vs-sart-beyan \{ grid-column: 2; font-size: var\(--tr-kunye\); color: var\(--ikincil\); \}/);
   // ilerleme çubuğu: 4 px, görünür iz, yüksek kontrastlı dolgu (iki temada jetondan)
-  assert.match(css, /\.vs \.vs-ilerleme \{ flex: 1 1 240px; min-width: 120px; height: 4px; background: var\(--vs-iz\); overflow: hidden; \}/); assert.match(css, /\.vs \.vs-ilerleme i \{ display: block; height: 100%; background: var\(--vs-vurgu\);/);
-  assert.equal((css.match(/--vs-iz: #[0-9A-F]{6};/g) ?? []).length, 2, "iz rengi açık ve koyu temada tanımlı");
+  assert.match(css, /\.vs \.vs-ilerleme \{ flex: 1 1 240px; min-width: 120px; height: 4px; background: var\(--iz\); overflow: hidden; \}/); assert.match(css, /\.vs \.vs-ilerleme i \{ display: block; height: 100%; background: var\(--vurgu\);/);
+  // Faz 2 Adım 1: iz rengi genel jeton (index.css); değerler aynı
+  const genelCss = oku("../../src/index.css"); const acikta = (j: string, v: string) => new RegExp(`^:root \\{[^}]*?${j}: ${v};`), koyuda = (j: string, v: string) => new RegExp(`\\[data-tema="koyu"\\] \\{\\n[^}]*?${j}: ${v};`);
+  assert.match(genelCss, acikta("--iz", "#C3C8D0"), "iz rengi açık temada tanımlı"); assert.match(genelCss, koyuda("--iz", "#4B5B75"), "iz rengi koyu temada tanımlı");
   // Kart 2 ölçüt şeridi (onaylı referans): büyük harfli mikro etiket üstte, kalın sayı altta
   assert.match(css, /\.vs \.vs-olcut \{ padding: 9px 12px 10px; min-width: 0; display: flex; flex-direction: column-reverse; gap: 2px; \}/); assert.match(css, /\.vs \.vs-olcut b \{ font-size: 18px; font-weight: 700; line-height: 1\.25; \}/);
-  assert.match(css, /\.vs \.vs-olcut span \{ font-size: var\(--vs-t-mikro\); font-weight: 600; letter-spacing: \.05em; text-transform: uppercase; color: var\(--vs-murekkep-2\); \}/); assert.match(css, /\.vs \.vs-olcut\.dikkat b \{ color: var\(--vs-uyari-m\); \}/, "uyarı hücresinde sayı amber");
+  assert.match(css, /\.vs \.vs-olcut span \{ font-size: var\(--tr-mikro\); font-weight: 600; letter-spacing: \.05em; text-transform: uppercase; color: var\(--ikincil\); \}/); assert.match(css, /\.vs \.vs-olcut\.dikkat b \{ color: var\(--uyari-amber-metin\); \}/, "uyarı hücresinde sayı amber");
   assert.match(veri, /<div className="vs-olcut"><b>\{sayiTr\(golge\.ozet\.n_saat\)\}<\/b><span>saat<\/span><\/div>/, "işaretlemede sayı önce; görünüşte etiket üstte");
   assert.match(css, /\.vs table\.vs-kunye-tablo \{ table-layout: fixed; \}/); assert.match(css, /\.vs \.vs-sut-ad \{ width: 21%; \} \.vs \.vs-sut-durum \{ width: 160px; \} \.vs \.vs-sut-islem \{ width: 270px; \}/, "masaüstünde %21 · kalan · 160 px · 270 px");
   // görsel eşlik (referans görüntüler): nötr rapor tonları onaylı jetonlarla birebir; sekme içi kabuğun genişliğinde; genel stil sızmaz
-  assert.match(css, /--vs-yuzey: #FFFFFF; --vs-dolgu: #EDEFF1; --vs-dolgu-hafif: #F4F5F7;\n\s+--vs-murekkep: #000000; --vs-murekkep-2: #555555; --vs-murekkep-3: #767676;\n\s+--vs-kural: #AAAAAA; --vs-kural-yumusak: #D2D6DC; --vs-kural-hafif: #E4E7EA; --vs-kontrol: #777777;/, "açık tema: yüzey, dolgu, mürekkep ve kural tonları");
-  assert.match(css, /--vs-yuzey: #16253B; --vs-dolgu: #20324C; --vs-dolgu-hafif: #1B2B43;\n\s+--vs-murekkep: #F4F5F7; --vs-murekkep-2: #D2D6DC; --vs-murekkep-3: #A5ADBA;\n\s+--vs-kural: #4B5B75; --vs-kural-yumusak: #364863; --vs-kural-hafif: #2A3A54; --vs-kontrol: #7C8BA4;/, "koyu tema: aynı aile tersine");
+  // Faz 2 Adım 1: palet genel jeton katmanında (index.css); sekmenin gördüğü değerler aynı
+  for (const [j, v] of [["--kart", "#FFFFFF"], ["--dolgu", "#EDEFF1"], ["--dolgu-hafif", "#F4F5F7"], ["--metin", "#000000"], ["--ikincil", "#555555"], ["--silik", "#767676"], ["--kenar-guclu", "#AAAAAA"], ["--kenar", "#D2D6DC"], ["--kenar-hafif", "#E4E7EA"], ["--kenar-kontrol", "#777777"]]) assert.match(genelCss, acikta(j, v), `açık tema: yüzey, dolgu, mürekkep ve kural tonları (${j})`);
+  for (const [j, v] of [["--kart", "#16253B"], ["--dolgu", "#20324C"], ["--dolgu-hafif", "#1B2B43"], ["--metin", "#F4F5F7"], ["--ikincil", "#D2D6DC"], ["--silik", "#A5ADBA"], ["--kenar-guclu", "#4B5B75"], ["--kenar", "#364863"], ["--kenar-hafif", "#2A3A54"], ["--kenar-kontrol", "#7C8BA4"]]) assert.match(genelCss, koyuda(j, v), `koyu tema: aynı aile tersine (${j})`);
   assert.doesNotMatch(css, /\n\.vs \{[^}]*max-width/, "sekme içi sekme çubuğuyla aynı genişlikte: sabit üst sınır yok");
-  assert.match(css, /\.vs \.snt-defter \.rozet \{ padding: 1px 7px; border: 0; [^}]*font-family: var\(--vs-yazi\); [^}]*letter-spacing: 0; \}/, "genel rozetin kenarlığı, yazı tipi ve harf aralığı sekmeye sızmaz");
+  assert.match(css, /\.vs \.snt-defter \.rozet \{ padding: 1px 7px; border: 0; [^}]*font-family: var\(--font\); [^}]*letter-spacing: 0; \}/, "genel rozetin kenarlığı, yazı tipi ve harf aralığı sekmeye sızmaz");
   assert.match(css, /\.vs table\.veri\.snt-defter th, \.vs table\.veri\.snt-defter td \{ white-space: normal; padding: 8px 10px; /); assert.match(css, /\.vs table\.veri\.snt-defter thead th \{ padding: 6px 10px; /, "defter rapor tablosu ölçülerinde (başlık 6 / 10, hücre 8 / 10)");
-  assert.match(css, /\.vs \.snt-defter-alt \{ display: block; margin-top: 2px; font-size: var\(--vs-t-kunye\); line-height: 1\.45; overflow-wrap: anywhere; \}/); assert.match(css, /\.vs \.snt-defter-alt, \.vs \.snt-defter-bos th, \.vs \.snt-defter-bos td \{ color: var\(--vs-murekkep-2\); \}/, "alt satır ikincil mürekkepte");
-  assert.match(css, /\.vs \.vs-sensor-ekle \{ padding: 14px 16px 16px; border-top: 1px solid var\(--vs-bant-k\); background: var\(--vs-bant\); /);
+  assert.match(css, /\.vs \.snt-defter-alt \{ display: block; margin-top: 2px; font-size: var\(--tr-kunye\); line-height: 1\.45; overflow-wrap: anywhere; \}/); assert.match(css, /\.vs \.snt-defter-alt, \.vs \.snt-defter-bos th, \.vs \.snt-defter-bos td \{ color: var\(--ikincil\); \}/, "alt satır ikincil mürekkepte");
+  assert.match(css, /\.vs \.vs-sensor-ekle \{ padding: 14px 16px 16px; border-top: 1px solid var\(--bant-kenar\); background: var\(--bant\); /);
   // şeridin yüzeyi ve çizgisi: açıkta önceki değerler (nötr açık ton + yumuşak kural), koyuda kart yüzeyinden bir basamak yukarı (dolgu) + tablo kuralı
-  assert.match(css, /--vs-bant: #F4F5F7; --vs-bant-k: #D2D6DC;/, "açık tema: şerit eskisiyle aynı ton"); assert.match(css, /--vs-bant: #20324C; --vs-bant-k: #4B5B75;/, "koyu tema: şerit kart yüzeyinden (#16253B) ayrışır"); assert.match(css, /\.vs \.vs-sensor-form \{ display: grid; grid-template-columns: repeat\(12, minmax\(0, 1fr\)\); gap: 10px 12px; align-items: end; \}/, "form kendi kutusunu çizmez: alanlar tabloyla aynı 16 px hizasında");
-  assert.match(css, /\.vs \.vs-tablo \.vs-seri-kaynak \{ display: block; margin-top: 1px; font-size: 11\.5px; font-weight: 400; line-height: 1\.35; color: var\(--vs-murekkep-2\); white-space: nowrap; \}/, "kaynak, sayının altında kendi satırında; hücre sağa hizalı olduğu için o da sağda");
-  assert.match(css, /\.vs \.vs-tablo\.vs-taban-hiza td \{ vertical-align: baseline; \}/, "iki satırlı hücre varken satırdaki sayılar aynı taban çizgisinde");
+  assert.match(genelCss, /^:root \{[^}]*?--bant: #F4F5F7; --bant-kenar: #D2D6DC;/, "açık tema: şerit eskisiyle aynı ton"); assert.match(genelCss, /\[data-tema="koyu"\] \{\n[^}]*?--bant: #20324C; --bant-kenar: #4B5B75;/, "koyu tema: şerit kart yüzeyinden (#16253B) ayrışır"); assert.match(css, /\.vs \.vs-sensor-form \{ display: grid; grid-template-columns: repeat\(12, minmax\(0, 1fr\)\); gap: 10px 12px; align-items: end; \}/, "form kendi kutusunu çizmez: alanlar tabloyla aynı 16 px hizasında");
+  assert.match(css, /\.vs \.ui-tablo \.vs-seri-kaynak \{ display: block; margin-top: 1px; font-size: 12px; font-weight: 400; line-height: 1\.35; color: var\(--ikincil\); white-space: nowrap; \}/, "kaynak, sayının altında kendi satırında; hücre sağa hizalı olduğu için o da sağda");
+  assert.match(css, /\.vs \.ui-tablo\.vs-taban-hiza td \{ vertical-align: baseline; \}/, "iki satırlı hücre varken satırdaki sayılar aynı taban çizgisinde");
   // koyu temada onay kutusu: yerel girdi korunur, yalnız görünüşü çizilir; açık temada tarayıcının kendi kutusu kalır
-  assert.match(css, /\n\.vs input\[type="checkbox"\] \{ margin: 3px 0 0; width: 15px; height: 15px; accent-color: var\(--vs-vurgu\); flex: none; \}/, "açık tema kuralı değişmedi");
-  assert.equal((css.match(/appearance: none/g) ?? []).length, 2, "görünüş sıfırlama yalnız bir kuralda (önekli + öneksiz)"); assert.match(css, /\[data-tema="koyu"\] \.vs input\[type="checkbox"\] \{ -webkit-appearance: none; appearance: none; box-sizing: border-box; [^}]*border: 1px solid var\(--vs-kontrol\); border-radius: var\(--vs-kose-etiket\); background: var\(--vs-yuzey\); cursor: pointer; \}/, "boş kutu: girdi alanlarıyla aynı belirgin kenar");
-  assert.match(css, /\[data-tema="koyu"\] \.vs input\[type="checkbox"\]:checked \{ background: var\(--vs-vurgu\); border-color: var\(--vs-vurgu\); \}/); assert.match(css, /\[data-tema="koyu"\] \.vs input\[type="checkbox"\]:checked::before \{ transform: scale\(1\); \}/, "işaretli kutu: dolu + onay imi");
-  assert.match(css, /\[data-tema="koyu"\] \.vs input\[type="checkbox"\]:not\(:disabled\):hover \{ border-color: var\(--vs-murekkep\); \}/); assert.match(css, /\[data-tema="koyu"\] \.vs input\[type="checkbox"\]:disabled \{ border-color: var\(--vs-pasif-k\); background: var\(--vs-pasif-z\); cursor: not-allowed; \}/);
-  assert.match(css, /\.vs :focus-visible \{ outline: 2px solid var\(--vs-odak\); outline-offset: 2px; border-radius: 1px; \}/, "odak halkası onay kutusunda da geçerli");
-  assert.equal((veri.match(/type="checkbox"/g) ?? []).length, 7, "onay kutuları yerel girdi olarak kalır (özel bileşen yok)"); assert.doesNotMatch(veri, /role="checkbox"/);
+  assert.match(uiCss, /\n\.ui input\[type="checkbox"\] \{ margin: 3px 0 0; width: 15px; height: 15px; accent-color: var\(--vurgu\); flex: none; \}/, "açık tema kuralı değişmedi");
+  assert.equal((uiCss.match(/appearance: none/g) ?? []).length, 2, "görünüş sıfırlama yalnız bir kuralda (önekli + öneksiz)"); assert.match(uiCss, /\[data-tema="koyu"\] \.ui input\[type="checkbox"\] \{ -webkit-appearance: none; appearance: none; box-sizing: border-box; [^}]*border: 1px solid var\(--kenar-kontrol\); border-radius: var\(--r-etiket\); background: var\(--kart\); cursor: pointer; \}/, "boş kutu: girdi alanlarıyla aynı belirgin kenar");
+  assert.match(uiCss, /\[data-tema="koyu"\] \.ui input\[type="checkbox"\]:checked \{ background: var\(--vurgu\); border-color: var\(--vurgu\); \}/); assert.match(uiCss, /\[data-tema="koyu"\] \.ui input\[type="checkbox"\]:checked::before \{ transform: scale\(1\); \}/, "işaretli kutu: dolu + onay imi");
+  assert.match(uiCss, /\[data-tema="koyu"\] \.ui input\[type="checkbox"\]:not\(:disabled\):hover \{ border-color: var\(--metin\); \}/); assert.match(uiCss, /\[data-tema="koyu"\] \.ui input\[type="checkbox"\]:disabled \{ border-color: var\(--pasif-kenar\); background: var\(--pasif-zemin\); cursor: not-allowed; \}/);
+  assert.match(uiCss, /\.ui :focus-visible \{ outline: 2px solid var\(--odak\); outline-offset: 2px; border-radius: 1px; \}/, "odak halkası onay kutusunda da geçerli");
+  // Faz 2 Adım 3: yedi onay kutusunun dördü ortak OnayKutusu bileşeninden çizilir; bileşen de yerel <input type="checkbox"> basar (rol taklidi yok)
+  assert.equal((veri.match(/type="checkbox"/g) ?? []).length + (veri.match(/<OnayKutusu[ >]/g) ?? []).length, 7, "onay kutuları yerel girdi olarak kalır");
+  const onay = oku("../../src/ui/OnayKutusu.tsx"); assert.match(onay, /<input type="checkbox" \{\.\.\.girdi\} \/>/, "ortak bileşen yerel girdi basar"); assert.doesNotMatch(veri + onay, /role="checkbox"/);
   // özet şeridi etiketi: referans etiketiyle aynı ölçü, tek satır
-  assert.match(css, /\.vs \.vs-ozet-deger \.vs-rozet \{ flex: none; padding: 1px 7px; border-radius: var\(--vs-kose-etiket\); font-size: 11\.5px; font-weight: 600; line-height: 1\.55; white-space: nowrap; \}/); assert.match(css, /\.vs \.vs-ozet-deger \{ display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 16px; font-weight: 700; line-height: 1\.35;/, "etiket değerle dikey ortalı");
-  assert.match(css, /\.vs \.vs-govde\.vs-ayrac \{ padding-top: 14px; border-top: 1px solid var\(--vs-kural-yumusak\); \}/); assert.match(css, /\.vs \.vs-govde\.vs-defter-bolum \{ padding-bottom: 12px; \}/);
+  assert.match(css, /\.vs \.vs-ozet-deger \.ui-rozet \{ flex: none; padding: 1px 7px; border-radius: var\(--r-etiket\); font-size: 12px; font-weight: 600; line-height: 1\.55; white-space: nowrap; \}/); assert.match(css, /\.vs \.vs-ozet-deger \{ display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 16px; font-weight: 700; line-height: 1\.35;/, "etiket değerle dikey ortalı");
+  assert.match(uiCss, /\.ui \.ui-govde\.ui-ayrac \{ padding-top: 14px; border-top: 1px solid var\(--kenar\); \}/); assert.match(css, /\.vs \.ui-govde\.vs-defter-bolum \{ padding-bottom: 12px; \}/);
   // damga onayının açıklaması (taban koddaki ipucu metni) kaybolmaz: onay kutusunun yanındaki açıklama kutusunda
-  assert.match(veri, /<label className="vs-onay"><input type="checkbox" checked=\{refSaatSonu\} onChange=\{\(e\) => setRefSaatSonu\(e\.target\.checked\)\} \/> damga saat sonunu gösteriyor<\/label>\n\s+<VsBilgi etiket="Saat sonu damgası ne demek" baslik="Saat sonu damgası"><p>Bazı portal dışa aktarımlarında zaman damgası saatin sonunu gösterir \(10:00 satırı 09:00–10:00 üretimidir\)\. İşaretlerseniz damgalar 1 saat geri alınır\.<\/p><\/VsBilgi>/);
-  assert.match(veri, /<details className="vs-cekmece">\n\s+<summary><OkSimgesi \/>Tüm protokol kuralları<\/summary>/, "protokol kuralları çekmecesi kapalı başlar (open yok)");
+  assert.match(veri, /<OnayKutusu checked=\{refSaatSonu\} onChange=\{\(e\) => setRefSaatSonu\(e\.target\.checked\)\}> damga saat sonunu gösteriyor<\/OnayKutusu>\n\s+<Bilgi etiket="Saat sonu damgası ne demek" baslik="Saat sonu damgası"><p>Bazı portal dışa aktarımlarında zaman damgası saatin sonunu gösterir \(10:00 satırı 09:00–10:00 üretimidir\)\. İşaretlerseniz damgalar 1 saat geri alınır\.<\/p><\/Bilgi>/);
+  assert.match(veri, /<details className="ui-cekmece">\n\s+<summary><OkSimgesi \/>Tüm protokol kuralları<\/summary>/, "protokol kuralları çekmecesi kapalı başlar (open yok)");
 });
 
 test("sekme (çizim): canlı kıyas verisi ölçüt şeridi ve olay adayları tablosuyla çizilir; saatlik tablo kapalı çekmecede", () => {
@@ -337,15 +343,15 @@ test("sekme (çizim): canlı kıyas verisi ölçüt şeridi ve olay adayları ta
   assert.equal((html.match(/<div class="vs-olcut(?: dikkat)?">/g) ?? []).length, 4); assert.match(m, /3 saat 2 tam saat ölçümü 1 kısmi saat \(üretim serisine yazılmadı\) 2 saatte fark > 0,5 kWh/);
   assert.match(html, /<b>Tablo 2\.1<\/b><span>Cihaz durumundan olay adayları<\/span><span class="ek">son 72 saat · 288 örnek<\/span>/);
   assert.match(m, /arıza \/ alarm SN-A 11-08 11:30 → 12:15 45 AC kesici açık kayıt yok/);
-  assert.match(html, /<details class="vs-cekmece"><summary>.*?Saatlik kıyas tablosu <span class="vs-say">son 1 saat; özet yukarıda<\/span><\/summary>/);
+  assert.match(html, /<details class="ui-cekmece"><summary>.*?Saatlik kıyas tablosu <span class="ui-say">son 1 saat; özet yukarıda<\/span><\/summary>/);
   assert.match(m, /Modbus \/ SunSpec · SN-A kısmi saat ölçümü · sayac 2\.700,0 3\.590,0 SCADA dosyası −890,0 kısmi saat/);   // eksi işareti U+2212 (sayiTr)
   assert.match(html, /<td class="sayi">3\.590,0<span class="vs-seri-kaynak">SCADA dosyası<\/span><\/td><td class="sayi">−890,0<\/td>/, "üretim serisinin sayısı üst satırda sağa hizalı; satırın kaynağı altında (bilgi korunur)");
-  assert.match(html, /<th class="sayi">Enerji <span class="vs-birim">\[kWh\]<\/span><\/th><th class="sayi">Üretim serisi <span class="vs-birim">\[kWh\]<\/span><\/th><th class="sayi">Fark <span class="vs-birim">\[kWh\]<\/span><\/th>/, "üç sayı sütunu da sağa hizalı; ek sütun yok");
-  assert.match(html, /<table class="vs-tablo vs-taban-hiza">/);
+  assert.match(html, /<th class="sayi">Enerji <span class="ui-birim">\[kWh\]<\/span><\/th><th class="sayi">Üretim serisi <span class="ui-birim">\[kWh\]<\/span><\/th><th class="sayi">Fark <span class="ui-birim">\[kWh\]<\/span><\/th>/, "üç sayı sütunu da sağa hizalı; ek sütun yok");
+  assert.match(html, /<table class="ui-tablo vs-taban-hiza">/);
   const kaynaksiz = ciz(V.VeriSahaSekmesi, OZELLIK({ golge: { ...GOLGE_BOS, saatler: [{ ...SAAT, mevcut: { ...SAAT.mevcut, kaynak: null } }, { ...SAAT, ts_utc: "2026-11-08T07:00:00+00:00", mevcut: null, fark_kwh: null }], ozet: { n_saat: 2, n_tam: 0, n_kismi: 2, n_mevcut: 1, n_fark_05kwh: 1 } }, adaylar: ADAYLAR }));
   assert.match(kaynaksiz, /<td class="sayi">3\.590,0<\/td>/, "kaynak yoksa alt satır çizilmez"); assert.match(kaynaksiz, /<td class="sayi">—<\/td><td class="sayi">—<\/td>/, "üretim serisinde değer yoksa çizgi");
   assert.doesNotMatch(html, /<\/td>\s+<td|<tr>\s+<td/, "tablo satırında boşluk metin düğümü yok");
-  assert.match(html, /<th class="sayi">Enerji <span class="vs-birim">\[kWh\]<\/span><\/th>/, "birim köşeli ayraçta, sayı sütunu sağa hizalı");
+  assert.match(html, /<th class="sayi">Enerji <span class="ui-birim">\[kWh\]<\/span><\/th>/, "birim köşeli ayraçta, sayı sütunu sağa hizalı");
 });
 
 test("sekme (çizim): uç yanıt vermeyince kart gizlenir ve numaralar kayar; okunamadıysa kart gizlenmez; izleyici rolünde alanlar pasif", () => {
@@ -359,13 +365,16 @@ test("sekme (çizim): uç yanıt vermeyince kart gizlenir ve numaralar kayar; ok
   const izleyici = ciz(V.VeriSahaSekmesi, OZELLIK({ yazabilir: false }));
   assert.equal((izleyici.match(/<fieldset class="rol-alan" disabled="">/g) ?? []).length, 2, "kaynak ve sensör alanları (Kart 5 kapalı)"); assert.match(metin(izleyici), /İzleyici rolü: bağlantı ayarları salt okunur\./);
   assert.doesNotMatch(ciz(V.VeriSahaSekmesi, OZELLIK()), /<fieldset class="rol-alan" disabled/);
-  assert.match(ciz(V.VeriSahaSekmesi, OZELLIK({ vadeGecti: true })), /<span class="vs-rozet uyari">vadesi geçen sensör var<\/span>/);
+  assert.match(ciz(V.VeriSahaSekmesi, OZELLIK({ vadeGecti: true })), /<span class="ui-rozet uyari">vadesi geçen sensör var<\/span>/);
 });
 
 // ---------------------------------------------------------------- 6) kaynak ve stil bekçileri
 test("kaynak: sunum bileşenleri API çağırmaz ve stil içe aktarmaz; beyan notu satır içi; beşinci kartın iç çekmeceleri her açılışta kapalı", () => {
-  const veri = oku("../../src/features/santralim/VeriSaha.tsx"), acilir = oku("../../src/features/santralim/Acilir.tsx"), hesap = oku("../../src/features/santralim/veriSahaHesap.ts"), s = oku("../../src/features/santralim/Santralim.tsx");
-  for (const [ad, k] of [["VeriSaha.tsx", yorumsuz(veri)], ["Acilir.tsx", yorumsuz(acilir)], ["veriSahaHesap.ts", yorumsuz(hesap)]] as const) {
+  const veri = oku("../../src/features/santralim/VeriSaha.tsx"), acilir = oku("../../src/ui/Acilir.tsx"), hesap = oku("../../src/features/santralim/veriSahaHesap.ts"), s = oku("../../src/features/santralim/Santralim.tsx");
+  // Faz 2 Adım 3: yasak ortak bileşenlerin tamamına genişledi (src/ui'deki her dosya; Acilir.tsx dahil)
+  const uiDosyalari = readdirSync(new URL("../../src/ui/", import.meta.url)).filter((x) => /\.tsx?$/.test(x));
+  assert.ok(uiDosyalari.includes("Acilir.tsx") && uiDosyalari.length >= 10, `src/ui dosyaları: ${uiDosyalari.join(" ")}`); void acilir;
+  for (const [ad, k] of [["VeriSaha.tsx", yorumsuz(veri)], ["veriSahaHesap.ts", yorumsuz(hesap)], ...uiDosyalari.map((x) => [`ui/${x}`, yorumsuz(oku(`../../src/ui/${x}`))])] as [string, string][]) {
     assert.doesNotMatch(k, /\bapi\.[a-zA-Z]+\(|from "\.\.\/\.\.\/api\/client"/, `${ad}: API çağrısı Santralim.tsx'te kalır`); assert.doesNotMatch(k, /\.css"/, `${ad}: stil içe aktarmaz (Node'da çizilebilir)`);
     assert.doesNotMatch(k, /<select[\s>]/, `${ad}: yerel select yok`); assert.doesNotMatch(k, /fonts\.(googleapis|gstatic)\.com/, ad);
     assert.doesNotMatch(k, /window\.(prompt|alert)\(/, `${ad}: tarayıcı istem penceresi yok`);
@@ -373,7 +382,7 @@ test("kaynak: sunum bileşenleri API çağırmaz ve stil içe aktarmaz; beyan no
   assert.doesNotMatch(hesap, /from "react"|document\.|window\./, "hesap modülü saf: React ve tarayıcı yok");
   // beyan notu: eskiden tarayıcı istem penceresiydi; artık satır içi alan — gövde aynı (tamam + açıklama)
   assert.match(s, /const pilotKapi = \(kod: string, tamam: boolean, aciklama: string \| null\) => \{ setRefMesaj\(null\); api\.pilotKapi\(plantId, kod, \{ tamam, aciklama \}\)\.then\(setPilot\)\.catch\(/);
-  assert.doesNotMatch(s, /window\.prompt\("Beyan notu/); assert.match(veri, /onClick=\{\(\) => \{ pilotKapi\(k\.kod, true, beyan\.not\.trim\(\) \|\| null\); setBeyan\(null\); \}\}>Beyanı kaydet<\/button>/);
+  assert.doesNotMatch(s, /window\.prompt\("Beyan notu/); assert.match(veri, /onClick=\{\(\) => \{ pilotKapi\(k\.kod, true, beyan\.not\.trim\(\) \|\| null\); setBeyan\(null\); \}\}>Beyanı kaydet<\/Dugme>/);
   assert.match(veri, /if \(e\.target\.checked\) setBeyan\(\{ kod: k\.kod, not: "" \}\); else \{ setBeyan\(null\); if \(k\.tamam\) pilotKapi\(k\.kod, false, null\); \}/, "işaret kaldırma doğrudan yazılır; yeni beyan «Beyanı kaydet» ile");
   // Kart 5 gövdesi yalnız açıkken bağlanır: yeniden açıldığında iç çekmeceler kapalı başlar
   assert.match(veri, /\{acik && \(\n\s+<div id="vs-saha-govde">/); assert.match(veri, /const \[sahaAcik, setSahaAcik\] = useState\(false\);/); assert.match(veri, /if \(kod === "saha"\) setSahaAcik\(true\);/);
@@ -386,25 +395,47 @@ test("kaynak: sunum bileşenleri API çağırmaz ve stil içe aktarmaz; beyan no
   assert.match(veri, /<p>\{pilotHaz \? `\$\{pilotHaz\.kunye\.kabul_satiri\}\. ` : ""\}Eksik ve varsayılan alanlar onaylanamaz: önce gerçek değer girilir\. AC sınırı ve ölçüm sınırı tarihli santral bilgilerinden gelir\.<\/p>/, "Kart 3 kuralları ve kabul satırı başlıktaki açıklama kutusunda");
 });
 
-test("stil: veriSaha.css yalnız sekmeye kapsamlı; genel jeton tanımlamaz; cam ve gradyan yok; yazı tipi kendi sunucumuzdan", () => {
-  const css = oku("../../src/features/santralim/veriSaha.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  const govdesiz = css.replace(/@media[^{]*\{/g, "").replace(/\{[^{}]*\}/g, "{}");
-  const secimler = govdesiz.split("{}").map((x) => x.replace(/\}/g, "").trim()).filter(Boolean).flatMap((x) => x.split(",").map((y) => y.trim()));
-  assert.ok(secimler.length > 200, `seçici sayısı: ${secimler.length}`);
-  for (const sec of secimler) assert.match(sec, /^(\[data-tema="koyu"\] )?\.vs(-menu|-kutu)?(?![a-z-])/, `kapsam dışı seçici: ${sec}`);
+test("stil: veriSaha.css yalnız sekmeye, ui.css yalnız rapor yüzeyine kapsamlı; jeton tanımlamazlar; cam ve gradyan yok; yazı tipi kendi sunucumuzdan", () => {
+  // Faz 2 Adım 3 (25.12.2026): ortak bileşen kuralları src/ui/ui.css'e taşındı. Kapsam doğrulaması iki dosyada ayrı ayrı (ve daha dar) uygulanır;
+  // toplam seçici sayısı eşiği aynı (> 200): kural kaybolmadı, yer değiştirdi.
+  const yorumsuzCss = (yol: string) => oku(yol).replace(/\/\*[\s\S]*?\*\//g, "");
+  const secimleri = (kaynak: string) => kaynak.replace(/@media[^{]*\{/g, "").replace(/\{[^{}]*\}/g, "{}").split("{}").map((x) => x.replace(/\}/g, "").trim()).filter(Boolean).flatMap((x) => x.split(",").map((y) => y.trim()));
+  const sekmeCss = yorumsuzCss("../../src/features/santralim/veriSaha.css"), uiCss = yorumsuzCss("../../src/ui/ui.css"); const css = sekmeCss + "\n" + uiCss;
+  const secimler = secimleri(sekmeCss), uiSecimler = secimleri(uiCss);
+  assert.ok(secimler.length + uiSecimler.length > 200, `seçici sayısı: ${secimler.length} + ${uiSecimler.length}`);
+  assert.ok(secimler.length > 100 && uiSecimler.length > 100, "iki dosya da dolu");
+  for (const sec of secimler) assert.match(sec, /^(\[data-tema="koyu"\] )?\.vs(?![a-z-])/, `sekme dosyasında kapsam dışı seçici: ${sec}`);
+  for (const sec of uiSecimler) assert.match(sec, /^(\[data-tema="koyu"\] )?\.ui(-menu|-kutu)?(?![a-z-])/, `ui.css'te kapsam dışı seçici: ${sec}`);
+  assert.doesNotMatch(uiCss, /\.vs\b|vs-/, "ortak stil sekmeye bağlı değil");
   assert.doesNotMatch(css, /:root|(^|[\s,}])(html|body)\b/); assert.doesNotMatch(css, /backdrop-filter|filter\s*:|gradient\(/, "cam / bulanıklık / gradyan yok");
   assert.deepEqual([...new Set([...css.matchAll(/(?:^|[;{\s])(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]).filter((j) => !j.startsWith("--vs-")))], [], "yalnız --vs- önekli jeton tanımlanır (index.css jetonları ezilmez)");
-  assert.deepEqual([...new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]).filter((j) => !j.startsWith("--vs-")))], [], "genel jeton kullanılmaz: sekme kendi jetonlarıyla çizilir");
+  // Faz 2 Adım 1 (25.12.2026, ürün sahibi kararı): sekmenin renkleri genel rapor jetonlarından gelir (index.css, açık ve koyu yüz); yerelde yalnız yazı, ölçek ve köşe
+  // jetonları kalır. Önceki doğrulama («genel jeton kullanılmaz») Faz 1 yalıtımıydı; yerine daha sıkısı: her renk jetonu iki yüzde tanımlı ve dosyada ham renk yok.
+  const genel = [...new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]).filter((j) => !j.startsWith("--vs-")))];
+  assert.ok(genel.length >= 25, `genel jeton sayısı: ${genel.length}`);
+  const taban = oku("../../src/index.css").replace(/\/\*[\s\S]*?\*\//g, ""); const koyuBas = taban.indexOf('[data-tema="koyu"] {');
+  const acikBlok = taban.slice(taban.indexOf(":root {"), taban.indexOf("\n}")), koyuBlok = taban.slice(koyuBas, taban.indexOf("\n}", koyuBas));
+  // yazı, ölçek ve köşe jetonları temaya göre değişmez: yalnız açık blokta tanımlıdır (Adım 2); renk jetonlarının hepsi iki yüzde de tanımlı
+  const temasiz = /^--(font|display|mono|r|rk|r-hap|r-etiket|tr-[a-z]+)$/;
+  for (const j of genel) { assert.match(acikBlok, new RegExp(`${j}:\\s`), `${j} açık yüzde tanımlı`); if (!temasiz.test(j)) assert.match(koyuBlok, new RegExp(`${j}:\\s`), `${j} koyu yüzde tanımlı`); }
+  assert.ok(genel.filter((j) => !temasiz.test(j)).length >= 25, "renk jetonu sayısı");
+  assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch)\(/, "sekme stilinde ham renk yok: renk yalnız genel jetonlardan");
+  // Faz 2 Adım 2 (25.12.2026): yazı, ölçek ve köşe de genel katmanda (--font, --tr-*, --r, --r-etiket); sekme stilinde yerel jeton kalmadı
+  assert.doesNotMatch(css, /--vs-/, "yerel jeton kalmadı: sekme yalnız genel jetonlarla çizilir");
   const tanimli = new Set([...css.matchAll(/(--vs-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
   for (const j of new Set([...css.matchAll(/var\((--vs-[a-z0-9-]+)/g)].map((m) => m[1]))) assert.ok(tanimli.has(j), `${j} tanımlı`);
   assert.match(css, /\.vs \.vs-sart \{ display: grid; grid-template-columns: minmax\(22px, auto\) minmax\(0, 1fr\) auto;/, "«sistem» etiketi sütununu kendi genişliği kadar açar");
-  assert.match(css, /\[data-tema="koyu"\] \.vs, \[data-tema="koyu"\] \.vs-menu, \[data-tema="koyu"\] \.vs-kutu \{\s*color-scheme: dark;/, "koyu temada yerel takvim ve onay kutusu koyu çizilir");
-  assert.match(css, /\.vs-menu \{ position: fixed; z-index: \d+;/);
+  assert.match(uiCss, /\[data-tema="koyu"\] \.ui, \[data-tema="koyu"\] \.ui-menu, \[data-tema="koyu"\] \.ui-kutu \{\s*color-scheme: dark;/, "koyu temada yerel takvim ve onay kutusu koyu çizilir");
+  assert.match(uiCss, /\.ui-menu \{ position: fixed; z-index: \d+;/);
+  assert.match(oku("../../src/shell/panelStil.ts"), /import "\.\.\/ui\/ui\.css";/, "ortak stil panel kabuğuyla birlikte, ekran stillerinden önce iner");
   // yazı tipi: paketten, yalnız bu ekranın parçasında; panel girişi ve vitrin yüklemez
   const s = oku("../../src/features/santralim/Santralim.tsx");
-  for (const agirlik of ["400", "600", "700"]) assert.ok(s.includes(`import "@fontsource/ibm-plex-sans/${agirlik}.css";`), `IBM Plex Sans ${agirlik}`);
+  // Faz 2 Adım 2 (25.12.2026): yazı tipi artık panelin tamamında; içe aktarım Santralim.tsx'ten panel kabuğuyla inen tembel parçaya taşındı (500 ağırlığı eklendi)
+  const stilKatmani = oku("../../src/shell/panelStil.ts");
+  for (const agirlik of ["400", "500", "600", "700"]) assert.ok(stilKatmani.includes(`import "@fontsource/ibm-plex-sans/${agirlik}.css";`), `IBM Plex Sans ${agirlik}`);
+  assert.doesNotMatch(s, /ibm-plex-sans/, "Santralim.tsx yazı tipini kendisi yüklemez");
   assert.match(s, /import "\.\/veriSaha\.css";/); assert.match(oku("../../package.json"), /"@fontsource\/ibm-plex-sans": "\^5\./);
-  for (const giris of ["../../src/fontlar.ts", "../../src/features/vitrin/fontlar.ts", "../../src/index.css", "../../index.html"]) assert.doesNotMatch(oku(giris), /ibm-plex-sans/, `${giris}: açılış yüküne girmez`);
+  for (const giris of ["../../src/fontlar.ts", "../../src/features/vitrin/fontlar.ts", "../../src/index.css", "../../index.html", "../../src/main.tsx", "../../src/shell/Kabuk.tsx"]) assert.doesNotMatch(oku(giris), /ibm-plex-sans/, `${giris}: açılış yüküne girmez`);
   assert.doesNotMatch(css + s, /fonts\.(googleapis|gstatic)\.com/);
   assert.doesNotMatch(oku("../../src/index.css"), /\.vs[\s.{-]|--vs-/, "genel stil dosyasına sekme kuralı eklenmedi");
 });

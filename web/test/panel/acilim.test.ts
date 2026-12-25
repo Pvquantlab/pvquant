@@ -41,7 +41,7 @@ test("Santral ayarları: gelişmiş olanlar katlı, iş kritik satırlar açık;
   // sensör kartı — Faz 1 (25.12.2026): onaylı tek sütun tasarımda envanter ve ekleme formu AÇIK durur (katlama kalktı); vadesi geçen sensör
   // aynı sinyalle (vadeGecti) kart başlığında uyarı etiketi olarak bildirilir
   assert.doesNotMatch(santralim + veriSaha, /<Katla ozet="Sensör envanteri ve ekleme"/);
-  assert.match(veriSaha, /\{vadeGecti && <span className="vs-rozet uyari">vadesi geçen sensör var<\/span>\}/);
+  assert.match(veriSaha, /\{vadeGecti && <Rozet ton="uyari">vadesi geçen sensör var<\/Rozet>\}/);
   assert.match(santralim, /const vadeGecti = !!sens\?\.sensorler\.some\(\(x\) => x\.durum === "gecti"\);/);
   assert.ok(veriSaha.includes("onClick={() => sensKaydet([...(sens?.sensorler ?? [])"), "sensör ekleme formu duruyor");
 });

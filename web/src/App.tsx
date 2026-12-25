@@ -45,7 +45,16 @@ function tembel<P extends object>(yukle: () => Promise<ComponentType<P>>) {
   }
   return Object.assign(Bilesen, { onYukle, /** 18.11 gezinme (Parti A #1): parça inmiş mi — soğuksa geçişte hedef başlıklı iskelet basılır */ hazirMi: () => hazir !== null });
 }
-const Kabuk = tembel(() => import("./shell/Kabuk").then((m) => m.Kabuk));
+/** Faz 2 (25.12.2026): müşteri panelinin yazı tipi IBM Plex Sans. @font-face kuralları kendi tembel parçasındadır (shell/panelStil.ts) ve panel kabuğu
+ *  çizilmeden önce iner; vitrin, giriş ve platform yüklemez. Yazılar inene dek kabuk en çok 1,2 sn bekler (giriş ekranıyla aynı kalıp), sonra yine açılır. */
+function panelYazilari(): Promise<unknown> {
+  return import("./shell/panelStil").then(() => {
+    if (typeof document === "undefined" || !document.fonts?.load) return;
+    const yukle = Promise.all(["400", "500", "600", "700"].map((a) => document.fonts.load(`${a} 15px 'IBM Plex Sans'`, "Aa ğşİ"))).catch(() => {});
+    return Promise.race([yukle, new Promise((coz) => window.setTimeout(coz, 1200))]);
+  });
+}
+const Kabuk = tembel(() => Promise.all([import("./shell/Kabuk"), panelYazilari()]).then(([m]) => m.Kabuk));
 const Santralim = tembel(() => import("./features/santralim/Santralim").then((m) => m.Santralim));
 const GenelBakis = tembel(() => import("./features/genel/GenelBakis").then((m) => m.GenelBakis));   // v2.608 (Faz 5 F5-B): varsayılan açılış
 const Tahminler = tembel(() => import("./features/sayfalar/Tahminler").then((m) => m.Tahminler));

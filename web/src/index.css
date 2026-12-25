@@ -10,7 +10,7 @@
   --marka: #0E7C5A; --marka-acik: #3FB489; --marka-koyu: #0A5C43; --marka-zemin: rgba(14,124,90,.10);
   /* 07.12.2026 Paket 1 (referans tasarım d91301a): RENK ROLLERİ AYRIŞTI — marka (logo) · etkileşim/seçim (--vurgu kobalt) ·
      başarı (--basari-*) · uyarı (--uyari-amber-*) · kritik (--kritik / --uyari ailesi). Yeşil artık yalnız marka ve başarı anlamı taşır. */
-  --vurgu: #1E40AF; --vurgu-metin: #1E40AF; --vurgu-zemin: rgba(30,64,175,.08); --vurgu-r: 30,64,175;   /* bağlantı 8,7 beyaz · tint üstü 7,6 */
+  --vurgu: #16253B; --vurgu-metin: #364863; --vurgu-zemin: rgba(22,37,59,.08); --vurgu-r: 22,37,59;   /* Faz 2 (25.12.2026): etkileşim rengi rapor laciverti; bağlantı arduvaz (kartta 9,3 · zeminde 8,5) */
   --basari-zemin: #E8F3EC;                                                                              /* sağlıklı rozet zemini; metin --basari-metin 6,3 */
   --kritik: #B3452B; --kritik-metin: #FFFFFF;                                                           /* dolu kritik rozet 5,5 */
   --uyari-amber: #B86F05; --uyari-amber-zemin: #FBF0DC; --uyari-amber-metin: #8A5206;                   /* uyarı rozeti 5,7 · eylem metni beyazda 6,4; grafik amberiyle AYRI (jetonlar.md) */
@@ -31,18 +31,31 @@
      (vitrinin #6B7280'i 13 px'te zeminde 4,3:1 kalıyordu; #5B6270 zeminde 5,1 · kartta 6,1).
      Açık zemin nötr gri #E8EAEE: E2'nin mavi-gri kâğıdı (#E3E9F2) vitrinde karşılığı olmayan tek renkti; opak beyaz
      kart/zemin ayrımı 1,20 ile v2.305 hedefinin (≥1,15) üstünde kalır. Kenar #D9DBE1 (zeminde 1,24 görünür). */
-  --zemin: #EAEEF5; --kart: #FFFFFF; --yuzey: rgba(17,24,39,.05); --yuzey2: rgba(17,24,39,.09);   /* 07.12 Paket 1: zemin C (kart/zemin 1,16), tint tabanı metin mürekkebi */
-  --metin: #111827; --ikincil: #3B4458; --soluk: #5F6982;   /* 07.12 Paket 1: metin B (zeminde 15,3 · 8,4 · 4,9+) */
+  --zemin: #F4F5F7; --kart: #FFFFFF; --yuzey: rgba(22,37,59,.05); --yuzey2: rgba(22,37,59,.08);   /* Faz 2 (25.12.2026): nötr rapor zemini; kart ayrımını ince çizgi taşır (kenar/kart 1,46); tint tabanı lacivert */
+  --metin: #000000; --ikincil: #555555; --soluk: #636363;   /* Faz 2: rapor mürekkebi. Soluk her yüzeyde ≥4,5: zemin 5,5 · kart 6,0 · dolgu 5,2 · zemin + yüzey2 4,7 (#767676 zeminde 4,17 kalır; o ton --silik, yalnız kart üstü) */
   --cubuk-vurgu: #166534;
-  --kenar: #D2D9E6; --izgara: rgba(11,14,21,.12);   /* 07.12 Paket 1: kenar C (kartta 1,42) */
+  --kenar: #D2D6DC; --izgara: rgba(22,37,59,.12);   /* Faz 2: nötr ince çizgi (kartta 1,46) */
   /* 15.11.2026 açık tema denetimi (K-004, WCAG 1.4.11): etkileşimli kontrol SINIRI ≥3:1 — kart/tablo ayırıcıları --kenar'da kalır,
      yalnız girdi/seçim/dosya kontrolleri bu jetonu alır. #7A808C: beyaz 3,97 · zemin #E8EAEE 3,29 · yan #F2F3F5 3,57 */
-  --kenar-kontrol: #7A808C;
+  --kenar-kontrol: #777777;   /* Faz 2: kart 4,48 · zemin 4,11 (kontrol sınırı ≥3) */
   /* 22.10 ikinci denetim: yan menü zeminden bir ton açık (#F2F3F5) — ayrım yalnız 1 px çizgiden gelmiyor; soluk metin 5,5:1 */
-  --yan: #F3F5FA; --yan-metin: #3B4458; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: rgba(11,14,21,.12);   /* 07.12 Paket 1: yan C; etkin öğe kobalt tint */
+  --yan: #FFFFFF; --yan-metin: #555555; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: #D2D6DC;   /* Faz 2: yan menü, üst çubuk ve telemetri kart yüzeyinde; zeminden ince çizgiyle ayrılır */
+  /* Faz 2 (25.12.2026) — RAPOR DİLİ JETONLARI (kaynak: onaylı «Veri ve Saha Bağlantısı» tasarımı). Opak dolgu iki kademe; üç çizgi kademesi
+     (güçlü: tablo kuralı ve sekme şeridi · --kenar: kart · hafif: iç ayraç); etkin olmayan kontrol üçlüsü; odak; menü ve açıklama kutusu yüzeyleri.
+     --silik YALNIZ kart yüzeyinde (yer tutucu, üçüncül not): kartta 4,54, zeminde kullanılmaz. --hata YALNIZ gerçek hata ve doğrulama uyarısı. */
+  --dolgu: #EDEFF1; --dolgu-hafif: #F4F5F7; --silik: #767676;
+  --kenar-guclu: #AAAAAA; --kenar-hafif: #E4E7EA;
+  --vurgu-2: #364863; --vurgu-ustu: #FFFFFF; --baglanti-ustu: #000000; --odak: #16253B; --halka: rgba(22,37,59,.22);
+  --pasif-metin: #6E6E6E; --pasif-zemin: #F4F5F7; --pasif-kenar: #D2D6DC;
+  --iz: #C3C8D0; --bant: #F4F5F7; --bant-kenar: #D2D6DC;
+  --menu-zemin: #FFFFFF; --menu-kenar: #AAAAAA; --menu-etkin: #EDEFF1; --golge-menu: 0 4px 14px rgba(0,0,0,.12); --golge-kutu: 0 6px 20px rgba(0,0,0,.14);
+  --hata: #CC0000;
   /* v2.306: gövde ailesi Inter — küçük punto okunurluğunda ölçülen en dolgun aile
      (x-yüksekliği 0,546 · x/cap 0,750). Mono eşi ayrı karar; şimdilik Plex Mono. */
-  --font: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  /* Faz 2 (25.12.2026, ürün sahibi kararı): müşteri panelinin TEK ailesi IBM Plex Sans (rapor dili). 16.11 «tek aile Inter» kararının yerine geçer;
+     Inter yığında yedek olarak kalır. Dosyalar tembel parçada (shell/panelStil.ts): vitrin, giriş ve platform yüklemez; o yüzler aşağıdaki
+     sabit blokta Inter'de kalır. Ağırlıklar 400/500/600/700: 450 → 400, 550 → 600, 650 → 700 çizilir. */
+  --font: 'IBM Plex Sans', 'Inter Variable', 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
   /* 22.10: başlık/etiket/düğme/KPI ailesi = vitrinin TEK ailesi Inter Tight (Inter'in sıkı kesimi; dosyalar
      vitrin fontlar.ts'ten zaten ana pakette — ek bayt yok). Space Grotesk kalktı (iki woff2 daha az iner).
      Gövde ve tablo 12–14 px'te Inter Variable kalır: optik boyut ekseni küçük puntoda harfleri açar; Inter Tight
@@ -51,7 +64,7 @@
   /* 16.11 TEK AİLE (sayısal tipografi raporu kararı): panelde başlık/KPI/etiket/düğme de Inter Variable — optik boyut
      ekseni ≥28 px'te zaten sıkı çizim verir; Inter Tight yalnız vitrinde kalır. Rakam biçimi KPI, tablo ve gövdede
      birebir aynı. Plex Mono yalnız kod/anahtar/kimlik (.kod, .cip-kod, .kod-duz, .plat-anahtar, .girdi.mono, kbd). */
-  --display: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --display: 'IBM Plex Sans', 'Inter Variable', 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
   /* tip ölçeği (22.10 üçüncü tur — kullanıcı üç brief'te «yazılar küçük»; 2560 px ekranda 14 px gövde fiziksel
      olarak küçük kalıyordu): sayfa 28 · bölüm 21 · kart 16 · gövde 15 · ikincil 13,5 · etiket 12,5 · KPI 32.
@@ -69,8 +82,13 @@
   --t-sayfa-alt: 14.5px; --t-kart-baslik: 17px; --t-kunye-etiket: 14px; --t-kunye-sayi: 16px; --t-not: 13px; --t-nav: 15px; --t-telemetri: 12.5px;
   --w-baslik: 650; --w-sayi: 550; --w-etiket: 450; --w-govde: 500;
   --satir: 1.55;
+  /* Faz 2 (25.12.2026) — RAPOR ÖLÇEĞİ (onaylı tasarım): yeniden tasarlanan ekranlar ve src/ui bileşenleri bu adları kullanır; yukarıdaki --t-* ölçeği
+     henüz taşınmamış sayfalar için aynen durur (yoğunluk kaymasın). Arayüzde 12 px altı metin yok: mikro etiket de 12. */
+  --tr-baslik: 22px; --tr-bolum: 17px; --tr-etiket: 14px; --tr-govde: 14px; --tr-ikincil: 13px; --tr-tablo: 12.5px; --tr-kunye: 12px; --tr-mikro: 12px;
   /* köşe ölçeği (22.10): kontrol 8 · kart 12 · hap 999 — vitrinin hap düğmesi/çipi panelde de aynı */
-  --r: 8px; --rk: 12px; --r-hap: 999px;
+  /* Faz 2 (25.12.2026): rapor dilinin keskin köşesi — kontrol, kart ve eski «hap» rolleri 3 px; durum etiketi 2 px (dikdörtgen, hap değil).
+     Gerçek daireler (nokta, avatar, radyo imi) jeton kullanmaz. Platform, giriş ve vitrin 8 / 12 / 999 değerinde sabit. */
+  --r: 3px; --rk: 3px; --r-hap: 3px; --r-etiket: 2px;
   /* hero grafik murekkepleri (ProductionForecastChart --chart-* uzayini okur):
      D karari — mavi = tahmin ailesi (brief §3.4'un ozgun dili), amber = YALNIZ
      gerceklesen, AC limiti notr. */
@@ -116,11 +134,11 @@
      2,99 ile düşer, filiz 5,98 ile geçer. 'koyu' adlı jeton gece yüzünde
      bilerek AÇIK tondur (hover parlar) — mevcut kalıp korundu. */
   --marka: #3FB489; --marka-acik: #63C9A3; --marka-koyu: #8FD4B4; --marka-r: 63,180,137;
-  --vurgu: #7FA6FF; --vurgu-metin: #9DBBFF; --vurgu-zemin: rgba(127,166,255,.12); --vurgu-r: 127,166,255;   /* 07.12 Paket 1 */
-  --basari-zemin: rgba(123,217,163,.12);
-  --kritik: #E9846A; --kritik-metin: #090D16;
-  --uyari-amber: #E3B06A; --uyari-amber-zemin: #2A2416; --uyari-amber-metin: #E3B06A;
-  --kbd-metin: #9AA3B5;   /* 07.12 Paket 3: kbd zemini kart C üstünde 4,45 → 5,3 */
+  --vurgu: #F4F5F7; --vurgu-metin: #DCE8FF; --vurgu-zemin: rgba(190,210,250,.12); --vurgu-r: 190,210,250;   /* Faz 2 (25.12.2026): koyuda vurgu açık mürekkep, bağlantı buz mavisi (kartta 12,5) */
+  --basari-zemin: rgba(123,217,163,.14);
+  --kritik: #E9846A; --kritik-metin: #0E1826;
+  --uyari-amber: #E3B06A; --uyari-amber-zemin: rgba(227,176,106,.16); --uyari-amber-metin: #E3B06A;
+  --kbd-metin: #A5ADBA;   /* Faz 2: soluk mürekkeple aynı (kart + yüzey2 üstünde 5,2) */
   --notr: #7C8BA1; --notr-acik: #94A3B8; --notr-r: 124,139,161;
   --amber-metin: #ECB35C;
   /* v2.309 — koyu yüzde kırmızı/yeşil METİN hiç yeniden tanımlanmamıştı: #C9502E kart
@@ -136,13 +154,21 @@
      Kenar beyaz .12 (kartta 1,32 görünür). Metin beyaz · ikincil #D2D5DC (12,3:1) · soluk #A3A9B4 (7,7:1). */
   /* 22.10 üçüncü tur (kullanıcı: «koyu temada yüzeyler birbirine çok yakın»): üç kademe — zemin #0B0E15,
      yan menü #10131B, kart #181B23 (kart/zemin 1,07→1,12); iç yüzey .07, kenar .14. Siyaha kaymadan ayrım. */
-  --zemin: #090D16; --kart: #1A1F2E; --yuzey: rgba(255,255,255,.07); --yuzey2: rgba(255,255,255,.11);   /* 07.12 Paket 1: zemin C / kart C (1,18) */
-  --marka-zemin: rgba(63,180,137,.14); --amber-zemin: #2A2014; --uyari-zemin: #2E1A16;
-  --metin: #F2F4F8; --ikincil: #B7BFCF; --soluk: #9AA3B5;   /* 07.12 Paket 1: metin B (kartta 14,9 · 8,9 · 5,5). T2 (19.12.2026): soluk #8C95A8 → #9AA3B5 — kart-içi yüzeyde (--yuzey, KPI/olcut) 4,44 < 4,5 idi; şimdi kart 6,5 · yüzey 5,3 · yüzey2 4,6; ikincil (8,9) ile kademe korunur */
+  --zemin: #0E1826; --kart: #16253B; --yuzey: rgba(190,210,250,.06); --yuzey2: rgba(190,210,250,.11);   /* Faz 2 (25.12.2026): rapor laciverti — zemin / kart (1,16); iç yüzey buz mavisi tint */
+  --marka-zemin: rgba(63,180,137,.14); --amber-zemin: #333534; --uyari-zemin: #343242;   /* Faz 2: lacivert kart üstünde %14 karışımın opak karşılığı */
+  --metin: #F4F5F7; --ikincil: #D2D6DC; --soluk: #A5ADBA;   /* Faz 2: kartta 14,1 · 10,6 · 6,8; kart + yüzey2 üstünde soluk 5,2 */
   --cubuk-vurgu: #86EFAC;
-  --kenar: #2F3749; --izgara: rgba(255,255,255,.11);   /* 07.12 Paket 1: kenar C (kartta 1,38) */
-  --kenar-kontrol: rgba(255,255,255,.38);   /* 15.11: kart #181B23 üstünde 3,58 · zemin 4,01 */
-  --yan: #0F1420; --yan-metin: #B7BFCF; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: rgba(255,255,255,.10);   /* 07.12 Paket 1: yan C */
+  --kenar: #364863; --izgara: rgba(190,210,250,.11);   /* Faz 2: kartta 1,66 */
+  --kenar-kontrol: #7C8BA4;   /* Faz 2: kart 4,47 · zemin 5,17 */
+  --yan: #16253B; --yan-metin: #D2D6DC; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: #364863;   /* Faz 2: kart yüzeyi */
+  /* Faz 2 (25.12.2026): rapor dili jetonlarının koyu değerleri (adlar ve roller açık yüzle aynı) */
+  --dolgu: #20324C; --dolgu-hafif: #1B2B43; --silik: #A5ADBA;
+  --kenar-guclu: #4B5B75; --kenar-hafif: #2A3A54;
+  --vurgu-2: #D2D6DC; --vurgu-ustu: #16253B; --baglanti-ustu: #FFFFFF; --odak: #BED2FA; --halka: rgba(190,210,250,.30);
+  --pasif-metin: #8D9AB1; --pasif-zemin: #1B2B43; --pasif-kenar: #2F4160;
+  --iz: #4B5B75; --bant: #20324C; --bant-kenar: #4B5B75;
+  --menu-zemin: #20324C; --menu-kenar: #7C8BA4; --menu-etkin: #2F4567; --golge-menu: 0 6px 18px rgba(0,0,0,.45); --golge-kutu: none;
+  --hata: #FF9A9A;
   --chart-p50-future: #7CB1E8;
   --chart-p50-past: #5E8DBF;   /* 23.10 altıncı tur: geçmiş P50 soluk ton (4,9:1 kart üstünde) */
   --chart-band-future: rgba(124,177,232,.26);
@@ -160,7 +186,7 @@
   --chart-baseline: rgba(255,255,255,.34);
   --chart-axis-text: #A3A9B4;
   --chart-unit: #A3A9B4;
-  --chart-surface: #181B23;
+  --chart-surface: #16253B;   /* Faz 2: grafik kart yüzeyinde çizilir (kontrast bekçisi: test/grafik/jeton.test.ts) */
   --chart-muted: #A3A9B4;
   --chart-gece: rgba(255,255,255,.09);
   --chart-p50-strong: #9CC7F2;
@@ -171,6 +197,25 @@
   --ch-eksik: rgba(124,139,161,.18);
   --ch-gy-yaz: #22C55E; --ch-gy-eki: #A3A9B4; --ch-gy-kis: #8290A3;
   --pi-metin: #FFFFFF;
+}
+/* Faz 2 (25.12.2026) — MÜŞTERİ PANELİ DIŞINDAKİ YÜZLER SABİT. Platform (data-yuz="platform"), giriş ekranları (.giris: müşteri girişi, platform girişi,
+   parola yenileme) ve vitrin (.vt) yukarıdaki iki bloğun Faz 2'den ÖNCEKİ değerlerini okur. Seçiciler :where() ile ek özgüllük taşımaz: bu iki blok
+   eski açık ve koyu bloğun basamaktaki yerini birebir tutar, platformun kendi blokları (aşağıda) eskisi gibi üstüne yazar. Yalnız Faz 2'de değeri
+   değişen jetonlar burada; değerler elle değiştirilmez, bu yüzler yeniden tasarlandığında blok kalkar. Bekçi: test/panel/faz2-tasarim-sistemi.test.ts */
+:root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {
+  --vurgu: #1E40AF; --vurgu-metin: #1E40AF; --vurgu-zemin: rgba(30,64,175,.08); --vurgu-r: 30,64,175; --basari-zemin: #E8F3EC;
+  --kritik-metin: #FFFFFF; --uyari-amber-zemin: #FBF0DC; --amber-zemin: #FDF1DE; --uyari-zemin: #FBEEEA; --zemin: #EAEEF5; --kart: #FFFFFF;
+  --yuzey: rgba(17,24,39,.05); --yuzey2: rgba(17,24,39,.09); --metin: #111827; --ikincil: #3B4458; --soluk: #5F6982; --kenar: #D2D9E6;
+  --izgara: rgba(11,14,21,.12); --kenar-kontrol: #7A808C; --yan: #F3F5FA; --yan-metin: #3B4458; --yan-cizgi: rgba(11,14,21,.12);
+  --font: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif; --display: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --kbd-metin: var(--soluk); --r: 8px; --rk: 12px; --r-hap: 999px; --chart-surface: #FFFFFF;
+}
+[data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {
+  --vurgu: #7FA6FF; --vurgu-metin: #9DBBFF; --vurgu-zemin: rgba(127,166,255,.12); --vurgu-r: 127,166,255; --basari-zemin: rgba(123,217,163,.12);
+  --kritik-metin: #090D16; --uyari-amber-zemin: #2A2416; --amber-zemin: #2A2014; --uyari-zemin: #2E1A16; --zemin: #090D16; --kart: #1A1F2E;
+  --yuzey: rgba(255,255,255,.07); --yuzey2: rgba(255,255,255,.11); --metin: #F2F4F8; --ikincil: #B7BFCF; --soluk: #9AA3B5; --kenar: #2F3749;
+  --izgara: rgba(255,255,255,.11); --kenar-kontrol: rgba(255,255,255,.38); --yan: #0F1420; --yan-metin: #B7BFCF; --yan-cizgi: rgba(255,255,255,.10);
+  --kbd-metin: #9AA3B5; --chart-surface: #181B23;
 }
 
 * { box-sizing: border-box; }
@@ -1048,7 +1093,7 @@ body { background: var(--zemin); }
   overflow-y: auto; padding-bottom: 24px; }
 [data-tema="koyu"] .palet-ort { background: rgba(3,8,16,.55); }
 .palet { width: min(440px, calc(100vw - 32px)); background: var(--kart);
-  border: 1px solid var(--kenar); border-radius: 16px; overflow: hidden;
+  border: 1px solid var(--kenar); border-radius: var(--rk); overflow: hidden;
   box-shadow: 0 18px 48px rgba(3,8,16,.28); }
 /* v2.308: 8 alanlı santral formu 440px'te tek sütuna dizilip taşıyordu.
    .palet'ten SONRA gelmeli — aynı özgüllükte kaynak sırası kazanır. */
@@ -1195,7 +1240,7 @@ body { background: var(--zemin); }
 .zil-panel { position: absolute; top: 46px; right: 0; z-index: 40;
   width: min(360px, calc(100vw - 24px));
   background: var(--kart); border: 1px solid var(--kenar);
-  border-radius: 16px; overflow: hidden;
+  border-radius: var(--rk); overflow: hidden;
   display: flex; flex-direction: column;
   box-shadow: 0 18px 48px rgba(3, 8, 16, .28); }
 .zil-govde { overflow-y: auto; max-height: min(420px, 62vh); }
@@ -1690,6 +1735,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .pf-sorumluluk b { color: var(--metin); font-weight: 600; }
 .pf-tur-hap { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: var(--r-hap); font-size: var(--t-kucuk); font-weight: 600; background: var(--fem-plan-bant); color: var(--fem-plan); }
 .pf-tur-hap.analitik { background: var(--yuzey2); color: var(--ikincil); }
+[data-tema="koyu"] .pf-tur-hap:not(.analitik) { color: var(--vurgu-metin); }   /* Faz 2 (25.12.2026): koyuda plan mavisi kendi bant zemininde 3,5:1 kalıyordu; bağlantı mürekkebiyle 7,2:1 */
 .pf-sekmeler { display: flex; gap: 24px; border-bottom: 1px solid var(--kenar); overflow-x: auto; scrollbar-width: none; }
 .pf-sekmeler::-webkit-scrollbar { display: none; }
 .pf-sekmeler button { position: relative; flex: 0 0 auto; display: grid; gap: 1px; border: 0; background: none; padding: 10px 0 12px; font-family: var(--font); color: var(--soluk); cursor: pointer; white-space: nowrap; text-align: left; }

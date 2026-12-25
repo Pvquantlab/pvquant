@@ -1,12 +1,55 @@
 # Jetonlar — iki yüz, tek sözleşme
 
 Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
-- Panel: `web/src/index.css` (`:root` + koyu yüz blokları) — N0–N900 mürekkep merdiveni,
-  `--chart-*` uzayı, `--font` (Inter Variable), `--display` (16.11'den beri panelde = `--font`), `--mono` (IBM Plex Mono — YALNIZ kod/anahtar/kimlik). Gövde düzeyinde `tabular-nums`.
+- Panel: `web/src/index.css` (`:root` + koyu yüz blokları) — **Faz 2'den (25.12.2026) beri müşteri paneli RAPOR DİLİNDE** (aşağıda
+  «Rapor dili»): `--font` = `--display` = IBM Plex Sans, `--mono` (IBM Plex Mono — YALNIZ kod/anahtar/kimlik), `--chart-*` uzayı.
+  Gövde düzeyinde `tabular-nums`. Platform (`/yonetim`), giriş ekranları ve vitrin gövdesi aynı dosyadaki iki `:where()` bloğuyla
+  Faz 2 öncesi değerleri okur (Inter Variable, 8 / 12 / 999 köşe, eski palet).
 - Vitrin: `web/src/features/vitrin/vitrin.css` — `--vt-*` uzayı. Kök blok (satır 1–60) tarihsel;
   13.10.2026 «JUA KATMANI» tipografi ve zemin sistemini verir (mürekkep #0B0E15, gövde #404551, koyu zemin #0B0E15,
   tek aile Inter Tight; kaynak envanter: Desktop/jua/jua-tasarim-envanteri.md).
   **24.12.2026'dan beri dosyanın SONUNDAKİ «MKT01 KATMANI» kazanır (ürün sahibi kararı, aşağıda «Vitrin üç renk»).**
+
+## Rapor dili — müşteri panelinin jeton katmanı (Faz 2, 25.12.2026; ürün sahibi kararı)
+
+Kaynak: onaylı «Veri ve Saha Bağlantısı» tasarımı (Solargis'in sakin rapor dili: nötr zemin, ince çizgi, lacivert mürekkep). Müşteri
+panelinin 18 sayfası bu değerlerden çizilir; **bu bölüm aşağıdaki eski bölümlerin müşteri paneli için geçerli güncel hâlidir** (eski
+bölümler platform ve giriş yüzünün değerlerini ve rol ayrımının gerekçesini belgeler). Bekçi: `web/test/panel/faz2-tasarim-sistemi.test.ts`.
+
+| Rol | Jeton | Açık | Koyu | Kural |
+|---|---|---|---|---|
+| Zemin · kart · yan menü | `--zemin` · `--kart` · `--yan` | #F4F5F7 · #FFFFFF · #FFFFFF | #0E1826 · #16253B · #16253B | kart ayrımını gölge değil ince çizgi taşır (kart/zemin açık 1,09 · koyu 1,16) |
+| Opak dolgu | `--dolgu` · `--dolgu-hafif` | #EDEFF1 · #F4F5F7 | #20324C · #1B2B43 | tablo başlığı, nötr etiket, üzerine gelince; saydam tint gerekiyorsa `--yuzey` / `--yuzey2` |
+| Mürekkep | `--metin` · `--ikincil` · `--soluk` | #000000 · #555555 · #636363 | #F4F5F7 · #D2D6DC · #A5ADBA | üçü de HER yüzeyde ≥ 4,5 : 1 (zemin + yüzey2 dahil) |
+| Üçüncül mürekkep | `--silik` | #767676 | #A5ADBA | YALNIZ kart yüzeyinde (yer tutucu, üçüncül not): açık zeminde 4,17 kalır |
+| Çizgi | `--kenar-guclu` · `--kenar` · `--kenar-hafif` | #AAAAAA · #D2D6DC · #E4E7EA | #4B5B75 · #364863 · #2A3A54 | güçlü: tablo kuralı, sekme ve özet şeridi · kenar: kart · hafif: kart içi ayraç |
+| Kontrol sınırı | `--kenar-kontrol` | #777777 | #7C8BA4 | girdi, seçim, onay kutusu: kartta 4,48 / 4,47 (≥ 3 : 1) |
+| Vurgu (eylem, seçim) | `--vurgu` · `--vurgu-ustu` · `--vurgu-2` | #16253B · #FFFFFF · #364863 | #F4F5F7 · #16253B · #D2D6DC | birincil düğme dolgusu / üstündeki metin / üzerine gelince; etkin sekme çizgisi `--odak` |
+| Bağlantı | `--vurgu-metin` · `--baglanti-ustu` | #364863 · #000000 | #DCE8FF · #FFFFFF | altı çizili; üzerine gelince koyulaşır |
+| Odak | `--odak` · `--halka` | #16253B · rgba(22,37,59,.22) | #BED2FA · rgba(190,210,250,.30) | 2 px halka; vurgulanan kartta 3 px yumuşak halka |
+| Etkin olmayan | `--pasif-metin` · `--pasif-zemin` · `--pasif-kenar` | #6E6E6E · #F4F5F7 · #D2D6DC | #8D9AB1 · #1B2B43 · #2F4160 | soluk ama okunur (≥ 4,5 : 1); üzerine gelince değişmez |
+| Başarı · uyarı | `--basari-*` · `--uyari-amber-*` | #166534 / #E8F3EC · #8A5206 / #FBF0DC | #7BD9A3 / %14 · #E3B06A / %16 | durum etiketi; grafik amberiyle AYRI (aşağıda) |
+| Hata | `--hata` | #CC0000 | #FF9A9A | YALNIZ gerçek hata ve doğrulama uyarısı |
+| İnce iz · şerit | `--iz` · `--bant` / `--bant-kenar` | #C3C8D0 · #F4F5F7 / #D2D6DC | #4B5B75 · #20324C / #4B5B75 | ilerleme çubuğunun boş kısmı · kart içi ekleme şeridi |
+| Yükseltilmiş yüzey | `--menu-*`, `--golge-menu`, `--golge-kutu` | beyaz + hafif gölge | #20324C, kutuda gölge yok | gölge YALNIZ açılır menü ve açıklama kutusunda, jetondan |
+
+- **Yazı tipi:** IBM Plex Sans 400 / 500 / 600 / 700 (`--font` = `--display`; yığında Inter yedek). Dosyalar `web/src/shell/panelStil.ts`
+  tembel parçasında, panel kabuğuyla iner (kabuk yazılar için en çok 1,2 sn bekler). `Kabuk.tsx` giriş demetinde olduğu için içe aktarım
+  oraya KONMAZ. Eski kurallardaki 450 / 550 / 650 ağırlıkları 400 / 600 / 700 çizilir. 16.11.2026 «tek aile Inter» kararı müşteri panelinde
+  bu kararla değişti; «tek aile» ilkesi sürüyor (başlık, gövde, tablo, KPI aynı aile; mono yalnız kod).
+- **Rapor ölçeği** (yeniden tasarlanan ekranlar ve `src/ui`): `--tr-baslik` 22 · `--tr-bolum` 17 · `--tr-etiket` 14 · `--tr-govde` 14 ·
+  `--tr-ikincil` 13 · `--tr-tablo` 12,5 · `--tr-kunye` 12 · `--tr-mikro` 12 (büyük harfli mikro etiket). Eski `--t-*` ölçeği
+  taşınmamış sayfalar için aynen durur. **12 px altında metin yok** (tasarımdaki 11 ve 11,5 px puntolar 12'ye çekildi).
+- **Köşe:** `--r` = `--rk` = `--r-hap` = 3 px, `--r-etiket` 2 px (durum etiketi dikdörtgendir, hap değil). Gerçek daireler (nokta,
+  avatar, radyo imi) jeton kullanmaz. Komut paleti ve alarm penceresi `--rk`.
+- **Sabit yüzler:** platform, giriş (`.giris`) ve vitrin (`.vt`) için `:root:where([data-yuz="platform"], :has(.giris), :has(.vt))` ve
+  koyu eşi, Faz 2'de değeri değişen HER jetonun eski değerini taşır; `:where()` ek özgüllük vermez, platformun kendi blokları eskisi
+  gibi üstüne yazar. Müşteri jetonunun değeri değişirse eski değer bu bloğa ve testteki `ESKI_ACIK` / `ESKI_KOYU` tablosuna eklenir.
+- **Stil dosyası kuralı:** `web/src/ui/ui.css` ve yeniden tasarlanan ekran CSS'leri jeton TANIMLAMAZ; ham renk, gradyan, cam ve jeton dışı
+  gölge içermez; kullandığı her jeton `index.css`'te tanımlıdır. Yeni ekranın CSS'i testteki `RAPOR_STILLERI` listesine eklenir.
+- **Bilinen kalanlar (25.12.2026):** taşınmamış sayfalarda platformla ortak kurallardan gelen 12 px altı dört öğe türü (klavye kısayolu
+  etiketi, eski bilgi simgesi, iki küçük not); Finansal etki ve Portföy'ün kendi `--fem-*` jetonları (kobalt plan rengi); tahmin
+  grafiğinin (`.k2`) ölçümle kilitli kendi koyu yüzeyi. Bu ekranlar yeniden tasarlanırken rapor diline alınır.
 
 ## Veri renk sözleşmesi (İHLAL EDİLEMEZ)
 
@@ -50,6 +93,9 @@ Palet kilitli: **koyu lacivert + gök mavisi + amber**, zeminler nötr (beyaz / 
 
 ## Renk rolleri (07.12.2026, Paket 1 — referans tasarım d91301a; `web/src/index.css :root` ve `[data-tema="koyu"]`)
 
+> **Faz 2 (25.12.2026):** rol ayrımı aynen geçerli; müşteri panelindeki DEĞERLER yukarıdaki «Rapor dili» tablosundadır (ör. etkileşim rengi
+> kobalt #1E40AF yerine rapor laciverti #16253B). Aşağıdaki onaltılık değerler platform ve giriş yüzünde sürer.
+
 Beş rol, beş ayrı jeton ailesi; bir rolün jetonu başka role verilmez:
 | Rol | Jetonlar | Açık | Koyu | Kullanım |
 |---|---|---|---|---|
@@ -65,6 +111,9 @@ Mürekkep ve yüzey (metin B · zemin C · kart C · kenar C · yan C): `--metin
 Nötr/eksik/doğrulanmamış veri renk taşımaz (`--yuzey` + `--ikincil` + `--kenar`). Platform yüzü mürekkep/zemin jetonları ve açık «Ara yol» teması değişmedi.
 
 ## Tipografi rolleri
+
+> **Faz 2 (25.12.2026):** müşteri panelinde aile IBM Plex Sans, köşe 3 px (hap yok). Aşağıdaki «Panel» sütunu platform ve giriş yüzü
+> ile henüz taşınmamış kuralların ölçülerini belgeler; yeni ekranlar «Rapor dili» ölçeğini kullanır.
 
 | Rol | Panel | Vitrin |
 |---|---|---|
@@ -106,7 +155,8 @@ Nötr/eksik/doğrulanmamış veri renk taşımaz (`--yuzey` + `--ikincil` + `--k
   amber sözleşmesi. Gölge ölçeği `--vt-golge-*` yalnız yükselme anlamında (menü/pencere).
 - Köşe ölçeği: vitrin `--vt-r-xs..l/tam` (jua katmanı: r-m 24, r-l 28; altbilgi üst köşe 50; düğme 999); panel (22.10)
   `--r` 8 kontrol/girdi · `--rk` 12 kart/KPI · `--r-hap` 999 düğme/çip/sekme/segment/arama · pencere (palet, zil) 16;
-  yeni köşe değeri icat edilmez.
+  yeni köşe değeri icat edilmez. **Faz 2 (25.12.2026): müşteri panelinde `--r` = `--rk` = `--r-hap` = 3 px, etiket 2 px, pencere `--rk`;
+  8 / 12 / 999 platform ve giriş yüzünde sürer.**
 - Panel yerleşimi (22.10): yan menü 236 px; `.icerik` max 1600 px, ana sütunda ORTALANIR (margin auto), dolgu 28/36,
   mobil 16; ızgara oluğu 16; kart dolgusu 20/22; satır içi `minmax(Npx, 1fr)` daima `minmax(min(Npx, 100%), 1fr)`.
 - **Boşluk ritmi C (07.12.2026 Paket 4, referans d91301a):** `.icerik` 24/32/64 (≤900: 16/16/56) · sayfa başlığı altı 18 (alt metin üstü 4) · kart dolgusu 16/20 ·
@@ -123,6 +173,7 @@ veri bekleniyor / doğrulanamadı / uygulanmıyor `.rozet-notr`. Yanıp sönme y
 
 ## Kontrol sınırı jetonu (15.11.2026, açık tema bağımsız denetimi)
 
+**Faz 2 (25.12.2026): müşteri panelinde açık #777777 (kart 4,48 · zemin 4,11), koyu #7C8BA4 (kart 4,47); aşağıdaki değerler platform ve giriş yüzünde.**
 `--kenar-kontrol` yalnız ETKİLEŞİMLİ kontrol sınırı içindir (girdi, seçici, metin alanı, dosya düğmesi): açık #7A808C (beyaz 3,97 · zemin 3,29 ·
 yan 3,57), koyu rgba(255,255,255,.38) (kart 3,58), platform açık #7A7A80 (4,27) — WCAG 1.4.11 ≥3:1. Kart/tablo ayırıcıları `--kenar`'da
 kalır (ince çizgi dili). Placeholder `--soluk` tam opak (6,1:1). Arayüzde 12 px altı METİN yok (`.rozet-kucuk` 12, `.kpi-delta` 12,

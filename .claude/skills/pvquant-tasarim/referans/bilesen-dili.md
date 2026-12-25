@@ -7,6 +7,27 @@ Alternatif merdiveni (önce bunlar denenır): satır içi değer → tablo özet
 anotasyonu → künye çipi → tek-yüzey kesit hücresi (TL bölümü emsali) → en son kart.
 Kart-içinde-kart (2+ seviye çerçeve/gölge) yasak.
 
+## Rapor bileşenleri — `web/src/ui/` (Faz 2, 25.12.2026)
+
+Yeniden tasarlanan her müşteri ekranı bileşenlerini buradan alır; ekranın kök öğesi `ui` sınıfını taşır (rapor yüzeyi kabı: aile, punto,
+mürekkep, odak halkası oradan gelir). Ortak stil `ui/ui.css` panel kabuğuyla iner; ekran kendi CSS'inde yalnız YERLEŞİMİNİ yazar ve ortak
+bileşenin görünüşünü kopyalamaz. Bileşenler stil içe aktarmaz (Node'da çizilir), ekranlara ve API'ye bağlanmaz.
+
+| Bileşen | Ne zaman | Ne zaman KULLANMA / kural |
+|---|---|---|
+| `Kart` | numaralı bölüm: başlık + isteğe bağlı durum etiketi, açıklama düğmesi, sağ araçlar; gövde `ui-govde` bölümleri | kart içinde kart yok; bölümü ayırmak için `ui-govde ui-ayrac` (ince çizgi) |
+| `Rozet` · `Cip` | kısa durum etiketi (1–3 sözcük): `ton="ok"` sağlıklı/tamam, `ton="uyari"` dikkat, tonsuz nötr · çerçeveli sayım çipi | cümle yazılmaz (uzun metin gerekiyorsa `sar` ya da açıklama satırı); renk yalnız anlam taşır, süs değil |
+| `Dugme` | `ana`: ekranın birincil eylemi · `kucuk`: tablo ve araç satırı | `ana` ekranda en çok bir kez; bağlantı gibi davranan eylem `ui-baglanti` |
+| `Girdi` · `Alan` | metin girdisi · etiketi ve kontrolü tek `<label>` altında toplayan alan | yer tutucu açıklama yerine geçmez; hata yalnız `hatali` + görünür neden satırı (`ui-durum hata`) |
+| `OnayKutusu` | açık rıza ve seçenek; yerel `<input type="checkbox">` basar | rol taklidi (`role="checkbox"`) yok; açıklaması uzunsa `Bilgi` etiketin DIŞINDA durur (tıklaması kutuyu değiştirmez) |
+| `Tablo` · `TabloEtiketi` | yalnız yatay kurallı veri tablosu; «Tablo 2.1 Başlık» numarası kartın numarasını izler | sayı sütunu `sayi` sınıfıyla sağa; satıra özgü ikincil bilgi sayının YANINA değil ALTINA; dar ekranda `ui-kaydir` |
+| `Bilgi` | uzun açıklama: ⓘ düğmesinin arkasındaki kutu (sayfa gövdesine bağlanır; Esc, dışarı tıklama, kaydırma kapatır) | karar için gereken bilgi kutuya saklanmaz; görünür kalır |
+| `Acilir` | seçim listesi: yalnız-seçim birleşik kutusu (klavye, yazarak atlama, gruplu seçenek) | serbest metin araması gerekmiyorsa; iki seçenekli durumda parçalı düğme ya da onay kutusu |
+
+Eski `features/sayfalar/parcalar.tsx` (`Kart`, `Kpi`, `Sayfa` …) taşınmamış sayfaların parçasıdır ve aynen durur; yeni ekran onu değil
+`src/ui`'yi kullanır, eski bileşen yeni ekrana KOPYALANMAZ. Yeni bir ortak bileşen gerekiyorsa `src/ui`'ye eklenir, stili `ui.css`'e
+(`.ui` kapsamı, `ui-` öneki), dosyası `web/test/panel/dil.test.ts` listesine girer. İlk örnek ekran: `features/santralim/VeriSaha.tsx`.
+
 ## KPI kalıbı
 
 `değer (mono, tabular, birimli) + çapa (Δ hedef/dün/bant) + pencere etiketi`.
@@ -53,7 +74,8 @@ Ayna/karşılaştırma tablosu: role=table + ✓ hücrelerinde alt-metin kuralı
 
 - Semantik aileler (07.12.2026 Paket 1, jetonlar.md «Renk rolleri»): kritik `--kritik`/`--uyari(-metin)` (kırmızı, dolu rozet + tehlike) ·
   dikkat/uyarı `--uyari-amber-*` (amber tint + mürekkep; grafik amberiyle AYRI jeton) · sağlıklı `--basari-*` (düşük doygunluk yeşil; marka değil) ·
-  eksik/doğrulanmamış nötr (`--yuzey` + `--ikincil`). Koyu yüz türevleri tanımlı. Seçim/odak rengi semantik değildir: `--vurgu` (kobalt).
+  eksik/doğrulanmamış nötr (`--yuzey` + `--ikincil`). Koyu yüz türevleri tanımlı. Seçim/odak rengi semantik değildir: `--vurgu` (müşteri panelinde
+  Faz 2'den beri rapor laciverti, odak `--odak`; platformda kobalt).
 - Durum çipi: nokta + mono etiket; yanıp sönme yasak; alarm rozeti yalnız okunmamış sayısı.
 - Dolu/primary düğme sayfada EN FAZLA bir; gerisi outline/ghost.
 

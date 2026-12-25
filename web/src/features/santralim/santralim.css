@@ -9,25 +9,25 @@
 /* ── kalıcı başlık: ad + tek satır künye ─────────────────────────────────────────────────────────────────────────── */
 .snt-bas { display: grid; gap: 8px; min-width: 0; }
 .snt-bas-ust { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
-.snt-bas-ust h1 { min-width: 0; overflow-wrap: anywhere; }
+.snt-bas-ust h1 { min-width: 0; overflow-wrap: anywhere; font-size: var(--tr-baslik); font-weight: 700; line-height: 1.25; letter-spacing: 0; }   /* Faz 2: rapor dilinin santral başlığı */
 .snt-bas-sag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .snt-bas-kunye { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; margin: 0; }
 .snt-bas-kunye > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.snt-bas-kunye dt { font-size: var(--t-etiket); font-weight: 500; color: var(--soluk); }
-.snt-bas-kunye dd { margin: 0; font-size: var(--t-veri); font-weight: 500; color: var(--metin); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.snt-bas-kunye dt { font-size: var(--tr-ikincil); font-weight: 400; color: var(--ikincil); }
+.snt-bas-kunye dd { margin: 0; font-size: var(--tr-ikincil); font-weight: 600; color: var(--metin); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .snt-bas-iskelet { width: 76px; }
 .snt-eksik { color: var(--soluk); font-weight: 400; }
 
 /* ── sekme şeridi (emsal: .fem-sekmeler / .pf-sekmeler) ──────────────────────────────────────────────────────────── */
-.snt-sekmeler { display: flex; gap: 4px; border-bottom: 1px solid var(--kenar); overflow-x: auto; scrollbar-width: none; }
+.snt-sekmeler { display: flex; gap: 4px; border-bottom: 1px solid var(--kenar-guclu); overflow-x: auto; scrollbar-width: none; }   /* Faz 2: sekme şeridi rapor dilinin güçlü kuralıyla (tablo ve özet şeridi çizgisi) */
 .snt-sekmeler::-webkit-scrollbar { display: none; }
-.snt-sekmeler > button, .snt-sekmeler > span { position: relative; flex: 0 0 auto; padding: 10px 14px 11px; border: 0; background: none;
-  font-family: var(--font); font-size: var(--t-govde); font-weight: 500; color: var(--ikincil); white-space: nowrap; border-radius: var(--r) var(--r) 0 0; }
+.snt-sekmeler > button, .snt-sekmeler > span { position: relative; flex: 0 0 auto; padding: 8px 14px 9px; border: 0; background: none;
+  font-family: var(--font); font-size: var(--tr-govde); font-weight: 400; color: var(--ikincil); white-space: nowrap; border-radius: var(--r) var(--r) 0 0; }
 .snt-sekmeler > button { cursor: pointer; }
 .snt-sekmeler > button:hover { color: var(--metin); background: var(--yuzey); }
-.snt-sekmeler > button[aria-selected="true"], .snt-sekmeler > span.etkin { color: var(--metin); }
-.snt-sekmeler > button[aria-selected="true"]::after, .snt-sekmeler > span.etkin::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px;
-  background: var(--vurgu); border-radius: 1px; }
+.snt-sekmeler > button[aria-selected="true"], .snt-sekmeler > span.etkin { color: var(--metin); font-weight: 700; }
+.snt-sekmeler > button[aria-selected="true"]::after, .snt-sekmeler > span.etkin::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+  background: var(--odak); }
 .snt-sekmeler > button:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; }
 
 /* ── gösterge şeridi: dört hücre, tek çerçeve ────────────────────────────────────────────────────────────────────── */
