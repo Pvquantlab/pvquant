@@ -1,0 +1,76 @@
+{
+ "_http": 200,
+ "govde": {
+  "belgeler": [],
+  "isaret": "borç −, alacak +",
+  "kalemler": [
+   {
+    "ad": "Grup enerji dengesizlik tutarı",
+    "kod": "GRUP_EDT"
+   },
+   {
+    "ad": "Bireysel enerji dengesizlik tutarı",
+    "kod": "BIREYSEL_EDT"
+   },
+   {
+    "ad": "Kesinleşmiş üretim planından sapma tutarı",
+    "kod": "KUPST"
+   },
+   {
+    "ad": "Geçmişe dönük düzeltme kalemi",
+    "kod": "GDDK"
+   },
+   {
+    "ad": "Piyasa işletim ücreti",
+    "kod": "PIU"
+   }
+  ],
+  "kaynak_turleri": [
+   {
+    "ad": "EPYS dışa aktarımı (beyan)",
+    "kod": "epys_disa_aktarim"
+   },
+   {
+    "ad": "Kurum bildirimi (beyan)",
+    "kod": "kurum_bildirimi"
+   },
+   {
+    "ad": "Elle hazırlanan tablo",
+    "kod": "elle_hazirlanan"
+   },
+   {
+    "ad": "Diğer",
+    "kod": "diger"
+   }
+  ],
+  "not": "Belge, hesabın ve sözleşme dağılımının üzerine yazmaz. Kaynak türü beyandır. Sütun eşleme adaydır; resmî biçimle uyumu gerçek örnekle sınanmadı.",
+  "portfoy": {
+   "ad": "Örnek DSG",
+   "dsg_kodu": "D-WEB",
+   "id": "3c9f39f4-3c03-4045-944d-2a593ede71aa",
+   "tur": "dsg"
+  },
+  "roller": [
+   "grup",
+   "donem",
+   "versiyon_donemi",
+   "revizyon",
+   "kalem",
+   "yon",
+   "tutar",
+   "kesinti",
+   "net",
+   "organizasyon",
+   "organizasyon_kodu",
+   "satir_turu"
+  ],
+  "takvim": {
+   "donem": "2026-11",
+   "nihai": "2026-12-15",
+   "nihai_kaydi": false,
+   "nihai_notu": null,
+   "on_bildirim": "2026-12-11",
+   "on_bildirim_notu": "Ön bildirim günü için metinde tatil kayması yok."
+  }
+ }
+}

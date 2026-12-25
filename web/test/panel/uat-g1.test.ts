@@ -83,7 +83,9 @@ test("G1-C: KGÜP 422 gerekçesi ve diğer hatalar boş durumdan ayrı; Aylık 4
 // ---------------------------------------------------------------- G2 (UAT video 21.11: Y-2, Y-4, Y-6, O-1, O-2, O-3, O-8, O-10) ----------
 test("G2: SCADA metni koşullu, Portföy «tahmin hazır», dar sütun tabloları tam satır, kpi-alt yok, çip tek satır", () => {
   const s = oku("../../src/features/santralim/Santralim.tsx");
-  assert.match(s, /\{!\(o\.saglik\?\.son_scada_iso && gunAnahtari\(Date\.parse\(o\.saglik\.son_scada_iso\), o\.tz\) === gunAnahtari\(Date\.now\(\), o\.tz\)\) && \([^\n]*\n\s*<p className="t-ikincil"[^>]*>\s*Gerçekleşen üretimi görmek için bugünün SCADA verisini yükleyin\./, "Y-2: bugün ölçüm varken metin yok (ham ISO + gunAnahtari)");
+  // UI03 (24.12): koşul adlandırıldı (bugunScadaVar) ve paragraf, grafik altı durum satırında «Veri yükleme» bağlantısına dönüştü; kural aynı (bugün ölçüm varken çağrı yok)
+  assert.match(s, /const bugunScadaVar = !!\(o\.saglik\?\.son_scada_iso && gunAnahtari\(Date\.parse\(o\.saglik\.son_scada_iso\), o\.tz\) === gunAnahtari\(Date\.now\(\), o\.tz\)\);/, "Y-2: bugün ölçüm var mı (ham ISO + gunAnahtari)");
+  assert.match(s, /\{!bugunScadaVar && <a className="snt-baglanti" href=\{`#veri\/\$\{plantId\}`\}>Bugünün SCADA verisini yükle<\/a>\}/, "Y-2: bugün ölçüm varken çağrı yok");
   assert.match(oku("../../src/api/client.ts"), /son_scada: trTarih\(sonScada\), son_scada_iso: sonScada \?\? null,/, "Y-2: uyarlaOzet ham ISO taşır");
   assert.match(oku("../../src/api/types.ts"), /son_scada_iso\?: string \| null;/);
   const p = oku("../../src/features/sayfalar/portfoy/KgupHazirlik.tsx");   // Faz 3 tur 2 P7: KGÜP hazırlık kartı Portfoy.tsx'ten Genel bakış'a taşındı (bileşen dosyası)

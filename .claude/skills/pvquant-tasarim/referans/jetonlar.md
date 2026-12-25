@@ -4,9 +4,9 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
 - Panel: `web/src/index.css` (`:root` + koyu yüz blokları) — N0–N900 mürekkep merdiveni,
   `--chart-*` uzayı, `--font` (Inter Variable), `--display` (16.11'den beri panelde = `--font`), `--mono` (IBM Plex Mono — YALNIZ kod/anahtar/kimlik). Gövde düzeyinde `tabular-nums`.
 - Vitrin: `web/src/features/vitrin/vitrin.css` — `--vt-*` uzayı. Kök blok (satır 1–60) tarihsel;
-  **13.10.2026'dan beri dosyanın SONUNDAKİ «JUA KATMANI» kazanır**: mürekkep #0B0E15, gövde #404551,
-  koyu zemin #0B0E15 (hero #05070C), krem bant #FEF0E6, eylem #B11F47 yalnız odak halkasında,
-  tek aile Inter Tight. Kaynak envanter: Desktop/jua/jua-tasarim-envanteri.md.
+  13.10.2026 «JUA KATMANI» tipografi ve zemin sistemini verir (mürekkep #0B0E15, gövde #404551, koyu zemin #0B0E15,
+  tek aile Inter Tight; kaynak envanter: Desktop/jua/jua-tasarim-envanteri.md).
+  **24.12.2026'dan beri dosyanın SONUNDAKİ «MKT01 KATMANI» kazanır (ürün sahibi kararı, aşağıda «Vitrin üç renk»).**
 
 ## Veri renk sözleşmesi (İHLAL EDİLEMEZ)
 
@@ -26,8 +26,25 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
   (daha koyu, AA metin-komşuluğu) kullanılır. Kural: «amber tek ANLAM, zemine göre iki ton»;
   üçüncü bir amber tonu icat edilmez, iki ton birbirinin zeminine taşınmaz.
 - **Grafik katmanı jetonları (29–30.11.2026, grafik-p0-tahmin):** `--chart-gece` (gece şeridi; açık rgba(11,14,21,.045) / koyu rgba(255,255,255,.05) — ızgaradan soluk, veri rengi değil). `--chart-actual` ÖLÇÜLDÜ: #E8940A beyaz kartta 2,42:1 (<3:1) → açık yüz #C27803 (3,51:1), koyu yüz #E8940A (7,11:1) — iki-amber kararının panel uygulaması, anlam aynı. Grafik katmanında (`web/src/grafik/`) hex/rgb literal YASAK; bekçi `web/test/grafik/jeton.test.ts` (jeton varlığı + kontrast). **30.11 görsel partisi:** bant alfaları yükseltildi (açık dış .14→.20, iç .28→.42; koyu .18→.26, .34→.48), gün sınırı .16→.26, gece .045→.07 / .09 — «soluk/çamur» bulgusu; 15g görünümü günlük ENERJİ çubuğu (kWh/MWh) + P10–P90 bıyığı; grafik kromu `.tahmin-grafigi .tg-*` sınıfları (KPI şeridi, lejant+araç çubuğu, not). **30.11 yeniden tasarım (referans temelli, A/B):** `--chart-p50-strong` (gelecek P50 güçlü mürekkep; açık #1B4F8F 7,0:1, koyu #9CC7F2), `--chart-gun-cift` (çift gün zebra, Yön B), `--chart-gece-raf` (eksen üstü gece rafı, Yön B), `--t-kpi-grafik` 24 px; gün adı ikinci eksende («30 Kas Pzt»), saat ekseni 00:00 yazmaz; AC etiketi kutulu; yön seçimi `?yon=A|B` / `localStorage.pvq_grafik_yon` (karar sonrası tek yön kalır, diğeri silinir).
-- **Eylem #B11F47 (vitrin):** yalnız düğme/bağlantı/odak; dekor ve grafikte yasak
-  (tek istisna: R24 h1 vurgusu — emsaller.md).
+- **Eylem (vitrin):** 24.12.2026'dan beri lacivert `--vt-eylem: var(--vt-lacivert)` (#0B1B3C; koyu zeminde odak ve ok
+  `--vt-gece-eylem: var(--vt-gok)`). Ahududu #B11F47 KALKTI (odak halkası, atlama bağlantısı, etkin sekme çizgisi dahil).
+  Kural aynı: eylem rengi yalnız düğme/bağlantı/odak; dekor ve grafikte yasak. R24 h1 vurgusu artık `--vt-gok-koyu`.
+
+## Vitrin üç renk (MKT01, 24.12.2026 — ürün sahibi kararı; `vitrin.css` sonu «MKT01 KATMANI»)
+
+Palet kilitli: **koyu lacivert + gök mavisi + amber**, zeminler nötr (beyaz / buz / koyu). Yeni renk icat edilmedi:
+| Jeton | Değer | Kaynağı | Kullanım |
+|---|---|---|---|
+| `--vt-lacivert` / `--vt-lacivert-acik` | #0B1B3C / #12305F | `--vt-ust-murekkep` ve üst çubuk CTA hover tonu | birincil düğme (açık zemin), eylem/odak |
+| `--vt-gok` | #8FD3FF | `--vt-jua-gok` | koyu zeminde vurgu, bağlantı oku, odak |
+| `--vt-gok-koyu` | #1B4F8F | panel `--chart-p50-strong` (açık) | açık zeminde h1 vurgusu (büyük başlık) |
+| `--vt-buz` | #EEF3FA | 15.10 «Dört adım» zemini | `--vt-bant` (krem #FEF0E6 KALKTI); kenarlar nötr gri #D9DDE4 / #C3CAD6 |
+- **Amber sözleşmesi değişmedi:** üçüncü palet rengi amber yalnız gerçekleşen üretimdir; vurgu, düğme ya da süs olarak kullanılmaz.
+- **Kalkanlar (geri gelmez):** lavanta #AA85FF, camgöbeği #0AB8DC, `--vt-jua-hale` (düğme halesi) ve `--vt-jua-metin` (gradyan
+  metin) `none`; koyu zemin radyal ışıkları yalnız gök mavisi (.13 / .09). Giriş ekranının (`index.css .giris-marka`) ışıkları aynı değerlerde.
+- **Ölçek (MKT01 v3):** bölüm başlığı en çok 54 px, hero başlığı en çok 62 px, bölüm dolgusu 108 px, içerik kartı yarıçapı 14 px. Vitrinde bundan büyük başlık ya da daha yuvarlak kart yazılmaz (emsaller «Sakin ölçek»); panel jetonları etkilenmez.
+- **Düğme sistemi tek:** açık zeminde düz lacivert (`.vt-dugme--dolu`), koyu zeminde düz beyaz + lacivert yazı (`.vt-dugme--gece`),
+  ikincil `.vt-dugme--cizgi` lacivert çerçeve; hover yalnız zemin tonu, bulanık gölge/hale YOK. Bekçi: `web/test/vitrin/mkt01.test.ts`.
 
 **T2 (19.12.2026):** koyu `--soluk` #8C95A8 → **#9AA3B5** — kart-içi yüzeyde (`--yuzey` = kart + %7 beyaz; KPI/ölçüt grubu zemini) 13,5 px soluk metin 4,44:1 (< 4,5) ölçüldü; yeni değer kart 6,5 · yüzey 5,3 · yüzey2 4,6; `--ikincil` 8,9 ile üç kademe korunur. Açık tema değişmedi.
 
@@ -84,8 +101,8 @@ Nötr/eksik/doğrulanmamış veri renk taşımaz (`--yuzey` + `--ikincil` + `--k
 - Vitrin (13.10 jua katmanı): üç zemin — beyaz / krem #FEF0E6 / koyu #0B0E15; hero = zemin → video →
   dikey perde (`--vt-jua-perde`, mobil ayrı) → içerik. Koyu yüzeylerde pembe/camgöbeği radyal ışık
   (`--vt-jua-isik`, opaklık .35). Gren ve fotoğraf zeminleri KALKTI. Üst çubuk yüzen cam hap
-  (`--vt-cam-*`; anti-slop istisnası, kullanıcı kararı). Marka ışıkları `--vt-jua-gok/lavanta/camgobegi` (#8FD3FF/#AA85FF/#0AB8DC; jua pembesi santral videosuyla çatıştığı için 13.10'da düştü)
-  yalnız: h1 italik gradyan vurgusu, birincil düğme halesi, radyal ışık. **Şeftali #FABD8F alınmadı** —
+  (`--vt-cam-*`; anti-slop istisnası, kullanıcı kararı). Marka ışıkları 13.10'da `--vt-jua-gok/lavanta/camgobegi` idi;
+  **24.12.2026 (MKT01): yalnız gök mavisi kaldı**, düğme halesi ve gradyan metin kalktı (yukarıda «Vitrin üç renk»). **Şeftali #FABD8F alınmadı** —
   amber sözleşmesi. Gölge ölçeği `--vt-golge-*` yalnız yükselme anlamında (menü/pencere).
 - Köşe ölçeği: vitrin `--vt-r-xs..l/tam` (jua katmanı: r-m 24, r-l 28; altbilgi üst köşe 50; düğme 999); panel (22.10)
   `--r` 8 kontrol/girdi · `--rk` 12 kart/KPI · `--r-hap` 999 düğme/çip/sekme/segment/arama · pencere (palet, zil) 16;
@@ -172,3 +189,28 @@ P50 #8FD3DE, bant #3FA3AF, ölçülen #F0905B) — ölçüm `web/test/grafik/k2/
 - **F2/F3 Finansal Etki Merkezi (02.12.2026):** `--t-kpi-birincil` 40 px — sayfanın tek karar KPI'sı (`.kpi.birincil`, ızgarada iki sütun; ≤700 px tek sütun ve `--t-buyuk`). Risk çubukları ve şelale yalnız mürekkep jetonları (`--metin` alfa, bıyık `--uyari`); veri rengi değildir (mavi = tahmin, amber = gerçekleşen korunur).
 - **Faz 2 UX Finansal Etki Merkezi (02.12.2026):** FEM jetonları `--fem-plan` #1E40AF/#60A5FA (program/tahmin), `--fem-plan-bant`, `--fem-olculen` #B45309/#F59E0B (YALNIZ ölçülen üretim), `--fem-resmi` #166534/#86EFAC + `--fem-resmi-zemin` (resmî/EPİAŞ kaynaklı), `--t-fem-baslik` 22 px (masaüstü sayfa başlığı). İSTİSNA: `.fem` kapsamında odak halkası ve aktif sekme çizgisi kobalt (`--fem-plan`), genel eylem rengi değil — gerekçe 02_NIHAI_TASARIM_KARARLARI §odak; kapsam dışına taşınmaz.
 - **Faz 3 tur 2 P7 — Portföy sayfası (04.12.2026):** `pf-` sınıfları (`web/src/index.css`, «Faz 3 tur 2 P7 Portföy» bloğu) YALNIZ mevcut jetonlarla kuruldu — FEM/Nordic Grid jetonları aynen (`--fem-plan` program/tahmin, `--fem-plan-bant` aralık, `--fem-olculen` YALNIZ gerçekleşen, `--fem-resmi(-zemin)` doğrulandı/resmî), maliyet ve bugün çizgisi `--uyari-metin`, mürekkep merdiveni; yeni ham renk/px/jeton YOK (KPI 28 px = `--t-baslik`, kahraman 40 px = `--t-kpi-birincil`, başlık 22 px = `--t-fem-baslik`). İSTİSNA GENİŞLEDİ (03 §7 K-6 seçenek A): kobalt odak halkası ve aktif sekme çizgisi (`--fem-plan`) `.pf` kapsamında da geçerli; kapsam dışına taşınmaz. Grafikler saf SVG, renk yalnız `pf-svg-*`/`pf-plan-*`/`pf-olculen-*` jeton sınıflarından; bekçi `web/test/panel/portfoy-tasarim.test.ts` (hex/rgb literal 0).
+
+## UI01 (24.12.2026) — Genel bakış yerleşim notu (yeni jeton YOK)
+
+- Yeni renk, köşe, gölge ya da yazı boyutu eklenmedi; `.gb-` bloğu yalnız mevcut jetonları okur (test: `ui01-genel-bakis.test.ts` «jeton disiplini»).
+- `--ic-kenar` bir renk/ölçü jetonu değil, hiza değişkenidir: ana sütunda (`.kabuk > main`) hesaplanır, `.ust` ve `.telemetri` yatay dolgusunu
+  içeriğin kenarına eşitler. Varsayılan `max(32px, (ana sütun − 1840) / 2 + 32px)`; Genel bakışta `max(32px, (ana sütun − 1440) / 2)`.
+- Genel bakış içerik genişliği 1440 px (`.icerik:has(.gb)` 1504 = 1440 + 2 × 32); öbür sayfaların 1840 sınırı ve ≤900 px 16/16/56 kuralı aynen.
+- Yönetici şeridi değeri `--t-baslik` (28) / 500 / tabular; çapa ve alt satır `--t-not` (13) `--ikincil`; dipnot (`.gb-dip`) `--t-not` `--ikincil`
+  (açık temada soluk değil). Satır içi durum noktası 7 px: `--basari` / `--uyari-amber` / `--kritik` / `--soluk`.
+- Saat çubuğu: iz `--chart-p50-strong` %30 (tahmin), dolgu `--chart-actual` (ölçülen saat) — amber sözleşmesi (yalnız gerçekleşen) korunur.
+
+### UI01 v2 (24.12.2026) — mikro tipografi ve yoğunluk (yeni jeton YOK)
+
+- İki uçlu satır (`.gb .kunye`): etiket `--t-kunye-etiket` (14) / 500 / `--metin`; not `--t-not` (13) / 400 / `--ikincil`; değer `.kunye-sayi`
+  (`--t-kunye-sayi` 16 / `--w-sayi`), sağa yaslı, tabular; değer altı (`.gb-deger-alt`) `--t-not`. Satır dolgusu 9 px, sütun aralığı 20 px.
+- Adım şeridi (`.gb-adim`): düğüm 9 px — `--basari` / `--uyari-amber` / `--kritik`; nötr adım 1,5 px `--soluk` halka. Bağlantı ve ayraç 1 px `--izgara`.
+  Adım adı ve durum sözcüğü `--t-kunye-etiket` / 500 (`--metin`; nötr durumda `--ikincil`).
+- Üst yoğunluk (yalnız Genel bakış): başlık → şerit 12 px (`.sayfa-bas:has(+ .gb)`; ortak 18 px aynen), şerit hücresi 11/12 px dolgu; şerit → kart ve
+  kart → kart 12 px. Sayfa başlığının üst konumu değişmez (sayfalar arası geçişte başlık yerinde kalır).
+- Sol özet kutusu (`.yan-ozet`, ölçüm: yan menü iç genişliği 208 px, kaydırma çubuğuyla): oran `.88fr / 1.12fr`, değer 15 px, birim 12 px (taban),
+  etiket 12 px / `.06em`, dolgu 8/7 px. Sağ pay: «PORTFÖY» 10,3 px · «KURULU GÜÇ» 9,5 px · «5 santral» 20,3 px · «328,7 MWp» = «1.250 MWp» 20,4 px;
+  «128 santral» (70,8 px) 72 px'e sığar. `.78fr / 1.22fr` aynı ölçülerle hesaplandı: sol kutu içi 62 px'e iner, «PORTFÖY» (61,7 px) kenara dayanır, «128 santral» kesilir.
+- Portföy KGÜP tablosu (`.gb-kgup`): `table-layout: fixed`, sütunlar %24 / %38 / %20 / %18, son sütun sağa yaslı; satır üstü `--yuzey`.
+- İskelet gerçek yapıyla aynı bileşen ve sınıflardan kurulur (satır boyu elle ayarlanmaz). Ölçüm (1600 px, veriye bağlı ekler çıkarılmış yanıt):
+  iskelet ↔ gerçek kart farkı ≤ 0,6 px, yerleşim kayması kaydı yok. Uyarı şeridi ve portföy cümlesi veriye bağlıdır; iskelet onları bilemez.

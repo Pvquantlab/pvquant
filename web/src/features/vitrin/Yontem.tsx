@@ -8,8 +8,9 @@ import { useDogrulama } from "./useDogrulama";
 import { useCapaKaydir } from "./useCapaKaydir";
 import { useCanlandir } from "./useCanlandir";
 import { TurkiyePiyasasi } from "./TurkiyePiyasasi";
-import { ADIMLAR, METRIKLER } from "./yontem-metni";
+import { ADIMLAR, METRIKLER, KVKK } from "./yontem-metni";
 import { yuzdeTr } from "./bicim";
+import { CAGRI } from "./eylem";
 
 /** /yontem — yöntem ve doğrulama alt sayfası (v2.333; v2.384'te Yön A diline geçti).
  *  Dürüstlük kuralları burada da geçerli: sayı vaat edilmez; canlı değer yalnız kamuya açık
@@ -85,13 +86,28 @@ export function Yontem() {
             </div>
             <div className="vt-eylemler vt-ust-bosluk">
               <a className="vt-dugme vt-dugme--gece" href="/#karne">Açık karneyi görün</a>
-              <a className="vt-dugme vt-dugme--gece-cizgi" href="/#basla">Karnenizi başlatın</a>
+              <a className="vt-dugme vt-dugme--gece-cizgi" href="/#basla">{CAGRI}</a>
             </div>
           </div>
         </section>
 
         {/* 13.10: «Türkiye piyasası / TL karşılığı» bölümü kullanıcı isteğiyle ana sayfadan buraya taşındı */}
         <TurkiyePiyasasi />
+
+        {/* MKT01 (24.12.2026): veri güvenliği ve KVKK çerçevesi — altbilgi, başvuru formu ve giriş ekranı buraya bağlanır.
+            Bu bölüm hukuki aydınlatma metninin kendisi DEĞİLDİR: metin yayımlanınca aynı çapada (#kvkk) yer alır; o güne dek
+            doğrulanabilir teknik ilkeler ve talep yolu yazılır (uydurma hukuki metin, adres ya da sorumlu adı yok). */}
+        <section className="vt-bolum" id="kvkk" aria-labelledby="yt-kvkk" data-canlan="">
+          <div className="vt-kap vt-dar">
+            <h2 className="vt-h2 vt-bolum-bas" id="yt-kvkk">Veri güvenliği ve KVKK</h2>
+            <dl className="vt-tanimlar">
+              {KVKK.map(([ad, tanim]) => (
+                <div key={ad} className="vt-tanim"><dt>{ad}</dt><dd>{tanim}</dd></div>
+              ))}
+            </dl>
+            <p className="vt-not">KVKK aydınlatma metni yayımlandığında bu bölümde yer alacaktır. O zamana dek aydınlatma metni ve veri işleme sorularınız için <a className="vt-bag vt-bag--metin" href="/#basla">başvuru formunu</a> kullanabilirsiniz; talebiniz kurumsal e-posta adresinize yanıtlanır.</p>
+          </div>
+        </section>
       </main>
       <Altbilgi />
     </div>

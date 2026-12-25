@@ -4,6 +4,7 @@ import { Vitrin } from "./features/vitrin/Vitrin";
 import { Yontem } from "./features/vitrin/Yontem";
 import type { SayfaId } from "./shell/Kabuk";
 import { SAYFALAR } from "./shell/Kabuk";
+import { sayfaKimligi } from "./shell/sayfaKimligi";   // F2_02: veriden gelen sayfa kimliği (API yanıtı, adres çubuğu) geçerli kimliğe çözülür
 import { GRUPLAR, SANTRALSIZ } from "./shell/gruplar";   // v2.608 (F5-A): santral seçimi gerektirmeyen sayfalar tek kaynaktan; 18.11: ön yükleme sırası yan menü sırası
 import { Sayfa, SayfaIskeleti } from "./features/sayfalar/parcalar";   // 18.11 gezinme (Parti A #1): geçiş iskeleti hedef sayfanın başlığıyla
 import { api, yeniSurumVar } from "./api/client";   // 19.11 Bulgu 7
@@ -120,13 +121,15 @@ function ozelYol(): boolean {
   return y === "/yonetim" || y.startsWith("/yonetim/") || y === "/yontem" || y === "/parola-yenile" || new URLSearchParams(window.location.search).has("vitrin");
 }
 
+const SAYFA_KIMLIKLERI: readonly SayfaId[] = SAYFALAR.map((s) => s.id);
+
 /** v2.525 (B16): «#takvim/<santral>» → {sayfa, santral}; bilinmeyen sayfa adı yok sayılır */
 function hashBaglanti(): { sayfa?: SayfaId; santral?: string } {
   const h = window.location.hash.replace(/^#\/?/, "").split("?")[0];   // Faz 3 tur 2 P7: #kgup/<santral>?portfoy=&senaryo= — sorgu sayfaya kalır (Kgup önizleme)
   if (!h) return {};
-  const [sayfa, santral] = h.split("/");
-  const bilinen = SAYFALAR.some((s) => s.id === sayfa);
-  return { sayfa: bilinen ? (sayfa as SayfaId) : undefined, santral: santral && /^[A-Za-z0-9-]{1,40}$/.test(santral) ? santral : undefined };
+  const [ham, santral] = h.split("/");
+  const sayfa = sayfaKimligi(ham, SAYFA_KIMLIKLERI);   // F2_02: kaldırılmış kimlik (eski «#portfoy» yer imi) bugünkü sayfasına çözülür; bilinmeyen yok sayılır
+  return { sayfa: sayfa ?? undefined, santral: santral && /^[A-Za-z0-9-]{1,40}$/.test(santral) ? santral : undefined };
 }
 
 export default function App() {
@@ -248,6 +251,10 @@ export default function App() {
     if (PARCALAR[s].hazirMi()) gec();
     else { setBekleyen(s); PARCALAR[s].onYukle().catch(() => {}).then(() => { if (seciliRef.current === s) gec(); }); }
   }, []);
+  // F2_02 (24.12.2026): Genel bakış kartları ayrıntı sayfasının kimliğini SUNUCUDAN alır. Sunucu kuruluş geneli satırında kaldırılmış `portfoy`
+  // kimliğini gönderiyordu; sayfaSec onu denetlemeden `PARCALAR[s].hazirMi` ile okuyup çöküyordu («Portföy» düğmesi). Veriden gelen kimlik önce
+  // çözülür: eski kimlik bugünkü sayfasına gider, tanınmayan kimlikte geçiş yapılmaz.
+  const veridenSayfaSec = useCallback((ham: string) => { const s = sayfaKimligi(ham, SAYFA_KIMLIKLERI); if (s) sayfaSec(s); }, [sayfaSec]);
   // v2.353: kalıcılık TEK yerde — seçim nereden değişirse değişsin (kullanıcı
   // tıklaması, otomatik ilk santral, son santral arşivlenince boşalma) depo
   // izler. Eskiden yalnız elle seçim yazıyordu; otomatik geçişler kaydolmuyordu.
@@ -315,7 +322,7 @@ export default function App() {
       {listeHazir && !plantId && !SANTRALSIZ.includes(sayfa) && <SantralYok />}
       {sayfa === "portfoyler" && <Portfoyler />}   {/* v2.595 (Faz 3 F3-H): santral seçimi gerektirmez */}
       {sayfa === "kurulus" && <Kurulus santralYenile={santralYenile} />}   {/* 26.10 Faz 6 */}
-      {plantId && sayfa === "genel" && <GenelBakis plantId={plantId} git={sayfaSec} />}   {/* v2.608 (Faz 5 F5-B) */}
+      {plantId && sayfa === "genel" && <GenelBakis plantId={plantId} git={veridenSayfaSec} />}   {/* v2.608 (Faz 5 F5-B) */}
       {plantId && sayfa === "santralim" && <Santralim plantId={plantId} ad={santralAd} />}   {/* 17.11: iskelet başlığı gerçek adla anında */}
       {plantId && sayfa === "veri" && <VeriYukleme plantId={plantId}
         santralimeGit={() => sayfaSec("santralim")}

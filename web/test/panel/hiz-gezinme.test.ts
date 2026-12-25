@@ -71,9 +71,13 @@ test("Genel bakış: sayfaya özel iskelet dört soru başlığıyla anında; te
   const s = oku("../../src/features/genel/GenelBakis.tsx");
   // 18.11 yükleme düzeltmesi: çerçeve düz işlev (aynı <Sayfa> kökü, dört Kart yerinde kalır), gerçek satır etiketleri; hata durumu iki kademe
   assert.match(s, /if \(o === undefined\) return genelCerceve\(\);/); assert.match(s, /^function genelCerceve\(\) \{/m); assert.doesNotMatch(s, /GenelBakisIskeleti/);
-  assert.match(s, /\["Beklenen üretim", "Bugüne kadar gerçekleşen", "Sapma", "Tahmin yayını", "Son ölçüm", "Ayrıntı"\]/, "ilk kartın koşulsuz satır etiketleri");
-  assert.match(s, /<KunyeIskeleti etiketler=\{ISKELET_SATIR\[k\]\} notSatir=\{2\} \/>/); assert.match(s, /<div className="bos-durum" role="alert"><div className="bos-bas">Genel bakış sunucudan alınamadı<\/div>/);
-  assert.match(s, /const KART_BASLIKLARI = \["Bugün ne kadar üretim bekleniyor\?", "Yarının üretim programı hazır mı\?", "Açık veri ve operasyon riskleri", "Finansal durum nedir\?"\] as const;/);
+  // UI01 (24.12.2026): «Ayrıntı» satırı kart ayağındaki oklu bağlantıya taşındı → iskelet satır listesinden çıktı (bilinçli pin güncellemesi)
+  // UI01 v2 (24.12.2026): «Beklenen üretim» satırı yönetici şeridine taşındı → iskelet satır listesinden çıktı (bilinçli pin güncellemesi)
+  assert.match(s, /\["Bugüne kadar gerçekleşen", "Sapma", "Tahmin yayını", "Son ölçüm"\]/, "ilk kartın koşulsuz satır etiketleri");
+  // UI01 v2 (24.12.2026): iskelet ortak KunyeIskeleti yerine sayfanın kendi iki uçlu satırından (Satir) kurulur — gerçek satırla aynı ızgara, satır boyu yapıdan (bilinçli pin güncellemesi)
+  assert.match(s, /\{ISKELET_SATIR\[k\]\.map\(\(e, i\) => \(\s*<Satir key=\{e \?\? i\} ad=\{e \?\? CUBUK\(148\)\}/); assert.match(s, /<div className="bos-durum" role="alert"><div className="bos-bas">Genel bakış sunucudan alınamadı<\/div>/);
+  // UI01 (24.12.2026): soru cümlesi başlıklar kurumsal başlığa çekildi (bilinçli pin güncellemesi); gerçek kart ve iskelet hâlâ tek sabitten
+  assert.match(s, /const KART_BASLIKLARI = \["Bugünün üretimi", "Yarının programı \(KGÜP\)", "Açık riskler", "Aylık finansal özet"\] as const;/);
   assert.equal((s.match(/baslik=\{KART_BASLIKLARI\[\d\]\}/g) ?? []).length, 4, "dört kart ortak sabitten"); assert.match(s, /const ISKELET_SATIR: readonly \(readonly \(string \| null\)\[\]\)\[\] = \[/);
   assert.match(s, /useState<GenelBakisT \| null \| undefined>\(\(\) => bellekten\.genelBakis\(plantId\)\)/);
   assert.equal((s.match(/api\.genelBakis\(plantId\)/g) ?? []).length, 1, "tek uç");
@@ -382,7 +386,7 @@ test("İstemci bayat-önce: X-Bayat işlenir, geri çekilmeli yeniden isteme, ç
 test("19.11 Bulgu 7: sürüm kayması — X-PVQ-Yazilim ilk görülenle kıyaslanır, sonraki sayfa geçişi bir kez yeniden yükler, Kabuk çipi", () => {
   const cl = oku("../../src/api/client.ts");
   assert.match(cl, /export function surumIsle\(s: string \| null\): void \{\n  if \(!s\) return;\n  if \(ilkSurum === null\) \{ ilkSurum = s; return; \}\n  if \(s !== ilkSurum && !yeniSurum\) \{ yeniSurum = true;/);
-  assert.equal((cl.match(/surumIsle\(y\.headers\.get\("x-pvq-yazilim"\)\)/g) ?? []).length, 4, "getir + gonder + damga yoklaması (boşta duran sekme) + 09.12 M3 tazeGetir (bellek dışı iş yoklaması)");
+  assert.equal((cl.match(/surumIsle\(y\.headers\.get\("x-pvq-yazilim"\)\)/g) ?? []).length, 5, "getir + gonder + damga yoklaması (boşta duran sekme) + 09.12 M3 tazeGetir (bellek dışı iş yoklaması) + 22.12 P6 p6Istek (portföy paketi uçları)");
   assert.doesNotMatch(cl, /headers\.get\("x-pvq-surum"\)/, "X-PVQ-Surum KGÜP arşiv sürümüdür, kayma kıyasında kullanılmaz");
   const app = oku("../../src/App.tsx");
   assert.match(app, /const sayfaSec = useCallback\(\(s: SayfaId\) => \{\n    if \(yeniSurumVar\(\)\) \{[\s\S]{0,700}history\.replaceState\(history\.state, "", `#\$\{s\}[\s\S]{0,80}?\); window\.location\.reload\(\); return;/, "sayfa geçişinde tek sefer yeniden yükleme; hashchange üretmeden");

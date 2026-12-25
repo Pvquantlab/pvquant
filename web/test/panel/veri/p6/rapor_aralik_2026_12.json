@@ -1,0 +1,278 @@
+{
+ "_http": 200,
+ "govde": {
+  "content_sha256": "a4dafae2c1e1f616024ea09e23be0d9cf42e48bc2ca91cabd3e334c49637d421",
+  "generated_at": "2026-12-23T08:22:17+00:00",
+  "kind": "portfolio_monthly",
+  "portfolio": {
+   "capacity": {
+    "installed_kwp_at_end": 1800.0,
+    "installed_kwp_at_start": 1800.0,
+    "member_count": 2
+   },
+   "coverage_test": {
+    "daily": null,
+    "hourly": null,
+    "note": "İleri senaryo tutarı (TL) bu ekranda üretilmez; koşul sağlanırsa Risk ve program alanındaki senaryolarda gösterilir. Geçmiş gerçekleşen tutarlar bu koşula bağlı değildir.",
+    "open": false,
+    "reason": "aynı yayın kuralı ve ufuk: «Gün öncesi tahmin» kuralı için kapsama sınavı yok"
+   },
+   "daily": [
+    {
+     "actual_mwh": 11.991,
+     "day": "2026-12-01",
+     "deviation_mwh": 0.369,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.766,
+     "day": "2026-12-02",
+     "deviation_mwh": 0.145,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.661,
+     "day": "2026-12-03",
+     "deviation_mwh": 0.04,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.581,
+     "day": "2026-12-04",
+     "deviation_mwh": -0.041,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.69,
+     "day": "2026-12-05",
+     "deviation_mwh": 0.069,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.918,
+     "day": "2026-12-06",
+     "deviation_mwh": 0.296,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.959,
+     "day": "2026-12-07",
+     "deviation_mwh": 0.338,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 12.053,
+     "day": "2026-12-08",
+     "deviation_mwh": 0.432,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.653,
+     "day": "2026-12-09",
+     "deviation_mwh": 0.032,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.858,
+     "day": "2026-12-10",
+     "deviation_mwh": 0.236,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 12.119,
+     "day": "2026-12-11",
+     "deviation_mwh": 0.498,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.75,
+     "day": "2026-12-12",
+     "deviation_mwh": 0.128,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    },
+    {
+     "actual_mwh": 11.509,
+     "day": "2026-12-13",
+     "deviation_mwh": -0.112,
+     "expected_hours": 48,
+     "forecast_mwh": 11.622,
+     "measured_hours": 48,
+     "members": 2
+    }
+   ],
+   "deviation": {
+    "actual_common_mwh": 153.509,
+    "common_hours": 624,
+    "definition": "gerçekleşen − tahmin; yalnız ölçüm ve tahminin birlikte bulunduğu saatler",
+    "denominator": "ortak saatlerin tahmin toplamı (MWh)",
+    "forecast_common_mwh": 151.08,
+    "mwh": 2.429,
+    "pct": 1.61
+   },
+   "id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "membership_timeline": [
+    {
+     "actual_mwh": 84.298,
+     "common_hours": 312,
+     "data_note": null,
+     "data_source": "erisim_izni",
+     "days": 31,
+     "end_exclusive": "2027-01-01",
+     "ended_in_period": false,
+     "expected_hours": 312,
+     "forecast_mwh": 83.933,
+     "installed_kwp": 1000.0,
+     "measured_hours": 312,
+     "member": "Üye kaydı A",
+     "plant_id": "2922410b-7b6f-43e7-9a62-b7d1a796485a",
+     "segment": "lisansli_serbest",
+     "source": "beyan",
+     "start": "2026-12-01",
+     "started_in_period": false,
+     "verification": "beyan"
+    },
+    {
+     "actual_mwh": 69.211,
+     "common_hours": 312,
+     "data_note": null,
+     "data_source": "erisim_izni",
+     "days": 31,
+     "end_exclusive": "2027-01-01",
+     "ended_in_period": false,
+     "expected_hours": 312,
+     "forecast_mwh": 67.146,
+     "installed_kwp": 800.0,
+     "measured_hours": 312,
+     "member": "Üye kaydı B",
+     "plant_id": "37a217e3-8d5b-4616-8d52-683a6bdbc0da",
+     "segment": "lisansli_serbest",
+     "source": "beyan",
+     "start": "2026-12-01",
+     "started_in_period": false,
+     "verification": "beyan"
+    }
+   ],
+   "missing": [
+    {
+     "field": "settlement",
+     "member": null,
+     "reason": "Netleşme ve masraf bölümü yalnız DSG portföyünde, DSG dönem kaydından üretilir; bu portföy türünde kayıt tutulmaz."
+    }
+   ],
+   "name": "P-WEB",
+   "notes": [
+    "Dönem sürüyor: rapor tamamlanmamış aydır; 13 / 31 gün kapsandı.",
+    "Eksik değerler boş bırakıldı; 0 yazılmadı.",
+    "Sentetik sınama dışında gerçek kurum belgesiyle doğrulanmadı."
+   ],
+   "period": {
+    "code": "2026-12",
+    "complete": false,
+    "covered_days": 13,
+    "covered_until_exclusive": "2026-12-14",
+    "days": 31,
+    "end_exclusive": "2027-01-01",
+    "months": 1,
+    "name": "Aralık 2026",
+    "start": "2026-12-01",
+    "status": "devam_ediyor",
+    "status_label": "Dönem sürüyor: rapor tamamlanmamış aydır",
+    "timezone": "Europe/Istanbul"
+   },
+   "production": {
+    "actual_mwh": 153.509,
+    "complete": false,
+    "expected_hours": 624,
+    "measured_hours": 624,
+    "measurement_coverage_pct": 100.0,
+    "source": "saatlik ölçüm (geçerli nitelikli kayıtlar)",
+    "unit": "MWh"
+   },
+   "program": {
+    "forecast_mwh": 151.08,
+    "label": "tahmin (her saat için son yayın, P50)",
+    "reported_days": 1,
+    "reported_label": "bildirilen (kullanıcının yüklediği program)",
+    "reported_mwh": 12.787
+   },
+   "risk": {
+    "note": "Dönem riski kayıtları (en yeni önce). Yöntem ürün yöntemidir; mevzuat kuralı değildir. Ayrıntı Dönem riski alanındadır.",
+    "records": [
+     {
+      "bas": "2027-01-01",
+      "bit": "2027-02-01",
+      "donem_kodu": "p6-ay:2027-01",
+      "durum": "ok",
+      "hesap_zamani": "2026-12-23T08:22:15+00:00",
+      "id": "8903062e-2111-4c39-82a6-5583ef319850"
+     },
+     {
+      "bas": "2026-12-21",
+      "bit": "2026-12-28",
+      "donem_kodu": "p6-hafta:2026-W52",
+      "durum": "ok",
+      "hesap_zamani": "2026-12-23T08:22:14+00:00",
+      "id": "be5125da-c503-40b3-a0ef-4e8fe9bf79c9"
+     }
+    ]
+   },
+   "rule_footnotes": [
+    {
+     "dsg_threshold_label": "%5",
+     "end_exclusive": "2027-01-01",
+     "imbalance_version": "edt-2026-V100-edta_ayrik",
+     "kupst_versions": [
+      "kupst-14907"
+     ],
+     "preliminary": false,
+     "rule_version": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5",
+     "start": "2026-12-01",
+     "v": 100.0
+    }
+   ],
+   "settlement": null,
+   "type": "toplayici",
+   "visibility": {
+    "para_alanlari": true,
+    "rol": "admin"
+   }
+  },
+  "schema_version": "1.5.0"
+ }
+}

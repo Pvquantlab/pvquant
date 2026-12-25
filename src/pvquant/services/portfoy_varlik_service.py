@@ -526,6 +526,58 @@ def _uyelik_satiri(s, uyelik_id) -> dict | None:
     return _satir(r) if r is not None else None
 
 
+def _uyelik_ekle_s(s, tenant_id, portfoy_id, plant_id, b: date, e: date | None, kaynak: str, dogrulama: str, belge_adi: str | None, belge_sha256: str | None,
+                   notlar: str | None, aktor: dict | None, neden: str | None, g: date) -> tuple:
+    """`uyelik_ekle`nin AÇIK OTURUMDA çalışan gövdesi (P6 6.5): toplu aktarım bütün satırları TEK işlemde yazabilsin diye ayrıldı; denetimler ve SQL aynıdır.
+    Döner (uid, uyarilar, gecmis, uzlastirma_turu, katilimci_kodu). Denetim izi çağırana aittir (işlem tamamlandıktan sonra `_iz`)."""
+    uyarilar: list[str] = []; gecmis = None
+    p = s.execute(text("SELECT id, ad, tur, gecerli_bas, gecerli_bit FROM portfoy WHERE id = CAST(:p AS uuid)"), {"p": str(portfoy_id)}).first()
+    if p is None:
+        raise PortfoyHatasi("portföy bulunamadı")
+    pb, pe = p._mapping["gecerli_bas"], p._mapping["gecerli_bit"]
+    if b < pb or (pe is not None and (e is None or e > pe)):
+        raise PortfoyHatasi("üyelik, portföyün geçerlilik aralığı dışına taşamaz")
+    pl = s.execute(text("SELECT id, name, params_json, archived, capacity_kwp, ac_limit_kw FROM plants WHERE id = CAST(:pl AS uuid)"), {"pl": str(plant_id)}).first()
+    if pl is None:
+        raise PortfoyHatasi("santral bulunamadı")
+    tur = p._mapping["tur"]; ut = tur if tur in UZLASTIRMA_TURLERI else None
+    sb = segment_bilgisi(pl._mapping["params_json"]); kk = sb.get("piyasa_katilimcisi") or None
+    if ut:
+        _ay_basi_denetimi(b, e, kaynak)
+        if kk:
+            _katilimci_kilidi(s, tenant_id, kk)   # M-03: eşzamanlı yazmalar bu noktadan sonra sıralı
+        else:
+            uyarilar.append("piyasa katılımcısı kodu girilmedi; katılımcı tutarlılığı (M-03) denetlenemedi — Segment ayarından piyasa katılımcısını girin")
+    if _cakisma_sorgusu(s, str(plant_id), b, e, portfoy_id=str(portfoy_id)):
+        raise PortfoyHatasi("santralın bu portföyde çakışan bir üyeliği zaten var")
+    if tur == "dsg":
+        if sb["segment"] in DSG_DISI_SEGMENTLER:
+            raise PortfoyHatasi("bu segmentteki santral dengesizlik sorumluluğu taşımadığından DSG üyesi olamaz")
+        if sb["toplayici_portfoyu"]:
+            raise PortfoyHatasi("toplayıcı portföyünde beyan edilen santral DSG üyesi olamaz; önce beyanı kaldırın")
+        if _cakisma_sorgusu(s, str(plant_id), b, e, ("dsg",)):
+            raise PortfoyHatasi("santral aynı tarihlerde başka bir DSG portföyünde; önce o üyeliği kapatın")
+        if _cakisma_sorgusu(s, str(plant_id), b, e, ("toplayici",)):
+            raise PortfoyHatasi("toplayıcı portföyündeki santral aynı tarihlerde DSG üyesi olamaz")
+    if tur == "toplayici":
+        if _cakisma_sorgusu(s, str(plant_id), b, e, ("dsg",)):
+            raise PortfoyHatasi("DSG üyesi santral aynı tarihlerde toplayıcı portföyüne giremez")
+        if _cakisma_sorgusu(s, str(plant_id), b, e, ("toplayici",)):   # D-1: tesis aynı tarihte tek toplayıcı portföyünde (DB dışlaması da reddeder)
+            raise PortfoyHatasi("santral aynı tarihlerde başka bir toplayıcı portföyünde; önce o üyeliği kapatın")
+        uyarilar += _toplayici_giris_denetimi(s, pl, sb, str(portfoy_id), b, e)
+    if ut and kk:
+        uyarilar += _katilimci_tutarlilik(s, kk, str(plant_id), str(portfoy_id), tur, b, e)
+    if ut:
+        gecmis = _gecmis_duzeltme_denetimi(s, str(portfoy_id), b, e, g, neden, dogrulama, belge_adi)
+    uid = s.execute(text(
+        "INSERT INTO portfoy_uyelik(tenant_id, portfoy_id, plant_id, gecerli_bas, gecerli_bit, kaynak, belge_adi, belge_sha256, dogrulama, notlar, olusturan, "
+        "uzlastirma_turu, katilimci_kodu, olusturan_id) "
+        "VALUES(CAST(:t AS uuid), CAST(:p AS uuid), CAST(:pl AS uuid), :b, :e, :k, :ba, :bs, :d, :n, CAST(:o AS uuid), :ut, :kk, CAST(:oi AS uuid)) RETURNING id"),
+        {"t": str(tenant_id), "p": str(portfoy_id), "pl": str(plant_id), "b": b, "e": e, "k": kaynak, "ba": belge_adi, "bs": belge_sha256,
+         "d": dogrulama, "n": notlar, "o": (aktor or {}).get("sub"), "ut": ut, "kk": kk, "oi": _aktor_id(aktor)}).scalar()
+    return uid, uyarilar, gecmis, ut, kk
+
+
 def uyelik_ekle(tenant_id, portfoy_id, plant_id, gecerli_bas, gecerli_bit=None, kaynak: str = "beyan", dogrulama: str = "beyan",
                 belge_adi: str | None = None, belge_sha256: str | None = None, notlar: str | None = None, aktor: dict | None = None,
                 neden: str | None = None, bugun=None, ayrinti: bool = False):
@@ -535,52 +587,9 @@ def uyelik_ekle(tenant_id, portfoy_id, plant_id, gecerli_bas, gecerli_bit=None, 
     kaynak = _secenek(kaynak, UYELIK_KAYNAKLARI, "üyelik kaynağı"); dogrulama = _secenek(dogrulama, DOGRULAMA_DURUMLARI, "doğrulama durumu")
     if dogrulama != "beyan" and not belge_adi:
         raise PortfoyHatasi("belgeli ya da doğrulanmış üyelik için belge adı zorunlu")
-    g = _bugun(bugun); uyarilar: list[str] = []; gecmis = None
+    g = _bugun(bugun)
     with _yazma_baglami(tenant_id, aktor) as s:
-        p = s.execute(text("SELECT id, ad, tur, gecerli_bas, gecerli_bit FROM portfoy WHERE id = CAST(:p AS uuid)"), {"p": str(portfoy_id)}).first()
-        if p is None:
-            raise PortfoyHatasi("portföy bulunamadı")
-        pb, pe = p._mapping["gecerli_bas"], p._mapping["gecerli_bit"]
-        if b < pb or (pe is not None and (e is None or e > pe)):
-            raise PortfoyHatasi("üyelik, portföyün geçerlilik aralığı dışına taşamaz")
-        pl = s.execute(text("SELECT id, name, params_json, archived, capacity_kwp, ac_limit_kw FROM plants WHERE id = CAST(:pl AS uuid)"), {"pl": str(plant_id)}).first()
-        if pl is None:
-            raise PortfoyHatasi("santral bulunamadı")
-        tur = p._mapping["tur"]; ut = tur if tur in UZLASTIRMA_TURLERI else None
-        sb = segment_bilgisi(pl._mapping["params_json"]); kk = sb.get("piyasa_katilimcisi") or None
-        if ut:
-            _ay_basi_denetimi(b, e, kaynak)
-            if kk:
-                _katilimci_kilidi(s, tenant_id, kk)   # M-03: eşzamanlı yazmalar bu noktadan sonra sıralı
-            else:
-                uyarilar.append("piyasa katılımcısı kodu girilmedi; katılımcı tutarlılığı (M-03) denetlenemedi — Segment ayarından piyasa katılımcısını girin")
-        if _cakisma_sorgusu(s, str(plant_id), b, e, portfoy_id=str(portfoy_id)):
-            raise PortfoyHatasi("santralın bu portföyde çakışan bir üyeliği zaten var")
-        if tur == "dsg":
-            if sb["segment"] in DSG_DISI_SEGMENTLER:
-                raise PortfoyHatasi("bu segmentteki santral dengesizlik sorumluluğu taşımadığından DSG üyesi olamaz")
-            if sb["toplayici_portfoyu"]:
-                raise PortfoyHatasi("toplayıcı portföyünde beyan edilen santral DSG üyesi olamaz; önce beyanı kaldırın")
-            if _cakisma_sorgusu(s, str(plant_id), b, e, ("dsg",)):
-                raise PortfoyHatasi("santral aynı tarihlerde başka bir DSG portföyünde; önce o üyeliği kapatın")
-            if _cakisma_sorgusu(s, str(plant_id), b, e, ("toplayici",)):
-                raise PortfoyHatasi("toplayıcı portföyündeki santral aynı tarihlerde DSG üyesi olamaz")
-        if tur == "toplayici":
-            if _cakisma_sorgusu(s, str(plant_id), b, e, ("dsg",)):
-                raise PortfoyHatasi("DSG üyesi santral aynı tarihlerde toplayıcı portföyüne giremez")
-            if _cakisma_sorgusu(s, str(plant_id), b, e, ("toplayici",)):   # D-1: tesis aynı tarihte tek toplayıcı portföyünde (DB dışlaması da reddeder)
-                raise PortfoyHatasi("santral aynı tarihlerde başka bir toplayıcı portföyünde; önce o üyeliği kapatın")
-            uyarilar += _toplayici_giris_denetimi(s, pl, sb, str(portfoy_id), b, e)
-        if ut and kk:
-            uyarilar += _katilimci_tutarlilik(s, kk, str(plant_id), str(portfoy_id), tur, b, e)
-        if ut:
-            gecmis = _gecmis_duzeltme_denetimi(s, str(portfoy_id), b, e, g, neden, dogrulama, belge_adi)
-        uid = s.execute(text(
-            "INSERT INTO portfoy_uyelik(tenant_id, portfoy_id, plant_id, gecerli_bas, gecerli_bit, kaynak, belge_adi, belge_sha256, dogrulama, notlar, olusturan, "
-            "uzlastirma_turu, katilimci_kodu, olusturan_id) "
-            "VALUES(CAST(:t AS uuid), CAST(:p AS uuid), CAST(:pl AS uuid), :b, :e, :k, :ba, :bs, :d, :n, CAST(:o AS uuid), :ut, :kk, CAST(:oi AS uuid)) RETURNING id"),
-            {"t": str(tenant_id), "p": str(portfoy_id), "pl": str(plant_id), "b": b, "e": e, "k": kaynak, "ba": belge_adi, "bs": belge_sha256,
-             "d": dogrulama, "n": notlar, "o": (aktor or {}).get("sub"), "ut": ut, "kk": kk, "oi": _aktor_id(aktor)}).scalar()
+        uid, uyarilar, gecmis, ut, kk = _uyelik_ekle_s(s, tenant_id, portfoy_id, plant_id, b, e, kaynak, dogrulama, belge_adi, belge_sha256, notlar, aktor, neden, g)
     _iz("uyelik_ekle", tenant_id, aktor, "portfoy_uyelik", uid, {"portfoy_id": str(portfoy_id), "plant_id": str(plant_id), "gecerli_bas": b.isoformat(),
                                                                  "gecerli_bit": e.isoformat() if e else None, "kaynak": kaynak, "dogrulama": dogrulama,
                                                                  "uzlastirma_turu": ut, "katilimci_kodu": kk, "uyarilar": uyarilar, "gecmis_duzeltme": gecmis})

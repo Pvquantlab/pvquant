@@ -7,7 +7,8 @@ import { GRUPLAR, NAV_KAPALI_ANAHTAR, kapaliGruplariOku } from "./gruplar";   //
 import { IkiAdimBolumu } from "../features/sayfalar/Kurulus";   // 26.10 Faz 6: 2FA kurulum kapısı
 import type { SantralOzeti, Kullanici } from "../api/types";
 import { useDamga } from "./useDamga";
-import { sayiTr, gucTr } from "../features/sayfalar/parcalar";
+import { sayiTr } from "../features/sayfalar/parcalar";
+import { gucOlcekli } from "../lib/bicim";
 import { Meta } from "../lib/Meta";
 import { modEtiketi } from "../lib/modEtiketi";   // v2.673: kalibrasyon uygunluğu ≠ servis edilen mod
 
@@ -84,7 +85,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
   { sayfa: SayfaId; /** 24.10: tıklanan sayfa — vurgu geçişi beklemez (yoksa sayfa) */ tiklanan?: SayfaId; setSayfa: (s: SayfaId) => void; santral: string;
     plantId?: string; onCikis?: () => void; children: ReactNode;
     /** v2.263: gerçek santral seçici — liste ve seçim geri çağrısı (yoksa tek santral). */
-    santraller?: { id: string; name: string }[]; onSantral?: (id: string) => void;
+    santraller?: { id: string; name: string; /** UI01: portföy kurulu güç toplamı için (/v1/plants zaten taşır) */ capacity_kwp?: number }[]; onSantral?: (id: string) => void;
     /** v2.302: yeni santral eklenince liste tazelensin */ santralYenile?: () => void }) {
   // v2.290: tema kipi — Açık/Koyu kalıcı seçimdir. 17.11: "oto" (varsayılan) artık SİSTEM tercihini izler (prefers-color-scheme);
   // eskiden sayfanın yüzünü izliyordu ve Genel bakış → Portföy geçişi temayı açıktan koyuya çeviriyordu (kullanıcı bulgusu).
@@ -121,6 +122,10 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
   // v2.237: ayni ozet istegi telemetri seridini de besler (yeni cagri yok)
   const [ozet, setOzet] = useState<SantralOzeti | null>(null);
   const kwp = ozet?.kapasite_kwp ?? null;
+  // UI01 (24.12.2026): sol özet kutusu PORTFÖY bağlamıdır — santral sayısının yanında seçili santralin gücü duruyordu (iki farklı kapsam yan yana).
+  // Toplam, santral listesindeki kurulu güçlerin toplamıdır; listede gücü olmayan kayıt varsa toplam yazılmaz (tire), liste hiç verilmediyse tek santralin gücü.
+  const portfoyKwp = santraller === undefined ? kwp : santraller.length > 0 && santraller.every((x) => typeof x.capacity_kwp === "number") ? santraller.reduce((t, x) => t + (x.capacity_kwp ?? 0), 0) : null;
+  const portfoyGuc = portfoyKwp === null ? null : gucOlcekli(portfoyKwp);
   // v2.238: ozet.son_kosu API'de yok (uyarlayici sabit null basiyor) —
   // "henuz kosu yok" her zaman yaniyordu, OYSA kosular vardi. Gercek kaynak
   // forecast_runs kapisi: undefined=yuklenmedi (segment gizli), null=liste
@@ -251,9 +256,9 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
         <div className="yan-ozet">
           {/* v2.353: Math.max(1, …) tabanı kaldırıldı — sıfır santralde "1"
               yazıyordu (canlı kurulumda yakalandı). Sayaç gerçeği söyler. */}
-          <div><div className="et">Santral</div><div className="dg">{sayiTr(santraller?.length ?? 0)}</div></div>
+          <div><div className="et">Portföy</div><div className="dg">{sayiTr(santraller?.length ?? 0)} <small>santral</small></div></div>
           <div><div className="et">Kurulu güç</div>
-            <div className="dg">{kwp === null ? "—" : <>{gucTr(kwp)} <small>kWp</small></>}</div></div>
+            <div className="dg">{portfoyGuc === null ? "—" : <>{portfoyGuc[0]} <small>{portfoyGuc[1]}</small></>}</div></div>
         </div>
         {/* v2.608 (Faz 5 F5-A): iş akışı grupları — başlık düğmesi açar/kapar; etkin grup başlığı mürekkep renginde (16.11: katlanabilir, sayfa değişince açılır) */}
         {GRUPLAR.map((g) => {
@@ -430,10 +435,12 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
               )}
               <span className="tele-sag">
                 {/* v2.265: 'tazelenir' iddiası ancak damga yoklaması gerçekten çalışıyorsa yazılır */}
+                {/* UI01 (24.12.2026): şerit tek sakin satır — solda veri tazeliği, sağda son kontrol. Kalibrasyon kalemleri (uygunluk, tarih, dönem sapması)
+                    silinmedi: tek «kalibrasyon <tarih>» kaleminde toplandı, öbür ikisi o kalemin ipucunda; aynı bilgi Santralim sayfasının model özetinde görünür yazılıdır. */}
                 <Meta items={[
-                  ...modEtiketi(ozet.mod, servis, plantId, Date.now()),   // v2.673: «model Hibrit, Mod C» (kalibrasyon modu) servis modu gibi sunulmaz
-                  ozet.son_kalibrasyon && `kalibrasyon ${ozet.son_kalibrasyon}`,
-                  ozet.sapma_pct !== null && `kalibrasyon dönemi sapması %${sayiTr(ozet.sapma_pct, 2)}`,   // K2 (§70 F2): «yıllık» değil, örneklem içi
+                  (() => { const ayrinti = [...modEtiketi(ozet.mod, servis, plantId, Date.now()),   // v2.673: «model Hibrit, Mod C» (kalibrasyon modu) servis modu gibi sunulmaz
+                    ozet.sapma_pct !== null && `kalibrasyon dönemi sapması %${sayiTr(ozet.sapma_pct, 2)}`].filter(Boolean).join(" · ");   // K2 (§70 F2): «yıllık» değil, örneklem içi
+                    return ozet.son_kalibrasyon ? <span key="kal" className="tele-ikincil" title={ayrinti || undefined}>kalibrasyon {ozet.son_kalibrasyon}</span> : ayrinti ? <span key="kal" className="tele-ikincil">{ayrinti}</span> : null; })(),
                   sonYoklama && `${SOZLUK.sonKontrol} ${sonYoklama.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
                   bayat > 0 && "güncelleniyor",
                   yeniSurum && "yeni sürüm yayında; sonraki sayfa geçişinde yenilenir",

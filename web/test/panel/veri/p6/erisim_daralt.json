@@ -1,0 +1,36 @@
+{
+ "_http": 200,
+ "govde": {
+  "alan_adlari": [
+   "Gerçekleşen üretim (saatlik)",
+   "Üretim tahmini (saatlik)"
+  ],
+  "alanlar": [
+   "olcum",
+   "tahmin"
+  ],
+  "amac": "Portföy programı, risk ve aylık rapor",
+  "durum": "onaylandi",
+  "durum_ad": "Onaylandı",
+  "etkin_durum": "onaylandi",
+  "gecerli_bas": "2026-12-01",
+  "gecerli_bit": "2027-02-01",
+  "hedef_kurulus_adi": "Örnek Toplayıcı",
+  "hedef_kurulus_kisa_kimlik": "01ed5568",
+  "hedef_portfoy_adi": "P-WEB",
+  "id": "54d31cd3-109e-40b0-adfe-fc1122ae72ce",
+  "kapanma_zamani": null,
+  "karar_notu": null,
+  "karar_zamani": "2026-12-23T08:22:14.279894+00:00",
+  "kaynak_plant_id": "32d6f650-fbd9-410c-8a5f-8f120d73c705",
+  "kurum_kaydi": "beyan_edildi",
+  "kurum_kaydi_ad": "Kurum kaydı beyan edildi",
+  "kurum_kaydi_notu": "sentetik beyan",
+  "not": "PVQuant izni yalnız PVQuant içindeki veri okumayı düzenler; EPYS ya da TPYS'teki yetki kaydının yerini tutmaz ve onu göstermez.",
+  "santral_tanimi": "S02 santrali",
+  "surum": 4,
+  "talep_zamani": "2026-12-23T08:22:14.250029+00:00",
+  "taraf": "kaynak",
+  "veri_bas": "2026-10-01"
+ }
+}

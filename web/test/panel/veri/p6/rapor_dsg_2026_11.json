@@ -1,0 +1,130 @@
+{
+ "_http": 200,
+ "govde": {
+  "content_sha256": "9fb60ef45ccfe4c2716c0b56749c12f3cf38c73decb7fc1c1186891f1636b709",
+  "generated_at": "2026-12-23T08:22:17+00:00",
+  "kind": "portfolio_monthly",
+  "portfolio": {
+   "capacity": {
+    "installed_kwp_at_end": 0.0,
+    "installed_kwp_at_start": 0.0,
+    "member_count": 0
+   },
+   "coverage_test": {
+    "daily": null,
+    "hourly": null,
+    "note": "İleri senaryo tutarı (TL) bu ekranda üretilmez; koşul sağlanırsa Risk ve program alanındaki senaryolarda gösterilir. Geçmiş gerçekleşen tutarlar bu koşula bağlı değildir.",
+    "open": false,
+    "reason": "aynı yayın kuralı ve ufuk: «Gün öncesi tahmin» kuralı için kapsama sınavı yok"
+   },
+   "daily": [],
+   "deviation": {
+    "actual_common_mwh": null,
+    "common_hours": 0,
+    "definition": "gerçekleşen − tahmin; yalnız ölçüm ve tahminin birlikte bulunduğu saatler",
+    "denominator": "ortak saatlerin tahmin toplamı (MWh)",
+    "forecast_common_mwh": null,
+    "mwh": null,
+    "pct": null
+   },
+   "id": "3c9f39f4-3c03-4045-944d-2a593ede71aa",
+   "membership_timeline": [],
+   "missing": [],
+   "name": "Örnek DSG",
+   "notes": [
+    "Eksik değerler boş bırakıldı; 0 yazılmadı.",
+    "Sentetik sınama dışında gerçek kurum belgesiyle doğrulanmadı."
+   ],
+   "period": {
+    "code": "2026-11",
+    "complete": true,
+    "covered_days": 30,
+    "covered_until_exclusive": "2026-12-01",
+    "days": 30,
+    "end_exclusive": "2026-12-01",
+    "months": 1,
+    "name": "Kasım 2026",
+    "start": "2026-11-01",
+    "status": "tamamlandi",
+    "status_label": "Dönem tamamlandı",
+    "timezone": "Europe/Istanbul"
+   },
+   "production": {
+    "actual_mwh": null,
+    "complete": false,
+    "expected_hours": 0,
+    "measured_hours": 0,
+    "measurement_coverage_pct": null,
+    "source": "saatlik ölçüm (geçerli nitelikli kayıtlar)",
+    "unit": "MWh"
+   },
+   "program": {
+    "forecast_mwh": null,
+    "label": "tahmin (her saat için son yayın, P50)",
+    "reported_days": 0,
+    "reported_label": "bildirilen (kullanıcının yüklediği program)",
+    "reported_mwh": null
+   },
+   "risk": {
+    "note": "Dönem riski kayıtları (en yeni önce). Yöntem ürün yöntemidir; mevzuat kuralı değildir. Ayrıntı Dönem riski alanındadır.",
+    "records": []
+   },
+   "rule_footnotes": [
+    {
+     "dsg_threshold_label": "%5",
+     "end_exclusive": "2026-12-01",
+     "imbalance_version": "edt-2026-V100-edta_ayrik",
+     "kupst_versions": [
+      "kupst-14907"
+     ],
+     "preliminary": false,
+     "rule_version": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5",
+     "start": "2026-11-01",
+     "v": 100.0
+    }
+   ],
+   "settlement": {
+    "calculation_status": "tam",
+    "calendar": {
+     "donem": "2026-11",
+     "nihai": "2026-12-15",
+     "nihai_kaydi": false,
+     "nihai_notu": null,
+     "on_bildirim": "2026-12-11",
+     "on_bildirim_notu": "Ön bildirim günü için metinde tatil kayması yok."
+    },
+    "contract": null,
+    "documents": [],
+    "finality": "on_bildirim",
+    "finality_label": "Kesin değil: yalnız ön bildirim dönemi; nihai bildirim günü 15.12.2026",
+    "items": {
+     "charges_kupst_tl": -6.0,
+     "individual_imbalance_tl": -10.0,
+     "netting_difference_tl": 120.0,
+     "netting_group_tl": -1000.01
+    },
+    "label": "hesaplanan",
+    "method": "eşit pay",
+    "preliminary": null,
+    "price_source": null,
+    "revision": {
+     "calculated_at": "2026-12-23T08:22:12.417640+00:00",
+     "no": 1,
+     "reason": null,
+     "record_id": "cfc5bb8f-7877-47bd-abc6-baab6a6cf1e0"
+    },
+    "sign": "borç −, alacak +",
+    "totals": {
+     "amount_tl": -1010.01,
+     "note": "Toplam = grup netleşmesi + bireysel dengesizlik; KÜPST ayrı kalemdir, toplama katılmaz."
+    }
+   },
+   "type": "dsg",
+   "visibility": {
+    "para_alanlari": true,
+    "rol": "admin"
+   }
+  },
+  "schema_version": "1.5.0"
+ }
+}

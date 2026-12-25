@@ -401,6 +401,8 @@ async def _dis_sema_basligi(request: Request, call_next):
 
 app.include_router(_yonetim)
 app.include_router(_mod_c_yonetim)
+from apps.api import p6 as _p6   # P6 V2 (22.12.2026): portföy/toplayıcı uçları — `PVQ_P6=1` değilse hiçbir uç eklenmez (varsayılan kapalı)
+_p6.bagla(app)
 
 
 class GirisIstek(BaseModel):
@@ -1546,6 +1548,10 @@ class BasvuruIstek(BaseModel):
     santral_adi: str | None = None
     kurulu_guc_kwp: float | None = None
     web: str | None = None   # bal küpü — insanlar görmez, botlar doldurur
+    # MKT01 (24.12.2026): toplayıcı / DSG / santral sahibi başvurusu — üçü de isteğe bağlı; eski gövde (yukarıdaki alanlar) aynen geçerli
+    kurulus_adi: str | None = None
+    rol: str | None = None             # basvuru_service.ROLLER anahtarı
+    santral_sayisi: int | None = None
 
 
 @app.post("/v1/vitrin/basvuru")
@@ -1554,7 +1560,8 @@ def vitrin_basvuru(request: Request, g: BasvuruIstek):
     """v2.328 — kamuya açık 'Karneni başlat' formu. Başvuru tabloya düşer,
     panelde yönetici görür; e-posta altyapısı bilerek yok (insan döner)."""
     from pvquant.services import basvuru_service
-    r = basvuru_service.kaydet(g.eposta, g.santral_adi, g.kurulu_guc_kwp, g.web)
+    r = basvuru_service.kaydet(g.eposta, g.santral_adi, g.kurulu_guc_kwp, g.web,
+                               kurulus_adi=g.kurulus_adi, rol=g.rol, santral_sayisi=g.santral_sayisi)
     if not r["tamam"]:
         raise HTTPException(422, r.get("neden") or "geçersiz")
     # v2.334: teyit = başvurana onay e-postası gerçekten gönderildi mi (SMTP

@@ -111,3 +111,14 @@ export function esikGosterimi(esik: number | null | undefined, dilimler?: EsikDi
   if (dilimler && dilimler.length > 1) return dilimler.map((d) => `${gunYaz(d.bas)}–${gunYaz(d.bit)}: ${d.esik == null ? "eşik yok" : oranYuzdeTr(d.esik)}`).join("; ");
   return esik == null ? null : oranYuzdeTr(esik);
 }
+
+/** UI01 (24.12.2026) — kurulu güç ölçeğine göre: 1.000 kWp ve üstü MWp, altı kWp (parcalar.gucTr ile aynı kural: küçük güçte bir ondalık korunur).
+ *  MWp'de ondalık büyüklüğe göre azalır (dört anlamlı basamak; dar özet kutusunda taşmaz): 100 MWp altı en çok iki (15.230 → «15,23»),
+ *  1.000 MWp altı en çok bir (328.732 → «328,7»), üstü tam sayı; sondaki sıfır yazılmaz (200.000 → «200»). Alan DC tepe gücüdür (capacity_kwp); AC sınırı
+ *  ayrı alandır ve kW yazılır — bu yüzden büyük birim «MW» değil «MWp». Değer ve birim ayrı döner: birim ayrı kesimde yazılır, dar kutuda değer taşmaz. */
+export const GUC_BUYUK_BIRIM = "MWp";
+export function gucOlcekli(kwp: number): [string, string] {
+  if (kwp >= 1000) { const mw = kwp / 1000; return [sayiBicimi("tr-TR", { maximumFractionDigits: mw < 100 ? 2 : mw < 1000 ? 1 : 0 }).format(mw), GUC_BUYUK_BIRIM]; }
+  const ond = Number.isInteger(kwp) || kwp >= 100 ? 0 : 1;
+  return [sayiBicimi("tr-TR", { minimumFractionDigits: ond, maximumFractionDigits: ond }).format(Number(kwp.toFixed(ond))), "kWp"];
+}

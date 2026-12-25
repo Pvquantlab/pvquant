@@ -242,25 +242,47 @@ def oku(tenant_id, plant_id, donem: date) -> tuple[pd.DataFrame, list[dict]]:
     from pvquant.services import istek_onbellegi as _io
     if _io.tabloda_yok("uzl_saatlik", tenant_id, plant_id):   # Paket 8 (D10): toplu ön okuma — santralın hiç saatlik detay satırı yok → «yükleme yok» sonucu (aşağıdaki boş dalla aynı)
         return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
-    with tenant_baglami(tenant_id) as s:
-        son = s.execute(text("SELECT kaynak_ekran, yukleme_id, max(olusturma) AS z FROM uzlastirma_saatlik WHERE plant_id = CAST(:p AS uuid) AND donem = :d "
-                             "GROUP BY kaynak_ekran, yukleme_id ORDER BY z DESC"), {"p": plant_id, "d": donem}).fetchall()
-        secili: dict[str, str] = {}
-        for r in son:
-            secili.setdefault(r.kaynak_ekran, str(r.yukleme_id))
-        if not secili:
-            return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
-        parcalar = []; kullanilan = []
-        for ke in ("detay", "dengesizlik", "kupst"):
-            if ke not in secili:
-                continue
-            df = pd.read_sql(text(f"SELECT ts_utc, versiyon, {', '.join(ALANLAR)}, dosya_adi, olusturma FROM uzlastirma_saatlik WHERE yukleme_id = CAST(:y AS uuid) ORDER BY ts_utc"),
-                             s.connection(), params={"y": secili[ke]}, parse_dates=["ts_utc"])
-            if df.empty:
-                continue
-            kullanilan.append({"kaynak_ekran": ke, "yukleme_id": secili[ke], "saat": int(len(df)), "dosya_adi": df["dosya_adi"].iloc[0],
-                               "zaman": pd.Timestamp(df["olusturma"].iloc[0]).tz_convert(IST).isoformat(timespec="minutes"), "versiyon": (df["versiyon"].dropna().iloc[0] if df["versiyon"].notna().any() else None)})
-            parcalar.append(df.drop(columns=["dosya_adi", "olusturma", "versiyon"]).set_index("ts_utc"))
+    sql_son = ("SELECT kaynak_ekran, yukleme_id, max(olusturma) AS z FROM uzlastirma_saatlik WHERE plant_id = CAST(:p AS uuid) AND donem = :d "
+               "GROUP BY kaynak_ekran, yukleme_id ORDER BY z DESC")
+    sql_detay = f"SELECT ts_utc, versiyon, {', '.join(ALANLAR)}, dosya_adi, olusturma FROM uzlastirma_saatlik WHERE yukleme_id = CAST(:y AS uuid) ORDER BY ts_utc"
+
+    def _sec(satirlar) -> dict[str, str]:
+        d: dict[str, str] = {}
+        for r in satirlar:
+            d.setdefault(r.kaynak_ekran, str(r.yukleme_id))
+        return d
+    # F2_01: portföy isteğinde iki aşama da tek ifadede — önce bütün santrallerin son yüklemeleri, sonra seçilen yüklemelerin saatlik satırları
+    t_son = _io.toplu_satirlar("saatlik_detay.son", tenant_id, plant_id, sql_son, {"p": plant_id, "d": donem})
+    t_idler = None
+    if t_son is not None:
+        tum = _io.toplu_tum("saatlik_detay.son", tenant_id, sql_son, {"p": plant_id, "d": donem}) or {}
+        t_idler = list(dict.fromkeys(y for v in tum.values() for y in _sec(v).values()))
+    if t_son is not None:
+        son = t_son
+    else:
+        with tenant_baglami(tenant_id) as s:
+            son = s.execute(text(sql_son), {"p": plant_id, "d": donem}).fetchall()
+    secili = _sec(son)
+    if not secili:
+        return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
+
+    def _satirlar(yid: str) -> pd.DataFrame:
+        df = (_io.toplu_cerceve("saatlik_detay.satir", tenant_id, yid, sql_detay, {"y": yid}, parse_dates=["ts_utc"], sutun="y", idler=t_idler)
+              if t_idler is not None else None)
+        if df is None:
+            with tenant_baglami(tenant_id) as s:
+                df = pd.read_sql(text(sql_detay), s.connection(), params={"y": yid}, parse_dates=["ts_utc"])
+        return df
+    parcalar = []; kullanilan = []
+    for ke in ("detay", "dengesizlik", "kupst"):
+        if ke not in secili:
+            continue
+        df = _satirlar(secili[ke])
+        if df.empty:
+            continue
+        kullanilan.append({"kaynak_ekran": ke, "yukleme_id": secili[ke], "saat": int(len(df)), "dosya_adi": df["dosya_adi"].iloc[0],
+                           "zaman": pd.Timestamp(df["olusturma"].iloc[0]).tz_convert(IST).isoformat(timespec="minutes"), "versiyon": (df["versiyon"].dropna().iloc[0] if df["versiyon"].notna().any() else None)})
+        parcalar.append(df.drop(columns=["dosya_adi", "olusturma", "versiyon"]).set_index("ts_utc"))
     if not parcalar:
         return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
     out = parcalar[0]

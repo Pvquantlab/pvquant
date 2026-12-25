@@ -6,6 +6,7 @@ export const BOLUMLER = [
   ["karne", "Açık karne"],        // 29.10: karne Hero'dan hemen sonra (04 §3.4)
   ["katmanlar", "Dört adım"],
   ["isler", "İş birimleri"],
+  ["portfoy", "Toplayıcı ve DSG"],   // MKT01 (24.12.2026)
   ["rakamlar", "Rakamlar"],
   ["sss", "SSS"],
   ["basla", "Başvuru"],

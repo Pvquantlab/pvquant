@@ -1,0 +1,52 @@
+{
+ "_http": 200,
+ "govde": {
+  "durumlar": {
+   "indirildi": "dosya indirildi; bildirimin kabulü kullanıcının kendi sistemindedir",
+   "taslak": "kaydedildi, dosya indirilmedi"
+  },
+  "kayitlar": [
+   {
+    "dosya_durumu": "taslak",
+    "durum": "tamam",
+    "gun": "2026-12-15",
+    "indirme_sayisi": 0,
+    "kayit_id": "8892b56e-77f5-4d34-9b9b-73862fd7a1c5",
+    "olusturma_zamani": "2026-12-23T08:22:16.114369+00:00",
+    "ozet": {
+     "birim_sayisi": 2,
+     "durum": "tamam",
+     "eksik_sayisi": 0,
+     "gun": "2026-12-15",
+     "kapsam": "2/2",
+     "kismi_toplam_mwh": null,
+     "portfoy_toplami_mwh": 11.622,
+     "tamam_birim": 2
+    },
+    "son_indirme": null,
+    "surum": 2
+   },
+   {
+    "dosya_durumu": "taslak",
+    "durum": "tamam",
+    "gun": "2026-12-15",
+    "indirme_sayisi": 0,
+    "kayit_id": "beaba419-59d3-4fc6-a2a5-8f4f96bdf63c",
+    "olusturma_zamani": "2026-12-23T08:22:15.948943+00:00",
+    "ozet": {
+     "birim_sayisi": 2,
+     "durum": "tamam",
+     "eksik_sayisi": 0,
+     "gun": "2026-12-15",
+     "kapsam": "2/2",
+     "kismi_toplam_mwh": null,
+     "portfoy_toplami_mwh": 11.622,
+     "tamam_birim": 2
+    },
+    "son_indirme": null,
+    "surum": 1
+   }
+  ],
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029"
+ }
+}

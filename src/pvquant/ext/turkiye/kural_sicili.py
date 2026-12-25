@@ -241,13 +241,39 @@ def kayitlar(kural_id: str | None = None) -> list[KuralKaydi]:
     return [k for k in SICIL if kural_id is None or k.kural_id == kural_id]
 
 
-def ara(kural_id: str, tarih: date, segment: str | None = None, kosul: str | None = None) -> KuralKaydi | None:
-    """Tarihte yürürlükteki kayıt; kupst için segment grubu + koşul (portfoy / luy_istisna) eşleşmeli. Birden çok eşleşirse en yeni başlangıç."""
+# F2_01 (24.12.2026): `ara` saf bir aramadır (sicil değişmez bir demet) ve saatlik hesapta saat başına birkaç kez çağrılır — Portföy Genel bakış
+# profilinde altı santralda 310 bin çağrı, her biri 71 kaydı tarıyordu (ölçülen CPU'nun yaklaşık altıda biri). Sonuç (kural, tarih, segment, koşul)
+# anahtarıyla belleğe alınır: dönen kayıt AYNI nesnedir, seçim kuralı değişmez. Bellek sicil nesnesine bağlıdır (sicil değiştirilirse boşalır) ve
+# üst sınırlıdır; anahtarlanamayan girdi (beklenmez) doğrudan hesaplanır.
+_ARA_BELLEK: dict = {}
+_ARA_SICIL: list = [None]
+_ARA_AZAMI = 100_000
+
+
+def _ara_hesapla(kural_id: str, tarih: date, segment: str | None, kosul: str | None) -> KuralKaydi | None:
     adaylar = [k for k in SICIL if k.kural_id == kural_id and k.kapsar(tarih)
                and (k.segmentler is None or segment in k.segmentler) and (k.kosul == kosul)]
     if not adaylar:
         return None
     return max(adaylar, key=lambda k: k.yururluk_bas)
+
+
+def ara(kural_id: str, tarih: date, segment: str | None = None, kosul: str | None = None) -> KuralKaydi | None:
+    """Tarihte yürürlükteki kayıt; kupst için segment grubu + koşul (portfoy / luy_istisna) eşleşmeli. Birden çok eşleşirse en yeni başlangıç."""
+    if _ARA_SICIL[0] is not SICIL:
+        _ARA_BELLEK.clear(); _ARA_SICIL[0] = SICIL
+    anahtar = (kural_id, type(tarih), tarih, segment, kosul)
+    try:
+        return _ARA_BELLEK[anahtar]
+    except KeyError:
+        pass
+    except TypeError:   # anahtarlanamayan girdi: belleksiz
+        return _ara_hesapla(kural_id, tarih, segment, kosul)
+    sonuc = _ara_hesapla(kural_id, tarih, segment, kosul)
+    if len(_ARA_BELLEK) >= _ARA_AZAMI:
+        _ARA_BELLEK.clear()
+    _ARA_BELLEK[anahtar] = sonuc
+    return sonuc
 
 
 def guncel(kural_id: str) -> KuralKaydi:

@@ -274,10 +274,13 @@ def aralik(tenant_id, plant_id, bas: datetime, bit: datetime, turler=None) -> li
     """[bas, bit) ile kesişen iptal edilmemiş olaylar (açık olay = bitiş yok)."""
     if _io.tabloda_yok("olay", tenant_id, plant_id):   # Paket 8 (D10): portföy isteğinin toplu ön okuması — santralın hiç olay satırı yok → sonuç aynı (boş)
         return []
-    with tenant_baglami(tenant_id) as s:
-        rows = s.execute(text("SELECT * FROM olay WHERE plant_id = :p AND durum <> 'iptal' AND baslangic < :bit AND (bitis IS NULL OR bitis > :bas) "
-                              + ("AND tur = ANY(:t) " if turler else "") + "ORDER BY baslangic"),
-                         {"p": plant_id, "bas": bas, "bit": bit, **({"t": list(turler)} if turler else {})}).fetchall()
+    sql = ("SELECT * FROM olay WHERE plant_id = :p AND durum <> 'iptal' AND baslangic < :bit AND (bitis IS NULL OR bitis > :bas) "
+           + ("AND tur = ANY(:t) " if turler else "") + "ORDER BY baslangic")
+    prm = {"p": plant_id, "bas": bas, "bit": bit, **({"t": list(turler)} if turler else {})}
+    rows = _io.toplu_satirlar("olay.aralik", tenant_id, plant_id, sql, prm)   # F2_01: portföy isteğinde tek ifade
+    if rows is None:
+        with tenant_baglami(tenant_id) as s:
+            rows = s.execute(text(sql), prm).fetchall()
     return [dict(r._mapping) for r in rows]
 
 
@@ -345,9 +348,14 @@ def ariza_sayisi(tenant_id, plant_id, ay: date | None = None) -> int:
     if _io.tabloda_yok("olay", tenant_id, plant_id):   # Paket 8 (D10): hiç olay satırı yok → sayım 0
         return 0
     try:
-        with tenant_baglami(tenant_id) as s:
-            n = s.execute(text("SELECT count(*) FROM olay WHERE plant_id = :p AND tur = 'ariza' AND durum <> 'iptal' AND baslangic >= :a AND baslangic < :b"),
-                          {"p": plant_id, "a": datetime.combine(a0, datetime.min.time(), IST), "b": datetime.combine(a1, datetime.min.time(), IST)}).scalar()
+        sql = "SELECT count(*) FROM olay WHERE plant_id = :p AND tur = 'ariza' AND durum <> 'iptal' AND baslangic >= :a AND baslangic < :b"
+        prm = {"p": plant_id, "a": datetime.combine(a0, datetime.min.time(), IST), "b": datetime.combine(a1, datetime.min.time(), IST)}
+        rows = _io.toplu_satirlar("olay.ariza_sayisi", tenant_id, plant_id, sql, prm)   # F2_01: portföy isteğinde tek ifade
+        if rows is not None:
+            n = rows[0][0] if rows else None
+        else:
+            with tenant_baglami(tenant_id) as s:
+                n = s.execute(text(sql), prm).scalar()
         return int(n or 0)
     except Exception:   # noqa: BLE001
         return 0

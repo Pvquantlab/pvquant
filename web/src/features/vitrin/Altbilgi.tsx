@@ -1,10 +1,12 @@
 import { GunesLogo } from "./GunesLogo";
+import { CAGRI } from "./eylem";
 
 const SAYFA = [
   ["Nasıl çalışır", "#katmanlar"],
+  ["Toplayıcı ve DSG", "#portfoy"],
   ["Türkiye piyasası", "/yontem#para"],
   ["SSS", "#sss"],
-  ["Karnenizi başlatın", "#basla"],
+  [CAGRI, "#basla"],
 ] as const;
 
 const DOGRULUK = [
@@ -12,10 +14,12 @@ const DOGRULUK = [
   ["Yöntem ve doğrulama", "/yontem"],
   ["Metrik sözlüğü", "/yontem#yt-tanimlar"],
   ["Aralık ve yayın disiplini", "/yontem#yt-disiplin"],
+  ["Veri güvenliği ve KVKK", "/yontem#kvkk"],
 ] as const;
 
 const ILKELER = [
-  "Veriniz sizindir: dilediğiniz an dışa aktarır ya da silersiniz",
+  "Veriniz sizindir: veritabanı düzeyinde yalıtılır, izniniz olmadan paylaşılmaz, dilediğiniz an dışa aktarılır",
+  "Denetim izi değiştirilemez; hesap kapatmada silme talebi saklama ve denetim ilkeleri çerçevesinde işlenir",
   "Geçmiş sonuç değiştirilmez; yenisi eklenir",
   "Kurumlar arası paylaşım yalnız sizin izninizle açılır ve denetim iziyle kayda geçer",
   "Hava tahmini bir aya uzatılmaz; aylık beklenti iklim geçmişinden gelir",
@@ -34,7 +38,7 @@ export function Altbilgi({ onPanel }: { onPanel?: () => void }) {
           <div>
             <a className="vt-logo" href="/"><GunesLogo />PVQuant</a>
             <p className="vt-alt__tanim">Saatlik üretim tahmini, <span className="vt-alt__vurgu">her gece sınanır.</span></p>
-            <p className="vt-alt__alt">Güneş santralleri için. Santralinizin yapısından başlar, geçmiş üretiminizden öğrenir.</p>
+            <p className="vt-alt__alt">Tek güneş santralinden DSG ve toplayıcı portföyüne. Santralin yapısından başlar, geçmiş üretimden öğrenir.</p>
           </div>
           <nav aria-label="Sayfa">
             <h2 className="vt-alt__baslik">Sayfa</h2>

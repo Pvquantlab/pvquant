@@ -331,10 +331,13 @@ def sayac_oku(tenant_id, plant_id, bas: datetime, bit: datetime) -> pd.DataFrame
     from pvquant.services import istek_onbellegi as _io
     if _io.tabloda_yok("sayac", tenant_id, plant_id):   # Paket 8 (D10): toplu ön okuma — santralın hiç sayaç satırı yok → boş çerçeve (aşağıdaki boş dalla aynı)
         return pd.DataFrame(columns=["kaynak", "veris_kwh", "cekis_kwh", "nitelik", "n_dilim"], index=pd.DatetimeIndex([], tz="UTC", name="ts_utc"))
-    with tenant_baglami(tenant_id) as s:
-        df = pd.read_sql(text("SELECT ts_utc, kaynak, veris_kwh, cekis_kwh, nitelik, n_dilim FROM sayac_saatlik "
-                              "WHERE plant_id = CAST(:p AS uuid) AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc"),
-                         s.connection(), params={"p": plant_id, "a": bas, "b": bit}, parse_dates=["ts_utc"])
+    sql = ("SELECT ts_utc, kaynak, veris_kwh, cekis_kwh, nitelik, n_dilim FROM sayac_saatlik "
+           "WHERE plant_id = CAST(:p AS uuid) AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc")
+    prm = {"p": plant_id, "a": bas, "b": bit}
+    df = _io.toplu_cerceve("sayac_oku", tenant_id, plant_id, sql, prm, parse_dates=["ts_utc"])   # F2_01: portföy isteğinde tek ifade
+    if df is None:
+        with tenant_baglami(tenant_id) as s:
+            df = pd.read_sql(text(sql), s.connection(), params=prm, parse_dates=["ts_utc"])
     if df.empty:
         return pd.DataFrame(columns=["kaynak", "veris_kwh", "cekis_kwh", "nitelik", "n_dilim"], index=pd.DatetimeIndex([], tz="UTC", name="ts_utc"))
     df["_o"] = df["kaynak"].map(KAYNAK_ONCELIK).fillna(9)
@@ -346,12 +349,16 @@ def sayac_oku(tenant_id, plant_id, bas: datetime, bit: datetime) -> pd.DataFrame
 
 def scada_oku(tenant_id, plant_id, bas: datetime, bit: datetime) -> pd.DataFrame:
     """Geçerli SCADA saatleri (kWh: energy_kwh, yoksa power_kw × 1 sa) + kaynak etiketi (scada_dosya / epias_seffaflik; v2.278 partisi)."""
-    with tenant_baglami(tenant_id) as s:
-        df = pd.read_sql(text("SELECT h.ts_utc, COALESCE(h.energy_kwh, h.power_kw) AS kwh, h.flag, "
-                              "CASE WHEN b.filename = 'epias_realtime' THEN 'epias_seffaflik' ELSE 'scada_dosya' END AS kaynak "
-                              "FROM scada_hourly h LEFT JOIN ingestion_batches b ON b.id = h.batch_id "
-                              f"WHERE h.plant_id = CAST(:p AS uuid) AND {_ks.sql_kosulu('uzlastirma', 'h')} AND h.ts_utc >= :a AND h.ts_utc < :b ORDER BY h.ts_utc"),
-                         s.connection(), params={"p": plant_id, "a": bas, "b": bit}, parse_dates=["ts_utc"])
+    from pvquant.services import istek_onbellegi as _io
+    sql = ("SELECT h.ts_utc, COALESCE(h.energy_kwh, h.power_kw) AS kwh, h.flag, "
+           "CASE WHEN b.filename = 'epias_realtime' THEN 'epias_seffaflik' ELSE 'scada_dosya' END AS kaynak "
+           "FROM scada_hourly h LEFT JOIN ingestion_batches b ON b.id = h.batch_id "
+           f"WHERE h.plant_id = CAST(:p AS uuid) AND {_ks.sql_kosulu('uzlastirma', 'h')} AND h.ts_utc >= :a AND h.ts_utc < :b ORDER BY h.ts_utc")
+    prm = {"p": plant_id, "a": bas, "b": bit}
+    df = _io.toplu_cerceve("scada_oku", tenant_id, plant_id, sql, prm, parse_dates=["ts_utc"])   # F2_01: portföy isteğinde tek ifade
+    if df is None:
+        with tenant_baglami(tenant_id) as s:
+            df = pd.read_sql(text(sql), s.connection(), params=prm, parse_dates=["ts_utc"])
     if df.empty:
         return pd.DataFrame(columns=["kwh", "flag", "kaynak"], index=pd.DatetimeIndex([], tz="UTC", name="ts_utc"))
     df = df.set_index("ts_utc")

@@ -133,11 +133,11 @@ def _program_ham(tenant_id, plant_id, gun: int) -> pd.DataFrame:
             return _ham_dilim(d0, (d0["ts_utc"] >= d0["ts_utc"].max() - pd.Timedelta(days=gun)).to_numpy()) if not d0.empty else d0.copy()
     ipucu = int(c.get(("ds.program_gun_ipucu", str(tenant_id), str(plant_id))) or 0) if c is not None else 0
     ust = max(gun, ipucu)
-    with tenant_baglami(tenant_id) as s:
-        if ust > gun:
-            df = pd.read_sql(text(PROGRAM_DF_UST_SQL), s.connection(), params={"p": plant_id, "g": ust, "g2": gun}, parse_dates=["ts_utc"])
-        else:
-            df = pd.read_sql(text(PROGRAM_DF_SQL), s.connection(), params={"p": plant_id, "g": gun}, parse_dates=["ts_utc"])
+    sql, prm = (PROGRAM_DF_UST_SQL, {"p": plant_id, "g": ust, "g2": gun}) if ust > gun else (PROGRAM_DF_SQL, {"p": plant_id, "g": gun})
+    df = io_.toplu_cerceve("ds.program_ham", tenant_id, plant_id, sql, prm, parse_dates=["ts_utc"])   # F2_01: portföy isteğinde tek ifade
+    if df is None:
+        with tenant_baglami(tenant_id) as s:
+            df = pd.read_sql(text(sql), s.connection(), params=prm, parse_dates=["ts_utc"])
     if not df.empty:
         df["ts_utc"] = pd.to_datetime(df["ts_utc"], utc=True)
     if ust > gun:
@@ -237,10 +237,12 @@ def _bildirilen_satirlari(tenant_id, plant_id, gun: int) -> list:
         return [r for r in c[k]["rows"] if int(r.yas) <= gun]
     ipucu = int(c.get(("ds.program_gun_ipucu", str(tenant_id), str(plant_id))) or 0) if c is not None else 0
     ust = max(gun, ipucu)
-    with tenant_baglami(tenant_id) as s:
-        rows = s.execute(text(
-            "SELECT DISTINCT ON (teslim_gunu) teslim_gunu, dosya, (CURRENT_DATE - teslim_gunu) AS yas FROM kgup_surum WHERE plant_id=:p AND kaynak='musteri' "
-            "AND teslim_gunu >= (CURRENT_DATE - (:g * INTERVAL '1 day')) ORDER BY teslim_gunu, surum DESC"), {"p": plant_id, "g": ust}).fetchall()
+    sql = ("SELECT DISTINCT ON (teslim_gunu) teslim_gunu, dosya, (CURRENT_DATE - teslim_gunu) AS yas FROM kgup_surum WHERE plant_id=:p AND kaynak='musteri' "
+           "AND teslim_gunu >= (CURRENT_DATE - (:g * INTERVAL '1 day')) ORDER BY teslim_gunu, surum DESC")
+    rows = io_.toplu_satirlar("ds.bildirilen", tenant_id, plant_id, sql, {"p": plant_id, "g": ust})   # F2_01: portföy isteğinde tek ifade
+    if rows is None:
+        with tenant_baglami(tenant_id) as s:
+            rows = s.execute(text(sql), {"p": plant_id, "g": ust}).fetchall()
     if c is not None:
         c[k] = {"gun": ust, "rows": rows}
         io_.SAYAC["ds.bildirilen_ham:oku"] += 1
