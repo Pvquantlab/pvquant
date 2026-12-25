@@ -1,0 +1,74 @@
+{
+ "_http": 200,
+ "govde": {
+  "belge": {
+   "belge_id": "e5643ad0-09c9-47d3-8475-57988ee5465c",
+   "belge_turu": "grup_toplami",
+   "belge_turu_adi": "Grup toplamı",
+   "bilinmeyen_kalemler": [
+    "EK_BILINMEYEN"
+   ],
+   "birim": "TL",
+   "dosya_adi": "belge_ekim.csv",
+   "dosya_sha256": "e4bcda8ed9d8fe1ed149ce6918d430a30f892372c1130ddc7fe27f9474c114a0",
+   "etiket": "Yüklenen belgedeki tutar",
+   "fatura_donemi": "2026-10",
+   "grup": "D-WEB",
+   "isaret": "borç −, alacak +",
+   "kaynak_adi": "Elle hazırlanan tablo",
+   "kaynak_turu": "elle_hazirlanan",
+   "kural_donemi": "2026-10",
+   "nakit_donemi": "2026-10",
+   "revizyon": "1",
+   "satir_erisimi": "tam",
+   "satir_sayisi": 2,
+   "surum": 1,
+   "toplamlar": {
+    "belge_toplam_satiri_tl": null,
+    "bilinen_net_tl": "-1005.01",
+    "bilinmeyen_tl": "7.50",
+    "grup_edt_tl": "-1005.01",
+    "kalemler": {
+     "GRUP_EDT": "-1005.01"
+    },
+    "tum_kalemler_net_tl": "-997.51"
+   },
+   "uyarilar": [
+    "1 bilinmeyen kalem saklandı ve inceleme listesine alındı; kıyasa katılmaz, onayınız gerekir.",
+    "Belge üye kırılımı içermiyor; grup toplamından üye payı üretilmez."
+   ],
+   "uye_kirilimi": false,
+   "versiyon_donemi": "2026-10",
+   "yukleme_zamani": "2026-12-23T08:22:17.590345+00:00",
+   "yukleyen_rol": "editor"
+  },
+  "belge_eksi_hesap_tl": "-5.00",
+  "belgedeki": {
+   "bilinmeyen_tl": "7.50",
+   "etiket": "Yüklenen belgedeki tutar",
+   "grup_edt_tl": "-1005.01",
+   "tum_kalemler_net_tl": "-997.51"
+  },
+  "durum": "ok",
+  "fark_tanimi": "belge − hesap",
+  "fark_yonu": "belge, hesaptan 5,00 TL daha borçlu",
+  "hesaplanan": {
+   "etiket": "Sistemde hesaplanan tutar",
+   "grup_edt_tl": "-1000.01",
+   "hesap_zamani": "2026-12-23T08:22:12.426843+00:00",
+   "kayit_id": "d5594c71-d80e-4239-ad78-5096f5fa92f9",
+   "kaynak": "portföy DSG dönem kaydı",
+   "on_hesap": null
+  },
+  "k1": null,
+  "not": "Bilinmeyen kalemler farka katılmadı.",
+  "sozlesmeyle_dagitilan": {
+   "etiket": "Sözleşmeyle dağıtılan tutar",
+   "not": "Üye dağılım belgelerinden okunur; bu kıyasta kullanılmaz.",
+   "tutar_tl": null
+  },
+  "uye_kirilimi": false,
+  "uye_kiyasi": null,
+  "uye_notu": "Belge üye kırılımı içermiyor; üye düzeyinde resmî kıyas üretilmez."
+ }
+}

@@ -3,6 +3,7 @@ import { UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
 import { GunesLogo } from "./GunesLogo";
 import { MenuIkon } from "./MenuIkon";
 import { Rozet, RozetTanimlari, type RozetGrubu, type RozetIkonu } from "./Rozet";
+import { CAGRI, CAGRI_KISA } from "./eylem";
 
 declare global {
   interface Window {
@@ -31,9 +32,9 @@ const PANELLER: readonly Panel[] = [
         { ad: "Kalibrasyon", aciklama: "Üretim verinizle tahmin santralinize özel ayarlanır; kayıp kalemleri ve güç tablosu", ikon: "kalibrasyon" },
       ] },
       { ad: "Operasyon", rozet: "operasyon", ogeler: [
-        { ad: "Portföy", aciklama: "Bütün santralleriniz tek tabloda; sapma ve uyarı öne çıkar", ikon: "portfoy" },
+        { ad: "Portföy", aciklama: "DSG, toplayıcı ve analitik portföyler; izinli veri paylaşımı, toplu program ve üye dağılımı", ikon: "portfoy" },
         { ad: "Alarmlar", aciklama: "Veri gelmedi, doğruluk düştü: iki kural varsayılan; program hazırlığı ve performans kuralları seçilebilir", ikon: "alarm" },
-        { ad: "Raporlar", aciklama: "16 sayfalık PDF, Excel doğruluk şeridi, JSON çıktı", ikon: "rapor" },
+        { ad: "Raporlar", aciklama: "16 sayfalık santral PDF'i, aylık portföy raporu (PDF, XLSX, JSON) ve iki kişinin onayladığı üye dağılım belgeleri", ikon: "rapor" },
       ] },
       { ad: "Veri", rozet: "veri", ogeler: [
         { ad: "Dosyasız santral bağlama", aciklama: "Kamuya açık üretim kaydı kimliğiyle gerçekleşen üretim kendiliğinden akar", ikon: "baglanti" },
@@ -60,19 +61,20 @@ const PANELLER: readonly Panel[] = [
         { ad: "Uzlaştırma kalemleri (EDT ve KÜPST)", aciklama: "Yürürlükteki kuralla ayrı ayrı yeniden hesap; basit yöntemle kıyaslı, kaynak etiketli", hedef: "/yontem#para" },
       ] },
       { ad: "Bağlantı", rozet: "veri", ogeler: [
-        { ad: "Toplayıcı / DSG dosyaları", aciklama: "Saatlik program ve aralık; KGÜP/EAK CSV, toplayıcı XLSX; biçim örnek dosyanızdan öğrenilir", hedef: "/yontem#para" },
+        { ad: "Toplayıcı / DSG dosyaları", aciklama: "UEVÇB bazlı KGÜP/EAK CSV, birleşik çalışma XLSX, üye dağılım ve uzlaştırma belgesi kıyası", hedef: "#portfoy" },
         { ad: "Kamuya açık üretim kaydı bağlantısı", aciklama: "Dosya yüklemeden gerçekleşen üretim akışı", hedef: "/yontem#para" },
       ] },
     ],
   },
   {
     ad: "Hakkında", gruplar: [
-      { ad: "Biz", ogeler: [
-        { ad: "İlkeler", aciklama: "Çalışma ilkelerimiz: beş cümle, altbilgide", hedef: "#ilkeler" },
-        { ad: "Veri kaynakları ve lisanslar", aciklama: "Lisans atıfları panelde, Hakkında sayfasında" },
+      { ad: "Kurumsal", ogeler: [
+        { ad: "Çalışma ilkeleri", aciklama: "Veri sahipliği, değiştirilemeyen kayıt ve izinli paylaşım ilkelerimiz", hedef: "#ilkeler" },
+        { ad: "Veri güvenliği ve KVKK", aciklama: "Yalıtım, denetim izi, dışa aktarım ve saklama çerçevesi", hedef: "/yontem#kvkk" },
       ] },
-      { ad: "Kayıt", ogeler: [
-        { ad: "İletişim", aciklama: "Başvuru formu üzerinden; görünür e-posta yok", hedef: "#basla" },
+      { ad: "İletişim", ogeler: [
+        { ad: "Pilot ve demo talebi", aciklama: "Başvuru formuyla ulaşın; dönüş kurumsal e-posta adresinize yapılır", hedef: "#basla" },
+        { ad: "Veri kaynakları ve lisanslar", aciklama: "Lisans atıfları panelin Hakkında sayfasında yer alır" },
       ] },
     ],
   },
@@ -85,6 +87,7 @@ const SIRA: readonly (Panel | readonly [string, string])[] = [
 
 const CEKMECE = [
   ["Nasıl çalışır", "#katmanlar"],
+  ["Toplayıcı ve DSG", "#portfoy"],
   ["Türkiye piyasası", "/yontem#para"],
   ["Açık karne", "#karne"],
   ["Fiyatlandırma", "#basla"],
@@ -217,7 +220,7 @@ export function UstCubuk({ onPanel, kip }: { onPanel?: () => void; kip: "ana" | 
             ? <button type="button" className="vt-dugme vt-dugme--cizgi vt-ust__giris" onClick={onPanel}>Panele giriş</button>
             : <a className="vt-dugme vt-dugme--cizgi vt-ust__giris" href="/">← Ana sayfa</a>}
           {/* çekmeceyi kendisi kapatır: adres zaten #basla ise hashchange gelmez (v2.458) */}
-          <a className="vt-dugme vt-dugme--dolu" href={adres("#basla")} onClick={() => setAcik(false)}>Karnenizi başlatın</a>
+          <a className="vt-dugme vt-dugme--dolu vt-cagri" href={adres("#basla")} onClick={() => setAcik(false)}><span className="vt-cagri__uzun">{CAGRI}</span><span className="vt-cagri__kisa">{CAGRI_KISA}</span></a>
           <button type="button" ref={dugme} className="vt-dugme vt-dugme--cizgi vt-menu-dugme"
             aria-expanded={acik} aria-controls="vt-cekmece" onClick={() => setAcik((a) => !a)}>
             {acik ? "Kapat" : "Menü"}
@@ -260,7 +263,7 @@ function MegaPanel({ panel, adres, simdiki, kapat }: {
   kapat: () => void;
 }) {
   return (
-    <div className="vt-mega is-acik" id={`vt-mega-${panel.ad.replace(/\s+/g, "-")}`} role="region" aria-label={`${panel.ad} menüsü`}>
+    <div className={panel.genis ? "vt-mega is-acik" : "vt-mega vt-mega--dar is-acik"} id={`vt-mega-${panel.ad.replace(/\s+/g, "-")}`} role="region" aria-label={`${panel.ad} menüsü`}>
       <div className="vt-kap">
         <div className={panel.genis ? "vt-mega__govde vt-mega__govde--genis" : "vt-mega__govde"}>
           {panel.gruplar.map((grup) => (

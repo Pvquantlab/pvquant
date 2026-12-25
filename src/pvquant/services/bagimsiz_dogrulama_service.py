@@ -455,23 +455,31 @@ def hesapla_saf(tahmin: pd.DataFrame, saatler: pd.DataFrame, dokum: dict, plant:
 from pvquant.services import istek_onbellegi as _io
 
 
+_TAHMIN_DEGER_SQL = (
+    "SELECT f.ts_utc, f.run_id, r.run_at, f.p50_kw, f.p10_kw, f.p90_kw, f.p25_kw, f.p75_kw, f.physics_kw, f.ham_fizik_kw, r.model, r.meteo_source, "   # B1 (v2674) + B5 iç bant
+    "COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket FROM forecast_values f JOIN forecast_runs r ON r.id = f.run_id "
+    "WHERE f.plant_id = CAST(:p AS uuid) AND f.ts_utc >= :a AND f.ts_utc < :b ORDER BY f.ts_utc, r.run_at")
+_TAHMIN_KOSU_SQL = (
+    "SELECT id AS run_id, run_at, mode, model, meteo_source, kalibrasyon_id, ml_model_id, nwp_kosu_zamani, yazilim_surumu, "
+    "COALESCE(etiket, meteo_ozet_json->>'etiket') AS etiket FROM forecast_runs WHERE plant_id = CAST(:p AS uuid) "
+    "AND run_at >= :a - INTERVAL '20 days' AND run_at < :b")
+
+
 @_io.tekille("tahmin_oku", lambda tenant_id, plant_id, bas, bit: (str(tenant_id), str(plant_id), str(bas), str(bit)))   # 07.12 İ-6: aynı istekte aynı pencere bir kez okunur
 def tahmin_oku(tenant_id, plant_id, bas: datetime, bit: datetime) -> tuple[pd.DataFrame, pd.DataFrame]:
     """[bas, bit) saatlerini kapsayan tüm koşuların değerleri (geriye bakışlı dâhil; seçim kuralı sonra eler) ve koşu künyeleri."""
     from sqlalchemy import text
 
     from pvquant.db import tenant_baglami
+    prm = {"p": plant_id, "a": bas, "b": bit}
+    # F2_01: portföy isteğinde iki okuma da bütün santraller için tek ifadede (istek_onbellegi «toplu sorgu»); kapsam yoksa aşağıdaki eski yol
+    df = _io.toplu_cerceve("tahmin_oku.deger", tenant_id, plant_id, _TAHMIN_DEGER_SQL, prm, parse_dates=["ts_utc", "run_at"])
+    kosular = None if df is None else _io.toplu_cerceve("tahmin_oku.kosu", tenant_id, plant_id, _TAHMIN_KOSU_SQL, prm, parse_dates=["run_at", "nwp_kosu_zamani"])
+    if df is not None and kosular is not None:
+        return df, kosular
     with tenant_baglami(tenant_id) as s:
-        df = pd.read_sql(text(
-            "SELECT f.ts_utc, f.run_id, r.run_at, f.p50_kw, f.p10_kw, f.p90_kw, f.p25_kw, f.p75_kw, f.physics_kw, f.ham_fizik_kw, r.model, r.meteo_source, "   # B1 (v2674) + B5 iç bant
-            "COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket FROM forecast_values f JOIN forecast_runs r ON r.id = f.run_id "
-            "WHERE f.plant_id = CAST(:p AS uuid) AND f.ts_utc >= :a AND f.ts_utc < :b ORDER BY f.ts_utc, r.run_at"),
-            s.connection(), params={"p": plant_id, "a": bas, "b": bit}, parse_dates=["ts_utc", "run_at"])
-        kosular = pd.read_sql(text(
-            "SELECT id AS run_id, run_at, mode, model, meteo_source, kalibrasyon_id, ml_model_id, nwp_kosu_zamani, yazilim_surumu, "
-            "COALESCE(etiket, meteo_ozet_json->>'etiket') AS etiket FROM forecast_runs WHERE plant_id = CAST(:p AS uuid) "
-            "AND run_at >= :a - INTERVAL '20 days' AND run_at < :b"), s.connection(), params={"p": plant_id, "a": bas, "b": bit},
-            parse_dates=["run_at", "nwp_kosu_zamani"])
+        df = pd.read_sql(text(_TAHMIN_DEGER_SQL), s.connection(), params=prm, parse_dates=["ts_utc", "run_at"])
+        kosular = pd.read_sql(text(_TAHMIN_KOSU_SQL), s.connection(), params=prm, parse_dates=["run_at", "nwp_kosu_zamani"])
     return df, kosular
 
 
@@ -480,10 +488,13 @@ def gecmis_olcum_oku(tenant_id, plant_id, bas: datetime, bit: datetime, geriye_g
     from sqlalchemy import text
 
     from pvquant.db import tenant_baglami
-    with tenant_baglami(tenant_id) as s:
-        df = pd.read_sql(text(f"SELECT ts_utc, COALESCE(energy_kwh, power_kw) AS kwh FROM scada_hourly WHERE plant_id = CAST(:p AS uuid) AND {_ks.sql_kosulu('karne')} "
-                              "AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc"),
-                         s.connection(), params={"p": plant_id, "a": bas - timedelta(days=geriye_gun), "b": bit}, parse_dates=["ts_utc"])
+    sql = (f"SELECT ts_utc, COALESCE(energy_kwh, power_kw) AS kwh FROM scada_hourly WHERE plant_id = CAST(:p AS uuid) AND {_ks.sql_kosulu('karne')} "
+           "AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc")
+    prm = {"p": plant_id, "a": bas - timedelta(days=geriye_gun), "b": bit}
+    df = _io.toplu_cerceve("gecmis_olcum_oku", tenant_id, plant_id, sql, prm, parse_dates=["ts_utc"])   # F2_01: portföy isteğinde tek ifade
+    if df is None:
+        with tenant_baglami(tenant_id) as s:
+            df = pd.read_sql(text(sql), s.connection(), params=prm, parse_dates=["ts_utc"])
     if df.empty:
         return pd.Series(dtype=float)
     return df.drop_duplicates("ts_utc").set_index("ts_utc")["kwh"].astype(float)

@@ -1,0 +1,37 @@
+{
+  "tur": "sentetik",
+  "program": {
+    "satir": 72,
+    "uevcb_mwh": {
+      "001": "5.500",
+      "002": "4.180",
+      "003": "3.300"
+    },
+    "kgup_mwh": "12.980",
+    "eak_mw_saat_toplami": "57.300",
+    "ceyrek_satir": 288
+  },
+  "uyelik": {
+    "hata_satirlari_baslik_haric": [
+      3,
+      4,
+      5
+    ],
+    "ilk_yazilan": 0,
+    "duzeltilmis_tekrar_sonrasi": 2
+  },
+  "dagilim": {
+    "grup_edt_tl": "-1000.01",
+    "bireysel_edt_tl": "-10.00",
+    "kupst_tl": "-6.00",
+    "ucret_tl": "-15.00",
+    "uyeler_net_tl": "-1031.01"
+  },
+  "belge": {
+    "grup_edt_tl": "-1005.01",
+    "belge_eksi_hesap_tl": "-5.00",
+    "bilinmeyen_tl": "7.50",
+    "tum_kalemler_net_tl": "-997.51",
+    "uye_kirilimi": false
+  }
+}

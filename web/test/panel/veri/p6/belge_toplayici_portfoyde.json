@@ -1,0 +1,6 @@
+{
+ "_http": 422,
+ "govde": {
+  "detail": "Uzlaştırma belgesi yalnız DSG portföyüne yüklenir; bu portföy DSG değil ya da DSG kodu tanımlı değil."
+ }
+}

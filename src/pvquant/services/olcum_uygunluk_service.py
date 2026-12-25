@@ -168,14 +168,18 @@ def saat_durumlari(tenant_id, plant: dict, bas: datetime, bit: datetime, kaynak:
     from pvquant.services import olay_service
     izgara = saat_izgarasi(bas, bit)
     a, b = izgara[0].to_pydatetime() if len(izgara) else bas, (izgara[-1] + pd.Timedelta(hours=1)).to_pydatetime() if len(izgara) else bit
-    with tenant_baglami(tenant_id) as s:
-        if kaynak == "sayac":
-            from pvquant.services import sayac_service
-            olcum = sayac_service.sayac_oku(tenant_id, plant["id"], a, b)
-        else:
-            olcum = pd.read_sql(text("SELECT ts_utc, power_kw, energy_kwh, flag, kirpma, kapsama_dk, kaynak FROM scada_hourly "
-                                     "WHERE plant_id = CAST(:p AS uuid) AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc"),
-                                s.connection(), params={"p": plant["id"], "a": a, "b": b}, parse_dates=["ts_utc"], index_col="ts_utc")
+    if kaynak == "sayac":
+        from pvquant.services import sayac_service
+        olcum = sayac_service.sayac_oku(tenant_id, plant["id"], a, b)
+    else:
+        from pvquant.services import istek_onbellegi as _io
+        sql = ("SELECT ts_utc, power_kw, energy_kwh, flag, kirpma, kapsama_dk, kaynak FROM scada_hourly "
+               "WHERE plant_id = CAST(:p AS uuid) AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc")
+        prm = {"p": plant["id"], "a": a, "b": b}
+        olcum = _io.toplu_cerceve("saat_durumlari.olcum", tenant_id, plant["id"], sql, prm, parse_dates=["ts_utc"], index_col="ts_utc")   # F2_01: portföy isteğinde tek ifade
+        if olcum is None:
+            with tenant_baglami(tenant_id) as s:
+                olcum = pd.read_sql(text(sql), s.connection(), params=prm, parse_dates=["ts_utc"], index_col="ts_utc")
     olaylar = olay_service.aralik(tenant_id, plant["id"], a, b, olay_turleri())
     df = siniflandir(izgara, olcum, olay_saatleri(olaylar, a, b), kaynak, simdi=((simdi or datetime.now(timezone.utc)) if ayir else None))
     return df, dokum(df, kaynak, veri_kaynagi(olcum, kaynak))   # G1: sınır etiketi satırların gerçek kaynağından (epias ≠ SCADA)

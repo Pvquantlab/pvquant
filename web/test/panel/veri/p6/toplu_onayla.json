@@ -1,0 +1,31 @@
+{
+ "_http": 200,
+ "govde": {
+  "aktarim_id": "086f0a7d-fe73-4b0d-b07e-dcd0b77ae961",
+  "dosya_sha256": "a97a52b539df2fea0cc9d51ff1199928cfee70162c172a62255952dfe52706b9",
+  "durum": "onaylandi",
+  "not": "Üyelikler «onay bekliyor» durumunda açıldı; doğrulama ikinci yöneticidedir.",
+  "uyelikler": [
+   {
+    "no": 1,
+    "onay_durumu": "bekliyor",
+    "plant_id": "2922410b-7b6f-43e7-9a62-b7d1a796485a",
+    "uyarilar": [
+     "«Üye kaydı A»: işletmede olduğu doğrulanamadı — kabul ya da işletmeye giriş tarihi girilmedi (TFY m.8(2); Santral tarihleri formu)"
+    ],
+    "uyelik_id": "a5ee7d89-2e85-4901-9f20-4a0ef3095dca"
+   },
+   {
+    "no": 2,
+    "onay_durumu": "bekliyor",
+    "plant_id": "37a217e3-8d5b-4616-8d52-683a6bdbc0da",
+    "uyarilar": [
+     "«Üye kaydı B»: işletmede olduğu doğrulanamadı — kabul ya da işletmeye giriş tarihi girilmedi (TFY m.8(2); Santral tarihleri formu)"
+    ],
+    "uyelik_id": "a12d4178-42e7-410f-b6c2-32c8a377688f"
+   }
+  ],
+  "yazildi": 2,
+  "yeni_santral": 0
+ }
+}

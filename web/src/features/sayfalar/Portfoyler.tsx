@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api, ayniysaEskisi, bellekten, rolum, secimYaz } from "../../api/client";
 import type { FinansDonemTur, PortfoyGenelT, PortfoyKisa, PortfoyNetlesmeT, PortfoyProgramT, PortfoyUyelikT } from "../../api/types";
 import { donemEtiket, varsayilanDonem } from "../../lib/donem";
@@ -11,6 +11,10 @@ import { RiskProgram } from "./portfoy/RiskProgram";
 import { NetlesmeMaliyet } from "./portfoy/NetlesmeMaliyet";
 import { UyelikSozlesme, type CekmeceTuru } from "./portfoy/UyelikSozlesme";
 import { UyelikCekmecesi } from "./portfoy/UyelikCekmecesi";
+import { P6_DERLEMEDE_ACIK } from "../../lib/p6-anahtar";
+// P6 V2: portföy işlemleri alanı. Derleme anahtarı kapalıyken (varsayılan) parça hiç indirilmez; açıkken de yalnız sunucu paketi açık bildirirse çizilir.
+const P6Alani = lazy(() => import("./portfoy/p6/P6Alani").then((m) => ({ default: m.P6Alani })));
+const P6GelenTalepler = lazy(() => import("./portfoy/p6/P6Alani").then((m) => ({ default: m.P6GelenTalepler })));
 import { AlanIskeleti, Bos, Hata, Yuzey, type Yuk } from "./portfoy/ortak";
 
 /** Faz 3 tur 2 P7 (04.12.2026) — «Portföy» sayfası: DSG, toplayıcı ve analitik portföyleri tek sayfada, dört alanla (03 §2): Genel bakış › Risk ve program ›
@@ -93,6 +97,7 @@ export function Portfoyler() {
         <p>Bütün santrallerinizi kapsayan hazır bir görünüm («Tüm santrallerim») bu sürümde yok; yalnız tanımladığınız portföyler gösterilir.</p>
         {yazabilir ? <button type="button" id="pf-ilk-portfoy" className="dugme dugme-ana" onClick={() => setCekmece({ tur: "portfoy", acanId: "pf-ilk-portfoy" })}>Portföy tanımla</button> : <p>Portföyü kuruluşunuzun editör ya da yönetici yetkili kullanıcısı tanımlar.</p>}
       </Bos></Yuzey>
+      {P6_DERLEMEDE_ACIK && <Suspense fallback={null}><P6GelenTalepler rol={rolum()} /></Suspense>}
       {cekmece && <UyelikCekmecesi tur={cekmece.tur} portfoy={null} portfoyTuru="dsg" uyelikler={[]} onKapat={cekmeceKapat} onBitti={yenileVeKapat} />}
     </div>);
 
@@ -125,6 +130,7 @@ export function Portfoyler() {
         {sekme === "maliyet" && <NetlesmeMaliyet n={netlesme} tur={ts} donemAd={donemAd} anahtar={anahtar} onAnahtar={setAnahtar} santralSayisi={santralSayisi} />}
         {sekme === "uyelik" && <UyelikSozlesme u={uyelik} tur={ts} yazabilir={yazabilir} yonetici={yonetici} santralSayisi={santralSayisi} bugun={bugunIso()} portfoyId={p.id} onCekmece={(t, id) => setCekmece({ tur: t, acanId: id })} onYenile={yenileVeKapat} />}
       </div>
+      {P6_DERLEMEDE_ACIK && <Suspense fallback={null}><P6Alani key={p.id} portfoyId={p.id} portfoyTuru={ts} rol={rolum()} bugun={bugunIso()} /></Suspense>}
       {cekmece && <UyelikCekmecesi tur={cekmece.tur} portfoy={p} portfoyTuru={ts} uyelikler={uyelik && uyelik.durum === "ok" ? uyelik.uyelikler : []} onKapat={cekmeceKapat} onBitti={yenileVeKapat} />}
     </div>
   );

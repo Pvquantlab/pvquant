@@ -1,0 +1,146 @@
+/* UI03 (24.12.2026) — Santralim 4 sekmeli kokpit.
+   Kural: renk, yazı, köşe ve çizgi YALNIZ index.css jetonlarından (var(--…)); sabit renk, gölge, cam (backdrop-filter) ve gradyan yok.
+   Açık («Mineral E-Mürekkep») ve koyu («12 · Bloomberg Matte Terminal») tema aynı kuralları kullanır: fark yalnız jeton değerindedir.
+   Bekçi: test/panel/ui03-santralim-4-sekme.test.ts bu dosyayı tarar. */
+
+.snt { display: grid; gap: 14px; min-width: 0; }
+.snt-panel { container-type: inline-size; min-width: 0; }
+
+/* ── kalıcı başlık: ad + tek satır künye ─────────────────────────────────────────────────────────────────────────── */
+.snt-bas { display: grid; gap: 8px; min-width: 0; }
+.snt-bas-ust { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.snt-bas-ust h1 { min-width: 0; overflow-wrap: anywhere; }
+.snt-bas-sag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.snt-bas-kunye { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; margin: 0; }
+.snt-bas-kunye > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.snt-bas-kunye dt { font-size: var(--t-etiket); font-weight: 500; color: var(--soluk); }
+.snt-bas-kunye dd { margin: 0; font-size: var(--t-veri); font-weight: 500; color: var(--metin); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.snt-bas-iskelet { width: 76px; }
+.snt-eksik { color: var(--soluk); font-weight: 400; }
+
+/* ── sekme şeridi (emsal: .fem-sekmeler / .pf-sekmeler) ──────────────────────────────────────────────────────────── */
+.snt-sekmeler { display: flex; gap: 4px; border-bottom: 1px solid var(--kenar); overflow-x: auto; scrollbar-width: none; }
+.snt-sekmeler::-webkit-scrollbar { display: none; }
+.snt-sekmeler > button, .snt-sekmeler > span { position: relative; flex: 0 0 auto; padding: 10px 14px 11px; border: 0; background: none;
+  font-family: var(--font); font-size: var(--t-govde); font-weight: 500; color: var(--ikincil); white-space: nowrap; border-radius: var(--r) var(--r) 0 0; }
+.snt-sekmeler > button { cursor: pointer; }
+.snt-sekmeler > button:hover { color: var(--metin); background: var(--yuzey); }
+.snt-sekmeler > button[aria-selected="true"], .snt-sekmeler > span.etkin { color: var(--metin); }
+.snt-sekmeler > button[aria-selected="true"]::after, .snt-sekmeler > span.etkin::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px;
+  background: var(--vurgu); border-radius: 1px; }
+.snt-sekmeler > button:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; }
+
+/* ── gösterge şeridi: dört hücre, tek çerçeve ────────────────────────────────────────────────────────────────────── */
+.snt-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); }
+.snt-kpi-h { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 12px 16px 11px; border-left: 1px solid var(--kenar); }
+.snt-kpi-h:first-child { border-left: 0; }
+.snt-kpi-et { display: flex; align-items: center; font-size: var(--t-ikincil); font-weight: 500; color: var(--soluk); white-space: nowrap; }
+/* seri anahtarı: grafikle aynı sözleşme (mavi = tahmin, amber = gerçekleşen); renk tek başına bilgi taşımaz, alt satır kaynağı yazar */
+.snt-kpi-tahmin .snt-kpi-et::before, .snt-kpi-olcum .snt-kpi-et::before { content: ""; flex: 0 0 auto; width: 10px; height: 2px; margin-right: 7px; border-radius: 1px; }
+.snt-kpi-tahmin .snt-kpi-et::before { background: var(--chart-p50-future); }
+.snt-kpi-olcum .snt-kpi-et::before { background: var(--chart-actual); }
+.snt-kpi-dg { font-family: var(--display); font-size: var(--t-buyuk); font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; color: var(--metin);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.snt-kpi-dg small { font-size: var(--t-veri); font-weight: 400; letter-spacing: 0; color: var(--soluk); }
+.snt-kpi-alt { min-height: 1.45em; font-size: var(--t-etiket); line-height: 1.45; color: var(--soluk); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snt-kpi-iskelet { display: block; width: 58%; height: 37px; }
+@container (max-width: 760px) {
+  .snt-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .snt-kpi-h:nth-child(odd) { border-left: 0; }
+  .snt-kpi-h:nth-child(n + 3) { border-top: 1px solid var(--kenar); }
+}
+
+/* ── parçalı seçim (Bugün / Yarın, matris değeri): mat yüzey, etkin parçada kontrol sınırı ───────────────────────── */
+.snt-parcali { display: inline-flex; gap: 2px; padding: 2px; background: var(--yuzey); border: 1px solid var(--kenar); border-radius: var(--r); }
+.snt-parcali button { min-height: 28px; padding: 3px 12px; border: 1px solid transparent; border-radius: calc(var(--r) - 3px); background: none;
+  font-family: var(--font); font-size: var(--t-kod); font-weight: 500; color: var(--ikincil); white-space: nowrap; cursor: pointer; }
+.snt-parcali button:hover:not(:disabled) { color: var(--metin); }
+.snt-parcali button[aria-pressed="true"] { background: var(--yuzey2); border-color: var(--kenar-kontrol); color: var(--metin); }
+.snt-parcali button:disabled { color: var(--soluk); cursor: not-allowed; }
+.snt-parcali button:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 1px; }
+
+/* ── grafik altı durum satırı ve tek satırlık dip notu ───────────────────────────────────────────────────────────── */
+.snt-durum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--izgara);
+  font-size: var(--t-ikincil); color: var(--ikincil); }
+.snt-durum-o { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.snt-durum-o b { font-size: var(--t-etiket); font-weight: 600; color: var(--metin); }
+.snt-durum-zaman { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.snt-durum-son { margin-left: auto; }
+.snt-baglanti { font-weight: 500; color: var(--vurgu-metin); text-decoration: none; white-space: nowrap; }
+.snt-baglanti:hover { text-decoration: underline; }
+.snt-baglanti:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; border-radius: 2px; }
+.snt-dip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 10px 0 0; font-size: var(--t-etiket); line-height: 1.45; color: var(--soluk); }
+.snt-dip .bilgi { margin-left: -8px; }
+.snt-denetim { font-variant-numeric: tabular-nums; }
+.snt-denetim::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: var(--soluk); }
+.snt-denetim.ok { color: var(--basari-metin); }
+.snt-denetim.ok::before { background: var(--basari-metin); }
+.snt-denetim.uyari { color: var(--uyari-amber-metin); }
+.snt-denetim.uyari::before { background: var(--uyari-amber-metin); }
+.snt-bos { margin: 0; padding: 28px 0; text-align: center; font-size: var(--t-ikincil); color: var(--soluk); }
+
+/* ── güneş profili: matris + aylık çubuk yan yana; dar kapta alt alta ────────────────────────────────────────────── */
+.snt-cift { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+.snt-cift > * { min-width: 0; }
+@container (max-width: 1120px) { .snt-cift { grid-template-columns: minmax(0, 1fr); } }
+
+/* saat × ay ısı matrisi: zemin = kart ile seri mürekkebinin karışımı (color-mix; gradyan değil). Güç ve kapasite faktörü gerçekleşen üretimdir
+   (amber); eşdeğer ışınım üretim değildir, nötr mürekkeple boyanır. Doygunluk tavanı metin kontrastını korur (koyu kartta 5,2 · açıkta 11+). */
+.snt-isi-kap { --isi-murekkep: var(--chart-actual); --isi-doygunluk: 46%; }
+.snt-isi-kap[data-kip="isinim"] { --isi-murekkep: var(--ikincil); --isi-doygunluk: 38%; }
+.snt-isi-arac { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+.snt-isi-olcek { display: inline-flex; align-items: center; gap: 2px; font-size: var(--t-kucuk); color: var(--soluk); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.snt-isi-olcek span { margin: 0 5px; }
+.snt-isi-olcek i { width: 18px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--isi-murekkep) calc(var(--t) * var(--isi-doygunluk)), var(--kart)); }
+.snt-isi-tasma { overflow-x: auto; }
+.snt-isi { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: separate; border-spacing: 1px;
+  font-family: var(--font); font-size: var(--t-kod); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.snt-isi th { padding: 3px 4px; font-weight: 500; color: var(--soluk); text-align: center; white-space: nowrap; }
+.snt-isi th[scope="row"], .snt-isi .snt-isi-kose { width: 76px; text-align: left; padding-left: 0; }
+.snt-isi td { padding: 3px 2px; text-align: center; color: var(--metin); border-radius: 2px;
+  background: color-mix(in srgb, var(--isi-murekkep) calc(var(--t, 0) * var(--isi-doygunluk)), var(--kart)); }
+.snt-isi td.bos { background: none; color: var(--soluk); }
+.snt-isi td.kirpik { outline: 1px dashed var(--chart-limit); outline-offset: -1px; }   /* kesik çizgi = AC sınırı (grafikteki sınır çizgisiyle aynı dil) */
+.snt-isi tfoot th, .snt-isi tfoot td { padding-top: 6px; border-top: 1px solid var(--kenar-kontrol); border-radius: 0; background: none; font-weight: 600; color: var(--metin); }
+.snt-isi-iskelet { min-height: 430px; }
+
+/* ── veri kaynağı defteri ────────────────────────────────────────────────────────────────────────────────────────── */
+table.veri.snt-defter th, table.veri.snt-defter td { text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.veri.snt-defter tbody th { padding: 9px 0; border-bottom: 1px solid var(--izgara); font-weight: 600; color: var(--metin); }
+table.veri.snt-defter tbody tr:last-child th { border-bottom: 0; }
+table.veri.snt-defter tbody tr:hover th { background: var(--yuzey); }
+.snt-defter-alt { display: block; font-size: var(--t-kucuk); color: var(--soluk); }
+.snt-defter-bos th, .snt-defter-bos td { color: var(--soluk); font-weight: 400; }
+.snt-defter-iskelet { min-height: 150px; }
+
+/* ── sakin, mat kontroller (UI02 v6 düğme kuralı her iki temada): yüzey 2 zemin + kontrol sınırı + mürekkep yazı ──── */
+.snt .dugme { background: var(--yuzey2); border: 1px solid var(--kenar-kontrol); color: var(--metin); text-decoration: none; }
+.snt .dugme:hover:not(:disabled) { background: var(--yuzey); border-color: var(--metin); }
+.snt .dugme:disabled { color: var(--soluk); border-color: var(--kenar); cursor: not-allowed; }
+.snt .dugme.dugme-tehlike { color: var(--uyari-metin); }
+.snt a.dugme { display: inline-flex; align-items: center; }
+
+/* alarm anahtarları: yerel onay kutusu anahtar görünümünde; açıkken yalnız --vurgu (eylem rengi), kapalıyken mat yüzey */
+.snt-alarm .kural-satir input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 auto; width: 30px; height: 18px; margin: 2px 0 0;
+  background: var(--yuzey2); border: 1px solid var(--kenar-kontrol); border-radius: var(--r-hap); cursor: pointer; transition: background-color .12s, border-color .12s; }
+.snt-alarm .kural-satir input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--ikincil); transition: transform .12s, background-color .12s; }
+.snt-alarm .kural-satir input[type="checkbox"]:checked { background: var(--vurgu); border-color: var(--vurgu); }
+.snt-alarm .kural-satir input[type="checkbox"]:checked::after { transform: translateX(12px); background: var(--kart); }
+.snt-alarm .kural-satir input[type="checkbox"]:disabled { opacity: .6; cursor: not-allowed; }
+.snt-alarm .kural-satir input[type="checkbox"]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .snt-alarm .kural-satir input[type="checkbox"], .snt-alarm .kural-satir input[type="checkbox"]::after { transition: none; }
+}
+
+/* alarm satırı: anahtar 30 px (yerel kutu 16 px'ti); metin sütunu anahtarın sağında */
+.snt-alarm .kural-satir { grid-template-columns: 30px minmax(0, 1fr); gap: 2px 10px; }
+
+/* ── teknik parametre kartı: geniş kapta iki sütunlu künye; altında model ve kalibrasyon satırları ───────────────── */
+.snt-teknik-alt { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--izgara); }
+@container (min-width: 900px) {
+  .snt-teknik .kunye { display: block; columns: 2; column-gap: 40px; }
+  .snt-teknik .kunye > div { break-inside: avoid; }
+  .snt-teknik .md-dizi-model { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+}

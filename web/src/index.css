@@ -224,14 +224,14 @@ h2 { font-size: var(--t-bolum); line-height: 1.2; }
 .yan-secim { width: 100%; padding: 9px 10px; border-radius: var(--r); font-size: 14.5px;
              background: var(--kart); color: var(--metin); font-family: var(--display); font-weight: 500;
              border: 1px solid var(--kenar-kontrol); margin-bottom: 10px; }   /* 15.11 K-004: seçim kontrolü sınırı */
-.yan-ozet { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 8px;   /* 15.11 K-042: güç kutusu değeri tek satır */
+.yan-ozet { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 8px;   /* 15.11 K-042: güç kutusu değeri tek satır · UI01: «5 santral» birimli yazıldığı için sol hücre genişledi (.85 → .9) · UI01 v2: güç kutusuna nefes (.9 → .88; ölçülen denge: iki etiketin sağ payı eşit, «128 santral» hâlâ sığar) */
             padding-bottom: 14px; margin-bottom: 12px;
             border-bottom: 1px solid var(--yan-cizgi); }
 .yan-ozet > div { background: var(--kart); border: 1px solid var(--kenar);
-                  border-radius: var(--r); padding: 7px 9px; }
-.yan-ozet .et { font-family: var(--display); font-size: 12px; text-transform: uppercase; letter-spacing: .08em;   /* 15.11: 12 px tabanı */
+                  border-radius: var(--r); padding: 8px 7px; }   /* UI01: yatay 9 → 7; «KURULU GÜÇ» etiketi ve «128 santral» aynı anda sığar (ölçüldü) · UI01 v2: dikey 7 → 8 */
+.yan-ozet .et { font-family: var(--display); font-size: 12px; text-transform: uppercase; letter-spacing: .06em;   /* 15.11: 12 px tabanı · UI01 v2: .08 → .06em («KURULU GÜÇ» 88,9 → 86,5 px; kutunun sağ payı açılır) */
                 color: var(--ikincil); font-weight: 500; }   /* 16.11: bölüm başlığıyla aynı mürekkep (aynı «SANTRAL» sözcüğü iki tonda duruyordu); 500 ağırlık değer etiketi rolünü korur */
-.yan-ozet .dg { font-family: var(--display); font-size: 16px; font-weight: 500; line-height: 1.2; white-space: nowrap;   /* 07.12 Paket 2: 1,20 */
+.yan-ozet .dg { font-family: var(--display); font-size: 15px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;   /* 07.12 Paket 2: 1,20 · UI01: taşma kutuyu yırtmaz · UI01 v2: 16 → 15 px («328,7 MWp» 78,7 → 75,6 px); birim 12 px tabanında kalır */
                 font-variant-numeric: tabular-nums; color: var(--metin); letter-spacing: -0.01em; }
 .yan-ozet .dg small { font-size: 12px; font-weight: 400; color: var(--soluk); letter-spacing: 0; }   /* 15.11: birim değerden ayrı kesim, satır kırılmaz */
 /* v2.608 (Faz 5 F5-A): yan menü iş akışı grupları — başlık .yan-etiket dilinde (eyebrow), ok işareti açık/kapalı; aktif grup başlığı metin rengi */
@@ -258,7 +258,7 @@ h2 { font-size: var(--t-bolum); line-height: 1.2; }
 /* 23.10 dördüncü tur: üst çubuk ve telemetri yan menüyle aynı yüzey (--yan) — içerik alanının çevresinde tek
    «çerçeve»; açık temada «fazla düz» bulgusu için yapı, dekor değil */
 .ust { display: flex; align-items: center; justify-content: space-between; gap: 16px;
-       padding: 0 40px; height: 58px; background: var(--yan);
+       padding: 0 var(--ic-kenar, 40px); height: 58px; background: var(--yan);   /* UI01: içerikle aynı sol-sağ kenar (--ic-kenar ana sütunda; yoksa eski 40) */
        border-bottom: 1px solid var(--kenar); position: sticky; top: 0; z-index: 5; }
 /* 22.10 yerleşim: içerik 1600 px'e kadar genişler ve ana sütunda ORTALANIR — 2560 px ekranda içerik solda
    yığılıp sağda ~800 px boşluk kalıyordu; şimdi iki yanda eşit pay (vitrin .vt-kap 1360 + kenar payı kalıbı). */
@@ -889,7 +889,7 @@ table.veri td .dugme-sira { flex-wrap: nowrap; }                        /* işle
          transition: border-color .12s, color .12s, background .12s; }
 .dugme:hover { border-color: var(--soluk); background: var(--yuzey); }
 /* birincil düğme = vitrinin dolu hapı: açık yüzde mürekkep (#0B0E15 / beyaz yazı), koyu yüzde beyaz hap
-   (vitrin üst çubuğunun «Karnenizi başlatın» düğmesi). Yeşil, durum ve seçim rengi olarak kalır. */
+   (vitrin üst çubuğunun birincil çağrı düğmesi). Yeşil, durum ve seçim rengi olarak kalır. */
 .dugme-ana { background: var(--metin); border-color: var(--metin); color: #FFFFFF; }   /* 07.12 Paket 1: saf beyaz yazı (17,7) */
 .dugme-ana:hover { background: #1F2937; border-color: #1F2937; color: #FFFFFF; }
 /* v2.91: pasif dugme pasif GORUNSUN — olu-dugme ilkesinin aynasi */
@@ -920,13 +920,13 @@ table.veri td .dugme-sira { flex-wrap: nowrap; }                        /* işle
   --marka: #3FB489;
 } }
 
-/* 22.10: giriş yüzü vitrinin gece zemini + jua radyal ışıkları (lavanta/camgöbeği) — vitrinden panele
-   geçişte aynı gök; yeşil/mavi lacivert degrade kalktı */
+/* 22.10: giriş yüzü vitrinin gece zemini + radyal ışıkları — vitrinden panele geçişte aynı gök; yeşil/mavi lacivert degrade kalktı.
+   MKT01 (24.12.2026): ışıklar vitrinle birlikte lavanta/camgöbeğinden gök mavisine çekildi (vitrin.css «MKT01 katmanı» --vt-jua-isik ile aynı değerler) */
 .giris-marka { position: relative; overflow: hidden; display: flex; align-items: center;
   container: giris-marka / inline-size;   /* zincir 4'lü sığmazsa 2×2'ye geçer (aşağıda) */
   background:
-    radial-gradient(900px 500px at 20% 20%, rgba(170,133,255,.24), transparent 60%),
-    radial-gradient(900px 500px at 90% 80%, rgba(10,184,220,.18), transparent 60%),
+    radial-gradient(900px 500px at 20% 20%, rgba(143,211,255,.13), transparent 60%),
+    radial-gradient(900px 500px at 90% 80%, rgba(143,211,255,.09), transparent 60%),
     #0B0E15; }
 .giris-izgara { position: absolute; inset: 0;
   background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
@@ -1166,7 +1166,7 @@ body { background: var(--zemin); }
 /* v2.237 — telemetri şeridi (F dili, dürüstlük süzgeciyle: yalnız gerçek
    veri; tazeleme iddiası yok). Üst şeridin altında, akışta durur. */
 .telemetri { display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-  padding: 9px 40px; font-family: var(--font); font-size: var(--t-telemetri); font-variant-numeric: tabular-nums;
+  padding: 9px var(--ic-kenar, 40px); font-family: var(--font); font-size: var(--t-telemetri); font-variant-numeric: tabular-nums;   /* UI01: içerikle aynı kenar */
   font-weight: var(--w-etiket); line-height: 1.4; letter-spacing: 0.005em; color: var(--soluk);   /* 07.12 Paket 2: 12,5/450/1,40 */
   background: var(--yan); border-bottom: 1px solid var(--kenar); }
 .telemetri .tele-sag { margin-left: auto; }
@@ -1986,6 +1986,166 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
   .gb-oncelik > .dugme { justify-self: start; }
 }
 .gb-eylemler { margin-top: 6px; }
+
+/* ---------- UI01 (24.12.2026) Genel bakış — kurumsal hiyerarşi. Yalnız sunum: yeni renk, köşe, gölge ya da cam yok; hepsi jeton ---------- */
+/* Hiza: içerik, üst çubuk ve durum şeridi aynı sol-sağ kenarda. Kenar ana sütunda tanımlanır (yüzde = ana sütunun genişliği); ≤900 px'te
+   üç bölgenin kendi 16 px kuralları geçerlidir. Genel bakış geniş ekranda 1440 px'te durur ve ortalanır; öbür sayfaların 1840 sınırı aynen. */
+.kabuk > main { --ic-kenar: max(32px, calc((100% - 1840px) / 2 + 32px)); }
+.kabuk > main:has(.gb) { --ic-kenar: max(32px, calc((100% - 1440px) / 2)); }
+.icerik:has(.gb) { max-width: 1504px; }   /* 1440 içerik + 2 × 32 dolgu */
+/* Yönetici şeridi: dört ölçüt TEK yüzeyde, ince ayraçla (eş boyutlu dört kart değil). Hücre: etiket · değer (tabular, birim ayrı kesim) · çapa · alt satır */
+/* UI01 v2 — üst yoğunluk (yalnız bu sayfa): başlık → şerit 18 → 12 px (şerit → kart ve kart → kart aralığıyla aynı adım), şerit hücresi 14/15 → 11/12 px; ilk kartlar yukarı gelir.
+   Sayfa başlığının üst konumu değişmez (sayfalar arası geçişte başlık yerinde kalır) */
+.sayfa-bas:has(+ .gb) { margin-bottom: 12px; }
+.gb-ozet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 12px; background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); }
+.gb-olcut { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 11px 20px 12px; border-left: 1px solid var(--izgara); }
+/* Hücrelerin dört satırı ortak ızgaraya oturur: çapa bir hücrede iki satıra inse de alt ayraçlar aynı hizada kalır (alt ızgara yoksa hücreler kendi boyunda akar) */
+@supports (grid-template-rows: subgrid) { .gb-olcut { grid-row: span 4; grid-template-rows: subgrid; row-gap: 2px; } }
+.gb-olcut:first-child { border-left: 0; }
+.gb-olcut-et { font-size: var(--t-ikincil); font-weight: 500; color: var(--ikincil); line-height: 1.4; }
+.gb-olcut-dg { margin-top: 2px; font-family: var(--display); font-size: var(--t-baslik); font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; color: var(--metin);
+               font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* 28 px: kart içi KPI değeriyle aynı kademe */
+.gb-olcut-dg small { font-size: var(--t-govde); font-weight: 400; letter-spacing: 0; color: var(--soluk); }
+.gb-olcut-capa { font-size: var(--t-not); color: var(--ikincil); line-height: 1.45; overflow-wrap: anywhere; text-wrap: balance; }
+.gb-olcut-alt { margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--izgara); font-size: var(--t-not); color: var(--ikincil); line-height: 1.45;
+                font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-wrap: balance; }   /* UI01 v2: çapa ve alt satır sararsa satırlar dengelenir */
+.gb-olcut-alt .iskelet-alan, .gb-olcut-capa .iskelet-alan, .gb-olcut-dg .iskelet-alan { display: block; }
+.gb-olcut-capa .iskelet-alan, .gb-olcut-alt .iskelet-alan { height: 13px; margin: 3px 0; }
+.gb-olcut-dg .iskelet-alan { margin: 3.8px 0; }   /* UI01 v2: 26 px çubuk + 7,6 = gerçek değer satırı (28 px × 1,2 = 33,6 px); önceden şerit veri gelince 7,6 px uzuyordu (ölçüldü) */
+@media (max-width: 1100px) {
+  .gb-ozet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gb-olcut:nth-child(odd) { border-left: 0; }
+  .gb-olcut:nth-child(n+3) { border-top: 1px solid var(--izgara); }
+}
+@media (max-width: 560px) {
+  .gb-ozet { grid-template-columns: minmax(0, 1fr); }
+  .gb-olcut { border-left: 0; padding: 11px 16px 12px; }
+  .gb-olcut + .gb-olcut { border-top: 1px solid var(--izgara); }
+}
+/* Kart: sütun akışı; ayak (oklu bağlantılar) ince ayraçla kartın dibinde — yan yana kartlarda aynı hizada */
+.gb-kart { display: flex; flex-direction: column; }
+.gb-kart > .gb-ayak { margin-top: auto; }
+.gb-kart > :has(+ .gb-ayak) { margin-bottom: 12px; }
+.gb-kart .kart-alt { text-wrap: balance; }   /* UI01 v2: alt başlık sararsa satırlar dengelenir («… gerektirenler» / «önce» gibi yetim sözcük kalmaz) */
+/* UI01 v2: dipnot da kartın dibine iner (dipnot + katlanan açıklama + ayak bir arada); kısa kartta boşluk gövde ile dipnot arasında kalır, dipnot ortada asılı durmaz */
+.gb-kart > .gb-dip { margin-top: auto; padding-top: 12px; }
+.gb-kart > .gb-dip ~ .gb-ayak { margin-top: 0; }
+.gb-ayak { display: flex; flex-wrap: wrap; gap: 2px 26px; padding-top: 8px; border-top: 1px solid var(--izgara); }
+.gb-ok { min-height: 32px; padding: 4px 0; background: none; border: 0; font: inherit; font-size: var(--t-veri); font-weight: 500; line-height: 1.4;
+         color: var(--vurgu-metin); text-align: left; cursor: pointer; }
+.gb-ok::after { content: " →"; content: " →" / ""; }   /* ok süs: ikinci bildirim ekran okuyucuya boş okutur (desteklemeyen tarayıcı ilkini kullanır) */
+.gb-ok:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gb-ok:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; border-radius: 4px; }
+.gb-olcut-alt .gb-ok { min-height: 0; padding: 0; font-size: var(--t-not); }
+@media (max-width: 900px) { .gb-ayak .gb-ok { min-height: 40px; } .gb-olcut-alt .gb-ok { padding: 6px 0; } }
+/* Satır içi durum: nokta + sözcük (hap değil) — kartta tek hap başlıktaki rozet; renk tek sinyal değil, sözcük her zaman yazılır */
+.gb-durum { display: inline-flex; align-items: center; gap: 7px; font-size: var(--t-kunye-etiket); font-weight: 500; line-height: 1.4; color: var(--metin); }
+.gb-durum > i { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--soluk); }
+.gb-durum--ok > i { background: var(--basari); }
+.gb-durum--dikkat > i { background: var(--uyari-amber); }
+.gb-durum--kritik > i { background: var(--kritik); }
+.gb-durum--notr { color: var(--ikincil); }
+.gb-olcut-alt .gb-durum { font-size: var(--t-not); align-items: baseline; }
+.gb-olcut-alt .gb-durum > i { align-self: center; }
+/* UI01 v2 — iki uçlu satır (defter düzeni), yalnız .gb kapsamı: solda etiket ve hemen altında TEK yardımcı not, sağda sağa yaslı değer ve altında durum ya da kırılım.
+   Etiket ile değer arasındaki boş koridor kalkar; rakamlar kartın sağ kenarında tek dikey sütunda okunur (tabular). Ortak .kunye kuralı öbür sayfalarda aynen. */
+.gb .kunye > div { grid-template-columns: minmax(0, 1fr) fit-content(62%); grid-template-rows: auto 1fr; gap: 1px 20px; padding: 9px 0; align-items: baseline; }
+.gb .kunye dt { grid-column: 1; grid-row: 1; font-weight: 500; color: var(--metin); }
+.gb .kunye .gb-deger { grid-column: 2; grid-row: 1 / span 2; display: grid; justify-items: end; gap: 1px; text-align: right; }
+.gb-not, .gb .kunye .gb-not { display: block; font-size: var(--t-not); font-weight: 400; line-height: 1.45; color: var(--ikincil); overflow-wrap: anywhere; text-wrap: balance; }   /* not sararsa satırlar dengelenir: tek sözcüklük yetim satır kalmaz */
+.gb .kunye .gb-not { grid-column: 1; grid-row: 2; align-self: start; }   /* sağ sütun üç satırken de not etiketin hemen altında kalır (fazla yükseklik ikinci satıra gider) */
+/* değerin altı: kırılım ve durum alt alta, sağa yaslı (tek satıra dizilince sağ sütun genişleyip soldaki notu ortasından böldürüyordu — ölçüldü) */
+.gb-deger-alt { display: grid; justify-items: end; gap: 1px; font-size: var(--t-not); font-weight: 400; line-height: 1.45; color: var(--ikincil); }
+.gb-deger-alt .gb-durum { font-size: var(--t-not); align-items: baseline; }
+.gb-deger-alt .gb-durum > i { align-self: center; }
+@media (max-width: 560px) {
+  .gb .kunye > div { grid-template-columns: minmax(0, 1fr); }
+  .gb .kunye .gb-deger { grid-column: 1; grid-row: auto; justify-items: start; text-align: left; }
+  .gb .kunye .gb-not { grid-row: auto; }
+  .gb-deger-alt { justify-items: start; }
+}
+/* UI01 v2 — KGÜP süreç şeridi: dört adım tek dikey hatta. Düğüm durum renginde (sözcük her zaman sağda yazılır: renk tek sinyal değil; bekleyen adım içi boş halka),
+   düğümler 1 px ızgara çizgisiyle bağlı; ortada adım adı + tek teknik not, sağda sağa yaslı kısa durum sözcüğü */
+/* Şerit kartın boş yüksekliğini alır ve adımlara eşit paylaştırır (bağlantı çizgisi uzar): yan yana iki kart eş boyda olduğundan sağ kartta dipnotun üstünde boş bant kalmaz.
+   Adımın en küçük boyu iki uçlu satırla aynı ritimdir (9 px dolgu, ince ayraç); tek sütunda (≤1100 px) kart kendi boyunda olduğundan adımlar uzamaz. Yatay ayraç metin sütunundan başlar, dikey hattı kesmez */
+.gb-adimlar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; flex: 1 1 auto; }
+.gb-adim { position: relative; flex: 1 1 auto; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; column-gap: 14px; align-items: start; padding: 9px 0 10px; }
+.gb-adim:last-child { flex: 0 0 auto; }
+.gb-adim::before { content: ""; position: absolute; left: 4px; top: 29px; bottom: -10px; width: 1px; background: var(--izgara); }
+.gb-adim::after { content: ""; position: absolute; left: 23px; right: 0; bottom: 0; height: 1px; background: var(--izgara); }
+.gb-adim:last-child::before, .gb-adim:last-child::after { content: none; }
+.gb-adim > i { width: 9px; height: 9px; margin-top: 6px; border-radius: 50%; background: var(--soluk); }
+.gb-adim--ok > i { background: var(--basari); }
+.gb-adim--dikkat > i { background: var(--uyari-amber); }
+.gb-adim--kritik > i { background: var(--kritik); }
+.gb-adim--notr > i { background: none; border: 1.5px solid var(--soluk); }
+.gb-adim-govde { min-width: 0; }
+.gb-adim-ad { display: block; font-size: var(--t-kunye-etiket); font-weight: 500; line-height: 1.45; color: var(--metin); }
+.gb-adim-govde > .gb-not { margin-top: 1px; }
+.gb-adim-durum { font-size: var(--t-kunye-etiket); font-weight: 500; line-height: 1.45; color: var(--metin); text-align: right; white-space: nowrap; }
+.gb-adim--notr > .gb-adim-durum { color: var(--ikincil); }
+/* Uyarı şeridi: «Eksik» ve «Eylem» tek düzenli satırda (iki künye satırı + rozet yığını yerine); uyarı amberi ailesi (grafik amberi değil) */
+.gb-uyari { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 10px; padding: 9px 12px;
+            border-radius: var(--r); background: var(--uyari-amber-zemin); color: var(--uyari-amber-metin); font-size: var(--t-veri); line-height: 1.45; }
+/* UI01 v2: metnin esas boyu kendi tek satırıdır — düğmelerle birlikte sığıyorsa aynı satır, sığmıyorsa düğmeler metnin ALTINDA kendi satırına iner (metin daralıp
+   son sözcüğü tek başına alt satıra düşürmez). Metin yine de sarıyorsa satırlar dengelenir (tek sözcüklük yetim satır kalmaz) */
+.gb-uyari > span:first-child { flex: 0 1 auto; min-width: 0; text-wrap: balance; }
+.gb-uyari > .dugme-sira { flex: 0 0 auto; flex-wrap: nowrap; }
+.gb-uyari b { font-weight: 600; }
+@media (max-width: 560px) { .gb-uyari > .dugme-sira { flex: 1 1 100%; flex-wrap: wrap; } }
+/* Dipnot: yöntem ve yasal sınır cümlesi kısa tek paragraf; açık temada --ikincil (soluk değil) */
+.gb-dip { margin: 10px 0 0; font-size: var(--t-not); color: var(--ikincil); line-height: 1.5; max-width: 96ch; }
+.gb .kunye-not { color: var(--ikincil); text-wrap: balance; }   /* yardımcı not açık temada 5,5 → 8,9:1 (ölçüldü); kademe boyut ve ağırlıkla korunur (13/400 ↔ değer 16/550) */
+.gb-katla { margin-top: 8px; }
+.gb-katla > summary { flex-wrap: nowrap; }   /* UI01 v2: dar ekranda ok tek başına üst satırda kalıyordu (başlık alt satıra iniyordu); başlık okun yanında kendi içinde sarar */
+.gb-katla > summary .katla-ad { white-space: normal; min-width: 0; }
+.gb-katla .katla-govde { margin-top: 6px; }
+.gb-katla .katla-govde p { margin: 0; font-size: var(--t-not); color: var(--ikincil); line-height: 1.5; max-width: 96ch; }
+/* Saatlik durum: saat SAYILARININ özeti (uçta saatlik seri yok, eğri çizilmez). Mavi = tahminin kapsadığı saatler, amber = ölçülen saatler */
+.gb-saat { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 20px; align-items: baseline; padding: 10px 0 2px; border-top: 1px solid var(--izgara); }
+.gb-saat-bas { grid-column: 1; grid-row: 1; font-size: var(--t-kunye-etiket); font-weight: 500; color: var(--metin); line-height: 1.45; }   /* UI01 v2: başlık solda, saat sayıları sağda (iki uçlu satır); çubuk altta tam genişlik */
+.gb-saat-cubuk { grid-column: 1 / -1; grid-row: 2; height: 6px; border-radius: var(--r-hap); overflow: hidden; background: color-mix(in srgb, var(--chart-p50-strong) 30%, transparent); }
+.gb-saat-cubuk > i { display: block; height: 100%; border-radius: inherit; background: var(--chart-actual); }
+.gb-saat-liste { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 20px; margin: 0; }
+.gb-saat-liste > div { display: flex; align-items: baseline; gap: 6px; }
+.gb-saat-liste dt { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-not); color: var(--ikincil); }
+.gb-saat-liste dt > i { width: 8px; height: 8px; flex-shrink: 0; }
+.gb-saat-tahmin { background: var(--chart-p50-strong); }
+.gb-saat-olcum { background: var(--chart-actual); }
+.gb-saat-liste dd { margin: 0; font-size: var(--t-veri); font-weight: 500; color: var(--metin); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .gb-saat { grid-template-columns: minmax(0, 1fr); } .gb-saat-liste { grid-column: 1; grid-row: 2; justify-content: flex-start; } .gb-saat-cubuk { grid-row: 3; } }
+/* Portföy KGÜP durumu: sütunlu tablo, satır başına tek rozet; ≤760 px'te satırlar yığılır, sütun adı hücrenin önünde yazılır */
+/* UI01 v2: sütunlar sabit oranlı (%24 / %38 / %20 / %18) ve son sütun sağa yaslı — sağ kenarda boş koridor kalmaz; satır üstünde ince yüzey vurgusu (okuma hizası).
+   Vurgu metne yapışmasın diye hücrelere 10 px yan dolgu verilir, tablo aynı kadar dışa taşar: metin kart içeriğiyle aynı sol-sağ hizada kalır */
+.gb-kgup { width: calc(100% + 20px); margin: 0 -10px; table-layout: fixed; border-collapse: collapse; font-size: var(--t-tablo); }
+.gb-kgup th, .gb-kgup td { padding: 9px 10px; border-bottom: 1px solid var(--izgara); text-align: left; vertical-align: top; line-height: 1.45; overflow-wrap: anywhere; }
+.gb-kgup thead th:nth-child(1) { width: 24%; } .gb-kgup thead th:nth-child(2) { width: 38%; } .gb-kgup thead th:nth-child(3) { width: 20%; } .gb-kgup thead th:nth-child(4) { width: 18%; }
+.gb-kgup th:last-child, .gb-kgup td:last-child { text-align: right; }
+@media (hover: hover) { .gb-kgup tbody tr:hover > * { background: var(--yuzey); } }   /* dokunmatik ekranda vurgu satırda takılı kalmaz */
+.gb-kgup thead th { padding-top: 0; padding-bottom: 7px; font-size: var(--t-etiket); font-weight: 500; color: var(--ikincil); white-space: nowrap; }
+.gb-kgup tbody th { font-weight: 500; color: var(--metin); }
+.gb-kgup td { color: var(--metin); font-variant-numeric: tabular-nums; }
+.gb-kgup tbody tr:last-child > * { border-bottom: 0; }
+.gb-kgup-not { display: block; margin-top: 3px; font-size: var(--t-not); color: var(--ikincil); line-height: 1.45; }
+@media (max-width: 760px) {
+  .gb-kgup thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .gb-kgup, .gb-kgup tbody, .gb-kgup tr, .gb-kgup tbody th, .gb-kgup td { display: block; }
+  .gb-kgup { width: 100%; margin: 0; }
+  .gb-kgup th:last-child, .gb-kgup td:last-child { text-align: left; }
+  .gb-kgup tbody tr:hover > * { background: none; }   /* yığılmış görünümde satır vurgusu yok */
+  .gb-kgup tr { padding: 10px 0; border-bottom: 1px solid var(--izgara); }
+  .gb-kgup tbody tr:first-child { padding-top: 0; }
+  .gb-kgup tbody tr:last-child { border-bottom: 0; padding-bottom: 0; }
+  .gb-kgup tbody th, .gb-kgup td { padding: 2px 0; border-bottom: 0; }
+  .gb-kgup td[data-et]::before { content: attr(data-et); display: block; margin-top: 4px; font-size: var(--t-etiket); color: var(--ikincil); }
+  .gb-kgup td.gb-kgup-bos { display: none; }   /* yığılmış satırda değeri olmayan (tire) hücre yer tutmaz; geniş tabloda tire sütunu hizalar */
+}
+/* UI01 v2 — yükleme çerçevesi gerçek yapıyla aynı sınıflardan kurulur; burada yalnız yer tutucunun kendine özgü üç ayrıntısı: düğüm ve saat çubuğu veri rengi taşımaz,
+   ayak ve katlanan başlık gerçek satırın boyunu tutar */
+.gb-adim > .iskelet-alan, .gb-saat-cubuk.iskelet-alan { background: var(--yuzey); }
+.gb-ayak-isk { display: flex; align-items: center; min-height: 32px; }
+.gb-katla-isk { display: flex; align-items: center; min-height: 24.6px; }
+@media (max-width: 900px) { .gb-ayak-isk { min-height: 40px; } }
 /* Mutabakat: yükleme kartında santral/dönem bağlamı; mobilde «Hesaplama farkı» KPI'sı başa (durum ve fark önce) */
 .mut-baglam { margin: 0 0 10px; }
 @media (max-width: 560px) { .mut-kpi > :nth-child(4) { order: -1; } }
@@ -2000,3 +2160,8 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
   .fem-kalem-liste .toplam dt { color: var(--metin); }
   .fem-kopru-kap { display: none; }   /* köprü grafiği ve açıklaması dar ekranda hizalı listeyle yineleniyordu; dikey alan */
 }
+
+/* MKT01 (24.12.2026): giriş ekranında hesabı olmayan ziyaretçi için iki yol — başvuru ve veri güvenliği çerçevesi (.giris-bag ile aynı bağlantı dili) */
+.giris-yollar { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 18px 0 0; padding-top: 8px; border-top: 1px solid var(--kenar); }
+.giris-yol { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 500; color: var(--metin); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.giris-yol:hover { color: var(--vurgu-metin); }

@@ -1,0 +1,34 @@
+{
+ "_http": 200,
+ "govde": {
+  "abonelikler": [],
+  "azami_deneme": 4,
+  "bekleme_dk": [
+   1,
+   5,
+   30
+  ],
+  "govde_ornegi": {
+   "baglanti": "/portfoyler?portfoy=30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "olay_kimligi": "00000000-0000-0000-0000-000000000000",
+   "portfoy_kimligi": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "surum": 1,
+   "tur": "portfoy.uyari",
+   "zaman": "2027-01-01T00:00:00+00:00"
+  },
+  "govde_surumu": 1,
+  "not": "Gövdede güç (MW), santral adı, üye, sözleşme ve tutar yoktur; bağlantı oturum açmayı gerektirir ve anahtar taşımaz. Teslimde abonelik ve erişim izni yeniden denetlenir. Eski santral ve genel abonelikler portföy olayı almaz.",
+  "olaylar": [
+   {
+    "ad": "Portföy uyarısı",
+    "kod": "portfoy.uyari"
+   },
+   {
+    "ad": "Portföy sonucu",
+    "kod": "portfoy.sonuc"
+   }
+  ],
+  "tasiyici_acik": false,
+  "teslimler": []
+ }
+}

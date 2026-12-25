@@ -1,0 +1,340 @@
+{
+ "_http": 200,
+ "govde": {
+  "basliklar": [
+   "portfoy",
+   "santral",
+   "uevcb",
+   "baslangic_tsi",
+   "sure_dk",
+   "kgup_mw",
+   "eak_mw"
+  ],
+  "birim_onayi_gerekli": false,
+  "dosya": {
+   "ad": "bildirilen.csv",
+   "bicim": "csv",
+   "sha256": "9cbd583fd85d8dd6eea14fd31a3379b484efe6839ea09052be832f6186839e1f",
+   "tur": "pvquant",
+   "tur_adi": "PVQuant çalışma biçimi"
+  },
+  "durum": "gecerli",
+  "esleme": {
+   "baslangic": "baslangic_tsi",
+   "eak": "eak_mw",
+   "kgup": "kgup_mw",
+   "santral": "santral",
+   "sure_dk": "sure_dk",
+   "uevcb": "uevcb"
+  },
+  "etiket": "Bildirilen (kullanıcının yüklediği dosyadan)",
+  "gecerli_satir": 48,
+  "hatalar": [],
+  "icerik": {
+   "birim": "mw",
+   "birimler": [
+    {
+     "ceyrek": null,
+     "cozunurluk_dk": [
+      60
+     ],
+     "eak_mw_saat_toplami": 24.0,
+     "ic_hazirlik": false,
+     "onerilen_versiyon": "",
+     "saatlik": [
+      {
+       "baslangic_tsi": "2026-12-15T00:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T01:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T02:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T03:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T04:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T05:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T06:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T07:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.242
+      },
+      {
+       "baslangic_tsi": "2026-12-15T08:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.468
+      },
+      {
+       "baslangic_tsi": "2026-12-15T09:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.661
+      },
+      {
+       "baslangic_tsi": "2026-12-15T10:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.81
+      },
+      {
+       "baslangic_tsi": "2026-12-15T11:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.903
+      },
+      {
+       "baslangic_tsi": "2026-12-15T12:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.935
+      },
+      {
+       "baslangic_tsi": "2026-12-15T13:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.903
+      },
+      {
+       "baslangic_tsi": "2026-12-15T14:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.81
+      },
+      {
+       "baslangic_tsi": "2026-12-15T15:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.661
+      },
+      {
+       "baslangic_tsi": "2026-12-15T16:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.468
+      },
+      {
+       "baslangic_tsi": "2026-12-15T17:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.242
+      },
+      {
+       "baslangic_tsi": "2026-12-15T18:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T19:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T20:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T21:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T22:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T23:00+03:00",
+       "eak_mw": 1.0,
+       "kgup_mw": 0.0
+      }
+     ],
+     "santral_adlari": [
+      "S01"
+     ],
+     "secilen_versiyon": "",
+     "toplam_mwh": 7.103,
+     "uevcb": "001",
+     "versiyonlar": [
+      {
+       "satir": 24,
+       "versiyon": ""
+      }
+     ]
+    },
+    {
+     "ceyrek": null,
+     "cozunurluk_dk": [
+      60
+     ],
+     "eak_mw_saat_toplami": 19.2,
+     "ic_hazirlik": false,
+     "onerilen_versiyon": "",
+     "saatlik": [
+      {
+       "baslangic_tsi": "2026-12-15T00:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T01:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T02:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T03:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T04:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T05:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T06:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T07:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.194
+      },
+      {
+       "baslangic_tsi": "2026-12-15T08:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.374
+      },
+      {
+       "baslangic_tsi": "2026-12-15T09:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.529
+      },
+      {
+       "baslangic_tsi": "2026-12-15T10:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.648
+      },
+      {
+       "baslangic_tsi": "2026-12-15T11:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.723
+      },
+      {
+       "baslangic_tsi": "2026-12-15T12:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.748
+      },
+      {
+       "baslangic_tsi": "2026-12-15T13:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.723
+      },
+      {
+       "baslangic_tsi": "2026-12-15T14:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.648
+      },
+      {
+       "baslangic_tsi": "2026-12-15T15:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.529
+      },
+      {
+       "baslangic_tsi": "2026-12-15T16:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.374
+      },
+      {
+       "baslangic_tsi": "2026-12-15T17:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.194
+      },
+      {
+       "baslangic_tsi": "2026-12-15T18:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T19:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T20:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T21:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T22:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      },
+      {
+       "baslangic_tsi": "2026-12-15T23:00+03:00",
+       "eak_mw": 0.8,
+       "kgup_mw": 0.0
+      }
+     ],
+     "santral_adlari": [
+      "S02"
+     ],
+     "secilen_versiyon": "",
+     "toplam_mwh": 5.684,
+     "uevcb": "002",
+     "versiyonlar": [
+      {
+       "satir": 24,
+       "versiyon": ""
+      }
+     ]
+    }
+   ],
+   "eak_mw_saat_toplami": 43.2,
+   "eksik_birimler": [],
+   "gun": "2026-12-15",
+   "tam_kapsam": true,
+   "toplam_mwh": 12.787,
+   "tur": "pvquant"
+  },
+  "kapsam_ozeti": "f62e645e6be17f7d79f382e6e3292e5e9d3f4be1cb8bee3887887c465ce0b581",
+  "portfoy": {
+   "ad": "P-WEB",
+   "id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "tur": "toplayici"
+  },
+  "saat_dilimi": "Europe/Istanbul",
+  "satir_sayisi": 48,
+  "uyarilar": []
+ }
+}

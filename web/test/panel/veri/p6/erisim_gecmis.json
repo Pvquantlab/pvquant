@@ -1,0 +1,41 @@
+{
+ "_http": 200,
+ "govde": {
+  "izin_id": "a6631dfd-47a2-466b-a76d-6085f621755d",
+  "kayitlar": [
+   {
+    "aktor_id": null,
+    "aktor_rol": "admin",
+    "alan": null,
+    "eylem": "onay",
+    "neden": null,
+    "neden_metni": null,
+    "sonuc": "izin",
+    "taraf": "karsi_taraf",
+    "zaman": "2026-12-23T08:22:14.207096+00:00"
+   },
+   {
+    "aktor_id": "a18efba5-f19e-4808-8ea6-8a2b8837b51c",
+    "aktor_rol": "admin",
+    "alan": "olcum",
+    "eylem": "okuma",
+    "neden": "talep_bekliyor",
+    "neden_metni": "Talep, santral sahibinin onayını bekliyor; onaylanmadan veri okunamaz.",
+    "sonuc": "ret",
+    "taraf": "siz",
+    "zaman": "2026-12-23T08:22:14.190578+00:00"
+   },
+   {
+    "aktor_id": "eac6a951-d602-460d-b4ed-1773476a622f",
+    "aktor_rol": "editor",
+    "alan": null,
+    "eylem": "talep",
+    "neden": null,
+    "neden_metni": null,
+    "sonuc": "izin",
+    "taraf": "siz",
+    "zaman": "2026-12-23T08:22:14.155274+00:00"
+   }
+  ]
+ }
+}

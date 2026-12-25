@@ -75,8 +75,13 @@ def son_olcum_zamani(tenant_id, plant_id) -> datetime | None:
     if on is not None and "son_olcum" in on:
         z = on["son_olcum"]
     else:
-        with tenant_baglami(tenant_id) as s:
-            z = s.execute(text(f"SELECT max(ts_utc) FROM scada_hourly WHERE plant_id = :p AND {_ks.sql_kosulu('uzlastirma')}"), {"p": plant_id}).scalar()
+        sql = f"SELECT max(ts_utc) FROM scada_hourly WHERE plant_id = :p AND {_ks.sql_kosulu('uzlastirma')}"
+        rows = io_.toplu_satirlar("fe.son_olcum_zamani", tenant_id, plant_id, sql, {"p": plant_id})   # F2_01: portföy isteğinde tek ifade
+        if rows is not None:
+            z = rows[0][0] if rows else None
+        else:
+            with tenant_baglami(tenant_id) as s:
+                z = s.execute(text(sql), {"p": plant_id}).scalar()
     return z.astimezone(timezone.utc) if z is not None else None
 
 
@@ -181,13 +186,25 @@ def _olcum_kunyesi(tenant_id, plant_id, izgara: pd.DatetimeIndex, uretim: str | 
     if len(izgara) == 0:
         return {"tablo": "scada_hourly", "saat": 0, "son_alinma": None, "kaynaklar": [], "sayac": None}
     prm = {"p": plant_id, "a": izgara[0].to_pydatetime(), "b": izgara[-1].to_pydatetime()}
-    with tenant_baglami(tenant_id) as s:
-        r = s.execute(text(f"SELECT count(*), max(alinma_zamani), array_agg(DISTINCT COALESCE(kaynak, 'bilinmiyor')) FROM scada_hourly "
-                           f"WHERE plant_id = :p AND ts_utc >= :a AND ts_utc <= :b AND {_ks.sql_kosulu('uzlastirma')}"), prm).first()
-        sayac = None
-        if uretim == "sayac":   # sayaç satırı: son geliş = guncelleme (yükleme/çekim zamanı), kaynak kümesi (osos/mass/epys/elle)
-            q = s.execute(text("SELECT count(*), max(guncelleme), array_agg(DISTINCT kaynak) FROM sayac_saatlik WHERE plant_id = :p AND ts_utc >= :a AND ts_utc <= :b"), prm).first()
+    from pvquant.services import istek_onbellegi as io_
+    sql_scada = (f"SELECT count(*), max(alinma_zamani), array_agg(DISTINCT COALESCE(kaynak, 'bilinmiyor')) FROM scada_hourly "
+                 f"WHERE plant_id = :p AND ts_utc >= :a AND ts_utc <= :b AND {_ks.sql_kosulu('uzlastirma')}")
+    sql_sayac = "SELECT count(*), max(guncelleme), array_agg(DISTINCT kaynak) FROM sayac_saatlik WHERE plant_id = :p AND ts_utc >= :a AND ts_utc <= :b"
+    # F2_01: portföy isteğinde künye sayımları bütün santraller için tek ifadede (toplama sorgusu santral başına her zaman tek satır döner)
+    t_scada = io_.toplu_satirlar("fe.olcum_kunyesi.scada", tenant_id, plant_id, sql_scada, prm)
+    t_sayac = io_.toplu_satirlar("fe.olcum_kunyesi.sayac", tenant_id, plant_id, sql_sayac, prm) if (uretim == "sayac" and t_scada) else None
+    sayac = None
+    if t_scada and (uretim != "sayac" or t_sayac):
+        r = t_scada[0]
+        if uretim == "sayac":
+            q = t_sayac[0]
             sayac = {"saat": int(q[0] or 0), "son_alinma": (q[1].isoformat(timespec="seconds") if q and q[1] else None), "kaynaklar": sorted(q[2] or [])}
+    else:
+        with tenant_baglami(tenant_id) as s:
+            r = s.execute(text(sql_scada), prm).first()
+            if uretim == "sayac":   # sayaç satırı: son geliş = guncelleme (yükleme/çekim zamanı), kaynak kümesi (osos/mass/epys/elle)
+                q = s.execute(text(sql_sayac), prm).first()
+                sayac = {"saat": int(q[0] or 0), "son_alinma": (q[1].isoformat(timespec="seconds") if q and q[1] else None), "kaynaklar": sorted(q[2] or [])}
     return {"tablo": "scada_hourly", "saat": int(r[0] or 0), "son_alinma": (r[1].isoformat(timespec="seconds") if r and r[1] else None),
             "kaynaklar": sorted(r[2] or []), "sayac": sayac}
 
@@ -975,6 +992,16 @@ def uzlastirma_bilesenleri_saf(donem: dict, izgara: pd.DatetimeIndex, pv: pd.Dat
 
 
 # ---------------- DSG (dönem) ----------------
+@_io.tekille("fe.arsivsiz_santraller", lambda tenant_id: (str(tenant_id),))
+def _arsivsiz_santraller(tenant_id) -> list[dict]:
+    """Kuruluşun arşivlenmemiş santralleri (ad sırasıyla). İstek kapsamında tekil: aynı istekte liste değişmez; kapsam dışında her çağrı okur (eski davranış)."""
+    from sqlalchemy import text
+
+    from pvquant.db import tenant_baglami
+    with tenant_baglami(tenant_id) as s:
+        return [dict(r._mapping) for r in s.execute(text("SELECT id, name, params_json FROM plants WHERE NOT archived ORDER BY name"))]
+
+
 def _dsg_uyesi_mi(tenant_id, plant: dict, g: dict) -> bool:
     """Faz 3 tur 2 (F-02 / ZR-02): dönemin son gününde etkin (onaylı ya da bekleyen) DSG üyeliği var mı — beyan `dsg_kodu` olmasa da DSG satırı hesaplanır."""
     try:
@@ -988,9 +1015,6 @@ def _dsg_uyesi_mi(tenant_id, plant: dict, g: dict) -> bool:
 def _dsg_donem(tenant_id, plant: dict, g: dict, anahtar: str = "sapma") -> dict | None:
     """Santralın DSG grubunu (dengesizlik_service.dsg_gruplari) dönemin saat kümesinde hesaplar (dsg_hesapla_df, saf çekirdek); dsg_ozet'in
     orkestrasyonu dönem dilimiyle yinelenir, formül yok. Dönüş: {grup, santral, n_saat, dagitim_etiket, esik, uye} ya da {neden}."""
-    from sqlalchemy import text
-
-    from pvquant.db import tenant_baglami
     from pvquant.ext.turkiye import dengesizlik as d
     seg = ds.segment_bilgisi(plant.get("params_json"))
     if anahtar not in d.DAGITIM_ANAHTARLARI:
@@ -1003,8 +1027,7 @@ def _dsg_donem(tenant_id, plant: dict, g: dict, anahtar: str = "sapma") -> dict 
         uyelikler = {}
     if not uyelikler.get(str(plant["id"])) and not seg.get("dsg_kodu"):
         return {"neden": "DSG üyeliği yok (Portföy › Üyelik ve sözleşmeler) ve DSG kodu beyan edilmedi; DSG içi hesap yapılmadı."}
-    with tenant_baglami(tenant_id) as s:
-        santraller = [dict(r._mapping) for r in s.execute(text("SELECT id, name, params_json FROM plants WHERE NOT archived ORDER BY name"))]
+    santraller = _arsivsiz_santraller(tenant_id)   # F2_01: kuruluşun santral listesi istek başına bir kez okunur (DSG üyesi her santralde yineleniyordu)
     gr = ds.dsg_gruplari(santraller, uyelikler)
     ad = plant.get("name"); grup = next((k for k, v in gr["gruplar"].items() if ad in v), None)
     if grup is None:
@@ -1685,8 +1708,13 @@ def son(tenant_id, plant_id, donem_kodu: str, uretim: str | None = None, azami_y
     prm = {"p": plant_id, "k": kod, **({"u": ur} if ur else {}), **({"b": donem_bit} if donem_bit is not None else {})}
     if _io.tabloda_yok("fe_sonuc:" + kod, tenant_id, plant_id):   # Paket 8 (D10): toplu ön okuma — santralın bu dönem kodunda hiç kayıtlı sonucu yok
         return None
-    with tenant_baglami(tenant_id) as s:
-        r = s.execute(text("SELECT * FROM finansal_etki_sonuc WHERE plant_id = CAST(:p AS uuid) AND donem_kodu = :k " + kosul + "ORDER BY hesap_zamani DESC LIMIT 1"), prm).mappings().first()
+    sql = "SELECT * FROM finansal_etki_sonuc WHERE plant_id = CAST(:p AS uuid) AND donem_kodu = :k " + kosul + "ORDER BY hesap_zamani DESC LIMIT 1"
+    rows = _io.toplu_satirlar("fe.son", tenant_id, plant_id, sql, prm)   # F2_01: portföy isteğinde bütün santrallerin kayıtlı sonucu tek ifadede
+    if rows is not None:
+        r = rows[0]._mapping if rows else None
+    else:
+        with tenant_baglami(tenant_id) as s:
+            r = s.execute(text(sql), prm).mappings().first()
     if r is None or (datetime.now(timezone.utc) - r["hesap_zamani"]).total_seconds() > azami_yas_saat * 3600:
         return None
     return _satir_sonuc(r)

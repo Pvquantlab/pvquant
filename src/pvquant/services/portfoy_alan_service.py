@@ -228,6 +228,10 @@ def genel(tenant_id, portfoy_id, donem: str | None = None, gorunum: str = "nakit
         p_bilgi = pv.portfoy(tenant_id, portfoy_id, min(dn["bit"] - timedelta(days=1), bugun))
     except pv.PortfoyHatasi:
         return {"durum": "portfoy_yok", "not": "Portföy bulunamadı."}
+    # F2_01 (24.12.2026): üye santraller istek kapsamına bildirilir — santral başına yinelenen okumalar (tahmin arşivi, ölçüm, olay, program, sayaç,
+    # bildirim, kayıtlı sonuç) bütün üyeler için tek ifadede yapılır (istek_onbellegi «toplu sorgu»). Hesap ve çıktı değişmez; sorgu adedi santral
+    # sayısından bağımsızlaşır. Üyeliği bu tarihte olmayan bir santral (yarın/eylem okumaları bugünün üyeliğini kullanır) eski yoldan okunur.
+    _io.toplu_bildir(tenant_id, [u["plant_id"] for u in (p_bilgi.get("uyeler") or [])])
     if parca == "ek":
         damga = yayin_damgasi(tenant_id, portfoy_id, bugun)   # P-B: tek sorgu, iki okumada ortak
         eylemler, eylem_notu = _eylemler(tenant_id, portfoy_id, bugun, damga)

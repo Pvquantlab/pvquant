@@ -28,6 +28,11 @@ const DOSYALAR = [
   "lib/portfoyMetin.ts",
   // T5-I (21.12.2026): Mod C yönetim ekranı
   "features/sayfalar/ModCYonetim.tsx", "features/sayfalar/modc/Gorunum.tsx", "lib/modCYonetim.ts",
+  // P6 V2 (22.12.2026): portföy işlemleri alanı (6.1–6.10)
+  "features/sayfalar/portfoy/p6/P6Alani.tsx", "features/sayfalar/portfoy/p6/ProgramBildirilen.tsx", "features/sayfalar/portfoy/p6/BildirimAyar.tsx", "features/sayfalar/portfoy/p6/ortak.tsx", "features/sayfalar/portfoy/p6/Erisim.tsx", "features/sayfalar/portfoy/p6/Toplu.tsx",
+  "features/sayfalar/portfoy/p6/Risk.tsx", "features/sayfalar/portfoy/p6/Program.tsx", "features/sayfalar/portfoy/p6/Belge.tsx", "features/sayfalar/portfoy/p6/Rapor.tsx",
+  "features/sayfalar/portfoy/p6/Dagilim.tsx", "features/sayfalar/portfoy/p6/Bildirimler.tsx", "features/sayfalar/portfoy/p6/DisBildirim.tsx", "features/sayfalar/portfoy/p6/SistemDurumu.tsx",
+  "lib/p6.ts",
 ];
 
 // iç terim → müşteri dili (karşılık yalnız hata mesajı için)

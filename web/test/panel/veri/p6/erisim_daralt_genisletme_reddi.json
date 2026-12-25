@@ -1,0 +1,9 @@
+{
+ "_http": 403,
+ "govde": {
+  "detail": {
+   "kod": "taraf_degil",
+   "mesaj": "izin yalnız daraltılabilir (alan çıkarma, süre kısaltma); genişletme için yeni talep açın"
+  }
+ }
+}

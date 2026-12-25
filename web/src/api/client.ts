@@ -424,6 +424,25 @@ async function gonder<T>(yol: string, method: "POST" | "DELETE" | "PUT" | "PATCH
   return (await y.json()) as T;
 }
 
+/** P6 V2 (22.12.2026): portföy paketi (6.1–6.10) uçları için ham istek. 401 sözleşmesi ve hata nesnesi (`durum`) getir/gonder ile aynıdır; `kod` sunucunun
+ *  makinece okunur gerekçesidir. Yanıt GET belleğine ALINMAZ: bu uçlarda yetki ve erişim izni her okumada sunucuda yeniden denetlenir. Yazma başarılıysa GET
+ *  belleği düşer (gonder ile aynı). Örnek kipte (API tabanı yok) 404 atar: paket alanı çizilmez. */
+export async function p6Istek(yol: string, secenek?: { method?: "GET" | "POST"; govde?: unknown; form?: FormData }): Promise<Response> {
+  if (TABAN == null) throw Object.assign(new Error("Örnek kipte bu bölüm yok."), { durum: 404 });
+  const jeton = localStorage.getItem("pvq_token"); const method = secenek?.method ?? "GET";
+  const y = await ag(`${TABAN}${yol}`, { method, cache: "no-store", body: secenek?.form ?? (secenek?.govde === undefined ? undefined : JSON.stringify(secenek.govde)),
+    headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...(secenek?.govde === undefined || secenek?.form ? {} : { "Content-Type": "application/json" }) } });
+  surumIsle(y.headers.get("x-pvq-yazilim"));
+  if (y.status === 401) { oturumDustu(jeton); return new Promise<Response>(() => {}); }
+  if (!y.ok) {
+    let mesaj = `${y.status} ${yol}`; let kod: string | undefined;
+    try { const g = (await y.json()) as { detail?: unknown }; mesaj = detayMesaji(g.detail, mesaj); const k = (g.detail as { kod?: unknown } | null)?.kod; if (typeof k === "string") kod = k; } catch { /* gövde yok */ }
+    throw Object.assign(new Error(mesaj), { durum: y.status, kod });
+  }
+  if (method !== "GET") bellekBosalt();
+  return y;
+}
+
 /** v2.264: oturum rolü — JWT gövdesinden (imza sunucuda doğrulanır; burada yalnız görünürlük kararı). */
 export function rolum(): string {
   if (TABAN == null) return "admin";
@@ -1141,7 +1160,8 @@ export const api = {
       return { tamam: false, neden: typeof j?.detail === "string" ? j.detail : undefined };
     } catch { return { tamam: false, neden: "Sunucuya ulaşılamadı." }; }
   },
-  vitrinBasvuru: async (g: { eposta: string; santral_adi?: string; kurulu_guc_kwp?: number }): Promise<{ tamam: boolean; neden?: string; teyit?: boolean }> => {
+  vitrinBasvuru: async (g: { eposta: string; santral_adi?: string; kurulu_guc_kwp?: number;
+    /** MKT01: toplayıcı / DSG / santral sahibi başvurusu — isteğe bağlı; eski gövde geçerli kalır */ kurulus_adi?: string; rol?: string; santral_sayisi?: number }): Promise<{ tamam: boolean; neden?: string; teyit?: boolean }> => {
     if (TABAN == null) return { tamam: true };
     try {
       const y = await fetch(`${TABAN}/v1/vitrin/basvuru`, { method: "POST",

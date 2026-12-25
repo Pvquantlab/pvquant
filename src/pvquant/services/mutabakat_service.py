@@ -331,14 +331,27 @@ def bildirim(tenant_id, plant_id, donem: date, surum: str | None = None) -> dict
     """Dönemin (istenen sürümün; yoksa nihai > ön) son yüklemesindeki kalemler."""
     if _io.tabloda_yok("uzl_bildirim", tenant_id, plant_id):   # Paket 8 (D10): toplu ön okuma — santralın hiç bildirim satırı yok → sonuç aynı (None)
         return None
-    with tenant_baglami(tenant_id) as s:
-        son = s.execute(text("SELECT yukleme_id, surum, max(olusturma) AS z FROM uzlastirma_bildirimi WHERE plant_id = :p AND donem = :d "
-                             + ("AND surum = :s " if surum else "") + "GROUP BY yukleme_id, surum ORDER BY (surum = 'nihai') DESC, z DESC LIMIT 1"),
-                        {"p": plant_id, "d": donem, **({"s": surum} if surum else {})}).first()
+    sql_son = ("SELECT yukleme_id, surum, max(olusturma) AS z FROM uzlastirma_bildirimi WHERE plant_id = :p AND donem = :d "
+               + ("AND surum = :s " if surum else "") + "GROUP BY yukleme_id, surum ORDER BY (surum = 'nihai') DESC, z DESC LIMIT 1")
+    prm_son = {"p": plant_id, "d": donem, **({"s": surum} if surum else {})}
+    sql_kalem = ("SELECT kalem, kalem_ad, yon, tutar_tl, dosya_adi, sha256, surum_kaynagi, dosya_surum, olusturma FROM uzlastirma_bildirimi "
+                 "WHERE yukleme_id = :y ORDER BY olusturma")
+    # F2_01: portföy isteğinde iki aşama da tek ifadede — önce bütün santrallerin son yüklemesi, sonra o yüklemelerin kalemleri
+    t_son = _io.toplu_satirlar("mutabakat.bildirim.son", tenant_id, plant_id, sql_son, prm_son)
+    rows = None
+    if t_son is not None:
+        son = t_son[0] if t_son else None
         if son is None:
             return None
-        rows = s.execute(text("SELECT kalem, kalem_ad, yon, tutar_tl, dosya_adi, sha256, surum_kaynagi, dosya_surum, olusturma FROM uzlastirma_bildirimi "
-                              "WHERE yukleme_id = :y ORDER BY olusturma"), {"y": son.yukleme_id}).fetchall()
+        tum = _io.toplu_tum("mutabakat.bildirim.son", tenant_id, sql_son, prm_son) or {}
+        rows = _io.toplu_satirlar("mutabakat.bildirim.kalem", tenant_id, son.yukleme_id, sql_kalem, {"y": son.yukleme_id}, sutun="y",
+                                  idler=[str(v[0].yukleme_id) for v in tum.values() if v])
+    if rows is None:
+        with tenant_baglami(tenant_id) as s:
+            son = s.execute(text(sql_son), prm_son).first()
+            if son is None:
+                return None
+            rows = s.execute(text(sql_kalem), {"y": son.yukleme_id}).fetchall()
     return {"yukleme_id": str(son.yukleme_id), "surum": son.surum, "surum_etiket": SURUM_ETIKET[son.surum], "zaman": son.z.astimezone(IST).isoformat(timespec="minutes"),
             "dosya_adi": rows[0].dosya_adi if rows else None, "sha256": rows[0].sha256 if rows else None, "surum_kaynagi": rows[0].surum_kaynagi if rows else None,
             "dosya_surum": rows[0].dosya_surum if rows else None, "surum_dogrulama": surum_dogrulama(donem, son.surum, son.z),

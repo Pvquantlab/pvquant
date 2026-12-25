@@ -1,0 +1,118 @@
+{
+ "_http": 200,
+ "govde": {
+  "belgeler": [],
+  "dagilim": {
+   "birim": "TL",
+   "donem": "2026-11",
+   "durum": "ok",
+   "etiket": "Varsayımsal maliyet dağılımı",
+   "etiket_notu": "Dağılım anahtarı doğrulanmış bir sözleşme belgesine dayanmıyor; gösterilen paylar varsayımsal bir hesaptır, DSG iç faturası değildir.",
+   "fatura_notu": "Bu belge fatura değildir; PVQuant'ın yeniden hesabıdır. Kurum ya da grup yöneticisinin resmî belgesinin yerine geçmez.",
+   "grup": "D-WEB",
+   "isaret": "artı üye lehine, eksi aleyhine",
+   "k1": null,
+   "kaynak": {
+    "hesap_zamani": "2026-12-23T08:22:12.417640+00:00",
+    "kayit_id": "cfc5bb8f-7877-47bd-abc6-baab6a6cf1e0",
+    "kural_sicili_sha": "sentetik",
+    "tur": "portföy DSG dönem kaydı"
+   },
+   "kontrol": {
+    "grup_paylari_esit": true,
+    "kurus_kapatma": {
+     "artik_kurus": -2,
+     "hedef_tl": "-1000.01",
+     "kural": "ham pay kuruşa sıfıra doğru kesilir; artan kuruşlar sabit üye sırasına göre baştan birer birer verilir",
+     "verilen": [
+      "86de1ac0-1316-4321-a75d-349e00dd45e0",
+      "2486d6b8-b66d-4dc6-92dd-4c2d97d72494"
+     ]
+    }
+   },
+   "nitelik": "senaryo",
+   "notlar": [
+    "Dağılım anahtarı doğrulanmış bir sözleşme belgesine dayanmıyor; gösterilen paylar varsayımsal bir hesaptır, DSG iç faturası değildir.",
+    "KÜPST santral (UEVÇB) başına hesaplanır, DSG içinde netleşmez ve dağılıma girmez; ayrı satırda gösterilir.",
+    "Bireysel EDT, KÜPST ve ücretler pay dışındadır; grup tutarı ile bireysel tutar iki kez sayılmaz."
+   ],
+   "portfoy": {
+    "ad": "Örnek DSG",
+    "dsg_kodu": "D-WEB",
+    "id": "3c9f39f4-3c03-4045-944d-2a593ede71aa",
+    "tur": "dsg"
+   },
+   "sozlesme": null,
+   "surum": "p6-dagilim-1",
+   "toplamlar": {
+    "bireysel_edt_tl": "-10.00",
+    "grup_edt_tl": "-1000.01",
+    "grup_paylari_toplami_tl": "-1000.01",
+    "kupst_tl": "-6.00",
+    "ucret_tl": "-15.00",
+    "uyeler_net_tl": "-1031.01"
+   },
+   "uyeler": [
+    {
+     "ad": "DSG Üye Bir",
+     "bagimsiz_edt_tl": null,
+     "bireysel_edt_tl": "-20.00",
+     "dsg_ici_tl": "-353.34",
+     "grup_payi_tl": "-333.34",
+     "kupst_tl": "-2.00",
+     "kurus_artigi_aldi": 1,
+     "net_tl": "-360.34",
+     "pay": 0.333333,
+     "plant_id": "86de1ac0-1316-4321-a75d-349e00dd45e0",
+     "sira": 1,
+     "temel": {
+      "grup_payi_mwh": 1.0,
+      "uretim_mwh": 10.0
+     },
+     "ucret_tl": "-5.00",
+     "uye_tenant_id": null
+    },
+    {
+     "ad": "DSG Üye İki",
+     "bagimsiz_edt_tl": null,
+     "bireysel_edt_tl": "10.00",
+     "dsg_ici_tl": "-323.34",
+     "grup_payi_tl": "-333.34",
+     "kupst_tl": "-3.00",
+     "kurus_artigi_aldi": 1,
+     "net_tl": "-331.34",
+     "pay": 0.333333,
+     "plant_id": "2486d6b8-b66d-4dc6-92dd-4c2d97d72494",
+     "sira": 2,
+     "temel": {
+      "grup_payi_mwh": 1.0,
+      "uretim_mwh": 10.0
+     },
+     "ucret_tl": "-5.00",
+     "uye_tenant_id": null
+    },
+    {
+     "ad": "DSG Üye Üç",
+     "bagimsiz_edt_tl": null,
+     "bireysel_edt_tl": "0.00",
+     "dsg_ici_tl": "-333.33",
+     "grup_payi_tl": "-333.33",
+     "kupst_tl": "-1.00",
+     "kurus_artigi_aldi": 0,
+     "net_tl": "-339.33",
+     "pay": 0.333333,
+     "plant_id": "52acd3d4-2680-4e87-9bc5-8ff2871cfdae",
+     "sira": 3,
+     "temel": {
+      "grup_payi_mwh": 1.0,
+      "uretim_mwh": 10.0
+     },
+     "ucret_tl": "-5.00",
+     "uye_tenant_id": null
+    }
+   ],
+   "yontem": "esit",
+   "yontem_adi": "eşit"
+  }
+ }
+}

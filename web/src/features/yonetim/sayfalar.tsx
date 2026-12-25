@@ -285,7 +285,7 @@ export function Basvurular() {
   useEffect(() => { void yenile(); }, []);
   const acik = (liste ?? []).filter((b) => !b.okundu).length;
   return (
-    <Sayfa baslik="Başvurular" alt="Vitrindeki «Karnenizi başlatın» formundan gelenler; dönüş e-postayla elden yapılır." sag={liste ? <span className="cip"><Meta items={[`${sayiTr(acik)} okunmamış`, `${sayiTr(liste.length)} toplam`]} /></span> : undefined}>
+    <Sayfa baslik="Başvurular" alt="Vitrindeki «Pilot ve demo talep et» formundan gelenler; dönüş e-postayla elden yapılır." sag={liste ? <span className="cip"><Meta items={[`${sayiTr(acik)} okunmamış`, `${sayiTr(liste.length)} toplam`]} /></span> : undefined}>
       <Hata m={hata} />
       <Kart baslik="Gelen talepler">
         {!liste ? <SayfaIskeleti kpi={0} kart={1} /> : liste.length === 0 ? <Bos bas="Henüz başvuru yok." /> : (
