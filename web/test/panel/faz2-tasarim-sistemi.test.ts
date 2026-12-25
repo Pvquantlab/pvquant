@@ -206,3 +206,52 @@ test("ortak bileşenler çizim sözleşmesi: sınıf adları, nitelik geçişi v
   assert.match(acilir, /^<button type="button" class="ui-girdi ui-acilir" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="[^"]+" aria-label="Seçim"><span class="ui-acilir-deger">Birinci<\/span>/);
   assert.doesNotMatch(acilir, /ui-menu|<select/, "menü kapalıyken çizilmez; yerel select yok");
 });
+
+// ---------------------------------------------------------------- Adım 4: rapor diliyle yazılan stil dosyalarının bekçisi
+test("stil bekçisi (src/ui ve yeniden tasarlanan ekranlar): ham renk, jeton dışı gölge, gradyan ve cam yok; jeton tanımlanmaz; her jeton index.css'te", () => {
+  // src/ui altındaki her stil dosyası listede olmalı: yeni dosya bekçinin dışında kalamaz. Yeniden tasarlanan her ekranın CSS'i de RAPOR_STILLERI'ne eklenir.
+  for (const d of readdirSync(new URL("../../src/ui/", import.meta.url)).filter((x) => x.endsWith(".css"))) assert.ok(RAPOR_STILLERI.includes(`../../src/ui/${d}`), `src/ui/${d} RAPOR_STILLERI listesinde değil`);
+  const taban = yorumsuz(css);
+  for (const dosya of RAPOR_STILLERI) {
+    const k = yorumsuz(oku(dosya));
+    assert.doesNotMatch(k, /#[0-9a-fA-F]{3,8}\b/, `${dosya}: onaltılık renk`);
+    assert.doesNotMatch(k, /\b(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(/, `${dosya}: renk işlevi (renk yalnız jetondan)`);
+    assert.doesNotMatch(k, /(?:color|background|border[a-z-]*|outline|fill|stroke|box-shadow)\s*:[^;}]*\b(white|black|red|green|blue|gray|grey|orange|yellow|navy|silver)\b/, `${dosya}: adlandırılmış renk`);
+    assert.doesNotMatch(k, /gradient\(/, `${dosya}: gradyan`);
+    assert.doesNotMatch(k, /backdrop-filter|(^|[\s;{])filter\s*:/, `${dosya}: cam, bulanıklık ya da süzgeç gölgesi (drop-shadow)`);
+    assert.doesNotMatch(k, /text-shadow/, `${dosya}: metin gölgesi`);
+    // gölge: yalnız jetondan (yükseltilmiş iki yüzey: açılır menü ve açıklama kutusu), kaymasız ve bulanıksız halka (odak, seçim, etkin satır imi) ya da none
+    for (const m of k.matchAll(/box-shadow:\s*([^;}]+)/g)) {
+      assert.match(m[1].trim(), /^(none|var\(--golge-[a-z-]+\)|(inset )?0 0 0 \d+px var\(--[a-z0-9-]+\)|inset -?\d+px 0 0 var\(--[a-z0-9-]+\))$/, `${dosya}: jeton dışı gölge «${m[1].trim()}»`);
+    }
+    assert.deepEqual([...k.matchAll(/(?:^|[;{\s])(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]), [], `${dosya}: jeton tanımlamaz (tek jeton katmanı index.css)`);
+    const kullanilan = new Set([...k.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]));
+    assert.ok(kullanilan.size >= 15, `${dosya}: jeton kullanımı ${kullanilan.size}`);
+    for (const j of kullanilan) { assert.ok(ACIK.has(j), `${dosya}: ${j} index.css açık blokta tanımlı değil`); assert.match(taban, new RegExp(`(?:^|[;{\\s])${j}:\\s`)); }
+    // !important yalnız hareket azaltma kuralında
+    for (const satir of k.split("\n").filter((s) => s.includes("!important"))) assert.match(satir, /prefers-reduced-motion/, `${dosya}: !important yalnız hareket azaltmada`);
+  }
+  // bekçi gerçekten ısırıyor: aynı desenler bilinçli bozuk örnekleri yakalar
+  for (const bozuk of [".ui .x { color: #1E40AF; }", ".ui .x { background: rgba(0, 0, 0, .2); }", ".ui .x { background: linear-gradient(#fff, #000); }"]) {
+    assert.match(bozuk, /#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla)\(|gradient\(/);
+  }
+  assert.doesNotMatch("0 6px 20px var(--golge)", /^(none|var\(--golge-[a-z-]+\)|(inset )?0 0 0 \d+px var\(--[a-z0-9-]+\)|inset -?\d+px 0 0 var\(--[a-z0-9-]+\))$/, "kaymalı gölge desene uymaz");
+});
+
+test("tasarım sözleşmesi belgeleri: rapor dili, ortak bileşenler ve iki zorunlu adım yazılı", () => {
+  const yonerge = oku("../../../CLAUDE.md"), jeton = oku("../../../.claude/skills/pvquant-tasarim/referans/jetonlar.md");
+  const bilesen = oku("../../../.claude/skills/pvquant-tasarim/referans/bilesen-dili.md"), emsal = oku("../../../.claude/skills/pvquant-tasarim/referans/emsaller.md");
+  assert.match(yonerge, /## Rapor dili \(Faz 2, 25\.12\.2026\)/);
+  for (const parca of ["IBM Plex Sans", "Köşe 3 px", "12 px altında metin yok", "web/src/ui/", "web/test/panel/dil.test.ts", "faz2-tasarim-sistemi.test.ts"]) assert.ok(yonerge.includes(parca), `CLAUDE.md: «${parca}»`);
+  assert.match(yonerge, /### Ekran yeniden tasarımında iki zorunlu adım/);
+  assert.match(yonerge, /1\. \*\*Prototipten ÖNCE bir dakikalık envanter\.\*\*/); assert.match(yonerge, /2\. \*\*Mühürden ÖNCE dört görünüm\.\*\*[^\n]*\*\*boş\*\*[^\n]*\*\*dolu\*\*[^\n]*\*\*Açık\*\*[^\n]*\*\*Koyu\*\*/);
+  // kılavuzdaki değerler kaynakla aynı (harita çürümesin): rapor dili tablosundaki her jetonun açık ve koyu değeri index.css'ten doğrulanır
+  assert.match(jeton, /## Rapor dili — müşteri panelinin jeton katmanı \(Faz 2, 25\.12\.2026/);
+  for (const j of ["--zemin", "--kart", "--metin", "--ikincil", "--soluk", "--silik", "--kenar-guclu", "--kenar", "--kenar-hafif", "--kenar-kontrol", "--vurgu", "--odak", "--hata", "--dolgu", "--dolgu-hafif"]) {
+    for (const [yuz, v] of [["açık", ACIK.get(j)], ["koyu", KOYU.get(j)]] as const) { assert.ok(v, j); assert.ok(jeton.includes(v!), `jetonlar.md: ${j} ${yuz} değeri ${v} yazılı değil`); }
+  }
+  for (const [j, v] of [["--tr-baslik", "22"], ["--tr-bolum", "17"], ["--tr-ikincil", "13"], ["--tr-kunye", "12"]]) { assert.equal(ACIK.get(j), `${v}px`); assert.match(jeton, new RegExp(`\\\`${j}\\\` ${v}\\b`), `jetonlar.md: ${j} ${v}`); }
+  assert.match(bilesen, /## Rapor bileşenleri — `web\/src\/ui\/` \(Faz 2, 25\.12\.2026\)/);
+  for (const ad of ["Kart", "Rozet", "Dugme", "Girdi", "OnayKutusu", "Tablo", "Bilgi", "Acilir"]) assert.ok(bilesen.includes(`\`${ad}\``), `bilesen-dili.md: ${ad}`);
+  assert.match(emsal, /Rapor dili ekranı \(Faz 1–2, 25\.12\.2026\)/); assert.match(emsal, /shell\/panelStil\.ts/);
+});
