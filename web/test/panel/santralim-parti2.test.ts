@@ -8,8 +8,14 @@ const oku = (yol: string) => readFileSync(new URL(yol, import.meta.url), "utf8")
 test("rol: altı yazma kartı fieldset ile pasifleşir, sessiz catch kalmadı", () => {   // 08.12 M2: +1 hava verisi kaynak seçimi; UI03 (24.12): +1 alarmlar ve bildirimler kendi kartında
   const s = oku("../../src/features/santralim/Santralim.tsx");
   assert.match(s, /const yazabilir = rolum\(\) !== "viewer";/);
-  assert.equal((s.match(/<fieldset className="rol-alan" disabled=\{!yazabilir\}>/g) ?? []).length, 6);
-  assert.equal((s.match(/<\/fieldset>/g) ?? []).length, 6);
+  // Faz 1 (25.12.2026): veri sekmesinin üç yazma kartı (kaynak, sensör, saha) VeriSaha.tsx'e taşındı; Santralim.tsx'te üç kart kaldı. Saha kartında alan dörde
+  // bölündü (şartlar, markaya özgü şartlar, referans, toplayıcı): açıklama düğmeleri alanın dışında kaldığından izleyici rolünde de açılır.
+  const veri = oku("../../src/features/santralim/VeriSaha.tsx");
+  assert.equal((s.match(/<fieldset className="rol-alan" disabled=\{!yazabilir\}>/g) ?? []).length, 3);
+  assert.equal((s.match(/<\/fieldset>/g) ?? []).length, 3);
+  assert.equal((veri.match(/<fieldset className="rol-alan" disabled=\{!yazabilir\}>/g) ?? []).length, 6);
+  assert.equal((veri.match(/<\/fieldset>/g) ?? []).length, 6);
+  assert.match(s, /<VeriSahaSekmesi plantId=\{plantId\} yazabilir=\{yazabilir\}/, "rol bilgisi sekmeye aktarılır");
   // veri çeken efektlerdeki catch(() => {}) kalır; yazma işlemlerinde kalmaz
   for (const yazma of ["api.pilotKapi(", "api.edgeToplayiciOlustur(", "api.edgeToplayiciIptal(", "api.bulutKimlikSil(", "api.segmentAyarla(hedef, segYeni"   /* G1-A (21.11): seçim anında yazma kalktı; yazma Kaydet'te */, "api.tarifeAyarla(plantId, null)"]) {
     const i = s.indexOf(yazma); assert.ok(i > 0, yazma);

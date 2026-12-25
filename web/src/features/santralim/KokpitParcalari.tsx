@@ -152,11 +152,11 @@ export function VeriDefteri({ satirlar, tz, yukleniyor = false, hata = false }: 
           {satirlar.map((s, i) => (
             <tr key={`${s.grup}-${i}`} className={s.tanimli ? undefined : "snt-defter-bos"}>
               <th scope="row">{s.grupAd}</th>
-              <td>{s.kaynak ?? "—"}{s.tur && <span className="snt-defter-alt">{s.tur}</span>}</td>
+              <td>{s.kaynak ?? "—"}{(s.tur || s.baglantiNotu.length > 0) && <span className="snt-defter-alt">{[s.tur, ...s.baglantiNotu].filter(Boolean).join(" · ")}</span>}</td>
               <td>{s.sonPaket ? zamanTr(s.sonPaket, tz) : "—"}</td>
               <td>{s.sonOlcum ? zamanTr(s.sonOlcum, tz) : "—"}</td>
               <td>{gecikmeMetni(s.yasSaat)}</td>
-              <td><span className={`rozet rozet-kucuk ${SAGLIK_ROZET[s.saglik]}`} title={s.ayrinti ?? undefined}>{s.saglikEtiketi}</span></td>
+              <td><span className={`rozet rozet-kucuk ${SAGLIK_ROZET[s.saglik]}`} title={s.ayrinti ?? undefined}>{s.saglikEtiketi}</span>{s.saglikNotu.map((n) => <span key={n} className="snt-defter-alt">{n}</span>)}</td>
             </tr>))}
         </tbody>
       </table>

@@ -76,8 +76,9 @@ test("G1-C: KGÜP 422 gerekçesi ve diğer hatalar boş durumdan ayrı; Aylık 4
   const s = oku("../../src/features/santralim/Santralim.tsx");
   assert.match(s, /const \[vyDurum, setVyDurum\] = useState<"bekliyor" \| "tamam" \| "hata">\("bekliyor"\);/);
   assert.match(s, /setVy\(null\); setVyDurum\("bekliyor"\); api\.veriYolu\(plantId\)\.then\(\(v\) => \{ if \(plantRef\.current !== plantId\) return; vyDoldur\(v\); vybDoldur\(v\); setVyDurum\(v \? "tamam" : "hata"\); \}\)\.catch\(\(\) => \{ if \(plantRef\.current === plantId\) setVyDurum\("hata"\); \}\)/);
-  assert.match(s, /\{!vy && \(vyDurum === "bekliyor" \? <YerTutucu yukseklik=\{120\} \/> : <p className="soluk" style=\{\{ margin: 0 \}\} role="status">Veri kaynağı bilgisi şu anda alınamadı\.<\/p>\)\}/);
-  assert.equal((s.match(/Veri kaynağı bilgisi şu anda alınamadı/g) ?? []).length, 1, "metin yalnız hata dalında");
+  const veriSaha = oku("../../src/features/santralim/VeriSaha.tsx");   // Faz 1 (25.12.2026): sekmenin sunumu VeriSaha.tsx'te
+  assert.match(veriSaha, /\{!vy && \(vyDurum === "bekliyor" \? <YerTutucu yukseklik=\{120\} \/> : <p className="soluk" style=\{\{ margin: 0 \}\} role="status">Veri kaynağı bilgisi şu anda alınamadı\.<\/p>\)\}/);
+  assert.equal(((s + veriSaha).match(/Veri kaynağı bilgisi şu anda alınamadı/g) ?? []).length, 1, "metin yalnız hata dalında");
 });
 
 // ---------------------------------------------------------------- G2 (UAT video 21.11: Y-2, Y-4, Y-6, O-1, O-2, O-3, O-8, O-10) ----------
@@ -178,16 +179,21 @@ test("G3-C: Cipler bileşeni ve beş çok bilgili çip, Santralim katlamaları, 
   for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 0], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
     assert.equal((oku(f).match(/<Cipler items=\{/g) ?? []).length, n, `${f}: ${n} Cipler`);
   const s = oku("../../src/features/santralim/Santralim.tsx");
-  assert.match(s, /<Katla ozet="Saatlik kıyas tablosu" not=\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet rozetleri yukarıda`\}>/);
+  // Faz 1 (25.12.2026): veri sekmesinin sunumu VeriSaha.tsx'te. 24 satırlık tablo yine varsayılan kapalı (sekmenin kendi çekmecesi: open niteliği yok)
+  const veriSaha = oku("../../src/features/santralim/VeriSaha.tsx");
+  assert.match(veriSaha, /<details className="vs-cekmece">[^\n]*\n\s+<summary><OkSimgesi \/>Saatlik kıyas tablosu <span className="vs-say">\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet yukarıda`\}<\/span><\/summary>/);
+  assert.doesNotMatch(veriSaha, /<details[^>]* open/, "çekmeceler kapalı başlar");
   assert.match(s, /<Katla className="ayar-gelismis form-tam" ozet="YEK-G kaydı ve depolama ünitesi" not="nadiren değişen beyanlar">/);
   assert.match(s, /<Katla className="ayar-gelismis form-tam" ozet="İşletme ayarları" not="üretim programı sınırları, bakım pencereleri, tarife ve bütçe">/);
   assert.match(oku("../../src/index.css"), /\.ayar-izgara > \.katla \{ grid-column: 1 \/ -1; \}/);
   // U-19: Pilot kartı müşteri dilinde; sunucu notu ve kod şartı teknik notu yalnız ipucunda, saha beyan notu görünür
-  assert.equal((s.match(/baslik="Sahaya bağlantı ön şartları ve saha toplayıcısı"/g) ?? []).length, 2);
-  assert.doesNotMatch(s, /P0 kapı|P0 değil|>\{pilot\.not\}</, "P0 kapısı ve sunucu notu görünür yüzeyde yok");
-  assert.match(s, /title=\{pilot\.not\}>Sahaya bağlantı, listedeki ön şartlar tamamlanmadan başlatılmaz\./);
-  assert.match(s, /title=\{\[k\.aciklama, k\.kaynak === "saha" \? null : k\.not\]\.filter\(Boolean\)\.join\(" — "\)\}/);
-  assert.match(s, /\{k\.kaynak === "saha" && k\.not \? ` · \$\{k\.not\}` : ""\}/, "QA İ-2: saha beyan notu görünür");
+  assert.match(veriSaha, /const baslik = "Sahaya bağlantı ön şartları ve saha toplayıcısı";/); assert.equal((veriSaha.match(/baslik=\{baslik\}/g) ?? []).length, 2, "kart ve okunamadı kartı aynı başlık");
+  assert.doesNotMatch(s + veriSaha, /P0 kapı|P0 değil|>\{pilot\.not\}</, "P0 kapısı ve sunucu notu görünür yüzeyde yok");
+  assert.match(veriSaha, /title=\{pilot\.not\}>Sahaya bağlantı, listedeki ön şartlar tamamlanmadan başlatılmaz\./);
+  // kod şartının teknik notu (test yolu, CI): eskiden satırın ipucundaydı; Faz 1 (25.12.2026) ile «denetim izi» açıklama kutusunda, satırda ve ipucunda yok
+  assert.match(veriSaha, /<dd>\{\[k\.aciklama, k\.not\]\.filter\(Boolean\)\.join\(" — "\)\}<\/dd>/);
+  assert.doesNotMatch(veriSaha, /<li className="vs-sart"[^>]*title=/);
+  assert.match(veriSaha, /\{k\.kaynak === "saha" && k\.not && <p className="vs-sart-beyan">Beyan notu: \{k\.not\}<\/p>\}/, "QA İ-2: saha beyan notu görünür (Faz 1: açıklamanın altında kendi satırında)");
   // U-20
   assert.match(oku("../../src/features/sayfalar/Dogruluk.tsx"), /Kural sürümü: <span className="kimlik">\{gt\.kural_surumu \?\? "—"\}<\/span>/);
   const k = oku("../../src/features/sayfalar/Kurulus.tsx");
