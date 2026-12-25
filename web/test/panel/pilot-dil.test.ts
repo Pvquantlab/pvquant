@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const kaynak = readFileSync(fileURLToPath(new URL("../../src/features/santralim/Santralim.tsx", import.meta.url)), "utf8");
+// Faz 1 (25.12.2026): Pilot hazırlığı kartının sunumu VeriSaha.tsx'te, sözlüğü ve eski alan algılaması veriSahaHesap.ts'te — üç dosya birlikte taranır.
+const kaynak = ["Santralim.tsx", "VeriSaha.tsx", "veriSahaHesap.ts"].map((ad) => readFileSync(fileURLToPath(new URL(`../../src/features/santralim/${ad}`, import.meta.url)), "utf8")).join("\n");
 
 test("teknik_kaynak hiçbir JSX niteliğine ya da görünür metne bağlanmaz", () => {
   const satirlar = kaynak.split("\n");

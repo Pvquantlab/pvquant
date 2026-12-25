@@ -283,18 +283,26 @@ test("sayfa: dört panel yalnız etkin sekmede bağlanır; her panelin içeriği
     assert.ok(profil.includes(p), `profil: ${p}`);
   assert.match(oku("../../src/features/santralim/Cubuklar.tsx"), /i === vurguIdx \? oku\("--cubuk-vurgu"\)/, "son ay çubuğu --cubuk-vurgu jetonundan");
   assert.match(s, /const acKw = seri\?\.ac_tavani_kw \?\? o\?\.ac_tavani_kw \?\? null;\n  const profil = useMemo\(\(\) => profilDenetle\(sam, acKw\), \[sam, acKw\]\);/, "matris AC sınırıyla denetlenir (tek kaynak)");
-  // 3) Veri ve Saha Bağlantısı
-  for (const p of ['<section className="bolum" ref={santralRef}>', '<Kart baslik="Veri kaynakları defteri"', "<VeriDefteri satirlar={defter} tz={o.tz}", "href={`#veri/${plantId}`}>Veri yükleme</a>", "onClick={vySina}", '"Bağlantıyı sına"',
-    '<Kart baslik="Veri kaynakları ve bağlantı durumu"', '<Kart baslik="Kaynak kıyası ve cihaz durumu"', '<Kart baslik="Sensörler ve kalibrasyon"', '<Kart baslik="Sahaya bağlantı ön şartları ve saha toplayıcısı"', '<Kart baslik="Pilot hazırlığı: santral bilgileri ve devreye alma"'])
+  // 3) Veri ve Saha Bağlantısı — Faz 1 (25.12.2026): panel tek bileşen çağırır; özet şeridini ve numaralı kartları VeriSaha.tsx çizer (tek sütun, rapor dili).
+  //    Veri kaynakları defteri ayrı kart değil, birinci kartın ilk tablosudur; içerik ve bağlantılar aynen durur.
+  const veriSaha = oku("../../src/features/santralim/VeriSaha.tsx");
+  for (const p of ['<section className="bolum" ref={santralRef}>', "<VeriSahaSekmesi plantId={plantId} yazabilir={yazabilir}", "<VeriDefteri satirlar={defter} tz={o.tz}", "vySina, vyBulutSina", 'tarihliBilgiyeGit={() => { setSekme("ayar");'])
     assert.ok(veri.includes(p), `veri: ${p}`);
+  for (const p of ['ad="Veri kaynakları defteri"', "href={`#veri/${plantId}`}>Veri yükleme</a>", "href={`#sayac/${plantId}`}>Sayaç</a>", "href={`#mutabakat/${plantId}`}>Uzlaştırma</a>", 'onClick={dg.sina.eylem === "bulut" ? vyBulutSina : vySina}',
+    'baslik="Veri kaynakları ve bağlantı durumu"', 'baslik="Kaynak kıyası ve cihaz durumu"', 'baslik="Pilot hazırlığı: santral bilgileri ve devreye alma"', 'baslik="Sensörler ve kalibrasyon"', 'const baslik = "Sahaya bağlantı ön şartları ve saha toplayıcısı";'])
+    assert.ok(veriSaha.includes(p), `veri sekmesi: ${p}`);
+  assert.ok(oku("../../src/features/santralim/veriSahaHesap.ts").includes('etiket: "Bağlantıyı sına"'), "sınama düğmesinin etiketi");
   // 4) Ayarlar ve Alarmlar
   for (const p of ['<Kart baslik="Santral bilgileri ve veri durumu" className="snt-teknik">', "<dt>DC gücü</dt>", "<dt>AC sınırı</dt>", "<dt>Eğim / azimut</dt>", '<div className="etiket-ust">Model ve kalibrasyon</div>', "{md.kalibrasyon.metin}",
     '<Kart baslik="Alarmlar ve bildirimler"', 'className="snt-alarm"', "Alarm kuralları ve bildirimler", 'ozet="Eşikleri düzenle"', "Bildirim alıcıları", "<div ref={ayarRef}>", '<Kart baslik="Santral ayarları"', '<section className="bolum" ref={altRef}>', '<Kart baslik="Hava verisi kaynakları"'])
     assert.ok(ayar.includes(p), `ayar: ${p}`);
   assert.match(ayar, /ozet="Eşikleri düzenle" not="[^"]*" acik>/, "alarm eşikleri açık başlar");
   // kartlar tek yerde: bir kart iki sekmede yinelenmez
-  for (const kart of ["Hava", "7 günlük görünüm", "Güneş yolu", "Kirlenme ve ölçüm tutarlılığı", "Veri kaynakları ve bağlantı durumu", "Sensörler ve kalibrasyon", "Santral ayarları", "Hava verisi kaynakları", "Alarmlar ve bildirimler", "Santral bilgileri ve veri durumu"])
+  for (const kart of ["Hava", "7 günlük görünüm", "Güneş yolu", "Kirlenme ve ölçüm tutarlılığı", "Santral ayarları", "Hava verisi kaynakları", "Alarmlar ve bildirimler", "Santral bilgileri ve veri durumu"])
     assert.equal(s.split(`<Kart baslik="${kart}"`).length - 1, 1, `${kart}: tek kart`);
+  for (const kart of ["Veri kaynakları ve bağlantı durumu", "Kaynak kıyası ve cihaz durumu", "Pilot hazırlığı: santral bilgileri ve devreye alma", "Sensörler ve kalibrasyon"]) {   // Faz 1 (25.12.2026): veri sekmesinin kartları VeriSaha.tsx'te
+    assert.equal(veriSaha.split(`baslik="${kart}"`).length - 1, 1, `${kart}: tek kart`); assert.ok(!s.includes(`baslik="${kart}"`), `${kart}: başka sekmede yinelenmez`);
+  }
 });
 
 test("sayfa: sekme adresle eşlenir; boş ve yükleniyor durumları; iskelet sayı göstermez", () => {
@@ -318,7 +326,9 @@ test("sayfa: sekme adresle eşlenir; boş ve yükleniyor durumları; iskelet say
   // yeniden yazılan parçalarda uzun paragraf yok: açıklama bilgi simgesinde ya da tek satırlık dip notta
   for (const eski of ["Her hücre o ay ve saatteki çok yıllı ortalama gücü (kW) gösterir; \"Tipik gün\"", "Beklenti, her gün için gün başlamadan önce verilmiş son tahminin\n", "Model en güncel verinizle en iyi sonucu verir.", 'className="ozet-bas"'])
     assert.ok(!s.includes(eski), `kalktı: ${eski.slice(0, 40)}`);
-  assert.equal((s.match(/ bilgi=(?:"|\{`)/g) ?? []).length, 8, "sekiz kartın uzun açıklaması başlığın yanındaki bilgi simgesinde");
+  // Faz 1 (25.12.2026): sekiz kartın beşi veri sekmesinde (VeriSaha.tsx; açıklama kutusu VsBilgi), üçü bu dosyada
+  assert.equal((s.match(/ bilgi=(?:"|\{`)/g) ?? []).length, 3, "üç kartın uzun açıklaması başlığın yanındaki bilgi simgesinde");
+  assert.equal((oku("../../src/features/santralim/VeriSaha.tsx").match(/ bilgi=\{<VsBilgi /g) ?? []).length, 5, "veri sekmesinin beş kartının açıklaması başlıktaki bilgi simgesinde");
   assert.match(oku("../../src/features/sayfalar/parcalar.tsx"), /\{bas\}\{bilgi && <Bilgi metin=\{bilgi\} \/>\}<\/h3>/);
 });
 

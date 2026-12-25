@@ -3,6 +3,7 @@
  *  DOM, React ve ağ yok: birim testleri doğrudan bu dosyayı sınar (test/panel/ui03-santralim-4-sekme.test.ts). */
 import type { SaatAyMatrisi, SantralOzeti, TahminSerisi, VeriYoluEtkin } from "../../api/types";
 import { tarihBicimi } from "../../lib/bicim";
+import { gunKisa } from "./veriSahaHesap";
 
 export const SEKMELER = [
   { kod: "uretim", ad: "Üretim ve İzleme" },
@@ -200,6 +201,11 @@ export type DefterSatiri = {
   saglik: "ok" | "uyari" | "notr";
   saglikEtiketi: string;
   ayrinti: string | null;
+  /** Faz 1 (25.12.2026): «Bağlantı» hücresinin alt satırı — YALNIZ kimlik / yapılandırma: kaynağın kendi ayrıntısı (dosya adı, santral kimliği) */
+  baglantiNotu: string[];
+  /** Faz 1 (25.12.2026): «Sağlık» hücresinin alt satırları — YALNIZ canlı durum: veri cümlesi ve son sorgunun sonucu. Son sorgu satırı varsa bağlantı sonucu
+   *  ayrıca yazılmaz (aynı sorgunun tarihi ve sonucu satırda iki kez geçmesin); son sorgu satırı yoksa bağlantı sonucu burada görünür. */
+  saglikNotu: string[];
 };
 const GRUP_ADI: Record<DefterSatiri["grup"], string> = { scada: "SCADA", epias: "EPİAŞ / Uzlaştırma", sayac: "Sayaç / İnvertör" };
 const grupOf = (tur: string): DefterSatiri["grup"] => /epias|uzlastirma/.test(tur) ? "epias" : /sayac|inverter|bulut|fusionsolar/.test(tur) ? "sayac" : "scada";
@@ -210,11 +216,15 @@ export function veriDefteri(etkin: VeriYoluEtkin[] | null | undefined): DefterSa
   const satirlar: DefterSatiri[] = [];
   for (const grup of ["scada", "epias", "sayac"] as const) {
     const uyeler = (etkin ?? []).filter((e) => grupOf(e.tur) === grup);
-    if (uyeler.length === 0) { satirlar.push({ grup, grupAd: GRUP_ADI[grup], tanimli: false, kaynak: null, tur: null, sonPaket: null, sonOlcum: null, yasSaat: null, saglik: "notr", saglikEtiketi: "tanımlı değil", ayrinti: null }); continue; }
+    if (uyeler.length === 0) { satirlar.push({ grup, grupAd: GRUP_ADI[grup], tanimli: false, kaynak: null, tur: null, sonPaket: null, sonOlcum: null, yasSaat: null, saglik: "notr", saglikEtiketi: "tanımlı değil", ayrinti: null, baglantiNotu: [], saglikNotu: [] }); continue; }
     for (const e of uyeler) {
       const saglik: DefterSatiri["saglik"] = !e.tanimli ? "notr" : e.baglanti?.durum === "hata" ? "uyari" : e.tazelik === "guncel" ? "ok" : e.tazelik === "gecikmis" || e.tazelik === "dosya_eski" ? "uyari" : "notr";
       satirlar.push({ grup, grupAd: GRUP_ADI[grup], tanimli: e.tanimli, kaynak: e.etiket, tur: e.tur_etiketi, sonPaket: e.son, sonOlcum: e.son_olcum ?? null, yasSaat: e.yas_saat,
-        saglik, saglikEtiketi: !e.tanimli ? "tanımlı değil" : e.tazelik_etiketi, ayrinti: e.veri_etiketi ?? e.ayrinti });
+        saglik, saglikEtiketi: !e.tanimli ? "tanımlı değil" : e.tazelik_etiketi, ayrinti: e.veri_etiketi ?? e.ayrinti,
+        baglantiNotu: e.ayrinti ? [e.ayrinti] : [],
+        saglikNotu: [e.veri_etiketi && e.veri_etiketi !== e.tazelik_etiketi ? e.veri_etiketi : null,
+          e.cekis ? `son sorgu ${e.cekis.zaman ? `${gunKisa(e.cekis.zaman)}: ` : ""}${e.cekis.etiket}`
+            : e.baglanti ? `bağlantı: ${e.baglanti.etiket}${e.baglanti.zaman ? ` · ${gunKisa(e.baglanti.zaman)}` : ""}` : null].filter((x): x is string => !!x) });
     }
   }
   return satirlar;

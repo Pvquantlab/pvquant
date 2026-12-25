@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 
 const oku = (yol: string) => readFileSync(new URL("../../src/" + yol, import.meta.url), "utf8");
 const santralim = oku("features/santralim/Santralim.tsx");
+const veriSaha = oku("features/santralim/VeriSaha.tsx");   // Faz 1 (25.12.2026): «Veri ve Saha Bağlantısı» sekmesinin sunumu ayrı dosyada; girdiler oraya taşındı
 const digerleri = oku("features/sayfalar/Digerleri.tsx");
 const parcalar = oku("features/sayfalar/parcalar.tsx");
 const css = oku("index.css");
@@ -37,18 +38,20 @@ test("Santral ayarları: gelişmiş olanlar katlı, iş kritik satırlar açık;
   const esik = konum('<Katla className="form-tam" ozet="Eşikleri düzenle"');
   assert.ok(esik < konum('<div className="etiket-ust form-tam">Bildirim alıcıları</div>') && konum("{ESIK_ALANLARI.map((a) => (") > esik);
   assert.ok(konum("value={akAlici}") > esik, "alıcılar açık kalır (katla sonrası)");
-  // sensör kartı: gövde katlı, vadesi geçen sensör varsa açık
-  assert.match(santralim, /<Katla ozet="Sensör envanteri ve ekleme" not=\{vadeGecti \? [^}]+\} acik=\{vadeGecti\}>/);
+  // sensör kartı — Faz 1 (25.12.2026): onaylı tek sütun tasarımda envanter ve ekleme formu AÇIK durur (katlama kalktı); vadesi geçen sensör
+  // aynı sinyalle (vadeGecti) kart başlığında uyarı etiketi olarak bildirilir
+  assert.doesNotMatch(santralim + veriSaha, /<Katla ozet="Sensör envanteri ve ekleme"/);
+  assert.match(veriSaha, /\{vadeGecti && <span className="vs-rozet uyari">vadesi geçen sensör var<\/span>\}/);
   assert.match(santralim, /const vadeGecti = !!sens\?\.sensorler\.some\(\(x\) => x\.durum === "gecti"\);/);
-  assert.ok(santralim.includes("onClick={() => sensKaydet([...(sens?.sensorler ?? [])"), "sensör ekleme formu duruyor");
+  assert.ok(veriSaha.includes("onClick={() => sensKaydet([...(sens?.sensorler ?? [])"), "sensör ekleme formu duruyor");
 });
 
 test("hiçbir alan kaldırılmadı: her bağlı girdi tam bir kez kaynakta", () => {
   for (const g of ["value={eakKw}", "value={gecKw}", "value={gecBitis}", "value={pozKaynak ?? \"program\"}", "value={pozSabit}", "checked={dengelemeBirimi}", "checked={!!luyIstisna}",
     "value={butceMwh}", "value={prRef}", "value={kullSoz}", "value={sonTemizlik}", "value={temizlikTl}", "value={dosyaSiklik}", "value={teminatKat}", "value={arizaAy}",
     "value={akEsik[a.k] ?? \"\"}", "value={akAlici}", "value={ftSon[k] ?? ft[k]}", "value={sf.marka_model}", "value={sf.kalibrasyon_tarihi}"])
-    assert.equal(santralim.split(g).length - 1, 1, `${g} tam bir kez`);
-  assert.equal(santralim.split('<Katla').length - 1, 11, "Santralim'de 11 katlama: UI03 (24.12) aylık tablo (+1); 10.12 M5 bilimsel dayanaklar (+1); işletme(gelişmiş alanlar), eşik, gelişmiş ayarlar, sensör + G3-C (21.11): saatlik kıyas tablosu, YEK-G/depolama, işletme ayarları bölümü + 08.12 M2: hava verisi kaynak seçimi + 09.12 M3: kaynak karşılaştırma");
+    assert.equal((santralim + veriSaha).split(g).length - 1, 1, `${g} tam bir kez`);   // Faz 1 (25.12.2026): sensör girdileri VeriSaha.tsx'te; iki dosyada toplam bir kez
+  assert.equal(santralim.split('<Katla').length - 1, 9, "Santralim'de 9 katlama — Faz 1 (25.12.2026): sensör envanteri (açık duruyor) ve saatlik kıyas tablosu (sekmenin kendi çekmecesi) veri sekmesine taşındı (−2). Öncesi 11: UI03 (24.12) aylık tablo (+1); 10.12 M5 bilimsel dayanaklar (+1); işletme(gelişmiş alanlar), eşik, gelişmiş ayarlar, sensör + G3-C (21.11): saatlik kıyas tablosu, YEK-G/depolama, işletme ayarları bölümü + 08.12 M2: hava verisi kaynak seçimi + 09.12 M3: kaynak karşılaştırma");
 });
 
 test("Kalibrasyon: kayıp ayrışımı ve hava verisi tutarlılığı gövdeleri katlı; hüküm çipte, kayma varsa açık", () => {

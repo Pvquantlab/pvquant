@@ -11,6 +11,7 @@ const DOSYALAR = [
   "features/sayfalar/Dogruluk.tsx", "features/sayfalar/Tahminler.tsx", "features/sayfalar/Takvim.tsx", "features/sayfalar/Olaylar.tsx", "features/sayfalar/Mutabakat.tsx", "features/sayfalar/FinansalEtki.tsx", "features/sayfalar/Portfoyler.tsx", "features/sayfalar/Sayac.tsx",
   "features/sayfalar/Aylik.tsx", "features/sayfalar/Digerleri.tsx", "features/sayfalar/Hakkinda.tsx",
   "features/sayfalar/JsonOnizleme.tsx", "features/santralim/Santralim.tsx", "features/giris/Giris.tsx",
+  "features/santralim/VeriSaha.tsx", "features/santralim/Acilir.tsx", "features/santralim/veriSahaHesap.ts",   // Faz 1 (25.12.2026): «Veri ve Saha Bağlantısı» sekmesi
   "features/genel/GenelBakis.tsx",   // v2.608 (Faz 5 F5-B)
   "features/sayfalar/Kgup.tsx", "features/sayfalar/Paylasim.tsx",   // v2.608 (Faz 5 F5-A)
   "features/sayfalar/Abonelik.tsx",   // v2.609 (Faz 6 F6-D)
