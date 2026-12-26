@@ -319,3 +319,29 @@ test("F6-C: Müşteri detayında Abonelik kartı (gerekçe zorunlu, fesih sahip,
   assert.match(soz, /abonelik_guncelle: "Abonelik güncellendi", plan_modul_guncelle: "Plan modülleri güncellendi"/);
   assert.doesNotMatch(oku("api/client.ts"), /abonelik\/guncelle|\/v1\/yonetim\//);                   // müşteri istemcisi platform uçlarını bilmez
 });
+
+test("P0 26.12 (denetim 49 B1–B3): Müşteriler listesinde abonelik durumu; kiracı detayı santral satırında tür/künye/AC sınırı — salt okunur", () => {
+  const y = oku("api/yonetim.ts");
+  assert.match(y, /abonelik_durum\?: string; abonelik_etiketi\?: string; abonelik_bitis\?: string \| null \}/);
+  assert.match(y, /ac_limit_kw\?: number \| null; sinif\?: SantralSinifOzeti; kunye\?: KunyeOzeti \| null \}/);
+  assert.match(y, /export interface SantralSinifOzeti \{ santral_turu: string; veri_turu: string; santral_turu_etiketi: string; veri_turu_etiketi: string; tazelik_izlenir: boolean; beyan_edildi: boolean \}/);
+  assert.match(y, /export interface KunyeOzeti \{ ac_kw: number \| null; dc_kwp: number \| null; lisans_durumu: string \| null; devreye_alma_tarihi: string \| null; dogrulama: string \| null; kaynak: string \| null; gecerli_bas: string \}/);
+  const s = oku("features/yonetim/sayfalar.tsx");
+  // liste: hesap durumu ve abonelik durumu AYRI sütun (tenants.status ≠ abonelik)
+  assert.match(s, /<th>Hesap<\/th><th>Abonelik<\/th><th>Santral<\/th>/);
+  assert.match(s, /<td><DurumRozet durum=\{k\.durum\} \/><\/td><td><AbonelikRozet k=\{k\} \/><\/td>/);
+  assert.match(s, /function AbonelikRozet\(\{ k \}: \{ k: Kiraci \}\)/);
+  assert.match(s, /if \(!k\.abonelik_durum\) return <span className="bos">—<\/span>;/);   // alan yoksa uydurma yok
+  // detay: tür + künye + AC sınırı sütunları; beyansız rozeti; künye yoksa açık söylenir
+  assert.match(s, /<th>AC sınırı<span className="birim">kW<\/span><\/th><th>Tür<span className="birim">veri<\/span><\/th><th>Künye<\/th>/);
+  assert.match(s, /function SinifHucresi\(\{ sinif \}: \{ sinif: SantralSinifOzeti \}\)/);
+  assert.match(s, /\{!sinif\.beyan_edildi && <span className="rozet rozet-uyari"[^>]*>beyansız<\/span>\}/);
+  assert.match(s, /function KunyeHucresi\(\{ k \}: \{ k: KunyeOzeti \}\)/);
+  assert.match(s, /künye yok<\/span>\}/);
+  // platform yalnız okur: sınıf yazan uç çağrısı yok
+  assert.doesNotMatch(s, /santral-sinifi|santralSinifiAyarla/);
+  const d = oku("lib/sozluk.ts");
+  assert.match(d, /santralTuru: \{ operasyonel: "operasyonel", sanal_test: "sanal test", kamu_referans: "kamu referans" \}/);
+  assert.match(d, /veriTuru: \{ canli: "canlı ölçüm", tarihsel_arsiv: "tarihsel arşiv", sentetik: "sentetik", yok: "ölçüm yok" \}/);
+  assert.match(d, /sona_erdi: "rozet-kritik", feshedildi: "rozet-kritik"/);
+});

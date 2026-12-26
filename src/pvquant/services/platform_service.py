@@ -324,13 +324,32 @@ def kiraci_listesi(aktor_id: str) -> list[dict]:
                    (SELECT count(*) FROM plants p WHERE p.tenant_id=t.id AND NOT p.archived) AS santral,
                    (SELECT coalesce(sum(p.capacity_kwp),0) FROM plants p WHERE p.tenant_id=t.id AND NOT p.archived) AS kwp,
                    (SELECT count(*) FROM users u WHERE u.tenant_id=t.id AND u.aktif) AS kullanici,
-                   (SELECT max(u.last_login) FROM users u WHERE u.tenant_id=t.id) AS son_giris
-            FROM tenants t ORDER BY t.created_at""")).mappings().all()
+                   (SELECT max(u.last_login) FROM users u WHERE u.tenant_id=t.id) AS son_giris,
+                   a.plan AS abonelik_plan, a.durum AS abonelik_kayit, a.bitis AS abonelik_bitis, a.pilot_bitis AS abonelik_pilot_bitis
+            FROM tenants t LEFT JOIN kiraci_abonelik a ON a.tenant_id = t.id ORDER BY t.created_at""")).mappings().all()
+    bugun = dt.date.today()
     return [{"id": str(r["id"]), "ad": r["name"], "plan": r["plan"], "durum": r["status"],
              "olusturma": r["created_at"].isoformat(), "guncelleme": r["updated_at"].isoformat() if r["updated_at"] else None,
              "notlar": r["notlar"], "santral": int(r["santral"]), "kurulu_guc_kwp": float(r["kwp"]),
-             "kullanici": int(r["kullanici"]), "son_giris": r["son_giris"].isoformat() if r["son_giris"] else None}
+             "kullanici": int(r["kullanici"]), "son_giris": r["son_giris"].isoformat() if r["son_giris"] else None,
+             **_abonelik_ozeti(r, bugun)}
             for r in rows]
+
+
+def _abonelik_ozeti(r, bugun: dt.date) -> dict:
+    """P0 (26.12.2026, denetim 49 B2): Müşteriler listesinde ABONELİK durumu — `tenants.status` (etkin/askıda) kiracı hesabının durumudur,
+    aboneliğin değil; iki pilot 21/23.11'de sona erdiği hâlde liste «etkin» gösteriyordu. Kural yetki_service.durum_turet'in aynısı
+    (Kullanım ekranı ve abonelik kapılarıyla tek kaynak); kiraci_abonelik satırı yoksa tenants'tan türetilen sanal kayıt."""
+    from pvquant.services import yetki_service as _ys
+    plan_ad = r["abonelik_plan"] or r["plan"] or "pilot"
+    if r["abonelik_kayit"] is not None or r["abonelik_bitis"] is not None or r["abonelik_pilot_bitis"] is not None:
+        kayit = {"durum": r["abonelik_kayit"], "bitis": r["abonelik_bitis"], "pilot_bitis": r["abonelik_pilot_bitis"]}
+    else:
+        kayit = _ys.varsayilan_kayit(plan_ad, r["created_at"], bugun)
+    durum = _ys.durum_turet(plan_ad, r["status"], kayit, bugun)
+    bitis = kayit.get("pilot_bitis") if plan_ad == "pilot" else kayit.get("bitis")
+    return {"abonelik_durum": durum, "abonelik_etiketi": _ys.DURUM_ETIKET[durum],
+            "abonelik_bitis": bitis.isoformat() if hasattr(bitis, "isoformat") else bitis}
 
 
 def kiraci_detay(aktor_id: str, tid: str) -> dict | None:
@@ -343,10 +362,16 @@ def kiraci_detay(aktor_id: str, tid: str) -> dict | None:
             "SELECT id, email, role, aktif, totp_aktif, last_login, created_at FROM users WHERE tenant_id=:t ORDER BY created_at"),
             {"t": str(tid)}).mappings().all()
         santraller = s.execute(text(
-            "SELECT p.id, p.name, p.capacity_kwp, p.tz, p.archived, p.created_at, p.params_json, "
+            "SELECT p.id, p.name, p.capacity_kwp, p.ac_limit_kw, p.tz, p.archived, p.created_at, p.params_json, "
             f"(SELECT max(ts_utc) FILTER (WHERE ts_utc <= now()) FROM scada_hourly sh WHERE sh.plant_id=p.id AND {_ks.sql_kosulu('tazelik', 'sh')}) AS son_scada, "
-            f"(SELECT max(run_at) FROM forecast_runs r WHERE r.plant_id=p.id AND {_kk.golge_disi_sql('r')}) AS son_kosu "   # G3: gölge son koşu sayılmaz
-            "FROM plants p WHERE p.tenant_id=:t ORDER BY p.name"), {"t": str(tid)}).mappings().all()
+            f"(SELECT max(run_at) FROM forecast_runs r WHERE r.plant_id=p.id AND {_kk.golge_disi_sql('r')}) AS son_kosu, "   # G3: gölge son koşu sayılmaz
+            # P0 (26.12.2026, denetim 49 B3): bugün geçerli künye sürümü (santral_kunye_service.guncel kuralı; platform bağlamında tek sorgu)
+            "k.ac_kw AS kunye_ac_kw, k.dc_kwp AS kunye_dc_kwp, k.lisans_durumu AS kunye_lisans, k.devreye_alma_tarihi AS kunye_devreye_alma, "
+            "k.dogrulama AS kunye_dogrulama, k.kaynak AS kunye_kaynak, k.gecerli_bas AS kunye_gecerli_bas "
+            "FROM plants p LEFT JOIN LATERAL (SELECT ac_kw, dc_kwp, lisans_durumu, devreye_alma_tarihi, dogrulama, kaynak, gecerli_bas FROM santral_kunye sk "
+            "  WHERE sk.plant_id = p.id AND sk.gecerli_bas <= CURRENT_DATE AND (sk.gecerli_bit IS NULL OR sk.gecerli_bit > CURRENT_DATE) "
+            "  ORDER BY sk.gecerli_bas DESC LIMIT 1) k ON true "
+            "WHERE p.tenant_id=:t ORDER BY p.name"), {"t": str(tid)}).mappings().all()
     iso = lambda v: v.isoformat() if v else None  # noqa: E731
     return {"id": str(t["id"]), "ad": t["name"], "plan": t["plan"], "durum": t["status"], "notlar": t["notlar"],
             "olusturma": iso(t["created_at"]), "guncelleme": iso(t["updated_at"]), "yonetici_2fa_zorunlu": bool(t["yonetici_2fa_zorunlu"]),
@@ -356,7 +381,29 @@ def kiraci_detay(aktor_id: str, tid: str) -> dict | None:
             "santraller": [{"id": str(p["id"]), "ad": p["name"], "kapasite_kwp": float(p["capacity_kwp"]), "tz": p["tz"],
                             "arsivli": bool(p["archived"]), "olusturma": iso(p["created_at"]), "son_scada": iso(p["son_scada"]),
                             "son_kosu": iso(p["son_kosu"]),
+                            "ac_limit_kw": float(p["ac_limit_kw"]) if p["ac_limit_kw"] is not None else None,   # P0 (26.12): plants.ac_limit_kw
+                            "sinif": _sinif(p["params_json"]), "kunye": _kunye(p),
                             **{k: v for k, v in _segment(p["params_json"]).items()}} for p in santraller]}
+
+
+def _sinif(params_json) -> dict:
+    """P0 (26.12.2026, denetim 49 B1/B3): santral türü ve veri türü (durum_sozlugu.santral_sinifi ile aynı kural; beyan yoksa varsayılan ve
+    `beyan_edildi=False`). Platform yalnız OKUR — beyan müşteri panelinden (Santralim › Ayarlar) girilir; sınıf hizmet sağlığında
+    tazeliğin izlenip izlenmediğini belirler (Format Lab / PVDAQ Golden 33 beyansızken yanlış KRİTİK üretiyordu)."""
+    from pvquant.services.durum_sozlugu import santral_sinifi
+    c = santral_sinifi(params_json)
+    return {k: c[k] for k in ("santral_turu", "veri_turu", "santral_turu_etiketi", "veri_turu_etiketi", "tazelik_izlenir", "beyan_edildi")}
+
+
+def _kunye(p) -> dict | None:
+    """P0 (26.12.2026): bugün geçerli künye sürümünün salt okunur özeti; künye satırı yoksa None (göç öncesi santral)."""
+    if p["kunye_gecerli_bas"] is None:
+        return None
+    f = lambda v: None if v is None else float(v)  # noqa: E731
+    d = lambda v: v.isoformat() if v is not None and hasattr(v, "isoformat") else v  # noqa: E731
+    return {"ac_kw": f(p["kunye_ac_kw"]), "dc_kwp": f(p["kunye_dc_kwp"]), "lisans_durumu": p["kunye_lisans"],
+            "devreye_alma_tarihi": d(p["kunye_devreye_alma"]), "dogrulama": p["kunye_dogrulama"], "kaynak": p["kunye_kaynak"],
+            "gecerli_bas": d(p["kunye_gecerli_bas"])}
 
 
 def _segment(params_json) -> dict:

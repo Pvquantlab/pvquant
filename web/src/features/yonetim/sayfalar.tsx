@@ -1,7 +1,7 @@
 import { SEGMENTLER } from "../../api/types";
 import { useEffect, useState } from "react";
-import { hesapDurumu, tazelik, eylemAdi, SOZLUK, segmentKisa } from "../../lib/sozluk";
-import { yonetim, oturumYontemi, zamanTr, yasTr, type Plan, type SistemOzet, type HizmetSagligi, type Kiraci, type KiraciDetay, type Kullanici, type Operator, type Basvuru, type DenetimKaydi, type Ben, type AlarmOzet } from "../../api/yonetim";
+import { hesapDurumu, tazelik, eylemAdi, SOZLUK, segmentKisa, santralTuruKisa, veriTuruKisa, abonelikRozet } from "../../lib/sozluk";   // P0 26.12: sınıf/abonelik etiketleri
+import { yonetim, oturumYontemi, zamanTr, yasTr, type Plan, type SistemOzet, type HizmetSagligi, type Kiraci, type KiraciDetay, type SantralSinifOzeti, type KunyeOzeti, type Kullanici, type Operator, type Basvuru, type DenetimKaydi, type Ben, type AlarmOzet } from "../../api/yonetim";
 import { HizmetDurumu, Kart, Kpi, Sayfa, SayfaIskeleti, sayiTr, gucTr } from "../sayfalar/parcalar";
 import { Meta } from "../../lib/Meta";
 import { KullanimKarti } from "./Kullanim";
@@ -19,6 +19,12 @@ function DurumRozet({ durum }: { durum: string }) {
   return <span className={`rozet ${durum === "active" ? "rozet-ok" : "rozet-uyari"}`}>{hesapDurumu(durum)}</span>;
 }
 const ROL_AD: Record<string, string> = { admin: "Yönetici", editor: "Editör", viewer: "İzleyici", sahip: "Sahip", operator: "Operatör" };
+/** P0 (26.12.2026, denetim 49 B2): abonelik durumu rozeti — etiket uçtan (yetki_service.DURUM_ETIKET), sınıf sözlükten; alan yoksa «—». */
+function AbonelikRozet({ k }: { k: Kiraci }) {
+  if (!k.abonelik_durum) return <span className="bos">—</span>;
+  const bitis = k.abonelik_bitis ? ` · ${k.abonelik_durum === "pilot" || k.abonelik_durum === "sona_erdi" ? "pilot bitişi" : "bitiş"} ${zamanTr(k.abonelik_bitis).slice(0, 10)}` : "";
+  return <span className={`rozet ${abonelikRozet(k.abonelik_durum)}`} title={`Abonelik: ${k.abonelik_etiketi ?? k.abonelik_durum}${bitis}`}>{k.abonelik_etiketi ?? k.abonelik_durum}</span>;
+}
 
 /** Bir kez gösterilen sır (geçici parola, davet bağlantısı): kapatınca bir daha getirilemez. */
 function TekSeferlik({ baslik, deger, not, liste }: { baslik: string; deger: string; not?: string; liste?: boolean }) {
@@ -142,13 +148,13 @@ export function Musteriler({ sahip = false }: { sahip?: boolean }) {
   return (
     <Sayfa baslik="Müşteriler" alt="Müşteri kuruluşları; satır detayı açar." sag={liste ? <span className="cip"><Meta items={[`${sayiTr(liste.length)} müşteri`]} /></span> : undefined}>
       <Hata m={hata} />
-      <Kart baslik="Müşteri hesapları" alt={liste ? "ad, plan, durum, santral, kurulu güç, etkin kullanıcı, son giriş, oluşturma" : undefined}>
+      <Kart baslik="Müşteri hesapları" alt={liste ? "ad, plan, hesap durumu, abonelik durumu, santral, kurulu güç, etkin kullanıcı, son giriş, oluşturma" : undefined}>
         {!liste ? <SayfaIskeleti kpi={0} kart={1} /> : liste.length === 0 ? <Bos bas="Henüz müşteri yok." alt="Aşağıdaki formla ilk müşteri hesabını açın." /> : (
           <div className="grafik-kaydir"><table className="veri sayisal santral">
-            <thead><tr><th>Müşteri</th><th>Plan</th><th>Durum</th><th>Santral</th><th>Kurulu güç<span className="birim">kWp</span></th><th>Kullanıcı</th><th>Son giriş</th><th>Oluşturma</th><th aria-hidden="true"></th></tr></thead>
+            <thead><tr><th>Müşteri</th><th>Plan</th><th>Hesap</th><th>Abonelik</th><th>Santral</th><th>Kurulu güç<span className="birim">kWp</span></th><th>Kullanıcı</th><th>Son giriş</th><th>Oluşturma</th><th aria-hidden="true"></th></tr></thead>
             <tbody>{liste.map((k) => (
               <tr key={k.id} className="satir-tikla" tabIndex={0} onClick={() => setSecili(k.id)} onKeyDown={(e) => { if (e.key === "Enter") setSecili(k.id); }}>
-                <td className="ad">{k.ad}</td><td>{k.plan}</td><td><DurumRozet durum={k.durum} /></td>
+                <td className="ad">{k.ad}</td><td>{k.plan}</td><td><DurumRozet durum={k.durum} /></td><td><AbonelikRozet k={k} /></td>
                 <td><LimitRozet kullanim={k.santral} limit={planlar[k.plan]?.santral_limit} /></td>
                 <td>{k.kurulu_guc_kwp ? gucTr(k.kurulu_guc_kwp) : <span className="bos">—</span>}</td>
                 <td><LimitRozet kullanim={k.kullanici} limit={planlar[k.plan]?.kullanici_limit} /></td>
@@ -172,6 +178,21 @@ export function Musteriler({ sahip = false }: { sahip?: boolean }) {
       </Kart>
     </Sayfa>
   );
+}
+
+/** P0 (26.12.2026, denetim 49 B1): santral türü + veri türü; beyan edilmediyse varsayılan olduğu açıkça yazılır (müşteri Santralim › Ayarlar'dan beyan eder). */
+function SinifHucresi({ sinif }: { sinif: SantralSinifOzeti }) {
+  return (
+    <span title={`${sinif.santral_turu_etiketi}; ${sinif.veri_turu_etiketi}${sinif.tazelik_izlenir ? "" : " — ölçüm tazeliği izlenmez"}`}>
+      {santralTuruKisa(sinif.santral_turu)}<div className="kunye-not">{veriTuruKisa(sinif.veri_turu)}</div>
+      {!sinif.beyan_edildi && <span className="rozet rozet-uyari" title="Tür beyan edilmedi; varsayılan operasyonel/canlı sayılıyor — hizmet sağlığı ölçüm tazeliğini izler">beyansız</span>}
+    </span>
+  );
+}
+/** P0 (26.12.2026, denetim 49 B3): bugün geçerli künye sürümünün özeti — lisans, devreye alma, doğrulama kaynağı. */
+function KunyeHucresi({ k }: { k: KunyeOzeti }) {
+  const parca = [k.lisans_durumu ?? null, k.devreye_alma_tarihi ? `devreye ${k.devreye_alma_tarihi}` : null, k.dogrulama ? `${k.dogrulama}${k.kaynak && k.kaynak !== k.dogrulama ? ` (${k.kaynak})` : ""}` : null].filter(Boolean);
+  return <span title={`künye geçerlilik başlangıcı ${k.gecerli_bas}; DC ${k.dc_kwp ?? "—"} kWp, AC ${k.ac_kw ?? "—"} kW`}>{parca.length ? parca.join(" · ") : <span className="bos">beyan</span>}</span>;
 }
 
 function MusteriDetay({ id, geri, sahip }: { id: string; geri: () => void; sahip: boolean }) {
@@ -215,11 +236,15 @@ function MusteriDetay({ id, geri, sahip }: { id: string; geri: () => void; sahip
           islem={(fn, m) => dene(fn, m)} sirGoster={(b, v) => setSir({ baslik: b, deger: v })} />
       </Kart>
       <KullanimKarti tenantId={id} />
-      <Kart baslik="Santraller" alt="Kapasite, saat dilimi, piyasa segmenti, UEVÇB, son SCADA verisi, son tahmin koşusu">
+      <Kart baslik="Santraller" alt="Kapasite, AC sınırı, santral ve veri türü (beyan), künye, saat dilimi, piyasa segmenti, UEVÇB, son SCADA verisi, son tahmin koşusu">
         {d.santraller.length === 0 ? <Bos bas="Santral yok." /> : (
           <div className="grafik-kaydir"><table className="veri sayisal santral">
-            <thead><tr><th>Santral</th><th>Kapasite<span className="birim">kWp</span></th><th>Saat dilimi</th><th>Segment<span className="birim">UEVÇB</span></th><th>Son veri<span className="birim">SCADA</span></th><th>Son tahmin</th><th>Durum</th></tr></thead>
-            <tbody>{d.santraller.map((s) => (<tr key={s.id}><td className="ad">{s.ad}</td><td>{gucTr(s.kapasite_kwp)}</td><td>{s.tz}</td>
+            <thead><tr><th>Santral</th><th>Kapasite<span className="birim">kWp</span></th><th>AC sınırı<span className="birim">kW</span></th><th>Tür<span className="birim">veri</span></th><th>Künye</th><th>Saat dilimi</th><th>Segment<span className="birim">UEVÇB</span></th><th>Son veri<span className="birim">SCADA</span></th><th>Son tahmin</th><th>Durum</th></tr></thead>
+            <tbody>{d.santraller.map((s) => (<tr key={s.id}><td className="ad">{s.ad}</td><td>{gucTr(s.kapasite_kwp)}</td>
+              <td>{s.ac_limit_kw != null ? gucTr(s.ac_limit_kw) : s.kunye?.ac_kw != null ? <span title="plants.ac_limit_kw boş; künyedeki AC gücü">{gucTr(s.kunye.ac_kw)}<span className="birim">künye</span></span> : <span className="bos">—</span>}</td>
+              <td>{s.sinif ? <SinifHucresi sinif={s.sinif} /> : <span className="bos">—</span>}</td>
+              <td>{s.kunye ? <KunyeHucresi k={s.kunye} /> : <span className="rozet rozet-notr" title="santral_kunye satırı yok (göç öncesi santral)">künye yok</span>}</td>
+              <td>{s.tz}</td>
               <td>{s.segment ? <span title={SEGMENTLER.find((x) => x.deger === s.segment)?.etiket ?? s.segment}>{segmentKisa(s.segment)}</span> : <span className="rozet rozet-uyari" title="Segment seçilmeden KÜPST ve DSG hesaplanamaz; müşteri Santralim › Santral ayarları'ndan seçer">seçilmedi</span>}
                 {s.uevcb && <div className="kunye-not kod-duz">{s.uevcb}</div>}</td>
               <td><Zaman s={s.son_scada} /></td><td><Zaman s={s.son_kosu} /></td>
