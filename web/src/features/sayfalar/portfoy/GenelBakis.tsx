@@ -85,7 +85,7 @@ export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<Por
       </Bolum>
       <Bolum baslik="Santraller" alt="katkı sırasıyla" id="pf-santraller">
         <Yuzey><Hucre>
-          <div className="grafik-kaydir"><table className="veri sayisal pf-tablo yigin">
+          <div className="grafik-kaydir tablo-sabit"><table className="veri sayisal pf-tablo yigin">
             <thead><tr><th style={sol}>Santral</th><th>Kurulu güç</th><th>Program</th><th>Gerçekleşen</th><th>Sapma</th><th className="pf-mobil-gizle" aria-hidden="true" /><th>Sapmaya katkı</th><th>{tur === "analitik" ? "Dengesizlik" : "Tek başına dengesizlik"}{belirsiz && <span className="hucre-alt">2027, kural belirsiz</span>}</th><th>Ölçülen saat</th>{tur !== "analitik" && <th>Üyelik</th>}</tr></thead>
             <tbody>{santraller.map((s) => (
               <tr key={s.plant_id} className="satir-tikla" tabIndex={0} onClick={() => { location.hash = `#finans/${s.plant_id}`; }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); location.hash = `#finans/${s.plant_id}`; } }}>
