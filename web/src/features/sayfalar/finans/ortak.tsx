@@ -59,4 +59,4 @@ export const KART = {
 export const BILESEN_SUTUN: readonly IskeletSutun[] = [{ ad: "Kalem", sol: true, tur: "metin" }, { ad: "Net (TL)", tur: "sayi" }, { ad: "Alacak (TL)", tur: "sayi" }, { ad: "Borç (TL)", tur: "sayi" }, { ad: "Nitelik", sol: true, tur: "rozet" }, { ad: "Kapsam (saat)", tur: "sayi" }, { ad: "Kaynak", sol: true, tur: "metin" }];
 export const HESAP_ETIKET = ["Dönem", "Hesap durumu", "Üretim girdisi", "Program", "Fiyat", "Uzlaştırma kuralı", "Satış tarifesi", "Piyasa pozisyonu", "Hesap sözlüğü"] as const;
 export const KOKEN_ETIKET = ["Ölçüm", "Program", "Fiyat", "Kural", "Kayıt"] as const;
-export const DURUM_ETIKET = ["Servis edilen tahmin", "Kalibrasyon", "Gölge kıyası", "Kabul penceresi", "Finansal A/B/C kıyası"] as const;
+export const DURUM_ETIKET = ["Servis edilen tahmin", "Kalibrasyon", "Gölge kıyası", "Finansal A/B/C kıyası"] as const;

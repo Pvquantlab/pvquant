@@ -194,5 +194,14 @@ export function tekilNot(genel: string | null | undefined, ozel: string | null |
   return cumleler(ozel).filter((c) => !konu.test(c)).join(" ");
 }
 
+// ---------------------------------------------------------------- olay adayları: boş durum (G3-B01, 26.12.2026)
+/** Kapsamlı ürün denetimi G3-B01: aday listesi boşken cümle ÖRNEK SAYISINA bağlıdır. Cihaz durumu örneği yokken (ya da sayısı bilinmiyorken)
+ *  «arıza ya da alarm biti taşımıyor» denmez: veri yokluğu sağlık kanıtı değildir. Olumlu cümle yalnız örnek varken ve aday çıkmamışken kurulur. */
+export const ADAY_VERI_YOK = "Bu santralden cihaz durumu okunmuyor; olay adayı üretilemez. Cihaz durumu için inverter ya da SCADA bağlantısı gerekir.";
+export const ADAY_TEMIZ = "Aday yok: cihaz durumu arıza ya da alarm biti taşımıyor, örnekleme boşluğu yok.";
+export function adayBosMetni(nOrnek: number | null | undefined): string {
+  return nOrnek != null && Number.isFinite(nOrnek) && nOrnek > 0 ? ADAY_TEMIZ : ADAY_VERI_YOK;
+}
+
 // ---------------------------------------------------------------- açılır liste: saf mantık ortak bileşenle birlikte src/ui/acilirHesap.ts'e taşındı (Faz 2 Adım 3)
 export { acilirAdim, acilirKonum, acilirTus, acilirYaziyla, type AcilirDurum, type AcilirSecenek, type AcilirSonuc } from "../../ui/acilirHesap";

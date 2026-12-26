@@ -1639,7 +1639,6 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-adim.resmi .fem-adim-n { border-style: solid; border-color: var(--fem-resmi); background: var(--fem-resmi-zemin); color: var(--fem-resmi); }
 .fem-adim.fark .fem-adim-n { border-style: solid; border-color: var(--uyari-metin); background: var(--uyari-zemin); color: var(--uyari-metin); }
 .fem-yuzey > .fem-sira { padding: 18px 24px; }
-.fem-zaman-cizgisi { height: 6px; border-radius: 0; background: var(--yuzey); overflow: hidden; } .fem-zaman-cizgisi i { display: block; height: 100%; background: var(--metin); opacity: .7; }
 .fem-form-izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .fem .girdi[aria-invalid="true"] { border-color: var(--uyari-metin); box-shadow: 0 0 0 1px var(--uyari-metin); }
 .fem-hata-not { font-size: var(--t-kucuk); color: var(--uyari-metin); }
