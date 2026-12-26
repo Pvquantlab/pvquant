@@ -1,4 +1,4 @@
-"""P6 V2 testlerinin ortak kurulumu (test dosyası değildir). Aday göç yalnız TEST veritabanına, `alembic_p6_aday.ini` ile uygulanır; ana zincir değişmez.
+"""P6 V2 testlerinin ortak kurulumu (test dosyası değildir). v2695 göçü ana zincirdedir (26.12.2026): test veritabanına varsayılan `alembic.ini` ile `upgrade head` uygulanır.
 Bütün veriler SENTETİKTİR (kurgusal kuruluş, kullanıcı ve santral)."""
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ _SEMA = {"hazir": False}
 
 
 def sema_kur() -> None:
-    """Aday göçü (v2695) test veritabanına uygular; zaten kuruluysa dokunmaz. Sahip (bakım) bağlantısıyla, ayrı süreçte."""
+    """v2695 göçünü (ana zincir) test veritabanına uygular; zaten kuruluysa dokunmaz. Sahip (bakım) bağlantısıyla, ayrı süreçte."""
     if _SEMA["hazir"]:
         return
     from pvquant.db import bakim_baglami
@@ -31,7 +31,7 @@ def sema_kur() -> None:
         var = s.execute(text("SELECT to_regclass('p6_erisim_izni') IS NOT NULL AND to_regclass('p6_webhook_teslim') IS NOT NULL")).scalar()
     if not var:
         ortam = {**os.environ, "PVQ_DB_URL": os.environ["PVQ_BAKIM_DB_URL"], "PYTHONPATH": f"{KOK / 'src'}{os.pathsep}{KOK}"}
-        r = subprocess.run([sys.executable, "-m", "alembic", "-c", str(KOK / "alembic_p6_aday.ini"), "upgrade", "head"], cwd=str(KOK), env=ortam,
+        r = subprocess.run([sys.executable, "-m", "alembic", "-c", str(KOK / "alembic.ini"), "upgrade", "head"], cwd=str(KOK), env=ortam,
                            capture_output=True, text=True)
         assert r.returncode == 0, r.stderr[-2000:]
     _SEMA["hazir"] = True
