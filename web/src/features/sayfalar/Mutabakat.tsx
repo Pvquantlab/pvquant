@@ -7,6 +7,7 @@ import { donemEtiket, varsayilanDonem } from "../../lib/donem";   // 18.11: dön
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { tarihBicimi, yuzdeTr, zamanTr } from "../../lib/bicim";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.522 (P2b-1) — Mutabakat: müşterinin EPYS'den indirdiği «Uzlaştırma Bildirimi» dosyası (CSV/XLSX) yüklenir; kalemler tanınır ve PVQuant'ın
  *  yeniden hesabıyla (enerji dengesizlik tutarı, KGÜP sapma tutarı, lisanslı YEKDEM'de YEK alacağı) kalem kalem yan yana konur. Bildirim esastır;
@@ -165,8 +166,8 @@ export function Mutabakat({ plantId }: { plantId: string }) {
           <div className="form-izgara">
             <label className="girdi-etiket form-tam">Dosya<input key={`${dosyaAnahtar}-${plantId}`} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
             <label className="girdi-etiket">Fatura dönemi (ay)<input className="girdi" type="month" value={yukDonem} onChange={(e) => setYukDonem(e.target.value)} /></label>
-            <label className="girdi-etiket">Sürüm (dosyada yoksa)<select className="girdi" value={yukSurum} onChange={(e) => setYukSurum(e.target.value)}>
-              <option value="">dosyadan oku</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select></label>
+            <label className="girdi-etiket">Sürüm (dosyada yoksa)<Secici className="girdi" value={yukSurum} onChange={(e) => setYukSurum(e.target.value)}>
+              <option value="">dosyadan oku</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>
             <div className="form-tam dugme-sira"><button className="dugme" onClick={gonder} disabled={yukleniyor}>{yukleniyor ? "Yükleniyor…" : "Yükle"}</button>
               {mesaj && <span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span>}</div>
           </div>
@@ -238,7 +239,7 @@ export function Mutabakat({ plantId }: { plantId: string }) {
       <Kart baslik="Uzlaştırma kalemlerinin karşılaştırılması" alt={`${m.donem_etiket} dönemi; EPİAŞ bildirimi ↔ PVQuant yeniden hesabı; fark = PVQuant net − EPİAŞ net (artı: PVQuant daha çok alacak hesaplıyor); uyum alacak ve borç bileşenlerine ayrı bakılır`}
         sag={<span className="dugme-sira"><Cipler items={cipler} />{sayim.fark > 0 && <button type="button" className="dugme kucuk" onClick={() => document.getElementById("mut-ilk-fark")?.scrollIntoView({ block: "center" })}>Farklı satıra git</button>}</span>}>
         {m.satirlar.length === 0 ? <p className="soluk" style={{ margin: 0 }}>Bu dönem için ne bildirim ne de saatlik hesap var. Önce bildirim dosyasını yükleyin.</p> : (
-          <div className="grafik-kaydir mut-kaydir">{/* T3 (19.12): ilk sütun en az 160 px; kaydırma ipucu */}<table className="veri mut-kalemler">
+          <div className="grafik-kaydir mut-kaydir tablo-sabit">{/* T3 (19.12): ilk sütun en az 160 px; kaydırma ipucu */}<table className="veri mut-kalemler">
             <thead><tr><th style={sol}>Kalem</th><th title="EPİAŞ bildirimindeki alacak tutarı">EPİAŞ alacak (TL)</th><th title="EPİAŞ bildirimindeki borç tutarı">EPİAŞ borç (TL)</th>
               <th title="PVQuant yeniden hesabı: fazla üretim alacağı, YEK alacağı">PVQuant alacak (TL)</th><th title="PVQuant yeniden hesabı: eksik üretim borcu, KÜPST">PVQuant borç (TL)</th><th title="PVQuant net − EPİAŞ net; parantezde EPİAŞ netine oranı; alacak ve borç farkları ipucunda">Fark (TL)</th><th>Durum</th></tr></thead>
             <tbody>{hesaplanan.map(satir)}{digerler.map(satir)}</tbody>
@@ -250,12 +251,12 @@ export function Mutabakat({ plantId }: { plantId: string }) {
     <Sayfa baslik="Mutabakat" alt="EPİAŞ uzlaştırma bildirimini PVQuant'ın yeniden hesabıyla kalem kalem karşılaştırın. EPİAŞ bildirimi esastır; PVQuant tutarları yeniden hesaptır, fark bilgi amaçlıdır."
       sag={<span className="dugme-sira">
         <ModulNotu kod="mutabakat" />
-        <select className="girdi" value={m.donem} onChange={(e) => setDonem(e.target.value)} aria-label="Fatura dönemi">
-          {donemler.map((d) => <option key={d} value={d}>{ayAd(d)}</option>)}</select>
-        <select className="girdi" value={surum ?? ""} onChange={(e) => setSurum(e.target.value || null)} aria-label="Bildirim sürümü">
-          <option value="">son yüklenen sürüm</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select>
-        <select className="girdi" style={{ maxWidth: "calc(100vw - 48px)" }} value={uretim ?? ""} onChange={(e) => setUretim(e.target.value || null)} aria-label="Üretim girdisi" title="Yeniden hesapta gerçekleşen üretimin kaynağı. «Santral ayarı» Sayaç sayfasındaki kalıcı seçimdir; öbür ikisi bu sayfada geçici görünümdür (ayarla aynı olan seçenek aynı sonucu verir).">
-          <option value="">üretim: santral ayarı — {o.uretim_ayari === "sayac" ? "sayaç" : "SCADA"}</option>{o.uretim_secenekleri.map((s) => <option key={s.kod} value={s.kod}>üretim: {s.kod === "sayac" ? "sayaç, yüklü saatlerde" : "SCADA"} (geçici)</option>)}</select></span>}>
+        <Secici className="girdi" value={m.donem} onChange={(e) => setDonem(e.target.value)} aria-label="Fatura dönemi">
+          {donemler.map((d) => <option key={d} value={d}>{ayAd(d)}</option>)}</Secici>
+        <Secici className="girdi" value={surum ?? ""} onChange={(e) => setSurum(e.target.value || null)} aria-label="Bildirim sürümü">
+          <option value="">son yüklenen sürüm</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici>
+        <Secici className="girdi" style={{ maxWidth: "calc(100vw - 48px)" }} value={uretim ?? ""} onChange={(e) => setUretim(e.target.value || null)} aria-label="Üretim girdisi" title="Yeniden hesapta gerçekleşen üretimin kaynağı. «Santral ayarı» Sayaç sayfasındaki kalıcı seçimdir; öbür ikisi bu sayfada geçici görünümdür (ayarla aynı olan seçenek aynı sonucu verir).">
+          <option value="">üretim: santral ayarı — {o.uretim_ayari === "sayac" ? "sayaç" : "SCADA"}</option>{o.uretim_secenekleri.map((s) => <option key={s.kod} value={s.kod}>üretim: {s.kod === "sayac" ? "sayaç, yüklü saatlerde" : "SCADA"} (geçici)</option>)}</Secici></span>}>
       <div className="akis">
       <section className="bolum">
       <div className="ozet-bas">Dönem özeti<span className="sag">{donemEtiket(m.donem)}</span></div>   {/* ortak biçim «Ekim 2026»; ayAd («10.2026») seçicide kalır */}

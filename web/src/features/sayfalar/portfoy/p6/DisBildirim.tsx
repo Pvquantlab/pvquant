@@ -8,6 +8,7 @@ import { Bolum, Bos, Hap, Hucre, Yuzey } from "../ortak";
 import { Kap, KayitSeridi } from "./ortak";
 import { useIslem, useP6 } from "./kanca";
 import type { P6Ortak } from "./P6Alani";
+import { Secici } from "../../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 export function DisBildirim({ portfoyId }: P6Ortak) {
   const [yuk, yenile] = useP6(() => p6.webhook(portfoyId), [portfoyId]);
@@ -33,7 +34,7 @@ export function DisBildirim({ portfoyId }: P6Ortak) {
             <div className="pf-ic-bas"><h3>Abonelik kur</h3><span className="pf-alt">Tanımlı bir hedef adresi bu portföyün olaylarına bağlar</span></div>
             {hedefler === null ? <p className="pf-not" aria-busy="true">Hedef adresler hazırlanıyor.</p> : hedefler.length === 0 ? <p className="pf-not">Tanımlı hedef adres yok. Önce Ayarlar bölümünde bir hedef adres tanımlayın; sonra buradan portföye bağlayın.</p>
             : <div className="form-izgara">
-              <label className="girdi-etiket" htmlFor="p6-abone-hedef"><span>Hedef adres</span><select id="p6-abone-hedef" className="girdi" value={f.hedef} onChange={(e) => setF({ ...f, hedef: e.target.value })}><option value="">seçiniz</option>{hedefler.map((h) => <option key={h.id} value={h.id}>{h.url}</option>)}</select></label>
+              <label className="girdi-etiket" htmlFor="p6-abone-hedef"><span>Hedef adres</span><Secici id="p6-abone-hedef" className="girdi" value={f.hedef} onChange={(e) => setF({ ...f, hedef: e.target.value })}><option value="">seçiniz</option>{hedefler.map((h) => <option key={h.id} value={h.id}>{h.url}</option>)}</Secici></label>
               <div className="onay-grubu">{w.olaylar.map((o) => <label key={o.kod} className="girdi-etiket" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <input type="checkbox" checked={f.olaylar.includes(o.kod)} onChange={(e) => setF({ ...f, olaylar: e.target.checked ? [...f.olaylar, o.kod] : f.olaylar.filter((x) => x !== o.kod) })} /> {o.ad}</label>)}</div>
               <button type="button" className="dugme" disabled={!f.hedef || f.olaylar.length === 0 || is.mesgul} onClick={abone}>Abone et</button></div>}

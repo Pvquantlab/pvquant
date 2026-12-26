@@ -6,6 +6,7 @@ import { anYaz, bildirilenOzeti, karsilastirmaOzeti, mwhYaz, yazabilirMi, type B
 import { Bolum, Bos, Hap, Hucre, Notlar, Yuzey } from "../ortak";
 import { DosyaSec, Kap, KayitSeridi } from "./ortak";
 import { useIslem, useP6 } from "./kanca";
+import { Secici } from "../../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 export function ProgramBildirilen({ portfoyId, gun, rol }: { portfoyId: string; gun: string; rol: string }) {
   const [yuk, yenile] = useP6(() => p6.programBildirilen(portfoyId, gun), [portfoyId, gun]);
@@ -22,7 +23,7 @@ export function ProgramBildirilen({ portfoyId, gun, rol }: { portfoyId: string; 
       {yazar && <Yuzey><Hucre>
         <div className="form-izgara"><DosyaSec id="p6-bildirilen-dosya" etiket="Bildirilen program dosyası (CSV ya da XLSX)" kabul=".csv,.xlsx" onSec={sec} dosya={dosya} />
           {on?.birim_onayi_gerekli && <label className="girdi-etiket" htmlFor="p6-bildirilen-birim"><span>Dosyadaki değerlerin birimi</span>
-            <select id="p6-bildirilen-birim" className="girdi" value={birim} onChange={(e) => setBirim(e.target.value)}><option value="">seçiniz</option><option value="mw">Ortalama güç (MW)</option><option value="mwh">Enerji (MWh)</option></select></label>}
+            <Secici id="p6-bildirilen-birim" className="girdi" value={birim} onChange={(e) => setBirim(e.target.value)}><option value="">seçiniz</option><option value="mw">Ortalama güç (MW)</option><option value="mwh">Enerji (MWh)</option></Secici></label>}
           <button type="button" className="dugme" disabled={!dosya || is.mesgul} onClick={onizle}>Önizle</button></div>
         {o && on && <>
           <div className="pf-ic-bas"><h3>Önizleme</h3><span className="pf-alt"><Hap sinif={o.tur === "hazir" ? "hesaplanan" : "eksik"}>{o.tur === "hazir" ? "Kaydedilmeye hazır" : o.tur === "birim_onayi" ? "Birim seçimi gerekli" : "Sorun var"}</Hap></span></div>

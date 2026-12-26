@@ -6,6 +6,7 @@ import { Kart, Sayfa, sayiTr } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { Meta } from "../../lib/Meta";
 import { kirpmaListesi } from "../../lib/kgupIz";   // P6 V2 T1: kırpma izi metni
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.608 (Faz 5 F5-A) — KGÜP sayfası: «Üretim programı (KGÜP) — yarının saatlik programı» ve «Bugünün programı — revizyon önerisi»
  *  kartları Tahminler'den TAŞINDI (bileşen gövdeleri, api çağrıları ve durumlar aynen; Tahminler'de yalnız bağlantı kaldı). Piyasa ve
@@ -114,9 +115,9 @@ export function Kgup({ plantId }: { plantId: string }) {
               <div>
                 <div className="etiket-ust">Bildirim dosyası</div>
                 <div className="dugme-sira">
-                  <select className="girdi" aria-label="Program seviyesi (kantil)" value={kgupKantil} onChange={(e) => setKgupKantil(e.target.value as KgupKantil)}>
+                  <Secici className="girdi" aria-label="Program seviyesi (kantil)" value={kgupKantil} onChange={(e) => setKgupKantil(e.target.value as KgupKantil)}>
                     {KGUP_KANTILLER.map((k) => <option key={k} value={k}>{k.toUpperCase()}{k === "p50" ? " (beklenen)" : k === "p10" ? " (temkinli)" : k === "p90" ? " (iddialı)" : ""}</option>)}
-                  </select>
+                  </Secici>
                   <button className="dugme dugme-ana" disabled={kgupBekliyor} onClick={() => { setKgupHata(null); { const p = plantId; api.kgupIndir(p, undefined, kgupKantil).then(() => { if (bagdas(p)) surumleriYenile(); }).catch(hataYaz(p)); } }}>KGÜP (CSV)</button>
                   {/* v2.512: EAK TPYS'de ayrı ekran ve ayrı dosya (EAK.csv; 09:00–15:30); kurulu güç farkı «kaynak yetersizliği» sütununda */}
                   <button className="dugme" disabled={kgupBekliyor} title="TPYS «EAK giriş» ekranı için ayrı dosya (EAK.csv biçimi); bildirim saati 09:00–15:30" onClick={() => { setKgupHata(null); api.kgupIndir(plantId, undefined, kgupKantil, "eak").catch(hataYaz(plantId)); }}>EAK (CSV)</button>

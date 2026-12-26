@@ -5,6 +5,7 @@ import type { FinansDonemTur, SantralKisa } from "../../../api/types";
 import { TUR_AD, donemSecenekleri } from "../../../lib/donem";
 import { PIYASA_TZ } from "../../../lib/takvim";
 import { SEKMELER, type DurumHapi, type FemSekme } from "../../../lib/finansMetin";
+import { Secici } from "../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 export type FemAyar = { uretim: string | null; pozisyon: "program" | "uretim"; kapsam: "santral" | "portfoy" };
 type Props = {
@@ -42,13 +43,13 @@ export function FemUst(p: Props) {
       <div className="fem-bas-sira">
         <h1 className="fem-baslik">Finansal etki</h1>
         <div className="fem-kontroller">
-          {p.santraller.length > 1 && p.onSantral ? <select className="girdi fem-secici" value={p.plantId} onChange={(e) => p.onSantral!(e.target.value)} aria-label="Santral" disabled={p.ayar.kapsam === "portfoy"}>{p.santraller.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          {p.santraller.length > 1 && p.onSantral ? <Secici className="girdi fem-secici" value={p.plantId} onChange={(e) => p.onSantral!(e.target.value)} aria-label="Santral" disabled={p.ayar.kapsam === "portfoy"}>{p.santraller.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Secici>
             : <span className="fem-secici fem-secici-metin">{p.santraller.find((s) => s.id === p.plantId)?.name ?? "Santral"}</span>}
           <div className={`fem-donem${donemsiz ? " pasif" : ""}`} role="group" aria-label="Dönem" title={donemsiz ? "Yarının riski seçili dönemden bağımsızdır (yarın ve sonraki günler)." : undefined}>
             <button type="button" className="fem-donem-ok" aria-label="Önceki dönem" disabled={donemsiz || i < 0 || i >= secenekler.length - 1} onClick={() => p.onKod(secenekler[i + 1].kod)}>‹</button>
-            <select className="girdi fem-donem-ad" value={p.kod} onChange={(e) => p.onKod(e.target.value)} aria-label="Dönem" disabled={donemsiz}>{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}{i < 0 && <option value={p.kod}>{etiket}</option>}</select>
+            <Secici className="girdi fem-donem-ad" value={p.kod} onChange={(e) => p.onKod(e.target.value)} aria-label="Dönem" disabled={donemsiz}>{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}{i < 0 && <option value={p.kod}>{etiket}</option>}</Secici>
             <button type="button" className="fem-donem-ok" aria-label="Sonraki dönem" disabled={donemsiz || i <= 0} onClick={() => p.onKod(secenekler[i - 1].kod)}>›</button>
-            <select className="girdi fem-donem-tur" value={p.tur} onChange={(e) => p.onTur(e.target.value as FinansDonemTur)} aria-label="Dönem türü" disabled={donemsiz}>{(Object.keys(TUR_AD) as FinansDonemTur[]).map((t) => <option key={t} value={t}>{TUR_AD[t]}</option>)}</select>
+            <Secici className="girdi fem-donem-tur" value={p.tur} onChange={(e) => p.onTur(e.target.value as FinansDonemTur)} aria-label="Dönem türü" disabled={donemsiz}>{(Object.keys(TUR_AD) as FinansDonemTur[]).map((t) => <option key={t} value={t}>{TUR_AD[t]}</option>)}</Secici>
           </div>
           <div className="fem-acilir" ref={menuRef}>
             <button ref={dugmeRef} type="button" className="dugme fem-ayar-dugme" aria-haspopup="menu" aria-expanded={menu} aria-controls={`${uid}-menu`} onClick={() => setMenu((v) => !v)}>Görünüm ve girdiler{ayarOzet ? <span className="fem-ayar-ozet"> ({ayarOzet})</span> : null}</button>

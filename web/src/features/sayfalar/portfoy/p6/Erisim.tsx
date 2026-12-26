@@ -8,6 +8,7 @@ import { Bolum, Bos, Hap, Hucre, Yuzey } from "../ortak";
 import { Alan, Kap, KayitSeridi } from "./ortak";
 import { useIslem, useP6 } from "./kanca";
 import type { P6Ortak } from "./P6Alani";
+import { Secici } from "../../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 const ALAN_AD: Record<string, string> = { olcum: "Gerçekleşen üretim (saatlik)", tahmin: "Üretim tahmini (saatlik)", kunye: "Santral bilgileri (kurulu güç, saat dilimi)" };
 const alanlar = (i: Izin): string => i.alanlar.map((a) => ALAN_AD[a] ?? a).join(", ");
@@ -44,7 +45,7 @@ function IzinTablosu({ izinler, taraf, rol, santraller, onDegisti, is }: { izinl
           <td style={{ textAlign: "left" }}>{gunYaz(i.gecerli_bas)} – {gunYaz(i.gecerli_bit)}</td>
           <td style={{ textAlign: "left", whiteSpace: "normal" }}><Hap sinif={IZIN_SINIF[i.etkin_durum] ?? "eksik"}>{i.durum_ad}</Hap>{i.kurum_kaydi_ad ? <span className="hucre-alt">{i.kurum_kaydi_ad}</span> : null}</td>
           <td style={{ textAlign: "left" }}>{eylem.length === 0 ? <span className="pf-alt">yok</span> : <span className="pf-dugme-sira">
-            {eylem.includes("onayla") && <><select className="girdi kucuk" aria-label="Verisi paylaşılacak santral" value={kaynak[i.id] ?? ""} onChange={(e) => setKaynak({ ...kaynak, [i.id]: e.target.value })}><option value="">santral seçin</option>{santraller.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}</select>
+            {eylem.includes("onayla") && <><Secici className="girdi kucuk" aria-label="Verisi paylaşılacak santral" value={kaynak[i.id] ?? ""} onChange={(e) => setKaynak({ ...kaynak, [i.id]: e.target.value })}><option value="">santral seçin</option>{santraller.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}</Secici>
               <button type="button" className="dugme" disabled={is.mesgul || !kaynak[i.id]} title={kaynak[i.id] ? undefined : "Önce verisi paylaşılacak santrali seçin"} onClick={() => yap(i, "onayla")}>Onayla</button></>}
             {eylem.includes("reddet") && <button type="button" className="dugme" disabled={is.mesgul} onClick={() => yap(i, "reddet")}>Reddet</button>}
             {eylem.includes("geri_cek") && <button type="button" className="dugme" disabled={is.mesgul} onClick={() => yap(i, "geri_cek")}>Geri çek</button>}
@@ -61,7 +62,7 @@ function IzinTablosu({ izinler, taraf, rol, santraller, onDegisti, is }: { izinl
               <p className="pf-not">Daraltma yalnız alan çıkarır ya da bitişi öne çeker. Alan eklemek ya da süreyi uzatmak için karşı tarafın yeni talebi gerekir.</p></div>}
             {acik.tur === "kurum" && <div className="form-izgara" role="group" aria-label="Kurum kaydı beyanı">
               <label className="girdi-etiket" htmlFor={`p6-kurum-${i.id}`}><span>Kurum sistemindeki yetki kaydı</span>
-                <select id={`p6-kurum-${i.id}`} className="girdi" value={kurum.deger} onChange={(e) => setKurum({ ...kurum, deger: e.target.value })}><option value="">seçiniz</option>{Object.entries(KURUM_KAYDI_AD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+                <Secici id={`p6-kurum-${i.id}`} className="girdi" value={kurum.deger} onChange={(e) => setKurum({ ...kurum, deger: e.target.value })}><option value="">seçiniz</option>{Object.entries(KURUM_KAYDI_AD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Secici></label>
               <label className="girdi-etiket" htmlFor={`p6-kurum-not-${i.id}`}><span>Açıklama</span><input id={`p6-kurum-not-${i.id}`} className="girdi" value={kurum.not} onChange={(e) => setKurum({ ...kurum, not: e.target.value })} /></label>
               <button type="button" className="dugme" disabled={is.mesgul || !kurum.deger} onClick={() => kurumYaz(i)}>Beyanı kaydet</button>
               <p className="pf-not">Bu, kurum sistemindeki kayda ilişkin beyanınızdır; PVQuant içindeki izinden ayrıdır ve veri okuma hakkını değiştirmez.</p></div>}
@@ -110,7 +111,7 @@ export function Erisim({ portfoyId, rol, durum, bugun }: P6Ortak) {
           <div className="pf-ic-bas"><h3>Yeni izin talebi</h3><span className="pf-alt">En çok {g.azami_gun} gün; süre dolunca izin kendiliğinden biter</span></div>
           <KayitSeridi kayit={is.kayit} />
           <div className="form-izgara">
-            <Alan etiket="Portföydeki üye kaydı" id="p6-er-hedef"><select id="p6-er-hedef" className="girdi" value={f.hedef} onChange={(e) => setF({ ...f, hedef: e.target.value })}><option value="">seçiniz</option>{uyeler.map((u) => <option key={u.id} value={u.id}>{u.ad}</option>)}</select></Alan>
+            <Alan etiket="Portföydeki üye kaydı" id="p6-er-hedef"><Secici id="p6-er-hedef" className="girdi" value={f.hedef} onChange={(e) => setF({ ...f, hedef: e.target.value })}><option value="">seçiniz</option>{uyeler.map((u) => <option key={u.id} value={u.id}>{u.ad}</option>)}</Secici></Alan>
             <Alan etiket="Santral sahibinin yönetici e-postası" id="p6-er-eposta"><input id="p6-er-eposta" className="girdi" type="email" autoComplete="off" value={f.eposta} onChange={(e) => setF({ ...f, eposta: e.target.value })} /></Alan>
             <Alan etiket="Santral tanımı" id="p6-er-tanim"><input id="p6-er-tanim" className="girdi" value={f.tanim} onChange={(e) => setF({ ...f, tanim: e.target.value })} placeholder="sahibin tanıyacağı ad" /></Alan>
             <Alan etiket="Amaç" id="p6-er-amac"><input id="p6-er-amac" className="girdi" value={f.amac} onChange={(e) => setF({ ...f, amac: e.target.value })} placeholder="ör. günlük program ve aylık rapor" /></Alan>

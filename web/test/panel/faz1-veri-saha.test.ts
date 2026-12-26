@@ -405,7 +405,8 @@ test("stil: veriSaha.css yalnız sekmeye, ui.css yalnız rapor yüzeyine kapsaml
   assert.ok(secimler.length + uiSecimler.length > 200, `seçici sayısı: ${secimler.length} + ${uiSecimler.length}`);
   assert.ok(secimler.length > 100 && uiSecimler.length > 100, "iki dosya da dolu");
   for (const sec of secimler) assert.match(sec, /^(\[data-tema="koyu"\] )?\.vs(?![a-z-])/, `sekme dosyasında kapsam dışı seçici: ${sec}`);
-  for (const sec of uiSecimler) assert.match(sec, /^(\[data-tema="koyu"\] )?\.ui(-menu|-kutu)?(?![a-z-])/, `ui.css'te kapsam dışı seçici: ${sec}`);
+  // 26.12.2026 (Solargis seçici): .ui-acilir kuralları kapsamsızdır — kabuk (santral seçimi) ve henüz taşınmamış ekranlar da aynı seçiciyi kullanır (test/panel/secici.test.ts)
+  for (const sec of uiSecimler) assert.match(sec, /^(\[data-tema="koyu"\] )?\.ui(-menu|-kutu|-acilir(-deger)?)?(?![a-z-])/, `ui.css'te kapsam dışı seçici: ${sec}`);
   assert.doesNotMatch(uiCss, /\.vs\b|vs-/, "ortak stil sekmeye bağlı değil");
   assert.doesNotMatch(css, /:root|(^|[\s,}])(html|body)\b/); assert.doesNotMatch(css, /backdrop-filter|filter\s*:|gradient\(/, "cam / bulanıklık / gradyan yok");
   assert.deepEqual([...new Set([...css.matchAll(/(?:^|[;{\s])(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]).filter((j) => !j.startsWith("--vs-")))], [], "yalnız --vs- önekli jeton tanımlanır (index.css jetonları ezilmez)");

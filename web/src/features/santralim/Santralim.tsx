@@ -119,6 +119,7 @@ import { PILOT_DURUM, SENSOR_FORM_BOS, baglantiFormu, gunKisa, hedefFormu, hedef
 import type { EpiasUretim } from "../../api/types";
 import { IsiMatrisi, KpiSeridi, Parcali, SantralBasligi, SekmeCubugu, VeriDefteri, type KpiHucresi } from "./KokpitParcalari";
 import { SEKMELER, aylikDenetle, aylikOlcek, gunGerceklesenKwh, gunPenceresi, profilDenetle, sekmeAdresi, sekmeOku, seriDenetle, veriDefteri, type IsiKipi, type SantralSekme } from "./kokpitHesap";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 /** UI03: sekme paneli kimliği (sekme düğmeleri aria-controls ile buna bağlanır). */
 const PANEL_ID = "snt-panel";
 
@@ -1221,24 +1222,24 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               </div>
             <div className="ayar-kontrol">
               <label className="girdi-etiket">Segment (uzlaştırma hesapları için gerekli)
-                <select className="girdi" value={segSecim ?? seg?.segment ?? ""} disabled={seg === null} aria-label="Piyasa segmenti"
+                <Secici className="girdi" value={segSecim ?? seg?.segment ?? ""} disabled={seg === null} aria-label="Piyasa segmenti"
                   onChange={(e) => { setSegMesaj(null); setSegSecim(e.target.value); }}>   {/* G1-A: yalnız yerel seçim; yazma Kaydet'te */}
                   <option value="" disabled>seçiniz</option>
                   {SEGMENTLER.map((x) => <option key={x.deger} value={x.deger}>{x.etiket}</option>)}
-                </select>
+                </Secici>
               </label>
               {seg?.dengesizlik_sahibi && <span className="ayar-durum">Dengesizlik sorumlusu: {seg.dengesizlik_sahibi}</span>}
               {seg?.bildirim && <span className={`ayar-durum${seg.bildirim.kesinlik === "dogrulanamadi" ? " uyari" : ""}`} title={[seg.bildirim.dayanak, seg.bildirim.not].filter((x) => x && x !== "—").join(" — ")}>
                 Bildirim muhatabı: {seg.bildirim.muhatap_etiketi} ({KESINLIK_AD[seg.bildirim.kesinlik] ?? seg.bildirim.kesinlik})</span>}   {/* G4-B (K-A): mevzuat ekseni; abonelik kapsamı ve santral türünden ayrı */}
               <label className="girdi-etiket">Santral türü <span className="soluk">(sanal test santralında ölçüm tazeliği izlenmez ve veri gecikmesi alarmı üretilmez; tahmin, karne ve kota değişmez)</span>
-                <select className="girdi" value={sinifSecim.santral_turu ?? sinif?.santral_turu ?? ""} disabled={sinif === null} aria-label="Santral türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, santral_turu: e.target.value })); }}>
+                <Secici className="girdi" value={sinifSecim.santral_turu ?? sinif?.santral_turu ?? ""} disabled={sinif === null} aria-label="Santral türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, santral_turu: e.target.value })); }}>
                   {sinif === null && <option value="" disabled>okunuyor…</option>}<option value="operasyonel">operasyonel santral</option><option value="sanal_test">sanal test santralı (geliştirme)</option><option value="kamu_referans">kamu referans kaydı (kamuya açık gerçek santral; müşteri değil)</option>
-                </select>
+                </Secici>
               </label>
               <label className="girdi-etiket">Veri türü <span className="soluk">(yalnız etiket; karne ve finans çıktılarında arşiv/sentetik notu)</span>
-                <select className="girdi" value={sinifSecim.veri_turu ?? sinif?.veri_turu ?? ""} disabled={sinif === null} aria-label="Veri türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, veri_turu: e.target.value })); }}>
+                <Secici className="girdi" value={sinifSecim.veri_turu ?? sinif?.veri_turu ?? ""} disabled={sinif === null} aria-label="Veri türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, veri_turu: e.target.value })); }}>
                   {sinif === null && <option value="" disabled>okunuyor…</option>}<option value="canli">canlı ölçüm</option><option value="tarihsel_arsiv">tarihsel arşiv verisi</option><option value="sentetik">sentetik veri</option><option value="yok">ölçüm verisi yok</option>
-                </select>
+                </Secici>
               </label>   {/* Faz 0 P0-01 C1 (21.11) */}
               <div className="dugme-sira" style={{ marginTop: 8 }}>
                 <button className="dugme" disabled={!segDegisti || segYolda} onClick={segKaydet} aria-label="Piyasa segmenti, santral türü ve veri türünü kaydet">{segYolda ? "Kaydediliyor…" : "Kaydet"}</button>
@@ -1317,8 +1318,8 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 <label className="girdi-etiket">Kapasite (MWh, isteğe bağlı)
                   <input className="girdi" inputMode="decimal" style={{ width: 120 }} placeholder="ör. 24" value={df.kap} onChange={(e) => setDf({ ...df, kap: e.target.value.replace(/[^0-9.,]/g, "") })} /></label>
                 <label className="girdi-etiket">Bağlantı şekli (Depolama Yön. EK)
-                  <select className="girdi" value={df.konf} aria-label="Bağlantı konfigürasyonu" onChange={(e) => setDf({ ...df, konf: e.target.value })}>
-                    <option value="">beyan yok</option>{Object.entries(dep?.konfigurasyonlar ?? DEPOLAMA_KONF).map(([k, v]) => <option key={k} value={k}>{v.split(" — ")[0]}</option>)}</select></label>
+                  <Secici className="girdi" value={df.konf} aria-label="Bağlantı konfigürasyonu" onChange={(e) => setDf({ ...df, konf: e.target.value })}>
+                    <option value="">beyan yok</option>{Object.entries(dep?.konfigurasyonlar ?? DEPOLAMA_KONF).map(([k, v]) => <option key={k} value={k}>{v.split(" — ")[0]}</option>)}</Secici></label>
                 <label className="girdi-etiket">Depolama UEVÇB kodu
                   <input className="girdi" maxLength={32} placeholder="ayrı UEVÇB" value={df.uevcb} onChange={(e) => setDf({ ...df, uevcb: e.target.value })} /></label>
                 <label className="girdi-etiket">Depolama kabul tarihi
@@ -1392,9 +1393,9 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               </div>
             <div className="ayar-kontrol">
               <label className="girdi-etiket">Tarife tipi (isteğe bağlı)
-                <select className="girdi" value={tarife.tip} onChange={(e) => setTarife({ ...tarife, tip: e.target.value as Tarife["tip"] })}>
+                <Secici className="girdi" value={tarife.tip} onChange={(e) => setTarife({ ...tarife, tip: e.target.value as Tarife["tip"] })}>
                   <option value="sabit">sabit fiyat</option><option value="cok_zamanli">çok zamanlı (gündüz/puant/gece)</option><option value="ptf">piyasa (PTF) endeksli</option><option value="yekdem">YEKDEM (YEK destek fiyatı)</option>
-                </select>
+                </Secici>
               </label>
               {tarife.tip === "sabit" &&
                 <label className="girdi-etiket">Fiyat (TL/MWh)
@@ -1413,14 +1414,14 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                   <input className="girdi" style={{ width: 110 }} inputMode="decimal" {...tarifeSayi("gece_tl_mwh")} /></label></>}
               {tarife.tip === "yekdem" && <>
                 <label className="girdi-etiket">Fiyat rejimi
-                  <select className="girdi" value={tarife.rejim ?? "otomatik"} onChange={(e) => { setTarife({ ...tarife, rejim: e.target.value as Tarife["rejim"] }); setTarifeMesaj(null); }}>
+                  <Secici className="girdi" value={tarife.rejim ?? "otomatik"} onChange={(e) => { setTarife({ ...tarife, rejim: e.target.value as Tarife["rejim"] }); setTarifeMesaj(null); }}>
                     <option value="otomatik">işletmeye giriş tarihinden (otomatik)</option><option value="cetvel1">Cetvel I (ABD senti, günlük kur)</option><option value="7189">7189 sayılı CK (TL, aylık ilan)</option>
-                  </select></label>
+                  </Secici></label>
                 {rejimEtkin === "7189" && <>
                   <label className="girdi-etiket">Tesis tipi
-                    <select className="girdi" value={tarife.tesis_tipi ?? "gunes"} onChange={(e) => { setTarife({ ...tarife, tesis_tipi: e.target.value as Tarife["tesis_tipi"] }); setTarifeMesaj(null); }}>
+                    <Secici className="girdi" value={tarife.tesis_tipi ?? "gunes"} onChange={(e) => { setTarife({ ...tarife, tesis_tipi: e.target.value as Tarife["tesis_tipi"] }); setTarifeMesaj(null); }}>
                       <option value="gunes">güneş</option><option value="gunes_depolamali">bütünleşik depolamalı güneş</option>
-                    </select></label>
+                    </Secici></label>
                   <div className="onay-grubu satir-tam">
                     <label className="ayar-onay" title="7189 sayılı CK Ek-1: yerli aksam kullanan tesise işletmeye girişten 5 yıl (depolamalı 10 yıl) ek fiyat; EPİAŞ ilanındaki yerli katkı satırı">
                       <input type="checkbox" checked={!!tarife.yerli_katki} onChange={(e) => { setTarife({ ...tarife, yerli_katki: e.target.checked }); setTarifeMesaj(null); }} /> Yerli katkı fiyatı uygulanıyor (işletmeye girişten 5 yıl)</label>
@@ -1480,11 +1481,11 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 <label className="girdi-etiket">Kısıt bitişi (bitiş günü dâhil)
                   <input className="girdi" type="date" value={gecBitis} onChange={(e) => dokun("gecici", setGecBitis)(e.target.value)} /></label>
                 <label className="girdi-etiket">Piyasa pozisyonu
-                  <select className="girdi" value={pozKaynak ?? "program"} onChange={(e) => dokun("pozisyon", setPozKaynak)(e.target.value as "program" | "uretim" | "sabit")} aria-label="Piyasa pozisyonu kaynağı">
+                  <Secici className="girdi" value={pozKaynak ?? "program"} onChange={(e) => dokun("pozisyon", setPozKaynak)(e.target.value as "program" | "uretim" | "sabit")} aria-label="Piyasa pozisyonu kaynağı">
                     <option value="program">programa eşit satış</option>
                     <option value="uretim">üretildiği kadar satış</option>
                     <option value="sabit">sabit miktar (baz yük)</option>
-                  </select></label>
+                  </Secici></label>
                 {pozKaynak === "sabit" && (
                   <label className="girdi-etiket">Sabit satış (MWh/saat)
                     <input className="girdi" inputMode="decimal" placeholder="ör. 2,5" value={pozSabit} onChange={(e) => dokun("pozisyon", setPozSabit)(e.target.value)} /></label>)}
@@ -1561,12 +1562,12 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 {ft ? <>
                   {(["iam_model", "spectral_model", "soiling_model", "kar_model"] as const).map((k) => (
                     <label key={k} className="girdi-etiket" title={ft.not[k] ?? ""}>{ft.etiket[k]}
-                      <select className="girdi" value={ftSon[k] ?? ft[k]} onChange={(e) => ftDegistir(k, e.target.value)}>
+                      <Secici className="girdi" value={ftSon[k] ?? ft[k]} onChange={(e) => ftDegistir(k, e.target.value)}>
                         {/* v2.368 (bulgu 7 kararı): yöntem adları sektörün adlarıdır,
                             çevrilmez — ama ÖZEL AD yazımıyla basılır (imla, çeviri
                             değil); ne yaptıkları title ipucunda anlatılır. */}
                         {ft.secenekler[k].map((sc) => <option key={sc} value={sc}>{sc === "none" ? "kapalı" : "açık" + (ft.secenekler[k].length > 2 ? ` (${YONTEM_ADI[sc] ?? sc.replace("_", " ")})` : "")}</option>)}
-                      </select>
+                      </Secici>
                     </label>))}
                   {(ftSon.soiling_model ?? ft.soiling_model) !== "none" && (Object.keys(FT_SAYISAL) as (keyof typeof FT_SAYISAL)[]).map((k) => (   /* v2.641 (02B-B10): kirlenme açıkken sayısal terimler; boş = sunucu varsayılanı; Türkçe ondalık okunur; önizleme alan terk edilince */
                     <label key={`${k}-${ft[k] ?? ""}`} className="girdi-etiket" title={FT_SAYISAL[k].ipucu}>{FT_SAYISAL[k].etiket} <span className="soluk">({FT_SAYISAL[k].aralik})</span>
@@ -1670,14 +1671,14 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 <div className="girdi-satir" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
                   {(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => (
                     <label key={b} className="girdi-etiket">{BILESEN_ETIKETI[b]}
-                      <select className="girdi" value={plan[b]} aria-label={`${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { setPlan({ ...plan, [b]: e.target.value }); setOnayAdimi(false); setKalSonuc(null); }}>
+                      <Secici className="girdi" value={plan[b]} aria-label={`${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { setPlan({ ...plan, [b]: e.target.value }); setOnayAdimi(false); setKalSonuc(null); }}>
                         <option value="otomatik">{onerilenMi(lit, b, "otomatik") ? "Otomatik — Önerilen" : "Otomatik"} ({mkay.otomatik_sira[b].map((k) => mkay.kaynaklar.find((x) => x.anahtar === k)?.ad.split(" (")[0] ?? k).join(" → ")})</option>
                         {secenekler(mkay.kaynaklar, b).map((o) => <option key={o.anahtar} value={o.anahtar} disabled={o.pasif}>{o.ad}{onerilenMi(lit, b, o.anahtar) ? " — Önerilen" : ""}{o.pasif ? ` — ${o.neden ?? "kullanılamaz"}` : ""}</option>)}
-                      </select></label>))}
+                      </Secici></label>))}
                   <label className="girdi-etiket">Dönem
-                    <select className="girdi" value={donem} aria-label="Kalibrasyon dönemi" onChange={(e) => { setDonem(e.target.value as typeof donem); setOnayAdimi(false); }}>
+                    <Secici className="girdi" value={donem} aria-label="Kalibrasyon dönemi" onChange={(e) => { setDonem(e.target.value as typeof donem); setOnayAdimi(false); }}>
                       <option value="otomatik">otomatik</option><option value="operasyonel">işletme dönemi (kendi arşivi)</option><option value="tarihsel">geçmiş dönem (dış kaynaklar)</option>
-                    </select></label>
+                    </Secici></label>
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>   {/* 10.12 M5: yalnız bekleyen seçim; kayıt/kalibrasyon/dış istek yok */}
                   <button type="button" className="dugme" disabled={!lit?.yuklendi || planEsitMi(plan, literaturPlani(lit)) || kalKosuyor} onClick={() => { setPlan(literaturPlani(lit)); setOnayAdimi(false); setKalSonuc(null); }}>Önerilen kaynakları seç</button>
@@ -1729,10 +1730,10 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                     <span className="t-ikincil" style={{ paddingBottom: 8 }}>Plan {i + 2}</span>
                     {(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => (
                       <label key={b} className="girdi-etiket">{BILESEN_ETIKETI[b]}
-                        <select className="girdi" value={p[b]} aria-label={`Plan ${i + 2} ${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { const y = dPlanlar.slice(); y[i] = { ...p, [b]: e.target.value }; setDPlanlar(y); setDOnay(false); }}>
+                        <Secici className="girdi" value={p[b]} aria-label={`Plan ${i + 2} ${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { const y = dPlanlar.slice(); y[i] = { ...p, [b]: e.target.value }; setDPlanlar(y); setDOnay(false); }}>
                           <option value="otomatik">otomatik</option>
                           {secenekler(mkay.kaynaklar, b).map((o) => <option key={o.anahtar} value={o.anahtar} disabled={o.pasif}>{o.ad}{o.pasif ? ` — ${o.neden ?? "kullanılamaz"}` : ""}</option>)}
-                        </select></label>))}
+                        </Secici></label>))}
                     <button type="button" className="dugme" aria-label={`Plan ${i + 2} kaldır`} disabled={dPlanlar.length <= 1} onClick={() => { setDPlanlar(dPlanlar.filter((_, j) => j !== i)); setDOnay(false); }}>Kaldır</button>
                   </div>))}
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>

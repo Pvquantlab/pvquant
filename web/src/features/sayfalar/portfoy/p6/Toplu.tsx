@@ -7,6 +7,7 @@ import { Bolum, Bos, Hap, Hucre, Yuzey } from "../ortak";
 import { DosyaSec, Kap, KayitSeridi } from "./ortak";
 import { useIslem, useP6 } from "./kanca";
 import type { P6Ortak } from "./P6Alani";
+import { Secici } from "../../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 export function Toplu({ portfoyId, rol }: P6Ortak) {
   const [dosya, setDosya] = useState<File | null>(null); const [on, setOn] = useState<TopluOnizleme | null>(null);
@@ -36,9 +37,9 @@ export function Toplu({ portfoyId, rol }: P6Ortak) {
           {eslesmeyen.length > 0 && <>
             <div className="pf-ic-bas"><h3>Kayda bağlanamayan santral kodları</h3><span className="pf-alt">Ad ile birleştirme yapılmaz; her kod için seçimi siz yaparsınız</span></div>
             <div className="form-izgara">{eslesmeyen.map((kod) => <label key={kod} className="girdi-etiket" htmlFor={`p6-toplu-es-${kod}`}><span>Dosyadaki kod: {kod}</span>
-              <select id={`p6-toplu-es-${kod}`} className="girdi" value={secim[kod] ?? ""} onChange={(e) => setSecim({ ...secim, [kod]: e.target.value })}>
+              <Secici id={`p6-toplu-es-${kod}`} className="girdi" value={secim[kod] ?? ""} onChange={(e) => setSecim({ ...secim, [kod]: e.target.value })}>
                 <option value="">seçilmedi (satır hatalı kalır)</option><option value={TOPLU_YENI}>Yeni santral kaydı aç</option>
-                {(on.santraller ?? []).map((x) => <option key={x.id} value={x.id}>{x.ad}{x.uevcb ? `, üretim birimi kodu ${x.uevcb}` : ""}</option>)}</select></label>)}
+                {(on.santraller ?? []).map((x) => <option key={x.id} value={x.id}>{x.ad}{x.uevcb ? `, üretim birimi kodu ${x.uevcb}` : ""}</option>)}</Secici></label>)}
               <button type="button" className="dugme" disabled={!dosya || is.mesgul} onClick={onizle}>Seçimlerle yeniden önizle</button></div>
             <p className="pf-not">Yeni santral kaydı için dosyada o satırın enlem, boylam, santral adı ve kurulu güç (kWp, DC) sütunları dolu olmalıdır.</p>
           </>}

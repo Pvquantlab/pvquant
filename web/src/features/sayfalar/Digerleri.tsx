@@ -20,6 +20,7 @@ import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özell
 import { Meta } from "../../lib/Meta";
 import { JsonOnizleme } from "./JsonOnizleme";   // v2.351: JSON panel içi önizleme
 import type { RaporJson, RaporDonemVeri, RaporGonderim } from "../../api/types";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 function SablonDugmeleri({ plantId }: { plantId: string }) {
   const [hata, setHata] = useState<string | null>(null);
@@ -381,7 +382,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
                   <tr key={k}>
                     <td>{ad}</td>
                     <td>
-                      <select value={secimler[k] ?? ""}
+                      <Secici value={secimler[k] ?? ""}
                         style={{ width: "100%", padding: "6px 8px",
                                  font: "inherit" }}
                         onChange={(e) => setSecimler((s) => {
@@ -394,7 +395,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
                         {sihirbaz.columns.map((c) => (
                           <option key={c} value={c}>{c}</option>
                         ))}
-                      </select>
+                      </Secici>
                     </td>
                   </tr>
                 ))}
@@ -1113,8 +1114,8 @@ function DonemRaporuKarti({ plantId }: { plantId: string }) {
   return (
     <Kart baslik="Dönem raporu" alt="Ay, çeyrek ya da yıl seçin; geçmiş her dönem yeniden üretilebilir. İçerik: üretim ve gün başı beklentisi, olay kaydı, olay kaydına göre kullanılabilirlik, ölçülen ışınım varsa performans oranı ile ölçülen havayla beklenen üretim ve EPI, ay döneminde uzlaştırma kalemleri (yeniden hesap) ve yüklü EPİAŞ bildirimi."
       sag={<span className="dugme-sira kart-arac">
-        <select className="girdi" value={donem} onChange={(e) => { setDonem(e.target.value); setV(null); }} aria-label="Dönem">
-          {secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select>
+        <Secici className="girdi" value={donem} onChange={(e) => { setDonem(e.target.value); setV(null); }} aria-label="Dönem">
+          {secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici>
         <button className="dugme" disabled={mesgul !== null} onClick={() => dene("onizle")}>{mesgul === "onizle" ? "Hazırlanıyor…" : "Önizle"}</button>
         <button className="dugme" disabled={mesgul !== null} onClick={() => dene("indir")}>{mesgul === "indir" ? "Hazırlanıyor…" : "HTML indir"}</button></span>}>
       {hata && <p className="ayar-durum hata" style={{ margin: "0 0 8px" }}>{hata}</p>}

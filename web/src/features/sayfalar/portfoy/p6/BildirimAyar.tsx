@@ -6,6 +6,7 @@ import { anYaz, AYAR_AD, ayarSatirlari, gunYaz, yoneticiMi } from "../../../../l
 import { Bolum, Hucre, Yuzey } from "../ortak";
 import { Alan, Kap, KayitSeridi } from "./ortak";
 import { useIslem, useP6 } from "./kanca";
+import { Secici } from "../../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 export function BildirimAyar({ portfoyId, rol, bugun }: { portfoyId: string; rol: string; bugun: string }) {
   const [yuk, yenile] = useP6(() => p6.ayarlar(portfoyId), [portfoyId]);
@@ -26,9 +27,9 @@ export function BildirimAyar({ portfoyId, rol, bugun }: { portfoyId: string; rol
         {yoneticiMi(rol) && <Yuzey><Hucre>
           <div className="pf-ic-bas"><h3>Yeni ayar kaydı</h3><span className="pf-alt">Yalnız bu portföy için; başlangıç tarihinden itibaren geçerli</span></div>
           <div className="form-izgara">
-            <Alan etiket="Ayar" id="p6-ayar-ad"><select id="p6-ayar-ad" className="girdi" value={f.ad} onChange={(e) => setF({ ...f, ad: e.target.value })}><option value="">seçiniz</option>{g.adlar.map((a) => <option key={a} value={a}>{AYAR_AD[a] ?? "Ayar"}</option>)}</select></Alan>
+            <Alan etiket="Ayar" id="p6-ayar-ad"><Secici id="p6-ayar-ad" className="girdi" value={f.ad} onChange={(e) => setF({ ...f, ad: e.target.value })}><option value="">seçiniz</option>{g.adlar.map((a) => <option key={a} value={a}>{AYAR_AD[a] ?? "Ayar"}</option>)}</Secici></Alan>
             <Alan etiket="Değer" id="p6-ayar-deger">{f.ad === "profil"
-              ? <select id="p6-ayar-deger" className="girdi" value={f.deger} onChange={(e) => setF({ ...f, deger: e.target.value })}><option value="">seçiniz</option>{Object.entries(g.profil_adlari).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+              ? <Secici id="p6-ayar-deger" className="girdi" value={f.deger} onChange={(e) => setF({ ...f, deger: e.target.value })}><option value="">seçiniz</option>{Object.entries(g.profil_adlari).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Secici>
               : <input id="p6-ayar-deger" className="girdi" value={f.deger} onChange={(e) => setF({ ...f, deger: e.target.value })} placeholder={f.ad.endsWith("_saat") ? "ör. 15:30" : "sayı"} />}</Alan>
             <Alan etiket="Geçerlilik başlangıcı" id="p6-ayar-bas"><input id="p6-ayar-bas" className="girdi" type="date" value={f.bas} onChange={(e) => setF({ ...f, bas: e.target.value })} /></Alan>
             <Alan etiket="Dayanak (duyuru, karar ya da iç yazı)" id="p6-ayar-kaynak"><input id="p6-ayar-kaynak" className="girdi" value={f.kaynak} onChange={(e) => setF({ ...f, kaynak: e.target.value })} /></Alan>

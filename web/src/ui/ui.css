@@ -74,15 +74,17 @@
 .ui .ui-durum.hata { color: var(--hata); }
 .ui .ui-durum.notr { color: var(--ikincil); }
 
-/* açılır liste: düğme girdi görünümünü taşır; menü gövdeye bağlıdır (kart kırpamaz), yer yoksa yukarı açılır */
-.ui .ui-acilir { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 8px; text-align: left; }
-.ui .ui-acilir.kisa { height: 30px; }
-.ui .ui-acilir:not([disabled]):hover { border-color: var(--metin); }
-.ui .ui-acilir[aria-expanded="true"] { border-color: var(--odak); box-shadow: inset 0 0 0 1px var(--odak); }
-.ui .ui-acilir-deger { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui .ui-acilir > svg { width: 14px; height: 14px; transform: rotate(90deg); color: var(--ikincil); transition: transform .15s; }
-.ui .ui-acilir[aria-expanded="true"] > svg { transform: rotate(-90deg); color: var(--metin); }
-.ui-menu { position: fixed; z-index: 1200; box-sizing: border-box; width: max-content; max-width: min(460px, calc(100vw - 24px)); overflow-y: auto; padding: 4px 0; background: var(--menu-zemin); border: 1px solid var(--menu-kenar); border-radius: var(--rk); box-shadow: var(--golge-menu); font-family: var(--font); font-size: 13.5px; font-variant-numeric: tabular-nums; line-height: 1.35; color: var(--metin); }
+/* açılır liste (Secici / Acilir): düğme girdi görünümünü taşır; menü gövdeye bağlıdır (kart kırpamaz), yer yoksa yukarı açılır.
+   26.12.2026: kurallar .ui kapsamı DIŞINDA — kabuk (santral seçimi) ve henüz taşınmamış ekranlar da aynı seçiciyi kullanır; `girdi` gibi
+   mevcut sınıf korunur, yalnız okun ve menünün dili ortaktır. Yerel <select> müşteri panelinde kalmadı (bekçi: test/panel/secici.test.ts). */
+.ui-acilir { box-sizing: border-box; font-family: var(--font); letter-spacing: 0; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 8px; text-align: left; }
+.ui-acilir.kisa { height: 30px; }
+.ui-acilir:not([disabled]):hover { border-color: var(--metin); }
+.ui-acilir[aria-expanded="true"] { border-color: var(--odak); box-shadow: inset 0 0 0 1px var(--odak); }
+.ui-acilir-deger { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-acilir > svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; width: 14px; height: 14px; transform: rotate(90deg); color: var(--ikincil); transition: transform .15s; }
+.ui-acilir[aria-expanded="true"] > svg { transform: rotate(-90deg); color: var(--metin); }
+.ui-menu { position: fixed; z-index: 1200; box-sizing: border-box; width: max-content; max-width: min(460px, calc(100vw - 24px)); overflow-y: auto; padding: 4px 0; background: var(--menu-zemin); border: 1px solid var(--menu-kenar); border-radius: var(--r); box-shadow: var(--golge-menu); font-family: var(--font); font-size: 13.5px; font-variant-numeric: tabular-nums; line-height: 1.35; color: var(--metin); }
 .ui-menu .ui-menu-secenek { display: flex; align-items: flex-start; gap: 8px; padding: 6px 16px 6px 10px; cursor: pointer; }
 .ui-menu .ui-menu-secenek svg { width: 14px; height: 14px; margin-top: 2px; stroke-width: 2; visibility: hidden; }
 .ui-menu .ui-menu-secenek.secili { font-weight: 600; }
@@ -93,7 +95,7 @@
 .ui-menu .ui-menu-grup-ad { margin: 0 10px 3px; padding: 8px 0 5px; border-bottom: 1px solid var(--kenar-hafif); font-size: var(--tr-mikro); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ikincil); }
 
 /* açıklama kutusu (ⓘ) */
-.ui-kutu { position: fixed; z-index: 1190; box-sizing: border-box; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; background: var(--kart); border: 1px solid var(--kenar-guclu); border-radius: var(--rk); box-shadow: var(--golge-kutu); padding: 12px 14px 14px; font-family: var(--font); font-size: var(--tr-ikincil); font-variant-numeric: tabular-nums; line-height: 1.45; color: var(--metin); }
+.ui-kutu { position: fixed; z-index: 1190; box-sizing: border-box; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; background: var(--kart); border: 1px solid var(--kenar-guclu); border-radius: var(--r); box-shadow: var(--golge-kutu); padding: 12px 14px 14px; font-family: var(--font); font-size: var(--tr-ikincil); font-variant-numeric: tabular-nums; line-height: 1.45; color: var(--metin); }
 [data-tema="koyu"] .ui-kutu { background: var(--dolgu); border-color: var(--kenar-kontrol); }
 .ui-kutu.genis { width: min(660px, calc(100vw - 24px)); }
 .ui-kutu h3 { margin: 0 0 6px; font-family: var(--font); font-size: var(--tr-etiket); font-weight: 700; letter-spacing: 0; color: var(--metin); }

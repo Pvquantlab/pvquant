@@ -5,6 +5,7 @@ import { api } from "../../../api/client";
 import type { PortfoyKisa, PortfoyUyelikSatiri } from "../../../api/types";
 import { TUR_ACIKLAMA, TUR_AD, anahtarAd, gunUzun, type TurSinifi } from "../../../lib/portfoyMetin";
 import type { CekmeceTuru } from "./UyelikSozlesme";
+import { Secici } from "../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 type Props = { tur: CekmeceTuru; portfoy: PortfoyKisa | null; portfoyTuru: TurSinifi; uyelikler: PortfoyUyelikSatiri[]; onKapat: () => void; onBitti: () => void };
 const BASLIK: Record<CekmeceTuru, string> = { uyelik: "Üyelik ekle ya da kapat", sozlesme: "Sözleşme ekle", portfoy: "Yeni portföy tanımla" };
@@ -69,14 +70,14 @@ function UyelikFormu({ portfoy, portfoyTuru, uyelikler, mesgul, setMesgul, bitir
   };
   return (<>
     <div className="pf-cekmece-ic">
-      <Alan etiket="İşlem"><select className="girdi" value={islem} onChange={(e) => setIslem(e.target.value as "yeni" | "kapat")}><option value="yeni">Yeni üyelik</option><option value="kapat" disabled={acik.length === 0}>Üyeliği kapat</option></select></Alan>
+      <Alan etiket="İşlem"><Secici className="girdi" value={islem} onChange={(e) => setIslem(e.target.value as "yeni" | "kapat")}><option value="yeni">Yeni üyelik</option><option value="kapat" disabled={acik.length === 0}>Üyeliği kapat</option></Secici></Alan>
       {islem === "yeni" ? <>
-        <Alan etiket="Santral"><select className="girdi" value={plant} onChange={(e) => setPlant(e.target.value)}><option value="">seçiniz</option>{santraller.map((s) => <option key={s.id} value={s.id}>{s.ad}{uyelikler.some((u) => u.plant_id === s.id && u.etkin) ? " (üye)" : ""}</option>)}</select></Alan>
+        <Alan etiket="Santral"><Secici className="girdi" value={plant} onChange={(e) => setPlant(e.target.value)}><option value="">seçiniz</option>{santraller.map((s) => <option key={s.id} value={s.id}>{s.ad}{uyelikler.some((u) => u.plant_id === s.id && u.etkin) ? " (üye)" : ""}</option>)}</Secici></Alan>
         <Alan etiket="Başlangıç" hata={basHata} id="pf-bas-hata"><input className="girdi" type="date" value={bas} aria-invalid={!!basHata} aria-describedby={basHata ? "pf-bas-hata" : undefined} onChange={(e) => setBas(e.target.value)} /></Alan>
-        <Alan etiket="Kanıt"><select className="girdi" value={dogrulama} onChange={(e) => setDogrulama(e.target.value)}><option value="beyan">Beyan</option><option value="belgeli">Belge yüklendi</option><option value="dogrulandi">Belge doğrulandı</option></select></Alan>
+        <Alan etiket="Kanıt"><Secici className="girdi" value={dogrulama} onChange={(e) => setDogrulama(e.target.value)}><option value="beyan">Beyan</option><option value="belgeli">Belge yüklendi</option><option value="dogrulandi">Belge doğrulandı</option></Secici></Alan>
         {dogrulama !== "beyan" && <Alan etiket="Belge adı"><input className="girdi" value={belge} onChange={(e) => setBelge(e.target.value)} placeholder="üyelik belgesi" /></Alan>}
       </> : <>
-        <Alan etiket="Kapatılacak üyelik"><select className="girdi" value={uyelikId} onChange={(e) => setUyelikId(e.target.value)}><option value="">seçiniz</option>{acik.map((a) => <option key={a.id} value={a.id}>{a.ad}</option>)}</select></Alan>
+        <Alan etiket="Kapatılacak üyelik"><Secici className="girdi" value={uyelikId} onChange={(e) => setUyelikId(e.target.value)}><option value="">seçiniz</option>{acik.map((a) => <option key={a.id} value={a.id}>{a.ad}</option>)}</Secici></Alan>
         <Alan etiket="Bitiş (hariç sınır)" hata={bitHata} id="pf-bit-hata"><input className="girdi" type="date" value={bit} aria-invalid={!!bitHata} aria-describedby={bitHata ? "pf-bit-hata" : undefined} onChange={(e) => setBit(e.target.value)} /></Alan>
         {portfoyTuru === "dsg" && <label className="girdi-etiket" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" checked={birlikte} onChange={(e) => setBirlikte(e.target.checked)} /> Aynı katılımcının santrallerini birlikte kapat (DSG üyeliği katılımcı bazındadır)</label>}
       </>}
@@ -101,12 +102,12 @@ function SozlesmeFormu({ portfoy, portfoyTuru, uyelikler, mesgul, setMesgul, bit
   };
   return (<>
     <div className="pf-cekmece-ic">
-      <Alan etiket="Tür"><select className="girdi" value={tur} onChange={(e) => setTur(e.target.value)}><option value="dsg_uyelik">DSG üyelik ve maliyet paylaşımı</option><option value="toplayici">Toplayıcı hizmet sözleşmesi</option><option value="satis">Satış sözleşmesi</option></select></Alan>
+      <Alan etiket="Tür"><Secici className="girdi" value={tur} onChange={(e) => setTur(e.target.value)}><option value="dsg_uyelik">DSG üyelik ve maliyet paylaşımı</option><option value="toplayici">Toplayıcı hizmet sözleşmesi</option><option value="satis">Satış sözleşmesi</option></Secici></Alan>
       <Alan etiket="Başlangıç"><input className="girdi" type="date" value={bas} onChange={(e) => setBas(e.target.value)} /></Alan>
-      <Alan etiket="Dağıtım anahtarı"><select className="girdi" value={yontem} onChange={(e) => setYontem(e.target.value)}>{["sabit_pay", "sapma", "uretim", "esit"].map((k) => <option key={k} value={k}>{anahtarAd(k)}</option>)}</select></Alan>
+      <Alan etiket="Dağıtım anahtarı"><Secici className="girdi" value={yontem} onChange={(e) => setYontem(e.target.value)}>{["sabit_pay", "sapma", "uretim", "esit"].map((k) => <option key={k} value={k}>{anahtarAd(k)}</option>)}</Secici></Alan>
       {yontem === "sabit_pay" && <div className="pf-iki-sutun">{etkin.map((u) => <Alan key={u.plant_id} etiket={`${u.santral ?? u.plant_id} payı (%)`}><input className="girdi" inputMode="decimal" value={paylar[u.plant_id] ?? ""} aria-invalid={!!payHata} onChange={(e) => setPaylar({ ...paylar, [u.plant_id]: e.target.value })} /></Alan>)}{payHata && <p className="pf-hata-not" role="alert" style={{ gridColumn: "1 / -1" }}>{payHata}</p>}</div>}
       <Alan etiket={`${portfoyTuru === "dsg" ? "Yönetim ücreti" : "Hizmet bedeli"} (TL/MWh)`}><input className="girdi" inputMode="decimal" value={ucret} onChange={(e) => setUcret(e.target.value)} placeholder="ör. 1,50" /></Alan>
-      <Alan etiket="Kanıt"><select className="girdi" value={dogrulama} onChange={(e) => setDogrulama(e.target.value)}><option value="beyan">Beyan</option><option value="belgeli">Belge yüklendi</option><option value="dogrulandi">Belge doğrulandı</option></select></Alan>
+      <Alan etiket="Kanıt"><Secici className="girdi" value={dogrulama} onChange={(e) => setDogrulama(e.target.value)}><option value="beyan">Beyan</option><option value="belgeli">Belge yüklendi</option><option value="dogrulandi">Belge doğrulandı</option></Secici></Alan>
       {dogrulama !== "beyan" && <Alan etiket="Belge adı"><input className="girdi" value={belge} onChange={(e) => setBelge(e.target.value)} placeholder="sözleşme dosyası" /></Alan>}
       <p className="pf-not">Belge doğrulanana kadar dağılım «Varsayımsal maliyet dağılımı» olarak gösterilir. Yalnız yönetici kaydedebilir; onay farklı bir yöneticiden gelir.</p>
     </div>

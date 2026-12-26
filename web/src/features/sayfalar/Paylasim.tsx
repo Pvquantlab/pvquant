@@ -7,6 +7,7 @@ import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özell
 import { Meta } from "../../lib/Meta";
 import { useAbonelik } from "../../lib/abonelik";   // K5: abonelik notu (politika değişmez)
 import { abonelikNotu, basariMetni, dogrula, etkinSantral, globalSantralOku, imza, istekGovdesi, ozet, paylasimBugun, type PaylasimFormu } from "../../lib/paylasimSecim";   // K5 (§70 F6)
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.608 (Faz 5 F5-A) — PAYLAŞIM sayfası: «Kuruluşlar arası paylaşım» kartı Ayarlar'dan (Kurulus.tsx) TAŞINDI — bileşen ve mantığı
  *  aynen (bayat-önce liste, izin seçenekleri uçtan, yazma yalnız yönetici); Yönetim grubunda kendi hedefi, Ayarlar'da kalmadı (çift hedef yok). */
@@ -160,11 +161,11 @@ function Paylasimlar({ santraller }: { santraller: { id: string; ad: string }[] 
             {/* K5 (§70 F6): eski form listenin İLK santralını sessizce seçiyordu (global Karapınar iken «Format Lab»); şimdi global santral varsayılan,
                 liste yüklenmeden ya da seçim yokken «Santral seçin» ve gönderim kapalı */}
             <label className="girdi-etiket"><span className="girdi-etiket-ad">Santral{etkin.kaynak === "global" && <small>· seçili santral</small>}</span>
-              <select className="girdi" value={etkin.id} disabled={santraller === null} aria-invalid={etkin.kaynak === "yok" || undefined}
+              <Secici className="girdi" value={etkin.id} disabled={santraller === null} aria-invalid={etkin.kaynak === "yok" || undefined}
                       onChange={(e) => { setSantral(e.target.value); }}>
                 <option value="" disabled>{santraller === null ? "santral listesi yükleniyor…" : "Santral seçin"}</option>
                 {(santraller ?? []).map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
-              </select></label>
+              </Secici></label>
             <label className="girdi-etiket">Karşı tarafın e-postası
               <input className="girdi" type="email" value={eposta} onChange={(e) => setEposta(e.target.value)} required /></label>
             <div className="girdi-etiket">Kapsam
