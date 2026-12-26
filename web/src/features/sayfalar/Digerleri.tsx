@@ -18,6 +18,7 @@ import { kararAyrintilari, kararSatirlari } from "../../lib/yuklemeKarari";   //
 import { ModCYonetim } from "./ModCYonetim";   // T5-I: Mod C yönetimi (salt okunur)
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
+import { SAPMA_ETIKETI, SAPMA_NOTU } from "../../lib/modEtiketi";   // YH-008 (26.12.2026): kart adı Santralim'le aynı sabitten
 import { JsonOnizleme } from "./JsonOnizleme";   // v2.351: JSON panel içi önizleme
 import type { RaporJson, RaporDonemVeri, RaporGonderim } from "../../api/types";
 import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
@@ -856,7 +857,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
             {sr("Kalibrasyon tarihi", trTarih(k.tarih))}
           </tbody></table>
         </Kart>
-        <Kart baslik="Yıllık enerji sapması">
+        <Kart baslik={SAPMA_ETIKETI} alt={SAPMA_NOTU}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 14 }}>
             <span className="sayi-buyuk" style={{ fontSize: 22, color: "var(--soluk)" }}>{yzd(k.sapma_once)}</span>
             <span style={{ color: "var(--soluk)" }}>{"\u2192"}</span>
@@ -1061,7 +1062,7 @@ function kalibrasyonCercevesi(kayipAgaci: React.ReactNode, gucMatrisi: React.Rea
         <Kart baslik="Katsayılar ve dönem">
           <table className="veri iskelet-tablo" aria-hidden="true"><tbody>{KATSAYI_ETIKET.map((a) => <tr key={a}><td>{a}</td><td><span className="iskelet-alan iskelet-cubuk" style={{ width: 64 }} /></td></tr>)}</tbody></table>
         </Kart>
-        <Kart baslik="Yıllık enerji sapması">
+        <Kart baslik={SAPMA_ETIKETI} alt={SAPMA_NOTU}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 14 }} aria-hidden="true"><span className="iskelet-alan iskelet-cubuk" style={{ width: 64, height: 24 }} /><span style={{ color: "var(--soluk)" }}>{"\u2192"}</span><span className="iskelet-alan iskelet-cubuk" style={{ width: 84, height: 32 }} /></div>
           <div style={{ marginTop: 14 }}><MetinIskeleti satir={2} /></div>
         </Kart>

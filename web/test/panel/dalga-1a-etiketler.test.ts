@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { SAPMA_ETIKETI, SAPMA_NOTU } from "../../src/lib/modEtiketi.ts";
 import { NET_EDT_AD, NET_EDT_BILGI, SAPMA_MALIYETI_AD, SAPMA_MALIYETI_BILGI, SAPMA_MALIYETI_KISA, netEdt } from "../../src/lib/uzlastirmaKalem.ts";
 
 const kok = fileURLToPath(new URL("../../src/", import.meta.url));
@@ -51,4 +52,14 @@ test("YH-005: «aylık fiyat limiti» web/src içinde hiçbir dosyada geçmez; D
   assert.match(s, /Azami fiyat limiti AFL'nin uygulandığı saat: /, "geri test cümlesi");
   // dil bekçisi kalıbı tanır: aynı hata bir daha yazılırsa dil.test kırmızı
   assert.match(readFileSync(fileURLToPath(new URL("./dil.test.ts", import.meta.url)), "utf8"), /\[\/aylık fiyat limiti\/i, "azami fiyat limiti \(AFL\)"\]/);
+});
+
+/** YH-008 (G6-B01): Kalibrasyon sayfasındaki değer yıllık enerji hatası değil, kalibrasyon dönemindeki sistematik sapmadır; Santralim aynı değeri doğru adla gösterir. */
+test("YH-008: «Yıllık enerji sapması» web/src içinde kalmadı; Kalibrasyon kartı ve iskeleti Santralim'le aynı sabiti kullanır", () => {
+  const ihlal = kaynakDosyalari(kok).filter((d) => /Yıllık enerji sapması/i.test(readFileSync(d, "utf8"))).map((d) => d.slice(kok.length));
+  assert.deepEqual(ihlal, []);
+  const s = oku("features/sayfalar/Digerleri.tsx");
+  assert.equal((s.match(/<Kart baslik=\{SAPMA_ETIKETI\} alt=\{SAPMA_NOTU\}>/g) ?? []).length, 2, "dolu kart ve yükleme iskeleti");
+  assert.match(oku("features/santralim/Santralim.tsx"), /\{SAPMA_ETIKETI\} <small className="soluk">\(\{SAPMA_NOTU\}\)<\/small>/, "Santralim aynı sabit");
+  assert.equal(SAPMA_ETIKETI, "Kalibrasyon dönemi sapması"); assert.match(SAPMA_NOTU, /örneklem içi/);
 });
