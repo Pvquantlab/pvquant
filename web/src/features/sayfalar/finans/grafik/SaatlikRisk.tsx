@@ -1,13 +1,17 @@
 /** Yarının saatleri: üst panel program ve tahmin aralığı (MWh, mavi/bant), alt panel beklenen ve temkinli maliyet (TL, maliyet jetonu). İki eksen ayrı, tavan 1–2–5×10ⁿ. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FinansRiskSaat } from "../../../../api/types";
 import { sayiTr } from "../../parcalar";
+import { useKapGenisligi } from "../../portfoy/grafik/ortak";
+import { cizimGenisligi } from "./yerlesim";   // YH-002: çizim kabın gerçek piksel genişliğinde (tam genişlik, sabit yükseklik)
 import { eksenTavani, tlIsaretli } from "../../../../lib/finansMetin";
 
 export function SaatlikRisk({ saatlik, id }: { saatlik: FinansRiskSaat[]; id: string }) {
   const [secili, setSecili] = useState<number | null>(null);
-  if (saatlik.length === 0) return <p className="fem-bos-not">Saatlik veri yok.</p>;
-  const W = 720, H = 232, SOL = 52, SAG = 12, GEN = W - SOL - SAG; const bw = GEN / saatlik.length;
+  const kap = useRef<HTMLElement>(null);
+  const W = cizimGenisligi(useKapGenisligi(kap, 720));
+  if (saatlik.length === 0) return <figure ref={kap} className="fem-saatlik"><p className="fem-bos-not">Saatlik veri yok.</p></figure>;
+  const H = 232, SOL = 52, SAG = 12, GEN = W - SOL - SAG; const bw = GEN / saatlik.length;
   const pMax = eksenTavani(Math.max(...saatlik.map((s) => Math.max(s.program_mwh, s.p90_mwh))));
   const cMax = eksenTavani(Math.max(...saatlik.map((s) => Math.max(Math.abs(s.beklenen_tl ?? 0), Math.abs(s.p90_tl ?? 0)))));
   const yU = (v: number) => 84 - (v / pMax) * 72; const yA = (v: number) => 202 - (v / cMax) * 84;
@@ -17,11 +21,11 @@ export function SaatlikRisk({ saatlik, id }: { saatlik: FinansRiskSaat[]; id: st
   const cizgi = saatlik.map((s, i) => `${xi(i) + bw / 2},${yU(s.program_mwh)}`).join(" ");
   const sec = secili != null ? saatlik[secili] : null;
   return (
-    <figure className="fem-saatlik" aria-label="Yarının saatlik program, aralık ve maliyeti">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${id}-bas`} aria-describedby={`${id}-tablo`} className="fem-svg" onMouseLeave={() => setSecili(null)}>
+    <figure ref={kap} className="fem-saatlik" aria-label="Yarının saatlik program, aralık ve maliyeti">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${id}-bas`} aria-describedby={`${id}-tablo`} className="fem-svg" onMouseLeave={() => setSecili(null)}>
         <title id={`${id}-bas`}>Üstte program ve tahmin aralığı (MWh), altta beklenen ve temkinli maliyet (TL)</title>
         <text x={SOL - 6} y={16} textAnchor="end" className="fem-svg-etiket">{sayiTr(pMax, pMax < 10 ? 1 : 0)}</text><text x={SOL - 6} y={86} textAnchor="end" className="fem-svg-etiket">0</text>
-        <text x={SOL} y={8} className="fem-svg-etiket soluk">MWh</text>
+        <text x={SOL} y={11} className="fem-svg-etiket soluk">MWh</text>
         <line x1={SOL} x2={W - SAG} y1={84} y2={84} className="fem-eksen" /><line x1={SOL} x2={W - SAG} y1={yU(pMax / 2)} y2={yU(pMax / 2)} className="fem-svg-izgara" />
         <polygon points={bant} className="fem-plan-bant" /><polyline points={cizgi} className="fem-plan-cizgi" fill="none" />
         <text x={SOL - 6} y={122} textAnchor="end" className="fem-svg-etiket">{sayiTr(cMax, 0)}</text><text x={SOL - 6} y={204} textAnchor="end" className="fem-svg-etiket">0</text>

@@ -22,6 +22,7 @@ const DOSYALAR = [
   "features/sayfalar/finans/MutabakatSekmesi.tsx", "features/sayfalar/finans/AbonelikDegeri.tsx", "features/sayfalar/finans/cerceve.tsx", "features/sayfalar/finans/ortak.tsx",
   "features/sayfalar/finans/grafik/KopruCubugu.tsx", "features/sayfalar/finans/grafik/UretimKiyas.tsx", "features/sayfalar/finans/grafik/NedenCubuklari.tsx",
   "features/sayfalar/finans/grafik/AralikCizgisi.tsx", "features/sayfalar/finans/grafik/SaatlikRisk.tsx", "features/sayfalar/finans/grafik/ProgramSecenekleri.tsx",
+  "features/sayfalar/finans/grafik/yerlesim.ts",   // YH-002: grafik yerleşim hesabı
   "lib/finansMetin.ts", "lib/finansMercek.ts", "lib/finansRisk.ts",
   // Faz 3 tur 2 P7 (04.12.2026): Portföy dört alan (Portfoy.tsx kaldırıldı)
   "features/sayfalar/portfoy/AlanUst.tsx", "features/sayfalar/portfoy/GenelBakis.tsx", "features/sayfalar/portfoy/RiskProgram.tsx", "features/sayfalar/portfoy/NetlesmeMaliyet.tsx",
