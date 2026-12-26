@@ -110,6 +110,7 @@ const OLCUM_ADI: Record<string, string> = { canli: "SCADA ölçümü", sentetik:
 const AYAR_OKUNMADI = "Santral ayarları henüz okunmadı; birkaç saniye sonra yeniden deneyin.";
 const OLCUM_NOTU: Record<string, string> = { sentetik: "Gerçekleşen seri sentetik veridir; canlı ölçüm olarak okunmamalı.", tarihsel_arsiv: "Gerçekleşen seri tarihsel arşiv verisidir; canlı ölçüm olarak okunmamalı." };
 import { Cubuklar } from "./Cubuklar";
+import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporTabanEkseni } from "../../grafik/rapor";
 // UI03 (24.12.2026): 4 sekmeli kokpit — sunum bileşenleri (KokpitParcalari.tsx), saf hesap (kokpitHesap.ts) ve yalnız jetonlardan kurulu stil (santralim.css)
 import "./santralim.css";
 import "./veriSaha.css";
@@ -681,7 +682,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   }, [seri, o, t0]);
 
   const gyOption = useMemo(() => {
-    const soluk = oku("--soluk"), kenar = oku("--kenar"), veri = oku("--font");
+    const soluk = oku("--soluk"), veri = oku("--font");
     const izgara = oku("--izgara");
     const renk: Record<string, string> = {  // v2.196: sabit hex -> D tokenlari
       yaz: oku("--ch-gy-yaz") || oku("--marka"),
@@ -729,7 +730,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
           itemStyle: { color: e.ad === "yaz" ? oku("--chart-p50-future") : renk[e.ad] },   /* G3-B: amber yalnız gerçekleşen — güneş yolu «yaz» noktası tahmin mavisi */
           tooltip: { show: true },
           label: { show: e.ad === "yaz", position: "top" as const,
-            color: soluk, fontSize: 11.5, fontFamily: veri,
+            color: soluk, fontSize: 12, fontFamily: veri,
             formatter: (pr: { value: [number, number, number] }) =>
               `${pr.value[2]}:00` },
           data: e.saat },
@@ -738,8 +739,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     ];
     return {
       grid: { left: 60, right: 16, top: 26, bottom: 46 }, animation: false,
-      tooltip: { backgroundColor: oku("--kart"), borderColor: kenar,
-        borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { ...raporIpucu(oku),   // Solargis PDF standardı (26.12.2026): ipucu ve eksenler ortak rapor kurucusundan
         formatter: (p0: unknown) => {
           const p1 = p0 as { seriesName: string; value: number[] };
           const saat = p1.value.length > 2 ? ` ${p1.value[2]}:00` : "";
@@ -749,19 +749,15 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
         nameLocation: "middle", nameGap: 30,
         // v2.202: tikler 45'lik adimla — 90/180/270 tam duser, ana yonler okunur
         interval: 45,
-        nameTextStyle: { color: soluk, fontFamily: veri, fontSize: 12.5 },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 12.5,
+        ...raporTabanEkseni(oku),
+        axisLabel: { ...raporEksenYazisi(oku),
           formatter: (v: number) =>
             ({ 90: "Doğu 90°", 180: "Güney 180°", 270: "Batı 270°"
-             } as Record<number, string>)[v] ?? `${v}°` },
-        splitLine: { show: false },
-        axisLine: { lineStyle: { color: kenar } } },
+             } as Record<number, string>)[v] ?? `${v}°` } },
       yAxis: { type: "value", min: 0, max: 90, name: "Güneş yüksekliği [°]",
         interval: 30,
         nameLocation: "middle", nameGap: 36, nameRotate: 90,
-        nameTextStyle: { color: soluk, fontFamily: veri, fontSize: 12.5 },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 12.5 },
-        splitLine: { lineStyle: { color: izgara } }, axisLine: { show: false } },
+        ...raporDegerEkseni(oku) },
       series: seriler,
     } as EChartsOption;  // v2.148: üretim derlemesi literal daraltması
   // eslint-disable-next-line react-hooks/exhaustive-deps

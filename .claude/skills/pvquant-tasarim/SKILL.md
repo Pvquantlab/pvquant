@@ -18,6 +18,10 @@ teknik inandırıcılık, veri yoğunluğu, hiyerarşi, tutarlılık, ayırt edi
    da vitrinde çözülmüş mü? Çözülmüşse YENİ kalıp icat edilmez.
 2. **Jetonlar:** [referans/jetonlar.md](referans/jetonlar.md) — renk/font/boşluk/köşe yalnız
    jetonlardan. Jeton yoksa yeni değer icat etmek yerine jeton önerisi sunulur.
+   **Müşteri paneli (26.12.2026, ürün sahibi kararı):** kaynak ölçüt üç Solargis Evaluate PDF'idir; ölçülen yazı tipi, palet, geometri, tablo ve grafik
+   kuralları [referans/solargis-pdf.md](referans/solargis-pdf.md) dosyasındadır (tahmin değil ölçüm; yalnız tasarım dili alınır, marka ve metin alınmaz).
+   Yeni ekran `web/src/ui` rapor bileşenleriyle (`RaporYapragi`, `Bolum`, `OzetBandi`, `AdimHatti`, `Tablo`, `ParametreTablosu`, `Dipnot`) kurulur; grafik
+   seçenekleri `web/src/grafik/rapor.ts` kurucularından gelir. Bekçiler: `web/test/panel/faz2-tasarim-sistemi.test.ts`, `solargis-pdf-standardi.test.ts`.
 3. Yeni görsel dil GEREKİYORSA: palet/font/grafik-türü verisi `ui-ux-pro-max`'ten aranır,
    nihai karar `frontend-design` ilkeleriyle gerekçelendirilir, jetona bağlanır.
 4. **Grafik işi:** tür [referans/grafik-karar.md](referans/grafik-karar.md) tablosundan;

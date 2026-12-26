@@ -6,6 +6,7 @@ import type { EChartsOption } from "echarts";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { Lejant, sayiTr } from "../sayfalar/parcalar";
+import { raporCubukEkseni, raporDegerEkseni, raporDegerEtiketi, raporEksenYazisi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 
 export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260, ondalik = 1, kapsamPct, beklenti }:
@@ -20,18 +21,20 @@ export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260
   const option = useMemo<EChartsOption>(() => {
     // v2.148: mr/ar/grad kalıntısı söküldü — üretim derlemesi (tsc -b)
     // ilk kez koşunca döküldü; dev-Vite tip denetimi yapmıyordu. nr kullanımda.
-    const nr = oku("--notr-r") || "100,116,139";
-    const izgara = oku("--izgara"), soluk = oku("--soluk"), kenar = oku("--kenar");
-    const veri = oku("--font");  // v2.92: sabit ad degil token
+    // Solargis PDF standardı (26.12.2026): eksen, ızgara, ipucu ve seri renkleri ortak rapor kurucusundan (grafik/rapor.ts).
+    // Çubuklar ÖLÇÜLEN üretimdir → amber (sözleşme: amber = yalnız gerçekleşen); son ay arduvaz, en düşük ay nötr gri, eksik ay soluk + kesikli çerçeve.
+    const nr = oku("--notr-r");
     // v2.118: kapsam <%50 aylar "eksik veri" sayilir — en-dusuk aramasina
     // girmez (Solargis: olculmemis donem, kotu donemle karistirilmaz)
     const tam = (i: number) => !kapsamPct || (kapsamPct[i] ?? 100) >= 50;
     const adaylar = degerler.map((v, i) => (tam(i) && v != null ? v : Infinity));
     const enDusuk = adaylar.indexOf(Math.min(...adaylar));
+    // 26.12.2026: değer ekseni HER ZAMAN 0'dan başlar (çubuk boyu değerle orantılı okunur) ve tavan veriden hesaplanır: en yüksek çubuk ya da beklenti
+    // iminin üstünde değer etiketi için pay kalır. Dar ekranda birbirine binen değer etiketleri gizlenir (ipucunda değer yine okunur).
+    const tepe = Math.max(0, ...degerler.map((v) => v ?? 0), ...(beklenti ?? []).map((v) => v ?? 0));
     return {
       grid: { left: 46, right: 10, top: 26, bottom: 26 }, animation: false,
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: kenar,
-        borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         formatter: (ps: unknown) => {
           const a = ps as { dataIndex: number; value: number }[];
           const i = a[0]?.dataIndex ?? 0;
@@ -43,29 +46,23 @@ export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260
           return tam(i) ? satir
             : `${satir}<br/><span style="opacity:.75">kapsam ${yuzdeTr(kapsamPct![i], 1)} (eksik veri)</span>`;
         } },
-      xAxis: { type: "category", data: etiketler, axisTick: { show: false },
-        axisLine: { lineStyle: { color: kenar } },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 13 } },
-      yAxis: { type: "value", splitLine: { lineStyle: { color: izgara } },
-        axisLine: { show: false },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 13,
-                     formatter: (v: number) => sayiTr(v) } },
+      xAxis: { type: "category", data: etiketler, ...raporTabanEkseni(oku) },
+      yAxis: { type: "value", ...raporDegerEkseni(oku), ...raporCubukEkseni(tepe),
+        axisLabel: { ...raporEksenYazisi(oku), formatter: (v: number) => sayiTr(v) } },
       series: [{
-        type: "bar", barMaxWidth: 34,
+        type: "bar", barMaxWidth: 34, labelLayout: { hideOverlap: true },
         data: degerler.map((v, i) => ({ value: v, itemStyle: {
-          borderRadius: [2, 2, 0, 0],
-          color: !tam(i) ? (oku("--ch-eksik") || `rgba(${nr},.18)`)
-               : i === enDusuk ? (oku("--ch-dusuk") || "#A8A296")
-               : i === vurguIdx ? oku("--cubuk-vurgu")
-               : (oku("--ch-cubuk") || "#6FA98A"),
+          color: !tam(i) ? seriRengi(oku, "eksik")
+               : i === enDusuk ? seriRengi(oku, "enDusuk")
+               : i === vurguIdx ? seriRengi(oku, "vurgu")
+               : seriRengi(oku, "gerceklesen"),
           borderType: !tam(i) ? "dashed" as const : "solid" as const,
           borderColor: !tam(i) ? `rgba(${nr},.5)` : "transparent",
           borderWidth: !tam(i) ? 1 : 0 },
           // v2.311: eksik-veri cubugunun degeri tam agirlikta basiliyordu —
           // hayalet cubugun rakami kendinden emin okunuyordu.
           label: tam(i) ? undefined : { color: oku("--soluk") } })),
-        label: { show: true, position: "top", color: oku("--ikincil"),
-                 fontFamily: veri, fontSize: 12.5,
+        label: { show: true, position: "top", ...raporDegerEtiketi(oku),
                  formatter: (p: unknown) =>
                    sayiTr(Number((p as { value: number }).value), ondalik) },
       },
@@ -74,7 +71,7 @@ export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260
       ...(beklenti && beklenti.some((b) => b !== null) ? [{
         type: "scatter" as const, silent: true, z: 5,
         symbol: "rect", symbolSize: [40, 2.4],
-        itemStyle: { color: oku("--metin") },
+        itemStyle: { color: seriRengi(oku, "ortalama") },
         tooltip: { show: false },
         data: beklenti.map((b, i) => (b === null ? null : [i, b])),
       }] : []),
@@ -87,7 +84,7 @@ export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260
 
   // v2.315 (K4): grafikte dört ISTISNAI kodlama var ama bugüne dek yalnız tooltip
   // söylüyordu — fare kullanmayan icin bilgi yoktu. Lejant KOŞULLU: yalnız o örnekte
-  // gerçekten görünen kodlamalar listelenir; olağan yeşil çubuk varsayılan olduğu
+  // gerçekten görünen kodlamalar listelenir; olağan (amber, ölçülen) çubuk varsayılan olduğu
   // için ayrıca yazılmaz. Öncelik zinciri (eksik > en düşük > vurgu) korunur —
   // vurgu ayı aynı zamanda en düşükse "son ay" öğesi de basılmaz (renk görünmüyor).
   const tamMi = (i: number) => !kapsamPct || (kapsamPct[i] ?? 100) >= 50;
@@ -101,7 +98,7 @@ export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260
     ...(kapsamPct && degerler.some((v, i) => v != null && !tamMi(i))
       ? [{ renk: "var(--notr)", ad: "eksik veri (kapsam <%50)", kesik: true }] : []),
     ...(beklenti && beklenti.some((b) => b != null)
-      ? [{ renk: "var(--metin)", ad: "beklenti (P50)", cizgi: true }] : []),
+      ? [{ renk: "var(--seri-ref)", ad: "beklenti (P50)", cizgi: true }] : []),
   ];
   return (
     <>

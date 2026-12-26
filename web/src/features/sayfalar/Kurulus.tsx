@@ -187,7 +187,7 @@ function DisErisim({ santraller }: { santraller: { id: string; ad: string }[] })
             <button className="dugme" type="submit" disabled={secili.length === 0}>Anahtar üret</button>
           </form>
           {yeniAnahtar && (
-            <div style={{ marginTop: 10, padding: 10, border: "1px solid var(--kenar)", borderRadius: 8, background: "var(--yuzey2)" }}>
+            <div style={{ marginTop: 10, padding: 10, border: "1px solid var(--kenar)", borderRadius: "var(--rk)", background: "var(--yuzey2)" }}>
               <div className="t-ikincil" style={{ marginBottom: 4 }}>Yeni anahtar: <strong>bir daha gösterilmez</strong>, şimdi kopyalayın:</div>
               <code className="mono t-kod" style={{ wordBreak: "break-all", userSelect: "all" }}>{yeniAnahtar}</code>
               <div style={{ marginTop: 6 }}><button className="dugme kucuk" onClick={() => { navigator.clipboard?.writeText(yeniAnahtar).then(() => setMesaj("Anahtar panoya kopyalandı.")).catch(() => {}); }}>Kopyala</button>
@@ -225,7 +225,7 @@ function DisErisim({ santraller }: { santraller: { id: string; ad: string }[] })
             <button className="dugme" type="submit">Alıcı ekle</button>
           </form>
           {yeniSir && (
-            <div style={{ marginTop: 10, padding: 10, border: "1px solid var(--kenar)", borderRadius: 8 }}>
+            <div style={{ marginTop: 10, padding: 10, border: "1px solid var(--kenar)", borderRadius: "var(--rk)" }}>
               <div className="t-ikincil" style={{ marginBottom: 4 }}>İmza sırrı: <strong>bir daha gösterilmez</strong>; alıcı <span className="mono">X-PVQ-Signature</span> başlığını bununla doğrular:</div>
               <code className="mono t-kod" style={{ wordBreak: "break-all", userSelect: "all" }}>{yeniSir}</code>
               <div style={{ marginTop: 6 }}><button className="dugme kucuk" onClick={() => setYeniSir(null)}>Kapat</button></div>
@@ -285,7 +285,7 @@ export function IkiAdimBolumu() {
       {mesaj && <p className="ayar-durum ok" style={{ margin: "0 0 8px" }}>{mesaj}</p>}
 
       {kurtarma ? (
-        <div style={{ padding: 12, border: "1px solid var(--kenar)", borderRadius: 8, background: "var(--yuzey2)" }}>
+        <div style={{ padding: 12, border: "1px solid var(--kenar)", borderRadius: "var(--rk)", background: "var(--yuzey2)" }}>
           <p className="t-ikincil" style={{ margin: "0 0 8px", lineHeight: 1.6 }}>
             <strong>Kurtarma kodları bir daha gösterilmez.</strong> Telefonunuzu
             kaybederseniz her biri bir kez giriş sağlar. Güvenli bir yere kaydedin:</p>
@@ -301,7 +301,7 @@ export function IkiAdimBolumu() {
             Authenticator uygulamanızla (Google Authenticator, 1Password, Authy…)
             QR'ı okutun ya da anahtarı elle girin, sonra üretilen 6 haneli kodu yazın:</p>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-            <div style={{ width: 160, height: 160, background: "#fff", padding: 8, borderRadius: 8 }}
+            <div style={{ width: 160, height: 160, background: "#fff", padding: 8 }}
               dangerouslySetInnerHTML={{ __html: kurulum.qr_svg }} />
             <div>
               <div className="t-ikincil" style={{ color: "var(--soluk)" }}>Elle giriş anahtarı</div>
@@ -427,7 +427,7 @@ function HesapVeEkip() {
             <button className="dugme" type="submit">Üye ekle</button>
           </form>
           {gecici && (
-            <div style={{ marginTop: 10, padding: 10, border: "1px solid var(--kenar)", borderRadius: 8, background: "var(--yuzey2)" }}>
+            <div style={{ marginTop: 10, padding: 10, border: "1px solid var(--kenar)", borderRadius: "var(--rk)", background: "var(--yuzey2)" }}>
               <div className="t-ikincil" style={{ marginBottom: 4 }}>
                 <span className="mono">{gecici.email}</span> için geçici parola: <strong>bir daha gösterilmez</strong>, güvenli kanaldan iletin; üye girişte kendi parolasını değiştirsin:</div>
               <code className="mono t-veri" style={{ userSelect: "all" }}>{gecici.parola}</code>

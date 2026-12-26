@@ -57,12 +57,12 @@ export function Kpi({ etiket, deger, birim, alt, ton, ikinci, bilgi, birincil }:
   // icin; verilmezse davranis birebir eski hali (geriye uyumlu).
   // v2.264: "uyari" tonu — amber gerçekleşen mürekkebi olduğundan, açık alarm/gecikme gibi
   // dikkat KPI'ları kırmızı --uyari ailesini kullanır.
+  // Solargis PDF standardı (26.12.2026): ton, müşteri panelinde 3 px üst durum çizgisidir (dolgu geçişi yok). Değerler jetondan: platform yüzü
+  // --kpi-ton-* jetonlarının önceki değerini (yumuşak geçişli dolgu, 1 px çizgi) sabit bloktan okur ve değişmez.
   const st = ton === "amber"
-    ? { borderColor: "var(--amber)",
-        background: "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)" }
+    ? { borderColor: "var(--amber)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-amber)" }
     : ton === "uyari"
-    ? { borderColor: "var(--uyari)",
-        background: "linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%)" }
+    ? { borderColor: "var(--uyari)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-uyari)" }
     : undefined;
   return (
     <div className={birincil ? "kpi birincil" : "kpi"} style={st}>
@@ -162,7 +162,7 @@ export function KunyeIskeleti({ etiketler, notSatir = 1 }: { etiketler: readonly
  *  ikinci değer ve alt satır(lar) çubuk. Etiket veriye bağlıysa verilmez → çubuk. */
 export function KpiIskeleti({ etiket, bilgi, ton, ikinci, alt = 2 }: { etiket?: string; bilgi?: string; ton?: "amber"; ikinci?: boolean; alt?: 0 | 1 | 2 }) {
   return (
-    <div className="kpi" style={ton === "amber" ? { borderColor: "var(--amber)", background: "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)" } : undefined}>
+    <div className="kpi" style={ton === "amber" ? { borderColor: "var(--amber)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-amber)" } : undefined}>
       <div className="kpi-et">{etiket ? (bilgi ? <BilgiliEtiket metin={etiket} bilgi={bilgi} /> : etiket) : <span className="iskelet-alan iskelet-cubuk" style={{ width: "62%" }} aria-hidden="true" />}</div>
       <div className="kpi-dg" aria-hidden="true"><span className="iskelet-alan iskelet-cubuk" style={{ width: "58%", height: 30 }} /></div>
       {ikinci && <div className="kpi-ikinci" aria-hidden="true"><span className="iskelet-alan iskelet-cubuk" style={{ width: "44%", height: 18 }} /></div>}
@@ -248,9 +248,10 @@ export function isiTonu(t: number, koyu: boolean): string {
   // karartiyordu (25 Eyl canli, Format Lab tek hucreli matris). Renk
   // fonksiyonu hicbir girdiyle patlamaz: sonlu degilse orta ton.
   if (!Number.isFinite(t)) t = 0.5;
-  const durak: [number, number, number][] = koyu
-    ? [[16, 27, 44], [27, 58, 49], [76, 83, 27], [169, 119, 10], [232, 148, 10]]
-    : [[237, 243, 250], [212, 231, 227], [232, 227, 194], [232, 148, 10], [178, 106, 8]];
+  // Solargis PDF standardı (26.12.2026): rampa PDF'in ısı tablosundan ölçüldü (Tablo 7.3 / 7.5): gri-yeşil → sarı → turuncu → mercan
+  // (index.css --isi-1 … --isi-5 ile aynı değerler). İki temada aynı opak rampa; hücre metni her basamakta siyah (en düşük kontrast 6,6 : 1).
+  void koyu;
+  const durak: [number, number, number][] = [[188, 206, 193], [253, 225, 156], [255, 190, 140], [242, 144, 109], [231, 105, 93]];
   const k = Math.min(0.999, Math.max(0, t)) * (durak.length - 1);
   const i = Math.floor(k), f = k - i;
   return "rgb(" + durak[i].map((a, c) =>
@@ -263,9 +264,8 @@ export function isiTonu(t: number, koyu: boolean): string {
  *  uc murekkep + esik 0,698 ile min 4,61. Acik yuzde koyu murekkep #000000'a
  *  cekilince min 4,47 -> 4,96 (esik 0,62 degismedi). */
 export function isiMetni(t: number, koyu: boolean): string {
-  if (!Number.isFinite(t)) t = 0.5;   // v2.365: isiTonu ile ayni zirh
-  return koyu ? (t > 0.698 ? "#000000" : "#FFFFFF")
-              : (t > 0.62 ? "#000000" : "var(--pi-metin)");
+  void t; void koyu;   // Solargis PDF standardı: rampanın her basamağında siyah metin okunur (≥ 6,6 : 1); eşik gerekmez
+  return "var(--isi-metin)";
 }
 
 /** v2.605 (F4-K): veri tazeliği rozeti — ortak kalite sözlüğü (API `tazelik_durumu`: {kod, nitelik, etiket, yas_saat}); sayı uydurulmaz,

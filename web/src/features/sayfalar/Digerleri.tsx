@@ -6,6 +6,7 @@ import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
+import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { api, bellekten, ayniysaEskisi, rolum, RaporDenetimHata, type DenetimBulgusu, EslemeHatasi, type EslemeVerisi,
          type ScadaOnizleme, type ScadaKayit,
          type KosuSatiri , CihazBazliHatasi} from "../../api/client";
@@ -729,7 +730,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
   // ürünü: tahmin mavisi); yön rakamla ve ipucuyla söylenir, renk tek başına konuşmaz.
   const profilOption = useMemo<EChartsOption | null>(() => {
     if (!sp || !sp.profil.length) return null;
-    const kenar = oku("--kenar"), soluk = oku("--soluk"), veri = oku("--font");
+    // Solargis PDF standardı (26.12.2026): eksen, ızgara ve ipucu ortak rapor kurucusundan (grafik/rapor.ts); sapma çubuğu tahmin mavisi, sıfır çizgisi koyu taban
     const saatler = sp.profil.map((x) => x.saat);
     const degerler = sp.profil.map((x) => x.ort_hata_kw);
     // G3-B (UAT video U-6, 21.11): ±100 tabanı küçük santralde (sapma ±1 kW) çubukları görünmez ediyordu → eksen ucu veriden: |en büyük|×1,2'nin
@@ -739,15 +740,14 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
     const tepe = (kat <= 1 ? 1 : kat <= 2 ? 2 : kat <= 5 ? 5 : 10) * us;
     return {
       animation: false, grid: { left: 64, right: 24, top: 8, bottom: 30 },
-      tooltip: { backgroundColor: oku("--kart"), borderColor: kenar, borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { ...raporIpucu(oku),
         formatter: (p0: unknown) => { const q = p0 as { dataIndex: number }; const x = sp.profil[q.dataIndex];
           return x.ort_hata_kw == null ? `${x.saat}: veri yok` : `${x.saat}: ${x.ort_hata_kw >= 0 ? "+" : ""}${sayiTr(x.ort_hata_kw, tepe < 10 ? 1 : 0)} kW (${x.ort_hata_kw >= 0 ? "fazla" : "eksik"} tahmin), ${sayiTr(x.n)} gün`; } },
-      xAxis: { type: "value", min: -tepe, max: tepe, interval: tepe / 2, axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, formatter: (v: number) => `${v > 0 ? "+" : ""}${sayiTr(v, tepe < 10 ? 1 : 0)}` },
-        splitLine: { lineStyle: { color: kenar } }, name: "ort. sapma (kW) · sağ fazla, sol eksik tahmin", nameLocation: "middle", nameGap: 22,
-        nameTextStyle: { color: soluk, fontSize: 12 } },
-      yAxis: { type: "category", data: saatler, inverse: true, axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: soluk, fontFamily: veri, fontSize: 12 } },
-      series: [{ type: "bar", data: degerler, barWidth: "58%", itemStyle: { color: oku("--chart-p50-future") },
-        markLine: { silent: true, symbol: "none", lineStyle: { color: soluk, width: 1 }, label: { show: false }, data: [{ xAxis: 0 }] } }],
+      xAxis: { type: "value", min: -tepe, max: tepe, interval: tepe / 2, ...raporDegerEkseni(oku, true), axisLabel: { ...raporEksenYazisi(oku, true), formatter: (v: number) => `${v > 0 ? "+" : ""}${sayiTr(v, tepe < 10 ? 1 : 0)}` },
+        name: "ort. sapma (kW) · sağ fazla, sol eksik tahmin", nameLocation: "middle", nameGap: 22 },
+      yAxis: { type: "category", data: saatler, inverse: true, axisTick: { show: false }, axisLine: { show: false }, axisLabel: raporEksenYazisi(oku, true) },
+      series: [{ type: "bar", data: degerler, barWidth: "58%", itemStyle: { color: seriRengi(oku, "tahmin") },
+        markLine: { silent: true, symbol: "none", lineStyle: { color: oku("--chart-baseline"), width: 1, type: "solid" }, label: { show: false }, data: [{ xAxis: 0 }] } }],
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sp, n]);
@@ -757,19 +757,17 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
       const o = Math.abs(once), so = Math.abs(sonra);
       const d = so - o;
       const iyi = d < 0;
-      const soluk = oku("--soluk"), veri = oku("--font"), izgara = oku("--izgara");
-      const marka = oku("--marka");
+      // Solargis PDF standardı (26.12.2026): toplam sütunlar arduvaz (PDF kayıp diyagramının nötr sütunu), değişim iyileşmede tahmin mavisi, kayıpta kritik kırmızı (kart çipi ve açıklama «mavi: iyileşme, kızıl: kayıp» der)
+      const veri = oku("--font");
+      const toplamRengi = seriRengi(oku, "sinir");
       const et = (v: number) => yuzdeTr(v, 1);
       return {
         grid: { left: 44, right: 10, top: 30, bottom: 26 }, animation: false,
-        xAxis: { type: "category", data: ["Fiziksel", "Kalibrasyon", "Kalibre"],
-          axisTick: { show: false }, axisLine: { show: false },
-          axisLabel: { color: oku("--ikincil"), fontFamily: veri, fontSize: 13.5 } },
-        yAxis: { type: "value", splitLine: { lineStyle: { color: izgara } },
-          axisLine: { show: false },
+        xAxis: { type: "category", data: ["Fiziksel", "Kalibrasyon", "Kalibre"], ...raporTabanEkseni(oku) },
+        yAxis: { type: "value", ...raporDegerEkseni(oku),
           min: +(Math.min(o, so) * 0.9).toFixed(1),
           max: +(Math.max(o, so) * 1.12).toFixed(1),
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 13,
+          axisLabel: { ...raporEksenYazisi(oku),
                        formatter: (v: number) => yuzdeTr(v, 1) } },
         series: [
           { type: "bar", stack: "s", barMaxWidth: 44, silent: true,
@@ -777,14 +775,13 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
             data: [0, Math.min(o, so), 0] },
           { type: "bar", stack: "s", barMaxWidth: 44,
             label: { show: true, position: "top", fontFamily: veri,
-              fontSize: 14, fontWeight: 600, color: oku("--metin"),
+              fontSize: 13, fontWeight: 600, color: oku("--metin"),
               formatter: (pr: { dataIndex: number }) =>
                 [et(o), `${d >= 0 ? "+" : ""}${sayiTr(d, 1)} puan`, et(so)][pr.dataIndex] },
-            itemStyle: { borderRadius: [2, 2, 0, 0] },
             data: [
-              { value: o, itemStyle: { color: marka } },
-              { value: Math.abs(d), itemStyle: { color: iyi ? oku("--chart-p50-future") : oku("--uyari") } },
-              { value: so, itemStyle: { color: marka } },
+              { value: o, itemStyle: { color: toplamRengi } },
+              { value: Math.abs(d), itemStyle: { color: iyi ? seriRengi(oku, "tahmin") : seriRengi(oku, "kritik") } },
+              { value: so, itemStyle: { color: toplamRengi } },
             ] },
         ],
       };

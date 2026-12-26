@@ -1,6 +1,8 @@
 /** Faz 2 (25.12.2026) — tasarım sistemi bekçisi. Rapor paleti müşteri panelinin TEK jeton katmanıdır (index.css ilk iki blok);
  *  platform, giriş ekranları ve vitrin Faz 2 öncesi değerlerde sabittir; her metin mürekkebi her yüzeyde WCAG 2.1 AA (≥ 4,5 : 1) verir.
- *  Kaynak metni ve hesap: tarayıcı gerekmez. Değerler ürün sahibinin onayladığı tasarımdan gelir; değişiklik bu dosyayla birlikte yapılır. */
+ *  Kaynak metni ve hesap: tarayıcı gerekmez. Değerler ürün sahibinin onayladığı tasarımdan gelir; değişiklik bu dosyayla birlikte yapılır.
+ *  26.12.2026 (Solargis PDF standardı, ürün sahibi kararı): değerler Masaüstündeki üç Solargis Evaluate PDF'inden ÖLÇÜLEREK güncellendi
+ *  (referans/solargis-pdf.md): köşe 0 / 2 px, tek tip ölçeği, PDF çizgi ve mürekkep tonları, gölgesiz menü. Kontrast ve yükleme kuralları aynen. */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { register } from "node:module";
@@ -25,7 +27,7 @@ const yorumsuz = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 const blok = (bas: string) => { const i = css.indexOf(bas); assert.ok(i >= 0, `blok bulunamadı: ${bas}`); return yorumsuz(css.slice(i, css.indexOf("\n}", i))); };
 const jetonlar = (b: string) => new Map([...b.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const));
 /** Rapor diliyle yazılan stil dosyaları (yeniden tasarlanan her ekranın CSS'i buraya eklenir). */
-const RAPOR_STILLERI = ["../../src/ui/ui.css", "../../src/features/santralim/veriSaha.css"];
+const RAPOR_STILLERI = ["../../src/ui/ui.css", "../../src/features/santralim/veriSaha.css", "../../src/shell/rapor.css", "../../src/features/genel/genelBakis.css"];
 const SABIT_ACIK_SECICI = ':root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
 const SABIT_KOYU_SECICI = '[data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
 const ACIK = jetonlar(blok(":root {")), KOYU = jetonlar(blok('[data-tema="koyu"] {'));
@@ -47,16 +49,18 @@ test("rapor paleti: müşteri panelinin açık ve koyu yüzü onaylı değerlerd
   const beklenen: [string, string, string][] = [
     ["--zemin", "#F4F5F7", "#0E1826"], ["--kart", "#FFFFFF", "#16253B"], ["--yan", "#FFFFFF", "#16253B"],
     ["--dolgu", "#EDEFF1", "#20324C"], ["--dolgu-hafif", "#F4F5F7", "#1B2B43"],
-    ["--metin", "#000000", "#F4F5F7"], ["--ikincil", "#555555", "#D2D6DC"], ["--soluk", "#636363", "#A5ADBA"], ["--silik", "#767676", "#A5ADBA"],
-    ["--kenar", "#D2D6DC", "#364863"], ["--kenar-guclu", "#AAAAAA", "#4B5B75"], ["--kenar-hafif", "#E4E7EA", "#2A3A54"], ["--kenar-kontrol", "#777777", "#7C8BA4"],
-    ["--vurgu", "#16253B", "#F4F5F7"], ["--vurgu-ustu", "#FFFFFF", "#16253B"], ["--vurgu-2", "#364863", "#D2D6DC"], ["--vurgu-metin", "#364863", "#DCE8FF"], ["--odak", "#16253B", "#BED2FA"],
+    ["--metin", "#000000", "#F4F5F7"], ["--ikincil", "#555555", "#D0D5DB"], ["--soluk", "#656565", "#A5ADBA"], ["--silik", "#767676", "#A5ADBA"],
+    ["--kenar", "#D0D5DB", "#364863"], ["--kenar-guclu", "#AAAAAA", "#4B5B75"], ["--kenar-hafif", "#E6E6E6", "#2A3A54"], ["--kenar-kontrol", "#777777", "#7C8BA4"],
+    ["--vurgu", "#16253B", "#F4F5F7"], ["--vurgu-ustu", "#FFFFFF", "#16253B"], ["--vurgu-2", "#364863", "#D0D5DB"], ["--vurgu-metin", "#364863", "#DCE8FF"], ["--odak", "#16253B", "#BED2FA"],
     ["--basari-metin", "#166534", "#7BD9A3"], ["--uyari-amber-metin", "#8A5206", "#E3B06A"], ["--hata", "#CC0000", "#FF9A9A"],
     ["--pasif-metin", "#6E6E6E", "#8D9AB1"], ["--menu-zemin", "#FFFFFF", "#20324C"], ["--chart-surface", "#FFFFFF", "#16253B"],
+    // Solargis PDF standardı (26.12.2026): PDF'ten ölçülen yeni jetonlar
+    ["--tablo-bas", "#EEEEEE", "#20324C"], ["--kural", "#333333", "#A5ADBA"], ["--mercan", "#E44848", "#E44848"], ["--mercan-metin", "#C93232", "#E69494"],
   ];
   for (const [j, acik, koyu] of beklenen) { assert.equal(ACIK.get(j), acik, `${j} açık`); assert.equal(KOYU.get(j), koyu, `${j} koyu`); }
   // rapor dili jetonlarının hepsi iki yüzde de tanımlı (koyu yüz açık değeri miras almaz)
   for (const j of ["--dolgu", "--dolgu-hafif", "--silik", "--kenar-guclu", "--kenar-hafif", "--vurgu-2", "--vurgu-ustu", "--baglanti-ustu", "--odak", "--halka", "--pasif-metin", "--pasif-zemin", "--pasif-kenar",
-    "--iz", "--bant", "--bant-kenar", "--menu-zemin", "--menu-kenar", "--menu-etkin", "--golge-menu", "--golge-kutu", "--hata"]) { assert.ok(ACIK.has(j), `${j} açık yüzde yok`); assert.ok(KOYU.has(j), `${j} koyu yüzde yok`); }
+    "--iz", "--bant", "--bant-kenar", "--menu-zemin", "--menu-kenar", "--menu-etkin", "--golge-menu", "--golge-kutu", "--hata", "--tablo-bas", "--kural", "--mercan", "--mercan-metin"]) { assert.ok(ACIK.has(j), `${j} açık yüzde yok`); assert.ok(KOYU.has(j), `${j} koyu yüzde yok`); }
 });
 
 test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 öncesi değerleri okur", () => {
@@ -69,12 +73,35 @@ test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 ön
     // Adım 2: yazı tipi ve köşe (koyu blok bunları tanımlamaz; açık değer iki temada geçerlidir)
     "--font": "'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif", "--display": "'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif",
     "--r": "8px", "--rk": "12px", "--r-hap": "999px",
+    // Solargis PDF standardı (26.12.2026): müşteri panelinde değişen ölçek, çizgi, gölge, durum ve grafik jetonlarının önceki değerleri
+    "--kenar-hafif": "#E4E7EA", "--pasif-kenar": "#D2D6DC", "--iz": "#C3C8D0", "--bant-kenar": "#D2D6DC", "--golge-menu": "0 4px 14px rgba(0,0,0,.12)",
+    "--golge-kutu": "0 6px 20px rgba(0,0,0,.14)", "--notr": "#64748B", "--notr-acik": "#94A3B8", "--notr-r": "100,116,139", "--kritik": "#B3452B", "--uyari": "#B3452B",
+    "--uyari-metin": "#B3452B", "--t-buyuk": "32px", "--t-baslik": "28px", "--t-bolum": "21px", "--t-kart": "16px", "--t-govde": "15px", "--t-ikincil": "13.5px", "--t-etiket": "12.5px",
+    "--t-kod": "13px", "--t-veri": "14px", "--t-tablo": "14px", "--t-tablo-dar": "13px", "--t-sayfa-alt": "14.5px", "--t-kunye-etiket": "14px", "--t-kunye-sayi": "16px", "--t-nav": "15px",
+    "--t-telemetri": "12.5px", "--w-baslik": "650", "--w-sayi": "550", "--w-etiket": "450", "--t-kpi-grafik": "24px", "--t-kpi-birincil": "40px", "--chart-p50-future": "#2D6FB5",
+    "--chart-p50-past": "#5F8BC0", "--chart-p50-strong": "#1B4F8F", "--chart-band-future": "rgba(45,111,181,.20)", "--chart-band-future-edge": "#2D6FB5",
+    "--chart-band-past": "rgba(45,111,181,.12)", "--chart-band-past-edge": "#5F8BC0", "--chart-band2-future": "rgba(45,111,181,.42)", "--chart-band2-past": "rgba(45,111,181,.26)",
+    "--chart-limit": "#5C6880", "--chart-limit-tint": "rgba(92,104,128,.10)", "--chart-sature-tint": "rgba(92,104,128,.24)", "--chart-now": "#6B7789", "--chart-daybreak": "rgba(11,14,21,.26)",
+    "--chart-grid": "rgba(11,14,21,.13)", "--chart-baseline": "rgba(11,14,21,.38)", "--chart-axis-text": "#5B6270", "--chart-unit": "#5B6270", "--chart-muted": "#5B6270",
+    "--chart-gece": "rgba(11,14,21,.07)", "--chart-gun-cift": "rgba(11,14,21,.035)", "--chart-gece-raf": "rgba(11,14,21,.55)", "--ch-cubuk": "#4C9A6E", "--ch-dusuk": "#7F8B9A",
+    "--ch-eksik": "rgba(100,116,139,.18)", "--ch-gy-yaz": "#16A34A", "--ch-gy-eki": "#5C6880", "--ch-gy-kis": "#66738A", "--vurgu-2": "#364863", "--chart-actual": "#C27803",
+    // KPI tonu (parcalar.tsx Kpi): platformda önceki yumuşak geçişli dolgu ve 1 px çizgi; müşteri panelinde düz yüzey + 3 px üst durum çizgisi
+    "--kpi-ton-amber": "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)", "--kpi-ton-uyari": "linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%)", "--kpi-ton-cizgi": "1px", "--cubuk-vurgu": "#166534",
   };
   const ESKI_KOYU: Record<string, string> = {
     "--vurgu": "#7FA6FF", "--vurgu-metin": "#9DBBFF", "--vurgu-zemin": "rgba(127,166,255,.12)", "--vurgu-r": "127,166,255", "--basari-zemin": "rgba(123,217,163,.12)", "--kritik-metin": "#090D16",
     "--uyari-amber-zemin": "#2A2416", "--amber-zemin": "#2A2014", "--uyari-zemin": "#2E1A16", "--zemin": "#090D16", "--kart": "#1A1F2E", "--yuzey": "rgba(255,255,255,.07)", "--yuzey2": "rgba(255,255,255,.11)",
     "--metin": "#F2F4F8", "--ikincil": "#B7BFCF", "--soluk": "#9AA3B5", "--kenar": "#2F3749", "--izgara": "rgba(255,255,255,.11)", "--kenar-kontrol": "rgba(255,255,255,.38)",
-    "--yan": "#0F1420", "--yan-metin": "#B7BFCF", "--yan-cizgi": "rgba(255,255,255,.10)", "--kbd-metin": "#9AA3B5", "--chart-surface": "#181B23",
+    "--yan": "#0F1420", "--yan-metin": "#B7BFCF", "--yan-cizgi": "rgba(255,255,255,.10)", "--kbd-metin": "#9AA3B5", "--chart-surface": "#181B23", "--cubuk-vurgu": "#86EFAC",
+    // Solargis PDF standardı (26.12.2026)
+    "--kenar-hafif": "#2A3A54", "--pasif-kenar": "#2F4160", "--iz": "#4B5B75", "--bant-kenar": "#4B5B75", "--golge-menu": "0 6px 18px rgba(0,0,0,.45)", "--golge-kutu": "none",
+    "--notr": "#7C8BA1", "--notr-acik": "#94A3B8", "--notr-r": "124,139,161", "--kritik": "#E9846A", "--uyari-metin": "#E9846A", "--chart-p50-future": "#7CB1E8", "--chart-p50-past": "#5E8DBF",
+    "--chart-p50-strong": "#9CC7F2", "--chart-band-future": "rgba(124,177,232,.26)", "--chart-band-future-edge": "#7CB1E8", "--chart-band-past": "rgba(124,177,232,.15)",
+    "--chart-band-past-edge": "#5E8DBF", "--chart-band2-future": "rgba(124,177,232,.48)", "--chart-band2-past": "rgba(124,177,232,.30)", "--chart-limit": "#93A2B4",
+    "--chart-limit-tint": "rgba(147,162,180,.10)", "--chart-sature-tint": "rgba(147,162,180,.26)", "--chart-now": "#A3A9B4", "--chart-daybreak": "rgba(255,255,255,.26)",
+    "--chart-grid": "rgba(255,255,255,.14)", "--chart-baseline": "rgba(255,255,255,.34)", "--chart-axis-text": "#A3A9B4", "--chart-unit": "#A3A9B4", "--chart-muted": "#A3A9B4",
+    "--chart-gece": "rgba(255,255,255,.09)", "--chart-gun-cift": "rgba(255,255,255,.045)", "--chart-gece-raf": "rgba(255,255,255,.55)", "--ch-cubuk": "#34A06A", "--ch-dusuk": "#5E6C7E",
+    "--ch-eksik": "rgba(124,139,161,.18)", "--ch-gy-yaz": "#22C55E", "--ch-gy-eki": "#A3A9B4", "--ch-gy-kis": "#8290A3", "--vurgu-2": "#D2D6DC", "--chart-actual": "#E8940A",
   };
   assert.deepEqual(Object.fromEntries(SABIT_ACIK), ESKI_ACIK, "açık sabit blok = Faz 2 öncesi değerler");
   assert.deepEqual(Object.fromEntries(SABIT_KOYU), ESKI_KOYU, "koyu sabit blok = Faz 2 öncesi değerler");
@@ -95,7 +122,7 @@ test("kontrast tabanı (WCAG 2.1 AA): her metin mürekkebi her yüzeyde ≥ 4,5 
     const al = (n: string) => { const v = j.get(n); assert.ok(v, `${n} ${ad} yüzde yok`); return renk(v); };
     const kart = al("--kart"), zemin = al("--zemin");
     const yuzeyler: [string, Renk][] = [
-      ["zemin", zemin], ["kart", kart], ["yan", al("--yan")], ["dolgu", al("--dolgu")], ["dolgu-hafif", al("--dolgu-hafif")], ["bant", al("--bant")], ["menü", al("--menu-zemin")],
+      ["zemin", zemin], ["kart", kart], ["yan", al("--yan")], ["dolgu", al("--dolgu")], ["dolgu-hafif", al("--dolgu-hafif")], ["bant", al("--bant")], ["menü", al("--menu-zemin")], ["tablo başlığı", al("--tablo-bas")],
       ["kart + yüzey", ustune(al("--yuzey"), kart)], ["kart + yüzey2", ustune(al("--yuzey2"), kart)], ["zemin + yüzey", ustune(al("--yuzey"), zemin)], ["zemin + yüzey2", ustune(al("--yuzey2"), zemin)],
       ["kart + vurgu tinti", ustune(al("--vurgu-zemin"), kart)],
     ];
@@ -105,6 +132,9 @@ test("kontrast tabanı (WCAG 2.1 AA): her metin mürekkebi her yüzeyde ≥ 4,5 
     olc("--metin", al("--metin"), "menü etkin satır", al("--menu-etkin"), 4.5);
     olc("--silik", al("--silik"), "kart", kart, 4.5);                                               // yalnız kart yüzeyinde kullanılır
     olc("--hata", al("--hata"), "kart", kart, 4.5); olc("--hata", al("--hata"), "zemin", zemin, 4.5);
+    for (const [yAd, y] of [["kart", kart], ["zemin", zemin], ["dolgu", al("--dolgu")]] as const) olc("--mercan-metin", al("--mercan-metin"), yAd, y, 4.5);   // mercan METİNDE bu tonla yazılır
+    olc("--uyari-metin", al("--uyari-metin"), "kritik etiket zemini", ustune(al("--uyari-zemin"), kart), 4.5);                                        // sakin kritik etiket
+    olc("--mercan", al("--mercan"), "kart (grafik nesnesi)", kart, 3); olc("--kural", al("--kural"), "kart", kart, 3);
     olc("--basari-metin", al("--basari-metin"), "başarı zemini", ustune(al("--basari-zemin"), kart), 4.5);
     olc("--uyari-amber-metin", al("--uyari-amber-metin"), "uyarı zemini", ustune(al("--uyari-amber-zemin"), kart), 4.5);
     olc("--pasif-metin", al("--pasif-metin"), "pasif zemin", al("--pasif-zemin"), 4.5);
@@ -136,14 +166,16 @@ test("yazı tipi: müşteri paneli IBM Plex Sans; dosyalar yalnız panel kabuğu
     "../../src/features/vitrin/vitrin.css", "../../src/features/giris/Giris.tsx", "../../src/features/yonetim/Yonetim.tsx"]) assert.doesNotMatch(giris.endsWith(".css") ? yorumsuz(oku(giris)) : oku(giris), /ibm-plex-sans|panelStil/, `${giris}: Plex Sans yüklemez`);
 });
 
-test("köşe ve ölçek: 3 px keskin köşe, 2 px etiket; rapor ölçeği eski ölçeğin yanında; 12 px altı metin yok", () => {
-  for (const [j, v] of [["--r", "3px"], ["--rk", "3px"], ["--r-hap", "3px"], ["--r-etiket", "2px"]]) assert.equal(ACIK.get(j), v, j);
-  const rapor: Record<string, string> = { "--tr-baslik": "22px", "--tr-bolum": "17px", "--tr-etiket": "14px", "--tr-govde": "14px", "--tr-ikincil": "13px", "--tr-tablo": "12.5px", "--tr-kunye": "12px", "--tr-mikro": "12px" };
+test("köşe ve ölçek: kap 0 px, kontrol ve etiket 2 px (PDF'in keskin geometrisi); tek tip ölçeği (PDF pt × 1,556); 12 px altı metin yok", () => {
+  for (const [j, v] of [["--r", "2px"], ["--rk", "0px"], ["--r-hap", "2px"], ["--r-etiket", "2px"]]) assert.equal(ACIK.get(j), v, j);
+  for (const j of ["--r", "--rk", "--r-hap", "--r-etiket"]) assert.ok(parseFloat(ACIK.get(j)!) <= 2, `${j}: müşteri panelinde 2 px üstü köşe yok`);
+  const rapor: Record<string, string> = { "--tr-baslik": "22px", "--tr-bolum": "17px", "--tr-etiket": "14px", "--tr-govde": "14px", "--tr-ikincil": "13px", "--tr-tablo": "12.5px", "--tr-kunye": "12px", "--tr-mikro": "12px", "--tr-sayi": "28px" };
   for (const [j, v] of Object.entries(rapor)) assert.equal(ACIK.get(j), v, j);
-  // henüz taşınmamış sayfaların ölçeği aynen durur (yoğunluk kaymasın)
-  const eskiOlcek: Record<string, string> = { "--t-buyuk": "32px", "--t-baslik": "28px", "--t-bolum": "21px", "--t-kart": "16px", "--t-govde": "15px", "--t-ikincil": "13.5px", "--t-etiket": "12.5px",
-    "--t-kucuk": "12px", "--t-kod": "13px", "--t-veri": "14px", "--t-tablo": "14px", "--t-tablo-dar": "13px" };
-  for (const [j, v] of Object.entries(eskiOlcek)) assert.equal(ACIK.get(j), v, `${j} değişmedi`);
+  // 26.12.2026: on sekiz sayfa tek ölçekte. Eski --t-* adları rapor ölçeğinin değerlerini taşır (ayrı «taşınmamış sayfa» ölçeği kalmadı)
+  const tekOlcek: Record<string, string> = { "--t-buyuk": "28px", "--t-baslik": "22px", "--t-bolum": "17px", "--t-kart": "15px", "--t-govde": "14px", "--t-ikincil": "13px", "--t-etiket": "12px",
+    "--t-kucuk": "12px", "--t-kod": "12.5px", "--t-veri": "13px", "--t-tablo": "12.5px", "--t-tablo-dar": "12px", "--t-kart-baslik": "17px", "--t-kpi-birincil": "34px" };
+  for (const [j, v] of Object.entries(tekOlcek)) assert.equal(ACIK.get(j), v, `${j} tek ölçekte`);
+  for (const [eski, yeni] of [["--t-baslik", "--tr-baslik"], ["--t-bolum", "--tr-bolum"], ["--t-govde", "--tr-govde"], ["--t-ikincil", "--tr-ikincil"], ["--t-tablo", "--tr-tablo"], ["--t-buyuk", "--tr-sayi"]]) assert.equal(ACIK.get(eski), ACIK.get(yeni), `${eski} = ${yeni}`);
   // 12 px alt sınırı: ölçek jetonlarının hiçbiri ve rapor diliyle yazılan stil dosyalarındaki hiçbir punto 12'nin altında değil
   for (const [j, v] of ACIK) if (/^--tr?-/.test(j) && /^[\d.]+px$/.test(v)) assert.ok(parseFloat(v) >= 12, `${j} ${v} < 12 px`);
   for (const dosya of RAPOR_STILLERI) {
@@ -241,8 +273,9 @@ test("stil bekçisi (src/ui ve yeniden tasarlanan ekranlar): ham renk, jeton dı
 test("tasarım sözleşmesi belgeleri: rapor dili, ortak bileşenler ve iki zorunlu adım yazılı", () => {
   const yonerge = oku("../../../CLAUDE.md"), jeton = oku("../../../.claude/skills/pvquant-tasarim/referans/jetonlar.md");
   const bilesen = oku("../../../.claude/skills/pvquant-tasarim/referans/bilesen-dili.md"), emsal = oku("../../../.claude/skills/pvquant-tasarim/referans/emsaller.md");
-  assert.match(yonerge, /## Rapor dili \(Faz 2, 25\.12\.2026\)/);
-  for (const parca of ["IBM Plex Sans", "Köşe 3 px", "12 px altında metin yok", "web/src/ui/", "web/test/panel/dil.test.ts", "faz2-tasarim-sistemi.test.ts"]) assert.ok(yonerge.includes(parca), `CLAUDE.md: «${parca}»`);
+  assert.match(yonerge, /## Rapor dili — Solargis PDF standardı \(26\.12\.2026\)/);
+  for (const parca of ["IBM Plex Sans", "Köşe 0 / 2 px", "Gölge yok", "12 px altında metin yok", "Tek tip ölçeği", "web/src/ui/", "shell/rapor.css", "web/test/panel/dil.test.ts", "faz2-tasarim-sistemi.test.ts",
+    "solargis-pdf-standardi.test.ts", "referans/solargis-pdf.md", "Mavi = tahmin, amber = yalnız gerçekleşen"]) assert.ok(yonerge.includes(parca), `CLAUDE.md: «${parca}»`);
   assert.match(yonerge, /### Ekran yeniden tasarımında iki zorunlu adım/);
   assert.match(yonerge, /1\. \*\*Prototipten ÖNCE bir dakikalık envanter\.\*\*/); assert.match(yonerge, /2\. \*\*Mühürden ÖNCE dört görünüm\.\*\*[^\n]*\*\*boş\*\*[^\n]*\*\*dolu\*\*[^\n]*\*\*Açık\*\*[^\n]*\*\*Koyu\*\*/);
   // kılavuzdaki değerler kaynakla aynı (harita çürümesin): rapor dili tablosundaki her jetonun açık ve koyu değeri index.css'ten doğrulanır
@@ -252,6 +285,10 @@ test("tasarım sözleşmesi belgeleri: rapor dili, ortak bileşenler ve iki zoru
   }
   for (const [j, v] of [["--tr-baslik", "22"], ["--tr-bolum", "17"], ["--tr-ikincil", "13"], ["--tr-kunye", "12"]]) { assert.equal(ACIK.get(j), `${v}px`); assert.match(jeton, new RegExp(`\\\`${j}\\\` ${v}\\b`), `jetonlar.md: ${j} ${v}`); }
   assert.match(bilesen, /## Rapor bileşenleri — `web\/src\/ui\/` \(Faz 2, 25\.12\.2026\)/);
-  for (const ad of ["Kart", "Rozet", "Dugme", "Girdi", "OnayKutusu", "Tablo", "Bilgi", "Acilir"]) assert.ok(bilesen.includes(`\`${ad}\``), `bilesen-dili.md: ${ad}`);
+  for (const ad of ["Kart", "Rozet", "Dugme", "Girdi", "OnayKutusu", "Tablo", "Bilgi", "Acilir", "RaporYapragi", "Bolum", "OzetBandi", "OzetOlcut", "Durum", "AdimHatti", "ParametreTablosu", "Dipnot", "OkBaglanti"]) assert.ok(bilesen.includes(`\`${ad}\``), `bilesen-dili.md: ${ad}`);
+  // Solargis PDF standardı (26.12.2026): ölçüm belgesi ve jeton tablosu yazılı; yeni jetonların değerleri kaynakla aynı
+  assert.match(jeton, /## Solargis PDF standardı \(26\.12\.2026; ürün sahibi kararı\)/);
+  for (const j of ["--tablo-bas", "--kural", "--mercan", "--mercan-metin", "--chart-p50-future", "--chart-actual", "--ch-cubuk"]) for (const [yuz, v] of [["açık", ACIK.get(j)], ["koyu", KOYU.get(j)]] as const) { assert.ok(v, j); assert.ok(jeton.includes(v!), `jetonlar.md: ${j} ${yuz} değeri ${v} yazılı değil`); }
+  assert.match(oku("../../../.claude/skills/pvquant-tasarim/referans/grafik-tema.md"), /## Solargis grafik dili \(26\.12\.2026/);
   assert.match(emsal, /Rapor dili ekranı \(Faz 1–2, 25\.12\.2026\)/); assert.match(emsal, /shell\/panelStil\.ts/);
 });

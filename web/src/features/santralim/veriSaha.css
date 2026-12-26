@@ -64,6 +64,7 @@
 
 /* ---------------------------------------------------------------- 4) yerleşim */
 .vs .vs-yigin { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.vs .vs-yigin > * { min-width: 0; }   /* ızgara öğesi içeriğinin en küçük genişliğine büyümez: geniş tablo kendi kaydırma kabında kalır (375 px'te 195 px sayfa taşması ölçüldü) */
 .vs .vs-iki { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 20px; }
 .vs .vs-iki-esit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .vs .vs-form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 12px; }

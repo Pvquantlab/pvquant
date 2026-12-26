@@ -7,6 +7,7 @@ import type { AylikBeklenti, SantralOzeti, Bankable, PDegerleri, Performans } fr
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { Cubuklar } from "../santralim/Cubuklar";
+import { raporBiyik, raporCubukEkseni, raporDegerEkseni, raporDegerEtiketi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { GrafikIskeleti, Kart, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, Sayfa, sayiTr, isiTonu, isiMetni, TabloIskeleti, type IskeletSutun } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { Meta } from "../../lib/Meta";
@@ -87,16 +88,17 @@ export function Aylik({ plantId }: { plantId: string }) {
   const tonMetni = (t: number) => isiMetni(t, koyuTema);
 
   const option = useMemo(() => {
-    const izgara = oku("--izgara"), soluk = oku("--soluk");
-    const kenar = oku("--kenar"), veri = oku("--font");
+    // Solargis PDF standardı (26.12.2026): eksen, ızgara, ipucu ortak rapor kurucusundan; ışınım sütunu PDF'in GHI mavisi (Şekil 4.1), bıyık arduvaz
     const bek = b?.beklenti ?? [];
     // Solargis Fig 4.1 dili: aylik toplam duz-renk sutun; ustune P10-P90
     // hata araligi (bankable "deger + belirsizlik" gelenegi).
+    // 26.12.2026: eksen tavanı veriden (en yüksek P90 ucu + değer etiketi payı); değer etiketi bıyığın ÜSTÜNDE çizilir (eskiden çubuğun 16 px üstünde
+    // sabit duruyor, uzun bıyıkta üstü çiziliyor ve tavana taşıyordu). Taban 0.
+    const tepe = Math.max(0, ...bek.map((r) => Math.max(r.p50 ?? 0, r.p90 ?? 0)));
+    const etiketYazisi = raporDegerEtiketi(oku);
     return {
       grid: { left: 52, right: 12, top: 28, bottom: 28 }, animation: false,
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"),
-        borderColor: kenar, borderWidth: 0.5,
-        textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         formatter: (ps: unknown) => {
           const arr = ps as { dataIndex: number }[];
           const r = bek[arr[0]?.dataIndex];
@@ -105,21 +107,11 @@ export function Aylik({ plantId }: { plantId: string }) {
           return `${AYLAR[r.ay - 1]}<br/>P50: ${f(r.p50)} kWh/m²<br/>` +
                  `P10–P90: ${f(r.p10)} – ${f(r.p90)}`;
         } },
-      xAxis: { type: "category", data: AYLAR,
-        axisTick: { show: true, length: 4,
-          lineStyle: { color: oku("--chart-baseline") || kenar } },
-        axisLine: { lineStyle: { color: oku("--chart-baseline") || kenar } },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 13 } },
-      yAxis: { type: "value", name: "kWh/m²",
-        nameTextStyle: { color: soluk, fontFamily: veri, fontSize: 12 },
-        splitLine: { lineStyle: { color: izgara } }, axisLine: { show: false },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 13 } },
+      xAxis: { type: "category", data: AYLAR, ...raporTabanEkseni(oku) },
+      yAxis: { type: "value", name: "[kWh/m²]", ...raporDegerEkseni(oku), ...raporCubukEkseni(tepe) },
       series: [
         { name: "P50", type: "bar", barMaxWidth: 34, z: 1,
-          itemStyle: { borderRadius: [2, 2, 0, 0], color: oku("--ch-cubuk") },
-          label: { show: true, position: "top", distance: 16,
-            color: oku("--metin"), fontFamily: veri, fontSize: 12.5,
-            formatter: (pr: { value: number }) => `${Math.round(pr.value)}` },
+          itemStyle: { color: seriRengi(oku, "isinim") },
           data: bek.map((r) => r.p50) },
         { name: "P10–P90", type: "custom", z: 2,
           renderItem: (_params: unknown, api0: unknown) => {
@@ -127,19 +119,25 @@ export function Aylik({ plantId }: { plantId: string }) {
               value: (i: number) => number;
               coord: (v: [number, number]) => [number, number];
               style: (o: object) => object };
-            const xi = api.value(0), lo = api.value(1), hi = api.value(2);
-            if (!isFinite(lo) || !isFinite(hi)) return undefined as never;
-            const [x, yLo] = api.coord([xi, lo]);
-            const yHi = api.coord([xi, hi])[1];
+            const xi = api.value(0), lo = api.value(1), hi = api.value(2), p50 = api.value(3);
+            const araliklı = isFinite(lo) && isFinite(hi);
+            if (!araliklı && !isFinite(p50)) return undefined as never;
+            const [x, yLo] = api.coord([xi, araliklı ? lo : p50]);
+            const yHi = api.coord([xi, araliklı ? hi : p50])[1];
             const w = 7;
-            const cizgi = { stroke: oku("--metin"), lineWidth: 1.4 };
+            const cizgi = raporBiyik(oku);
             return { type: "group", children: [
-              { type: "line", shape: { x1: x, y1: yLo, x2: x, y2: yHi }, style: cizgi },
-              { type: "line", shape: { x1: x - w, y1: yLo, x2: x + w, y2: yLo }, style: cizgi },
-              { type: "line", shape: { x1: x - w, y1: yHi, x2: x + w, y2: yHi }, style: cizgi },
+              ...(araliklı ? [
+                { type: "line", shape: { x1: x, y1: yLo, x2: x, y2: yHi }, style: cizgi },
+                { type: "line", shape: { x1: x - w, y1: yLo, x2: x + w, y2: yLo }, style: cizgi },
+                { type: "line", shape: { x1: x - w, y1: yHi, x2: x + w, y2: yHi }, style: cizgi },
+              ] : []),
+              // değer etiketi: bıyığın üst ucunun (yoksa çubuğun) 5 px üstünde, ortalı
+              ...(isFinite(p50) ? [{ type: "text", silent: true, style: { text: `${Math.round(p50)}`, x, y: Math.min(yHi, api.coord([xi, p50])[1]) - 5,
+                textAlign: "center", textVerticalAlign: "bottom", fill: etiketYazisi.color, font: `${etiketYazisi.fontSize}px ${etiketYazisi.fontFamily}` } }] : []),
             ] } as never;
           },
-          data: bek.map((r, i) => [i, r.p10 ?? NaN, r.p90 ?? NaN]),
+          data: bek.map((r, i) => [i, r.p10 ?? NaN, r.p90 ?? NaN, r.p50 ?? NaN]),
           tooltip: { show: false } },
       ],
     } as EChartsOption;
@@ -308,7 +306,7 @@ export function Aylik({ plantId }: { plantId: string }) {
           ariaLabel="12 ay için uzun dönem GHI serpilisi, P10-P90 bandı ve P50 çizgisi" />
         <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "12px 0 0" }}>
           <b style={{ color: "var(--ikincil)" }}>Ne gösterir:</b>{" "}
-          yeşil sütun arşivin beklenen (P50) ışınımı, çentikli çizgi
+          mavi sütun arşivin beklenen (P50) ışınımı, çentikli çizgi
           P10–P90 aralığıdır; yılların %80'i bu aralıkta kalır.{" "}
           <b style={{ color: "var(--ikincil)" }}>Neye bakmalı:</b> bu bir günlük
           tahmin değildir; "bu ay normalde ne getirir" sorusunun cevabıdır.
@@ -318,7 +316,7 @@ export function Aylik({ plantId }: { plantId: string }) {
       <Kart baslik="Yıl × ay ışınım tablosu (GHI)"
         sag={<span className="cip"><Meta items={["kWh/m²", "renk: değer ölçeği"]} /></span>}>
         <div style={{ overflowX: "auto" }}>
-          <table className="t-kod" style={{ borderCollapse: "collapse", width: "100%", fontFamily: "var(--font)" }}>   {/* 16.11 tek aile: yoğun veri tablosu gövde ailesinde (tabular body düzeyinde) */}
+          <table className="t-kod" style={{ borderCollapse: "collapse", width: "100%", fontFamily: "var(--font)" }}>{/* 16.11 tek aile: yoğun veri tablosu gövde ailesinde (tabular body düzeyinde) */}
             <thead>
               <tr>
                 <th style={{ textAlign: "left", padding: "4px 6px",

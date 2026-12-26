@@ -59,21 +59,28 @@ const basMs = () => (BUGUNE_CIPALA ? Math.floor((Date.now() + 3 * 3600e3) / 8640
  *  Eskiden özet 65,4 MWh derken 7 gün tablosu 65,8 MWh, saatlik seri ise günde yaklaşık 99 MWh topluyordu (yaz profili, beş saat AC sınırında). */
 const BUGUN_KWH = 65400, YARIN_KWH = 64200;
 const GUN_MWH = Array.from({ length: 7 }, (_, i) => (i === 0 ? BUGUN_KWH / 1000 : i === 1 ? YARIN_KWH / 1000 : +(65.4 - i * 1.3 + 2 * r(i)).toFixed(1)));
-function forecast(hours) {
+/** 26.12.2026: seri SANTRALİN ölçeğinde. Eskiden kimlik yok sayılıp her santrale Edikli serisi (tepe ≈ 8 MW) dönüyor, özet ise güçle ölçekleniyordu
+ *  (summaryIcin: Karapınar AC sınırı 205 MW): Tahminler'de 8 MW'lık eğri 205 MW'lık sınırın altında tabana yapışıyordu. Günlük hedefler özetle aynı
+ *  kaynaktan (bugün / yarın santral satırından, sonraki günler aynı oranla); AC sınırı summaryIcin ile aynı (kurulu gücün %79'u). a1 (Edikli) birebir aynı. */
+function forecast(hours, id = "a1") {
   const BAS = basMs(); const simdi = Date.now();
+  const st = PORTFOY.santraller.find((x) => x.id === id); const olcekli = !!st && id !== "a1";
+  const AC = olcekli ? Math.round(st.kapasite_kwp * 0.79) : 12000; const k = olcekli ? st.bugun_kwh / BUGUN_KWH : 1;
+  const yuv = (x) => (k >= 0.5 ? Math.round(x) : +x.toFixed(3));   // çok küçük santralde (kW altı) tam sayıya yuvarlama seriyi sıfırlamasın
   const ham = (i) => PROFIL[i % 24] * (0.85 + 0.3 * r(i));
   const gunToplami = (g) => { let t = 0; for (let h = 0; h < 24; h++) t += ham(g * 24 + h); return t; };   // günün tamamı (istenen saat sayısından bağımsız)
   const series = Array.from({ length: hours }, (_, i) => {
-    const g = Math.floor(i / 24); const hedefKwh = GUN_MWH[Math.min(g, GUN_MWH.length - 1)] * 1000;
-    const p50 = Math.min(AC, Math.round(hedefKwh * ham(i) / gunToplami(g)));
-    const nokta = { ts_utc: ISO(BAS + i * 3600e3), p10_kw: Math.round(p50 * 0.78), p25_kw: Math.round(p50 * 0.9), p50_kw: p50, p75_kw: Math.min(AC, Math.round(p50 * 1.08)), p90_kw: Math.min(AC, Math.round(p50 * 1.18)) };
-    if (BUGUNE_CIPALA && BAS + (i + 1) * 3600e3 <= simdi) nokta.gercek_kw = Math.min(AC, Math.round(p50 * (0.9 + 0.14 * r(i, 7))));   // tamamlanmış saat: ölçüm AC sınırını aşmaz
+    const g = Math.floor(i / 24); const tabanKwh = GUN_MWH[Math.min(g, GUN_MWH.length - 1)] * 1000;
+    const hedefKwh = !olcekli ? tabanKwh : g === 0 ? st.bugun_kwh : g === 1 ? st.yarin_kwh : tabanKwh * k;
+    const p50 = Math.min(AC, yuv(hedefKwh * ham(i) / gunToplami(g)));
+    const nokta = { ts_utc: ISO(BAS + i * 3600e3), p10_kw: yuv(p50 * 0.78), p25_kw: yuv(p50 * 0.9), p50_kw: p50, p75_kw: Math.min(AC, yuv(p50 * 1.08)), p90_kw: Math.min(AC, yuv(p50 * 1.18)) };
+    if (BUGUNE_CIPALA && BAS + (i + 1) * 3600e3 <= simdi) nokta.gercek_kw = Math.min(AC, yuv(p50 * (0.9 + 0.14 * r(i, 7))));   // tamamlanmış saat: ölçüm AC sınırını aşmaz
     return nokta;
   });
   const gunes = Array.from({ length: Math.ceil(hours / 24) }, (_, g) => ({ gun: new Date(BAS + g * 86400e3 + 12 * 3600e3).toISOString().slice(0, 10), dogus_utc: ISO(BAS + g * 86400e3 + 7.3 * 3600e3), batis_utc: ISO(BAS + g * 86400e3 + 17.65 * 3600e3) }));
-  if (BUGUNE_CIPALA) return { plant_id: "a1", run_at: ISO(BAS + 6.2 * 3600e3), mode: "C", hours, gunes, series, gercek_veri_turu: "canli",
+  if (BUGUNE_CIPALA) return { plant_id: id, run_at: ISO(BAS + 6.2 * 3600e3), mode: "C", hours, gunes, series, gercek_veri_turu: "canli",
            etiket: "yayin", nwp_kosu_zamani: ISO(BAS + 3 * 3600e3), nwp_bilesenler: { "ECMWF IFS": ISO(BAS + 3 * 3600e3), "ICON-EU": ISO(BAS + 3 * 3600e3) } };
-  return { plant_id: "a1", run_at: "2026-10-24T03:12:00Z", mode: "C", hours, gunes, series,
+  return { plant_id: id, run_at: "2026-10-24T03:12:00Z", mode: "C", hours, gunes, series,
            etiket: "yayin", nwp_kosu_zamani: "2026-10-24T00:00:00Z", nwp_bilesenler: { "ECMWF IFS": "2026-10-24T00:00:00Z", "ICON-EU": "2026-10-24T00:00:00Z" } };   // v2.605 (F4-K)
 }
 /** 15.11.2026: örnek API santral kimliğini yok sayıp her santrale Edikli özetini döndürüyordu (Santralim'de başlık/sayılar yanlış santral).
@@ -1138,7 +1145,7 @@ http.createServer((req, res) => {
       const k = url.searchParams.get("kantil") ?? "p50"; const f = { p10: 0.62, p25: 0.8, p50: 1, p75: 1.18, p90: 1.38 }[k] ?? 1; const g = VERI.kgup;
       return yanit(200, { ...g, kantil: k, toplam_mwh: +(g.toplam_mwh * f).toFixed(1), satirlar: g.satirlar.map((r) => ({ ...r, kgup_mwh: +(r.kgup_mwh * f).toFixed(2) })), dosya_adi: g.dosya_adi.replace("p50", k), sha256: k === "p50" ? g.sha256 : (k.repeat(16) + g.sha256).slice(0, 64) });
     }
-    if (uc === "forecast") return yanit(200, forecast(Math.min(384, Number(url.searchParams.get("hours") ?? 384))));
+    if (uc === "forecast") return yanit(200, forecast(Math.min(384, Number(url.searchParams.get("hours") ?? 384)), yol.split("/")[3]));
     if (uc === "skill") return yanit(200, karne(url.searchParams.get("bucket") ?? "0-24", Number(url.searchParams.get("gun") ?? 60)));
     if (uc === "dogrulama/bagimsiz") return yanit(200, bagimsiz(Number(url.searchParams.get("gun") ?? 30), url.searchParams.get("kural") ?? "program"));   // v2.575 (Faz 1 F1-D)
     if (uc === "finansal-etki") return yanit(200, finansal(url.searchParams.get("donem") ?? "2026-10", false));   // v2.584 (Faz 2 F2-F)

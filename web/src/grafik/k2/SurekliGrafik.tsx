@@ -12,7 +12,7 @@ import { pencereKur } from "./saf/pencere";
 import { gunleriKur } from "./saf/gunModeli";
 import { bugunAyrimi, birlesikOzeti } from "./saf/bugunAyrimi";
 import { kapsamaHesapla } from "./saf/kapsama";
-import { eksenAdimlari } from "./saf/olcek";
+import { eksenAdimlari, eksenTepesi } from "./saf/olcek";
 import { gunIcerik, saatIcerik, type Baglam, type Icerik } from "./saf/okuma";
 import { gunlukSerit } from "./saf/gunluk";
 import { GunlukSutun, cizilecekGunler, sutunYerlesim } from "./GunlukSutun";
@@ -78,7 +78,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
   const simdiSatir = useMemo(() => v.satir.find((s) => s.suruyor) ?? null, [v]);
   const alan = useMemo(() => (gunici && bugunGun ? { bas: Math.max(bugunGun.takvimBas, v.satir[0].t), bit: Math.min(bugunGun.takvimBit, v.satir[v.satir.length - 1].bit) } : null), [gunici, bugunGun, v]);
   const alanSatir = useMemo(() => (alan ? v.satir.filter((s) => s.t >= alan.bas && s.bit <= alan.bit) : v.satir), [alan, v]);
-  const olcek = useMemo(() => eksenAdimlari(Math.max(plant.acCapacityKw ?? 0, v.enBuyukKw, 1) * 1.06, 6, true), [plant.acCapacityKw, v.enBuyukKw]);   // AC üstünde pay; üst ızgara çizgisi etiketli (tam tik)
+  const olcek = useMemo(() => eksenAdimlari(eksenTepesi(plant.acCapacityKw, v.seriTepesiKw) * 1.06, 6, true), [plant.acCapacityKw, v.seriTepesiKw]);   // AC üstünde pay; üst ızgara çizgisi etiketli (tam tik)
   const plotH = dar ? 240 : 360;   // masaüstü 320–360 px
   const L = useMemo(() => surekliYerlesim(W || 1160, plotH, alanSatir.length, gen, F, olcek, b, dar), [W, plotH, alanSatir.length, gen, F, olcek, b, dar, fontN]);   // eslint-disable-line react-hooks/exhaustive-deps
   const G15 = useMemo(() => (gunluk ? cizilecekGunler(gunlukSerit(v)) : null), [gunluk, v]);
@@ -275,6 +275,9 @@ export function K2SGrafik(props: TahminGrafigiProps) {
             : <SurekliCizim v={v} gunler={gunler} L={L} olcek={olcek} b={b} tz={tz} acKw={plant.acCapacityKw} simdi={v.simdi} yayinMs={yayinMs} gen={gen} F={F} basamak={basamak} dogrulama={dogrulama} artikOlcek={artikOlcek} secI={sec} alan={alan} />}
         </div>)}
       <Lejant ogeler={lejant} kisa={lejantSecim.kisa} kalib={lejantSecim.kalib} sar={lejantSecim.sar} onAyrinti={() => setNasil((n) => !n)} />
+      {/* 26.12.2026: AC sınırı eksenin üstünde kaldığında (seri tepesi sınırın yarısının altında) çizgi çizilmez; değer burada not olarak yazılır */}
+      {!gunluk && !tablo && plant.acCapacityKw != null && plant.acCapacityKw > olcek.tavan + 1e-9 &&
+        <p className="k2-dipnot k2-ac-not" data-ac-not="1">AC sınırı {guc(plant.acCapacityKw, b, 0)} bu görünümde eksenin üstünde kalır: üretim sınırın yarısının altında olduğu için eksen tahmine göre ölçeklendi.</p>}
       <p className="k2-dipnot">{gunluk ? "Sütunlar saatlik P50 tahminlerinin günlük toplamıdır (günlük medyan/beklenen değer değil) · * kısmi gün · Σ saatlik kantiller tabloda" : basamak ? "Basamak: değer aralık boyunca sabit" : "Değerler saatlik ortalama; çizgi aralık ortalarını birleştirir, anlık güç değildir"} · {yayinMs != null ? `yayın ${saat(yayinMs, tz)}` : "yayın zamanı yok"}{tazelik ? <> · <span className={tazelik.bayat ? "bayat" : undefined}>{tazelik.t}</span></> : null}{gunluk ? "" : ` · ${lejantSecim.kalib.replace(/ · Mod [^·]+ · /, " · ").replace(/ · Mod [^·]+$/, "")}`} · <button type="button" onClick={() => setNasil((n) => !n)} aria-expanded={nasil} aria-controls="k2-nasil">nasıl okunur</button></p>
       {E11 && <p className="k2-not">
         {v.sorun.bozukSira > 0 ? `${v.sorun.bozukSira} saatte aralık değerleri tutarsız (P10 ≤ P25 ≤ P50 ≤ P75 ≤ P90 sağlanmıyor); o saatlerde bant çizilmedi. ` : ""}

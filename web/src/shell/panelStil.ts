@@ -8,3 +8,6 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-sans/700.css";
 /* ortak bileşenlerin rapor dili: ekran stillerinden (ör. Santralim parçası) ÖNCE yüklenir, ekrana özgü kurallar üstüne yazabilir */
 import "../ui/ui.css";
+/* Solargis PDF standardı (26.12.2026): eski ortak sınıfların (kart, tablo, özet, düğme …) müşteri paneline özgü rapor görünüşü; index.css'ten SONRA yüklenir */
+import "./rapor.css";
+import "../features/genel/genelBakis.css";

@@ -281,7 +281,8 @@ test("sayfa: dört panel yalnız etkin sekmede bağlanır; her panelin içeriği
   for (const p of ['<section className="bolum" ref={altRef}>', "<IsiMatrisi sam={sam} denetim={profil} kip={isiKipEtkin} onKip={setIsiKipi} kwp={o.kapasite_kwp} pr={prDeger}", '<Kart baslik="Aylık üretim"', "<Cubuklar etiketler={son12.map((a) => a.ay)}",
     "vurguIdx={son12.length - 1}", "birim={olcek.birim} ondalik={olcek.ondalik}", "const son12 = o.aylik.slice(-12); const olcek = aylikOlcek(son12);", "const asan = aylikDenetle(son12, acKw);", '<Kart baslik="Güneş yolu"', '<Kart baslik="Kirlenme ve ölçüm tutarlılığı"'])
     assert.ok(profil.includes(p), `profil: ${p}`);
-  assert.match(oku("../../src/features/santralim/Cubuklar.tsx"), /i === vurguIdx \? oku\("--cubuk-vurgu"\)/, "son ay çubuğu --cubuk-vurgu jetonundan");
+  assert.match(oku("../../src/features/santralim/Cubuklar.tsx"), /i === vurguIdx \? seriRengi\(oku, "vurgu"\)/, "son ay çubuğu --cubuk-vurgu jetonundan");
+  assert.match(oku("../../src/grafik/rapor.ts"), /vurgu: "--cubuk-vurgu"/, "ortak kurucuda vurgu rolü --cubuk-vurgu jetonuna bağlı");   // 26.12.2026: renk ortak rapor kurucusundan okunur
   assert.match(s, /const acKw = seri\?\.ac_tavani_kw \?\? o\?\.ac_tavani_kw \?\? null;\n  const profil = useMemo\(\(\) => profilDenetle\(sam, acKw\), \[sam, acKw\]\);/, "matris AC sınırıyla denetlenir (tek kaynak)");
   // 3) Veri ve Saha Bağlantısı — Faz 1 (25.12.2026): panel tek bileşen çağırır; özet şeridini ve numaralı kartları VeriSaha.tsx çizer (tek sütun, rapor dili).
   //    Veri kaynakları defteri ayrı kart değil, birinci kartın ilk tablosudur; içerik ve bağlantılar aynen durur.
@@ -364,7 +365,8 @@ test("örnek veri üreticisi: saat × ay hücresi AC sınırını aşmaz, toplam
   assert.doesNotMatch(api, /Math\.round\(1800000 \*/, "hücrelerden bağımsız 1.800.000 kWh'lik toplam kalktı");
   assert.match(api, /"saat-ay-matrisi": saatAyMatrisi\(KWP, AC\),/);
   assert.match(api, /bugun_kwh: BUGUN_KWH, yarin_kwh: YARIN_KWH,/); assert.match(api, /mwh: GUN_MWH\[i\] \}\)\),/, "7 gün tablosu özetle aynı hedeften");
-  assert.match(api, /const p50 = Math\.min\(AC, Math\.round\(hedefKwh \* ham\(i\) \/ gunToplami\(g\)\)\);/, "saatlik seri gün hedefine ölçeklenir ve AC sınırında kalır");
+  assert.match(api, /const p50 = Math\.min\(AC, yuv\(hedefKwh \* ham\(i\) \/ gunToplami\(g\)\)\);/, "saatlik seri gün hedefine ölçeklenir ve AC sınırında kalır");   // 26.12.2026: seri santralin ölçeğinde; yuvarlama küçük santralde seriyi sıfırlamaz
+  assert.match(api, /const hedefKwh = !olcekli \? tabanKwh : g === 0 \? st\.bugun_kwh : g === 1 \? st\.yarin_kwh : tabanKwh \* k;/, "öbür santrallerde gün hedefi özetteki bugün / yarın değeridir (tek kaynak)");
   assert.match(api, /const BUGUNE_CIPALA = process\.env\.SAHTE_BUGUN === "1";/, "bugüne çıpalama isteğe bağlı; varsayılan sabit tarih");
   // aynı formül burada koşturulur: Edikli için sınır ve toplam
   const hucreler = SAAT.map((_, s) => Array.from({ length: 12 }, (_, m) => (PROFIL[s] === 0 ? null : Math.min(AC, Math.round(PROFIL[s] * KWP * mevsim(m))))));
