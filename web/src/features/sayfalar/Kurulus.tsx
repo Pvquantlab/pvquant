@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api, rolum, bellektenOku } from "../../api/client";
 import type { PiyasaDurum, TakimUyesi, ApiAnahtar, Webhook, SantralKisa, DenetimKaydi, KurulusAyarlar } from "../../api/types";
 import { Kart, Sayfa, sayiTr, gucTr, SayfaIskeleti } from "./parcalar";
 import { Meta } from "../../lib/Meta";
 import { AboneliginizKarti, ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D)
-import { AyrintiCipleri } from "../../lib/AyrintiCipleri";
+import { alanAdi, denetimOzet } from "../../lib/denetimOzet";   // 26.12.2026: çip duvarı yerine okunur özet + Ek I anahtar–değer listesi (platform AyrintiCipleri kullanmaya devam eder)
 import { eylemAdi } from "../../lib/sozluk";   // 16.11: eylem kodu müşteri dilinde, kod yanında (denetlenebilirlik)
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** 23.10 sekizinci tur — kapsam tanımlayıcısının kullanıcı dili (değer ve yetki anlamı aynı; bilinmeyen kapsam kodla kalır). */
 const KAPSAM_AD: Record<string, string> = { "tahmin:oku": "Tahmin okuma", "kgup:oku": "KGÜP programı okuma",
@@ -76,7 +77,10 @@ function Politika() {
   );
 }
 
-/** Müşteri içi denetim izi — kendi ekibinizin eylemleri ve platformun bu müşteride yaptıkları (kapsam sütunu). */
+/** Müşteri içi denetim izi — kendi ekibinizin eylemleri ve platformun bu müşteride yaptıkları.
+ *  26.12.2026 (ürün sahibi canlı denetimi): Solargis teknik tablosu — dört sütun (Zaman · İşlem · Kullanıcı · Ayrıntı), sabit başlık satırı,
+ *  işlem adı müşteri dilinde ve kod ikincil satırda, ayrıntı tek özet satırı (kısaltma yok) + çok alanlı kayıtta «Ayrıntı» açılır listesi.
+ *  Veri aynı uçtan (/v1/kurulus/denetim), hiçbir alan atılmaz. */
 function KurulusDenetim() {
   const [liste, setListe] = useState<DenetimKaydi[] | null>(null); const [hata, setHata] = useState<string | null>(null);
   const getir = (onceId?: number) => api.kurulusDenetim(onceId).then((r) => setListe((e) => onceId && e ? [...e, ...r.kayitlar] : r.kayitlar)).catch((e) => setHata(String((e as Error).message ?? e)));
@@ -87,16 +91,36 @@ function KurulusDenetim() {
       sag={liste ? <span className="cip"><Meta items={[`${sayiTr(liste.length)} kayıt`]} /></span> : undefined}>
       {hata && <p role="alert" className="giris-hata" style={{ marginTop: 0 }}>{hata}</p>}
       {!liste ? <SayfaIskeleti kpi={0} kart={1} /> : liste.length === 0 ? <p className="soluk t-ikincil" style={{ margin: 0 }}>Henüz kayıt yok.</p> : (<>
-        <div className="grafik-kaydir"><table className="veri">
-          <thead><tr><th style={{ textAlign: "left" }}>Zaman</th><th style={{ textAlign: "left" }}>Kapsam</th><th style={{ textAlign: "left" }}>Eylem</th><th style={{ textAlign: "left" }}>Kim</th><th style={{ textAlign: "left" }}>Ayrıntı</th></tr></thead>
-          <tbody>{liste.map((k) => (<tr key={k.id}><td className="mono" style={{ textAlign: "left", whiteSpace: "nowrap" }}>{zaman(k.zaman)}</td>
-            <td style={{ textAlign: "left" }}>{k.kapsam === "musteri" ? "ekibiniz" : "platform"}</td><td style={{ textAlign: "left" }}>{eylemAdi(k.eylem) !== k.eylem ? <>{eylemAdi(k.eylem)}<span className="kod-duz soluk" style={{ display: "block" }}>{k.eylem}</span></> : <span className="cip-kod">{k.eylem}</span>}</td>
-            <td style={{ textAlign: "left" }}>{k.aktor_eposta ?? (k.kapsam === "platform" ? "PVQuant" : "—")}</td>
-            <td style={{ textAlign: "left", whiteSpace: "normal", minWidth: 180 }}><AyrintiCipleri a={k.ayrinti} /></td></tr>))}</tbody>
+        <div className="grafik-kaydir tablo-sabit dk-tablo"><table className="veri">
+          <thead><tr><th scope="col" style={{ textAlign: "left" }}>Zaman</th><th scope="col" style={{ textAlign: "left" }}>İşlem</th><th scope="col" style={{ textAlign: "left" }}>Kullanıcı</th><th scope="col" style={{ textAlign: "left" }}>Ayrıntı</th></tr></thead>
+          <tbody>{liste.map((k) => <DenetimSatiri key={k.id} k={k} zaman={zaman(k.zaman)} />)}</tbody>
         </table></div>
         {liste.length >= 100 && <button className="dugme kucuk" style={{ marginTop: 12 }} onClick={() => getir(liste[liste.length - 1].id)}>Daha eski</button>}
       </>)}
     </Kart>
+  );
+}
+
+/** Tek denetim satırı: işlem adı (sözlük) + «ekibiniz / platform · kod» ikincil satırı; ayrıntı özeti ve gerekirse tam liste. */
+function DenetimSatiri({ k, zaman }: { k: DenetimKaydi; zaman: string }) {
+  const ad = eylemAdi(k.eylem); const { ozet, kalan, toplam } = denetimOzet(k.ayrinti);
+  return (
+    <tr>
+      <td className="dk-zaman" style={{ textAlign: "left" }}>{zaman}</td>
+      <td style={{ textAlign: "left" }}>
+        <span className="dk-islem">{ad}</span>
+        <span className="dk-kod">{k.kapsam === "musteri" ? "ekibiniz" : "platform"}{ad !== k.eylem && <> · <span className="kod-duz">{k.eylem}</span></>}</span>
+      </td>
+      <td style={{ textAlign: "left" }}>{k.aktor_eposta ?? (k.kapsam === "platform" ? "PVQuant" : "—")}</td>
+      <td className="dk-ayrinti-hucre" style={{ textAlign: "left" }}>
+        {toplam === 0 ? <span className="soluk">—</span> : (
+          <span className="dk-ozet">{ozet.map(([ad2, deger], i) => <span key={ad2}>{i > 0 && <i> · </i>}<b>{alanAdi(ad2)}:</b> {deger}</span>)}</span>)}
+        {kalan.length > 0 && (
+          <details className="dk-ayrinti"><summary>Ayrıntı ({sayiTr(toplam)} alan)</summary>
+            <dl className="dk-liste">{kalan.map(([ad2, deger]) => <Fragment key={ad2}><dt>{alanAdi(ad2)}</dt><dd>{deger}</dd></Fragment>)}</dl>
+          </details>)}
+      </td>
+    </tr>
   );
 }
 
@@ -218,10 +242,10 @@ function DisErisim({ santraller }: { santraller: { id: string; ad: string }[] })
             <label className="girdi-etiket">Alıcı adresi
               <input className="girdi mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/pvquant-webhook" required /></label>
             <label className="girdi-etiket">Kapsam
-              <select className="girdi" value={whSantral} onChange={(e) => setWhSantral(e.target.value)}>
+              <Secici className="girdi" value={whSantral} onChange={(e) => setWhSantral(e.target.value)}>
                 <option value="">tüm santraller</option>
                 {santraller.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
-              </select></label>
+              </Secici></label>
             <button className="dugme" type="submit">Alıcı ekle</button>
           </form>
           {yeniSir && (
@@ -391,10 +415,10 @@ function HesapVeEkip() {
               <tbody>{uyeler.map((u) => (
                 <tr key={u.id} style={{ opacity: u.aktif ? 1 : 0.5 }}>
                   <td>{u.email}</td>
-                  <td><select className="girdi kucuk" value={u.rol}
+                  <td><Secici className="girdi kucuk" value={u.rol}
                         onChange={(e) => dene(async () => { await api.takimGuncelle(u.id, { rol: e.target.value }); setMesaj("Rol güncellendi."); })}>
                         {roller.map((r) => <option key={r} value={r}>{r === "admin" ? "yönetici" : r === "editor" ? "editör" : "izleyici"}</option>)}
-                      </select></td>
+                      </Secici></td>
                   <td>{tarih(u.son_giris)}</td>
                   <td>{u.aktif ? <span className="rozet rozet-ok">etkin</span> : <span className="rozet" style={{ background: "var(--yuzey)", color: "var(--soluk)" }}>pasif</span>}</td>
                   {/* v2.339: kilitlenme çıkışı — telefonunu ve kurtarma kodlarını
@@ -421,9 +445,9 @@ function HesapVeEkip() {
             <label className="girdi-etiket">E-posta
               <input className="girdi" type="email" value={eposta} onChange={(e) => setEposta(e.target.value)} required /></label>
             <label className="girdi-etiket">Rol
-              <select className="girdi" value={rol} onChange={(e) => setRol(e.target.value)}>
+              <Secici className="girdi" value={rol} onChange={(e) => setRol(e.target.value)}>
                 <option value="viewer">izleyici</option><option value="editor">editör</option><option value="admin">yönetici</option>
-              </select></label>
+              </Secici></label>
             <button className="dugme" type="submit">Üye ekle</button>
           </form>
           {gecici && (

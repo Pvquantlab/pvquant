@@ -1116,10 +1116,28 @@ http.createServer((req, res) => {
   if (yol === "/v1/abonelik/talep" && req.method === "POST") { req.on("data", () => {}); req.on("end", () => yanit(201, { tamam: true, id: "talep-1", kaynak: "yukseltme" })); return; }
   if (yol === "/v1/kurulus/ayarlar" && req.method === "GET") return yanit(200, { yonetici_2fa_zorunlu: false, iki_adimsiz_yonetici: 1 });   // 03.11: 404 görünmesin
   if (yol === "/v1/kurulus/ayarlar" && req.method === "PUT") { req.on("data", () => {}); req.on("end", () => yanit(200, { yonetici_2fa_zorunlu: true, iki_adimsiz_yonetici: 1 })); return; }
-  if (yol.startsWith("/v1/kurulus/denetim")) return yanit(200, { kayitlar: [
-    { id: 3, zaman: "2026-11-02T09:12:00+03:00", kapsam: "musteri", aktor_id: "u1", aktor_eposta: "deneme@example.com", tenant_id: "t1", eylem: "mutabakat_yukle", nesne_tur: "plant", nesne_id: "a1", ayrinti: { donem: "2026-10", surum: "nihai", kalem: 10 }, ip: "10.0.0.5" },
-    { id: 2, zaman: "2026-11-02T08:10:00+03:00", kapsam: "musteri", aktor_id: null, aktor_eposta: null, tenant_id: "t1", eylem: "rapor_gonderim", nesne_tur: "plant", nesne_id: "a1", ayrinti: { donem: "2026-10", durum: "gonderildi", alici: 1, kaynak: "zamanlanmis" }, ip: null },
-    { id: 1, zaman: "2026-11-01T18:40:00+03:00", kapsam: "musteri", aktor_id: "u1", aktor_eposta: "deneme@example.com", tenant_id: "t1", eylem: "giris", nesne_tur: null, nesne_id: null, ayrinti: {}, ip: "10.0.0.5" } ] });
+  if (yol.startsWith("/v1/kurulus/denetim")) {   // 26.12.2026: uzun liste (sabit başlık ve çok alanlı ayrıntı önizlemesi); once_id ile ikinci sayfa
+    const once = Number(url.searchParams.get("once_id") ?? 0);
+    const EYLEM = ["giris", "mutabakat_yukle", "rapor_gonderim", "santral_segment", "alarm_kural_ayar", "kgup_indir", "webhook_dene", "santral_kunye", "paylasim_ekle", "iki_adim_kur", "uretim_dosyasi_itme", "kurulus_ayar", "abonelik_uyari", "tarife_ayar"];
+    const AYRINTI = [
+      {}, { donem: "2026-10", surum: "nihai", kalem: 10 }, { donem: "2026-10", durum: "gonderildi", alici: 1, kaynak: "zamanlanmis" },
+      { eski: { segment: null, uevcb: null }, yeni: { segment: "yenilenebilir", uevcb: "40W0000000123456" }, kaynak: "panel" },
+      { esik_pr_esik: 0.7, esik_veri_gecikmesi_saat: 6, kod: "modul_kapali", yol: "/v1/plants/a1/alarm-kurallari", aktif: true },
+      { gun: "2026-11-03", dosya_adi: "kgup_a1_2026-11-03.xlsx", satir: 24, kaynak: "panel" }, { webhook_id: "wh-7", durum: 200, sure_ms: 412 },
+      { alanlar: ["devreye_alma_tarihi", "dc_kwp"], eski: { dc_kwp: 15000 }, yeni: { dc_kwp: 15230 }, not: "Santral bilgileri formundan onaylandı" },
+      { hedef_kurulus: "Anadolu DSG Yönetim A.Ş.", kapsamlar: ["tahmin:oku", "kgup:oku"], bitis: "2027-06-30" }, { yontem: "totp" },
+      { kaynak: "api", satir: 288, plant_id: "a1", ret: 0, uyari: 2 }, { yonetici_2fa_zorunlu: true }, { plan: "pilot", kota: "santral", kullanim: 5, sinir: 5 },
+      { tip: "luy", rejim: "lisansli", tesis_tipi: "gunes", baz_yil: 2026 },
+    ];
+    const kayitlar = []; const bas0 = once ? once - 1 : 140;
+    for (let i = bas0; i > Math.max(0, bas0 - 100); i--) {
+      const e = EYLEM[i % EYLEM.length]; const plat = i % 9 === 0;
+      kayitlar.push({ id: i, zaman: new Date(Date.UTC(2026, 10, 1, 6, 0) + i * 5_400_000).toISOString(), kapsam: plat ? "platform" : "musteri",
+        aktor_id: plat ? null : "u" + (i % 3 + 1), aktor_eposta: plat ? null : ["deneme@example.com", "operator@example.com", "muhasebe@example.com"][i % 3],
+        tenant_id: "t1", eylem: e, nesne_tur: e === "giris" ? null : "plant", nesne_id: e === "giris" ? null : "a1", ayrinti: AYRINTI[i % AYRINTI.length], ip: plat ? null : "10.0.0." + (i % 40 + 2) });
+    }
+    return yanit(200, { kayitlar });
+  }
   if (yol === "/v1/api-anahtarlari") return yanit(200, { anahtarlar: [], kapsamlar: ["tahmin:oku", "kgup:oku", "gerceklesen:oku", "alarm:oku", "rapor:indir", "santral:yaz"],
     kapsam_aciklama: { "tahmin:oku": "Son tahmin koşusu (saatlik P10/P50/P90) ve santral listesi", "kgup:oku": "KGÜP programı (TPYS CSV) ve sürüm geçmişi; toplayıcı özeti", "gerceklesen:oku": "Gerçekleşen üretim: saatlik SCADA ölçümü ya da yüklü sayaç verisi (en çok 92 gün)", "alarm:oku": "Alarm listesi (kural, şiddet, mesaj, okunma/atama)", "rapor:indir": "Dönem raporu (ay / çeyrek / yıl) HTML ya da JSON", "santral:yaz": "Santral ayarı yazma: sayaç türü, SCADA durumu, uzlaştırma girdisi, sistem kullanım bedeli (sayaç ayarı alanları)" } });   // v2.528 (P10)
   if (yol === "/v1/kurallar") return yanit(200, JSON.parse(readFileSync(new URL("./sahte-kurallar.json", import.meta.url), "utf-8")));   // v2.528 (P10, ENV-F04): gerçek motordan üretilmiş tablo
