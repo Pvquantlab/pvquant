@@ -1,4 +1,4 @@
-"""P6 V2 çatı — varsayılan kapalı bağlama, ayarlar, K-1 yardımcıları, önbellek anahtarı ve ADAY göçün yapısı.
+"""P6 V2 çatı — varsayılan kapalı bağlama, ayarlar, K-1 yardımcıları, önbellek anahtarı ve v2695 göçünün yapısı (26.12.2026: ana zincirde).
 Saf testler DB'siz; `test_db_*` aday göçü test veritabanına uygular (yalnız sentetik veritabanı)."""
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from pvquant.ext.turkiye import kurallar as kr
 from pvquant.services import p6_ayar, p6_onbellek
 
 KOK = Path(__file__).resolve().parents[1]
-ADAY = KOK / "alembic" / "p6_aday" / "v2695_p6_portfoy_aday.py"
+GOC = KOK / "alembic" / "versions" / "v2695_p6_portfoy_aday.py"   # 26.12.2026: aday dizininden ana zincire taşındı (içerik aynı)
 
 
 # ---------------------------------------------------------------- ayarlar ve bağlama
@@ -133,16 +133,17 @@ def test_onbellek_isabet_iska_ve_eksik_kimlikle_saklamama():
     p6_onbellek.temizle()
 
 
-# ---------------------------------------------------------------- aday göç: yapı
-def test_aday_goc_ana_zincirin_disinda_ve_eklemeli():
+# ---------------------------------------------------------------- v2695 göçü: yapı (ana zincir)
+def test_goc_v2695_ana_zincirde_tek_bas_ve_eklemeli():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
-    y = ADAY.read_text(encoding="utf-8")
-    assert not (KOK / "alembic" / "versions" / ADAY.name).exists()
+    y = GOC.read_text(encoding="utf-8")
+    assert not (KOK / "alembic" / "p6_aday").exists() and not (KOK / "alembic_p6_aday.ini").exists()   # aday yolu kalktı
     assert 'revision = "v2695_p6_portfoy_aday"' in y and 'down_revision = "v2694_santral_kunye_devreye_alma"' in y
-    # varsayılan yapılandırma adayı görmez: ana zincirin başı değişmedi
-    assert ScriptDirectory.from_config(Config(str(KOK / "alembic.ini"))).get_heads() == ["v2694_santral_kunye_devreye_alma"]
-    assert ScriptDirectory.from_config(Config(str(KOK / "alembic_p6_aday.ini"))).get_heads() == ["v2695_p6_portfoy_aday"]
+    # varsayılan yapılandırma göçü görür: ana zincirin tek başı v2695 (önceki baş v2694 onun atası)
+    sd = ScriptDirectory.from_config(Config(str(KOK / "alembic.ini")))
+    assert sd.get_heads() == ["v2695_p6_portfoy_aday"]
+    assert sd.get_revision("v2695_p6_portfoy_aday").down_revision == "v2694_santral_kunye_devreye_alma"
     # yalnız ekleme: mevcut tabloyu değiştiren ya da silen ifade yok
     ust = y.split("def downgrade")[0]
     for yasak in ("DROP TABLE", "DROP COLUMN", "ALTER TABLE portfoy", "ALTER TABLE plants", "ALTER TABLE webhooks", "ALTER TABLE tenants", "DELETE FROM", "UPDATE portfoy", "TRUNCATE"):
