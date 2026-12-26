@@ -13,7 +13,7 @@ const DOSYALAR = [
   "features/sayfalar/JsonOnizleme.tsx", "features/santralim/Santralim.tsx", "features/giris/Giris.tsx",
   "features/santralim/VeriSaha.tsx", "features/santralim/veriSahaHesap.ts",   // Faz 1 (25.12.2026): «Veri ve Saha Bağlantısı» sekmesi
   // Faz 2 Adım 3 (25.12.2026): ortak bileşenler (src/ui). Buraya eklenen her yeni dosya bu listeye de girer (bekçi: faz2-tasarim-sistemi.test.ts)
-  "ui/Acilir.tsx", "ui/Bilgi.tsx", "ui/Dugme.tsx", "ui/Girdi.tsx", "ui/Kart.tsx", "ui/OnayKutusu.tsx", "ui/Rozet.tsx", "ui/Tablo.tsx", "ui/acilirHesap.ts", "ui/sinif.ts",
+  "ui/Acilir.tsx", "ui/AdimHatti.tsx", "ui/Bilgi.tsx", "ui/Dugme.tsx", "ui/Girdi.tsx", "ui/Kart.tsx", "ui/OnayKutusu.tsx", "ui/Ozet.tsx", "ui/ParametreTablosu.tsx", "ui/Rapor.tsx", "ui/Rozet.tsx", "ui/Tablo.tsx", "ui/acilirHesap.ts", "ui/sinif.ts",
   "features/genel/GenelBakis.tsx",   // v2.608 (Faz 5 F5-B)
   "features/sayfalar/Kgup.tsx", "features/sayfalar/Paylasim.tsx",   // v2.608 (Faz 5 F5-A)
   "features/sayfalar/Abonelik.tsx",   // v2.609 (Faz 6 F6-D)

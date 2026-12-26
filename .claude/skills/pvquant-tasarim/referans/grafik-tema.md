@@ -35,3 +35,18 @@ ve anomali bantları; eksen/grid/stroke aynı jeton setinden; SSR yok → lazy i
 P10–P90: stack hilesi (görünmez taban + dolgu) ya da custom series; dış bant soluk
 (`--chart-band-*`), iç P25–P75 koyu (`--chart-band2-*`), P50 çizgisi ayrı; geçmiş/gelecek
 ton ayrımı future/past jetonlarıyla; «şimdi» çizgisi `--chart-now`.
+
+## Solargis grafik dili (26.12.2026, ürün sahibi kararı — müşteri paneli)
+
+Kaynak ölçüm: [solargis-pdf.md](solargis-pdf.md) «4. Geometri». Değerler `index.css` `--chart-*`, `--ch-*`, `--seri-*` jetonlarında; tema kurucusu `web/src/grafik/tema.ts`.
+
+1. **Izgara:** yalnız yatay, 1 px kıl çizgi (`--chart-grid`; PDF #E6E6E6). Dikey ızgara, eksen çizgisi ve çentik yok.
+2. **Taban:** y = 0 çizgisi koyu ve keskin (`--chart-baseline`; PDF #333333, 1 px).
+3. **Yazı:** eksen, etiket, lejant ve ipucu IBM Plex Sans; eksen 12–13 px (PDF 6 pt'nin okunur eşi), birim y ekseninde köşeli ayraçla.
+4. **Seri paleti:** tahmin = GHI mavisi `--chart-p50-future`; gerçekleşen = amber `--chart-actual`; uzun dönem beklenen üretim = PVOUT mercanı `--ch-cubuk` /
+   `--seri-pvout`; belirsizlik = soğuk gri bantlar (dış açık, iç koyu); ortalama ve min/maks bıyığı arduvaz `--seri-ref`; en uygun / GTI = yeşil.
+5. **Çubuk:** düz dolgu, köşesiz (`borderRadius` yazılmaz); yığında dilimler arası 1 px yüzey rengi ayraç.
+6. **Çizgi:** seri 2 px, ikincil 1 px; veri imi 4 px daire; gölge ve ışıma yok.
+7. **Lejant:** grafiğin ALTINDA, ortalı, yatay; örnek 8 px kare (çubuk), kısa çizgi (çizgi) ya da daire.
+8. **İpucu kutusu:** yüzey jetonu, 1 px güçlü çerçeve, köşesiz, gölgesiz (`tooltipKutusu`).
+

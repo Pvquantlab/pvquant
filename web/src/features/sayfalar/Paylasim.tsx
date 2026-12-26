@@ -118,7 +118,7 @@ function Paylasimlar({ santraller }: { santraller: { id: string; ad: string }[] 
             </table></div>
           )}
           {acik && (
-            <div style={{ marginTop: 10, padding: 10, border: "1px solid var(--kenar)", borderRadius: 8, background: "var(--yuzey2)" }}>
+            <div style={{ marginTop: 10, padding: 10, border: "1px solid var(--kenar)", borderRadius: "var(--rk)", background: "var(--yuzey2)" }}>
               <div className="t-ikincil" style={{ marginBottom: 6, display: "flex", justifyContent: "space-between", gap: 8 }}>
                 <span><Meta items={[<strong key="ad">{acik.veri.santral}</strong>, etiket(`${acik.tur}:oku`)]} /></span>
                 <button className="dugme kucuk" onClick={() => setAcik(null)}>Kapat</button>

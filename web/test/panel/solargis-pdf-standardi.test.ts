@@ -1,0 +1,116 @@
+/** Solargis PDF standardı (26.12.2026, ürün sahibi kararı) — bekçi. Müşteri panelinin yazı tipi, paleti, geometrisi ve grafik dili Masaüstündeki
+ *  üç Solargis Evaluate PDF'inden ÖLÇÜLEREK alınmıştır (.claude/skills/pvquant-tasarim/referans/solargis-pdf.md). Bu dosya ölçülen değerlerin kodda
+ *  durduğunu, belgeyle aynı olduğunu, platform / giriş / vitrin yüzlerine sızmadığını ve veri renk sözleşmesinin (mavi = tahmin, amber = yalnız
+ *  gerçekleşen) korunduğunu doğrular. Kaynak metni ve hesap: tarayıcı gerekmez. */
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const oku = (yol: string) => readFileSync(new URL(yol, import.meta.url), "utf8");
+const yorumsuz = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
+const css = oku("../../src/index.css");
+const blok = (bas: string) => { const i = css.indexOf(bas); assert.ok(i >= 0, `blok bulunamadı: ${bas}`); return yorumsuz(css.slice(i, css.indexOf("\n}", i))); };
+const jetonlar = (b: string) => new Map([...b.matchAll(/(?<![a-z0-9-])(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const));
+const ACIK = jetonlar(blok(":root {")), KOYU = jetonlar(blok('[data-tema="koyu"] {'));
+const SABIT_ACIK = jetonlar(blok(':root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {'));
+const belge = oku("../../../.claude/skills/pvquant-tasarim/referans/solargis-pdf.md");
+const rapor = yorumsuz(oku("../../src/shell/rapor.css"));
+const KAPSAM = ':where(:root:not([data-yuz="platform"]) .kabuk)';
+
+type Renk = [number, number, number, number];
+const renk = (v: string): Renk => {
+  const h = /^#([0-9a-f]{6})$/i.exec(v); if (h) return [parseInt(h[1].slice(0, 2), 16), parseInt(h[1].slice(2, 4), 16), parseInt(h[1].slice(4, 6), 16), 1];
+  const m = /^rgba?\(([^)]+)\)$/.exec(v); assert.ok(m, `renk çözülemedi: ${v}`); const p = m[1].split(",").map((x) => Number(x.trim())); return [p[0], p[1], p[2], p[3] ?? 1];
+};
+const parlaklik = (c: number[]) => { const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+const ustune = (u: Renk, a: Renk): Renk => [u[0] * u[3] + a[0] * (1 - u[3]), u[1] * u[3] + a[1] * (1 - u[3]), u[2] * u[3] + a[2] * (1 - u[3]), 1];
+const kontrast = (a: Renk, b: Renk) => { const x = parlaklik(a), y = parlaklik(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+test("PDF'ten ölçülen açık yüz değerleri jeton katmanında birebir ve adli çıkarım belgesinde yazılı", () => {
+  // [jeton, PDF değeri] — referans/solargis-pdf.md «3. Renk — açık yüz» tablosu
+  const OLCUM: [string, string][] = [
+    ["--kart", "#FFFFFF"], ["--zemin", "#F4F5F7"], ["--dolgu-hafif", "#F4F5F7"], ["--tablo-bas", "#EEEEEE"], ["--dolgu", "#EDEFF1"],
+    ["--metin", "#000000"], ["--ikincil", "#555555"], ["--soluk", "#656565"],
+    ["--kenar-guclu", "#AAAAAA"], ["--kenar", "#D0D5DB"], ["--kenar-hafif", "#E6E6E6"], ["--kural", "#333333"],
+    ["--vurgu", "#16253B"], ["--vurgu-2", "#364863"], ["--mercan", "#E44848"], ["--hata", "#CC0000"],
+    ["--chart-grid", "#E6E6E6"], ["--chart-baseline", "#333333"], ["--chart-limit", "#4B5B75"], ["--chart-p50-future", "#517FDB"],
+    ["--seri-pvout", "#E44848"], ["--seri-ghi", "#517FDB"], ["--seri-dni", "#F9824A"], ["--seri-dif", "#66D4CC"], ["--seri-gti", "#71BF39"],
+    ["--seri-optimum", "#58AC27"], ["--seri-kirpma", "#FFB32D"], ["--seri-gece", "#A5ADBA"], ["--seri-ref", "#16253B"], ["--ch-cubuk", "#E44848"],
+    ["--isi-1", "#BCCEC1"], ["--isi-2", "#FDE19C"], ["--isi-3", "#FFBE8C"], ["--isi-4", "#F2906D"], ["--isi-5", "#E7695D"],
+  ];
+  for (const [j, v] of OLCUM) { assert.equal(ACIK.get(j), v, `${j} açık`); assert.ok(belge.includes("`" + v + "`"), `solargis-pdf.md: ${v} (${j}) ölçüm tablosunda yok`); }
+  // belirsizlik bantları PDF'in p01–p99 / p10–p90 grileri (%80 saydam)
+  assert.equal(ACIK.get("--chart-band-future"), "rgba(223,226,231,.8)"); assert.equal(ACIK.get("--chart-band2-future"), "rgba(208,213,219,.8)");
+  for (const v of ["#DFE2E7", "#D0D5DB"]) assert.ok(belge.includes(v), `solargis-pdf.md: bant grisi ${v}`);
+  // yazı tipi: PDF'te gömülü aile, panelin ilk ailesi
+  assert.match(belge, /\*\*IBM Plex Sans\*\*: Regular \(400\), Medium \(500\), SemiBold \(600\), Bold \(700\)/);
+  assert.match(ACIK.get("--font")!, /^'IBM Plex Sans'/); assert.equal(ACIK.get("--display"), ACIK.get("--font"));
+});
+
+test("geometri: kap 0 px, kontrol ve etiket 2 px; gölge jetonları kapalı (iki tema)", () => {
+  assert.equal(ACIK.get("--rk"), "0px"); for (const j of ["--r", "--r-hap", "--r-etiket"]) assert.equal(ACIK.get(j), "2px", j);
+  for (const j of ["--r", "--rk", "--r-hap", "--r-etiket"]) assert.ok(!KOYU.has(j), `${j} temaya göre değişmez`);
+  for (const j of ["--golge-menu", "--golge-kutu"]) { assert.equal(ACIK.get(j), "none", `${j} açık`); assert.equal(KOYU.get(j), "none", `${j} koyu`); }
+  // platform, giriş ve vitrin eski köşe ve gölgede kalır (sızma yok)
+  assert.equal(SABIT_ACIK.get("--r"), "8px"); assert.equal(SABIT_ACIK.get("--rk"), "12px"); assert.equal(SABIT_ACIK.get("--r-hap"), "999px");
+  assert.equal(SABIT_ACIK.get("--golge-menu"), "0 4px 14px rgba(0,0,0,.12)"); assert.equal(SABIT_ACIK.get("--t-baslik"), "28px"); assert.equal(SABIT_ACIK.get("--chart-p50-future"), "#2D6FB5");
+});
+
+test("veri renk sözleşmesi korunur: tahmin mavi, gerçekleşen amber, belirsizlik nötr gri, beklenen üretim mercan (iki tema, grafik nesnesi ≥ 3 : 1)", () => {
+  for (const [ad, j] of [["açık", ACIK], ["koyu", KOYU]] as const) {
+    const al = (n: string) => { const v = j.get(n); assert.ok(v, `${n} ${ad} yüzde yok`); return renk(v); };
+    const yuzey = al("--chart-surface");
+    const tahmin = al("--chart-p50-future"), gercek = al("--chart-actual"), mercan = al("--ch-cubuk");
+    assert.ok(tahmin[2] > tahmin[0] + 60 && tahmin[2] > tahmin[1], `${ad}: tahmin mavi ailede (${j.get("--chart-p50-future")})`);
+    assert.ok(gercek[0] > gercek[2] + 100 && gercek[1] > gercek[2] + 60, `${ad}: gerçekleşen amber ailede (${j.get("--chart-actual")})`);
+    assert.ok(mercan[0] > mercan[1] + 80 && mercan[0] > mercan[2] + 80, `${ad}: beklenen üretim mercan ailede`);
+    assert.notEqual(j.get("--chart-p50-future"), j.get("--chart-actual"));
+    for (const b of ["--chart-band-future", "--chart-band2-future", "--chart-band-past", "--chart-band2-past"]) { const c = al(b); assert.ok(Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) <= 24, `${ad}: ${b} nötr gri (renk taşımaz)`); assert.ok(c[3] < 1, `${b} saydam katman`); }
+    for (const s of ["--chart-p50-future", "--chart-p50-past", "--chart-actual", "--ch-cubuk", "--ch-dusuk", "--chart-limit", "--chart-now", "--chart-baseline", "--seri-pvout", "--seri-ghi"]) {
+      const k = kontrast(ustune(al(s), yuzey), yuzey); assert.ok(k >= 3, `${ad}: ${s} grafik yüzeyinde ${k.toFixed(2)} < 3`);
+    }
+    for (const s of ["--chart-axis-text", "--chart-unit", "--chart-muted", "--chart-p50-strong"]) { const k = kontrast(al(s), yuzey); assert.ok(k >= 4.5, `${ad}: ${s} metin ${k.toFixed(2)} < 4,5`); }
+    // ısı tablosu hücre metni her rampa basamağında okunur
+    for (const b of ["--isi-1", "--isi-2", "--isi-3", "--isi-4", "--isi-5"]) assert.ok(kontrast(al("--isi-metin"), al(b)) >= 4.5, `${ad}: ${b} üstünde metin`);
+  }
+  // koyu yüzde seri renkleri PDF değerinde (ayrı koyu palet uydurulmaz)
+  for (const s of ["--seri-pvout", "--seri-ghi", "--seri-dni", "--seri-dif", "--seri-gti", "--seri-optimum", "--seri-kirpma", "--seri-gece", "--ch-cubuk", "--chart-p50-future"]) assert.equal(KOYU.get(s), ACIK.get(s), `${s} iki temada aynı PDF değeri`);
+  assert.equal(KOYU.get("--chart-actual"), "#FFB32D", "koyu yüzde gerçekleşen = PDF amberi");
+});
+
+test("rapor katmanı (shell/rapor.css): yalnız müşteri kabuğuna kapsamlı, tembel parçada; platform, giriş ve vitrin okumaz", () => {
+  // her kural müşteri kabuğu kapsamında başlar (virgüllü seçicinin her kolu dahil); @media içinde de aynı
+  const kurallar = [...rapor.replace(/@media[^{]+\{/g, "").matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter(Boolean);
+  assert.ok(kurallar.length >= 60, `kural sayısı ${kurallar.length}`);
+  for (const k of kurallar) for (const kol of k.split(/,\s*(?=:where)/)) assert.ok(kol.trim().startsWith(KAPSAM), `rapor.css: kapsam dışı seçici «${kol.trim().slice(0, 80)}»`);
+  assert.doesNotMatch(rapor, /\.giris|\.vt\b|\.vt-|\[data-yuz="platform"\]\s+[.\w]/, "giriş, vitrin ya da platform seçicisi yok");
+  // yükleme: yalnız panel kabuğunun tembel parçası
+  const stil = oku("../../src/shell/panelStil.ts");
+  assert.match(stil, /import "\.\.\/ui\/ui\.css";[\s\S]*import "\.\/rapor\.css";/, "ui.css önce, rapor katmanı sonra");
+  for (const giris of ["../../index.html", "../../src/main.tsx", "../../src/App.tsx", "../../src/index.css", "../../src/shell/Kabuk.tsx", "../../src/features/vitrin/Vitrin.tsx", "../../src/features/giris/Giris.tsx",
+    "../../src/features/giris/ParolaYenile.tsx", "../../src/features/yonetim/Yonetim.tsx", "../../src/features/yonetim/PlatformKabugu.tsx"]) assert.doesNotMatch(oku(giris), /rapor\.css/, `${giris}: rapor katmanını yüklemez`);
+  // katman, PDF tablo dilini taşır: gri başlık, 1 px güçlü kural, sakin kritik etiket, gölgesiz parçalı seçim
+  assert.match(rapor, /table\.veri th \{ background: var\(--tablo-bas\); color: var\(--metin\); font-weight: 600;[^}]*border-top: 1px solid var\(--kenar-guclu\); border-bottom: 1px solid var\(--kenar-guclu\); \}/);
+  assert.match(rapor, /table\.veri td \{[^}]*border-bottom: 1px solid var\(--kenar-guclu\); \}/);
+  assert.match(rapor, /\.rozet-kritik \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); box-shadow: inset 0 0 0 1px var\(--uyari-metin\); \}/);
+  assert.match(rapor, /\.sekme button\[aria-pressed="true"\] \{[^}]*box-shadow: none; \}/);
+});
+
+test("müşteri kaynaklarında eski süs kalmadı: satır içi gradyan, gölge ve 2 px üstü köşe yok; grafik çubukları köşesiz", () => {
+  const dosyalar: string[] = [];
+  const gez = (d: string) => { for (const a of readdirSync(d)) { const y = join(d, a); if (statSync(y).isDirectory()) { if (!/\/(vitrin|yonetim|giris)$/.test(y)) gez(y); } else if (/\.tsx?$/.test(a)) dosyalar.push(y); } };
+  for (const kok of ["../../src/features/", "../../src/grafik/", "../../src/ui/", "../../src/shell/", "../../src/lib/"]) gez(fileURLToPath(new URL(kok, import.meta.url)));
+  assert.ok(dosyalar.length >= 100, `dosya sayısı ${dosyalar.length}`);
+  for (const y of dosyalar) {
+    const k = readFileSync(y, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const ad = y.slice(y.indexOf("/src/") + 1);
+    assert.doesNotMatch(k, /boxShadow\s*:\s*["'`](?!none)/, `${ad}: satır içi gölge`);
+    assert.doesNotMatch(k, /backdropFilter|textShadow/, `${ad}: cam ya da metin gölgesi`);
+    for (const m of k.matchAll(/borderRadius\s*:\s*(\[[^\]]*\]|"[^"]*"|'[^']*'|[\d.]+)/g)) {
+      const sayilar = [...m[1].matchAll(/[\d.]+/g)].map((x) => Number(x[0])); const jetonlu = /var\(--r/.test(m[1]) || /%/.test(m[1]);
+      assert.ok(jetonlu || sayilar.every((n) => n <= 2), `${ad}: 2 px üstü köşe «${m[0]}»`);
+    }
+  }
+});

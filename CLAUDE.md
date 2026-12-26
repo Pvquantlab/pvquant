@@ -11,24 +11,40 @@ nihai seçim `frontend-design` ilkeleriyle gerekçelendirilir ve `pvquant-tasari
 jetonlarına bağlanır; üretim sonrası `web-design-guidelines` denetiminden geçer.
 İki skill'e birden «stili sen seç» dedirtilmez.
 
-## Rapor dili (Faz 2, 25.12.2026) — müşteri panelinin tasarım sözleşmesi
+## Rapor dili — Solargis PDF standardı (26.12.2026) — müşteri panelinin tasarım sözleşmesi
+
+Ürün sahibi kararı: müşteri panelinin TAMAMI (kabuk + 18 sayfa + grafikler) Masaüstündeki üç Solargis Evaluate PDF'inin yazı tipi, palet,
+tablo ve grafik diliyle çizilir. Değerler tahmin değil ÖLÇÜMDÜR: `.claude/skills/pvquant-tasarim/referans/solargis-pdf.md` (adli çıkarım).
+Yalnız tasarım dili alınır; Solargis logosu, adı ve metni panele taşınmaz. Faz 2'nin (25.12.2026) jeton katmanı bu standardın tabanıdır.
 
 Müşteri paneli tek jeton katmanından çizilir: `web/src/index.css` ilk iki blok (açık `:root`, koyu `[data-tema="koyu"]`).
-Değer tablosu ve gerekçeler: `.claude/skills/pvquant-tasarim/referans/jetonlar.md` «Rapor dili»; bileşen kuralları:
-`referans/bilesen-dili.md` «Rapor bileşenleri». Aşağıdaki kurallar testle zorlanır (`web/test/panel/faz2-tasarim-sistemi.test.ts`):
+Değer tablosu ve gerekçeler: `referans/jetonlar.md` «Rapor dili» ve «Solargis PDF standardı»; bileşen kuralları: `referans/bilesen-dili.md`
+«Rapor bileşenleri»; grafik dili: `referans/grafik-tema.md` «Solargis grafik dili». Aşağıdaki kurallar testle zorlanır
+(`web/test/panel/faz2-tasarim-sistemi.test.ts`, `web/test/panel/solargis-pdf-standardi.test.ts`):
 
-- **Jeton dışı değer yok.** Renk, yazı tipi, punto ve köşe yalnız `var(--…)`. `web/src/ui/` ve yeniden tasarlanan ekran CSS'lerinde
-  ham renk, gradyan, cam ve jeton dışı gölge yazılmaz; bu dosyalar jeton TANIMLAMAZ. Yeni ekranın CSS'i testteki `RAPOR_STILLERI`
-  listesine eklenir.
-- **Yazı tipi IBM Plex Sans** (400 / 500 / 600 / 700), sayılar `tabular-nums`. Dosyalar yalnız `web/src/shell/panelStil.ts` tembel
-  parçasında: vitrin, giriş ekranı ve `index.html` Plex Sans yüklemez; Google Fonts yok.
-- **Köşe 3 px** (`--r`, `--rk`), durum etiketi 2 px (`--r-etiket`). **12 px altında metin yok.**
+- **Jeton dışı değer yok.** Renk, yazı tipi, punto ve köşe yalnız `var(--…)`. `web/src/ui/`, `web/src/shell/rapor.css` ve ekran CSS'lerinde
+  ham renk, gradyan, cam ve gölge yazılmaz; bu dosyalar jeton TANIMLAMAZ. Yeni ekranın CSS'i testteki `RAPOR_STILLERI` listesine eklenir.
+- **Yazı tipi IBM Plex Sans** (400 / 500 / 600 / 700; PDF'te gömülü aile), sayılar `tabular-nums`. Dosyalar yalnız `web/src/shell/panelStil.ts`
+  tembel parçasında: vitrin, giriş ekranı ve `index.html` Plex Sans yüklemez; Google Fonts yok.
+- **Köşe 0 / 2 px:** kap (kart, rapor yaprağı, tablo, menü, pencere) `--rk` 0; kontrol (düğme, girdi, parçalı seçim) `--r` 2; durum etiketi
+  `--r-etiket` 2. Gerçek daire (nokta, avatar) dışında 2 px üstü köşe yok. **Gölge yok** (`--golge-*` = `none`); yükseltilmiş yüzeyi 1 px
+  güçlü çerçeve ayırır. **12 px altında metin yok.**
+- **Tek tip ölçeği** (PDF pt × 1,556, taban 12 px): sayfa başlığı 22 · bölüm ve kart başlığı 17 · gövde 14 · ikincil 13 · tablo 12,5 ·
+  mikro etiket 12 · özet sayısı 28. Eski `--t-*` adları aynı değerleri taşır; ayrı «taşınmamış sayfa» ölçeği kalmadı.
 - **Mürekkep:** `--metin` / `--ikincil` / `--soluk` her yüzeyde ≥ 4,5 : 1; `--silik` yalnız kart yüzeyinde. Kontrol sınırı ≥ 3 : 1.
-- **Bileşenler `web/src/ui/`'den:** `Kart`, `Rozet`, `Dugme`, `Girdi` / `Alan`, `OnayKutusu`, `Tablo`, `Bilgi`, `Acilir`. Ekranın kök
-  öğesi `ui` sınıfını taşır; ortak stil `ui/ui.css` panel kabuğuyla iner, ekran kendi CSS'inde yalnız yerleşimini yazar. Eski
-  `features/sayfalar/parcalar.tsx` yeniden tasarlanmamış sayfalar içindir: yeni ekran onu değil `src/ui`'yi kullanır.
-- **Platform (`/yonetim`), giriş ekranları ve vitrin Faz 2 öncesi değerlerde sabittir** (`index.css` iki `:where()` bloğu). Müşteri
-  jetonunun değerini değiştiren iş, eski değeri o bloğa ve testteki tabloya ekler.
+- **Tablo:** yalnız yatay 1 px kural (`--kenar-guclu`), gri başlık satırı (`--tablo-bas`), sayılar sağa hizalı ve `tabular-nums`; tablo etiketi
+  üstte («Tablo 2.1 Başlık»), not altta kutusuz (`Dipnot`). Parametre tablosu (ad · değer) `ParametreTablosu`.
+- **Grafik:** yalnız yatay kıl ızgara (`--chart-grid`), koyu taban çizgisi (`--chart-baseline`), düz köşesiz çubuk, altta ortalı lejant, gölgesiz
+  köşesiz ipucu kutusu. Seri paleti PDF'ten: tahmin = GHI mavisi, gerçekleşen = amber, uzun dönem beklenen üretim = PVOUT mercanı, belirsizlik
+  bandı = soğuk gri. «Mavi = tahmin, amber = yalnız gerçekleşen» sözleşmesi aynen geçerli.
+- **Bileşenler `web/src/ui/`'den:** `Kart`, `Rozet`, `Dugme`, `Girdi` / `Alan`, `OnayKutusu`, `Tablo`, `Bilgi`, `Acilir` ve rapor yapısı için
+  `RaporYapragi`, `Bolum`, `Dipnot`, `OkBaglanti`, `OzetBandi`, `OzetOlcut`, `Durum`, `AdimHatti`, `ParametreTablosu`. Ekranın kök öğesi `ui`
+  sınıfını taşır; ortak stil `ui/ui.css` panel kabuğuyla iner, ekran kendi CSS'inde yalnız yerleşimini yazar. Eski
+  `features/sayfalar/parcalar.tsx` sınıfları (`.kart`, `.kpi`, `table.veri`, `.rozet`, `.dugme` …) müşteri panelinde `shell/rapor.css`
+  katmanıyla aynı rapor diline çevrilir; yeni ekran `src/ui`'yi kullanır.
+- **Platform (`/yonetim`), giriş ekranları ve vitrin Faz 2 öncesi değerlerde sabittir** (`index.css` iki `:where()` bloğu; `rapor.css`
+  kuralları `:root:not([data-yuz="platform"]) .kabuk` kapsamındadır). Müşteri jetonunun değerini değiştiren iş, eski değeri o bloğa ve
+  testteki tabloya ekler.
 - **Türkçe arayüz dili:** görünür metinde iç terim yok (`web/test/panel/dil.test.ts` sözlüğü: «künye» yerine «santral bilgileri»,
   «zarf» yerine «aralık» …). Yeni her bileşen ve ekran dosyası o testin dosya listesine eklenir. Tarih `gg.aa.yyyy`, sayı Türkçe
   biçimde, birim ayrı ve soluk; etiket içine cümle yazılmaz; tire yalnız değer yerinde.

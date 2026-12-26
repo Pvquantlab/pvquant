@@ -57,12 +57,12 @@ export function Kpi({ etiket, deger, birim, alt, ton, ikinci, bilgi, birincil }:
   // icin; verilmezse davranis birebir eski hali (geriye uyumlu).
   // v2.264: "uyari" tonu — amber gerçekleşen mürekkebi olduğundan, açık alarm/gecikme gibi
   // dikkat KPI'ları kırmızı --uyari ailesini kullanır.
+  // Solargis PDF standardı (26.12.2026): ton, müşteri panelinde 3 px üst durum çizgisidir (dolgu geçişi yok). Değerler jetondan: platform yüzü
+  // --kpi-ton-* jetonlarının önceki değerini (yumuşak geçişli dolgu, 1 px çizgi) sabit bloktan okur ve değişmez.
   const st = ton === "amber"
-    ? { borderColor: "var(--amber)",
-        background: "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)" }
+    ? { borderColor: "var(--amber)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-amber)" }
     : ton === "uyari"
-    ? { borderColor: "var(--uyari)",
-        background: "linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%)" }
+    ? { borderColor: "var(--uyari)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-uyari)" }
     : undefined;
   return (
     <div className={birincil ? "kpi birincil" : "kpi"} style={st}>
@@ -162,7 +162,7 @@ export function KunyeIskeleti({ etiketler, notSatir = 1 }: { etiketler: readonly
  *  ikinci değer ve alt satır(lar) çubuk. Etiket veriye bağlıysa verilmez → çubuk. */
 export function KpiIskeleti({ etiket, bilgi, ton, ikinci, alt = 2 }: { etiket?: string; bilgi?: string; ton?: "amber"; ikinci?: boolean; alt?: 0 | 1 | 2 }) {
   return (
-    <div className="kpi" style={ton === "amber" ? { borderColor: "var(--amber)", background: "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)" } : undefined}>
+    <div className="kpi" style={ton === "amber" ? { borderColor: "var(--amber)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-amber)" } : undefined}>
       <div className="kpi-et">{etiket ? (bilgi ? <BilgiliEtiket metin={etiket} bilgi={bilgi} /> : etiket) : <span className="iskelet-alan iskelet-cubuk" style={{ width: "62%" }} aria-hidden="true" />}</div>
       <div className="kpi-dg" aria-hidden="true"><span className="iskelet-alan iskelet-cubuk" style={{ width: "58%", height: 30 }} /></div>
       {ikinci && <div className="kpi-ikinci" aria-hidden="true"><span className="iskelet-alan iskelet-cubuk" style={{ width: "44%", height: 18 }} /></div>}

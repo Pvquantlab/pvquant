@@ -53,7 +53,6 @@ export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260
       series: [{
         type: "bar", barMaxWidth: 34,
         data: degerler.map((v, i) => ({ value: v, itemStyle: {
-          borderRadius: [2, 2, 0, 0],
           color: !tam(i) ? (oku("--ch-eksik") || `rgba(${nr},.18)`)
                : i === enDusuk ? (oku("--ch-dusuk") || "#A8A296")
                : i === vurguIdx ? oku("--cubuk-vurgu")

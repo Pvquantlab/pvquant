@@ -24,7 +24,19 @@ bileşenin görünüşünü kopyalamaz. Bileşenler stil içe aktarmaz (Node'da 
 | `Bilgi` | uzun açıklama: ⓘ düğmesinin arkasındaki kutu (sayfa gövdesine bağlanır; Esc, dışarı tıklama, kaydırma kapatır) | karar için gereken bilgi kutuya saklanmaz; görünür kalır |
 | `Acilir` | seçim listesi: yalnız-seçim birleşik kutusu (klavye, yazarak atlama, gruplu seçenek) | serbest metin araması gerekmiyorsa; iki seçenekli durumda parçalı düğme ya da onay kutusu |
 
-Eski `features/sayfalar/parcalar.tsx` (`Kart`, `Kpi`, `Sayfa` …) taşınmamış sayfaların parçasıdır ve aynen durur; yeni ekran onu değil
+**Rapor yapısı (Solargis PDF standardı, 26.12.2026)** — kaynak düzen: PDF'in bölüm başlığı + güçlü kuralla başlayan tablo + kutusuz «Notes:» satırı.
+
+| Bileşen | Ne zaman | Ne zaman KULLANMA / kural |
+|---|---|---|
+| `RaporYapragi` · `Bolum` | sayfa tek beyaz yapraktır; bölüm = numarasız tipografik başlık + kısa açıklama + sağda durum, altında güçlü üst kuralla başlayan içerik, en altta not satırı | kart ızgarası (2 × 2) kurulmaz; bölüm kutuya alınmaz; boş bölümde ölü boşluk bırakılmaz |
+| `OzetBandi` · `OzetOlcut` | sayfanın yönetici özeti: 3–5 ölçüt tek yüzeyde, sayı 28 px; dikkat / kritik hücrede 3 px üst çizgi + aynı hücrede durum sözcüğü | kayıt yokken kısa «kayıtlı sonuç yok»; uzun neden bölümde. Renk tek başına bırakılmaz |
+| `Durum` | nokta + sözcük (hap değil): `ok`, `dikkat`, `kritik`, `notr` (içi boş halka: bekliyor, doğrulanamadı) | sözcük her zaman yazılır; etiket gerekiyorsa `Rozet` |
+| `AdimHatti` | sıralı süreç (ör. KGÜP: tahmin → dosya → beyan → kabul): yatay eşit sütunlar, her adımda ad + durum + kısa not | sırasız liste için kullanılmaz; dar ekranda alt alta iner |
+| `ParametreTablosu` | ad · değer çiftleri (PDF Ek I): başlıksız iki sütun, her satırın altında 1 px kural | sayısal karşılaştırma için `Tablo`; uzun açıklama değerin ALTINDA (`not`) |
+| `Dipnot` · `OkBaglanti` | tablonun altındaki kutusuz not satırı (yasal ve yöntem notu) · başka sayfaya götüren oklu bağlantı (sağ altta) | renkli uyarı kutusu yok; karar için gereken bilgi dipnota saklanmaz |
+| `Rozet ton="kritik"` | hizmeti durduran sorun: sakin ton (açık zemin + kırmızı mürekkep + 1 px çerçeve) | dolu kırmızı hap yok |
+
+Eski `features/sayfalar/parcalar.tsx` (`Kart`, `Kpi`, `Sayfa` …) sınıfları müşteri panelinde `web/src/shell/rapor.css` katmanıyla aynı rapor diline çevrilir; yeni ekran onu değil
 `src/ui`'yi kullanır, eski bileşen yeni ekrana KOPYALANMAZ. Yeni bir ortak bileşen gerekiyorsa `src/ui`'ye eklenir, stili `ui.css`'e
 (`.ui` kapsamı, `ui-` öneki), dosyası `web/test/panel/dil.test.ts` listesine girer. İlk örnek ekran: `features/santralim/VeriSaha.tsx`.
 

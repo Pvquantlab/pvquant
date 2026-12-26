@@ -312,7 +312,7 @@ function PortfoyTaslagi({ plantId }: { plantId: string }) {
 function ProgramIskeleti() {
   return (
     <div className="iskelet-govde" role="status" aria-live="polite" aria-label="Yükleniyor">
-      <div className="program-ozet"><span className="iskelet-alan" style={{ height: 30, width: 150 }} /><span className="iskelet-alan" style={{ height: 14, width: 200 }} /><span className="iskelet-alan" style={{ height: 22, width: 240, borderRadius: 999 }} /></div>
+      <div className="program-ozet"><span className="iskelet-alan" style={{ height: 30, width: 150 }} /><span className="iskelet-alan" style={{ height: 14, width: 200 }} /><span className="iskelet-alan" style={{ height: 22, width: 240, borderRadius: "var(--r-etiket)" }} /></div>
       <div className="dugme-grubu">
         <div><span className="iskelet-alan" style={{ height: 12, width: 110 }} /><span className="iskelet-alan" style={{ height: 34, width: 300 }} /></div>
         <div><span className="iskelet-alan" style={{ height: 12, width: 110 }} /><span className="iskelet-alan" style={{ height: 34, width: 320 }} /></div>

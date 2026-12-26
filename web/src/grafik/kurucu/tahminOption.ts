@@ -196,7 +196,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     }
     const cubuk = (ad: string, renk: string, sec: (d: (typeof gunler)[number], i: number) => number | null, genislik: string, z: number): SeriesOption => ({
       name: ad, type: "bar", barWidth: genislik, barGap: "-100%", barCategoryGap: "32%", z, silent: false,
-      itemStyle: { color: renk, borderRadius: [2, 2, 0, 0] },
+      itemStyle: { color: renk },
       data: gunler.map((d, i) => { const v = sec(d, i); return v === null ? null : d.kismi ? { value: v, itemStyle: { opacity: 0.55 } } : v; }) as never,
     });
     if (st.gunlukAralikCubugu) {
@@ -358,7 +358,7 @@ export function tahminOption(g: TahminGirdi, t: GrafikTema): TahminKurulum {
     graphic: acKw !== null && !gunluk ? [{
       type: "text", right: (g.dar ? 12 : 16) + 6, top: 34 + g.cizimYuksekligiPx * (1 - acKw / tavanKw) - (g.dar ? 20 : 24),
       style: { text: `AC sınırı ${gucYaz(acKw, birim)}`, fill: t.renk.sinir, font: `500 ${g.dar ? t.punto.eksenDar : 12}px ${t.font}`,
-               backgroundColor: t.renk.yuzey, borderColor: t.renk.sinir, borderWidth: 1, borderRadius: 4, padding: [2, 6] }, silent: true, z: 50,
+               backgroundColor: t.renk.yuzey, borderColor: t.renk.sinir, borderWidth: 1, borderRadius: 0, padding: [2, 6] }, silent: true, z: 50,
     }] : [],
     xAxis: [{
       type: "category", data: cats, boundaryGap: false,

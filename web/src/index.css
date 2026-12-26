@@ -12,19 +12,19 @@
      başarı (--basari-*) · uyarı (--uyari-amber-*) · kritik (--kritik / --uyari ailesi). Yeşil artık yalnız marka ve başarı anlamı taşır. */
   --vurgu: #16253B; --vurgu-metin: #364863; --vurgu-zemin: rgba(22,37,59,.08); --vurgu-r: 22,37,59;   /* Faz 2 (25.12.2026): etkileşim rengi rapor laciverti; bağlantı arduvaz (kartta 9,3 · zeminde 8,5) */
   --basari-zemin: #E8F3EC;                                                                              /* sağlıklı rozet zemini; metin --basari-metin 6,3 */
-  --kritik: #B3452B; --kritik-metin: #FFFFFF;                                                           /* dolu kritik rozet 5,5 */
+  --kritik: #CC0000; --kritik-metin: #FFFFFF;                                                           /* dolu kritik rozet 5,5 */
   --uyari-amber: #B86F05; --uyari-amber-zemin: #FBF0DC; --uyari-amber-metin: #8A5206;                   /* uyarı rozeti 5,7 · eylem metni beyazda 6,4; grafik amberiyle AYRI (jetonlar.md) */
   --marka-r: 14,124,90;
-  --notr: #64748B; --notr-acik: #94A3B8; --notr-r: 100,116,139;
+  --notr: #4B5B75; --notr-acik: #A5ADBA; --notr-r: 75,91,117;
   --amber: #E8940A; --amber-zemin: #FDF1DE; --amber-r: 232,148,10;
   --amber-metin: #9A5C07;   /* amber ailesinin METIN icin okunur tonu (4.5:1) */
-  --uyari: #B3452B; --uyari-zemin: #FBEEEA;   /* 07.12 Paket 1: kritik kırmızı tek ton (#C9502E 4,50 sınırdaydı) */
+  --uyari: #CC0000; --uyari-zemin: #FBEAEA;   /* 07.12 Paket 1: kritik kırmızı tek ton (#C9502E 4,50 sınırdaydı) */
   --basari: #15803D;
   /* v2.309 — amber ailesindeki (yukarıdaki --amber-metin) ayrımın aynısı: dolgu/çizgi
      mürekkebi 3:1 eşiğine, METİN 4,5:1 eşiğine tabidir. Ölçüldü (WCAG 2.1):
      --uyari #C9502E beyaz kartta 4,50 (kıl payı) ama kendi rozet zemininde 3,97 — düşüyor.
      --uyari-metin #B8421F: beyaz kart 5,47 · rozet zemini 4,83. */
-  --uyari-metin: #B3452B;   /* 07.12 Paket 1: kritik/tehlike metni = --kritik (beyazda 5,5) */
+  --uyari-metin: #CC0000;   /* 07.12 Paket 1: kritik/tehlike metni = --kritik (beyazda 5,5) */
   --basari-metin: #166534;   /* 07.12 Paket 1: başarı mürekkebi (rozet zemini 6,3 · beyaz 7,0) */
   /* 22.10.2026 — TEK TASARIM SİSTEMİ (docs/PANEL-TASARIM-2026-10-22.md): panel, vitrinin jua katmanıyla
      (vitrin.css «JUA KATMANI») aynı mürekkep merdivenini konuşur — metin #0B0E15, gövde #404551, soluk #5B6270
@@ -32,23 +32,23 @@
      Açık zemin nötr gri #E8EAEE: E2'nin mavi-gri kâğıdı (#E3E9F2) vitrinde karşılığı olmayan tek renkti; opak beyaz
      kart/zemin ayrımı 1,20 ile v2.305 hedefinin (≥1,15) üstünde kalır. Kenar #D9DBE1 (zeminde 1,24 görünür). */
   --zemin: #F4F5F7; --kart: #FFFFFF; --yuzey: rgba(22,37,59,.05); --yuzey2: rgba(22,37,59,.08);   /* Faz 2 (25.12.2026): nötr rapor zemini; kart ayrımını ince çizgi taşır (kenar/kart 1,46); tint tabanı lacivert */
-  --metin: #000000; --ikincil: #555555; --soluk: #636363;   /* Faz 2: rapor mürekkebi. Soluk her yüzeyde ≥4,5: zemin 5,5 · kart 6,0 · dolgu 5,2 · zemin + yüzey2 4,7 (#767676 zeminde 4,17 kalır; o ton --silik, yalnız kart üstü) */
+  --metin: #000000; --ikincil: #555555; --soluk: #656565;   /* Faz 2: rapor mürekkebi. Soluk her yüzeyde ≥4,5: zemin 5,5 · kart 6,0 · dolgu 5,2 · zemin + yüzey2 4,7 (#767676 zeminde 4,17 kalır; o ton --silik, yalnız kart üstü) */
   --cubuk-vurgu: #166534;
-  --kenar: #D2D6DC; --izgara: rgba(22,37,59,.12);   /* Faz 2: nötr ince çizgi (kartta 1,46) */
+  --kenar: #D0D5DB; --izgara: #E6E6E6;   /* Faz 2: nötr ince çizgi (kartta 1,46) */
   /* 15.11.2026 açık tema denetimi (K-004, WCAG 1.4.11): etkileşimli kontrol SINIRI ≥3:1 — kart/tablo ayırıcıları --kenar'da kalır,
      yalnız girdi/seçim/dosya kontrolleri bu jetonu alır. #7A808C: beyaz 3,97 · zemin #E8EAEE 3,29 · yan #F2F3F5 3,57 */
   --kenar-kontrol: #777777;   /* Faz 2: kart 4,48 · zemin 4,11 (kontrol sınırı ≥3) */
   /* 22.10 ikinci denetim: yan menü zeminden bir ton açık (#F2F3F5) — ayrım yalnız 1 px çizgiden gelmiyor; soluk metin 5,5:1 */
-  --yan: #FFFFFF; --yan-metin: #555555; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: #D2D6DC;   /* Faz 2: yan menü, üst çubuk ve telemetri kart yüzeyinde; zeminden ince çizgiyle ayrılır */
+  --yan: #FFFFFF; --yan-metin: #555555; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: #D0D5DB;   /* Faz 2: yan menü, üst çubuk ve telemetri kart yüzeyinde; zeminden ince çizgiyle ayrılır */
   /* Faz 2 (25.12.2026) — RAPOR DİLİ JETONLARI (kaynak: onaylı «Veri ve Saha Bağlantısı» tasarımı). Opak dolgu iki kademe; üç çizgi kademesi
      (güçlü: tablo kuralı ve sekme şeridi · --kenar: kart · hafif: iç ayraç); etkin olmayan kontrol üçlüsü; odak; menü ve açıklama kutusu yüzeyleri.
      --silik YALNIZ kart yüzeyinde (yer tutucu, üçüncül not): kartta 4,54, zeminde kullanılmaz. --hata YALNIZ gerçek hata ve doğrulama uyarısı. */
   --dolgu: #EDEFF1; --dolgu-hafif: #F4F5F7; --silik: #767676;
-  --kenar-guclu: #AAAAAA; --kenar-hafif: #E4E7EA;
+  --kenar-guclu: #AAAAAA; --kenar-hafif: #E6E6E6;
   --vurgu-2: #364863; --vurgu-ustu: #FFFFFF; --baglanti-ustu: #000000; --odak: #16253B; --halka: rgba(22,37,59,.22);
-  --pasif-metin: #6E6E6E; --pasif-zemin: #F4F5F7; --pasif-kenar: #D2D6DC;
-  --iz: #C3C8D0; --bant: #F4F5F7; --bant-kenar: #D2D6DC;
-  --menu-zemin: #FFFFFF; --menu-kenar: #AAAAAA; --menu-etkin: #EDEFF1; --golge-menu: 0 4px 14px rgba(0,0,0,.12); --golge-kutu: 0 6px 20px rgba(0,0,0,.14);
+  --pasif-metin: #6E6E6E; --pasif-zemin: #F4F5F7; --pasif-kenar: #D0D5DB;
+  --iz: #D0D5DB; --bant: #F4F5F7; --bant-kenar: #D0D5DB;
+  --menu-zemin: #FFFFFF; --menu-kenar: #AAAAAA; --menu-etkin: #EDEFF1; --golge-menu: none; --golge-kutu: none;
   --hata: #CC0000;
   /* v2.306: gövde ailesi Inter — küçük punto okunurluğunda ölçülen en dolgun aile
      (x-yüksekliği 0,546 · x/cap 0,750). Mono eşi ayrı karar; şimdilik Plex Mono. */
@@ -69,65 +69,72 @@
   /* tip ölçeği (22.10 üçüncü tur — kullanıcı üç brief'te «yazılar küçük»; 2560 px ekranda 14 px gövde fiziksel
      olarak küçük kalıyordu): sayfa 28 · bölüm 21 · kart 16 · gövde 15 · ikincil 13,5 · etiket 12,5 · KPI 32.
      Vitrin gövdesi 17; panel veri yoğunluğu için bir kademe altında kalır. */
-  --t-buyuk: 32px; --t-baslik: 28px; --t-bolum: 21px; --t-kart: 16px;
-  --t-govde: 15px; --t-ikincil: 13.5px; --t-etiket: 12.5px;
+  --t-buyuk: 28px; --t-baslik: 22px; --t-bolum: 17px; --t-kart: 15px;
+  --t-govde: 14px; --t-ikincil: 13px; --t-etiket: 12px;
   /* 16.11 tipografi birliği: ikincil metin TEK boy (13,5; eskiden 13/13,5/14 arasında geziyordu), küçük rozet/meta 12, kod ve
      kontrol içi mono 13, tablo ve mono veri 14 (22.10 üç-rol kararı: Plex Mono 14 ≈ Inter 15). Satır içi sayısal punto YOK; jeton kullanılır. */
-  --t-kucuk: 12px; --t-kod: 13px; --t-veri: 14px; --t-tablo: 14px; --t-tablo-dar: 13px;
+  --t-kucuk: 12px; --t-kod: 12.5px; --t-veri: 13px; --t-tablo: 12.5px; --t-tablo-dar: 12px;
   /* 07.12.2026 Paket 2 (referans tasarım d91301a: punto B · ağırlık B+ · aralık B) — ROL JETONLARI. Aile değişmedi (Inter Variable; mono/PDF
      istisnaları aynen). Sayfa başlığı 28/650/1,10/−.022em · sayfa alt metni 14,5 · kart başlığı 17/650/1,25/−.012em · kart alt 13,5/1,40 ·
      künye etiketi 14/450/1,45/+.005em · künye değeri 15/500/1,45 · künye sayısı 16/550/1,35 · not/açıklama/dip 13/400/1,45–1,50 ·
      rozet 12,5/500/+.01em · yan menü 15/500 (etkin 600)/1,30 · yan özet değeri 16/500/1,20 · telemetri 12,5/450/1,40/+.005em. */
   --kbd-metin: var(--soluk);
-  --t-sayfa-alt: 14.5px; --t-kart-baslik: 17px; --t-kunye-etiket: 14px; --t-kunye-sayi: 16px; --t-not: 13px; --t-nav: 15px; --t-telemetri: 12.5px;
-  --w-baslik: 650; --w-sayi: 550; --w-etiket: 450; --w-govde: 500;
+  --t-sayfa-alt: 14px; --t-kart-baslik: 17px; --t-kunye-etiket: 13px; --t-kunye-sayi: 14px; --t-not: 13px; --t-nav: 14px; --t-telemetri: 12px;
+  --w-baslik: 700; --w-sayi: 600; --w-etiket: 400; --w-govde: 500;
   --satir: 1.55;
   /* Faz 2 (25.12.2026) — RAPOR ÖLÇEĞİ (onaylı tasarım): yeniden tasarlanan ekranlar ve src/ui bileşenleri bu adları kullanır; yukarıdaki --t-* ölçeği
      henüz taşınmamış sayfalar için aynen durur (yoğunluk kaymasın). Arayüzde 12 px altı metin yok: mikro etiket de 12. */
   --tr-baslik: 22px; --tr-bolum: 17px; --tr-etiket: 14px; --tr-govde: 14px; --tr-ikincil: 13px; --tr-tablo: 12.5px; --tr-kunye: 12px; --tr-mikro: 12px;
+  --tr-sayi: 28px;   /* Solargis PDF standardı (26.12.2026): özet bandı sayısı (PDF kapak alt satırı 16 pt eşi; onaylı Genel bakış iskeleti) */
   /* köşe ölçeği (22.10): kontrol 8 · kart 12 · hap 999 — vitrinin hap düğmesi/çipi panelde de aynı */
   /* Faz 2 (25.12.2026): rapor dilinin keskin köşesi — kontrol, kart ve eski «hap» rolleri 3 px; durum etiketi 2 px (dikdörtgen, hap değil).
      Gerçek daireler (nokta, avatar, radyo imi) jeton kullanmaz. Platform, giriş ve vitrin 8 / 12 / 999 değerinde sabit. */
-  --r: 3px; --rk: 3px; --r-hap: 3px; --r-etiket: 2px;
+  --r: 2px; --rk: 0px; --r-hap: 2px; --r-etiket: 2px;
   /* hero grafik murekkepleri (ProductionForecastChart --chart-* uzayini okur):
      D karari — mavi = tahmin ailesi (brief §3.4'un ozgun dili), amber = YALNIZ
      gerceklesen, AC limiti notr. */
-  --chart-p50-future: #2D6FB5;
+  --chart-p50-future: #517FDB;
   /* 23.10 altıncı tur: geçmiş P50 aynı mavi ailenin SOLUK tonu (3,5:1 beyaz üstünde) — tahmin P50 ile birebir
      aynı mürekkepti, lejant «kesikli» derken çizgi düz çiziliyordu; şimdi lejant ve çizim aynı dili konuşur */
-  --chart-p50-past: #5F8BC0;
-  --chart-band-future: rgba(45,111,181,.20);   /* 30.11 görsel parti: dış bant .14→.20 (soluk/çamur bulgusu) */
-  --chart-band-future-edge: #2D6FB5;
-  --chart-band-past: rgba(45,111,181,.12);
-  --chart-band-past-edge: #5F8BC0;
-  --chart-band2-future: rgba(45,111,181,.42);  /* v2.204: ic bant P25-P75; 30.11: .28→.42 iç/dış ayrımı */
-  --chart-band2-past: rgba(45,111,181,.26);
+  --chart-p50-past: #668DDF;
+  --chart-band-future: rgba(223,226,231,.8);   /* 30.11 görsel parti: dış bant .14→.20 (soluk/çamur bulgusu) */
+  --chart-band-future-edge: #A5ADBA;
+  --chart-band-past: rgba(223,226,231,.5);
+  --chart-band-past-edge: #A5ADBA;
+  --chart-band2-future: rgba(208,213,219,.8);  /* v2.204: ic bant P25-P75; 30.11: .28→.42 iç/dış ayrımı */
+  --chart-band2-past: rgba(208,213,219,.5);
   --chart-actual: #C27803;   /* 29.11 grafik-p0: beyaz kartta #E8940A 2,42:1 ÖLÇÜLDÜ (grafik nesnesi eşiği 3:1) → vitrinin beyaz-yüz amberi (jetonlar.md iki-amber kararı); koyu yüz #E8940A */
-  --chart-limit: #5C6880;
-  --chart-limit-tint: rgba(92,104,128,.10);
-  --chart-sature-tint: rgba(92,104,128,.24);
-  --chart-now: #6B7789;
-  --chart-daybreak: rgba(11,14,21,.26);   /* 30.11: gün sınırı .16→.26 okunur */
-  --chart-grid: rgba(11,14,21,.13);   /* 22.10 ikinci denetim: ızgara 1,27→1,32 (açık temada etiketler/çizgiler soluk bulgusu) */
-  --chart-baseline: rgba(11,14,21,.38);  /* v2.218: taban cizgisi izgaradan koyu */
-  --chart-axis-text: #5B6270;
-  --chart-unit: #5B6270;
+  --chart-limit: #4B5B75;
+  --chart-limit-tint: rgba(75,91,117,.10);
+  --chart-sature-tint: rgba(75,91,117,.24);
+  --chart-now: #16253B;
+  --chart-daybreak: rgba(22,37,59,.26);   /* 30.11: gün sınırı .16→.26 okunur */
+  --chart-grid: #E6E6E6;   /* 22.10 ikinci denetim: ızgara 1,27→1,32 (açık temada etiketler/çizgiler soluk bulgusu) */
+  --chart-baseline: #333333;  /* v2.218: taban cizgisi izgaradan koyu */
+  --chart-axis-text: #333333;
+  --chart-unit: #555555;
   --chart-surface: #FFFFFF;
-  --chart-muted: #5B6270;
-  --chart-gece: rgba(11,14,21,.07);   /* 29.11 grafik-p0: gece şeridi (batış→doğuş arka planı); 30.11 .045→.07 görünür ama veri rengi değil */
+  --chart-muted: #555555;
+  --chart-gece: rgba(165,173,186,.16);   /* 29.11 grafik-p0: gece şeridi (batış→doğuş arka planı); 30.11 .045→.07 görünür ama veri rengi değil */
   /* 30.11 yeniden tasarım (Yön A/B): güçlü P50 mürekkebi (Solargis/Grafana koyu seri dili; beyaz kartta 7,0:1), çift gün zebra dolgusu,
      gece raf şeridi (eksen üstü ince koyu), KPI puntosu */
-  --chart-p50-strong: #1B4F8F;
-  --chart-gun-cift: rgba(11,14,21,.035);
-  --chart-gece-raf: rgba(11,14,21,.55);
-  --t-kpi-grafik: 24px;
-  --t-kpi-birincil: 40px;   /* F1/F2 kabul (02.12.2026): sayfanın karar KPI'sı (Finansal Etki Merkezi) */
+  --chart-p50-strong: #3562C4;
+  --chart-gun-cift: rgba(22,37,59,.035);
+  --chart-gece-raf: rgba(22,37,59,.55);
+  --t-kpi-grafik: 22px;
+  --t-kpi-birincil: 34px;   /* F1/F2 kabul (02.12.2026): sayfanın karar KPI'sı (Finansal Etki Merkezi) */
   /* ECharts (Cubuklar, gunes yolu) murekkepleri */
-  --ch-cubuk: #4C9A6E; --ch-dusuk: #7F8B9A;   /* 22.10: «en düşük ay» çubuğu beyazda 2,47 → 3,46 (grafik nesnesi ≥3) */
-  --ch-eksik: rgba(100,116,139,.18);  /* v2.315: eksik-kapsam dolgusu — gri iki anlama gelmesin */
-  --ch-gy-yaz: #16A34A; --ch-gy-eki: #5C6880; --ch-gy-kis: #66738A;
+  --ch-cubuk: #E44848; --ch-dusuk: #4B5B75;   /* 22.10: «en düşük ay» çubuğu beyazda 2,47 → 3,46 (grafik nesnesi ≥3) */
+  --ch-eksik: rgba(165,173,186,.28);  /* v2.315: eksik-kapsam dolgusu — gri iki anlama gelmesin */
+  --ch-gy-yaz: #16253B; --ch-gy-eki: #4B5B75; --ch-gy-kis: #909090;
   /* parmak izi hucre metni */
   --pi-metin: #0B0E15;
+  /* Solargis PDF standardı (26.12.2026) — PDF'ten ölçülen yeni jetonlar (kaynak: .claude/skills/pvquant-tasarim/referans/solargis-pdf.md). Tablo başlık dolgusu, koyu taban kuralı, mercan (PVOUT) ve metin eşi, seri paleti, ısı tablosu rampası. */
+  --tablo-bas: #EEEEEE; --kural: #333333; --mercan: #E44848; --mercan-metin: #C93232;
+  --kpi-ton-amber: var(--kart); --kpi-ton-uyari: var(--kart); --kpi-ton-cizgi: 3px;   /* KPI tonu: dolgu geçişi yerine 3 px üst durum çizgisi (parcalar.tsx Kpi); platform eski değeri sabit bloktan okur */
+  --seri-pvout: #E44848; --seri-pvout-bant: rgba(230,148,148,.8); --seri-ghi: #517FDB; --seri-dni: #F9824A; --seri-dif: #66D4CC; --seri-gti: #71BF39; --seri-gti-bant: rgba(184,223,156,.8);
+  --seri-optimum: #58AC27; --seri-kirpma: #FFB32D; --seri-gece: #A5ADBA; --seri-ref: #16253B; --seri-ref-2: #364863; --seri-p99: rgba(223,226,231,.8); --seri-p90: rgba(208,213,219,.8);
+  --isi-1: #BCCEC1; --isi-2: #FDE19C; --isi-3: #FFBE8C; --isi-4: #F2906D; --isi-5: #E7695D; --isi-metin: #000000;
 }
 [data-tema="koyu"] {
   /* v2.340: gece yüzünde vitrinin FİLİZ tonu — koyu yeşil (#0E7C5A) burada
@@ -136,10 +143,10 @@
   --marka: #3FB489; --marka-acik: #63C9A3; --marka-koyu: #8FD4B4; --marka-r: 63,180,137;
   --vurgu: #F4F5F7; --vurgu-metin: #DCE8FF; --vurgu-zemin: rgba(190,210,250,.12); --vurgu-r: 190,210,250;   /* Faz 2 (25.12.2026): koyuda vurgu açık mürekkep, bağlantı buz mavisi (kartta 12,5) */
   --basari-zemin: rgba(123,217,163,.14);
-  --kritik: #E9846A; --kritik-metin: #0E1826;
+  --kritik: #FF9A9A; --kritik-metin: #0E1826;
   --uyari-amber: #E3B06A; --uyari-amber-zemin: rgba(227,176,106,.16); --uyari-amber-metin: #E3B06A;
   --kbd-metin: #A5ADBA;   /* Faz 2: soluk mürekkeple aynı (kart + yüzey2 üstünde 5,2) */
-  --notr: #7C8BA1; --notr-acik: #94A3B8; --notr-r: 124,139,161;
+  --notr: #7C8BA4; --notr-acik: #A5ADBA; --notr-r: 124,139,164;
   --amber-metin: #ECB35C;
   /* v2.309 — koyu yüzde kırmızı/yeşil METİN hiç yeniden tanımlanmamıştı: #C9502E kart
      zemininde (#17243C) 3,45 · #15803D 3,09 — ikisi de AA altında. Taban olarak en AÇIK
@@ -147,7 +154,7 @@
      #F08A6B: kart 6,32 · zemin 7,50 · uyarı zemini 6,88 · zil paneli 6,81.
      Başarı için marka ailesine bağlandı (--marka-koyu ile aynı) — koyu temada
      üçüncü bir yeşil icat etmemek için; kart üstünde 11,05. */
-  --uyari-metin: #E9846A; --basari-metin: #7BD9A3;   /* 07.12 Paket 1: kritik = --kritik; başarı düşük doygunluk (rozet zemini 7,4) */
+  --uyari-metin: #FF9A9A; --basari-metin: #7BD9A3;   /* 07.12 Paket 1: kritik = --kritik; başarı düşük doygunluk (rozet zemini 7,4) */
   /* 22.10.2026 — koyu yüz vitrinin gece zeminine oturur: #0B0E15 (vitrin --vt-gece, altbilgi, açık karne bölümü).
      D1'in lacivert kimliği (#0B1424) vitrinde karşılığı kalmayan ikinci bir koyu tondu; iki yüz artık tek gece.
      Kart OPAK kalır (D1 kuralı): #14161D = zemin + %3,5 beyaz (vitrinin cam karne kartının opak eşi).
@@ -155,48 +162,53 @@
   /* 22.10 üçüncü tur (kullanıcı: «koyu temada yüzeyler birbirine çok yakın»): üç kademe — zemin #0B0E15,
      yan menü #10131B, kart #181B23 (kart/zemin 1,07→1,12); iç yüzey .07, kenar .14. Siyaha kaymadan ayrım. */
   --zemin: #0E1826; --kart: #16253B; --yuzey: rgba(190,210,250,.06); --yuzey2: rgba(190,210,250,.11);   /* Faz 2 (25.12.2026): rapor laciverti — zemin / kart (1,16); iç yüzey buz mavisi tint */
-  --marka-zemin: rgba(63,180,137,.14); --amber-zemin: #333534; --uyari-zemin: #343242;   /* Faz 2: lacivert kart üstünde %14 karışımın opak karşılığı */
-  --metin: #F4F5F7; --ikincil: #D2D6DC; --soluk: #A5ADBA;   /* Faz 2: kartta 14,1 · 10,6 · 6,8; kart + yüzey2 üstünde soluk 5,2 */
+  --marka-zemin: rgba(63,180,137,.14); --amber-zemin: #333534; --uyari-zemin: #3A2A3A;   /* Faz 2: lacivert kart üstünde %14 karışımın opak karşılığı */
+  --metin: #F4F5F7; --ikincil: #D0D5DB; --soluk: #A5ADBA;   /* Faz 2: kartta 14,1 · 10,6 · 6,8; kart + yüzey2 üstünde soluk 5,2 */
   --cubuk-vurgu: #86EFAC;
-  --kenar: #364863; --izgara: rgba(190,210,250,.11);   /* Faz 2: kartta 1,66 */
+  --kenar: #364863; --izgara: #2A3A54;   /* Faz 2: kartta 1,66 */
   --kenar-kontrol: #7C8BA4;   /* Faz 2: kart 4,47 · zemin 5,17 */
-  --yan: #16253B; --yan-metin: #D2D6DC; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: #364863;   /* Faz 2: kart yüzeyi */
+  --yan: #16253B; --yan-metin: #D0D5DB; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: #364863;   /* Faz 2: kart yüzeyi */
   /* Faz 2 (25.12.2026): rapor dili jetonlarının koyu değerleri (adlar ve roller açık yüzle aynı) */
   --dolgu: #20324C; --dolgu-hafif: #1B2B43; --silik: #A5ADBA;
   --kenar-guclu: #4B5B75; --kenar-hafif: #2A3A54;
-  --vurgu-2: #D2D6DC; --vurgu-ustu: #16253B; --baglanti-ustu: #FFFFFF; --odak: #BED2FA; --halka: rgba(190,210,250,.30);
+  --vurgu-2: #D0D5DB; --vurgu-ustu: #16253B; --baglanti-ustu: #FFFFFF; --odak: #BED2FA; --halka: rgba(190,210,250,.30);
   --pasif-metin: #8D9AB1; --pasif-zemin: #1B2B43; --pasif-kenar: #2F4160;
   --iz: #4B5B75; --bant: #20324C; --bant-kenar: #4B5B75;
-  --menu-zemin: #20324C; --menu-kenar: #7C8BA4; --menu-etkin: #2F4567; --golge-menu: 0 6px 18px rgba(0,0,0,.45); --golge-kutu: none;
+  --menu-zemin: #20324C; --menu-kenar: #7C8BA4; --menu-etkin: #2F4567; --golge-menu: none; --golge-kutu: none;
   --hata: #FF9A9A;
-  --chart-p50-future: #7CB1E8;
-  --chart-p50-past: #5E8DBF;   /* 23.10 altıncı tur: geçmiş P50 soluk ton (4,9:1 kart üstünde) */
-  --chart-band-future: rgba(124,177,232,.26);
-  --chart-band-future-edge: #7CB1E8;
-  --chart-band-past: rgba(124,177,232,.15);
-  --chart-band-past-edge: #5E8DBF;
-  --chart-band2-future: rgba(124,177,232,.48);
-  --chart-band2-past: rgba(124,177,232,.30);
-  --chart-limit: #93A2B4;
-  --chart-limit-tint: rgba(147,162,180,.10);
-  --chart-sature-tint: rgba(147,162,180,.26);
-  --chart-now: #A3A9B4;
-  --chart-daybreak: rgba(255,255,255,.26);
-  --chart-grid: rgba(255,255,255,.14);   /* 22.10 ikinci denetim: koyu temada ızgara 1,32→1,52 (çizgiler zemine yakın bulgusu) */
-  --chart-baseline: rgba(255,255,255,.34);
-  --chart-axis-text: #A3A9B4;
-  --chart-unit: #A3A9B4;
+  --chart-p50-future: #517FDB;
+  --chart-p50-past: #4D74C6;   /* 23.10 altıncı tur: geçmiş P50 soluk ton (4,9:1 kart üstünde) */
+  --chart-band-future: rgba(165,173,186,.20);
+  --chart-band-future-edge: #A5ADBA;
+  --chart-band-past: rgba(165,173,186,.12);
+  --chart-band-past-edge: #7C8BA4;
+  --chart-band2-future: rgba(165,173,186,.36);
+  --chart-band2-past: rgba(165,173,186,.22);
+  --chart-limit: #A5ADBA;
+  --chart-limit-tint: rgba(165,173,186,.10);
+  --chart-sature-tint: rgba(165,173,186,.26);
+  --chart-now: #F4F5F7;
+  --chart-daybreak: rgba(244,245,247,.26);
+  --chart-grid: #2A3A54;   /* 22.10 ikinci denetim: koyu temada ızgara 1,32→1,52 (çizgiler zemine yakın bulgusu) */
+  --chart-baseline: #A5ADBA;
+  --chart-axis-text: #D0D5DB;
+  --chart-unit: #A5ADBA;
   --chart-surface: #16253B;   /* Faz 2: grafik kart yüzeyinde çizilir (kontrast bekçisi: test/grafik/jeton.test.ts) */
-  --chart-muted: #A3A9B4;
-  --chart-gece: rgba(255,255,255,.09);
-  --chart-p50-strong: #9CC7F2;
-  --chart-gun-cift: rgba(255,255,255,.045);
-  --chart-gece-raf: rgba(255,255,255,.55);
-  --chart-actual: #E8940A;   /* koyu kart #181B23 üstünde amber (anlam aynı: YALNIZ gerçekleşen) */
-  --ch-cubuk: #34A06A; --ch-dusuk: #5E6C7E;
-  --ch-eksik: rgba(124,139,161,.18);
-  --ch-gy-yaz: #22C55E; --ch-gy-eki: #A3A9B4; --ch-gy-kis: #8290A3;
+  --chart-muted: #A5ADBA;
+  --chart-gece: rgba(165,173,186,.12);
+  --chart-p50-strong: #8FB0F2;
+  --chart-gun-cift: rgba(244,245,247,.045);
+  --chart-gece-raf: rgba(244,245,247,.55);
+  --chart-actual: #FFB32D;   /* koyu kart #181B23 üstünde amber (anlam aynı: YALNIZ gerçekleşen) */
+  --ch-cubuk: #E44848; --ch-dusuk: #A5ADBA;
+  --ch-eksik: rgba(165,173,186,.22);
+  --ch-gy-yaz: #F4F5F7; --ch-gy-eki: #A5ADBA; --ch-gy-kis: #7C8BA4;
   --pi-metin: #FFFFFF;
+  /* Solargis PDF standardı (26.12.2026) — yeni jetonların koyu eşleri: seri renkleri PDF değerinde (koyu kartta ≥ 3 : 1), bantlar gece grisinin saydam katmanı */
+  --tablo-bas: #20324C; --kural: #A5ADBA; --mercan: #E44848; --mercan-metin: #E69494;
+  --seri-pvout: #E44848; --seri-pvout-bant: rgba(230,148,148,.30); --seri-ghi: #517FDB; --seri-dni: #F9824A; --seri-dif: #66D4CC; --seri-gti: #71BF39; --seri-gti-bant: rgba(184,223,156,.26);
+  --seri-optimum: #58AC27; --seri-kirpma: #FFB32D; --seri-gece: #A5ADBA; --seri-ref: #F4F5F7; --seri-ref-2: #D0D5DB; --seri-p99: rgba(165,173,186,.20); --seri-p90: rgba(165,173,186,.36);
+  --isi-1: #BCCEC1; --isi-2: #FDE19C; --isi-3: #FFBE8C; --isi-4: #F2906D; --isi-5: #E7695D; --isi-metin: #000000;
 }
 /* Faz 2 (25.12.2026) — MÜŞTERİ PANELİ DIŞINDAKİ YÜZLER SABİT. Platform (data-yuz="platform"), giriş ekranları (.giris: müşteri girişi, platform girişi,
    parola yenileme) ve vitrin (.vt) yukarıdaki iki bloğun Faz 2'den ÖNCEKİ değerlerini okur. Seçiciler :where() ile ek özgüllük taşımaz: bu iki blok
@@ -209,6 +221,18 @@
   --izgara: rgba(11,14,21,.12); --kenar-kontrol: #7A808C; --yan: #F3F5FA; --yan-metin: #3B4458; --yan-cizgi: rgba(11,14,21,.12);
   --font: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif; --display: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
   --kbd-metin: var(--soluk); --r: 8px; --rk: 12px; --r-hap: 999px; --chart-surface: #FFFFFF;
+  /* Solargis PDF standardı (26.12.2026): müşteri panelinde değeri değişen jetonların ÖNCEKİ değerleri (ölçek, köşe, çizgi, grafik, durum renkleri) */
+  --kenar-hafif: #E4E7EA; --pasif-kenar: #D2D6DC; --iz: #C3C8D0; --bant-kenar: #D2D6DC; --golge-menu: 0 4px 14px rgba(0,0,0,.12); --golge-kutu: 0 6px 20px rgba(0,0,0,.14);
+  --notr: #64748B; --notr-acik: #94A3B8; --notr-r: 100,116,139; --kritik: #B3452B; --uyari: #B3452B; --uyari-metin: #B3452B; --t-buyuk: 32px; --t-baslik: 28px; --t-bolum: 21px;
+  --t-kart: 16px; --t-govde: 15px; --t-ikincil: 13.5px; --t-etiket: 12.5px; --t-kod: 13px; --t-veri: 14px; --t-tablo: 14px; --t-tablo-dar: 13px; --t-sayfa-alt: 14.5px;
+  --t-kunye-etiket: 14px; --t-kunye-sayi: 16px; --t-nav: 15px; --t-telemetri: 12.5px; --w-baslik: 650; --w-sayi: 550; --w-etiket: 450; --t-kpi-grafik: 24px;
+  --t-kpi-birincil: 40px; --chart-p50-future: #2D6FB5; --chart-p50-past: #5F8BC0; --chart-p50-strong: #1B4F8F; --chart-band-future: rgba(45,111,181,.20);
+  --chart-band-future-edge: #2D6FB5; --chart-band-past: rgba(45,111,181,.12); --chart-band-past-edge: #5F8BC0; --chart-band2-future: rgba(45,111,181,.42);
+  --chart-band2-past: rgba(45,111,181,.26); --chart-limit: #5C6880; --chart-limit-tint: rgba(92,104,128,.10); --chart-sature-tint: rgba(92,104,128,.24); --chart-now: #6B7789;
+  --chart-daybreak: rgba(11,14,21,.26); --chart-grid: rgba(11,14,21,.13); --chart-baseline: rgba(11,14,21,.38); --chart-axis-text: #5B6270; --chart-unit: #5B6270;
+  --chart-muted: #5B6270; --chart-gece: rgba(11,14,21,.07); --chart-gun-cift: rgba(11,14,21,.035); --chart-gece-raf: rgba(11,14,21,.55); --ch-cubuk: #4C9A6E;
+  --ch-dusuk: #7F8B9A; --ch-eksik: rgba(100,116,139,.18); --ch-gy-yaz: #16A34A; --ch-gy-eki: #5C6880; --ch-gy-kis: #66738A; --vurgu-2: #364863; --chart-actual: #C27803;
+  --kpi-ton-amber: linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%); --kpi-ton-uyari: linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%); --kpi-ton-cizgi: 1px;
 }
 [data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {
   --vurgu: #7FA6FF; --vurgu-metin: #9DBBFF; --vurgu-zemin: rgba(127,166,255,.12); --vurgu-r: 127,166,255; --basari-zemin: rgba(123,217,163,.12);
@@ -216,6 +240,15 @@
   --yuzey: rgba(255,255,255,.07); --yuzey2: rgba(255,255,255,.11); --metin: #F2F4F8; --ikincil: #B7BFCF; --soluk: #9AA3B5; --kenar: #2F3749;
   --izgara: rgba(255,255,255,.11); --kenar-kontrol: rgba(255,255,255,.38); --yan: #0F1420; --yan-metin: #B7BFCF; --yan-cizgi: rgba(255,255,255,.10);
   --kbd-metin: #9AA3B5; --chart-surface: #181B23;
+  /* Solargis PDF standardı (26.12.2026): müşteri panelinde değeri değişen jetonların ÖNCEKİ değerleri (ölçek, köşe, çizgi, grafik, durum renkleri) */
+  --kenar-hafif: #2A3A54; --pasif-kenar: #2F4160; --iz: #4B5B75; --bant-kenar: #4B5B75; --golge-menu: 0 6px 18px rgba(0,0,0,.45); --golge-kutu: none; --notr: #7C8BA1;
+  --notr-acik: #94A3B8; --notr-r: 124,139,161; --kritik: #E9846A; --uyari-metin: #E9846A; --chart-p50-future: #7CB1E8; --chart-p50-past: #5E8DBF; --chart-p50-strong: #9CC7F2;
+  --chart-band-future: rgba(124,177,232,.26); --chart-band-future-edge: #7CB1E8; --chart-band-past: rgba(124,177,232,.15); --chart-band-past-edge: #5E8DBF;
+  --chart-band2-future: rgba(124,177,232,.48); --chart-band2-past: rgba(124,177,232,.30); --chart-limit: #93A2B4; --chart-limit-tint: rgba(147,162,180,.10);
+  --chart-sature-tint: rgba(147,162,180,.26); --chart-now: #A3A9B4; --chart-daybreak: rgba(255,255,255,.26); --chart-grid: rgba(255,255,255,.14);
+  --chart-baseline: rgba(255,255,255,.34); --chart-axis-text: #A3A9B4; --chart-unit: #A3A9B4; --chart-muted: #A3A9B4; --chart-gece: rgba(255,255,255,.09);
+  --chart-gun-cift: rgba(255,255,255,.045); --chart-gece-raf: rgba(255,255,255,.55); --ch-cubuk: #34A06A; --ch-dusuk: #5E6C7E; --ch-eksik: rgba(124,139,161,.18);
+  --ch-gy-yaz: #22C55E; --ch-gy-eki: #A3A9B4; --ch-gy-kis: #8290A3; --vurgu-2: #D2D6DC; --chart-actual: #E8940A;
 }
 
 * { box-sizing: border-box; }
@@ -1494,8 +1527,10 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .kpi.birincil .kpi-dg { font-size: var(--t-kpi-birincil); }
 @media (max-width: 700px) { .kpi.birincil { grid-column: span 1; } .kpi.birincil .kpi-dg { font-size: var(--t-buyuk); } }
 .sekme-panel { min-width: 0; }
-:root { --fem-plan: #1E40AF; --fem-plan-bant: #B4CFF5; --fem-olculen: #B45309; --fem-resmi: #166534; --fem-resmi-zemin: #E7F4EC; --t-fem-baslik: 22px; }
-[data-tema="koyu"] { --fem-plan: #60A5FA; --fem-plan-bant: #284B78; --fem-olculen: #F59E0B; --fem-resmi: #86EFAC; --fem-resmi-zemin: #14271C; }
+/* Solargis PDF standardı (26.12.2026): kobalt plan rengi kalktı. Plan = tahmin mavisinin metin tonu (GHI mavisi #517FDB'nin 5,68 : 1 eşi), bandı PDF'in soluk mavisi #BED2FA;
+   ölçülen = amber mürekkebi, resmî = başarı mürekkebi (yeni ton yok). Finansal etki ve Portföy bu dört jetonu okur. */
+:root { --fem-plan: #3562C4; --fem-plan-bant: #BED2FA; --fem-olculen: #9A5C07; --fem-resmi: #166534; --fem-resmi-zemin: #E8F3EC; --t-fem-baslik: 22px; }
+[data-tema="koyu"] { --fem-plan: #8FB0F2; --fem-plan-bant: #28406B; --fem-olculen: #FFB32D; --fem-resmi: #7BD9A3; --fem-resmi-zemin: #1D3A40; }
 /* FEM istisnası (jetonlar.md): odak halkası ve aktif sekme çizgisi kobalt (--fem-plan); sayfa dışına sızmaz */
 .fem button:focus-visible, .fem select:focus-visible, .fem a:focus-visible, .fem input:focus-visible, .fem [tabindex]:focus-visible, .fem summary:focus-visible { outline: 2px solid var(--fem-plan); outline-offset: 2px; }
 .fem { display: grid; gap: 16px; }
@@ -1514,7 +1549,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-donem-ad { min-width: 150px; }
 .fem-acilir { position: relative; }
 .fem-ayar-ozet { color: var(--ikincil); font-weight: 400; }
-.fem-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 300px; max-width: min(92vw, 380px); padding: 8px; background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); box-shadow: 0 12px 32px rgba(0,0,0,.14); display: grid; gap: 6px; }
+.fem-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 300px; max-width: min(92vw, 380px); padding: 8px; background: var(--menu-zemin); border: 1px solid var(--menu-kenar); border-radius: var(--rk); box-shadow: var(--golge-menu); display: grid; gap: 6px; }
 .fem-menu-grup { display: grid; gap: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--kenar); }
 .fem-menu-grup:last-of-type { border-bottom: 0; }
 .fem-menu-bas { font-size: var(--t-etiket); color: var(--ikincil); padding: 6px 10px 2px; font-weight: 500; }
@@ -1533,7 +1568,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-sekmeler button { position: relative; flex: 0 0 auto; display: grid; gap: 2px; text-align: left; padding: 10px 14px 12px; border: 0; background: none; color: var(--ikincil); cursor: pointer; font-family: var(--font); border-radius: var(--r) var(--r) 0 0; }
 .fem-sekmeler button:hover { color: var(--metin); background: var(--yuzey); }
 .fem-sekmeler button[aria-selected="true"] { color: var(--metin); }
-.fem-sekmeler button[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--fem-plan); border-radius: 1px; }
+.fem-sekmeler button[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--fem-plan); border-radius: 0; }
 .fem-sekme-ad { font-size: var(--t-govde); font-weight: 600; }
 .fem-sekme-soru { font-size: var(--t-etiket); color: var(--soluk); }
 .fem-panel { min-width: 0; }
@@ -1563,9 +1598,10 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-nitelik.resmi { border-color: var(--fem-resmi); background: var(--fem-resmi-zemin); color: var(--fem-resmi); }
 .fem-nitelik.senaryo, .fem-nitelik.sozlesme_tahmini { border-style: dashed; }
 .fem-nitelik.eksik { color: var(--soluk); border-color: var(--kenar); }
-.fem-segment { display: inline-flex; background: var(--yuzey); border-radius: var(--r-hap); padding: 3px; gap: 2px; }
-.fem-segment button { border: 0; background: none; padding: 5px 13px; min-height: 30px; border-radius: var(--r-hap); font: 500 var(--t-ikincil) var(--font); color: var(--ikincil); cursor: pointer; }
-.fem-segment button[aria-pressed="true"] { background: var(--kart); color: var(--metin); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.fem-segment { display: inline-flex; background: var(--kart); border: 1px solid var(--kenar-guclu); border-radius: var(--r); padding: 0; gap: 0; }   /* Solargis PDF standardı: düz parçalı seçim (hap ve gölge yok) */
+.fem-segment button { border: 0; background: none; padding: 5px 13px; min-height: 30px; border-radius: 0; font: 400 var(--t-ikincil) var(--font); color: var(--metin); cursor: pointer; }
+.fem-segment button + button { border-left: 1px solid var(--kenar-hafif); }
+.fem-segment button[aria-pressed="true"] { background: var(--vurgu); color: var(--vurgu-ustu); font-weight: 600; box-shadow: none; }
 .fem-svg { width: 100%; height: auto; display: block; font-family: var(--font); }
 .fem-svg-etiket { font-size: 12.5px; fill: var(--ikincil); font-variant-numeric: tabular-nums; }
 .fem-svg-etiket.soluk { fill: var(--soluk); }
@@ -1583,7 +1619,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-kopru-lejant { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--t-ikincil); color: var(--ikincil); }
 .fem-kopru-lejant b { color: var(--metin); font-weight: 600; font-variant-numeric: tabular-nums; }
 .fem-kopru-lejant .eksik b { color: var(--soluk); font-weight: 500; }
-.fem-kopru-ornek { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--metin); opacity: .86; vertical-align: -1px; }
+.fem-kopru-ornek { display: inline-block; width: 10px; height: 10px; border-radius: 0; margin-right: 6px; background: var(--metin); opacity: .86; vertical-align: -1px; }
 .fem-kopru-ornek.azalis { background: var(--uyari-metin); opacity: .55; } .fem-kopru-ornek.sifir { background: var(--ikincil); opacity: .5; }
 .fem-uretim { margin: 0; }
 .fem-uretim-satir.plan .fem-uretim-cubuk { fill: var(--fem-plan); }
@@ -1594,8 +1630,8 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-kapsama { display: grid; grid-template-columns: auto minmax(80px, 1fr) auto; gap: 4px 12px; align-items: center; font-size: var(--t-ikincil); color: var(--ikincil); }
 .fem-kapsama > .soluk { grid-column: 1 / -1; }
 .fem-kapsama b { color: var(--metin); font-variant-numeric: tabular-nums; }
-.fem-serit-cubuk { display: block; height: 8px; border-radius: 4px; background: repeating-linear-gradient(45deg, var(--kenar) 0 4px, transparent 4px 8px); overflow: hidden; }
-.fem-serit-cubuk i { display: block; height: 100%; background: var(--fem-olculen); border-radius: 4px; }
+.fem-serit-cubuk { display: block; height: 8px; border-radius: 0; background: repeating-linear-gradient(45deg, var(--kenar) 0 4px, transparent 4px 8px); overflow: hidden; }
+.fem-serit-cubuk i { display: block; height: 100%; background: var(--fem-olculen); border-radius: 0; }
 .fem-olcutler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
 .fem-olcutler dt { font-size: var(--t-etiket); color: var(--ikincil); font-weight: 500; }
 .fem-olcutler dd { margin: 2px 0 0; font-size: var(--t-kart); font-weight: 600; color: var(--metin); font-variant-numeric: tabular-nums; }
@@ -1603,7 +1639,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-neden { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .fem-neden-satir { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; font-size: var(--t-ikincil); }
 .fem-neden-ad { color: var(--metin); } .fem-neden-ad small, .fem-neden-deger small { display: block; color: var(--soluk); font-size: var(--t-kucuk); }
-.fem-neden-cubuk { display: block; height: 6px; border-radius: 3px; background: var(--yuzey); } .fem-neden-cubuk i { display: block; height: 100%; border-radius: 3px; background: var(--metin); opacity: .55; }
+.fem-neden-cubuk { display: block; height: 6px; border-radius: 0; background: var(--yuzey); } .fem-neden-cubuk i { display: block; height: 100%; border-radius: 0; background: var(--metin); opacity: .55; }
 .fem-neden-deger { text-align: right; color: var(--metin); font-variant-numeric: tabular-nums; font-weight: 500; }
 .fem-eylemler { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; counter-reset: eylem; }
 .fem-eylem { display: grid; gap: 6px; align-content: start; padding: 14px; border: 1px solid var(--kenar); border-radius: var(--r); background: var(--yuzey); min-width: 0; }
@@ -1647,7 +1683,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-adim.resmi .fem-adim-n { border-style: solid; border-color: var(--fem-resmi); background: var(--fem-resmi-zemin); color: var(--fem-resmi); }
 .fem-adim.fark .fem-adim-n { border-style: solid; border-color: var(--uyari-metin); background: var(--uyari-zemin); color: var(--uyari-metin); }
 .fem-yuzey > .fem-sira { padding: 18px 24px; }
-.fem-zaman-cizgisi { height: 6px; border-radius: 3px; background: var(--yuzey); overflow: hidden; } .fem-zaman-cizgisi i { display: block; height: 100%; background: var(--metin); opacity: .7; }
+.fem-zaman-cizgisi { height: 6px; border-radius: 0; background: var(--yuzey); overflow: hidden; } .fem-zaman-cizgisi i { display: block; height: 100%; background: var(--metin); opacity: .7; }
 .fem-form-izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .fem .girdi[aria-invalid="true"] { border-color: var(--uyari-metin); box-shadow: 0 0 0 1px var(--uyari-metin); }
 .fem-hata-not { font-size: var(--t-kucuk); color: var(--uyari-metin); }
@@ -1695,7 +1731,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 
 /* ---------- Faz 3 tur 2 P7 (04.12.2026) Portföy — pf- sınıfları: yalnız FEM/panel jetonları (yeni ham renk/px yok); prototip 04 ile aynı yerleşim ---------- */
 /* Kobalt istisnası (jetonlar.md): FEM'deki odak halkası ve aktif sekme çizgisi kuralı Portföy (.pf) kapsamına genişler; sayfa dışına sızmaz */
-.pf button:focus-visible, .pf select:focus-visible, .pf a:focus-visible, .pf input:focus-visible, .pf textarea:focus-visible, .pf [tabindex]:focus-visible, .pf summary:focus-visible { outline: 2px solid var(--fem-plan); outline-offset: 2px; border-radius: 6px; }
+.pf button:focus-visible, .pf select:focus-visible, .pf a:focus-visible, .pf input:focus-visible, .pf textarea:focus-visible, .pf [tabindex]:focus-visible, .pf summary:focus-visible { outline: 2px solid var(--fem-plan); outline-offset: 2px; border-radius: var(--r); }
 .pf { display: grid; gap: 16px; container-type: inline-size; }
 .pf-bas { display: grid; gap: 10px; }
 .pf-bas-sira { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
@@ -1707,7 +1743,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .pf-secici .pf-et { font-size: var(--t-kucuk); color: var(--soluk); font-weight: 500; }
 .pf-secici b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .pf-secici .pf-ok { width: 8px; height: 8px; border-right: 1.5px solid var(--ikincil); border-bottom: 1.5px solid var(--ikincil); transform: rotate(45deg) translate(-2px, -2px); margin-left: 2px; flex: 0 0 auto; }
-.pf-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 320px; max-width: min(92vw, 420px); background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); box-shadow: 0 12px 32px rgba(0,0,0,.14); padding: 6px; z-index: 40; display: grid; gap: 2px; }
+.pf-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 320px; max-width: min(92vw, 420px); background: var(--menu-zemin); border: 1px solid var(--menu-kenar); border-radius: var(--rk); box-shadow: var(--golge-menu); padding: 6px; z-index: 40; display: grid; gap: 2px; }
 .pf-menu.sag { left: auto; right: 0; }
 .pf-menu-grup { font-size: var(--t-kucuk); color: var(--soluk); padding: 8px 10px 4px; text-transform: uppercase; letter-spacing: .06em; font-weight: 500; }
 .pf-menu-grup.ayrac { border-top: 1px solid var(--kenar); margin-top: 6px; padding-top: 10px; }
@@ -1742,7 +1778,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .pf-sekmeler button:hover { color: var(--metin); }
 .pf-sekmeler button[aria-selected="true"] { color: var(--metin); }
 .pf-sekme-ad { font-size: var(--t-govde); font-weight: 500; } .pf-sekmeler button[aria-selected="true"] .pf-sekme-ad { font-weight: 600; }
-.pf-sekmeler button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--fem-plan); border-radius: 2px; }
+.pf-sekmeler button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--fem-plan); border-radius: 0; }
 .pf-sekme-soru { font-size: var(--t-kucuk); font-weight: 400; color: var(--soluk); }
 .pf-serit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 12px; padding: 10px 16px; border-radius: var(--r); font-size: var(--t-ikincil); line-height: 1.5; background: var(--yuzey); color: var(--ikincil); border-left: 3px solid var(--kenar-kontrol); }
 .pf-serit.dikkat { background: var(--uyari-zemin); color: var(--metin); border-left-color: var(--uyari-metin); }
@@ -1782,9 +1818,10 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .pf-nitelik.resmi, .pf-nitelik.dogrulandi { border-color: transparent; background: var(--fem-resmi-zemin); color: var(--fem-resmi); }
 .pf-nitelik.eksik, .pf-nitelik.kapali { border-color: transparent; background: var(--yuzey2); color: var(--ikincil); }
 .pf-nitelik.dikkat { border-color: transparent; background: var(--uyari-zemin); color: var(--uyari-metin); }
-.pf-segment { display: inline-flex; padding: 3px; border-radius: var(--r-hap); background: var(--yuzey2); gap: 2px; flex-wrap: wrap; }
-.pf-segment button { border: 0; background: none; min-height: 28px; padding: 0 12px; border-radius: var(--r-hap); cursor: pointer; font: 500 var(--t-ikincil) var(--font); color: var(--ikincil); white-space: nowrap; }
-.pf-segment button[aria-pressed="true"] { background: var(--kart); color: var(--metin); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.pf-segment { display: inline-flex; padding: 0; border: 1px solid var(--kenar-guclu); border-radius: var(--r); background: var(--kart); gap: 0; flex-wrap: wrap; }   /* Solargis PDF standardı: düz parçalı seçim */
+.pf-segment button { border: 0; background: none; min-height: 28px; padding: 0 12px; border-radius: 0; cursor: pointer; font: 400 var(--t-ikincil) var(--font); color: var(--metin); white-space: nowrap; }
+.pf-segment button + button { border-left: 1px solid var(--kenar-hafif); }
+.pf-segment button[aria-pressed="true"] { background: var(--vurgu); color: var(--vurgu-ustu); font-weight: 600; box-shadow: none; }
 .pf-dugme-sira { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .pf-baglanti { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; color: var(--metin); font: inherit; }
 /* Kalemler, üretim satırları, kapsama */
@@ -1794,16 +1831,16 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .pf-kalem .pf-ad { font-weight: 500; min-width: 0; } .pf-kalem .pf-ad small { display: block; font-weight: 400; color: var(--soluk); font-size: var(--t-kucuk); }
 .pf-kalem .pf-tutar { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pf-kalem .pf-tutar.eksi { color: var(--uyari-metin); }
-.pf-kalem .pf-mini { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--yuzey); margin-top: 4px; } .pf-kalem .pf-mini i { display: block; height: 100%; border-radius: 2px; background: var(--uyari-metin); opacity: .85; }
+.pf-kalem .pf-mini { grid-column: 1 / -1; height: 4px; border-radius: 0; background: var(--yuzey); margin-top: 4px; } .pf-kalem .pf-mini i { display: block; height: 100%; border-radius: 0; background: var(--uyari-metin); opacity: .85; }
 .pf-kalem.toplam { border-top: 1.5px solid var(--metin); } .pf-kalem.toplam .pf-ad, .pf-kalem.toplam .pf-tutar { font-weight: 600; }
 .pf-uretim-satir { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-.pf-uretim-satir .pf-cubuk { height: 10px; border-radius: 5px; background: var(--yuzey); } .pf-uretim-satir .pf-cubuk i { display: block; height: 100%; border-radius: 5px; }
+.pf-uretim-satir .pf-cubuk { height: 10px; border-radius: 0; background: var(--yuzey); } .pf-uretim-satir .pf-cubuk i { display: block; height: 100%; border-radius: 0; }
 .pf-uretim-satir.plan .pf-cubuk i { background: var(--fem-plan); } .pf-uretim-satir.olculen .pf-cubuk i { background: var(--fem-olculen); }
 .pf-uretim-satir .pf-v { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .pf-uretim-satir .pf-v small { font-weight: 400; color: var(--soluk); font-size: var(--t-kucuk); margin-left: 3px; }
 .pf-fark-satir { display: flex; align-items: baseline; gap: 8px; padding-top: 14px; border-top: 1px solid var(--kenar); flex-wrap: wrap; }
 .pf-fark-satir .pf-buyuk { font-size: var(--t-baslik); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .pf-kapsama-not { display: flex; justify-content: space-between; gap: 8px; font-size: var(--t-kucuk); color: var(--soluk); flex-wrap: wrap; }
-.pf-serit-cubuk { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--yuzey2); }
+.pf-serit-cubuk { display: flex; height: 6px; border-radius: 0; overflow: hidden; background: var(--yuzey2); }
 .pf-serit-cubuk i { background: var(--ikincil); } .pf-serit-cubuk b { background: repeating-linear-gradient(135deg, var(--uyari-metin) 0 2px, transparent 2px 5px); opacity: .8; }
 /* Eylemler */
 .pf-eylemler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
@@ -1854,7 +1891,7 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
 .pf-perspektif:first-of-type { border-top: 0; }
 .pf-perspektif .pf-ad { font-weight: 500; } .pf-perspektif .pf-ad small { display: block; font-size: var(--t-kucuk); color: var(--soluk); font-weight: 400; }
 .pf-perspektif .pf-v { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pf-perspektif .pf-cubuk { height: 12px; border-radius: 3px; background: var(--yuzey); position: relative; } .pf-perspektif .pf-cubuk i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--metin); opacity: .86; }
+.pf-perspektif .pf-cubuk { height: 12px; border-radius: 0; background: var(--yuzey); position: relative; } .pf-perspektif .pf-cubuk i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0; background: var(--metin); opacity: .86; }
 .pf-perspektif.tek .pf-cubuk i { opacity: .45; }
 .pf-kontrol { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--kenar); align-items: start; }
 .pf-kontrol:first-of-type { border-top: 0; }
@@ -1864,7 +1901,7 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
 .pf-kontrol.eksik .pf-im { border-color: var(--uyari-metin); border-style: dashed; }
 .pf-kontrol.uygulanmaz .pf-im { border-style: dotted; }
 .pf-kontrol .pf-t { font-weight: 500; font-size: var(--t-ikincil); } .pf-kontrol .pf-t small { display: block; font-weight: 400; color: var(--soluk); font-size: var(--t-kucuk); }
-.pf-ilerleme { height: 6px; border-radius: 3px; background: var(--yuzey2); overflow: hidden; } .pf-ilerleme i { display: block; height: 100%; background: var(--fem-resmi); }
+.pf-ilerleme { height: 6px; border-radius: 0; background: var(--yuzey2); overflow: hidden; } .pf-ilerleme i { display: block; height: 100%; background: var(--fem-resmi); }
 /* Zaman çizelgesi */
 .pf-zaman-kaydir { overflow-x: auto; } .pf-zaman { min-width: 640px; }
 .pf-zaman-satir { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--kenar); }
@@ -1874,7 +1911,7 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
 /* Grafik (saf SVG): renk yalnız jeton sınıflarından */
 .pf-grafik { position: relative; min-width: 0; }
 .pf-svg { width: 100%; height: auto; display: block; font-family: var(--font); overflow: visible; }
-.pf-svg-etiket { font-size: 11.5px; fill: var(--soluk); font-variant-numeric: tabular-nums; } .pf-svg-etiket.metin { fill: var(--metin); font-weight: 500; } .pf-svg-etiket.plan { fill: var(--fem-plan); }
+.pf-svg-etiket { font-size: 12px; fill: var(--soluk); font-variant-numeric: tabular-nums; } .pf-svg-etiket.metin { fill: var(--metin); font-weight: 500; } .pf-svg-etiket.plan { fill: var(--fem-plan); }
 .pf-svg-deger { font-size: 12.5px; fill: var(--metin); font-variant-numeric: tabular-nums; font-weight: 500; } .pf-svg-deger.soluk { fill: var(--soluk); font-weight: 400; } .pf-svg-deger.ters { fill: var(--kart); }
 .pf-svg-izgara { stroke: var(--kenar); stroke-width: 1; } .pf-svg-eksen { stroke: var(--kenar-kontrol); stroke-width: 1; }
 .pf-olculen-cubuk { fill: var(--fem-olculen); opacity: .85; } .pf-plan-cizgi { stroke: var(--fem-plan); stroke-width: 2.5; stroke-linecap: round; } .pf-plan-ince { stroke: var(--fem-plan); stroke-width: 1.5; }
@@ -1887,17 +1924,17 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
 .pf-iraksak-eksen { stroke: var(--kenar-kontrol); } .pf-iraksak-arti { fill: var(--metin); opacity: .6; } .pf-iraksak-eksi { fill: var(--uyari-metin); opacity: .85; }
 .pf-zaman-dogrulandi { fill: var(--fem-plan); } .pf-zaman-belgeli { fill: var(--fem-plan-bant); } .pf-zaman-beyan { fill: none; stroke: var(--fem-plan); stroke-dasharray: 4 3; } .pf-zaman-kapali { fill: var(--yuzey2); stroke: var(--kenar-kontrol); }
 .pf-zaman-diger { fill: var(--soluk); opacity: .7; } .pf-zaman-bugun { stroke: var(--uyari-metin); stroke-width: 1.5; }   /* 06.12 K-6: başka portföy = ince alt çizgi */
-.pf-lejant i.diger { height: 3px; width: 14px; border-radius: 1.5px; background: var(--soluk); opacity: .7; }
+.pf-lejant i.diger { height: 3px; width: 14px; border-radius: 0; background: var(--soluk); opacity: .7; }
 .modul-notu { font-size: var(--t-kucuk); color: var(--soluk); } .modul-notu b { font-weight: 500; color: var(--metin); }   /* 06.12 İ-7 */
 .pf-lejant { display: flex; gap: 16px; flex-wrap: wrap; font-size: var(--t-kucuk); color: var(--soluk); margin: 0; padding: 0; list-style: none; }
 .pf-lejant li { display: inline-flex; align-items: center; gap: 6px; }
-.pf-lejant i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; background: var(--kenar-kontrol); }
+.pf-lejant i { width: 10px; height: 10px; border-radius: 0; display: inline-block; background: var(--kenar-kontrol); }
 .pf-lejant i.plan { background: var(--fem-plan); } .pf-lejant i.olculen { background: var(--fem-olculen); } .pf-lejant i.bant { background: var(--fem-plan-bant); } .pf-lejant i.metin { background: var(--metin); } .pf-lejant i.maliyet { background: var(--uyari-metin); opacity: .3; }
-.pf-lejant i.cizgi { height: 2px; width: 14px; border-radius: 1px; } .pf-lejant i.kesik { height: 0; width: 14px; border-top: 2px dashed var(--metin); background: none; } .pf-lejant i.kesik.soluk { border-top-color: var(--soluk); } .pf-lejant i.cerceve { border: 1.5px dashed var(--fem-plan); background: none; }
-.pf-lejant i.tarali { background: repeating-linear-gradient(135deg, var(--uyari-metin) 0 2px, transparent 2px 5px); } .pf-lejant i.bugun { width: 2px; height: 12px; background: var(--uyari-metin); border-radius: 1px; }
+.pf-lejant i.cizgi { height: 2px; width: 14px; border-radius: 0; } .pf-lejant i.kesik { height: 0; width: 14px; border-top: 2px dashed var(--metin); background: none; } .pf-lejant i.kesik.soluk { border-top-color: var(--soluk); } .pf-lejant i.cerceve { border: 1.5px dashed var(--fem-plan); background: none; }
+.pf-lejant i.tarali { background: repeating-linear-gradient(135deg, var(--uyari-metin) 0 2px, transparent 2px 5px); } .pf-lejant i.bugun { width: 2px; height: 12px; background: var(--uyari-metin); border-radius: 0; }
 /* Çekmece (formlar) */
 .pf-perde { position: fixed; inset: 0; background: rgba(11,14,21,.32); z-index: 70; }
-.pf-cekmece { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: var(--kart); z-index: 71; box-shadow: -12px 0 32px rgba(11,14,21,.18); display: flex; flex-direction: column; }
+.pf-cekmece { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: var(--kart); z-index: 71; box-shadow: none; border-left: 1px solid var(--kenar-guclu); display: flex; flex-direction: column; }
 .pf-cekmece-bas { display: flex; align-items: center; gap: 12px; padding: 22px 24px; border-bottom: 1px solid var(--kenar); }
 .pf-cekmece-bas h2 { font-size: 18px; margin: 0; font-weight: 600; flex: 1; }
 .pf-cekmece-ic { padding: 22px 24px; overflow: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
@@ -1912,7 +1949,7 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
 /* Durumlar */
 .pf-bos { padding: 32px 24px; max-width: 680px; display: grid; gap: 6px; }
 .pf-bos .bos-bas { font-weight: 600; font-size: var(--t-kart); } .pf-bos p { color: var(--soluk); margin: 0 0 10px; line-height: 1.5; }
-.pf-iskelet-kpi { display: grid; gap: 8px; } .pf-iskelet-kpi .iskelet-alan { display: block; border-radius: 6px; }
+.pf-iskelet-kpi { display: grid; gap: 8px; } .pf-iskelet-kpi .iskelet-alan { display: block; border-radius: 0; }
 /* Duyarlı */
 @container (max-width: 1100px) {
   .pf-genis-etiket { display: none; } .pf-durum-hap .pf-uzun { display: none; }   /* dar kapta hap kısa; uzun metin title'da */

@@ -532,7 +532,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
       series: [
         { name: "G\u00fcn say\u0131s\u0131", type: "bar", barWidth: "58%",
           data: kutular.map((b) => b.adet),
-          itemStyle: { color: mavi, opacity: 0.88, borderRadius: [2, 2, 0, 0] },
+          itemStyle: { color: mavi, opacity: 0.88 },
           z: 2,
           markLine: hd?.p50 != null
             // v2.232: medyan etiketi dikeyken cubugun icinde kayboluyordu —
@@ -808,8 +808,8 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                 <div className="kpi-et">{et}</div>
                 <div className="kpi-dg">{v == null ? "—" : yuzdeTr(v * 100, 0)}
                   <span className="t-ikincil" style={{ color: "var(--soluk)", marginLeft: 6 }}>hedef {yuzdeTr(hedef * 100, 0)}</span></div>
-                <div style={{ position: "relative", height: 6, background: "var(--yuzey2)", borderRadius: 3, margin: "8px 0 6px" }}>
-                  <div style={{ width: `${Math.min(100, (v ?? 0) * 100)}%`, height: "100%", borderRadius: 3,
+                <div style={{ position: "relative", height: 6, background: "var(--yuzey2)", margin: "8px 0 6px" }}>
+                  <div style={{ width: `${Math.min(100, (v ?? 0) * 100)}%`, height: "100%",
                     background: v != null && Math.abs(v - hedef) <= 0.05 ? "var(--basari)" : "var(--chart-p50-future)" }} />
                   <div style={{ position: "absolute", left: `${hedef * 100}%`, top: -3, width: 2, height: 12, background: "var(--metin)" }} />
                 </div>

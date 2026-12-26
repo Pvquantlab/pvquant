@@ -780,7 +780,6 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
               fontSize: 14, fontWeight: 600, color: oku("--metin"),
               formatter: (pr: { dataIndex: number }) =>
                 [et(o), `${d >= 0 ? "+" : ""}${sayiTr(d, 1)} puan`, et(so)][pr.dataIndex] },
-            itemStyle: { borderRadius: [2, 2, 0, 0] },
             data: [
               { value: o, itemStyle: { color: marka } },
               { value: Math.abs(d), itemStyle: { color: iyi ? oku("--chart-p50-future") : oku("--uyari") } },

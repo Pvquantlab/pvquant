@@ -20,39 +20,67 @@ bölümler platform ve giriş yüzünün değerlerini ve rol ayrımının gerek�
 |---|---|---|---|---|
 | Zemin · kart · yan menü | `--zemin` · `--kart` · `--yan` | #F4F5F7 · #FFFFFF · #FFFFFF | #0E1826 · #16253B · #16253B | kart ayrımını gölge değil ince çizgi taşır (kart/zemin açık 1,09 · koyu 1,16) |
 | Opak dolgu | `--dolgu` · `--dolgu-hafif` | #EDEFF1 · #F4F5F7 | #20324C · #1B2B43 | tablo başlığı, nötr etiket, üzerine gelince; saydam tint gerekiyorsa `--yuzey` / `--yuzey2` |
-| Mürekkep | `--metin` · `--ikincil` · `--soluk` | #000000 · #555555 · #636363 | #F4F5F7 · #D2D6DC · #A5ADBA | üçü de HER yüzeyde ≥ 4,5 : 1 (zemin + yüzey2 dahil) |
+| Mürekkep | `--metin` · `--ikincil` · `--soluk` | #000000 · #555555 · #656565 | #F4F5F7 · #D0D5DB · #A5ADBA | üçü de HER yüzeyde ≥ 4,5 : 1 (zemin + yüzey2 dahil) |
 | Üçüncül mürekkep | `--silik` | #767676 | #A5ADBA | YALNIZ kart yüzeyinde (yer tutucu, üçüncül not): açık zeminde 4,17 kalır |
-| Çizgi | `--kenar-guclu` · `--kenar` · `--kenar-hafif` | #AAAAAA · #D2D6DC · #E4E7EA | #4B5B75 · #364863 · #2A3A54 | güçlü: tablo kuralı, sekme ve özet şeridi · kenar: kart · hafif: kart içi ayraç |
+| Çizgi | `--kenar-guclu` · `--kenar` · `--kenar-hafif` | #AAAAAA · #D0D5DB · #E6E6E6 | #4B5B75 · #364863 · #2A3A54 | güçlü: tablo kuralı, sekme ve özet şeridi · kenar: kart · hafif: kart içi ayraç |
 | Kontrol sınırı | `--kenar-kontrol` | #777777 | #7C8BA4 | girdi, seçim, onay kutusu: kartta 4,48 / 4,47 (≥ 3 : 1) |
-| Vurgu (eylem, seçim) | `--vurgu` · `--vurgu-ustu` · `--vurgu-2` | #16253B · #FFFFFF · #364863 | #F4F5F7 · #16253B · #D2D6DC | birincil düğme dolgusu / üstündeki metin / üzerine gelince; etkin sekme çizgisi `--odak` |
+| Vurgu (eylem, seçim) | `--vurgu` · `--vurgu-ustu` · `--vurgu-2` | #16253B · #FFFFFF · #364863 | #F4F5F7 · #16253B · #D0D5DB | birincil düğme dolgusu / üstündeki metin / üzerine gelince; etkin sekme çizgisi `--odak` |
 | Bağlantı | `--vurgu-metin` · `--baglanti-ustu` | #364863 · #000000 | #DCE8FF · #FFFFFF | altı çizili; üzerine gelince koyulaşır |
 | Odak | `--odak` · `--halka` | #16253B · rgba(22,37,59,.22) | #BED2FA · rgba(190,210,250,.30) | 2 px halka; vurgulanan kartta 3 px yumuşak halka |
-| Etkin olmayan | `--pasif-metin` · `--pasif-zemin` · `--pasif-kenar` | #6E6E6E · #F4F5F7 · #D2D6DC | #8D9AB1 · #1B2B43 · #2F4160 | soluk ama okunur (≥ 4,5 : 1); üzerine gelince değişmez |
+| Etkin olmayan | `--pasif-metin` · `--pasif-zemin` · `--pasif-kenar` | #6E6E6E · #F4F5F7 · #D0D5DB | #8D9AB1 · #1B2B43 · #2F4160 | soluk ama okunur (≥ 4,5 : 1); üzerine gelince değişmez |
 | Başarı · uyarı | `--basari-*` · `--uyari-amber-*` | #166534 / #E8F3EC · #8A5206 / #FBF0DC | #7BD9A3 / %14 · #E3B06A / %16 | durum etiketi; grafik amberiyle AYRI (aşağıda) |
 | Hata | `--hata` | #CC0000 | #FF9A9A | YALNIZ gerçek hata ve doğrulama uyarısı |
-| İnce iz · şerit | `--iz` · `--bant` / `--bant-kenar` | #C3C8D0 · #F4F5F7 / #D2D6DC | #4B5B75 · #20324C / #4B5B75 | ilerleme çubuğunun boş kısmı · kart içi ekleme şeridi |
-| Yükseltilmiş yüzey | `--menu-*`, `--golge-menu`, `--golge-kutu` | beyaz + hafif gölge | #20324C, kutuda gölge yok | gölge YALNIZ açılır menü ve açıklama kutusunda, jetondan |
+| İnce iz · şerit | `--iz` · `--bant` / `--bant-kenar` | #D0D5DB · #F4F5F7 / #D0D5DB | #4B5B75 · #20324C / #4B5B75 | ilerleme çubuğunun boş kısmı · kart içi ekleme şeridi |
+| Yükseltilmiş yüzey | `--menu-*`, `--golge-menu`, `--golge-kutu` | beyaz, gölgesiz, 1 px güçlü çerçeve | #20324C, gölgesiz | 26.12.2026: gölge yok (`--golge-*` = `none`); yükseltilmiş yüzeyi çerçeve ayırır |
 
 - **Yazı tipi:** IBM Plex Sans 400 / 500 / 600 / 700 (`--font` = `--display`; yığında Inter yedek). Dosyalar `web/src/shell/panelStil.ts`
   tembel parçasında, panel kabuğuyla iner (kabuk yazılar için en çok 1,2 sn bekler). `Kabuk.tsx` giriş demetinde olduğu için içe aktarım
   oraya KONMAZ. Eski kurallardaki 450 / 550 / 650 ağırlıkları 400 / 600 / 700 çizilir. 16.11.2026 «tek aile Inter» kararı müşteri panelinde
   bu kararla değişti; «tek aile» ilkesi sürüyor (başlık, gövde, tablo, KPI aynı aile; mono yalnız kod).
-- **Rapor ölçeği** (yeniden tasarlanan ekranlar ve `src/ui`): `--tr-baslik` 22 · `--tr-bolum` 17 · `--tr-etiket` 14 · `--tr-govde` 14 ·
-  `--tr-ikincil` 13 · `--tr-tablo` 12,5 · `--tr-kunye` 12 · `--tr-mikro` 12 (büyük harfli mikro etiket). Eski `--t-*` ölçeği
-  taşınmamış sayfalar için aynen durur. **12 px altında metin yok** (tasarımdaki 11 ve 11,5 px puntolar 12'ye çekildi).
-- **Köşe:** `--r` = `--rk` = `--r-hap` = 3 px, `--r-etiket` 2 px (durum etiketi dikdörtgendir, hap değil). Gerçek daireler (nokta,
-  avatar, radyo imi) jeton kullanmaz. Komut paleti ve alarm penceresi `--rk`.
+- **Rapor ölçeği** (TEK ölçek, 26.12.2026; kural: PDF pt × 1,556, taban 12 px): `--tr-baslik` 22 · `--tr-bolum` 17 · `--tr-etiket` 14 · `--tr-govde` 14 ·
+  `--tr-ikincil` 13 · `--tr-tablo` 12,5 · `--tr-kunye` 12 · `--tr-mikro` 12 (büyük harfli mikro etiket) · `--tr-sayi` 28 (özet bandı sayısı). Eski `--t-*`
+  adları aynı değerleri taşır (`--t-baslik` 22, `--t-bolum` 17, `--t-govde` 14, `--t-ikincil` 13, `--t-tablo` 12,5, `--t-buyuk` 28, `--t-kpi-birincil` 34);
+  ayrı «taşınmamış sayfa» ölçeği kalmadı. **12 px altında metin yok.**
+- **Köşe (26.12.2026, PDF'in keskin geometrisi):** kap `--rk` 0 px (kart, rapor yaprağı, tablo, menü, pencere, çekmece); kontrol `--r` = `--r-hap` 2 px
+  (düğme, girdi, parçalı seçim); `--r-etiket` 2 px (durum etiketi dikdörtgendir, hap değil). Çubuk ve ilerleme izi köşesizdir. Gerçek daireler (nokta,
+  avatar, radyo imi) jeton kullanmaz.
 - **Sabit yüzler:** platform, giriş (`.giris`) ve vitrin (`.vt`) için `:root:where([data-yuz="platform"], :has(.giris), :has(.vt))` ve
   koyu eşi, Faz 2'de değeri değişen HER jetonun eski değerini taşır; `:where()` ek özgüllük vermez, platformun kendi blokları eskisi
   gibi üstüne yazar. Müşteri jetonunun değeri değişirse eski değer bu bloğa ve testteki `ESKI_ACIK` / `ESKI_KOYU` tablosuna eklenir.
 - **Stil dosyası kuralı:** `web/src/ui/ui.css` ve yeniden tasarlanan ekran CSS'leri jeton TANIMLAMAZ; ham renk, gradyan, cam ve jeton dışı
   gölge içermez; kullandığı her jeton `index.css`'te tanımlıdır. Yeni ekranın CSS'i testteki `RAPOR_STILLERI` listesine eklenir.
-- **Bilinen kalanlar (25.12.2026):** taşınmamış sayfalarda platformla ortak kurallardan gelen 12 px altı dört öğe türü (klavye kısayolu
-  etiketi, eski bilgi simgesi, iki küçük not); Finansal etki ve Portföy'ün kendi `--fem-*` jetonları (kobalt plan rengi); tahmin
-  grafiğinin (`.k2`) ölçümle kilitli kendi koyu yüzeyi. Bu ekranlar yeniden tasarlanırken rapor diline alınır.
+- **Bilinen kalanlar (26.12.2026):** platform (`/yonetim`), giriş ekranları ve vitrin bu standardın DIŞINDA, Faz 2 öncesi değerlerde sabittir.
+  Müşteri panelinde eski kobalt plan rengi, hap köşe, gölge ve 12 px altı punto kalmadı (bekçi: `solargis-pdf-standardi.test.ts`).
+
+## Solargis PDF standardı (26.12.2026; ürün sahibi kararı) — ölçülen değerler ve yeni jetonlar
+
+Kaynak ölçüm ve gerekçeler: [solargis-pdf.md](solargis-pdf.md). Bu bölüm «Rapor dili» tablosunu tamamlar; bekçi `web/test/panel/solargis-pdf-standardi.test.ts`.
+
+| Rol | Jeton | Açık | Koyu | Kural |
+|---|---|---|---|---|
+| Tablo başlık dolgusu | `--tablo-bas` | #EEEEEE | #20324C | her tablonun başlık satırı; ara toplam satırı `--dolgu` |
+| Koyu taban kuralı | `--kural` | #333333 | #A5ADBA | grafiğin y = 0 çizgisi, güçlü alt kural |
+| Mercan (PVOUT) | `--mercan` · `--mercan-metin` | #E44848 · #C93232 | #E44848 · #E69494 | grafik dolgusu PDF değerinde; METİNDE `--mercan-metin` (≥ 4,5 : 1) |
+| Tahmin (GHI mavisi) | `--chart-p50-future` · `--chart-p50-past` · `--chart-p50-strong` | #517FDB · #668DDF · #3562C4 | #517FDB · #4D74C6 · #8FB0F2 | «mavi = tahmin»; güçlü ton metin ve vurgulu çizgi |
+| Gerçekleşen (amber) | `--chart-actual` | #C27803 | #FFB32D | «amber = yalnız gerçekleşen»; açıkta 3 : 1 için koyu ton, koyuda PDF amberi |
+| Belirsizlik bandı | `--chart-band-future` · `--chart-band2-future` | rgba(223,226,231,.8) · rgba(208,213,219,.8) | rgba(165,173,186,.20) · rgba(165,173,186,.36) | PDF p01–p99 / p10–p90 soğuk grileri; dış bant açık, iç bant koyu |
+| Izgara · taban · eksen | `--chart-grid` · `--chart-baseline` · `--chart-axis-text` | #E6E6E6 · #333333 · #333333 | #2A3A54 · #A5ADBA · #D0D5DB | yalnız yatay kıl ızgara; eksen çizgisi ve çentik yok |
+| Sınır · şimdi | `--chart-limit` · `--chart-now` | #4B5B75 · #16253B | #A5ADBA · #F4F5F7 | PDF arduvaz ailesi |
+| Uzun dönem beklenen üretim | `--ch-cubuk` · `--ch-dusuk` | #E44848 · #4B5B75 | #E44848 · #A5ADBA | Aylık beklenti çubukları PVOUT mercanı (PDF Şekil 7.3); en düşük ay arduvaz |
+| Seri paleti | `--seri-pvout` · `--seri-ghi` · `--seri-dni` · `--seri-dif` · `--seri-gti` · `--seri-optimum` · `--seri-kirpma` · `--seri-gece` | #E44848 · #517FDB · #F9824A · #66D4CC · #71BF39 · #58AC27 · #FFB32D · #A5ADBA | aynı | PDF grafik renkleri birebir; koyu kartta hepsi ≥ 3 : 1 |
+| Isı tablosu rampası | `--isi-1` … `--isi-5` · `--isi-metin` | #BCCEC1 · #FDE19C · #FFBE8C · #F2906D · #E7695D · #000000 | aynı | PDF Tablo 7.3 / 7.5; hücre metni siyah (≥ 6,5 : 1) |
+| Finans rolleri | `--fem-plan` · `--fem-plan-bant` · `--fem-olculen` · `--fem-resmi` | #3562C4 · #BED2FA · #9A5C07 · #166534 | #8FB0F2 · #28406B · #FFB32D · #7BD9A3 | kobalt kalktı: plan = tahmin mavisinin metin tonu, bant PDF soluk mavisi |
+| Kritik | `--kritik` = `--uyari` = `--uyari-metin` · `--uyari-zemin` | #CC0000 · #FBEAEA | #FF9A9A · #3A2A3A | PDF hata kırmızısı; kritik etiket sakin tonda (zemin + mürekkep + 1 px çerçeve) |
+
+- **Eski ortak sınıflar:** `web/src/shell/rapor.css` `.kart`, `.kpi`, `.ozet`, `table.veri`, `.rozet`, `.cip`, `.dugme`, `.girdi`, `.sekme`, `.kunye` ve kabuk
+  sınıflarını müşteri panelinde rapor diline çevirir. Kapsam `:where(:root:not([data-yuz="platform"]) .kabuk)`: platform aynı sınıfları kullanır ve değişmez.
+- **PDF'ten bilinçli sapmalar** (12 px tabanı, açık yüzde gerçekleşen amberi, mercan metin tonu, kontrol sınırı ve 2 px kontrol köşesi):
+  [solargis-pdf.md](solargis-pdf.md) «6. PDF'ten bilinçli sapmalar».
 
 ## Veri renk sözleşmesi (İHLAL EDİLEMEZ)
 
+- **26.12.2026 (Solargis PDF standardı):** müşteri panelinde tahmin mavisi PDF'in GHI mavisi **#517FDB**, bantlar soğuk gri, koyu yüzde gerçekleşen amberi
+  PDF amberi #FFB32D'dir (yukarıdaki «Solargis PDF standardı» tablosu). Anlam sözleşmesi DEĞİŞMEDİ; aşağıdaki eski değerler platform ve vitrinde geçerlidir.
 - **Mavi #2D6FB5 = tahmin.** Panel: `--chart-p50-*`, bantlar mavi alfa türevleri.
   Vitrin: `--vt-veri-tahmin`. Geçmişte kalan tahmin saatleri AYNI ailenin soluk tonu (23.10.2026, altıncı tur):
   `--chart-p50-past` açık #5F8BC0 (3,5:1 beyaz) / koyu #5E8DBF (4,9:1 kart); bant kenarı da bu ton. Lejant örneği

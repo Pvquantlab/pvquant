@@ -1007,7 +1007,6 @@ function LineSample({ color, dashed, width = 3 }: { color: string; dashed?: bool
         width: 20,
         borderTop: dashed ? `${width}px dashed ${color}` : `${width}px solid ${color}`,
         verticalAlign: "middle",
-        borderRadius: 2,
       }}
     />
   );
@@ -1027,16 +1026,14 @@ function BandSample({
   return (
     <span
       style={{
-        display: "inline-block",
+        display: "inline-flex",
         width: 18,
         height: 10,
         verticalAlign: "middle",
-        background: `linear-gradient(90deg, ${pastFill} 0 50%, ${futFill} 50% 100%)`,
         borderTop: `1px solid ${futEdge}`,
         borderBottom: `1px solid ${pastEdge}`,
-        borderRadius: 2,
       }}
-    />
+    ><i style={{ flex: 1, background: pastFill }} /><i style={{ flex: 1, background: futFill }} /></span>
   );
 }
 
@@ -1161,20 +1158,20 @@ export default function ProductionForecastChart({
   // 23.10 altıncı tur: ≥32 px (panel düğme tabanı); üç krom satırı (lejant / şimdi+birim / PNG-CSV) TEK şeride indi:
   // şimdi hapı solda, lejant ortada (.lejant: gövde ailesi), dışa aktarma sağda; dar ekranda sarar.
   const btn: React.CSSProperties = {
-    font: "500 13px 'Inter Variable', 'Inter', system-ui, sans-serif",
+    font: "600 13px var(--font)",
     padding: "5px 12px",
     minHeight: 32,
     border: `1px solid ${T.btnBorder}`,
-    borderRadius: 999,
+    borderRadius: "var(--r)",
     background: "transparent",
     color: "inherit",
     cursor: "pointer",
   };
   const pill: React.CSSProperties = {
-    font: "500 12.5px 'Inter Variable', 'Inter', system-ui, sans-serif",
+    font: "500 12.5px var(--font)",
     background: T.surface,
     border: `1px solid ${T.btnBorder}`,
-    borderRadius: 999,
+    borderRadius: "var(--r)",
     padding: "4px 10px",
     whiteSpace: "nowrap",
   };
