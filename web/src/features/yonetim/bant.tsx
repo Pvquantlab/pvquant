@@ -5,9 +5,10 @@ import type { DurumTonu } from "../../ui/Ozet";
  *  İstemciye, sözlüğe ve stile bağlanmaz (yalnız react ve tür): Node'da çizilip sınanır (test/panel/platform-solargis.test.ts).
  *  Görünüş: features/yonetim/platform.css. Hüküm uçtan gelir; buradaki parçalar yalnız çizer. */
 
-/** Hata ve bilgi satırı: kutusuz not (rapor dili); hata `role="alert"`, bilgi `role="status"`. */
-export function Hata({ m }: { m: string | null }) { return m ? <p role="alert" className="plat-not hata">{m}</p> : null; }
-export function Bildirim({ m }: { m: string | null }) { return m ? <p role="status" className="plat-not bilgi">{m}</p> : null; }
+/** Hata ve bilgi satırı: kutusuz not (rapor dili); hata `role="alert"`, bilgi `role="status"`. Değiştirici sınıflar öneklidir
+ *  (`plat-not--…`): genel `.bilgi` (bilgi simgesi) gibi tek sözcüklü sınıflarla çakışmaz. */
+export function Hata({ m }: { m: string | null }) { return m ? <p role="alert" className="plat-not plat-not--hata">{m}</p> : null; }
+export function Bildirim({ m }: { m: string | null }) { return m ? <p role="status" className="plat-not plat-not--bilgi">{m}</p> : null; }
 export function Bos({ bas, alt }: { bas: string; alt?: string }) { return <div className="bos-durum"><div className="bos-bas">{bas}</div>{alt && <p>{alt}</p>}</div>; }
 
 /** Üst görünüme dönüş bağlantısı (detaydan listeye). */

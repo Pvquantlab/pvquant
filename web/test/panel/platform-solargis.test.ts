@@ -157,8 +157,15 @@ test("saf rapor parçaları: durum bandı ve hücresi hap değil; ad + sözcük 
   assert.equal(ciz(DurumBandi, { baslik: "Sistem", mesgul: true }, "y"), '<div class="plat-bant" aria-busy="true"><span class="plat-bant-ad">Sistem</span><span class="plat-bant-hucreler">y</span></div>', "tıklanmayan bant düğme değildir");
   assert.equal(ciz(DurumHucre, { ad: "Hava verisi", ton: "dikkat", durum: "Dikkat gerekiyor", alt: "eski kaynak" }),
     '<div class="plat-hucre dikkat"><div class="plat-hucre-ad">Hava verisi</div><div class="plat-hucre-durum">Dikkat gerekiyor</div><div class="plat-hucre-alt">eski kaynak</div></div>');
-  assert.equal(ciz(Hata, { m: "Sunucuya ulaşılamadı." }), '<p role="alert" class="plat-not hata">Sunucuya ulaşılamadı.</p>'); assert.equal(ciz(Hata, { m: null }), "");
-  assert.equal(ciz(Bildirim, { m: "Plan güncellendi." }), '<p role="status" class="plat-not bilgi">Plan güncellendi.</p>');
+  assert.equal(ciz(Hata, { m: "Sunucuya ulaşılamadı." }), '<p role="alert" class="plat-not plat-not--hata">Sunucuya ulaşılamadı.</p>'); assert.equal(ciz(Hata, { m: null }), "");
+  assert.equal(ciz(Bildirim, { m: "Plan güncellendi." }), '<p role="status" class="plat-not plat-not--bilgi">Plan güncellendi.</p>');
+  // sınıf çakışması bekçisi (tarayıcı denetiminde yakalandı: «plat-not bilgi», genel .bilgi simge kuralını alıp 16 px'lik kutuya sıkışıyordu):
+  // platform.css'te bir platform sınıfına eklenen HER değiştirici sınıf, ortak stil dosyalarında tek başına kural taşımamalı
+  const ortakStil = [taban, oku("shell/rapor.css"), oku("ui/ui.css"), oku("features/genel/genelBakis.css")].map(yorumsuzCss).join("\n");
+  const degistiriciler = new Set([...css.matchAll(/\.plat-[a-z0-9-]+\.([a-z][a-z0-9-]*)/g)].map((m) => m[1]).filter((m) => !m.startsWith("plat-")));
+  assert.ok(degistiriciler.size >= 6, `değiştirici sınıf: ${[...degistiriciler].join(", ")}`);
+  for (const m of degistiriciler) assert.doesNotMatch(ortakStil, new RegExp(`(^|[\\s,>+~}(])\\.${m}(?![\\w-])`, "m"), `«.${m}» ortak stilde tek başına kural taşıyor: platform değiştiricisi olarak kullanılamaz`);
+  for (const d of KABUK_KAYNAKLARI) assert.doesNotMatch(oku(PLATFORM + d), /className="[^"]*\bplat-not (hata|bilgi|uyari)\b/, `${d}: öneksiz not değiştiricisi`);
   assert.equal(ciz(GeriBag, { ad: "Müşteriler", onClick: () => {} }), '<button type="button" class="plat-geri">← Müşteriler</button>');
   // ton, uçtan gelen hizmet durumu kodundan sözlük yoluyla türetilir; bilinmeyen kod hiçbir zaman sağlıklı görünmez
   assert.deepEqual(["saglikli", "dikkat", "kritik", "veri_bekleniyor", "dogrulanamadi", "uygulanmiyor", "plan_disi", "bilinmeyen", null].map((kod) => durumTonu(kod)), ["ok", "dikkat", "kritik", "notr", "notr", "notr", "notr", "notr", "notr"]);

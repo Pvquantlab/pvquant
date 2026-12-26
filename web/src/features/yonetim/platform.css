@@ -30,11 +30,12 @@
 :root[data-yuz="platform"] .kabuk .seg button + button { border-left-color: var(--kenar-guclu); }
 :root[data-yuz="platform"] .kabuk .seg button[aria-pressed="true"] { background: var(--dolgu); color: var(--metin); font-weight: 600; box-shadow: inset 0 0 0 1px var(--kenar-guclu); }
 
-/* ---------------------------------------------------------------- 2) notlar ve dönüş bağlantısı: kutusuz satır, solda 2 px anlam çizgisi */
+/* ---------------------------------------------------------------- 2) notlar ve dönüş bağlantısı: kutusuz satır, solda 2 px anlam çizgisi
+   (değiştirici sınıflar önekli: genel .bilgi / .hata gibi tek sözcüklü sınıflarla çakışmaz) */
 :root[data-yuz="platform"] .kabuk .plat-not { margin: 0 0 12px; padding: 1px 0 1px 10px; font-size: var(--tr-ikincil); line-height: 1.5; max-width: 110ch; color: var(--metin); }
-:root[data-yuz="platform"] .kabuk .plat-not.hata { color: var(--hata); font-weight: 600; box-shadow: inset 2px 0 0 var(--hata); }
-:root[data-yuz="platform"] .kabuk .plat-not.bilgi { box-shadow: inset 2px 0 0 var(--basari-metin); }
-:root[data-yuz="platform"] .kabuk .plat-not.uyari { box-shadow: inset 2px 0 0 var(--uyari-amber); }
+:root[data-yuz="platform"] .kabuk .plat-not--hata { color: var(--hata); font-weight: 600; box-shadow: inset 2px 0 0 var(--hata); }
+:root[data-yuz="platform"] .kabuk .plat-not--bilgi { box-shadow: inset 2px 0 0 var(--basari-metin); }
+:root[data-yuz="platform"] .kabuk .plat-not--uyari { box-shadow: inset 2px 0 0 var(--uyari-amber); }
 :root[data-yuz="platform"] .kabuk .kart .plat-not { margin: 10px 0 0; }
 :root[data-yuz="platform"] .kabuk .kart .kart-bas + .plat-not { margin: 0 0 12px; }
 :root[data-yuz="platform"] .kabuk .plat-geri { display: inline-flex; align-items: center; margin: 0 0 12px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--tr-ikincil); font-weight: 600; color: var(--vurgu-metin); cursor: pointer; }

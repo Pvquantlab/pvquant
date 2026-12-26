@@ -515,7 +515,7 @@ function IkiAdimKarti({ ben, onBen, onCikis }: { ben: Ben | null; onBen?: () => 
     setBekliyor(false);
   };
   if (!ben?.totp_aktif) {
-    return <Kart baslik="İki adımlı doğrulama" alt="Platformda zorunludur"><p className="plat-not uyari">Kapalı: bu durumda panel açılmamalıydı; çıkıp yeniden girin.</p></Kart>;
+    return <Kart baslik="İki adımlı doğrulama" alt="Platformda zorunludur"><p className="plat-not plat-not--uyari">Kapalı: bu durumda panel açılmamalıydı; çıkıp yeniden girin.</p></Kart>;
   }
   const kalanRozet = kalan === null ? null
     : kalan === 0 ? <span className="rozet rozet-uyari">kurtarma kodu kalmadı</span>
@@ -523,7 +523,7 @@ function IkiAdimKarti({ ben, onBen, onCikis }: { ben: Ben | null; onBen?: () => 
     : <span className="rozet rozet-ok">{kalan} kurtarma kodu</span>;
   return (
     <Kart baslik="İki adımlı doğrulama" alt="Açık; kurtarma kodları doğrulayıcıya erişemediğinizde girişi açar" sag={kalanRozet}>
-      {kurtarmaOturumu && <p className="plat-not uyari"><b>Bu oturumu kurtarma koduyla açtınız.</b> Doğrulayıcıyı yeniden kurmanız önerilir; bu oturumda kod yenileme ve sahip açma gibi hassas işlemler kapalıdır.</p>}
+      {kurtarmaOturumu && <p className="plat-not plat-not--uyari"><b>Bu oturumu kurtarma koduyla açtınız.</b> Doğrulayıcıyı yeniden kurmanız önerilir; bu oturumda kod yenileme ve sahip açma gibi hassas işlemler kapalıdır.</p>}
       {kodlar ? (
         <TekSeferlik liste baslik="Yeni kurtarma kodlarınız" deger={kodlar.join("\n")}
           not="Eski kodlar geçersiz. Her biri bir kez giriş sağlar; parola yöneticisine kaydedin. Yalnız bu ekranda görünür; denetim izine ve tarayıcı depolamasına yazılmaz." />

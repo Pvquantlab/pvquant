@@ -36,7 +36,7 @@ export function AbonelikKarti({ tenantId, sahip, onDegisti }: { tenantId: string
     catch (e) { setHata(mesajCikar(e)); }
   };
   if (a === null) return <Kart baslik="Abonelik"><SayfaIskeleti kpi={0} kart={1} /></Kart>;
-  if (a === "hata") return <Kart baslik="Abonelik"><p className="plat-not uyari">Abonelik bilgisi alınamadı.</p></Kart>;
+  if (a === "hata") return <Kart baslik="Abonelik"><p className="plat-not plat-not--uyari">Abonelik bilgisi alınamadı.</p></Kart>;
   const moduller = Object.entries(a.moduller);
   const kaydet = () => {
     const g: AbonelikGuncelle = { gerekce: f.gerekce };
