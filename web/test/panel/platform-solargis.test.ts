@@ -8,7 +8,9 @@
  *   6) Genel bakış rapor yaprağı, durum bantları, özet bandı; «Son işlemler» sütun planı 1440 px'te kesilmez;
  *   7) Denetim izi: müşteri «Denetim kaydı» ile aynı tablo dili; süzgeçler, sayfalama ve arka uç alanları eksiksiz;
  *   8) tablolar: sabit başlık kabı, sayı sütunu sağa; ad–değer listeleri Ek I parametre tablosu;
- *   9) VİTRİN ve GİRİŞ demetlerine sızıntı 0 (platform giriş kapısı dâhil): bu katman onlara ulaşamaz.
+ *   9) VİTRİN ve GİRİŞ demetlerine sızıntı 0 (platform giriş kapısı dâhil): bu katman onlara ulaşamaz;
+ *  10) 26.12.2026 P0 sütunları (Hesap / Abonelik; AC sınırı, Tür / veri, Künye): Solargis sütun planı — sayı başlıkları sağa, on sütunlu santral
+ *      tablosu 1440 px'te kabına sığar, etiketler rapor katmanının 2 px köşeli tonlarıyla çizilir; P0'ın kendi testi (yonetim.test) değişmez.
  *  Kaynak metni ve hesap; tarayıcı gerekmez. Tarayıcı denetimi: Fable_2_Gelistirme/kanit/platform_solargis/. */
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -243,6 +245,44 @@ test("tablolar: uzun listeler sabit başlıklı kapta; sayı sütunları sağa; 
   assert.match(sis, /<div className="ui plat-ozet-yaprak"><OzetBandi className="plat-ozet-3 plat-ozet-metin" aria-label="Sistem özeti">/); assert.equal(say(sis, /<Olcut etiket=/g), 6);
   assert.match(oku(PLATFORM + "ortak.tsx"), /return <OzetOlcut etiket=\{etiket\} deger=\{deger\} birim=\{birim\} ton=\{ton === "uyari" \? "dikkat" : undefined\} alt=\{alt\} \/>;/, "uyarı tonu sakin dikkat çizgisi: dolgu ve renkli sayı yok");
   assert.equal(say(sis, /<DurumHucre /g), 2); assert.match(sis, /durum=\{hizmetDurumu\(b\.durum\)\.etiket\}/, "durum sözcüğü sözlükten");
+});
+
+test("P0 sütun planı (26.12.2026): Hesap / Abonelik ve AC sınırı, Tür / veri, Künye sütunları Solargis dilinde; sayı başlıkları sağa, künye ve zaman sarar", () => {
+  const s = oku(PLATFORM + "sayfalar.tsx"), css = yorumsuzCss(oku(PLATFORM + "platform.css")), rapor = yorumsuzCss(oku("shell/rapor.css"));
+  const basliklar = (tablo: string) => { const m = new RegExp(`<table className="veri sayisal santral ${tablo}">\\s*<thead><tr>([\\s\\S]*?)</tr></thead>`).exec(s); assert.ok(m, `${tablo} tablosu`); return [...m[1].matchAll(/<th[^>]*>([^<]*)/g)].map((x) => x[1]); };
+  // müşteri listesi: on sütun; Hesap ve Abonelik ayrı sütun; «Santral» başlığı P0 testinde sınıfsız iğneli olduğu için sütun sırasıyla sağa yaslanır
+  const ml = basliklar("plat-musteriler");
+  assert.deepEqual(ml, ["Müşteri", "Plan", "Hesap", "Abonelik", "Santral", "Kurulu güç", "Kullanıcı", "Son giriş", "Oluşturma", ""]);
+  assert.match(css, new RegExp(`table\\.veri\\.plat-musteriler th:nth-child\\(${ml.indexOf("Santral") + 1}\\) \\{ text-align: right; \\}`), "Santral başlığı hücreleriyle aynı kenara yaslı");
+  assert.match(s, /<td><AbonelikRozet k=\{k\} \/><\/td>\s*<td className="sayi"><LimitRozet kullanim=\{k\.santral\}/, "Santral hücresi sayı sütunu");
+  // santral tablosu: on sütun; «AC sınırı» başlığı sağa; künye sütunu kalan genişliği alır ve sarar; son sütun daralır
+  const st = basliklar("plat-santraller");
+  assert.deepEqual(st, ["Santral", "Kapasite", "AC sınırı", "Tür", "Künye", "Saat dilimi", "Segment", "Son veri", "Son tahmin", "Durum"]);
+  assert.match(css, new RegExp(`table\\.veri\\.plat-santraller th:nth-child\\(${st.indexOf("AC sınırı") + 1}\\) \\{ text-align: right; \\}`), "AC sınırı başlığı sağa");
+  assert.match(css, new RegExp(`table\\.veri\\.plat-santraller th:nth-child\\(${st.indexOf("Künye") + 1}\\), [^{]*td\\.plat-kunye \\{ width: auto; white-space: normal; min-width: 150px; \\}`), "Künye sütunu esnek");
+  assert.match(css, /table\.veri\.plat-santraller :is\(th, td\):last-child \{ width: 1%; \}/, "kalan genişlik künyeye gider, durum sütununa değil");
+  assert.match(s, /<td className="sayi plat-ac">\{s\.ac_limit_kw != null \? gucTr\(s\.ac_limit_kw\)/, "AC sınırı sayı sütunu");
+  assert.match(css, /td\.plat-ac \.birim \{ display: block; margin-left: 0;/, "«künye» notu sayının altında: rakamlar sağ kenarda hizalı");
+  assert.match(s, /<td className="plat-kunye">\{s\.kunye \? <KunyeHucresi k=\{s\.kunye\} \/>/);
+  assert.match(s, /<td className="plat-zaman-sar"><Zaman s=\{s\.son_scada\} sar \/><\/td><td className="plat-zaman-sar"><Zaman s=\{s\.son_kosu\} sar \/><\/td>/, "zaman iki satıra kırılır (tarih üstte, saat altta)");
+  assert.match(css, /td\.plat-zaman-sar \{ white-space: normal; \}/);
+  // künye özeti: metin ve sıra P0 ile aynı; her parça bölünmez (tarih tirede kırılmaz), satır yalnız ayraçtan sonra kırılır
+  const kh = s.slice(s.indexOf("function KunyeHucresi("), s.indexOf("function MusteriDetay("));
+  assert.match(kh, /const parca = \[k\.lisans_durumu \?\? null, k\.devreye_alma_tarihi \? `devreye \$\{k\.devreye_alma_tarihi\}` : null, k\.dogrulama \?/);
+  assert.match(kh, /parca\.map\(\(p, i\) => <Fragment key=\{i\}><span className="plat-kunye-parca">\{p\}\{i < parca\.length - 1 && " ·"\}<\/span>\{" "\}<\/Fragment>\)/);
+  assert.match(css, /\.plat-kunye-parca \{ white-space: nowrap; \}/);
+  // tür hücresi: iki satır (tür / veri türü künye puntosunda) + «beyansız» uyarı etiketi; satır içi stil ve eski süs yok
+  const p0 = s.slice(s.indexOf("function AbonelikRozet("), s.indexOf("/** Bir kez gösterilen sır")) + s.slice(s.indexOf("function SinifHucresi("), s.indexOf("function MusteriDetay("));
+  assert.match(p0, /<span className="plat-sinif" title=/); assert.match(p0, /<div className="kunye-not">\{veriTuruKisa\(sinif\.veri_turu\)\}<\/div>/);
+  assert.doesNotMatch(p0, /style=\{|r-hap|box-shadow|className="cip/);
+  // etiket tonları rapor katmanından: 2 px köşe, kritik çerçeveli; platform.css bu etiketlere köşe ya da gölge eklemez
+  assert.match(rapor, /:where\(\.kabuk\) \.rozet \{[^}]*border-radius: var\(--r-etiket\);/);
+  assert.match(rapor, /:where\(\.kabuk\) \.rozet-kritik \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); box-shadow: inset 0 0 0 1px var\(--uyari-metin\); \}/);
+  for (const sinif of ["rozet-notr", "rozet-ok", "rozet-uyari", "rozet-kritik"]) assert.ok(oku("lib/sozluk.ts").includes(`"${sinif}"`), `abonelik durumu ${sinif} tonunu kullanır`);
+  // dizüstü ve tablet: müşteri listesi kabına sığar (oluk 10 px, birim başlığın altında); santral tablosu kendi kabında kayar (sayfa taşmaz)
+  const siki = /@media \(max-width: 1180px\) \{([\s\S]*?)\n\}/.exec(css); assert.ok(siki);
+  assert.match(siki[1], /table\.veri\.santral\.plat-musteriler th \+ th, [^{]*table\.veri\.santral\.plat-musteriler td \+ td \{ padding-left: 10px; \}/);
+  assert.match(siki[1], /table\.veri\.plat-musteriler th \.birim \{ display: block; margin-left: 0; \}/);
 });
 
 test("Vitrin ve Giriş demetlerine sızıntı 0: platform katmanı giriş kapısına, müşteri girişine, parola yenilemeye ve vitrine ulaşamaz", () => {

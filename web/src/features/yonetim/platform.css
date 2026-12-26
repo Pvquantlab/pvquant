@@ -117,6 +117,21 @@
 :root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td.plat-boyut .rozet { white-space: normal; line-height: 1.3; padding-top: 2px; padding-bottom: 2px; }
 :root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td.plat-kgup { min-width: 150px; }
 :root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td.plat-sorun { min-width: 210px; }
+/* müşteri listesi ve müşteri detayındaki santral tablosu — 26.12.2026 P0 sütunları (Hesap / Abonelik; AC sınırı, Tür / veri, Künye).
+   Bu sütunların başlık hücreleri P0 testinde sınıfsız iğnelidir (<th>Hesap</th><th>Abonelik</th><th>Santral</th>; <th>AC sınırı…</th><th>Tür…</th>
+   <th>Künye</th>); o test değiştirilmez. Sayı sütunlarının başlığı bu yüzden sütun sırasıyla sağa yaslanır (hücreler .sayi taşır). Sütun eklenir
+   ya da sırası değişirse bekçi kırılır (test/panel/platform-solargis.test.ts «P0 sütun planı»). */
+:root[data-yuz="platform"] .kabuk table.veri.plat-musteriler th:nth-child(5) { text-align: right; }    /* Santral (kullanım / sınır) */
+:root[data-yuz="platform"] .kabuk table.veri.plat-santraller th:nth-child(3) { text-align: right; }    /* AC sınırı (kW) */
+/* santral tablosu on sütun: 1440 px'te kabına sığar. Satır zaten iki satırlıdır (tür / veri, segment / UEVÇB); künye özeti ve iki zaman hücresi de
+   iki satıra kırılır (tarih üstte, saat altta). AC sınırı künyeden geliyorsa «künye» notu sayının altına iner: rakamlar sağ kenarda hizalı kalır. */
+:root[data-yuz="platform"] .kabuk table.veri.plat-santraller td { vertical-align: top; }
+:root[data-yuz="platform"] .kabuk table.veri.plat-santraller th:nth-child(5), :root[data-yuz="platform"] .kabuk table.veri.plat-santraller td.plat-kunye { width: auto; white-space: normal; min-width: 150px; }   /* Künye: kalan genişliği alır */
+:root[data-yuz="platform"] .kabuk table.veri.plat-santraller :is(th, td):last-child { width: 1%; }
+:root[data-yuz="platform"] .kabuk .plat-kunye-parca { white-space: nowrap; }
+:root[data-yuz="platform"] .kabuk table.veri.plat-santraller td.plat-zaman-sar { white-space: normal; }
+:root[data-yuz="platform"] .kabuk table.veri.plat-santraller td.plat-ac .birim { display: block; margin-left: 0; font-size: var(--tr-kunye); }
+:root[data-yuz="platform"] .kabuk .plat-sinif > .rozet { margin-top: 3px; }
 /* süzgeç etiketi (santral / kuruluş süzgeci etkin): keskin etiket + kapatma */
 :root[data-yuz="platform"] .kabuk .plat-suzgec { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px; border: 1px solid var(--kenar-guclu); border-radius: var(--r-etiket); background: var(--dolgu); font-size: var(--tr-kunye); font-weight: 600; line-height: 1.55; color: var(--metin); white-space: nowrap; }
 :root[data-yuz="platform"] .kabuk .plat-suzgec .plat-rozet-kapat { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border-radius: var(--r-etiket); font-size: var(--tr-etiket); color: var(--ikincil); }
@@ -189,6 +204,10 @@
   :root[data-yuz="platform"] .kabuk table.veri :is(th, td).sayi, :root[data-yuz="platform"] .kabuk table.veri td .rozet { white-space: nowrap; }
   :root[data-yuz="platform"] .kabuk table.veri .zaman { white-space: normal; }
   :root[data-yuz="platform"] .kabuk table.veri td .dugme-sira { flex-wrap: wrap; }
+  /* müşteri listesi (on sütun; Abonelik sütunu 26.12.2026 P0): dizüstü ve tablette kabına sığar — sütun oluğu 14 → 10 px, «kWp» birimi başlığın altına iner.
+     Müşteri detayındaki santral tablosu (on sütun, künye ve UEVÇB bölünmez) bu genişlikte sığmaz: öteki geniş tablolar gibi kendi kabında kayar */
+  :root[data-yuz="platform"] .kabuk table.veri.santral.plat-musteriler th + th, :root[data-yuz="platform"] .kabuk table.veri.santral.plat-musteriler td + td { padding-left: 10px; }
+  :root[data-yuz="platform"] .kabuk table.veri.plat-musteriler th .birim { display: block; margin-left: 0; }
   /* denetim tablosu, dizüstü ve tablet (701–1180 px): sıkı sütun planı — tablo kabına sığar, kendi içinde kaymaz; açılır liste tek sütun (ad üstte, değer altta) */
   :root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(1) { width: 96px; }
   :root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(2) { width: 24%; }
