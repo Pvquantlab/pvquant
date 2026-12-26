@@ -129,3 +129,65 @@
 :where(:root:not([data-yuz="platform"]) .kabuk) .hava-gun { color: var(--ikincil); }
 :where(:root:not([data-yuz="platform"]) .kabuk) .hava-sic { font-size: var(--tr-baslik); font-weight: 600; }
 :where(:root:not([data-yuz="platform"]) .kabuk) .hava-isin { color: var(--ikincil); }
+
+/* ---------------------------------------------------------------- 7) 26.12.2026 (ürün sahibi canlı denetimi): başlık hiyerarşisi, tablo başlığı, sabit başlık, menü dili
+   Tek tipografik hiyerarşi (PDF): sayfa 22 / bölüm ve kart başlığı 17 / alt bölüm 14 / alan etiketi ve mikro 12,5–12. Her sayfa aynı kuralı okur. */
+:where(:root:not([data-yuz="platform"]) .kabuk) h1 { font-size: var(--tr-baslik); }
+:where(:root:not([data-yuz="platform"]) .kabuk) h2, :where(:root:not([data-yuz="platform"]) .kabuk) .kart-bas h3, :where(:root:not([data-yuz="platform"]) .kabuk) .pf-bolum-bas h2, :where(:root:not([data-yuz="platform"]) .kabuk) .pf-cekmece-bas h2, :where(:root:not([data-yuz="platform"]) .kabuk) .zil-bas { font-size: var(--tr-bolum); font-weight: 700; line-height: 1.25; letter-spacing: 0; }
+:where(:root:not([data-yuz="platform"]) .kabuk) h3, :where(:root:not([data-yuz="platform"]) .kabuk) .pf-ic-bas h3, :where(:root:not([data-yuz="platform"]) .kabuk) .pf-ayar-menu h3 { font-size: var(--tr-etiket); font-weight: 600; line-height: 1.3; letter-spacing: 0; }
+:where(:root:not([data-yuz="platform"]) .kabuk) h4 { font-size: var(--tr-tablo); font-weight: 600; letter-spacing: 0; margin: 0; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .alt-bolum { border-top: 1px solid var(--kenar-guclu); }   /* bölümler arası güçlü kural */
+/* alan etiketi: kontrolün üstünde, 12,5 px, 600; etiket ile kontrol arası 6 px (yüzen / sıkışık etiket yok) */
+:where(:root:not([data-yuz="platform"]) .kabuk) .girdi-etiket { gap: 6px; font-size: var(--tr-tablo); font-weight: 600; color: var(--ikincil); line-height: 1.3; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .girdi-etiket > .girdi, :where(:root:not([data-yuz="platform"]) .kabuk) .girdi-etiket > .ui-acilir { font-weight: 400; color: var(--metin); }
+/* seçici: yerel select kalmadı; düğme girdi kutusunu taşır (yükseklik 32, 2 px köşe, 1 px kontrol kenarı), ok ikincil mürekkepte */
+:where(:root:not([data-yuz="platform"]) .kabuk) .girdi.ui-acilir { padding: 0 8px 0 12px; min-height: 34px; line-height: 1.3; border-radius: var(--r); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .girdi.kucuk.ui-acilir { min-height: 28px; font-size: var(--tr-tablo); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .yan-secim.ui-acilir { margin-bottom: 10px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .mono.ui-acilir { font-family: var(--font); font-size: var(--tr-tablo); min-height: 26px; padding: 0 6px 0 8px; border: 1px solid var(--kenar-kontrol); border-radius: var(--r); background: var(--kart); color: var(--metin); }
+/* veri tablosu: Solargis tablo dili — başlık satırı #EEEEEE / arduvaz dolgu, üst ve alt kural #AAAAAA, dikey çizgi yok, sayı başlıkları sağa, ilk sütun sola */
+:where(:root:not([data-yuz="platform"]) .kabuk) table.veri th { font-size: var(--tr-tablo); font-weight: 600; color: var(--metin); background: var(--tablo-bas); padding: 6px 0 6px; border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-guclu); vertical-align: bottom; }
+:where(:root:not([data-yuz="platform"]) .kabuk) table.veri th:first-child { padding-left: 8px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) table.veri th:last-child { padding-right: 8px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) table.veri td:first-child { padding-left: 8px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) table.veri td:last-child { padding-right: 8px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) table.veri td { border-bottom: 1px solid var(--kenar-guclu); padding-top: 8px; padding-bottom: 8px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) table.veri tbody tr:last-child td { border-bottom: 1px solid var(--kenar-guclu); }
+/* uzun tablolar: kendi kaydırma kabında, başlık satırı sabit (sayfa kaydırmasında kaybolmaz) */
+:where(:root:not([data-yuz="platform"]) .kabuk) .tablo-sabit { max-height: min(62vh, 640px); overflow: auto; overscroll-behavior: contain; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .tablo-sabit table.veri { border-collapse: separate; border-spacing: 0; }   /* birleşik kenarlıkta sabit hücrenin çizgisi kaymaz; ayrık modelde üst/alt kural hücreyle birlikte sabit kalır */
+:where(:root:not([data-yuz="platform"]) .kabuk) .tablo-sabit table.veri thead th { position: sticky; top: 0; z-index: 2; background-clip: padding-box; }
+/* açılır paneller (bildirimler, sayfa arama, mobil yan menü): menüyle aynı dil — düz, 1 px güçlü kenar, 2 px köşe, gölge yok */
+:where(:root:not([data-yuz="platform"]) .kabuk) .zil-panel, :where(:root:not([data-yuz="platform"]) .kabuk) .palet { border: 1px solid var(--kenar-guclu); border-radius: var(--r); box-shadow: none; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .zil-bas, :where(:root:not([data-yuz="platform"]) .kabuk) .zil-satir { border-bottom-color: var(--kenar); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .ikon-dugme { border-radius: var(--r); border-color: var(--kenar-guclu); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .yan.is-acik { box-shadow: none; border-right: 1px solid var(--kenar-guclu); }
+/* Denetim kaydı (Kuruluş › Denetim izi): dört sütun, insan dilinde işlem adı + ikincil kod, tek özet satırı, çok alanlı kayıtta Ek I biçimi anahtar–değer listesi */
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-islem { display: block; font-weight: 600; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-kod { display: block; margin-top: 2px; font-size: var(--tr-kunye); font-weight: 400; color: var(--ikincil); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ozet { display: block; font-size: var(--tr-tablo); line-height: 1.45; overflow-wrap: anywhere; white-space: normal; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ozet b { font-weight: 600; color: var(--ikincil); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ozet i { font-style: normal; color: var(--ikincil); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ayrinti { margin-top: 6px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ayrinti summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; min-height: 26px; padding: 0 9px; border: 1px solid var(--kenar-guclu); border-radius: var(--r); background: var(--kart); font-size: var(--tr-kunye); font-weight: 600; color: var(--metin); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ayrinti summary::-webkit-details-marker { display: none; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ayrinti summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); margin-left: 2px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ayrinti[open] summary::after { transform: rotate(45deg); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-ayrinti summary:hover { background: var(--dolgu-hafif); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-liste { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 0 14px; margin: 8px 0 0; font-size: var(--tr-tablo); line-height: 1.4; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-liste dt, :where(:root:not([data-yuz="platform"]) .kabuk) .dk-liste dd { margin: 0; padding: 4px 0; border-bottom: 1px solid var(--kenar-hafif); overflow-wrap: anywhere; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-liste dt { color: var(--ikincil); font-weight: 400; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-liste dd { font-variant-numeric: tabular-nums; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo td { vertical-align: top; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo td.dk-zaman { white-space: nowrap; font-variant-numeric: tabular-nums; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo td.dk-ayrinti-hucre { white-space: normal; min-width: 260px; max-width: 560px; }
+/* Denetim kaydı: tablo kabın genişliğinde kalır (yatay kaydırma yok) — sabit sütun planı, uzun kod ve özet satırı sarar */
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo > table.veri { table-layout: fixed; width: 100%; min-width: 0; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo th:nth-child(1), :where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo td:nth-child(1) { width: 118px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo th:nth-child(2) { width: 24%; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo th:nth-child(3) { width: 19%; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo td { overflow-wrap: anywhere; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo td.dk-ayrinti-hucre { min-width: 0; max-width: none; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-kod { overflow-wrap: anywhere; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo td.dk-zaman { white-space: normal; }
+@media (max-width: 760px) { :where(:root:not([data-yuz="platform"]) .kabuk) .dk-tablo > table.veri { min-width: 560px; } }

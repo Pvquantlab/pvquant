@@ -38,6 +38,7 @@ Değer tablosu ve gerekçeler: `referans/jetonlar.md` «Rapor dili» ve «Solarg
   köşesiz ipucu kutusu. Seri paleti PDF'ten: tahmin = GHI mavisi, gerçekleşen = amber, uzun dönem beklenen üretim = PVOUT mercanı, belirsizlik
   bandı = soğuk gri. «Mavi = tahmin, amber = yalnız gerçekleşen» sözleşmesi aynen geçerli.
 - **Bileşenler `web/src/ui/`'den:** `Kart`, `Rozet`, `Dugme`, `Girdi` / `Alan`, `OnayKutusu`, `Tablo`, `Bilgi`, `Acilir` ve rapor yapısı için
+- **Yerel `select` yok (26.12.2026):** her açılır liste `Secici` (kabuk dâhil; vitrin / giriş / platform hariç); açılır menü ve paneller düz, 1 px kenar, 2 px köşe, gölgesiz. Uzun tablolar `tablo-sabit` kabında sabit başlıkla; veri tablosu başlığı `--tablo-bas` dolgulu, `--kenar-guclu` üst/alt kurallı (`web/test/panel/secici.test.ts`, `denetim-kaydi.test.ts`).
   `RaporYapragi`, `Bolum`, `Dipnot`, `OkBaglanti`, `OzetBandi`, `OzetOlcut`, `Durum`, `AdimHatti`, `ParametreTablosu`. Ekranın kök öğesi `ui`
   sınıfını taşır; ortak stil `ui/ui.css` panel kabuğuyla iner, ekran kendi CSS'inde yalnız yerleşimini yazar. Eski
   `features/sayfalar/parcalar.tsx` sınıfları (`.kart`, `.kpi`, `table.veri`, `.rozet`, `.dugme` …) müşteri panelinde `shell/rapor.css`

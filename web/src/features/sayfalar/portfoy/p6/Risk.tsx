@@ -6,6 +6,7 @@ import { Bolum, Bos, Hap, Hucre, Notlar, Yuzey } from "../ortak";
 import { Kap, KayitSeridi, OnHesap } from "./ortak";
 import { hataMesaji, useP6, type Kayit } from "./kanca";
 import type { P6Ortak } from "./P6Alani";
+import { Secici } from "../../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 export function Risk({ portfoyId }: P6Ortak) {
   const [tur, setTur] = useState<"hafta" | "ay">("hafta"); const [kayit, setKayit] = useState<Kayit>(null);
@@ -14,7 +15,7 @@ export function Risk({ portfoyId }: P6Ortak) {
   const indir = () => { setKayit(null); p6.riskCsv(portfoyId, tur).catch((e: unknown) => setKayit({ tur: "hata", metin: hataMesaji(e) })); };
   return (<>
     <Bolum baslik="Dönem riski" alt="Dönemin beklenen üretiminden olası sapma; üç ayrı bağımlılık varsayımıyla" id="p6-risk"
-      sag={<span className="pf-dugme-sira"><select className="girdi kucuk" aria-label="Dönem türü" value={tur} onChange={(e) => setTur(e.target.value as "hafta" | "ay")}><option value="hafta">Gelecek hafta</option><option value="ay">Gelecek ay</option></select>
+      sag={<span className="pf-dugme-sira"><Secici className="girdi kucuk" aria-label="Dönem türü" value={tur} onChange={(e) => setTur(e.target.value as "hafta" | "ay")}><option value="hafta">Gelecek hafta</option><option value="ay">Gelecek ay</option></Secici>
         <button type="button" className="dugme" onClick={indir}>Tabloyu indir</button></span>}>
       <KayitSeridi kayit={kayit} />
       <Kap yuk={yuk} ad="Dönem riski">{(r) => { const o = riskOzeti(r);

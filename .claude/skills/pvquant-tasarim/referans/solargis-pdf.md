@@ -111,5 +111,5 @@ Metin eşikleri ≥ 4,5 : 1, kontrol ve işaret eşikleri ≥ 3 : 1 (`web/test/p
 | Gerçekleşen üretim rengi (açık yüz) | amber `#FFB32D` beyazda 1,79 : 1 | `#C27803` (3,51 : 1) | «amber = yalnız gerçekleşen» sözleşmesi + grafik nesnesi ≥ 3 : 1; koyu yüzde PDF amberi birebir |
 | Mercan metin | `#E44848` beyazda 3,95 : 1 | metinde `--mercan-metin` `#C93232` (5,27) | metin ≥ 4,5 : 1; grafik dolgusunda PDF değeri birebir |
 | Kontrol sınırı | PDF'te kontrol yok | `#777777` (4,48 : 1) | girdi ve seçim sınırı ≥ 3 : 1 |
-| Kontrol köşesi | 0 | düğme, girdi, etiket 2 px; kart, tablo, menü 0 | etkileşimli öğe ayırt edilsin; 0–2 px keskin geometri |
+| Kontrol köşesi | 0 | düğme, girdi, etiket, **açılır menü ve panel 2 px** (26.12 sahip kararı: OS hapı değil, keskin ama köşesiz de değil); kart, tablo 0 | etkileşimli öğe ayırt edilsin; 0–2 px keskin geometri |
 | Tahmin serisi | PVOUT mercanı | GHI mavisi `#517FDB` | «mavi = tahmin» sözleşmesi; mercan uzun dönem beklenen üretimde (Aylık beklenti) |

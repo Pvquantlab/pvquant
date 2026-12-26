@@ -10,8 +10,10 @@ import { acilirKonum, acilirTus, acilirYaziyla, type AcilirDurum, type AcilirSec
 const KAPALI: AcilirDurum = { acik: false, etkin: -1 };
 const YAZI_ARASI_MS = 600;
 
-export function Acilir({ value, onChange, secenekler, "aria-label": etiket, id, className, style, disabled, hatali, title }: {
-  value: string; onChange: (deger: string) => void; secenekler: AcilirSecenek[]; "aria-label": string;
+export function Acilir({ value, onChange, secenekler, "aria-label": etiket, "aria-labelledby": etiketliyen, "aria-describedby": aciklayan, "aria-required": zorunlu, id, className, style, disabled, hatali, title }: {
+  value: string; onChange: (deger: string) => void; secenekler: AcilirSecenek[];
+  /** erişilebilir ad: aria-label ya da aria-labelledby; ikisi de yoksa saran <label> adı verir (düğme etiketlenebilir öğedir) */
+  "aria-label"?: string; "aria-labelledby"?: string; "aria-describedby"?: string; "aria-required"?: boolean;
   id?: string; className?: string; style?: CSSProperties; disabled?: boolean; hatali?: boolean; title?: string }) {
   const kimlik = useId(); const menuId = `${kimlik}menu`;
   const dugme = useRef<HTMLButtonElement>(null); const menu = useRef<HTMLDivElement>(null);
@@ -77,7 +79,7 @@ export function Acilir({ value, onChange, secenekler, "aria-label": etiket, id, 
   return (
     <>
       <button ref={dugme} type="button" id={id} className={`ui-girdi ui-acilir${hatali ? " hatali" : ""}${className ? ` ${className}` : ""}`} style={style} disabled={disabled} title={title}
-        role="combobox" aria-haspopup="listbox" aria-expanded={d.acik} aria-controls={menuId} aria-label={etiket} aria-activedescendant={d.acik && d.etkin >= 0 ? `${kimlik}s${d.etkin}` : undefined}
+        role="combobox" aria-haspopup="listbox" aria-expanded={d.acik} aria-controls={menuId} aria-label={etiket} aria-labelledby={etiketliyen} aria-describedby={aciklayan} aria-required={zorunlu || undefined} aria-activedescendant={d.acik && d.etkin >= 0 ? `${kimlik}s${d.etkin}` : undefined}
         onClick={() => setD(d.acik ? KAPALI : { acik: true, etkin: ilkEtkin() })} onKeyDown={tus}
         onKeyUp={(e) => { if (e.key === " ") e.preventDefault(); }}   // boşluk tuşu ayrıca tıklama üretmesin
         onBlur={(e) => { if (d.acik && !menu.current?.contains(e.relatedTarget as Node | null)) setD(KAPALI); }}>

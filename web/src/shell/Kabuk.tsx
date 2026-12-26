@@ -11,6 +11,7 @@ import { sayiTr } from "../features/sayfalar/parcalar";
 import { gucOlcekli } from "../lib/bicim";
 import { Meta } from "../lib/Meta";
 import { modEtiketi } from "../lib/modEtiketi";   // v2.673: kalibrasyon uygunluğu ≠ servis edilen mod
+import { Secici } from "../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /* v2.290 — "Çift Yüz": her sayfanın varsayılan yüzü. Operasyon sayfaları (portföy,
    santral, veri, tahmin) koyu terminal; kanıt sayfaları (kalibrasyon, doğruluk,
@@ -238,11 +239,11 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
         <div className="logo"><GunesLogo />PVQuant</div>
         <div className="yan-etiket">Santral</div>
         {/* v2.263: seçici artık gerçek — liste /v1/plants'ten, seçim App'e döner */}
-        <select className="yan-secim" value={plantId ?? ""} aria-label="Santral seç"
+        <Secici className="yan-secim" value={plantId ?? ""} aria-label="Santral seç"
                 onChange={(e) => onSantral?.(e.target.value)}>
           {(santraller && santraller.length ? santraller : [{ id: plantId ?? "", name: santral }]).map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>))}
-        </select>
+        </Secici>
         {/* v2.302: "Yakında" çipi gerçek oldu — form yazma yetkisine açık */}
         {yazabilir ? (
           <button className="yan-yeni" onClick={() => { setSantralFormu(true); setMenuAcik(false); }}>
@@ -382,11 +383,11 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                           : <button className="dugme t-etiket" 
                               onClick={() => plantId && api.alarmOkundu(plantId, x.id).then(alarmYenile).catch(() => {})}>Okundu</button>}
                         {yazabilir && kullanicilar && kullanicilar.length > 0 && (
-                          <select className="mono t-kod" value={x.atanan_id ?? ""} aria-label="Ata" 
+                          <Secici className="mono t-kod" value={x.atanan_id ?? ""} aria-label="Ata" 
                                   onChange={(e) => plantId && api.alarmAta(plantId, x.id, e.target.value || null).then(alarmYenile).catch(() => {})}>
                             <option value="">atanmadı</option>
                             {kullanicilar.map((u) => <option key={u.id} value={u.id}>{u.email}</option>)}
-                          </select>)}
+                          </Secici>)}
                         {!yazabilir && x.atanan && <span className="mono">→ {x.atanan}</span>}
                       </div>
                     </div>
@@ -543,15 +544,15 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
             <label className="girdi-etiket">Kurulu güç (kWp)
               <input className="girdi" style={{ width: 110 }} inputMode="decimal" value={g.capacity_kwp} onChange={al("capacity_kwp")} /></label>
             <label className="girdi-etiket">Panel tipi
-              <select className="girdi" value={g.panel_tech} onChange={al("panel_tech")} required>
+              <Secici className="girdi" value={g.panel_tech} onChange={al("panel_tech")} required>
                 <option value="">seçiniz (zorunlu)</option>
                 <option value="bifacial">çift yüzlü</option>
                 <option value="monofacial">tek yüzlü</option>
-              </select></label>
+              </Secici></label>
             {/* v2.361: saat dilimi formda — Istanbul varsayımı Colorado test
                 santralında güneşi 22:00'ye taşımıştı (24 Eyl canlı bulgusu). */}
             <label className="girdi-etiket">Saat dilimi
-              <select className="girdi" value={g.tz} onChange={al("tz")}>
+              <Secici className="girdi" value={g.tz} onChange={al("tz")}>
                 <option value="Europe/Istanbul">Türkiye (Europe/Istanbul)</option>
                 <option value="UTC">UTC</option>
                 <option value="Europe/Berlin">Orta Avrupa (Berlin)</option>
@@ -560,7 +561,7 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
                 <option value="Asia/Riyadh">Körfez (Riyad)</option>
                 <option value="America/Denver">ABD Dağ (Denver)</option>
                 <option value="Etc/GMT+7">Sabit UTC−7 (yaz saati yok)</option>
-              </select></label>
+              </Secici></label>
             <label className="girdi-etiket">Eğim ° (isteğe bağlı)
               <input className="girdi" style={{ width: 90 }} inputMode="decimal" value={g.tilt} onChange={al("tilt")} /></label>
             <label className="girdi-etiket">Azimut ° (isteğe bağlı)

@@ -8,6 +8,7 @@ import { Kap, KayitSeridi } from "./ortak";
 import { useIslem, useP6 } from "./kanca";
 import { BildirimAyar } from "./BildirimAyar";
 import type { P6Ortak } from "./P6Alani";
+import { Secici } from "../../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 export function Bildirimler({ portfoyId, rol, bugun }: P6Ortak) {
   const [yuk, yenile] = useP6(() => p6.bildirimler(portfoyId), [portfoyId]);
@@ -33,7 +34,7 @@ export function Bildirimler({ portfoyId, rol, bugun }: P6Ortak) {
             {yoneticiMi(rol) && liste.filter((x) => x.kural === "dahili_bilgi" && x.durum === "acik").map((x) => { const k = karar[x.id] ?? { karar: "", an: "", no: "", not: "" }; const koy = (y: Partial<typeof k>) => setKarar({ ...karar, [x.id]: { ...k, ...y } });
               return <div key={x.id} className="form-izgara" role="group" aria-label={`Karar: ${x.baslik}`}>
                 <label className="girdi-etiket" htmlFor={`p6-karar-${x.id}`}><span>Karar: {x.baslik}</span>
-                  <select id={`p6-karar-${x.id}`} className="girdi" value={k.karar} onChange={(e) => koy({ karar: e.target.value })}><option value="">seçiniz</option>{b.kararlar.map((y) => <option key={y.kod} value={y.kod}>{y.ad}</option>)}</select></label>
+                  <Secici id={`p6-karar-${x.id}`} className="girdi" value={k.karar} onChange={(e) => koy({ karar: e.target.value })}><option value="">seçiniz</option>{b.kararlar.map((y) => <option key={y.kod} value={y.kod}>{y.ad}</option>)}</Secici></label>
                 {k.karar === "aciklandi" && <><label className="girdi-etiket" htmlFor={`p6-karar-an-${x.id}`}><span>Açıklama zamanı (piyasa saati)</span><input id={`p6-karar-an-${x.id}`} className="girdi" type="datetime-local" value={k.an} onChange={(e) => koy({ an: e.target.value })} /></label>
                   <label className="girdi-etiket" htmlFor={`p6-karar-no-${x.id}`}><span>Açıklama kayıt numarası</span><input id={`p6-karar-no-${x.id}`} className="girdi" value={k.no} onChange={(e) => koy({ no: e.target.value })} /></label></>}
                 <label className="girdi-etiket" htmlFor={`p6-karar-not-${x.id}`}><span>Not</span><input id={`p6-karar-not-${x.id}`} className="girdi" value={k.not} onChange={(e) => koy({ not: e.target.value })} /></label>

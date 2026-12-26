@@ -5,6 +5,7 @@ import type { FinansDonemTur, PortfoyKisa } from "../../../api/types";
 import { TUR_AD as DONEM_TUR_AD, donemSecenekleri } from "../../../lib/donem";
 import { SEKMELER, TUR_GRUP_AD, TUR_KISA, TUR_KURALI, gunKisa, sorumlulukCumlesi, turSinifi, uyeOzeti, type DurumHapi, type PortfoySekme, type TurSinifi } from "../../../lib/portfoyMetin";
 import { sayiTr } from "../parcalar";
+import { Secici } from "../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 type Props = {
   liste: PortfoyKisa[]; secili: PortfoyKisa | null; onSecili: (id: string) => void; onYeniPortfoy: (acanId: string) => void; yazabilir: boolean;
@@ -52,9 +53,9 @@ export function AlanUst(p: Props) {
         <div className={`pf-donem`} role="group" aria-label="Dönem" aria-disabled={donemsiz || undefined} title={donemsiz ? "Risk ve program yarını gösterir; dönemden etkilenmez" : undefined}>
           <button type="button" aria-label="Önceki dönem" disabled={donemsiz || i < 0 || i >= secenekler.length - 1} onClick={() => p.onKod(secenekler[i + 1].kod)}>‹</button>
           {donemsiz ? <span className="pf-donem-ad" aria-live="polite">Yarın, {gunKisa(p.yarinGun)}</span>
-            : <select className="girdi" value={p.kod} onChange={(e) => p.onKod(e.target.value)} aria-label="Dönem">{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}{i < 0 && <option value={p.kod}>{p.kod}</option>}</select>}
+            : <Secici className="girdi" value={p.kod} onChange={(e) => p.onKod(e.target.value)} aria-label="Dönem">{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}{i < 0 && <option value={p.kod}>{p.kod}</option>}</Secici>}
           <button type="button" aria-label="Sonraki dönem" disabled={donemsiz || i <= 0} onClick={() => p.onKod(secenekler[i - 1].kod)}>›</button>
-          {!donemsiz && <select className="girdi pf-ara-gizle" value={p.tur} onChange={(e) => p.onTur(e.target.value as FinansDonemTur)} aria-label="Dönem türü">{(Object.keys(DONEM_TUR_AD) as FinansDonemTur[]).map((t) => <option key={t} value={t}>{DONEM_TUR_AD[t]}</option>)}</select>}
+          {!donemsiz && <Secici className="girdi pf-ara-gizle" value={p.tur} onChange={(e) => p.onTur(e.target.value as FinansDonemTur)} aria-label="Dönem türü">{(Object.keys(DONEM_TUR_AD) as FinansDonemTur[]).map((t) => <option key={t} value={t}>{DONEM_TUR_AD[t]}</option>)}</Secici>}
         </div>
         <span className="pf-bosluk" />
         <button type="button" className={`pf-durum-hap ${p.hap.tur}`} onClick={p.onHap} title={`${p.hap.uzun}; Netleşme ve maliyet bölümüne gider`}><i aria-hidden="true" /><span>{p.hap.kisa}<span className="pf-uzun">{p.hap.uzun.slice(p.hap.kisa.length)}</span></span></button>

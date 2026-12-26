@@ -7,6 +7,7 @@ import { Bolum, Bos, Hap, Hucre, Notlar, Yuzey } from "../ortak";
 import { Alan, DosyaSec, Kap, KayitSeridi } from "./ortak";
 import { useIslem, useP6 } from "./kanca";
 import type { P6Ortak } from "./P6Alani";
+import { Secici } from "../../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 const KAYNAKLAR: [string, string][] = [["epys_disa_aktarim", "Kurum sisteminden dışa aktarım (beyan)"], ["kurum_bildirimi", "Kurum bildirimi (beyan)"], ["elle_hazirlanan", "Elle hazırlanan tablo"], ["diger", "Diğer"]];
 
@@ -30,7 +31,7 @@ export function Belge({ portfoyId, rol, bugun }: P6Ortak) {
       <KayitSeridi kayit={is.kayit} />
       {yazar && <Yuzey><Hucre>
         <div className="form-izgara"><DosyaSec id="p6-belge-dosya" etiket="Belge (CSV ya da XLSX)" kabul=".csv,.xlsx" onSec={sec} dosya={dosya} />
-          <Alan etiket="Kaynak türü" id="p6-belge-kaynak"><select id="p6-belge-kaynak" className="girdi" value={kaynak} onChange={(e) => { setKaynak(e.target.value); setOn(null); }}>{KAYNAKLAR.map(([k, a]) => <option key={k} value={k}>{a}</option>)}</select></Alan>
+          <Alan etiket="Kaynak türü" id="p6-belge-kaynak"><Secici id="p6-belge-kaynak" className="girdi" value={kaynak} onChange={(e) => { setKaynak(e.target.value); setOn(null); }}>{KAYNAKLAR.map(([k, a]) => <option key={k} value={k}>{a}</option>)}</Secici></Alan>
           <button type="button" className="dugme" disabled={!dosya || is.mesgul} onClick={onizle}>Önizle</button></div>
         {on && <>
           <div className="pf-ic-bas"><h3>Önizleme</h3><span className="pf-alt"><Hap sinif={on.durum === "gecerli" ? "hesaplanan" : "eksik"}>{on.durum === "gecerli" ? "Kaydedilebilir" : "Hatalı"}</Hap> <Hap sinif="beyan">{on.etiket}</Hap></span></div>

@@ -5,6 +5,7 @@ import type { Olay, OlayOzet, OlayTur, OlayGiris } from "../../api/types";
 import { Kart, Kpi, Sayfa, sayiTr, SayfaIskeleti } from "./parcalar";
 import { Meta } from "../../lib/Meta";
 import { tarihBicimi } from "../../lib/bicim";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.521 (P1a) — Olay kaydı: planlı bakım, arıza, talimat (YAL/YAT), acil durum kesmesi, şebeke kesintisi, hasar. Kayıt santralın kendi
  *  kaydıdır; TPYS Arıza ve Bakım bildirimi ve Dâhilî Bilgi Platformu açıklaması ayrıca yapılır. Tüketiciler sunucuda: EAK dosyası (saatlik
@@ -62,8 +63,8 @@ export function Olaylar({ plantId }: { plantId: string }) {
   return (
     <Sayfa baslik="Olay kaydı" alt="Bakım, arıza, talimat, kesinti ve hasar olaylarını girin. Kayıtlar üretim programının tavanını, TPYS EAK dosyasını, aylık arıza sayacını ve kullanılabilirlik hesabını besler."
       sag={<span className="dugme-sira">
-        <select className="girdi" value={gun} onChange={(e) => setGun(Number(e.target.value))} aria-label="Liste aralığı">
-          <option value={30}>son 30 gün</option><option value={90}>son 90 gün</option><option value={365}>son 12 ay</option></select>
+        <Secici className="girdi" value={gun} onChange={(e) => setGun(Number(e.target.value))} aria-label="Liste aralığı">
+          <option value={30}>son 30 gün</option><option value={90}>son 90 gün</option><option value={365}>son 12 ay</option></Secici>
         <button className="dugme kucuk" title="Son 12 ayın olay listesi; sigorta ve hasar dosyası için (; ayraçlı CSV)" onClick={() => api.olaylarIndir(plantId, 365).catch(hata)}>Olay listesini indir (CSV)</button></span>}>
       <div className="ızgara satir-4" style={{ marginBottom: 14 }}>
         <Kpi etiket="Süren olay" deger={sayiTr(o.acik)} ton={o.acik > 0 ? "uyari" : undefined}
@@ -81,13 +82,13 @@ export function Olaylar({ plantId }: { plantId: string }) {
       <div className="kart-sutunu">   {/* G2 Y-6 + QA İ-2 (21.11): .ızgara-cift kalktı — tek kartlı çift ızgara 1341+ px'te formu 424 px'e sıkıştırıp sağda ~630 px boşluk bırakıyordu; üç kart alt alta, 14 px aralık */}
         <Kart baslik="Yeni olay" alt="Olay başladığında girin; bitişi sonradan «Bitir» ile verin. Planlı bakımı ileri tarihle girebilirsiniz.">
           <div className="form-izgara">
-            <label className="girdi-etiket">Olay türü<select className="girdi" value={form.tur} onChange={(e) => { const t = e.target.value as OlayTur; const k = o.turler.find((x) => x.kod === t); setForm({ ...form, tur: t, gerekce: k?.gerekce ?? "" }); }}>
-              {o.turler.map((t) => <option key={t.kod} value={t.kod}>{t.etiket}</option>)}</select></label>
+            <label className="girdi-etiket">Olay türü<Secici className="girdi" value={form.tur} onChange={(e) => { const t = e.target.value as OlayTur; const k = o.turler.find((x) => x.kod === t); setForm({ ...form, tur: t, gerekce: k?.gerekce ?? "" }); }}>
+              {o.turler.map((t) => <option key={t.kod} value={t.kod}>{t.etiket}</option>)}</Secici></label>
             <label className="girdi-etiket">Başlangıç (Türkiye saati)<input className="girdi" type="datetime-local" value={form.baslangic} onChange={(e) => setForm({ ...form, baslangic: e.target.value })} /></label>
             <label className="girdi-etiket">Bitiş (boşsa olay sürüyor)<input className="girdi" type="datetime-local" value={form.bitis} min={form.baslangic || undefined} onChange={(e) => setForm({ ...form, bitis: e.target.value })} /></label>
             <label className="girdi-etiket" title="Devre dışı kalan güç, invertör çıkışı (AC) olarak; boş bırakılırsa tesisin tamamı (günün EAK tabanı) sayılır">Devre dışı güç (kW, AC; boşsa tesisin tamamı)<input className="girdi" inputMode="decimal" placeholder="ör. 1.500" value={form.kw} onChange={(e) => setForm({ ...form, kw: e.target.value })} /></label>
-            {kural?.eak_dusur && <label className="girdi-etiket">TPYS EAK dosyasında gerekçe<select className="girdi" value={form.gerekce || kural.gerekce || ""} onChange={(e) => setForm({ ...form, gerekce: e.target.value })}>
-              {o.gerekceler.map((g) => <option key={g.kod} value={g.kod}>{g.etiket}</option>)}</select></label>}
+            {kural?.eak_dusur && <label className="girdi-etiket">TPYS EAK dosyasında gerekçe<Secici className="girdi" value={form.gerekce || kural.gerekce || ""} onChange={(e) => setForm({ ...form, gerekce: e.target.value })}>
+              {o.gerekceler.map((g) => <option key={g.kod} value={g.kod}>{g.etiket}</option>)}</Secici></label>}
             {form.tur === "acil_kesme" && <label className="girdi-etiket" title="Şebeke işletmecisinin «acil durum sona erdi» bildiriminin size ulaştığı an (LÜY m.21(8): sona ermeden itibaren 15 dakika içinde telefon ve kalıcı veri saklayıcısı ile)">Sona erme bildirimi (şebeke işletmecisi, Türkiye saati; sonradan da girilebilir)<input className="girdi" type="datetime-local" value={form.bildirim} min={form.baslangic || undefined} onChange={(e) => setForm({ ...form, bildirim: e.target.value })} /></label>}   {/* v2.541 (DK-741) */}
             {(form.tur === "talimat_yat" || form.tur === "talimat_yal") && <label className="girdi-etiket" title="Talimatla istenen miktar (MW); yalnız kayıt içindir, uzlaştırma hesabına girmez">Talimat miktarı (MW, isteğe bağlı)<input className="girdi" inputMode="decimal" placeholder="ör. 5" value={form.talimatMw} onChange={(e) => setForm({ ...form, talimatMw: e.target.value })} /></label>}   {/* v2.541 (DK-743) */}
             <label className="girdi-etiket">Açıklama (isteğe bağlı)<input className="girdi" maxLength={500} placeholder="ör. invertör 3 arızası" value={form.neden} onChange={(e) => setForm({ ...form, neden: e.target.value })} /></label>
@@ -122,7 +123,7 @@ export function Olaylar({ plantId }: { plantId: string }) {
       <Kart baslik="Olaylar" alt={`son ${sayiTr(o.pencere_gun)} gün, süren ve planlı olaylar; geçersiz sayılanlar listede ve hesaplarda yok, indirilen dosyada «geçersiz» olarak kalır`}
         sag={<span className="cip"><Meta items={[`${sayiTr(o.olaylar.length)} olay`, `${sayiTr(o.acik)} sürüyor`, ...(o.planli > 0 ? [`${sayiTr(o.planli)} planlı`] : [])]} /></span>}>
         {o.olaylar.length === 0 ? <p className="soluk" style={{ margin: 0 }}>Bu aralıkta olay kaydı yok.</p> : (
-          <div className="grafik-kaydir"><table className="veri">
+          <div className="grafik-kaydir tablo-sabit"><table className="veri">
             <thead><tr><th style={sol}>Tür</th><th style={sol}>Başlangıç</th><th style={sol}>Bitiş</th><th title="Süren olayda şu ana kadar">Süre</th><th>Devre dışı (kW)</th><th style={sol}>EAK gerekçesi</th><th style={sol}>Açıklama</th><th>Evre</th><th>İşlem</th></tr></thead>
             <tbody>{o.olaylar.map((ol) => (
               <tr key={ol.id}><td style={sol}>{ol.tur_etiket}</td><td style={{ ...sol, whiteSpace: "nowrap" }}>{saatTr(ol.baslangic)}</td>

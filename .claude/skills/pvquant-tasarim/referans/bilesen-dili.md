@@ -165,3 +165,26 @@ kısma emsali); fold üstü gerçek veri alanı / krom ≥ %50.
 Tek orkestrasyon anı (bölüm belirmesi R25: keyframe `from` ile gizleme + fill:backwards,
 statik opacity-0 YASAK — v2.391 Ö10 dersi); durum geçişi ≤200 ms; print'te animation:none;
 reduced-motion her şeyi keser.
+
+### Secici — açılır liste (26.12.2026, ürün sahibi canlı denetimi)
+- **Ne:** `web/src/ui/Secici.tsx`; yerel `select` öğesinin yerine geçer, aynı JSX sözleşmesi (çocuklar `option` / `optgroup`, `onChange` `e.target.value`).
+  İçeride `Acilir` çizer: düğme `role="combobox"` + `aria-expanded/controls/haspopup`, menü `role="listbox"`, seçenek `role="option"`
+  + `aria-selected`; ok / Home / End / Enter / boşluk / Esc, yazarak atlama, dışarı tıklama; menü gövdeye bağlıdır (kart ve kaydırma
+  kabı kırpamaz), altta yer yoksa yukarı açılır, genişlik düğmeyi izler.
+- **Görünüm:** IBM Plex Sans, ≥ 12 px; 2 px köşe; 1 px kenar (`--kenar-kontrol` düğme, `--menu-kenar` menü); düz yüzey (`--kart` / `--menu-zemin`);
+  gölge jetondan (`--golge-menu: none`); etkin satır `--menu-etkin` + 2 px `--odak` iç çizgi (sakin arduvaz, parlak mavi yok); seçili satırda ✓.
+- **Kapsam kuralı (istisna):** `.ui-acilir` ve `.ui-menu` kuralları `.ui` kabının DIŞINDA da geçerlidir — kabuk (santral seçimi) ve henüz
+  rapor yüzeyine taşınmamış ekranlar aynı seçiciyi kullanır. **Müşteri panelinde yerel `select` kalmadı**; bekçi `test/panel/secici.test.ts`
+  (features/ ve shell/ taraması; vitrin, giriş ve platform dışarıda).
+- **Ne zaman KULLANMA:** çok seçimli liste (ayrı bileşen gerekir), 200+ seçenek (arama kutusu gerekir), vitrin / giriş / platform yüzleri.
+
+### Denetim kaydı — teknik tablo (26.12.2026)
+- `Kuruluş › Denetim izi`: dört sütun (Zaman · İşlem · Kullanıcı · Ayrıntı), başlık satırı sabit (`.tablo-sabit` kaydırma kabı), işlem adı
+  sözlükten (`eylemAdi`) ve kod ikincil satırda (`.dk-kod`); ayrıntı `lib/denetimOzet.ts` ile tek özet satırı (öncelikli ≤ 3 alan, kısaltma yok)
+  + çok alanlı kayıtta `Ayrıntı (n alan)` açılır listesi (Ek I iki sütun, her satırın altında 1 px kıl çizgi). Hiçbir alan atılmaz.
+- Platform (/yonetim) kendi `AyrintiCipleri` çiplerini kullanmaya devam eder (bu fazın dışında).
+
+### Uzun tablolar — sabit başlık (26.12.2026)
+- Sayfa akışında uzayan tablolar (`Denetim izi`, `Olay kaydı`, `Mutabakat kalemleri`, portföy santral / risk / netleşme tabloları) `grafik-kaydir
+  tablo-sabit` kabında: en çok `min(62vh, 640px)`, kendi kaydırması, `thead th` `position: sticky; top: 0`. Üst ve alt kural iç gölgeyle
+  (`inset 0 1px / -1px`) çizilir ki kaydırırken kaybolmasın. Platform tabloları değişmez (kurallar `.kabuk` + `:not([data-yuz="platform"])`).
