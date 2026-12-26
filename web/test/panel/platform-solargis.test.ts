@@ -185,9 +185,16 @@ test("Genel bakış: tek rapor yaprağı — iki durum bandı, beş ölçütlü 
   assert.doesNotMatch(band, /className="rozet|<HizmetDurumu/, "durum bandında hap etiketi yok");
   // sütun planı: sabit yerleşim, toplam genişlik kabı aşmaz; 1440 px görünümde (içerik ≈ 1 096 px) Ayrıntı sütununa ≥ 240 px kalır
   assert.match(css, /\.plat-dk > table\.veri \{ table-layout: fixed; width: 100%; min-width: 0;/);
-  const gen = [1, 2, 3, 4].map((n) => { const m = new RegExp(`\\.plat-dk > table\\.veri th:nth-child\\(${n}\\) \\{ width: ([\\d.]+)(px|%); \\}`).exec(css); assert.ok(m, `sütun ${n}`); return { v: Number(m[1]), birim: m[2] }; });
-  for (const kap of [1096, 860]) { const dolu = gen.reduce((a, x) => a + (x.birim === "px" ? x.v : (x.v / 100) * kap), 0); assert.ok(kap - dolu >= 200, `kap ${kap} px: Ayrıntı sütununa ${Math.round(kap - dolu)} px kalıyor`); }
-  assert.match(css, /@media \(max-width: 1180px\) \{\s*:root\[data-yuz="platform"\] \.kabuk \.plat-dk > table\.veri \{ min-width: 860px; \}/, "dar ekranda tablo kendi kabında kayar (en az 860 px); sayfa taşmaz");
+  // iki plan: geniş (masaüstü) ve sıkı (701–1180 px: dizüstü, tablet). Plan, ortam sorgusunun DIŞINDAKİ ve İÇİNDEKİ kurallardan okunur
+  const sutunlar = (kaynak: string) => [1, 2, 3, 4].map((n) => { const m = new RegExp(`\\.plat-dk > table\\.veri th:nth-child\\(${n}\\) \\{ width: ([\\d.]+)(px|%); \\}`).exec(kaynak); assert.ok(m, `sütun ${n}`); return { v: Number(m[1]), birim: m[2] }; });
+  const kalan = (plan: { v: number; birim: string }[], kap: number) => kap - plan.reduce((a, x) => a + (x.birim === "px" ? x.v : (x.v / 100) * kap), 0);
+  const siki = /@media \(max-width: 1180px\) \{([\s\S]*?)\n\}/.exec(css); assert.ok(siki, "sıkı plan ortam sorgusu");
+  const genis = sutunlar(css.slice(0, css.indexOf("@media"))), dar = sutunlar(siki[1]);
+  assert.ok(kalan(genis, 1096) >= 240, `geniş plan, kap 1 096 px: Ayrıntı sütununa ${Math.round(kalan(genis, 1096))} px`);
+  for (const kap of [884, 680]) assert.ok(kalan(dar, kap) >= 150, `sıkı plan, kap ${kap} px: Ayrıntı sütununa ${Math.round(kalan(dar, kap))} px`);
+  assert.match(siki[1], /\.plat-dk \.dk-liste \{ grid-template-columns: minmax\(0, 1fr\); \}/, "dar sütunda açılır liste tek sütun");
+  assert.doesNotMatch(siki[1], /\.plat-dk > table\.veri \{ min-width/, "dizüstü ve tablette tablo kendi içinde kaymaz");
+  assert.match(css, /@media \(max-width: 700px\) \{\s*:root\[data-yuz="platform"\] \.kabuk \.plat-dk > table\.veri \{ min-width: 700px; \}/, "telefonda tablo kendi kabında kayar; sayfa taşmaz");
 });
 
 test("Denetim izi: beş sütunlu Solargis tablosu; arka uç alanlarının tamamı, süzgeçler ve sayfalama korunur; uzun listede başlık sabit", () => {

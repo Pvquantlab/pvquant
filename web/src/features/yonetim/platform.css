@@ -56,7 +56,7 @@
 :root[data-yuz="platform"] .kabuk .plat-bant.tikla { cursor: pointer; }
 :root[data-yuz="platform"] .kabuk .plat-bant.tikla:hover { background: var(--dolgu-hafif); }
 :root[data-yuz="platform"] .kabuk .plat-bant-ad { flex: 0 0 172px; display: flex; align-items: center; padding: 10px 12px 10px 24px; font-size: var(--tr-mikro); font-weight: 600; line-height: 1.4; letter-spacing: .06em; text-transform: uppercase; color: var(--ikincil); }
-:root[data-yuz="platform"] .kabuk .plat-bant-hucreler { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 8px; padding: 9px 0; }
+:root[data-yuz="platform"] .kabuk .plat-bant-hucreler { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 8px; padding: 9px 0; }
 :root[data-yuz="platform"] .kabuk .plat-bant-hucre { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 164px; padding: 1px 18px 1px 10px; border-left: 2px solid var(--kenar-guclu); }
 :root[data-yuz="platform"] .kabuk .plat-bant-hucre.ok { border-left-color: var(--basari-metin); }
 :root[data-yuz="platform"] .kabuk .plat-bant-hucre.dikkat { border-left-color: var(--uyari-amber); }
@@ -83,8 +83,8 @@
 :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 :root[data-yuz="platform"] .kabuk .ui .ui-ozet .ui-olcut-dg { white-space: normal; overflow-wrap: anywhere; }
-/* iki sıralı bant (3 × 2): sıralar arasında kıl çizgi; son sıranın çizgisi yaprak kenarının altında kalır */
-:root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-3 .ui-olcut { border-bottom: 1px solid var(--kenar-hafif); margin-bottom: -1px; }
+/* çok sıralı bant (3 × 2; dar ekranda saran beşli): sıralar arasında kıl çizgi; son sıranın çizgisi kabın kenarının altında kalır (kap taşmayı keser) */
+:root[data-yuz="platform"] .kabuk .ui .ui-ozet:is(.plat-ozet-3, .plat-ozet-5) .ui-olcut { border-bottom: 1px solid var(--kenar-hafif); margin-bottom: -1px; }
 :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-metin .ui-olcut-dg { font-size: var(--tr-bolum); line-height: 1.3; }
 
 /* ---------------------------------------------------------------- 5) tablolar: metin sola, sayı sağa (.sayi); içerik genişliğinde sütunlar, son sütun kalanı alır */
@@ -169,7 +169,7 @@
 /* ---------------------------------------------------------------- 8) Genel bakış: tek rapor yaprağı (durum bantları → özet bandı → dikkat gereken santraller → son işlemler) */
 :root[data-yuz="platform"] .kabuk .ui.plat-gb { min-width: 0; }
 :root[data-yuz="platform"] .kabuk .plat-gb .plat-bantlar { margin: 0; border: 0; border-bottom: 1px solid var(--kenar); }
-:root[data-yuz="platform"] .kabuk .plat-gb .ui-ozet { border-bottom: 1px solid var(--kenar); }
+:root[data-yuz="platform"] .kabuk .plat-gb .ui-ozet { border-bottom: 1px solid var(--kenar); overflow: hidden; }
 :root[data-yuz="platform"] .kabuk .plat-gb .ui-bolum-bas { align-items: center; }
 :root[data-yuz="platform"] .kabuk .plat-gb .ui-tablo td { vertical-align: top; }
 :root[data-yuz="platform"] .kabuk .plat-gb .ui-tablo td.esnek { white-space: normal; }
@@ -181,7 +181,22 @@
 
 /* ---------------------------------------------------------------- dar ekran */
 @media (max-width: 1180px) {
-  :root[data-yuz="platform"] .kabuk .plat-dk > table.veri { min-width: 860px; }   /* dar ekranda tablo kendi kabında kayar; Ayrıntı sütunu daralmaz, sayfa taşmaz */
+  /* liste tabloları, dizüstü ve tablet: hücreler sarar (zaman, ad, işlem düğmeleri) ki tablo kabına sığsın; sayı ve durum etiketi tek parça kalır.
+     Sığmayan çok sütunlu tablo yine kendi kabında kayar; sayfa taşmaz */
+  :root[data-yuz="platform"] .kabuk table.veri.santral :is(th, td) { width: auto; white-space: normal; }
+  :root[data-yuz="platform"] .kabuk table.veri.sayisal td { white-space: normal; }
+  :root[data-yuz="platform"] .kabuk table.veri :is(th, td).sayi, :root[data-yuz="platform"] .kabuk table.veri td .rozet { white-space: nowrap; }
+  :root[data-yuz="platform"] .kabuk table.veri .zaman { white-space: normal; }
+  :root[data-yuz="platform"] .kabuk table.veri td .dugme-sira { flex-wrap: wrap; }
+  /* denetim tablosu, dizüstü ve tablet (701–1180 px): sıkı sütun planı — tablo kabına sığar, kendi içinde kaymaz; açılır liste tek sütun (ad üstte, değer altta) */
+  :root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(1) { width: 96px; }
+  :root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(2) { width: 24%; }
+  :root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(3) { width: 23%; }
+  :root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(4) { width: 15%; }
+  :root[data-yuz="platform"] .kabuk .plat-dk th + th, :root[data-yuz="platform"] .kabuk .plat-dk td + td { padding-left: 12px; }
+  :root[data-yuz="platform"] .kabuk .plat-dk .dk-liste { grid-template-columns: minmax(0, 1fr); }
+  :root[data-yuz="platform"] .kabuk .plat-dk .dk-liste dt { padding-bottom: 0; border-bottom: 0; }
+  :root[data-yuz="platform"] .kabuk .plat-dk .dk-liste dd { padding-top: 0; }
   :root[data-yuz="platform"] .kabuk .plat-ikili { grid-template-columns: minmax(0, 1fr); }
   :root[data-yuz="platform"] .kabuk .kart .plat-ikili { gap: 14px 0; }
   :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -197,6 +212,7 @@
   :root[data-yuz="platform"] .kabuk .plat-gb .plat-not { margin: 14px 16px 0; }
 }
 @media (max-width: 700px) {
+  :root[data-yuz="platform"] .kabuk .plat-dk > table.veri { min-width: 700px; }   /* telefonda tablo kendi kabında kayar; sayfa taşmaz */
   :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-5, :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root[data-yuz="platform"] .kabuk .plat-hucreler.s3, :root[data-yuz="platform"] .kabuk .plat-hucreler.s5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root[data-yuz="platform"] .kabuk .plat-ust-kimlik-not { display: none; }
