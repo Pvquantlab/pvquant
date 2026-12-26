@@ -114,3 +114,29 @@ test("müşteri kaynaklarında eski süs kalmadı: satır içi gradyan, gölge v
     }
   }
 });
+
+test("müşteri stilleri taraması: Finans / Portföy kuralları, tahmin grafiği ve ekran stillerinde 2 px üstü köşe, jeton dışı gölge, 12 px altı punto ve ham renk yok", () => {
+  const golgeUygun = /^(none|var\(--golge-[a-z-]+\)|(inset )?0 0 0 \d+px var\(--[a-z0-9-]+\)|inset -?\d+px 0 0 var\(--[a-z0-9-]+\))$/;
+  const koseUygun = (v: string) => v.split(/\s+/).every((p) => /^var\(--r[a-z-]*\)$/.test(p) || p === "0" || p === "inherit" || /%$/.test(p) || (/^[\d.]+px$/.test(p) && parseFloat(p) <= 2));
+  const tara = (ad: string, kurallar: [string, string][]) => {
+    for (const [sec, govde] of kurallar) {
+      for (const m of govde.matchAll(/border-radius:\s*([^;}]+)/g)) assert.ok(koseUygun(m[1].trim()), `${ad}: «${sec.trim().slice(0, 60)}» köşe ${m[1].trim()}`);
+      for (const m of govde.matchAll(/box-shadow:\s*([^;}]+)/g)) assert.match(m[1].trim(), golgeUygun, `${ad}: «${sec.trim().slice(0, 60)}» gölge ${m[1].trim()}`);
+      for (const m of govde.matchAll(/font-size:\s*([\d.]+)px/g)) assert.ok(Number(m[1]) >= 12, `${ad}: «${sec.trim().slice(0, 60)}» ${m[1]} px`);
+      for (const m of govde.matchAll(/font:\s*(?:\d+ )?([\d.]+)px/g)) assert.ok(Number(m[1]) >= 12, `${ad}: «${sec.trim().slice(0, 60)}» ${m[1]} px`);
+      assert.doesNotMatch(govde, /backdrop-filter|text-shadow|drop-shadow\(/, `${ad}: «${sec.trim().slice(0, 60)}» cam ya da gölge süzgeci`);
+    }
+  };
+  const kurallar = (k: string): [string, string][] => [...yorumsuz(k).replace(/@media[^{]+\{/g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1], m[2]]);
+  // index.css: yalnız müşteri sayfalarına ait öneklerin kuralları (.fem-, .pf-, .mut-, .gb …); ortak sınıflar platformla paylaşıldığı için rapor.css'te çevrilir
+  const musteri = kurallar(css).filter(([sec]) => /(^|[\s,>+~(])\.(fem|pf|mut|snt|tg|hakkinda)[-a-z0-9]*/.test(sec) && !/data-yuz="platform"/.test(sec));
+  assert.ok(musteri.length >= 300, `müşteri kuralı sayısı ${musteri.length}`);
+  tara("index.css", musteri);
+  for (const dosya of ["../../src/grafik/k2/k2.css", "../../src/features/santralim/santralim.css", "../../src/features/santralim/veriSaha.css", "../../src/features/genel/genelBakis.css", "../../src/shell/rapor.css", "../../src/ui/ui.css"]) {
+    const k = oku(dosya); tara(dosya.slice(dosya.indexOf("/src/") + 1), kurallar(k));
+    assert.doesNotMatch(yorumsuz(k), /#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla)\(/, `${dosya}: ham renk (renk yalnız index.css jetonlarından)`);
+  }
+  // eski Genel bakış kuralları ve kobalt plan rengi geri gelmesin
+  assert.doesNotMatch(yorumsuz(css), /\.gb-[a-z]/, "index.css: eski .gb-* kuralı yok (yerleşim features/genel/genelBakis.css)");
+  assert.doesNotMatch(blok(":root { --fem-plan"), /#1E40AF/i, "kobalt plan rengi kalktı");
+});

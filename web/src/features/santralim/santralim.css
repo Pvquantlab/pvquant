@@ -52,11 +52,13 @@
 }
 
 /* ── parçalı seçim (Bugün / Yarın, matris değeri): mat yüzey, etkin parçada kontrol sınırı ───────────────────────── */
-.snt-parcali { display: inline-flex; gap: 2px; padding: 2px; background: var(--yuzey); border: 1px solid var(--kenar); border-radius: var(--r); }
-.snt-parcali button { min-height: 28px; padding: 3px 12px; border: 1px solid transparent; border-radius: calc(var(--r) - 3px); background: none;
+.snt-parcali { display: inline-flex; gap: 0; padding: 0; background: var(--kart); border: 1px solid var(--kenar-guclu); border-radius: var(--r); }   /* Solargis PDF standardı (26.12.2026): düz parçalı seçim (kutu içinde kutu yok); kabuğun .sekme kuralıyla aynı dil */
+.snt-parcali button { min-height: 28px; padding: 3px 12px; border: 0; border-radius: 0; background: none;
   font-family: var(--font); font-size: var(--t-kod); font-weight: 500; color: var(--ikincil); white-space: nowrap; cursor: pointer; }
 .snt-parcali button:hover:not(:disabled) { color: var(--metin); }
-.snt-parcali button[aria-pressed="true"] { background: var(--yuzey2); border-color: var(--kenar-kontrol); color: var(--metin); }
+.snt-parcali button + button { border-left: 1px solid var(--kenar-hafif); }
+.snt-parcali button[aria-pressed="true"] { background: var(--vurgu); color: var(--vurgu-ustu); }
+.snt-parcali button[aria-pressed="true"]:hover:not(:disabled) { color: var(--vurgu-ustu); }   /* seçili parçada üzerine gelince mürekkep değişmez (koyu dolgu üstünde okunur kalır) */
 .snt-parcali button:disabled { color: var(--soluk); cursor: not-allowed; }
 .snt-parcali button:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 1px; }
 

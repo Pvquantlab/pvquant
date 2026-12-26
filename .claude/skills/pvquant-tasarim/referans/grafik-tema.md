@@ -38,7 +38,9 @@ ton ayrımı future/past jetonlarıyla; «şimdi» çizgisi `--chart-now`.
 
 ## Solargis grafik dili (26.12.2026, ürün sahibi kararı — müşteri paneli)
 
-Kaynak ölçüm: [solargis-pdf.md](solargis-pdf.md) «4. Geometri». Değerler `index.css` `--chart-*`, `--ch-*`, `--seri-*` jetonlarında; tema kurucusu `web/src/grafik/tema.ts`.
+Kaynak ölçüm: [solargis-pdf.md](solargis-pdf.md) «4. Geometri». Değerler `index.css` `--chart-*`, `--ch-*`, `--seri-*` jetonlarında. Sayfa grafikleri (ECharts) eksen,
+ızgara, ipucu, lejant ve seri rolünü `web/src/grafik/rapor.ts` kurucularından alır (`raporTabanEkseni`, `raporDegerEkseni`, `raporIpucu`, `raporLejant`,
+`seriRengi`); tahmin grafiği (K2 / K2S, SVG) rollerini `grafik/k2/k2.css` içinde aynı jetonlara bağlar. Elle `axisLabel`, `splitLine`, ipucu rengi ya da seri rengi yazılmaz.
 
 1. **Izgara:** yalnız yatay, 1 px kıl çizgi (`--chart-grid`; PDF #E6E6E6). Dikey ızgara, eksen çizgisi ve çentik yok.
 2. **Taban:** y = 0 çizgisi koyu ve keskin (`--chart-baseline`; PDF #333333, 1 px).
