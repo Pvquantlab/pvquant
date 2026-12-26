@@ -27,7 +27,7 @@ const yorumsuz = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 const blok = (bas: string) => { const i = css.indexOf(bas); assert.ok(i >= 0, `blok bulunamadı: ${bas}`); return yorumsuz(css.slice(i, css.indexOf("\n}", i))); };
 const jetonlar = (b: string) => new Map([...b.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const));
 /** Rapor diliyle yazılan stil dosyaları (yeniden tasarlanan her ekranın CSS'i buraya eklenir). */
-const RAPOR_STILLERI = ["../../src/ui/ui.css", "../../src/features/santralim/veriSaha.css", "../../src/shell/rapor.css"];
+const RAPOR_STILLERI = ["../../src/ui/ui.css", "../../src/features/santralim/veriSaha.css", "../../src/shell/rapor.css", "../../src/features/genel/genelBakis.css"];
 const SABIT_ACIK_SECICI = ':root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
 const SABIT_KOYU_SECICI = '[data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
 const ACIK = jetonlar(blok(":root {")), KOYU = jetonlar(blok('[data-tema="koyu"] {'));

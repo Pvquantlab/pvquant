@@ -119,3 +119,13 @@
 :where(:root:not([data-yuz="platform"]) .kabuk) .zil-ust .mono, :where(:root:not([data-yuz="platform"]) .kabuk) .zil-eylem .mono { font-size: 12px; }
 :where(:root:not([data-yuz="platform"]) .kabuk) .palet { box-shadow: none; border: 1px solid var(--kenar-guclu); }
 :where(:root:not([data-yuz="platform"]) .kabuk) .zil-panel { box-shadow: none; border: 1px solid var(--kenar-guclu); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .yan { box-shadow: none; }   /* dar ekranda açılan yan menü: gölge yerine sağ kenar çizgisi */
+
+/* ---------------------------------------------------------------- 11) hava şeridi: gri kutu değil; üstte güçlü kural, hücreler arasında kıl çizgi (veri sayfası hücresi) */
+:where(:root:not([data-yuz="platform"]) .kabuk) .hava { gap: 0; border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-hafif); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .hava-kart { background: none; border-radius: 0; padding: 10px 14px 12px; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .hava-kart + .hava-kart { border-left: 1px solid var(--kenar-hafif); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .hava-kart:first-child { padding-left: 0; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .hava-gun { color: var(--ikincil); }
+:where(:root:not([data-yuz="platform"]) .kabuk) .hava-sic { font-size: var(--tr-baslik); font-weight: 600; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .hava-isin { color: var(--ikincil); }

@@ -75,7 +75,7 @@ test("Genel bakış: sayfaya özel iskelet dört soru başlığıyla anında; te
   // UI01 v2 (24.12.2026): «Beklenen üretim» satırı yönetici şeridine taşındı → iskelet satır listesinden çıktı (bilinçli pin güncellemesi)
   assert.match(s, /\["Bugüne kadar gerçekleşen", "Sapma", "Tahmin yayını", "Son ölçüm"\]/, "ilk kartın koşulsuz satır etiketleri");
   // UI01 v2 (24.12.2026): iskelet ortak KunyeIskeleti yerine sayfanın kendi iki uçlu satırından (Satir) kurulur — gerçek satırla aynı ızgara, satır boyu yapıdan (bilinçli pin güncellemesi)
-  assert.match(s, /\{ISKELET_SATIR\[k\]\.map\(\(e, i\) => \(\s*<Satir key=\{e \?\? i\} ad=\{e \?\? CUBUK\(148\)\}/); assert.match(s, /<div className="bos-durum" role="alert"><div className="bos-bas">Genel bakış sunucudan alınamadı<\/div>/);
+  assert.match(s, /\{ISKELET_SATIR\[k\]\.map\(\(e, i\) => \(\s*<Satir key=\{e \?\? i\} ad=\{e \?\? CUBUK\(148\)\}/); assert.match(s, /<div className="gbr-hata" role="alert"><div className="gbr-hata-bas">Genel bakış sunucudan alınamadı<\/div>/);
   // UI01 (24.12.2026): soru cümlesi başlıklar kurumsal başlığa çekildi (bilinçli pin güncellemesi); gerçek kart ve iskelet hâlâ tek sabitten
   assert.match(s, /const KART_BASLIKLARI = \["Bugünün üretimi", "Yarının programı \(KGÜP\)", "Açık riskler", "Aylık finansal özet"\] as const;/);
   assert.equal((s.match(/baslik=\{KART_BASLIKLARI\[\d\]\}/g) ?? []).length, 4, "dört kart ortak sabitten"); assert.match(s, /const ISKELET_SATIR: readonly \(readonly \(string \| null\)\[\]\)\[\] = \[/);

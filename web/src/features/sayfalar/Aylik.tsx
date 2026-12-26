@@ -308,7 +308,7 @@ export function Aylik({ plantId }: { plantId: string }) {
       <Kart baslik="Yıl × ay ışınım tablosu (GHI)"
         sag={<span className="cip"><Meta items={["kWh/m²", "renk: değer ölçeği"]} /></span>}>
         <div style={{ overflowX: "auto" }}>
-          <table className="t-kod" style={{ borderCollapse: "collapse", width: "100%", fontFamily: "var(--font)" }}>   {/* 16.11 tek aile: yoğun veri tablosu gövde ailesinde (tabular body düzeyinde) */}
+          <table className="t-kod" style={{ borderCollapse: "collapse", width: "100%", fontFamily: "var(--font)" }}>{/* 16.11 tek aile: yoğun veri tablosu gövde ailesinde (tabular body düzeyinde) */}
             <thead>
               <tr>
                 <th style={{ textAlign: "left", padding: "4px 6px",

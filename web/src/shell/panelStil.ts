@@ -10,3 +10,4 @@ import "@fontsource/ibm-plex-sans/700.css";
 import "../ui/ui.css";
 /* Solargis PDF standardı (26.12.2026): eski ortak sınıfların (kart, tablo, özet, düğme …) müşteri paneline özgü rapor görünüşü; index.css'ten SONRA yüklenir */
 import "./rapor.css";
+import "../features/genel/genelBakis.css";

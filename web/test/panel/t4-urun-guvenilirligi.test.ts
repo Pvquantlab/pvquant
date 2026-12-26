@@ -53,7 +53,7 @@ test("T4 F2: Genel bakış ölçüm iddiası ölçüm durumundan türer; ölçü
   assert.match(s, /b\.olcum\.son \? "bugünün ölçümü henüz gelmedi" : "bugün için geçerli ölçüm alınmadı"/);
   assert.match(s, /b\.sapma_not \?\? "üretim sapması henüz hesaplanamıyor"/);
   assert.match(s, /<Ayrinti sayfa="veri" ad="Veri yükleme" git=\{git\} \/>/); assert.match(s, />Tekrar dene<\/button>/);
-  assert.match(s, /className="gb-oncelik" role="status"/, "dar ekranda eylem gerektiren ilk madde başta");
+  assert.match(s, /className="gbr-oncelik" role="status"/, "dar ekranda eylem gerektiren ilk madde başta");
   assert.match(s, /r\.liste\.length > 0 && \(r\.durum === "dikkat" \|\| r\.durum === "kritik"\)/, "şerit yalnız eylem gerektiren madde varken");
 });
 

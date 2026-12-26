@@ -120,7 +120,7 @@
 .ui .ui-tablo-etiket .ek { color: var(--ikincil); font-size: var(--tr-kunye); }
 .ui .ui-tablo-etiket .ui-bilgi { align-self: center; margin-left: -8px; }
 .ui .ui-araclar { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
-.ui .ui-kaydir { overflow-x: auto; }
+.ui .ui-kaydir { overflow-x: auto; position: relative; }   /* konumlu: içindeki görsel gizli etiket (.ui-gizli) kaydırma kabında kalır, sayfayı yatay taşırmaz (375 px'te ölçüldü: 195 px taşma) */
 
 /* kart ve numaralı başlık */
 .ui .ui-kart { background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); min-width: 0; scroll-margin-top: 72px; transition: box-shadow .25s; }

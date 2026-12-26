@@ -91,8 +91,8 @@ test("G2: SCADA metni koşullu, Portföy «tahmin hazır», dar sütun tablolar�
   assert.match(oku("../../src/api/types.ts"), /son_scada_iso\?: string \| null;/);
   const p = oku("../../src/features/sayfalar/portfoy/KgupHazirlik.tsx");   // Faz 3 tur 2 P7: KGÜP hazırlık kartı Portfoy.tsx'ten Genel bakış'a taşındı (bileşen dosyası)
   assert.match(p, /\$\{sayiTr\(t\.program_yukumlu\)\} tahmin hazır`/, "Y-4: sayaç «tahmin hazır»");
-  assert.match(p, /pr\.hazir === true \? \["rozet-ok", "tahmin hazır"\]/, "Y-4: satır rozeti «tahmin hazır»");
-  assert.doesNotMatch(p, /\["rozet-ok", "hazır"\]/);
+  assert.match(p, /pr\.hazir === true \? \["ok", "tahmin hazır"\]/, "Y-4: satır durumu «tahmin hazır»");
+  assert.doesNotMatch(p, /\["ok", "hazır"\]/);
   const t = oku("../../src/features/sayfalar/Tahminler.tsx");
   assert.doesNotMatch(t, /minmax\(0,1\.9fr\) minmax\(0,1fr\)/, "Y-6: Günlük toplamlar dar sütunda değil");
   assert.match(t, /<Kart baslik="Günlük toplamlar">/);
