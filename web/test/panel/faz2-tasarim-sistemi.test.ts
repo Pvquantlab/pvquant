@@ -1,5 +1,6 @@
-/** Faz 2 (25.12.2026) — tasarım sistemi bekçisi. Rapor paleti müşteri panelinin TEK jeton katmanıdır (index.css ilk iki blok);
- *  platform, giriş ekranları ve vitrin Faz 2 öncesi değerlerde sabittir; her metin mürekkebi her yüzeyde WCAG 2.1 AA (≥ 4,5 : 1) verir.
+/** Faz 2 (25.12.2026) — tasarım sistemi bekçisi. Rapor paleti panel kabuğunun (müşteri paneli ve platform) TEK jeton katmanıdır (index.css ilk iki blok);
+ *  giriş ekranları (platform giriş kapısı dâhil) ve vitrin Faz 2 öncesi değerlerde sabittir; her metin mürekkebi her yüzeyde WCAG 2.1 AA (≥ 4,5 : 1) verir.
+ *  26.12.2026 (ürün sahibi kararı): platform kabuğu Solargis standardına alındı; sabit yüz seçicisinden çıktı, giriş ve vitrin bekçileri aynen durur.
  *  Kaynak metni ve hesap: tarayıcı gerekmez. Değerler ürün sahibinin onayladığı tasarımdan gelir; değişiklik bu dosyayla birlikte yapılır.
  *  26.12.2026 (Solargis PDF standardı, ürün sahibi kararı): değerler Masaüstündeki üç Solargis Evaluate PDF'inden ÖLÇÜLEREK güncellendi
  *  (referans/solargis-pdf.md): köşe 0 / 2 px, tek tip ölçeği, PDF çizgi ve mürekkep tonları, gölgesiz menü. Kontrast ve yükleme kuralları aynen. */
@@ -27,9 +28,9 @@ const yorumsuz = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 const blok = (bas: string) => { const i = css.indexOf(bas); assert.ok(i >= 0, `blok bulunamadı: ${bas}`); return yorumsuz(css.slice(i, css.indexOf("\n}", i))); };
 const jetonlar = (b: string) => new Map([...b.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const));
 /** Rapor diliyle yazılan stil dosyaları (yeniden tasarlanan her ekranın CSS'i buraya eklenir). */
-const RAPOR_STILLERI = ["../../src/ui/ui.css", "../../src/features/santralim/veriSaha.css", "../../src/shell/rapor.css", "../../src/features/genel/genelBakis.css"];
-const SABIT_ACIK_SECICI = ':root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
-const SABIT_KOYU_SECICI = '[data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {';
+const RAPOR_STILLERI = ["../../src/ui/ui.css", "../../src/features/santralim/veriSaha.css", "../../src/shell/rapor.css", "../../src/features/genel/genelBakis.css", "../../src/features/yonetim/platform.css"];
+const SABIT_ACIK_SECICI = ':root:where(:has(.giris), :has(.vt)) {';
+const SABIT_KOYU_SECICI = '[data-tema="koyu"]:where(:has(.giris), :has(.vt)) {';
 const ACIK = jetonlar(blok(":root {")), KOYU = jetonlar(blok('[data-tema="koyu"] {'));
 const SABIT_ACIK = jetonlar(blok(SABIT_ACIK_SECICI)), SABIT_KOYU = jetonlar(blok(SABIT_KOYU_SECICI));
 
@@ -63,8 +64,8 @@ test("rapor paleti: müşteri panelinin açık ve koyu yüzü onaylı değerlerd
     "--iz", "--bant", "--bant-kenar", "--menu-zemin", "--menu-kenar", "--menu-etkin", "--golge-menu", "--golge-kutu", "--hata", "--tablo-bas", "--kural", "--mercan", "--mercan-metin"]) { assert.ok(ACIK.has(j), `${j} açık yüzde yok`); assert.ok(KOYU.has(j), `${j} koyu yüzde yok`); }
 });
 
-test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 öncesi değerleri okur", () => {
-  // Faz 2'de değeri değişen her jetonun ESKİ değeri. Bu tablo dondurulmuştur: platform ve giriş yeniden tasarlanana dek değişmez.
+test("panel kabuğu dışındaki yüzler (giriş ekranları, vitrin) Faz 2 öncesi değerleri okur; platform kabuğu müşteri paneliyle aynı jetonları okur", () => {
+  // Faz 2'de değeri değişen her jetonun ESKİ değeri. Bu tablo dondurulmuştur: giriş ekranları ve vitrin yeniden tasarlanana dek değişmez.
   const ESKI_ACIK: Record<string, string> = {
     "--vurgu": "#1E40AF", "--vurgu-metin": "#1E40AF", "--vurgu-zemin": "rgba(30,64,175,.08)", "--vurgu-r": "30,64,175", "--basari-zemin": "#E8F3EC", "--kritik-metin": "#FFFFFF",
     "--uyari-amber-zemin": "#FBF0DC", "--amber-zemin": "#FDF1DE", "--uyari-zemin": "#FBEEEA", "--zemin": "#EAEEF5", "--kart": "#FFFFFF", "--yuzey": "rgba(17,24,39,.05)", "--yuzey2": "rgba(17,24,39,.09)",
@@ -85,7 +86,7 @@ test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 ön
     "--chart-grid": "rgba(11,14,21,.13)", "--chart-baseline": "rgba(11,14,21,.38)", "--chart-axis-text": "#5B6270", "--chart-unit": "#5B6270", "--chart-muted": "#5B6270",
     "--chart-gece": "rgba(11,14,21,.07)", "--chart-gun-cift": "rgba(11,14,21,.035)", "--chart-gece-raf": "rgba(11,14,21,.55)", "--ch-cubuk": "#4C9A6E", "--ch-dusuk": "#7F8B9A",
     "--ch-eksik": "rgba(100,116,139,.18)", "--ch-gy-yaz": "#16A34A", "--ch-gy-eki": "#5C6880", "--ch-gy-kis": "#66738A", "--vurgu-2": "#364863", "--chart-actual": "#C27803",
-    // KPI tonu (parcalar.tsx Kpi): platformda önceki yumuşak geçişli dolgu ve 1 px çizgi; müşteri panelinde düz yüzey + 3 px üst durum çizgisi
+    // KPI tonu (parcalar.tsx Kpi): sabit yüzlerde önceki yumuşak geçişli dolgu ve 1 px çizgi; panel kabuğunda düz yüzey + 3 px üst durum çizgisi
     "--kpi-ton-amber": "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)", "--kpi-ton-uyari": "linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%)", "--kpi-ton-cizgi": "1px", "--cubuk-vurgu": "#166534",
   };
   const ESKI_KOYU: Record<string, string> = {
@@ -107,13 +108,17 @@ test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 ön
   assert.deepEqual(Object.fromEntries(SABIT_KOYU), ESKI_KOYU, "koyu sabit blok = Faz 2 öncesi değerler");
   // sabit bloklar gerçekten gerekli: listedeki her jeton müşteri panelinde en az bir yüzde farklı değerde
   for (const j of Object.keys(ESKI_ACIK)) assert.ok(ACIK.get(j) !== ESKI_ACIK[j] || (j in ESKI_KOYU && KOYU.get(j) !== ESKI_KOYU[j]), `${j} sabit blokta ama müşteri panelinde değişmemiş`);
-  // basamak: iki sabit blok ana blokların ARDINDAN ve platformun kendi bloklarından ÖNCE gelir; :where() ek özgüllük taşımaz,
-  // böylece platformun [data-yuz="platform"] blokları eskisi gibi üstüne yazar
-  const sira = [css.indexOf(":root {"), css.indexOf('[data-tema="koyu"] {'), css.indexOf(SABIT_ACIK_SECICI), css.indexOf(SABIT_KOYU_SECICI), css.indexOf(':root[data-yuz="platform"] {')];
+  // basamak: iki sabit blok ana blokların ARDINDAN ve platform giriş kapısının kendi bloklarından ÖNCE gelir; :where() ek özgüllük taşımaz,
+  // böylece giriş kapısının [data-yuz="platform"]:has(.giris) blokları eskisi gibi üstüne yazar
+  const sira = [css.indexOf(":root {"), css.indexOf('[data-tema="koyu"] {'), css.indexOf(SABIT_ACIK_SECICI), css.indexOf(SABIT_KOYU_SECICI), css.indexOf(':root[data-yuz="platform"]:has(.giris) {')];
   assert.ok(sira.every((x) => x >= 0), "bloklar var"); assert.deepEqual([...sira].sort((a, b) => a - b), sira, "blok sırası");
-  // sabit seçici başka hiçbir kuralda kullanılmaz (müşteri paneli kuralı yanlışlıkla sabit yüze bağlanmasın) ve müşteri kabuğunu kapsamaz
-  assert.equal(css.split(':where([data-yuz="platform"], :has(.giris), :has(.vt))').length - 1, 2);
-  assert.doesNotMatch(SABIT_ACIK_SECICI + SABIT_KOYU_SECICI, /kabuk/);
+  // sabit seçici başka hiçbir kuralda kullanılmaz (panel kuralı yanlışlıkla sabit yüze bağlanmasın) ve panel kabuğunu kapsamaz
+  assert.equal(css.split(':where(:has(.giris), :has(.vt))').length - 1, 2);
+  assert.doesNotMatch(SABIT_ACIK_SECICI + SABIT_KOYU_SECICI, /kabuk|platform/, "platform kabuğu sabit yüz değildir (26.12.2026)");
+  // 26.12.2026: index.css'te platforma özgü her kural giriş kapısına (.giris) kapsamlıdır: kabuk, müşteri paneliyle aynı jetonları ve rapor katmanını okur
+  const platformSecicileri = [...yorumsuz(css).matchAll(/[^{}]*\[data-yuz="platform"\][^{}]*\{/g)].map((m) => m[0].trim());
+  assert.ok(platformSecicileri.length >= 3, `platform giriş kapısı kuralı: ${platformSecicileri.length}`);
+  for (const sec of platformSecicileri) for (const kol of sec.split(",")) if (/data-yuz="platform"/.test(kol)) assert.match(kol, /^\s*:root\[data-yuz="platform"\](\[data-tema="acik"\])?:has\(\.giris\)/, `index.css: giriş kapısı dışında platform kuralı «${kol.trim().slice(0, 90)}»`);
 });
 
 test("kontrast tabanı (WCAG 2.1 AA): her metin mürekkebi her yüzeyde ≥ 4,5 : 1; kontrol sınırı ve odak ≥ 3 : 1 — açık ve koyu", () => {
@@ -163,7 +168,15 @@ test("yazı tipi: müşteri paneli IBM Plex Sans; dosyalar yalnız panel kabuğu
   assert.match(app, /const Kabuk = tembel\(\(\) => Promise\.all\(\[import\("\.\/shell\/Kabuk"\), panelYazilari\(\)\]\)\.then\(\(\[m\]\) => m\.Kabuk\)\);/, "yazılar panel kabuğuyla birlikte iner");
   assert.match(app, /window\.setTimeout\(coz, 1200\)/, "yazı beklemesi en çok 1,2 sn");
   for (const giris of ["../../index.html", "../../src/main.tsx", "../../src/fontlar.ts", "../../src/index.css", "../../src/shell/Kabuk.tsx", "../../src/features/vitrin/fontlar.ts", "../../src/features/vitrin/Vitrin.tsx",
-    "../../src/features/vitrin/vitrin.css", "../../src/features/giris/Giris.tsx", "../../src/features/yonetim/Yonetim.tsx"]) assert.doesNotMatch(giris.endsWith(".css") ? yorumsuz(oku(giris)) : oku(giris), /ibm-plex-sans|panelStil/, `${giris}: Plex Sans yüklemez`);
+    "../../src/features/vitrin/vitrin.css", "../../src/features/giris/Giris.tsx", "../../src/features/giris/ParolaYenile.tsx", "../../src/features/yonetim/PlatformGiris.tsx"]) assert.doesNotMatch(giris.endsWith(".css") ? yorumsuz(oku(giris)) : oku(giris), /ibm-plex-sans|panelStil|platformStil/, `${giris}: Plex Sans yüklemez`);
+  // 26.12.2026 (ürün sahibi kararı): platform kabuğu da Plex Sans'ta. Aynı tembel parça, YALNIZ oturum açıldıktan sonra istenir (features/yonetim/platformStil.ts);
+  // platform giriş kapısı (PlatformGiris.tsx, yukarıdaki listede) yüklemez. Yonetim.tsx parçayı doğrudan içe aktarmaz: tek yol platformStili().
+  const platformStil = oku("../../src/features/yonetim/platformStil.ts"), yonetimKok = oku("../../src/features/yonetim/Yonetim.tsx");
+  assert.match(platformStil, /return import\("\.\.\/\.\.\/shell\/panelStil"\)\s*\.then\(\(\) => import\("\.\/platform\.css"\)\)/, "aynı tembel parça, ardından platform yerleşimi");
+  assert.doesNotMatch(platformStil, /^import [^\n]*(panelStil|\.css)/m, "sabit içe aktarım yok: giriş kapısı parçayı indirmez");
+  assert.match(yonetimKok, /if \(!jeton\) return;\n\s*let canli = true; void platformStili\(\)\.then\(\(\) => \{ if \(canli\) setStilHazir\(true\); \}\);/, "katman yalnız oturum varken istenir");
+  assert.match(yonetimKok, /if \(kurulmali\) return <IkiAdimKurulum[^\n]*\n\s*if \(!stilHazir\) return null;/, "kabuk, katman inmeden çizilmez; zorunlu iki adım kurulumu katmanı beklemez");
+  assert.doesNotMatch(yonetimKok, /ibm-plex-sans|panelStil|\.css"/, "Yonetim.tsx stil dosyası içe aktarmaz");
 });
 
 test("köşe ve ölçek: kap 0 px, kontrol ve etiket 2 px (PDF'in keskin geometrisi); tek tip ölçeği (PDF pt × 1,556); 12 px altı metin yok", () => {

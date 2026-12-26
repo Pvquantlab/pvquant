@@ -1,0 +1,212 @@
+/* Solargis PDF standardı (26.12.2026, ürün sahibi kararı) — PLATFORM (/yonetim) KATMANI. Kaynak ölçüm: .claude/skills/pvquant-tasarim/referans/solargis-pdf.md
+   NE: platform kabuğunun ve on sayfasının YERLEŞİMİ ve platforma özgü parçaları: kimlik işareti, durum bandı, durum hücreleri, tablo hizası ve sütun
+   planları, denetim izi tablosu, tek seferlik sır kutusu, yeniden doğrulama paneli, Genel bakış rapor yaprağı. Ortak görünüş (kabuk, kart, tablo
+   başlığı, etiket, düğme, girdi, parçalı seçim, parametre tablosu) shell/rapor.css ve ui/ui.css'tedir ve müşteri paneliyle AYNIDIR; burada yinelenmez.
+   KAPSAM: her kural «:root[data-yuz="platform"] .kabuk» altındadır: giriş kapısı (.giris), vitrin ve müşteri kabuğu bu dosyadan etkilenmez. Önek
+   gerçek özgüllük taşır: kurallar yükleme sırasından bağımsız olarak rapor katmanının üstüne yazar.
+   YÜKLEME: features/yonetim/platformStil.ts — oturum açıldıktan sonra, shell/panelStil parçasının ARDINDAN iner.
+   JETON TANIMLANMAZ: renk, punto ve köşe yalnız index.css jetonlarından (var(--…)); ham renk, gradyan, cam, jeton dışı gölge ve 12 px altı punto yok.
+   Bekçi: test/panel/platform-solargis.test.ts, test/panel/faz2-tasarim-sistemi.test.ts (RAPOR_STILLERI), test/panel/solargis-pdf-standardi.test.ts */
+
+/* ---------------------------------------------------------------- 1) kabuk ve kimlik işareti
+   Müşteri kabuğundan ayıran üç keskin işaret: pencerenin tepesinde 3 px mercan kural (yan menü + üst çubuk boyunca), yan menüde dolu kimlik bandı,
+   üst çubukta dolu kimlik etiketi. Üçü de iki temada görünür; metin her zaman yazılıdır (renk tek başına bırakılmaz). */
+:root[data-yuz="platform"][data-tema="koyu"] .kabuk { color-scheme: dark; }
+:root[data-yuz="platform"][data-tema="acik"] .kabuk { color-scheme: light; }
+:root[data-yuz="platform"] .kabuk .yan { border-top: 3px solid var(--mercan); }
+:root[data-yuz="platform"] .kabuk .ust { border-top: 3px solid var(--mercan); height: 55px; }
+:root[data-yuz="platform"] .kabuk .plat-kimlik { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0 0 12px; padding: 7px 10px 7px 14px; background: var(--vurgu); color: var(--vurgu-ustu); border-radius: var(--rk); box-shadow: inset 4px 0 0 var(--mercan); font-size: var(--tr-mikro); line-height: 1.45; }
+:root[data-yuz="platform"] .kabuk .plat-kimlik b { font-weight: 700; letter-spacing: .12em; }
+:root[data-yuz="platform"] .kabuk .plat-kimlik span { font-weight: 400; }
+:root[data-yuz="platform"] .kabuk .plat-ust-kimlik { display: inline-flex; align-items: baseline; padding: 5px 10px 5px 13px; background: var(--vurgu); color: var(--vurgu-ustu); border-radius: var(--r); box-shadow: inset 3px 0 0 var(--mercan); font-size: var(--tr-mikro); line-height: 1.45; white-space: nowrap; }
+:root[data-yuz="platform"] .kabuk .plat-ust-kimlik b { font-weight: 700; letter-spacing: .12em; }
+:root[data-yuz="platform"] .kabuk .plat-ust-kimlik-not i { font-style: normal; margin: 0 6px; }
+:root[data-yuz="platform"] .kabuk .plat-hesap-metin { min-width: 0; }
+:root[data-yuz="platform"] .kabuk .plat-hesap-eposta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-yuz="platform"] .kabuk .ust-tarih { font-family: var(--font); font-variant-numeric: tabular-nums; }
+/* tema seçimi: keskin parçalı seçim; seçili parça dolgu + 2 px alt çizgi (kimlik etiketiyle karışmasın diye dolu lacivert DEĞİL) */
+:root[data-yuz="platform"] .kabuk .seg { border-color: var(--kenar-guclu); }
+:root[data-yuz="platform"] .kabuk .seg button { color: var(--ikincil); font-weight: 400; font-size: var(--tr-ikincil); min-height: 30px; padding: 4px 13px; }
+:root[data-yuz="platform"] .kabuk .seg button + button { border-left-color: var(--kenar-guclu); }
+:root[data-yuz="platform"] .kabuk .seg button[aria-pressed="true"] { background: var(--dolgu); color: var(--metin); font-weight: 600; box-shadow: inset 0 0 0 1px var(--kenar-guclu); }
+
+/* ---------------------------------------------------------------- 2) notlar ve dönüş bağlantısı: kutusuz satır, solda 2 px anlam çizgisi */
+:root[data-yuz="platform"] .kabuk .plat-not { margin: 0 0 12px; padding: 1px 0 1px 10px; font-size: var(--tr-ikincil); line-height: 1.5; max-width: 110ch; color: var(--metin); }
+:root[data-yuz="platform"] .kabuk .plat-not.hata { color: var(--hata); font-weight: 600; box-shadow: inset 2px 0 0 var(--hata); }
+:root[data-yuz="platform"] .kabuk .plat-not.bilgi { box-shadow: inset 2px 0 0 var(--basari-metin); }
+:root[data-yuz="platform"] .kabuk .plat-not.uyari { box-shadow: inset 2px 0 0 var(--uyari-amber); }
+:root[data-yuz="platform"] .kabuk .kart .plat-not { margin: 10px 0 0; }
+:root[data-yuz="platform"] .kabuk .kart .kart-bas + .plat-not { margin: 0 0 12px; }
+:root[data-yuz="platform"] .kabuk .plat-geri { display: inline-flex; align-items: center; margin: 0 0 12px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--tr-ikincil); font-weight: 600; color: var(--vurgu-metin); cursor: pointer; }
+:root[data-yuz="platform"] .kabuk .plat-geri:hover { color: var(--baglanti-ustu); text-decoration: underline; text-underline-offset: 3px; }
+:root[data-yuz="platform"] .kabuk .plat-alt-baslik { margin: 16px 0 8px; font-size: var(--tr-etiket); font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--metin); }
+:root[data-yuz="platform"] .kabuk .plat-dipnot { margin: 10px 0 0; font-size: var(--tr-kunye); line-height: 1.5; color: var(--ikincil); max-width: 120ch; }
+:root[data-yuz="platform"] .kabuk .plat-baslik-arac { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+
+/* sayfa ritmi: içerik blokları arasında 14 px (kartlar bitişik durmaz); iki eşit sütun, dar ekranda tek sütun */
+:root[data-yuz="platform"] .kabuk .icerik > :is(.kart, .plat-ikili, .plat-bantlar, .plat-hucreler, .plat-ozet-yaprak, .plat-tek-seferlik, .ui) { margin-top: 0; margin-bottom: 14px; }
+:root[data-yuz="platform"] .kabuk .icerik > :last-child { margin-bottom: 0; }
+:root[data-yuz="platform"] .kabuk .plat-ikili { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; min-width: 0; }
+:root[data-yuz="platform"] .kabuk .kart .plat-ikili { gap: 0 32px; }
+
+/* ---------------------------------------------------------------- 3) durum bandı: hizalı durum hücreleri, solda 2 px anlam çizgisi, bantlar arasında kıl çizgi (hap yok) */
+:root[data-yuz="platform"] .kabuk .plat-bantlar { margin: 0 0 14px; background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); min-width: 0; }
+:root[data-yuz="platform"] .kabuk .plat-bant { display: flex; flex-wrap: wrap; align-items: stretch; width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--rk); background: none; color: var(--metin); font: inherit; text-align: left; }
+:root[data-yuz="platform"] .kabuk .plat-bant + .plat-bant { border-top: 1px solid var(--kenar-hafif); }
+:root[data-yuz="platform"] .kabuk .plat-bant.tikla { cursor: pointer; }
+:root[data-yuz="platform"] .kabuk .plat-bant.tikla:hover { background: var(--dolgu-hafif); }
+:root[data-yuz="platform"] .kabuk .plat-bant-ad { flex: 0 0 172px; display: flex; align-items: center; padding: 10px 12px 10px 24px; font-size: var(--tr-mikro); font-weight: 600; line-height: 1.4; letter-spacing: .06em; text-transform: uppercase; color: var(--ikincil); }
+:root[data-yuz="platform"] .kabuk .plat-bant-hucreler { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 8px; padding: 9px 0; }
+:root[data-yuz="platform"] .kabuk .plat-bant-hucre { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 164px; padding: 1px 18px 1px 10px; border-left: 2px solid var(--kenar-guclu); }
+:root[data-yuz="platform"] .kabuk .plat-bant-hucre.ok { border-left-color: var(--basari-metin); }
+:root[data-yuz="platform"] .kabuk .plat-bant-hucre.dikkat { border-left-color: var(--uyari-amber); }
+:root[data-yuz="platform"] .kabuk .plat-bant-hucre.kritik { border-left-color: var(--kritik); }
+:root[data-yuz="platform"] .kabuk .plat-bant-et { font-size: var(--tr-kunye); line-height: 1.4; color: var(--ikincil); }
+:root[data-yuz="platform"] .kabuk .plat-bant-dg { font-size: var(--tr-ikincil); font-weight: 600; line-height: 1.4; color: var(--metin); }
+:root[data-yuz="platform"] .kabuk .plat-bant-not { align-self: center; flex: 1 1 320px; padding: 0 16px 0 4px; font-size: var(--tr-ikincil); line-height: 1.45; color: var(--ikincil); }
+:root[data-yuz="platform"] .kabuk .plat-bant-git { display: flex; align-items: center; margin-left: auto; padding: 10px 24px 10px 12px; font-size: var(--tr-ikincil); font-weight: 600; color: var(--vurgu-metin); white-space: nowrap; }
+:root[data-yuz="platform"] .kabuk .plat-bant.tikla:hover .plat-bant-git { color: var(--baglanti-ustu); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------------------------------------------------------------- 4) durum hücreleri (sistem bileşenleri, hizmet boyutları): tek yüzeyde hizalı ızgara, hücrede 2 px anlam çizgisi */
+:root[data-yuz="platform"] .kabuk .plat-hucreler { display: grid; gap: 16px 0; margin: 0 0 14px; padding: 14px 18px 15px; background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); min-width: 0; }
+:root[data-yuz="platform"] .kabuk .plat-hucreler.s3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root[data-yuz="platform"] .kabuk .plat-hucreler.s5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+:root[data-yuz="platform"] .kabuk .plat-hucre { min-width: 0; padding: 0 18px 1px 12px; border-left: 2px solid var(--kenar-guclu); }
+:root[data-yuz="platform"] .kabuk .plat-hucre.ok { border-left-color: var(--basari-metin); }
+:root[data-yuz="platform"] .kabuk .plat-hucre.dikkat { border-left-color: var(--uyari-amber); }
+:root[data-yuz="platform"] .kabuk .plat-hucre.kritik { border-left-color: var(--kritik); }
+:root[data-yuz="platform"] .kabuk .plat-hucre-ad { font-size: var(--tr-mikro); font-weight: 600; line-height: 1.4; letter-spacing: .06em; text-transform: uppercase; color: var(--ikincil); }
+:root[data-yuz="platform"] .kabuk .plat-hucre-durum { margin: 3px 0 2px; font-size: var(--tr-govde); font-weight: 600; line-height: 1.35; color: var(--metin); }
+:root[data-yuz="platform"] .kabuk .plat-hucre-alt { font-size: var(--tr-kunye); line-height: 1.45; color: var(--ikincil); overflow-wrap: anywhere; }
+/* özet bandı (ui/Ozet) platform sayfalarında tek yüzey: kenarlı yaprak, hücreler arasında kıl çizgi */
+:root[data-yuz="platform"] .kabuk .plat-ozet-yaprak { margin: 0 0 14px; background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); min-width: 0; overflow: hidden; }
+:root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+:root[data-yuz="platform"] .kabuk .ui .ui-ozet .ui-olcut-dg { white-space: normal; overflow-wrap: anywhere; }
+/* iki sıralı bant (3 × 2): sıralar arasında kıl çizgi; son sıranın çizgisi yaprak kenarının altında kalır */
+:root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-3 .ui-olcut { border-bottom: 1px solid var(--kenar-hafif); margin-bottom: -1px; }
+:root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-metin .ui-olcut-dg { font-size: var(--tr-bolum); line-height: 1.3; }
+
+/* ---------------------------------------------------------------- 5) tablolar: metin sola, sayı sağa (.sayi); içerik genişliğinde sütunlar, son sütun kalanı alır */
+:root[data-yuz="platform"] .kabuk table.veri :is(th, td) { text-align: left; }
+:root[data-yuz="platform"] .kabuk table.veri :is(th, td).sayi { text-align: right; }
+:root[data-yuz="platform"] .kabuk table.veri.santral { font-size: var(--tr-tablo); }
+:root[data-yuz="platform"] .kabuk table.veri.santral :is(th, td) { width: 1%; white-space: nowrap; }
+:root[data-yuz="platform"] .kabuk table.veri.santral :is(th, td):last-child, :root[data-yuz="platform"] .kabuk table.veri.santral :is(th, td).esnek { width: auto; }
+:root[data-yuz="platform"] .kabuk table.veri.santral td.esnek { white-space: normal; }
+:root[data-yuz="platform"] .kabuk table.veri.santral th + th, :root[data-yuz="platform"] .kabuk table.veri.santral td + td { padding-left: 14px; }
+:root[data-yuz="platform"] .kabuk table.veri.plat-birim-alt th .birim { display: block; margin-left: 0; }
+:root[data-yuz="platform"] .kabuk table.veri.santral td { vertical-align: middle; }
+:root[data-yuz="platform"] .kabuk table.veri.santral td.ad { font-weight: 600; }
+:root[data-yuz="platform"] .kabuk table.veri.santral .satir-ok { opacity: 1; color: var(--ikincil); }
+:root[data-yuz="platform"] .kabuk table.veri tr.satir-tikla { cursor: pointer; }
+:root[data-yuz="platform"] .kabuk table.veri tbody tr[aria-selected="true"] td { background: var(--dolgu); }
+:root[data-yuz="platform"] .kabuk table.veri tr.toplam td { background: var(--dolgu); font-weight: 600; }
+:root[data-yuz="platform"] .kabuk table.veri .birim { color: var(--ikincil); font-weight: 400; }
+:root[data-yuz="platform"] .kabuk .zaman { font-family: var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root[data-yuz="platform"] .kabuk .zaman--sar { white-space: normal; }
+:root[data-yuz="platform"] .kabuk .grafik-kaydir > table.plat-dar { min-width: 0; }
+/* santral envanteri ve hizmet tablosu: başlık birimi alt satırda, etiket grupları sarar */
+:root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter th .birim { display: block; margin-left: 0; }
+:root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td { vertical-align: top; }
+:root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td.plat-cipler { white-space: normal; }
+:root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td.plat-cipler .dugme-sira { flex-wrap: wrap; }
+/* beş boyut sütunu: etiket iki satıra kırılabilir (uzun durum sözcüğü sütunu genişletmez): on sütun 1440 px'te kaydırmasız sığar */
+:root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter :is(th, td).plat-boyut { white-space: normal; min-width: 76px; }
+:root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td.plat-boyut .rozet { white-space: normal; line-height: 1.3; padding-top: 2px; padding-bottom: 2px; }
+:root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td.plat-kgup { min-width: 150px; }
+:root[data-yuz="platform"] .kabuk table.veri.santral.plat-envanter td.plat-sorun { min-width: 210px; }
+/* süzgeç etiketi (santral / kuruluş süzgeci etkin): keskin etiket + kapatma */
+:root[data-yuz="platform"] .kabuk .plat-suzgec { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px; border: 1px solid var(--kenar-guclu); border-radius: var(--r-etiket); background: var(--dolgu); font-size: var(--tr-kunye); font-weight: 600; line-height: 1.55; color: var(--metin); white-space: nowrap; }
+:root[data-yuz="platform"] .kabuk .plat-suzgec .plat-rozet-kapat { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border-radius: var(--r-etiket); font-size: var(--tr-etiket); color: var(--ikincil); }
+:root[data-yuz="platform"] .kabuk .plat-suzgec .plat-rozet-kapat:hover { background: var(--kart); color: var(--metin); }
+:root[data-yuz="platform"] .kabuk .plat-onay-satir { display: inline-flex; align-items: center; gap: 8px; font-size: var(--tr-ikincil); color: var(--metin); cursor: pointer; }
+
+/* ---------------------------------------------------------------- 6) denetim izi: müşteri «Denetim kaydı» tablosuyla aynı dil (rapor.css .dk-*); platformda beş sütun
+   Zaman · İşlem (ad + kapsam ve kod) · Aktör (e-posta + IP) · Müşteri (ad + nesne) · Ayrıntı (özet satırı + açılır Ek I listesi). Sabit sütun planı: 1440 px'te kesilme yok. */
+:root[data-yuz="platform"] .kabuk .plat-dk > table.veri { table-layout: fixed; width: 100%; min-width: 0; font-size: var(--tr-tablo); }
+:root[data-yuz="platform"] .kabuk .plat-dk > table.veri :is(th, td) { width: auto; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+:root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(1) { width: 146px; }
+:root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(2) { width: 22%; }
+:root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(3) { width: 20%; }
+:root[data-yuz="platform"] .kabuk .plat-dk > table.veri th:nth-child(4) { width: 16%; }
+:root[data-yuz="platform"] .kabuk .plat-dk th + th, :root[data-yuz="platform"] .kabuk .plat-dk td + td { padding-left: 16px; }
+:root[data-yuz="platform"] .kabuk .plat-dk .dk-kod { margin-top: 2px; }
+:root[data-yuz="platform"] .kabuk .plat-dk .dk-liste { margin: 8px 0 0; }
+:root[data-yuz="platform"] .kabuk .plat-dk .dk-liste :is(dt, dd) { padding: 4px 0; }
+:root[data-yuz="platform"] .kabuk .plat-dk .kod-duz { font-size: var(--tr-kunye); }
+
+/* ---------------------------------------------------------------- 7) tek seferlik sır kutusu ve yeniden doğrulama paneli: köşesiz, 1 px güçlü çerçeve, solda 3 px anlam çizgisi (gölge yok) */
+:root[data-yuz="platform"] .kabuk .plat-tek-seferlik { margin: 0 0 14px; padding: 12px 16px 14px 18px; border: 1px solid var(--kenar-guclu); border-radius: var(--rk); background: var(--kart); box-shadow: inset 3px 0 0 var(--uyari-amber); }
+:root[data-yuz="platform"] .kabuk .plat-tek-seferlik .etiket-ust { margin: 0 0 8px; }
+:root[data-yuz="platform"] .kabuk .plat-tek-seferlik .plat-dipnot { margin-top: 8px; }
+:root[data-yuz="platform"] .kabuk .plat-anahtar { margin: 0; padding: 8px 10px; border-color: var(--kenar-guclu); background: var(--dolgu-hafif); font-size: var(--t-kod); letter-spacing: 0; line-height: 1.5; }
+:root[data-yuz="platform"] .kabuk .plat-kopya { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+:root[data-yuz="platform"] .kabuk .plat-kopya-durum { font-size: var(--tr-kunye); color: var(--ikincil); }
+:root[data-yuz="platform"] .kabuk .kart.plat-onay { border-color: var(--kenar-guclu); box-shadow: inset 3px 0 0 var(--vurgu); }
+/* geri alınması güç eylem (askıya al, feshet, pasifleştir): mürekkebi ve kenarı uyarı tonunda, dolgu yok; üzerine gelince sakin zemin */
+:root[data-yuz="platform"] .kabuk .dugme.dugme-tehlike:not(:disabled) { color: var(--uyari-metin); border-color: var(--uyari-metin); }
+:root[data-yuz="platform"] .kabuk .dugme.dugme-tehlike:not(:disabled):hover { background: var(--uyari-zemin); border-color: var(--uyari-metin); }
+:root[data-yuz="platform"] .kabuk .plat-eylemler { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; }
+:root[data-yuz="platform"] .kabuk .plat-eylemler .girdi-etiket { flex: 0 0 auto; }
+:root[data-yuz="platform"] .kabuk .plat-moduller { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; }
+/* modül istisnaları: ad · ekle · çıkar hizalı üç sütun; satırlar kıl çizgiyle ayrılır (onay kutuları alt satıra düşmez) */
+:root[data-yuz="platform"] .kabuk .plat-moduller.istisna { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 0 28px; }
+:root[data-yuz="platform"] .kabuk .plat-modul-satir { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 14px; padding: 5px 0; border-bottom: 1px solid var(--kenar-hafif); font-size: var(--tr-ikincil); }
+:root[data-yuz="platform"] .kabuk .plat-etiketler { display: flex; flex-wrap: wrap; gap: 6px; }
+:root[data-yuz="platform"] .kabuk .cip.plat-cikarilan { color: var(--ikincil); text-decoration: line-through; }
+:root[data-yuz="platform"] .kabuk .ayar-onay { font-size: var(--tr-ikincil); color: var(--metin); }
+:root[data-yuz="platform"] .kabuk .form-izgara { align-items: end; }
+:root[data-yuz="platform"] .kabuk .form-izgara .dugme { min-height: 34px; }
+/* girdi ve seçici aynı yükseklikte (34 px): yan yana alanlarda etiketler aynı satırda durur */
+:root[data-yuz="platform"] .kabuk .girdi-etiket > input.girdi { min-height: 34px; }
+:root[data-yuz="platform"] .kabuk .plat-form-dar { max-width: 640px; }
+:root[data-yuz="platform"] .kabuk .plat-form-orta { max-width: 900px; }
+:root[data-yuz="platform"] .kabuk .plat-form-suzgec { margin: 0 0 14px; }
+:root[data-yuz="platform"] .kabuk details.aciklama > summary { font-size: var(--tr-ikincil); font-weight: 600; color: var(--metin); }
+:root[data-yuz="platform"] .kabuk .kunye-not { color: var(--ikincil); font-size: var(--tr-kunye); }
+
+/* ---------------------------------------------------------------- 8) Genel bakış: tek rapor yaprağı (durum bantları → özet bandı → dikkat gereken santraller → son işlemler) */
+:root[data-yuz="platform"] .kabuk .ui.plat-gb { min-width: 0; }
+:root[data-yuz="platform"] .kabuk .plat-gb .plat-bantlar { margin: 0; border: 0; border-bottom: 1px solid var(--kenar); }
+:root[data-yuz="platform"] .kabuk .plat-gb .ui-ozet { border-bottom: 1px solid var(--kenar); }
+:root[data-yuz="platform"] .kabuk .plat-gb .ui-bolum-bas { align-items: center; }
+:root[data-yuz="platform"] .kabuk .plat-gb .ui-tablo td { vertical-align: top; }
+:root[data-yuz="platform"] .kabuk .plat-gb .ui-tablo td.esnek { white-space: normal; }
+:root[data-yuz="platform"] .kabuk .plat-gb .ui-tablo th.dar, :root[data-yuz="platform"] .kabuk .plat-gb .ui-tablo td.dar { width: 1%; white-space: nowrap; }
+:root[data-yuz="platform"] .kabuk .plat-gb .plat-dk > table.veri { margin: 0; }
+:root[data-yuz="platform"] .kabuk .plat-gb .ui-bolum-govde.cizgisiz { border-top: 0; }
+:root[data-yuz="platform"] .kabuk .plat-gb .plat-not { margin: 16px 24px 0; }
+:root[data-yuz="platform"] .kabuk .plat-gb .bos-durum { padding: 14px 0 2px; }
+
+/* ---------------------------------------------------------------- dar ekran */
+@media (max-width: 1180px) {
+  :root[data-yuz="platform"] .kabuk .plat-dk > table.veri { min-width: 860px; }   /* dar ekranda tablo kendi kabında kayar; Ayrıntı sütunu daralmaz, sayfa taşmaz */
+  :root[data-yuz="platform"] .kabuk .plat-ikili { grid-template-columns: minmax(0, 1fr); }
+  :root[data-yuz="platform"] .kabuk .kart .plat-ikili { gap: 14px 0; }
+  :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root[data-yuz="platform"] .kabuk .plat-hucreler.s5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  :root[data-yuz="platform"] .kabuk .ust { height: auto; }
+  :root[data-yuz="platform"] .kabuk .plat-bant-ad { flex: 1 1 100%; padding: 10px 16px 0; }
+  :root[data-yuz="platform"] .kabuk .plat-bant-hucreler { flex: 1 1 100%; padding: 8px 16px 10px; gap: 8px; }
+  :root[data-yuz="platform"] .kabuk .plat-bant-hucre { min-width: 132px; flex: 1 1 132px; }
+  :root[data-yuz="platform"] .kabuk .plat-bant-git { margin-left: 0; padding: 0 16px 10px; }
+  :root[data-yuz="platform"] .kabuk .plat-bant-not { padding: 0; }
+  :root[data-yuz="platform"] .kabuk .plat-gb .plat-not { margin: 14px 16px 0; }
+}
+@media (max-width: 700px) {
+  :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-5, :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-yuz="platform"] .kabuk .plat-hucreler.s3, :root[data-yuz="platform"] .kabuk .plat-hucreler.s5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-yuz="platform"] .kabuk .plat-ust-kimlik-not { display: none; }
+  :root[data-yuz="platform"] .kabuk .plat-ust-kimlik { padding-right: 8px; }
+}
+@media (max-width: 560px) {
+  /* 26.10 (375 px ölçümü): kart başlığının sağ yuvasındaki sayaç çipi sözcük sözcük dikey kırılmaz; başlık satırı sarar, çip tek parça kalır */
+  :root[data-yuz="platform"] .kabuk .kart-bas .cip, :root[data-yuz="platform"] .kabuk .kart-bas .meta > span { white-space: nowrap; }
+}
+@media (max-width: 420px) {
+  :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-5, :root[data-yuz="platform"] .kabuk .ui .ui-ozet.plat-ozet-3 { grid-template-columns: minmax(0, 1fr); }
+  :root[data-yuz="platform"] .kabuk .plat-hucreler.s3, :root[data-yuz="platform"] .kabuk .plat-hucreler.s5 { grid-template-columns: minmax(0, 1fr); }
+}

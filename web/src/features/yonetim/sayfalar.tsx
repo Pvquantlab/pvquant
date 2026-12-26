@@ -1,20 +1,25 @@
 import { SEGMENTLER } from "../../api/types";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { hesapDurumu, tazelik, eylemAdi, SOZLUK, segmentKisa, santralTuruKisa, veriTuruKisa, abonelikRozet } from "../../lib/sozluk";   // P0 26.12: sınıf/abonelik etiketleri
+import { alanAdi, denetimOzet } from "../../lib/denetimOzet";   // 26.12.2026: müşteri «Denetim kaydı» ile aynı özetleyici (özet satırı + Ek I listesi)
 import { yonetim, oturumYontemi, zamanTr, yasTr, type Plan, type SistemOzet, type HizmetSagligi, type Kiraci, type KiraciDetay, type SantralSinifOzeti, type KunyeOzeti, type Kullanici, type Operator, type Basvuru, type DenetimKaydi, type Ben, type AlarmOzet } from "../../api/yonetim";
-import { HizmetDurumu, Kart, Kpi, Sayfa, SayfaIskeleti, sayiTr, gucTr } from "../sayfalar/parcalar";
+import { HizmetDurumu, Kart, Sayfa, SayfaIskeleti, sayiTr, gucTr } from "../sayfalar/parcalar";
 import { Meta } from "../../lib/Meta";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: platformda yerel select kalmadı (aynı onChange sözleşmesi)
+import { Bolum, OkBaglanti, RaporYapragi } from "../../ui/Rapor";
+import { Durum, OzetBandi, OzetOlcut } from "../../ui/Ozet";
+import { Tablo } from "../../ui/Tablo";
 import { KullanimKarti } from "./Kullanim";
 import { AbonelikKarti } from "./Abonelik";   // v2.609 (Faz 6 F6-C)
-import { Zaman, AyrintiCipleri, LimitRozet } from "./ortak";
+import { BantHucre, Bildirim, Bos, DurumBandi, GeriBag, Hata, LimitRozet, Zaman } from "./ortak";
+import { durumTonu, mesajCikar } from "./yardimci";
 import { temsilAc } from "./temsil";
 
-/** 24.10 Faz 2 — platform sayfaları. Dil: müşteri panelinin bileşen dili (Kart/Kpi/Sayfa, table.veri.santral, .form-izgara,
- *  rozet, Meta). Sayılar uydurulmaz: her değer uçtan; boş durum .bos-durum; hata metni açık. */
+/** 24.10 Faz 2 — platform sayfaları. Sayılar uydurulmaz: her değer uçtan; boş durum .bos-durum; hata metni açık.
+ *  26.12.2026 (ürün sahibi kararı): Solargis PDF standardı. Genel bakış tek rapor yaprağıdır (durum bantları → özet bandı → tablolar; src/ui);
+ *  öbür sayfalar müşteri paneliyle aynı rapor kartlarını (Kart/Sayfa + shell/rapor.css) kullanır. Yerel select yok (ui/Secici); uzun tablolar
+ *  sabit başlıklı kapta (tablo-sabit); sayı sütunları sağa (.sayi); durum etiketleri 2 px köşeli; hap, gölge ve yuvarlak kart yok. */
 
-function Hata({ m }: { m: string | null }) { return m ? <p role="alert" className="giris-hata" style={{ marginTop: 10 }}>{m}</p> : null; }
-function Bos({ bas, alt }: { bas: string; alt?: string }) { return <div className="bos-durum"><div className="bos-bas">{bas}</div>{alt && <p>{alt}</p>}</div>; }
-const mesajCikar = (e: unknown) => String((e as Error).message ?? e);
 function DurumRozet({ durum }: { durum: string }) {
   return <span className={`rozet ${durum === "active" ? "rozet-ok" : "rozet-uyari"}`}>{hesapDurumu(durum)}</span>;
 }
@@ -25,56 +30,58 @@ function AbonelikRozet({ k }: { k: Kiraci }) {
   const bitis = k.abonelik_bitis ? ` · ${k.abonelik_durum === "pilot" || k.abonelik_durum === "sona_erdi" ? "pilot bitişi" : "bitiş"} ${zamanTr(k.abonelik_bitis).slice(0, 10)}` : "";
   return <span className={`rozet ${abonelikRozet(k.abonelik_durum)}`} title={`Abonelik: ${k.abonelik_etiketi ?? k.abonelik_durum}${bitis}`}>{k.abonelik_etiketi ?? k.abonelik_durum}</span>;
 }
+const PLANLAR_SABIT = ["pilot", "standart", "kurumsal"];
 
-/** Bir kez gösterilen sır (geçici parola, davet bağlantısı): kapatınca bir daha getirilemez. */
+/** Bir kez gösterilen sır (geçici parola, davet bağlantısı, kurtarma kodları): kapatınca bir daha getirilemez.
+ *  Köşesiz kutu, 1 px güçlü çerçeve, solda 3 px uyarı çizgisi (gölge yok). */
 function TekSeferlik({ baslik, deger, not, liste }: { baslik: string; deger: string; not?: string; liste?: boolean }) {
   const [kopya, setKopya] = useState("");
   return (
     <div className="plat-tek-seferlik" role="status">
       <div className="etiket-ust">{baslik}</div>
       <code className={`plat-anahtar plat-anahtar--kucuk${liste ? " plat-anahtar--liste" : ""}`}>{deger}</code>
-      <div className="dugme-sira" style={{ marginTop: 8 }}>
+      <div className="plat-kopya">
         <button className="dugme kucuk" onClick={() => { navigator.clipboard?.writeText(deger).then(() => setKopya("kopyalandı"), () => setKopya("kopyalanamadı")); }}>Kopyala</button>
-        {kopya && <span className="cip">{kopya}</span>}
+        {kopya && <span className="plat-kopya-durum">{kopya}</span>}
       </div>
-      <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>{not ?? "Yalnız bu ekranda görünür; denetim izine yazılmaz."}</p>
+      <p className="plat-dipnot">{not ?? "Yalnız bu ekranda görünür; denetim izine yazılmaz."}</p>
     </div>
   );
 }
 
 // ---------------- Genel bakış ----------------
-/** 26.10 D5 — sağlık şeridi: Sistem özetinden üç hüküm (zamanlayıcı, gece turu, yedek); tıklayınca Sistem sayfası. Hükümler uçtan. */
+/** Sağlık bandının tek hücresi: hüküm uçtan (`ok`), solda 2 px anlam çizgisi, ad ve durum sözcüğü yazılı (hap değil). */
+function Saglik({ ok, ad, deger }: { ok: boolean; ad: string; deger: string }) {
+  return <BantHucre ton={ok ? "ok" : "dikkat"} ad={ad}>{deger}</BantHucre>;
+}
+/** 26.10 D5 — sağlık bantları: Sistem özetinden üç hüküm (zamanlayıcı, gece işlemleri, yedek); tıklayınca Sistem sayfası. Hükümler uçtan.
+ *  v2.608 (F5-D): iki ayrı bant — teknik sistem (altyapı) ve müşteri hizmeti (kullanılabilir sonuç); biri ötekini sağlıklıya çevirmez. */
 function SaglikSeridi({ sis, hs, git }: { sis: SistemOzet | null | "hata"; hs: HizmetSagligi | null | "hata"; git: (bolum: "sistem" | "hizmet") => void }) {
-  if (sis === null) return <div className="plat-saglik" aria-busy="true"><span className="soluk">sistem durumu alınıyor…</span></div>;
-  if (sis === "hata") return <div className="plat-saglik"><span className="rozet rozet-uyari">sistem durumu alınamadı</span></div>;
+  if (sis === null) return <div className="plat-bantlar"><DurumBandi baslik="Sistem" mesgul><span className="plat-bant-not">sistem durumu alınıyor…</span></DurumBandi></div>;
+  if (sis === "hata") return <div className="plat-bantlar"><DurumBandi baslik="Sistem"><BantHucre ton="dikkat" ad="Durum">sistem durumu alınamadı</BantHucre></DurumBandi></div>;
   const yedekSorun = sis.yedek.bayat || (sis.yedek.son_deneme ? !sis.yedek.son_deneme.tamam : false);
-  const isSorun = !sis.gece_turu.taze || (sis.izlenen?.bayat.length ?? 0) > 0;   // v2.516 (#3): izlenen işler de şeride girer
-  const R = ({ ok, ad, deger }: { ok: boolean; ad: string; deger: string }) => (
-    <span className={`rozet ${ok ? "rozet-ok" : "rozet-uyari"}`}>{ad}: {deger}</span>);
-  // v2.608 (F5-D): iki ayrı şerit — teknik sistem (altyapı) ve müşteri hizmeti (kullanılabilir sonuç); biri ötekini yeşile çevirmez
-  const hsRozet = hs === null ? <span className="soluk t-ikincil">hizmet sağlığı alınıyor…</span>
-    : hs === "hata" ? <span className="rozet rozet-uyari">hizmet sağlığı alınamadı</span>
-    : <><HizmetDurumu durum={hs.ozet.durum} etiket={`müşteri hizmeti: ${hs.ozet.etiket.toLocaleLowerCase("tr")}`} />
-        <span className="rozet rozet-notr">{sayiTr(hs.ozet.sayim.kritik ?? 0)} kritik · {sayiTr(hs.ozet.sayim.dikkat ?? 0)} dikkat santral</span>
-        <span className="rozet rozet-notr">{sayiTr(hs.ozet.dikkat_kurulus ?? 0)} / {sayiTr(hs.ozet.kurulus ?? hs.kuruluslar.length)} kuruluşta dikkat</span></>;
+  const isSorun = !sis.gece_turu.taze || (sis.izlenen?.bayat.length ?? 0) > 0;   // v2.516 (#3): izlenen işler de banda girer
   return (
-    <>
-      <button type="button" className="plat-saglik plat-saglik--tikla" onClick={() => git("sistem")} title="Sistem sağlığı">
-        <R ok={sis.nabiz.durum === "calisiyor"} ad="zamanlayıcı" deger={sis.nabiz.durum === "calisiyor" ? "çalışıyor" : sis.nabiz.durum === "sessiz" ? "sessiz" : "nabız yok"} />
-        <R ok={!isSorun} ad="gece işlemleri" deger={tazelik(isSorun)} />
-        <R ok={!yedekSorun} ad="yedek" deger={yasTr(sis.yedek.son_basarili)} />
-        <span className="soluk t-ikincil">Sistem sağlığı →</span>
-      </button>
-      <button type="button" className="plat-saglik plat-saglik--tikla" onClick={() => git("hizmet")} title="Müşteri hizmet sağlığı">
-        {hsRozet}
-        <span className="soluk t-ikincil">Müşteri hizmet sağlığı →</span>
-      </button>
-    </>
+    <div className="plat-bantlar">
+      <DurumBandi baslik="Sistem" title="Sistem sağlığı" onClick={() => git("sistem")} git="Sistem sağlığı →">
+        <Saglik ok={sis.nabiz.durum === "calisiyor"} ad="Zamanlayıcı" deger={sis.nabiz.durum === "calisiyor" ? "çalışıyor" : sis.nabiz.durum === "sessiz" ? "sessiz" : "nabız yok"} />
+        <Saglik ok={!isSorun} ad="Gece işlemleri" deger={tazelik(isSorun)} />
+        <Saglik ok={!yedekSorun} ad="Yedek" deger={yasTr(sis.yedek.son_basarili)} />
+      </DurumBandi>
+      <DurumBandi baslik="Müşteri hizmeti" title="Müşteri hizmet sağlığı" onClick={() => git("hizmet")} git="Müşteri hizmet sağlığı →" mesgul={hs === null}>
+        {hs === null ? <span className="plat-bant-not">hizmet sağlığı alınıyor…</span>
+          : hs === "hata" ? <BantHucre ton="dikkat" ad="Durum">hizmet sağlığı alınamadı</BantHucre>
+          : <>
+            <BantHucre ton={durumTonu(hs.ozet.durum)} ad="Hüküm">{hs.ozet.etiket}</BantHucre>
+            <BantHucre ad="Santral">{sayiTr(hs.ozet.sayim.kritik ?? 0)} kritik · {sayiTr(hs.ozet.sayim.dikkat ?? 0)} dikkat</BantHucre>
+            <BantHucre ad="Kuruluş">{sayiTr(hs.ozet.dikkat_kurulus ?? 0)} / {sayiTr(hs.ozet.kurulus ?? hs.kuruluslar.length)} kuruluşta dikkat</BantHucre></>}
+      </DurumBandi>
+    </div>
   );
 }
 export function GenelBakis({ git }: { git: (s: "musteriler" | "basvurular" | "denetim" | "sistem") => void }) {
   const [k, setK] = useState<Kiraci[] | null>(null);
-  const [sis, setSis] = useState<SistemOzet | null | "hata">(null);   // 26.10 D5: sağlık şeridi (aynı /sistem ucu)
+  const [sis, setSis] = useState<SistemOzet | null | "hata">(null);   // 26.10 D5: sağlık bandı (aynı /sistem ucu)
   const [al, setAl] = useState<AlarmOzet | null | "hata">(null);   // v2.516 (#5): müşteriler arası açık alarm
   const [hs, setHs] = useState<HizmetSagligi | null | "hata">(null);   // v2.608 (F5-D): müşteri hizmet sağlığı (teknik hükümden bağımsız)
   const [b, setB] = useState<Basvuru[] | null>(null);
@@ -93,36 +100,49 @@ export function GenelBakis({ git }: { git: (s: "musteriler" | "basvurular" | "de
   if (!k || !b || !d) return <Sayfa baslik="Genel bakış"><SayfaIskeleti kpi={4} kart={1} /></Sayfa>;
   const etkin = k.filter((x) => x.durum === "active");
   const kwp = k.reduce((a, x) => a + x.kurulu_guc_kwp, 0);
+  const okunmamis = b.filter((x) => !x.okundu).length;
+  const alarm = al && al !== "hata" ? al : null;
+  const hizmeteGit = () => { try { sessionStorage.setItem("pvq_platform_sistem_bolum", "hizmet"); } catch { /* gizli pencere */ } git("sistem"); };
   return (
     <Sayfa baslik="Genel bakış" alt="Müşteriler, santraller ve son işlemler; tüm sayılar canlı veritabanından.">
-      <Hata m={hata} />
-      <SaglikSeridi sis={sis} hs={hs} git={(bolum) => { try { sessionStorage.setItem("pvq_platform_sistem_bolum", bolum); } catch { /* gizli pencere */ } git("sistem"); }} />
-      <div className="ızgara satir-5" style={{ marginBottom: 14 }}>
-        <Kpi etiket="Müşteri" deger={sayiTr(k.length)} alt={`${sayiTr(etkin.length)} etkin, ${sayiTr(k.length - etkin.length)} askıda`} />
-        <Kpi etiket="Etkin santral" deger={sayiTr(k.reduce((a, x) => a + x.santral, 0))} alt={kwp ? `${gucTr(kwp)} kWp kurulu güç` : "kurulu güç yok"} />
-        <Kpi etiket="Etkin kullanıcı" deger={sayiTr(k.reduce((a, x) => a + x.kullanici, 0))} alt="tüm müşteriler" />
-        <Kpi etiket="Okunmamış başvuru" deger={sayiTr(b.filter((x) => !x.okundu).length)} alt={`${sayiTr(b.length)} toplam`} ton={b.some((x) => !x.okundu) ? "uyari" : undefined} />
-        {/* v2.516 (#5): açık alarm = okunmamış ve 7 günden yeni (müşteri panelindeki tanım); kural etiketi arka uçtan */}
-        <Kpi etiket="Açık alarm" deger={al && al !== "hata" ? sayiTr(al.acik) : "—"} ton={al && al !== "hata" && al.acik > 0 ? "uyari" : undefined}
-          alt={al === "hata" ? "alarm özeti alınamadı" : !al ? "alınıyor…" : al.acik === 0 ? `son ${sayiTr(al.pencere_gun)} günde okunmamış alarm yok`
-            : `${al.kurallar[0].etiket} ${sayiTr(al.kurallar[0].adet)}${al.kurallar.length > 1 ? `, +${sayiTr(al.kurallar.length - 1)} kural` : ""} · ${sayiTr(al.musteri)} müşteri`} />
+      <div className="ui plat-gb">
+        <RaporYapragi>
+          <Hata m={hata} />
+          <SaglikSeridi sis={sis} hs={hs} git={(bolum) => { try { sessionStorage.setItem("pvq_platform_sistem_bolum", bolum); } catch { /* gizli pencere */ } git("sistem"); }} />
+          {/* yönetici özeti: beş ölçüt tek yüzeyde, aralarında kıl çizgi; dikkat ve kritik hücrede 3 px üst çizgi + yazılı durum (dolgu yok) */}
+          <OzetBandi className="plat-ozet-5" aria-label="Platform özeti">
+            <OzetOlcut etiket="Müşteri" deger={sayiTr(k.length)} alt={`${sayiTr(etkin.length)} etkin, ${sayiTr(k.length - etkin.length)} askıda`} />
+            <OzetOlcut etiket="Etkin santral" deger={sayiTr(k.reduce((a, x) => a + x.santral, 0))} alt={kwp ? `${gucTr(kwp)} kWp kurulu güç` : "kurulu güç yok"} />
+            <OzetOlcut etiket="Etkin kullanıcı" deger={sayiTr(k.reduce((a, x) => a + x.kullanici, 0))} alt="tüm müşteriler" />
+            <OzetOlcut etiket="Okunmamış başvuru" deger={sayiTr(okunmamis)} ton={okunmamis > 0 ? "dikkat" : undefined}
+              durum={okunmamis > 0 ? <Durum ton="dikkat">okunmayı bekliyor</Durum> : undefined} alt={`${sayiTr(b.length)} toplam`} />
+            {/* v2.516 (#5): açık alarm = okunmamış ve 7 günden yeni (müşteri panelindeki tanım); kural etiketi arka uçtan */}
+            <OzetOlcut etiket="Açık alarm" deger={alarm ? sayiTr(alarm.acik) : "—"} ton={alarm && alarm.acik > 0 ? "kritik" : undefined}
+              durum={alarm ? (alarm.acik > 0 ? <Durum ton="kritik">{sayiTr(alarm.musteri)} müşteride açık</Durum> : <Durum ton="ok">açık alarm yok</Durum>) : undefined}
+              alt={al === "hata" ? "alarm özeti alınamadı" : !alarm ? "alınıyor…" : alarm.acik === 0 ? `son ${sayiTr(alarm.pencere_gun)} günün okunmamış alarmları sayılır`
+                : `${alarm.kurallar[0].etiket} ${sayiTr(alarm.kurallar[0].adet)}${alarm.kurallar.length > 1 ? `, +${sayiTr(alarm.kurallar.length - 1)} kural` : ""}`} />
+          </OzetBandi>
+          {/* v2.608 (F5-D): dikkat gereken santraller — hizmet sağlığından (iş başarısı değil, kayıtların kendisi); «Tümü» Sistem › Müşteri hizmet sağlığı */}
+          {hs && hs !== "hata" && (() => { const SIRA = ["kritik", "dikkat"]; const tum = hs.santraller.filter((p) => SIRA.includes(p.durum))
+              .sort((x, y) => SIRA.indexOf(x.durum) - SIRA.indexOf(y.durum) || x.ad.localeCompare(y.ad, "tr")); const dikkat = tum.slice(0, 10); return (
+            <Bolum id="plat-dikkat" baslik="Dikkat gereken santraller" altSatir cizgisiz={dikkat.length > 0}
+              alt={`Hizmet sağlığı kritik ya da dikkat olan ${sayiTr(tum.length)} santral${tum.length > 10 ? ", kritikler önce, ilk 10" : ""}; hüküm veri, tahmin, program, mutabakat ve alarm boyutlarından.`}
+              sag={<OkBaglanti onClick={hizmeteGit}>Tümü</OkBaglanti>}>
+              {dikkat.length === 0 ? <Bos bas="Dikkat gereken santral yok." alt="Bütün etkin santrallerde veri, tahmin, program, mutabakat ve alarm boyutları eşik içinde ya da bekleme/doğrulama durumunda." /> : (
+                <div className="ui-kaydir"><Tablo>
+                  <thead><tr><th scope="col">Müşteri</th><th scope="col">Santral</th><th scope="col" className="dar">Hüküm</th><th scope="col">Eylem gereken</th></tr></thead>
+                  <tbody>{dikkat.map((p) => (
+                    <tr key={p.id}><td>{p.kiraci}</td><td>{p.ad}</td><td className="dar"><HizmetDurumu durum={p.durum} etiket={p.etiket} /></td>
+                      <td className="esnek">{p.eylem_gereken.length ? (p.boyutlar[p.eylem_gereken[0]]?.neden ?? p.eylem_gereken[0]) : "—"}{p.eylem_gereken.length > 1 ? <span className="soluk"> · +{sayiTr(p.eylem_gereken.length - 1)} boyut</span> : null}</td></tr>))}</tbody>
+                </Tablo></div>)}
+            </Bolum>); })()}
+          <Bolum id="plat-son-islemler" baslik="Son işlemler" altSatir cizgisiz={d.length > 0}
+            alt={`Denetim izinin son 12 kaydı; «${eylemAdi("kiraci_goruntule")}» izleri yalnız Denetim izi sayfasında.`}
+            sag={<OkBaglanti onClick={() => git("denetim")}>Tümü</OkBaglanti>}>
+            {d.length === 0 ? <Bos bas="Henüz kayıt yok." /> : <DenetimTablosu kayitlar={d} />}
+          </Bolum>
+        </RaporYapragi>
       </div>
-      {/* v2.608 (F5-D): dikkat gereken santraller — hizmet sağlığından (iş başarısı değil, kayıtların kendisi); tıklayınca Sistem › Müşteri hizmet sağlığı */}
-      {hs && hs !== "hata" && (() => { const SIRA = ["kritik", "dikkat"]; const tum = hs.santraller.filter((p) => SIRA.includes(p.durum))
-          .sort((a, b) => SIRA.indexOf(a.durum) - SIRA.indexOf(b.durum) || a.ad.localeCompare(b.ad, "tr")); const dikkat = tum.slice(0, 10); return (
-        <Kart baslik="Dikkat gereken santraller" alt={`hizmet sağlığı kritik ya da dikkat olan ${sayiTr(tum.length)} santral${tum.length > 10 ? `, kritikler önce, ilk 10` : ""}; hüküm veri, tahmin, program, mutabakat ve alarm boyutlarından`}
-          sag={<button className="dugme kucuk" onClick={() => { try { sessionStorage.setItem("pvq_platform_sistem_bolum", "hizmet"); } catch { /* gizli pencere */ } git("sistem"); }}>Tümü</button>}>
-          {dikkat.length === 0 ? <Bos bas="Dikkat gereken santral yok." alt="Bütün etkin santrallerde veri, tahmin, program, mutabakat ve alarm boyutları eşik içinde ya da bekleme/doğrulama durumunda." /> : (
-            <div className="grafik-kaydir"><table className="veri sayisal" style={{ minWidth: 0 }}>
-              <thead><tr><th style={{ textAlign: "left" }}>Müşteri</th><th style={{ textAlign: "left" }}>Santral</th><th>Hüküm</th><th style={{ textAlign: "left" }}>Eylem gereken</th></tr></thead>
-              <tbody>{dikkat.map((p) => (
-                <tr key={p.id}><td style={{ textAlign: "left" }}>{p.kiraci}</td><td style={{ textAlign: "left" }}>{p.ad}</td><td><HizmetDurumu durum={p.durum} etiket={p.etiket} /></td>
-                  <td style={{ textAlign: "left", whiteSpace: "normal", minWidth: 220 }}>{p.eylem_gereken.length ? (p.boyutlar[p.eylem_gereken[0]]?.neden ?? p.eylem_gereken[0]) : "—"}{p.eylem_gereken.length > 1 ? <span className="soluk"> · +{sayiTr(p.eylem_gereken.length - 1)} boyut</span> : null}</td></tr>))}</tbody>
-            </table></div>)}
-        </Kart>); })()}
-      <Kart baslik="Son işlemler" alt={`Denetim izinin son 12 kaydı; «${eylemAdi("kiraci_goruntule")}» izleri yalnız Denetim izi sayfasında`} sag={<button className="dugme kucuk" onClick={() => git("denetim")}>Tümü</button>}>
-        {d.length === 0 ? <Bos bas="Henüz kayıt yok." /> : <DenetimTablosu kayitlar={d} />}
-      </Kart>
     </Sayfa>
   );
 }
@@ -150,16 +170,16 @@ export function Musteriler({ sahip = false }: { sahip?: boolean }) {
       <Hata m={hata} />
       <Kart baslik="Müşteri hesapları" alt={liste ? "ad, plan, hesap durumu, abonelik durumu, santral, kurulu güç, etkin kullanıcı, son giriş, oluşturma" : undefined}>
         {!liste ? <SayfaIskeleti kpi={0} kart={1} /> : liste.length === 0 ? <Bos bas="Henüz müşteri yok." alt="Aşağıdaki formla ilk müşteri hesabını açın." /> : (
-          <div className="grafik-kaydir"><table className="veri sayisal santral">
-            <thead><tr><th>Müşteri</th><th>Plan</th><th>Hesap</th><th>Abonelik</th><th>Santral</th><th>Kurulu güç<span className="birim">kWp</span></th><th>Kullanıcı</th><th>Son giriş</th><th>Oluşturma</th><th aria-hidden="true"></th></tr></thead>
+          <div className="grafik-kaydir tablo-sabit"><table className="veri sayisal santral">
+            <thead><tr><th scope="col">Müşteri</th><th scope="col">Plan</th><th>Hesap</th><th>Abonelik</th><th>Santral</th><th scope="col" className="sayi">Kurulu güç<span className="birim">kWp</span></th><th scope="col" className="sayi">Kullanıcı</th><th scope="col">Son giriş</th><th scope="col">Oluşturma</th><th aria-hidden="true"></th></tr></thead>
             <tbody>{liste.map((k) => (
               <tr key={k.id} className="satir-tikla" tabIndex={0} onClick={() => setSecili(k.id)} onKeyDown={(e) => { if (e.key === "Enter") setSecili(k.id); }}>
                 <td className="ad">{k.ad}</td><td>{k.plan}</td><td><DurumRozet durum={k.durum} /></td><td><AbonelikRozet k={k} /></td>
-                <td><LimitRozet kullanim={k.santral} limit={planlar[k.plan]?.santral_limit} /></td>
-                <td>{k.kurulu_guc_kwp ? gucTr(k.kurulu_guc_kwp) : <span className="bos">—</span>}</td>
-                <td><LimitRozet kullanim={k.kullanici} limit={planlar[k.plan]?.kullanici_limit} /></td>
+                <td className="sayi"><LimitRozet kullanim={k.santral} limit={planlar[k.plan]?.santral_limit} /></td>
+                <td className="sayi">{k.kurulu_guc_kwp ? gucTr(k.kurulu_guc_kwp) : <span className="bos">—</span>}</td>
+                <td className="sayi"><LimitRozet kullanim={k.kullanici} limit={planlar[k.plan]?.kullanici_limit} /></td>
                 <td><Zaman s={k.son_giris} /></td><td><Zaman s={k.olusturma} /></td>
-                <td><svg className="satir-ok" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></td>
+                <td className="sayi"><svg className="satir-ok" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></td>
               </tr>))}</tbody>
           </table></div>)}
       </Kart>
@@ -167,14 +187,14 @@ export function Musteriler({ sahip = false }: { sahip?: boolean }) {
         <form className="form-izgara" onSubmit={(e) => { e.preventDefault(); void olustur(); }}>
           <label className="girdi-etiket">Firma adı<input className="girdi" value={firma} onChange={(e) => setFirma(e.target.value)} placeholder="ör. Güneş Enerji A.Ş." required /></label>
           <label className="girdi-etiket">İlk yönetici e-postası<input className="girdi" type="email" value={eposta} onChange={(e) => setEposta(e.target.value)} placeholder="yonetici@firma.com" required /></label>
-          <label className="girdi-etiket">Plan<select className="girdi" value={plan} onChange={(e) => setPlan(e.target.value)}><option value="pilot">pilot</option><option value="standart">standart</option><option value="kurumsal">kurumsal</option></select></label>
+          <label className="girdi-etiket">Plan<Secici className="girdi" value={plan} onChange={(e) => setPlan(e.target.value)}>{PLANLAR_SABIT.map((p) => <option key={p} value={p}>{p}</option>)}</Secici></label>
           <button className="dugme dugme-ana" type="submit" disabled={mesgul}>{mesgul ? "Açılıyor…" : "Hesabı aç"}</button>
         </form>
         {sonuc && (sonuc.davet_gonderildi
-          ? <p className="giris-bilgi">Müşteri hesabı açıldı; davet e-postası gönderildi.</p>
+          ? <Bildirim m="Müşteri hesabı açıldı; davet e-postası gönderildi." />
           : sonuc.davet_baglantisi
-            ? <TekSeferlik baslik="Davet bağlantısı (e-posta gönderilemedi, elden iletin)" deger={sonuc.davet_baglantisi} />
-            : <p className="giris-hata">Müşteri hesabı açıldı, ancak davet e-postası gönderilemedi. {sonuc.not ?? "Bağlantıyı yalnız sahip görebilir."}</p>)}
+            ? <div style={{ marginTop: 14 }}><TekSeferlik baslik="Davet bağlantısı (e-posta gönderilemedi, elden iletin)" deger={sonuc.davet_baglantisi} /></div>
+            : <Hata m={`Müşteri hesabı açıldı, ancak davet e-postası gönderilemedi. ${sonuc.not ?? "Bağlantıyı yalnız sahip görebilir."}`} />)}
       </Kart>
     </Sayfa>
   );
@@ -203,15 +223,15 @@ function MusteriDetay({ id, geri, sahip }: { id: string; geri: () => void; sahip
   const yenile = () => yonetim.kiraci(id).then((r) => { setD(r); setNotlar(r.notlar ?? ""); }).catch((e) => setHata(mesajCikar(e)));
   useEffect(() => { void yenile(); }, [id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const dene = async (fn: () => Promise<unknown>, m: string) => { setHata(null); setMesaj(null); setSir(null); try { await fn(); setMesaj(m); await yenile(); } catch (e) { setHata(mesajCikar(e)); } };
-  if (!d) return <Sayfa baslik="Müşteri"><SayfaIskeleti kpi={3} kart={2} /></Sayfa>;
+  if (!d) return <Sayfa baslik="Müşteri"><GeriBag ad="Müşteriler" onClick={geri} /><Hata m={hata} />{!hata && <SayfaIskeleti kpi={3} kart={2} />}</Sayfa>;
   const askida = d.durum !== "active";
   return (
     <Sayfa baslik={d.ad} alt={`${d.plan} planı; oluşturma ${zamanTr(d.olusturma)}`} sag={<span className="cip"><Meta items={[askida ? "askıda" : "etkin", `${sayiTr(d.santraller.filter((s) => !s.arsivli).length)} santral`, `${sayiTr(d.kullanicilar.length)} kullanıcı`, ...(d.yonetici_2fa_zorunlu ? ["yönetici 2FA zorunlu"] : [])]} /></span>}>
-      <button className="giris-bag" onClick={geri}>← Müşteriler</button>
-      <Hata m={hata} />{mesaj && <p className="giris-bilgi" style={{ marginTop: 10 }}>{mesaj}</p>}
+      <GeriBag ad="Müşteriler" onClick={geri} />
+      <Hata m={hata} /><Bildirim m={mesaj} />
       {sir && <TekSeferlik baslik={sir.baslik} deger={sir.deger} />}
       <Kart baslik="Durum ve plan" alt="Askıya alma müşterinin tüm oturumlarını bir dakika içinde düşürür; giriş «hesap askıda» der">
-        <div className="dugme-sira">
+        <div className="plat-eylemler">
           {askida
             ? <button className="dugme dugme-ana" onClick={() => dene(() => yonetim.kiraciGuncelle(id, { durum: "active" }), "Müşteri yeniden etkin.")}>Etkinleştir</button>
             : onay
@@ -219,10 +239,10 @@ function MusteriDetay({ id, geri, sahip }: { id: string; geri: () => void; sahip
               : <button className="dugme dugme-tehlike" onClick={() => setOnay(true)}>Askıya al</button>}
           {sahip && !askida && <button className="dugme" title="Bu hesabın panelini müşteri gözüyle, salt okunur, 15 dakika; denetim izine yazılır"
             onClick={() => dene(async () => { temsilAc(await yonetim.temsil(id)); }, "Görüntüleme oturumu yeni sekmede açıldı (15 dk, salt okunur).")}>Müşteri gözüyle aç</button>}
-          <label className="girdi-etiket" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>Plan
-            <select className="girdi kucuk" value={d.plan} onChange={(e) => dene(() => yonetim.kiraciGuncelle(id, { plan: e.target.value }), "Plan güncellendi.")}>
-              {["pilot", "standart", "kurumsal", d.plan].filter((v, i, a) => a.indexOf(v) === i).map((p) => <option key={p} value={p}>{p}</option>)}
-            </select></label>
+          <label className="girdi-etiket">Plan
+            <Secici className="girdi" value={d.plan} onChange={(e) => dene(() => yonetim.kiraciGuncelle(id, { plan: e.target.value }), "Plan güncellendi.")}>
+              {[...PLANLAR_SABIT, d.plan].filter((v, i, a) => a.indexOf(v) === i).map((p) => <option key={p} value={p}>{p}</option>)}
+            </Secici></label>
         </div>
         <div className="alt-bolum">
           <label className="girdi-etiket">Notlar (yalnız platform görür)
@@ -238,10 +258,10 @@ function MusteriDetay({ id, geri, sahip }: { id: string; geri: () => void; sahip
       <KullanimKarti tenantId={id} />
       <Kart baslik="Santraller" alt="Kapasite, AC sınırı, santral ve veri türü (beyan), künye, saat dilimi, piyasa segmenti, UEVÇB, son SCADA verisi, son tahmin koşusu">
         {d.santraller.length === 0 ? <Bos bas="Santral yok." /> : (
-          <div className="grafik-kaydir"><table className="veri sayisal santral">
-            <thead><tr><th>Santral</th><th>Kapasite<span className="birim">kWp</span></th><th>AC sınırı<span className="birim">kW</span></th><th>Tür<span className="birim">veri</span></th><th>Künye</th><th>Saat dilimi</th><th>Segment<span className="birim">UEVÇB</span></th><th>Son veri<span className="birim">SCADA</span></th><th>Son tahmin</th><th>Durum</th></tr></thead>
-            <tbody>{d.santraller.map((s) => (<tr key={s.id}><td className="ad">{s.ad}</td><td>{gucTr(s.kapasite_kwp)}</td>
-              <td>{s.ac_limit_kw != null ? gucTr(s.ac_limit_kw) : s.kunye?.ac_kw != null ? <span title="plants.ac_limit_kw boş; künyedeki AC gücü">{gucTr(s.kunye.ac_kw)}<span className="birim">künye</span></span> : <span className="bos">—</span>}</td>
+          <div className="grafik-kaydir tablo-sabit"><table className="veri sayisal santral">
+            <thead><tr><th scope="col">Santral</th><th scope="col" className="sayi">Kapasite<span className="birim">kWp</span></th><th>AC sınırı<span className="birim">kW</span></th><th>Tür<span className="birim">veri</span></th><th>Künye</th><th scope="col">Saat dilimi</th><th scope="col">Segment<span className="birim">UEVÇB</span></th><th scope="col">Son veri<span className="birim">SCADA</span></th><th scope="col">Son tahmin</th><th scope="col">Durum</th></tr></thead>
+            <tbody>{d.santraller.map((s) => (<tr key={s.id}><td className="ad">{s.ad}</td><td className="sayi">{gucTr(s.kapasite_kwp)}</td>
+              <td className="sayi">{s.ac_limit_kw != null ? gucTr(s.ac_limit_kw) : s.kunye?.ac_kw != null ? <span title="plants.ac_limit_kw boş; künyedeki AC gücü">{gucTr(s.kunye.ac_kw)}<span className="birim">künye</span></span> : <span className="bos">—</span>}</td>
               <td>{s.sinif ? <SinifHucresi sinif={s.sinif} /> : <span className="bos">—</span>}</td>
               <td>{s.kunye ? <KunyeHucresi k={s.kunye} /> : <span className="rozet rozet-notr" title="santral_kunye satırı yok (göç öncesi santral)">künye yok</span>}</td>
               <td>{s.tz}</td>
@@ -259,8 +279,8 @@ function KullaniciTablosu({ satirlar, firmaGoster, islem, sirGoster }:
   { satirlar: Kullanici[]; firmaGoster: boolean; islem: (fn: () => Promise<unknown>, mesaj: string) => Promise<void>; sirGoster: (baslik: string, deger: string) => void }) {
   if (satirlar.length === 0) return <Bos bas="Kullanıcı yok." />;
   return (
-    <div className="grafik-kaydir"><table className="veri sayisal santral">
-      <thead><tr><th>E-posta</th>{firmaGoster && <th>Müşteri</th>}<th>Rol</th><th>Durum</th><th>2FA</th><th>Son giriş</th><th>İşlem</th></tr></thead>
+    <div className="grafik-kaydir tablo-sabit"><table className="veri sayisal santral">
+      <thead><tr><th scope="col">E-posta</th>{firmaGoster && <th scope="col">Müşteri</th>}<th scope="col">Rol</th><th scope="col">Durum</th><th scope="col">2FA</th><th scope="col">Son giriş</th><th scope="col">İşlem</th></tr></thead>
       <tbody>{satirlar.map((u) => (
         <tr key={u.id}><td className="ad">{u.email}</td>{firmaGoster && <td>{u.firma}</td>}<td>{ROL_AD[u.rol] ?? u.rol}</td>
           <td>{u.aktif ? <span className="rozet rozet-ok">etkin</span> : <span className="rozet rozet-notr">pasif</span>}</td>
@@ -290,11 +310,11 @@ export function Kullanicilar() {
     try { const r = await fn(); setMesaj(typeof r === "string" ? r : m); await ara(q); } catch (e) { setHata(mesajCikar(e)); } };   // fn metin dönerse mesaj odur
   return (
     <Sayfa baslik="Kullanıcılar" alt="Tüm müşterilerin kullanıcıları; e-posta ya da firma adıyla arayın." sag={liste ? <span className="cip"><Meta items={[`${sayiTr(liste.length)} kullanıcı`]} /></span> : undefined}>
-      <Hata m={hata} />{mesaj && <p className="giris-bilgi" style={{ marginTop: 0 }}>{mesaj}</p>}
+      <Hata m={hata} /><Bildirim m={mesaj} />
       {sir && <TekSeferlik baslik={sir.baslik} deger={sir.deger} />}
       <Kart baslik="Sonuçlar" alt={liste ? `${sayiTr(liste.length)} kullanıcı; e-posta ya da firma adıyla süzün` : undefined}>
         {/* 26.10 görsel uyum: süzgeç formu kartın içinde (müşteri panelinde form hep kart içinde; Sistem/İş kayıtları ile aynı kalıp) */}
-        <form className="form-izgara" style={{ maxWidth: 560, marginTop: 0, marginBottom: 16 }} onSubmit={(e) => { e.preventDefault(); void ara(q); }}>
+        <form className="form-izgara" style={{ maxWidth: 560, marginTop: 0, marginBottom: 14 }} onSubmit={(e) => { e.preventDefault(); void ara(q); }}>
           <label className="girdi-etiket">Ara<input className="girdi" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e-posta ya da firma" /></label>
           <button className="dugme" type="submit">Ara</button>
         </form>
@@ -314,12 +334,13 @@ export function Basvurular() {
       <Hata m={hata} />
       <Kart baslik="Gelen talepler">
         {!liste ? <SayfaIskeleti kpi={0} kart={1} /> : liste.length === 0 ? <Bos bas="Henüz başvuru yok." /> : (
-          <div className="grafik-kaydir"><table className="veri sayisal santral">
-            <thead><tr><th>E-posta</th><th>Kaynak</th><th>Santral / talep</th><th>Kurulu güç<span className="birim">kWp</span></th><th>Tarih</th><th>Durum</th><th>İşlem</th></tr></thead>
+          <div className="grafik-kaydir tablo-sabit"><table className="veri sayisal santral">
+            <thead><tr><th scope="col">E-posta</th><th scope="col">Kaynak</th><th scope="col" className="esnek">Santral / talep</th><th scope="col" className="sayi">Kurulu güç<span className="birim">kWp</span></th><th scope="col">Tarih</th><th scope="col">Durum</th><th scope="col">İşlem</th></tr></thead>
+            {/* v2.609 (F6-D): kaynak sütunu müşteri paneli taleplerini vitrin formundan ayırır */}
             <tbody>{liste.map((b) => (<tr key={b.id}><td className="ad">{b.eposta}</td>
-              <td>{b.kaynak && b.kaynak !== "vitrin" ? <span className="rozet rozet-notr">{b.kaynak_etiketi ?? b.kaynak}</span> : <span className="soluk">vitrin</span>}</td>   {/* v2.609 (F6-D): müşteri paneli talepleri */}
-              <td style={{ textAlign: "left", whiteSpace: "normal" }}>{b.santral_adi ?? <span className="bos">—</span>}</td>
-              <td>{b.kurulu_guc_kwp != null ? gucTr(b.kurulu_guc_kwp) : <span className="bos">—</span>}</td><td><Zaman s={b.created_at} /></td>
+              <td>{b.kaynak && b.kaynak !== "vitrin" ? <span className="rozet rozet-notr">{b.kaynak_etiketi ?? b.kaynak}</span> : <span className="soluk">vitrin</span>}</td>
+              <td className="esnek">{b.santral_adi ?? <span className="bos">—</span>}</td>
+              <td className="sayi">{b.kurulu_guc_kwp != null ? gucTr(b.kurulu_guc_kwp) : <span className="bos">—</span>}</td><td><Zaman s={b.created_at} /></td>
               <td>{b.okundu ? <span className="rozet rozet-notr">okundu</span> : <span className="rozet rozet-uyari">yeni</span>}</td>
               <td>{!b.okundu && <button className="dugme kucuk" onClick={() => yonetim.basvuruOkundu(b.id).then(yenile).catch((e) => setHata(mesajCikar(e)))}>Okundu işaretle</button>}</td></tr>))}</tbody>
           </table></div>)}
@@ -329,16 +350,43 @@ export function Basvurular() {
 }
 
 // ---------------- Denetim izi ----------------
-function DenetimTablosu({ kayitlar }: { kayitlar: DenetimKaydi[] }) {
+/** Denetim tablosu (Solargis teknik tablosu; müşteri «Denetim kaydı» ile aynı dil): beş sütun, sabit sütun planı (1440 px'te kesilme yok).
+ *  Hiçbir alan düşmez: kapsam ve eylem kodu işlem adının, IP aktörün, nesne türü ve kimliği müşterinin altında; ayrıntı tek özet satırı +
+ *  çok alanlı kayıtta açılır Ek I anahtar–değer listesi. `sabit`: uzun listede başlık satırı kendi kaydırma kabında sabit kalır. */
+function DenetimTablosu({ kayitlar, sabit = false }: { kayitlar: DenetimKaydi[]; sabit?: boolean }) {
   return (
-    <div className="grafik-kaydir"><table className="veri santral plat-denetim">
-      <thead><tr><th>Zaman</th><th>Kapsam</th><th>Eylem</th><th>Aktör</th><th>Müşteri</th><th>Nesne</th><th>IP</th><th className="plat-ayrinti-sutun">Ayrıntı</th></tr></thead>
-      <tbody>{kayitlar.map((k) => (<tr key={k.id}><td className="ad"><Zaman s={k.zaman} /></td><td>{k.kapsam === "musteri" ? "müşteri" : k.kapsam}</td><td><span className="rozet rozet-notr" title={k.eylem}>{eylemAdi(k.eylem)}</span></td>
-        <td className="plat-aktor">{k.aktor_eposta ? k.aktor_eposta.replace("@", "@\u200b") : (k.aktor_id ? k.aktor_id.slice(0, 8) : "—")}</td>   {/* v2.515: uzun adres yalnız «@» sonrasında kırılır */}
-        <td>{k.kiraci_ad ?? (k.tenant_id ? <span title={k.tenant_id}>{k.tenant_id.slice(0, 8)}</span> : "—")}</td>
-        <td>{k.nesne_tur ? <>{k.nesne_tur}{k.nesne_id && <span className="soluk t-etiket" title={k.nesne_id} style={{ display: "block" }}>{k.nesne_id.slice(0, 8)}</span>}</> : "—"}</td>
-        <td>{k.ip ?? "—"}</td><td className="plat-ayrinti-sutun"><AyrintiCipleri a={k.ayrinti} /></td></tr>))}</tbody>
+    <div className={`grafik-kaydir dk-tablo plat-dk${sabit ? " tablo-sabit" : ""}`}><table className="veri">
+      <thead><tr><th scope="col">Zaman</th><th scope="col">İşlem</th><th scope="col">Aktör</th><th scope="col">Müşteri</th><th scope="col">Ayrıntı</th></tr></thead>
+      <tbody>{kayitlar.map((k) => <DenetimSatiri key={k.id} k={k} />)}</tbody>
     </table></div>
+  );
+}
+function DenetimSatiri({ k }: { k: DenetimKaydi }) {
+  const ad = eylemAdi(k.eylem); const { ozet, kalan, toplam } = denetimOzet(k.ayrinti);
+  return (
+    <tr>
+      <td className="dk-zaman"><Zaman s={k.zaman} sar /></td>
+      <td>
+        <span className="dk-islem">{ad}</span>
+        <span className="dk-kod">{k.kapsam === "musteri" ? "müşteri" : k.kapsam}{ad !== k.eylem && <> · <span className="kod-duz">{k.eylem}</span></>}</span>
+      </td>
+      <td>
+        {k.aktor_eposta ?? (k.aktor_id ? <span title={k.aktor_id}>{k.aktor_id.slice(0, 8)}</span> : "—")}
+        {k.ip && <span className="dk-kod">IP {k.ip}</span>}
+      </td>
+      <td>
+        {k.kiraci_ad ?? (k.tenant_id ? <span title={k.tenant_id}>{k.tenant_id.slice(0, 8)}</span> : "—")}
+        {k.nesne_tur && <span className="dk-kod">{k.nesne_tur}{k.nesne_id && <> · <span title={k.nesne_id}>{k.nesne_id.slice(0, 8)}</span></>}</span>}
+      </td>
+      <td className="dk-ayrinti-hucre">
+        {toplam === 0 ? <span className="soluk">—</span> : (
+          <span className="dk-ozet">{ozet.map(([alan, deger], i) => <span key={alan}>{i > 0 && <i> · </i>}<b>{alanAdi(alan)}:</b> {deger}</span>)}</span>)}
+        {kalan.length > 0 && (
+          <details className="dk-ayrinti"><summary>Ayrıntı ({sayiTr(toplam)} alan)</summary>
+            <dl className="dk-liste">{kalan.map(([alan, deger]) => <Fragment key={alan}><dt>{alanAdi(alan)}</dt><dd>{deger}</dd></Fragment>)}</dl>
+          </details>)}
+      </td>
+    </tr>
   );
 }
 export function Denetim() {
@@ -354,16 +402,16 @@ export function Denetim() {
       <Hata m={hata} />
       <Kart baslik="Kayıtlar" alt={liste ? `${sayiTr(liste.length)} kayıt gösteriliyor` : undefined}>
         {/* 26.10 görsel uyum: süzgeç formu kartın içinde (Sistem/İş kayıtları ile aynı kalıp) */}
-        <form className="form-izgara" style={{ maxWidth: 760, marginTop: 0, marginBottom: 16 }} onSubmit={(e) => { e.preventDefault(); void getir(); }}>
-          <label className="girdi-etiket">Kapsam<select className="girdi" value={kapsam} onChange={(e) => setKapsam(e.target.value)}><option value="">tümü</option><option value="platform">platform</option><option value="musteri">müşteri</option></select></label>
-          <label className="girdi-etiket">Eylem<select className="girdi" value={eylem} onChange={(e) => setEylem(e.target.value)}>
-          <option value="">tümü</option>{Object.entries(SOZLUK.eylem).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}</select></label>
-          <label className="girdi-etiket">Müşteri<select className="girdi" value={tenant} onChange={(e) => setTenant(e.target.value)}>
-            <option value="">tümü</option>{kiracilar.map((k) => <option key={k.id} value={k.id}>{k.ad}</option>)}</select></label>
+        <form className="form-izgara" style={{ maxWidth: 820, marginTop: 0, marginBottom: 14 }} onSubmit={(e) => { e.preventDefault(); void getir(); }}>
+          <label className="girdi-etiket">Kapsam<Secici className="girdi" value={kapsam} onChange={(e) => setKapsam(e.target.value)}><option value="">tümü</option><option value="platform">platform</option><option value="musteri">müşteri</option></Secici></label>
+          <label className="girdi-etiket">Eylem<Secici className="girdi" value={eylem} onChange={(e) => setEylem(e.target.value)}>
+          <option value="">tümü</option>{Object.entries(SOZLUK.eylem).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}</Secici></label>
+          <label className="girdi-etiket">Müşteri<Secici className="girdi" value={tenant} onChange={(e) => setTenant(e.target.value)}>
+            <option value="">tümü</option>{kiracilar.map((k) => <option key={k.id} value={k.id}>{k.ad}</option>)}</Secici></label>
           <button className="dugme" type="submit">Süz</button>
         </form>
         {!liste ? <SayfaIskeleti kpi={0} kart={1} /> : liste.length === 0 ? <Bos bas="Süzgece uyan kayıt yok." /> : (<>
-          <DenetimTablosu kayitlar={liste} />
+          <DenetimTablosu kayitlar={liste} sabit />
           {liste.length >= 100 && <button className="dugme kucuk" style={{ marginTop: 12 }} onClick={() => getir(liste[liste.length - 1].id)}>Daha eski</button>}
         </>)}
       </Kart>
@@ -384,11 +432,11 @@ export function Operatorler({ ben }: { ben: Ben | null }) {
   const onayla = (baslik: string, gonder: (d: { sifre: string; kod: string }) => Promise<unknown>, mesaj: string) => { setHata(null); setMesaj(null); setOSifre(""); setOKod(""); setOnay({ baslik, gonder, mesaj }); };
   return (
     <Sayfa baslik="Operatörler" alt="Platform personeli; yalnız sahip yönetir. Son etkin sahip düşürülemez.">
-      <Hata m={hata} />{mesaj && <p className="giris-bilgi" style={{ marginTop: 0 }}>{mesaj}</p>}
+      <Hata m={hata} /><Bildirim m={mesaj} />
       {onay && (
-        <Kart baslik="Yeniden doğrulama" alt={onay.baslik}>
+        <Kart className="plat-onay" baslik="Yeniden doğrulama" alt={onay.baslik}>
           <form className="form-izgara" style={{ maxWidth: 640 }} onSubmit={(e) => { e.preventDefault(); const o = onay; setOnay(null); void dene(() => o.gonder({ sifre: oSifre, kod: oKod }), o.mesaj); }}>
-            <label className="girdi-etiket">Parolanız<input className="girdi" type="password" autoComplete="current-password" value={oSifre} onChange={(e) => setOSifre(e.target.value)} required /></label>
+            <label className="girdi-etiket">Parolanız<input className="girdi" type="password" autoComplete="current-password" value={oSifre} onChange={(e) => setOSifre(e.target.value)} required autoFocus /></label>
             <label className="girdi-etiket">Doğrulama kodu<input className="girdi" inputMode="numeric" autoComplete="one-time-code" value={oKod} onChange={(e) => setOKod(e.target.value)} required /></label>
             <div className="dugme-sira"><button className="dugme dugme-ana" type="submit">Onayla</button><button className="dugme" type="button" onClick={() => setOnay(null)}>Vazgeç</button></div>
           </form>
@@ -396,12 +444,12 @@ export function Operatorler({ ben }: { ben: Ben | null }) {
       {gecici && <TekSeferlik baslik={`${gecici.email} için geçici parola`} deger={gecici.parola} not="Yalnız bu ekranda görünür; operatör ilk girişte parolasını değiştirir ve 2FA kurar." />}
       <Kart baslik="Personel">
         {!liste ? <SayfaIskeleti kpi={0} kart={1} /> : (
-          <div className="grafik-kaydir"><table className="veri sayisal santral">
-            <thead><tr><th>E-posta</th><th>Rol</th><th>Durum</th><th>2FA</th><th>Son giriş</th><th>İşlem</th></tr></thead>
+          <div className="grafik-kaydir tablo-sabit"><table className="veri sayisal santral">
+            <thead><tr><th scope="col">E-posta</th><th scope="col">Rol</th><th scope="col">Durum</th><th scope="col">2FA</th><th scope="col">Son giriş</th><th scope="col">İşlem</th></tr></thead>
             <tbody>{liste.map((o) => (<tr key={o.id}><td className="ad">{o.email}{o.id === ben?.id && <span className="rozet rozet-notr" style={{ marginLeft: 8 }}>siz</span>}</td>
-              <td><select className="girdi kucuk" value={o.rol} disabled={o.id === ben?.id} onChange={(e) => { const rol = e.target.value;
+              <td><Secici className="girdi kucuk" aria-label={`${o.email} rolü`} value={o.rol} disabled={o.id === ben?.id} onChange={(e) => { const rol = e.target.value;
                 if (rol === "sahip") onayla(`${o.email} sahip yapılacak`, (d) => yonetim.operatorGuncelle(o.id, { rol, ...d }), "Rol güncellendi.");
-                else void dene(() => yonetim.operatorGuncelle(o.id, { rol }), "Rol güncellendi."); }}><option value="operator">Operatör</option><option value="sahip">Sahip</option></select></td>
+                else void dene(() => yonetim.operatorGuncelle(o.id, { rol }), "Rol güncellendi."); }}><option value="operator">Operatör</option><option value="sahip">Sahip</option></Secici></td>
               <td>{o.aktif ? <span className="rozet rozet-ok">etkin</span> : <span className="rozet rozet-notr">pasif</span>}</td>
               <td>{o.totp_aktif ? "açık" : <span className="bos">kapalı</span>}</td><td><Zaman s={o.son_giris} /></td>
               <td>{o.id === ben?.id ? <span className="bos" title="Kendi hesabınız: rol ve durum başka bir sahip tarafından değiştirilir; parola ve 2FA Hesabım'da">—</span> : <div className="dugme-sira">
@@ -415,10 +463,10 @@ export function Operatorler({ ben }: { ben: Ben | null }) {
           const ekle = async (d?: { sifre: string; kod: string }) => { const r = await yonetim.operatorEkle(eposta, rol, d); setGecici({ email: r.email, parola: r.gecici_parola }); setEposta(""); };
           if (rol === "sahip") onayla(`${eposta} sahip olarak eklenecek`, ekle, "Sahip eklendi."); else void dene(() => ekle(), "Operatör eklendi."); }}>
           <label className="girdi-etiket">E-posta<input className="girdi" type="email" value={eposta} onChange={(e) => setEposta(e.target.value)} required /></label>
-          <label className="girdi-etiket">Rol<select className="girdi" value={rol} onChange={(e) => setRol(e.target.value)}><option value="operator">Operatör</option><option value="sahip">Sahip</option></select></label>
+          <label className="girdi-etiket">Rol<Secici className="girdi" value={rol} onChange={(e) => setRol(e.target.value)}><option value="operator">Operatör</option><option value="sahip">Sahip</option></Secici></label>
           <button className="dugme dugme-ana" type="submit">Ekle</button>
         </form>
-        {rol === "sahip" && <p className="uc-not">Sahip eklerken parolanız ve doğrulama kodunuz yeniden sorulur.</p>}
+        {rol === "sahip" && <p className="plat-dipnot">Sahip eklerken parolanız ve doğrulama kodunuz yeniden sorulur.</p>}
       </Kart>
     </Sayfa>
   );
@@ -436,7 +484,7 @@ export function Hesap({ ben, onBen, onCikis }: { ben: Ben | null; onBen?: () => 
           <label className="girdi-etiket">Yeni parola (en az 12 karakter)<input className="girdi" type="password" value={yeni} autoComplete="new-password" onChange={(e) => setYeni(e.target.value)} /></label>
           <button className="dugme" type="submit">Değiştir</button>
         </form>
-        <Hata m={hata} />{mesaj && <p className="giris-bilgi">{mesaj}</p>}
+        <Hata m={hata} /><Bildirim m={mesaj} />
       </Kart>
       <IkiAdimKarti ben={ben} onBen={onBen} onCikis={onCikis} />
     </Sayfa>
@@ -467,7 +515,7 @@ function IkiAdimKarti({ ben, onBen, onCikis }: { ben: Ben | null; onBen?: () => 
     setBekliyor(false);
   };
   if (!ben?.totp_aktif) {
-    return <Kart baslik="İki adımlı doğrulama" alt="Platformda zorunludur"><p className="soluk" style={{ margin: 0 }}>Kapalı: bu durumda panel açılmamalıydı; çıkıp yeniden girin.</p></Kart>;
+    return <Kart baslik="İki adımlı doğrulama" alt="Platformda zorunludur"><p className="plat-not uyari">Kapalı: bu durumda panel açılmamalıydı; çıkıp yeniden girin.</p></Kart>;
   }
   const kalanRozet = kalan === null ? null
     : kalan === 0 ? <span className="rozet rozet-uyari">kurtarma kodu kalmadı</span>
@@ -475,7 +523,7 @@ function IkiAdimKarti({ ben, onBen, onCikis }: { ben: Ben | null; onBen?: () => 
     : <span className="rozet rozet-ok">{kalan} kurtarma kodu</span>;
   return (
     <Kart baslik="İki adımlı doğrulama" alt="Açık; kurtarma kodları doğrulayıcıya erişemediğinizde girişi açar" sag={kalanRozet}>
-      {kurtarmaOturumu && <p className="giris-yardim"><b>Bu oturumu kurtarma koduyla açtınız.</b> Doğrulayıcıyı yeniden kurmanız önerilir; bu oturumda kod yenileme ve sahip açma gibi hassas işlemler kapalıdır.</p>}
+      {kurtarmaOturumu && <p className="plat-not uyari"><b>Bu oturumu kurtarma koduyla açtınız.</b> Doğrulayıcıyı yeniden kurmanız önerilir; bu oturumda kod yenileme ve sahip açma gibi hassas işlemler kapalıdır.</p>}
       {kodlar ? (
         <TekSeferlik liste baslik="Yeni kurtarma kodlarınız" deger={kodlar.join("\n")}
           not="Eski kodlar geçersiz. Her biri bir kez giriş sağlar; parola yöneticisine kaydedin. Yalnız bu ekranda görünür; denetim izine ve tarayıcı depolamasına yazılmaz." />
@@ -490,9 +538,11 @@ function IkiAdimKarti({ ben, onBen, onCikis }: { ben: Ben | null; onBen?: () => 
       ) : kip === "yenile" ? (
         <form className="form-izgara" style={{ maxWidth: 640 }} onSubmit={(e) => { e.preventDefault(); void yenile(); }}>
           <label className="girdi-etiket">Uygulamadaki 6 haneli kod<input className="girdi" inputMode="numeric" autoComplete="one-time-code" value={kod} onChange={(e) => setKod(e.target.value)} required autoFocus /></label>
-          <button className="dugme" type="submit" disabled={bekliyor}>{bekliyor ? "Üretiliyor…" : "Yeni kodları üret"}</button>
-          <button className="dugme" type="button" onClick={kapat} disabled={bekliyor}>Vazgeç</button>
-          <p className="uc-not">Mevcut kodların tümü geçersiz olur; yeni 10 kod bir kez gösterilir.</p>
+          <div className="form-tam dugme-sira">
+            <button className="dugme" type="submit" disabled={bekliyor}>{bekliyor ? "Üretiliyor…" : "Yeni kodları üret"}</button>
+            <button className="dugme" type="button" onClick={kapat} disabled={bekliyor}>Vazgeç</button>
+          </div>
+          <p className="plat-dipnot form-tam">Mevcut kodların tümü geçersiz olur; yeni 10 kod bir kez gösterilir.</p>
         </form>
       ) : (
         <form className="form-izgara" style={{ maxWidth: 640 }} onSubmit={(e) => { e.preventDefault(); void yenidenKur(); }}>
@@ -500,9 +550,11 @@ function IkiAdimKarti({ ben, onBen, onCikis }: { ben: Ben | null; onBen?: () => 
             <label className="girdi-etiket">Parolanız<input className="girdi" type="password" autoComplete="current-password" value={sifre} onChange={(e) => setSifre(e.target.value)} required autoFocus /></label>
             <label className="girdi-etiket">Uygulamadaki 6 haneli kod<input className="girdi" inputMode="numeric" autoComplete="one-time-code" value={kod} onChange={(e) => setKod(e.target.value)} required /></label>
           </>)}
-          <button className="dugme dugme-tehlike" type="submit" disabled={bekliyor}>{bekliyor ? "Sıfırlanıyor…" : "Doğrulayıcıyı yeniden kur"}</button>
-          <button className="dugme" type="button" onClick={kapat} disabled={bekliyor}>Vazgeç</button>
-          <p className="uc-not">Mevcut doğrulayıcı ve tüm kurtarma kodları silinir, açık oturumlar kapanır. Parolanızla yeniden girince yeni anahtar ve kodlar bir kez gösterilir.</p>
+          <div className="form-tam dugme-sira">
+            <button className="dugme dugme-tehlike" type="submit" disabled={bekliyor}>{bekliyor ? "Sıfırlanıyor…" : "Doğrulayıcıyı yeniden kur"}</button>
+            <button className="dugme" type="button" onClick={kapat} disabled={bekliyor}>Vazgeç</button>
+          </div>
+          <p className="plat-dipnot form-tam">Mevcut doğrulayıcı ve tüm kurtarma kodları silinir, açık oturumlar kapanır. Parolanızla yeniden girince yeni anahtar ve kodlar bir kez gösterilir.</p>
         </form>
       )}
       <Hata m={hata} />

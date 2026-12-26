@@ -1,6 +1,7 @@
 /** Denetim kaydı (Kuruluş › Denetim izi) — Solargis teknik tablosu (26.12.2026): dört sütun ve sabit başlık, işlem adı müşteri dilinde,
  *  ayrıntı çip duvarı yerine tek özet satırı + çok alanlı kayıtta Ek I anahtar–değer listesi. Veri kaybı yok: her alan ya özette ya listede.
- *  Saf özetleyici Node'da sınanır; ekran kaynağı pinlenir; platformun kendi çip bileşeni değişmez. */
+ *  Saf özetleyici Node'da sınanır; ekran kaynağı pinlenir. 26.12.2026: platform Denetim izi de aynı özetleyiciye ve aynı tablo diline geçti;
+ *  eski çip bileşeni (lib/AyrintiCipleri) kaldırıldı. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -26,7 +27,7 @@ test("özetleyici: öncelikli alanlar özete, kalanlar listeye; hiçbir alan kay
   assert.equal(alanAdi("donem"), "Dönem"); assert.equal(alanAdi("esik_pr_esik"), "esik pr esik"); assert.equal(alanAdi("eski.segment"), "eski segment");
 });
 
-test("Kuruluş › Denetim izi ekranı: dört sütun, sabit başlık kabı, işlem adı + ikincil kod, özet + açılır liste; çip bileşeni platformda kalır", () => {
+test("Kuruluş › Denetim izi ekranı: dört sütun, sabit başlık kabı, işlem adı + ikincil kod, özet + açılır liste; platform Denetim izi aynı dili konuşur", () => {
   const k = oku("../../src/features/sayfalar/Kurulus.tsx");
   assert.match(k, /<div className="grafik-kaydir tablo-sabit dk-tablo"><table className="veri">/, "sabit başlık kabı");
   assert.match(k, /<th scope="col" style=\{\{ textAlign: "left" \}\}>Zaman<\/th><th scope="col" style=\{\{ textAlign: "left" \}\}>İşlem<\/th><th scope="col" style=\{\{ textAlign: "left" \}\}>Kullanıcı<\/th><th scope="col" style=\{\{ textAlign: "left" \}\}>Ayrıntı<\/th>/);
@@ -35,8 +36,11 @@ test("Kuruluş › Denetim izi ekranı: dört sütun, sabit başlık kabı, işl
   assert.match(k, /<dl className="dk-liste">/); assert.doesNotMatch(k.replace(/\/\/.*$/gm, ""), /AyrintiCipleri/, "müşteri denetim izinde çip duvarı yok");
   assert.match(k, /Daha eski<\/button>/, "sayfalama korunur");
   assert.match(k, /function KurulusDenetim\(\)/, "bileşen adı korunur (yonetim.test pini)");
-  // platform kendi bileşenini kullanmaya devam eder (dokunulmadı)
-  assert.match(oku("../../src/features/yonetim/sayfalar.tsx"), /<AyrintiCipleri a=\{k\.ayrinti\} \/>/);
+  // 26.12.2026: platform Denetim izi aynı özetleyiciyi ve aynı işaretlemeyi kullanır (çip duvarı kalmadı; bileşen dosyası silindi)
+  const p = oku("../../src/features/yonetim/sayfalar.tsx");
+  assert.match(p, /denetimOzet\(k\.ayrinti\)/); assert.match(p, /<details className="dk-ayrinti"><summary>Ayrıntı \(\{sayiTr\(toplam\)\} alan\)<\/summary>/); assert.match(p, /<dl className="dk-liste">/);
+  assert.doesNotMatch(p, /AyrintiCipleri|plat-ayrinti/, "platform denetim izinde çip duvarı yok");
+  assert.throws(() => oku("../../src/lib/AyrintiCipleri.tsx"), "kullanılmayan çip bileşeni kaldırıldı");
   // stil: rapor katmanında, kapsamlı
   const r = oku("../../src/shell/rapor.css");
   for (const s of [".tablo-sabit {", ".tablo-sabit table.veri thead th { position: sticky; top: 0;", ".dk-ozet {", ".dk-ayrinti summary {", ".dk-liste {", "table.veri th {"]) assert.ok(r.includes(s), s);

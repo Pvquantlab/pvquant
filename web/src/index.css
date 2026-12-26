@@ -214,11 +214,13 @@
   /* 26.12.2026 (görsel inceleme): koyu zeminde parlak beyaz çubuk yok: nötr çubuk ve «son ay» orta kayrak (kartta 5,4 : 1), «en düşük ay» koyu kayrak (3,1 : 1) */
   --cubuk-notr: #8D9AB1;
 }
-/* Faz 2 (25.12.2026) — MÜŞTERİ PANELİ DIŞINDAKİ YÜZLER SABİT. Platform (data-yuz="platform"), giriş ekranları (.giris: müşteri girişi, platform girişi,
-   parola yenileme) ve vitrin (.vt) yukarıdaki iki bloğun Faz 2'den ÖNCEKİ değerlerini okur. Seçiciler :where() ile ek özgüllük taşımaz: bu iki blok
-   eski açık ve koyu bloğun basamaktaki yerini birebir tutar, platformun kendi blokları (aşağıda) eskisi gibi üstüne yazar. Yalnız Faz 2'de değeri
-   değişen jetonlar burada; değerler elle değiştirilmez, bu yüzler yeniden tasarlandığında blok kalkar. Bekçi: test/panel/faz2-tasarim-sistemi.test.ts */
-:root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {
+/* Faz 2 (25.12.2026) — PANEL KABUĞU DIŞINDAKİ YÜZLER SABİT. Giriş ekranları (.giris: müşteri girişi, platform giriş kapısı ve zorunlu iki adım
+   kurulumu, parola yenileme) ve vitrin (.vt) yukarıdaki iki bloğun Faz 2'den ÖNCEKİ değerlerini okur. Seçiciler :where() ile ek özgüllük taşımaz: bu
+   iki blok eski açık ve koyu bloğun basamaktaki yerini birebir tutar, platform giriş kapısının kendi blokları (aşağıda) eskisi gibi üstüne yazar.
+   Yalnız Faz 2'de değeri değişen jetonlar burada; değerler elle değiştirilmez, bu yüzler yeniden tasarlandığında blok kalkar.
+   26.12.2026 (ürün sahibi kararı): PLATFORM KABUĞU (/yonetim, oturum açıldıktan sonra) Solargis PDF standardına alındı ve bu bloktan ÇIKTI: müşteri
+   paneliyle AYNI jetonları okur. Platformun giriş kapısı .giris olduğu için burada kalır. Bekçi: test/panel/faz2-tasarim-sistemi.test.ts */
+:root:where(:has(.giris), :has(.vt)) {
   --vurgu: #1E40AF; --vurgu-metin: #1E40AF; --vurgu-zemin: rgba(30,64,175,.08); --vurgu-r: 30,64,175; --basari-zemin: #E8F3EC;
   --kritik-metin: #FFFFFF; --uyari-amber-zemin: #FBF0DC; --amber-zemin: #FDF1DE; --uyari-zemin: #FBEEEA; --zemin: #EAEEF5; --kart: #FFFFFF;
   --yuzey: rgba(17,24,39,.05); --yuzey2: rgba(17,24,39,.09); --metin: #111827; --ikincil: #3B4458; --soluk: #5F6982; --kenar: #D2D9E6;
@@ -240,7 +242,7 @@
   /* Solargis PDF standardı (26.12.2026): «son ay» vurgu çubuğunun önceki değeri */
   --cubuk-vurgu: #166534;
 }
-[data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {
+[data-tema="koyu"]:where(:has(.giris), :has(.vt)) {
   --vurgu: #7FA6FF; --vurgu-metin: #9DBBFF; --vurgu-zemin: rgba(127,166,255,.12); --vurgu-r: 127,166,255; --basari-zemin: rgba(123,217,163,.12);
   --kritik-metin: #090D16; --uyari-amber-zemin: #2A2416; --amber-zemin: #2A2014; --uyari-zemin: #2E1A16; --zemin: #090D16; --kart: #1A1F2E;
   --yuzey: rgba(255,255,255,.07); --yuzey2: rgba(255,255,255,.11); --metin: #F2F4F8; --ikincil: #B7BFCF; --soluk: #9AA3B5; --kenar: #2F3749;
@@ -754,88 +756,42 @@ table.veri.dar th + th, table.veri.dar td + td { padding-left: 28px; }
 .iskelet-kpi { display: grid; gap: 16px; }
 .iskelet-kpi > span { height: 124px; border-radius: var(--rk); border: 1px solid var(--kenar); background: var(--kart); }
 .iskelet-kart { height: 320px; border-radius: var(--rk); border: 1px solid var(--kenar); background: var(--kart); }
-/* ---------- 24.10 Faz 2: PLATFORM yüzü (/yonetim) ----------
-   Müşteri kabuğunun ızgarası/sınıfları aynen; vurgu rengi nötr lacivert (marka yeşili müşteriye kalır) — yanlış pencerede
-   işlem riskine karşı ilk bakışta ayırt edilir. Yüz koyu sabit (PlatformKabugu data-tema=koyu). */
-/* 26.10 görsel uyum turu: platform vurgusu TEK jeton ailesi (--plat-vurgu*), müşteri paletinin --marka yuvalarına bağlanır;
-   zemin/yan/kart/kenar/metin jetonları müşteri koyu yüzüyle birebir (ÖLÇÜLDÜ: body #0B0E15 · yan #10131B · kart #181B23 iki panelde aynı).
-   Kontrast (kart #181B23 üstünde): --plat-vurgu-acik #9DBBFF 10,6:1 · --plat-vurgu #5B8DEF 5,2:1; rozet-ok metni aşağıda --marka-koyu'ya
-   bağlandı (önce --marka ile kendi tintinde 4,2:1 — AA altı). */
-:root[data-yuz="platform"] { --plat-vurgu: #5B8DEF; --plat-vurgu-acik: #9DBBFF; --plat-vurgu-zemin: rgba(91,141,239,.16); --plat-vurgu-kenar: rgba(91,141,239,.35);
+/* ---------- PLATFORM GİRİŞ KAPISI (/yonetim, oturum açılmadan önce) — SABİT ----------
+   26.12.2026 (ürün sahibi kararı): platform kabuğu ve on sayfası Solargis PDF standardına alındı; müşteri paneliyle AYNI jetonları (yukarıdaki ilk iki
+   blok) ve panel kabuğunun rapor katmanını okur, platforma özgü yerleşim ve kimlik şeridi features/yonetim altındaki platform stil dosyasındadır (oturum
+   açıldıktan sonra iner). Aşağıdaki kurallar YALNIZ giriş kapısında (.giris: platform girişi ve zorunlu iki adım kurulumu) geçerlidir ve Faz 2
+   öncesi görünüşü aynen korur: giriş ekranları bu fazın dışındadır. Nötr lacivert vurgu (marka yeşili müşteriye kalır): yanlış kapıda oturum açma
+   riskine karşı ilk bakışta ayırt edilir. Kontrast (kart #1A1F2E üstünde): --plat-vurgu-acik #9DBBFF 10,6:1 · --plat-vurgu #5B8DEF 5,2:1. */
+:root[data-yuz="platform"]:has(.giris) { --plat-vurgu: #5B8DEF; --plat-vurgu-acik: #9DBBFF; --plat-vurgu-zemin: rgba(91,141,239,.16); --plat-vurgu-kenar: rgba(91,141,239,.35);
   --marka: var(--plat-vurgu); --marka-koyu: var(--plat-vurgu-acik); --marka-zemin: var(--plat-vurgu-zemin); --marka-r: 91,141,239; --yan-aktif: rgba(91,141,239,.18);
-  --vurgu: var(--plat-vurgu); --vurgu-metin: var(--plat-vurgu-acik); --vurgu-zemin: var(--plat-vurgu-zemin); --vurgu-r: 91,141,239; }   /* 07.12 Paket 1: platform istisnası korunur */
-:root[data-yuz="platform"] .rozet-ok { color: var(--marka-koyu); }
+  --vurgu: var(--plat-vurgu); --vurgu-metin: var(--plat-vurgu-acik); --vurgu-zemin: var(--plat-vurgu-zemin); --vurgu-r: 91,141,239; }
 .plat-rozet { display: inline-flex; align-items: center; font-family: var(--display); font-size: 11px; font-weight: 600; letter-spacing: .12em;
               text-transform: uppercase; color: var(--plat-vurgu-acik, #9DBBFF); background: var(--plat-vurgu-zemin, rgba(91,141,239,.16)); border: 1px solid var(--plat-vurgu-kenar, rgba(91,141,239,.35));
               border-radius: var(--r-hap); padding: 2px 9px; vertical-align: middle; }
-.plat-ust-rozet { font-family: var(--display); font-size: 11px; font-weight: 600; letter-spacing: .14em; color: var(--plat-vurgu-acik, #9DBBFF);
-                  border: 1px solid var(--plat-vurgu-kenar, rgba(91,141,239,.35)); border-radius: var(--r-hap); padding: 4px 10px; }
-.plat-yan-rozet { display: flex; align-items: center; gap: 8px; margin: 2px 6px 14px; }
-.plat-yan-not { font-size: 12px; color: var(--yan-metin); }
 .plat-giris-marka { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 20px; font-weight: 600; color: var(--metin); margin-bottom: 22px; }
+/* anahtar ve tek seferlik sır kutusu: giriş kapısında (kurulum anahtarı) ve platform kabuğunda (geçici parola, davet bağlantısı, kurtarma kodları) ortak; köşe jetondan */
 .plat-anahtar { display: block; font-family: var(--mono); font-size: 15px; letter-spacing: .06em; word-break: break-all; padding: 10px 12px;
                 border: 1px solid var(--kenar); border-radius: var(--r); background: var(--yuzey); color: var(--metin); margin: 0 0 12px; user-select: all; }
 .plat-anahtar--kucuk { font-size: 12.5px; letter-spacing: 0; }
 .plat-anahtar--liste { white-space: pre-line; word-break: keep-all; }   /* #2 (21.11): kurtarma kodları satır satır */
-.plat-tek-seferlik { margin: 12px 0 14px; padding: 14px 16px; border: 1px solid var(--kenar); border-radius: var(--rk); background: var(--kart); }
-.plat-cikis { margin-top: 4px; background: none; border: none; padding: 6px 0; min-height: 28px; font-size: 13.5px; color: var(--yan-metin); cursor: pointer;
-              font-family: var(--display); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
-.plat-cikis:hover { color: var(--metin); }
 textarea.girdi { resize: vertical; min-height: 72px; line-height: 1.5; }
 /* 15.11 açık tema denetimi (K-015): tarayıcı varsayılanı dosya düğmesi panel düğmesi kesimine; onay/radyo kutuları marka vurgusu */
 .girdi::file-selector-button { font-family: var(--display); font-weight: 500; font-size: 13px; line-height: 1.3; padding: 4px 12px; margin-right: 10px;
                                border: 1px solid var(--kenar-kontrol); border-radius: var(--r-hap); background: var(--kart); color: var(--metin); cursor: pointer; }
 .girdi::file-selector-button:hover { background: var(--yuzey); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--vurgu); }
-/* 25.10 denetim tablo turu (O1/O2/O3) — YALNIZ platform yüzü: müşteri paneli tablo kuralları dokunulmadı.
-   O2: geniş ekranda ilk sütun artık boşluğu yutmuyor; tüm sütunlar sola yaslı içerik genişliğinde, son sütun (ayrıntı/ok) kalanı alır.
-   O3: zaman hücreleri tek tipografi. O1: denetim ayrıntısı çipleri, eylem çipi satır taban çizgisinde. */
-:root[data-yuz="platform"] table.veri.santral th, :root[data-yuz="platform"] table.veri.santral td { text-align: left; width: 1%; white-space: nowrap; }
-:root[data-yuz="platform"] table.veri.santral th:last-child, :root[data-yuz="platform"] table.veri.santral td:last-child { width: auto; }
-:root[data-yuz="platform"] table.veri.santral td.ad { white-space: nowrap; }
-:root[data-yuz="platform"] table.veri th, :root[data-yuz="platform"] table.veri td { text-align: left; }
-/* 26.10 görsel uyum turu: zaman hücreleri gövde ailesinde tabular (müşteri Ekip tablosunun «Son giriş» kesimi).
-   27.10: platform tablolarında mono KALMADI — eylem/iş kodu .rozet.rozet-notr (Inter Tight 500 12,5 px, kenarlı hap), kimlik/IP düz
-   gövde metni; denetim ayrıntı çipleri (müşteri Kuruluş'la ortak bileşen) yalnız platform yüzünde aynı rozet kesimine alınır. */
-:root[data-yuz="platform"] .zaman { font-family: var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
-:root[data-yuz="platform"] .plat-ayrinti__cip { font-family: var(--display); font-size: 12.5px; font-weight: 500; line-height: 1.3; color: var(--ikincil);
-                                               border-radius: var(--r-hap); padding: 4px 9px; font-variant-numeric: tabular-nums; }   /* rozetle aynı 26 px; v2.516: 9 px — en geniş çip (e-posta, 171 px) 185 px sütuna tek satır sığsın */
-:root[data-yuz="platform"] .plat-ayrinti__cip b { font-weight: 500; color: var(--soluk); }
-/* 27.10: üst çubuk tarihi de platformda gövde ailesi tabular — platform yüzünde mono metin düğümü 0 (müşteri kabuğu dokunulmadı) */
-:root[data-yuz="platform"] .ust-tarih { font-family: var(--font); font-variant-numeric: tabular-nums; }
-:root[data-yuz="platform"] .zaman--sar { white-space: normal; }
-/* v2.515: denetim tablosu sekiz sütun — oluk 20 → 14 px (7 oluk ≈ 42 px) ki 1440 px'te kaydırmasız sığsın (ölçüldü: 1063 → ≤1047 px kap) */
-:root[data-yuz="platform"] table.veri.santral th + th, :root[data-yuz="platform"] table.veri.santral td + td { padding-left: 14px; }   /* v2.515 inceleme: 14 px oluk artık platformdaki her santral tablosunda (denetim, envanter, müşteri detayı) */
-/* v2.515 inceleme: santral envanteri 1440 px'te kaydırmasız — başlık birimi alt satırda, çip grupları kırılır (KGÜP/Sorun en az iki çip yan yana),
-   UEVÇB kodu çipsiz düz mono (.cip-kod'un 12 px iç boşluğu kodu içeri kaydırıyor, 28 px yüksekliği satırı şişiriyordu) */
-:root[data-yuz="platform"] table.veri.santral.plat-envanter th .birim { display: block; margin-left: 0; }
-:root[data-yuz="platform"] table.veri.santral.plat-envanter td.plat-cipler { white-space: normal; }
-:root[data-yuz="platform"] table.veri.santral.plat-envanter td.plat-cipler .dugme-sira { flex-wrap: wrap; }
-:root[data-yuz="platform"] table.veri.santral.plat-envanter td.plat-kgup { min-width: 150px; }    /* «öneri v2» 67 + «bildirildi» 61 + 6 aralık = 134 + 14 oluk (ölçüldü) */
-:root[data-yuz="platform"] table.veri.santral.plat-envanter td.plat-sorun { min-width: 210px; }   /* «segment seçilmedi» 123 + «veri eski» 65 + 6 = 194 + 14 oluk; 1440 px'te yedi sütun 1019 ≤ 1045 (ölçüldü) */
 /* 16.11 tek aile: kimlik/hash/sürüm anahtarı — panelde mono'nun kaldığı tek bağlam (kod sınıflarıyla birlikte) */
 .kimlik { font-family: var(--mono); font-size: var(--t-kod); letter-spacing: 0; font-variant-numeric: normal; }
 .kod-duz, .kunye-not.kod-duz { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0; }   /* .kunye-not (13.5 px) dosyada daha sonra geldiği için çift sınıf */
-/* v2.515: «table.veri.santral td → nowrap» kuralı (0,2,2) bu iki hücre kuralını (0,2,1) eziyordu — uzun aktör e-postası komşu sütuna taşıyor,
-   ayrıntı çipleri tek satıra zorlanıp tablo kaydırıyordu. Seçici artık tablo sınıfıyla (0,2,3). */
-:root[data-yuz="platform"] table.veri.santral td.plat-ayrinti-sutun, :root[data-yuz="platform"] .plat-ayrinti-sutun { white-space: normal; min-width: 176px; }   /* en geniş çip ≈ 171 px (ölçüldü) */
-:root[data-yuz="platform"] table.veri.santral td.plat-aktor, :root[data-yuz="platform"] td.plat-aktor { white-space: normal; overflow-wrap: normal; min-width: 160px; }   /* kırılma yalnız «@» sonrası (sayfalar.tsx zero-width space); 1440 px'te sekiz sütun kaydırmasız (ölçüldü) */   /* uzun e-posta 1440'ta kaydırma açmasın, komşu sütuna taşmasın */
-.plat-ayrinti { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; }
 /* 26.10 D2/D5 */
 .plat-baglanti { background: none; border: 0; padding: 0; font: inherit; color: var(--vurgu-metin); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .plat-rozet-kapat { background: none; border: 0; padding: 0 0 0 4px; font: inherit; color: inherit; cursor: pointer; line-height: 1; }
-.plat-saglik { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--kenar); border-radius: var(--rk); background: var(--kart); }
-.plat-saglik--tikla { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.plat-saglik--tikla:hover { border-color: var(--vurgu); }
 .plat-rozet-sari { background: var(--uyari-amber-zemin); color: var(--uyari-amber-metin); }   /* G3-B (U-16): kota «dikkat/dolu» amber zeminliydi — dikkat = uyarı ailesi; sınıf adı korunur */
-/* 26.10 görsel uyum (375 px ölçümü): kart başlığının sağ yuvasındaki sayaç çipi («5 kayıt | 1 hata») dar ekranda sözcük sözcük
-   dikey kırılıyordu (.meta ≤560 kuralı) — platform yüzünde başlık satırı sarar, çip tek parça kalır; müşteri paneli kuralı dokunulmadı. */
 @media (max-width: 560px) {
   /* 18.11 Grup 2: müşteri yüzünde de sarar — ÖLÇÜLDÜ 375 px: Hakkında «Uzlaştırma kuralı sürüm tablosu» başlığı sağdaki çip + rozet (70 + 158 px)
-     yüzünden 41 px'e sıkışıyordu. Başlık en az %60; sağ yuva sığmazsa alt satıra iner. Platform çipi tek parça (26.10). */
+     yüzünden 41 px'e sıkışıyordu. Başlık en az %60; sağ yuva sığmazsa alt satıra iner. */
   .kart-bas { flex-wrap: wrap; }
   .kart-baslik { flex: 1 1 60%; }
-  :root[data-yuz="platform"] .kart-bas .cip, :root[data-yuz="platform"] .kart-bas .meta > span { white-space: nowrap; }
 }
 /* 26.10 denetim-2: sayfa başlığı sağ yuvası dar ekranda alta sarar — Tahminler'de «güncellenemedi» çipi + 4 ufuk sekmesi 375'te 132 px taşıyordu */
 @media (max-width: 560px) { .sayfa-bas { flex-wrap: wrap; } }
@@ -847,14 +803,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--vurgu); }
 .temsil-serit__kapat { margin-left: auto; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.5); color: #fff; border-radius: var(--r-hap);
                        padding: 3px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .temsil-serit__kapat:hover { background: rgba(255,255,255,.26); }   /* 26.10 Faz 5: %80–100 arası — uyarı tonunun yumuşağı */
-/* 31.10 (v2.515): çip kelime ortasından kırılmıyor («email: sah m» / «kayn ak: scr ahi» görünümü); çipler kendi aralarında sarar, uzun değer yalnız
-   çip 100 % genişliği aşarsa kırılır. Ayrıntı sütunu da 180 → 260 px. */
-.plat-ayrinti__cip { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-family: var(--mono); font-size: 12px; color: var(--ikincil);   /* v2.516: uzun değer (UEVÇB kodu) anahtarın altına iner, sütun büyümez */
-                     background: var(--yuzey); border: 1px solid var(--kenar); border-radius: 6px; padding: 1px 7px; max-width: 100%;
-                     white-space: normal; overflow-wrap: normal; word-break: keep-all; }
-.plat-ayrinti__cip b { white-space: nowrap; }
-.plat-ayrinti__cip b { font-weight: 500; color: var(--soluk); }
-.plat-ayrinti__cip b::after { content: ":"; }
 table.veri td .cip-kod, table.veri td .rozet { white-space: nowrap; }   /* 1 % genişlikli hücrede çip harf harf kırılmasın */
 table.veri td .dugme-sira { flex-wrap: nowrap; }                        /* işlem düğmeleri tek satır; dar ekranda tablo kayar */
 .grafik-kaydir > table { min-width: 620px; }                             /* doğrudan sarılan tablo da kaydırma alanı alır */
@@ -1416,14 +1364,14 @@ select.girdi { font-family: var(--font); }
 html.vt-sayfa body { background: #FFFFFF; }
 
 /* ============================================================
-   27.10 — PLATFORM AÇIK YÜZÜ «Ara yol» (kullanıcı 27.10 gece: claude.ai'nin güncel Chrome yüzü saf beyaz ölçüldü; Claude Ivory yerine
+   27.10 — PLATFORM GİRİŞ KAPISININ AÇIK YÜZÜ «Ara yol» (26.12.2026: kabuk Solargis standardına geçti, bu blok yalnız giriş kapısında; kullanıcı 27.10 gece: claude.ai'nin güncel Chrome yüzü saf beyaz ölçüldü; Claude Ivory yerine
    beyaz his + nefes): zemin #F7F7F8 / yan #FBFBFC / kart #FFFFFF, kenar #D9D9DE (kart ayrımını kenar taşır, 1,41), nötr mürekkep
    #0A0A0A / #3F3F42 / #66666B (masaüstü uygulaması örneklemesi), vurgu laciverti #3D6BCB / #2A52A8 (tint üstü metin 6,2:1).
    Ölçülen: metin/kart 19,8 · ikincil 10,5 · soluk/kart 5,7 · soluk/zemin 5,4 · nav aktif 5,8 · rozet-ok 6,2 · uyarı 4,8 · amber 4,8 (AA).
    BİLİNÇLİ SAPMA: kart/zemin 1,07 (< 1,15) — beyaz his istendi. Önceki «Claude Ivory» (#F0EEE6/#F5F4EE/#FAF9F5) v2.499'da canlıydı.
    Yüz seçimi: Yonetim.tsx `pvq_platform_tema` (açık varsayılan; üst çubukta Açık/Koyu). Koyu yüz [data-tema=koyu] blokları aynen.
    ============================================================ */
-:root[data-yuz="platform"][data-tema="acik"] {
+:root[data-yuz="platform"][data-tema="acik"]:has(.giris) {
   --zemin: #F7F7F8; --yan: #FBFBFC; --kart: #FFFFFF; --yuzey: rgba(10,10,10,.05); --yuzey2: rgba(10,10,10,.09);
   --kenar: #D9D9DE; --izgara: rgba(10,10,10,.10); --yan-cizgi: rgba(10,10,10,.10);
   --kenar-kontrol: #7A7A80;   /* 15.11: beyaz 4,27 · zemin #F7F7F8 3,98 (nötr, platform mürekkebiyle aynı aile) */
@@ -1435,8 +1383,8 @@ html.vt-sayfa body { background: #FFFFFF; }
   --uyari-metin: #B8421F; --basari-metin: #15803D; --amber-metin: #9A5C07; --uyari-zemin: #FBEEEA; --amber-zemin: #FDF1DE; --cubuk-vurgu: #166534;
 }
 /* açık yüzde birincil düğme mürekkep hap (müşteri açık temasıyla aynı kural); koyu kuralı [data-tema=koyu] zaten uygulanmaz */
-:root[data-yuz="platform"][data-tema="acik"] .dugme-ana { background: var(--metin); border-color: var(--metin); color: var(--kart); }
-:root[data-yuz="platform"][data-tema="acik"] .dugme-ana:hover { background: #2B2F3A; border-color: #2B2F3A; color: #FFFFFF; }
+:root[data-yuz="platform"][data-tema="acik"]:has(.giris) .dugme-ana { background: var(--metin); border-color: var(--metin); color: var(--kart); }
+:root[data-yuz="platform"][data-tema="acik"]:has(.giris) .dugme-ana:hover { background: #2B2F3A; border-color: #2B2F3A; color: #FFFFFF; }
 
 /* 12.11 inceleme 2–3 (Portföy yönetimi): formlar .ayar ızgarasına (250 px + 1fr) değil düz bloğa oturur; üye payları tablosu (8 sütun) yarım genişlik kartta
    taşmasın diye .dar 13 px ve 10 px oluk (712 → ~630 px). */

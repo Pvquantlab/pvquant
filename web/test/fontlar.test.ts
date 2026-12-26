@@ -28,7 +28,7 @@ test("vitrin TEK aile Inter Tight (13.10 jua katmanı): 300/400/500/600 @fontsou
   assert.match(css, /--vt-mono: 'IBM Plex Mono'/);   // sayı/künye gövde fontuyla dizilmez (jetonlar.md)
 });
 
-test("panel aileleri @fontsource'tan yüklenir; müşteri paneli yığını 'IBM Plex Sans' ile, sabit yüzler (platform, giriş, vitrin) 'Inter Variable' ile başlar", () => {
+test("panel aileleri @fontsource'tan yüklenir; panel kabuğu yığını (müşteri ve platform) 'IBM Plex Sans' ile, sabit yüzler (giriş ekranları, vitrin) 'Inter Variable' ile başlar", () => {
   const fontlar = oku("../src/fontlar.ts");
   for (const paket of ["@fontsource-variable/inter/opsz.css", "@fontsource/ibm-plex-mono/"]) {
     assert.ok(fontlar.includes(paket), paket);
@@ -37,12 +37,13 @@ test("panel aileleri @fontsource'tan yüklenir; müşteri paneli yığını 'IBM
   assert.doesNotMatch(fontlar, /space-grotesk/);
   assert.match(oku("../src/main.tsx"), /import ['"]\.\/fontlar['"]/);
   // Faz 2 (25.12.2026, ürün sahibi kararı): müşteri panelinin ailesi IBM Plex Sans (16.11 «tek aile Inter» kararının yerine); Inter yığında yedek.
-  // Platform, giriş ve vitrin sabitleme bloğunda eski yığında kalır. Plex Sans dosyaları giriş demetine girmez (bekçi: panel/faz2-tasarim-sistemi.test.ts).
+  // Giriş ekranları (platform giriş kapısı dâhil) ve vitrin sabitleme bloğunda eski yığında kalır. Plex Sans dosyaları giriş demetine girmez (bekçi: panel/faz2-tasarim-sistemi.test.ts).
+  // 26.12.2026 (ürün sahibi kararı): platform kabuğu Solargis standardına alındı ve sabitleme bloğundan çıktı; seçicide artık yalnız giriş ve vitrin var.
   assert.match(oku("../src/index.css"), /^:root \{[^}]*?\n  --font: 'IBM Plex Sans', 'Inter Variable', 'Inter'/);
-  assert.match(oku("../src/index.css"), /:root:where\(\[data-yuz="platform"\], :has\(\.giris\), :has\(\.vt\)\) \{\n[^}]*?--font: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;/);
+  assert.match(oku("../src/index.css"), /:root:where\(:has\(\.giris\), :has\(\.vt\)\) \{\n[^}]*?--font: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;/);
   // 16.11 tek aile: panelde display = gövde ailesi; Inter Tight yalnız vitrin. .mono veri rolü gövde ailesinde, Plex yalnız kod.
   assert.match(oku("../src/index.css"), /^:root \{[^}]*?\n  --display: 'IBM Plex Sans', 'Inter Variable', 'Inter'/);
-  assert.match(oku("../src/index.css"), /:root:where\(\[data-yuz="platform"\], :has\(\.giris\), :has\(\.vt\)\) \{\n[^}]*?--display: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;/);
+  assert.match(oku("../src/index.css"), /:root:where\(:has\(\.giris\), :has\(\.vt\)\) \{\n[^}]*?--display: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;/);
   assert.match(oku("../src/index.css"), /\.mono \{ font-family: var\(--font\); font-variant-numeric: tabular-nums; \}/);
   // 16.11 inceleme: tabular ve b/strong 600 PANEL köküne bağlı (vitrin .vt hariç, :where ile sıfır özgüllük); body düzeyinde değil
   assert.match(oku("../src/index.css"), /:where\(body:not\(:has\(\.vt\)\)\) \{ font-variant-numeric: tabular-nums; \}/);

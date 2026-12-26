@@ -1,6 +1,6 @@
-/** Solargis seçici (26.12.2026, ürün sahibi canlı denetimi): müşteri panelinde yerel select kalmadı; her açılır liste ui/Secici → Acilir
+/** Solargis seçici (26.12.2026, ürün sahibi canlı denetimi): müşteri panelinde ve platformda yerel select kalmadı; her açılır liste ui/Secici → Acilir
  *  (gövdeye bağlı menü, combobox/listbox ARIA, ok / Home / End / Enter / boşluk / Esc, dışarı tıklama, yukarı açılma). Bu dosya bekçidir:
- *  1) kaynak taraması — features/ ve shell/ altında (vitrin, giriş, platform hariç) `<select` yok; 2) Secici yerel select sözleşmesini korur
+ *  1) kaynak taraması — features/ ve shell/ altında (vitrin ve giriş hariç; platform 26.12.2026'da kapsama alındı) `<select` yok; 2) Secici yerel select sözleşmesini korur
  *  (option / optgroup çocukları, e.target.value); 3) klavye mantığı saf fonksiyonlarda; 4) stil kuralları ui.css'te ve kapsamsız (kabukta da geçerli). */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -25,16 +25,17 @@ function dosyalar(kok: string, out: string[] = []): string[] {
   return out;
 }
 
-test("müşteri panelinde yerel <select> kalmadı (features/ ve shell/; vitrin, giriş ve platform dışında)", () => {
+test("müşteri panelinde ve platformda yerel <select> kalmadı (features/ ve shell/; vitrin ve giriş dışında)", () => {
   const kok = fileURLToPath(new URL("../../src/", import.meta.url));
   const hepsi = dosyalar(kok + "features").concat(dosyalar(kok + "shell"));
-  const musteri = hepsi.filter((y) => !/features\/(vitrin|giris|yonetim)\//.test(y));
+  const musteri = hepsi.filter((y) => !/features\/(vitrin|giris)\//.test(y));
   const ihlal = musteri.filter((y) => /<select\b/.test(yorumsuz(readFileSync(y, "utf8"))));
   assert.deepEqual(ihlal.map((y) => y.slice(kok.length)), [], "yerel select kaldı");
   assert.ok(musteri.length > 40, `taranan dosya: ${musteri.length}`);
-  // vitrin / giriş / platform bu fazda dokunulmadı: kendi yerel select'leri dururr
-  const sabit = hepsi.filter((y) => /features\/(vitrin|giris|yonetim)\//.test(y) && /<select\b/.test(readFileSync(y, "utf8")));
-  assert.ok(sabit.length >= 1, "platform / giriş yerel select'leri bu fazın dışında");
+  // vitrin / giriş dokunulmadı: kendi yerel select'leri durur. Platform 26.12.2026'da taşındı: features/yonetim altında yerel select 0 (ayrıntılı bekçi: platform-solargis.test.ts)
+  const sabit = hepsi.filter((y) => /features\/(vitrin|giris)\//.test(y) && /<select\b/.test(readFileSync(y, "utf8")));
+  assert.ok(sabit.length >= 1, "vitrin / giriş yerel select'leri kapsam dışında");
+  assert.deepEqual(hepsi.filter((y) => /features\/yonetim\//.test(y) && /<select\b/.test(yorumsuz(readFileSync(y, "utf8")))).map((y) => y.slice(kok.length)), [], "platformda yerel select kaldı");
   // 62 dönüşüm: her ekranda Secici src/ui'den gelir
   const secici = musteri.filter((y) => /<Secici\b/.test(readFileSync(y, "utf8")));
   assert.ok(secici.length >= 20, `Secici kullanan dosya: ${secici.length}`);

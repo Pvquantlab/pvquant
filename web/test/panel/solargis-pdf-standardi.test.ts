@@ -1,6 +1,6 @@
 /** Solargis PDF standardı (26.12.2026, ürün sahibi kararı) — bekçi. Müşteri panelinin yazı tipi, paleti, geometrisi ve grafik dili Masaüstündeki
  *  üç Solargis Evaluate PDF'inden ÖLÇÜLEREK alınmıştır (.claude/skills/pvquant-tasarim/referans/solargis-pdf.md). Bu dosya ölçülen değerlerin kodda
- *  durduğunu, belgeyle aynı olduğunu, platform / giriş / vitrin yüzlerine sızmadığını ve veri renk sözleşmesinin (mavi = tahmin, amber = yalnız
+ *  durduğunu, belgeyle aynı olduğunu, giriş / vitrin yüzlerine sızmadığını (26.12.2026: platform kabuğu standarda alındı) ve veri renk sözleşmesinin (mavi = tahmin, amber = yalnız
  *  gerçekleşen) korunduğunu doğrular. Kaynak metni ve hesap: tarayıcı gerekmez. */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -14,10 +14,10 @@ const css = oku("../../src/index.css");
 const blok = (bas: string) => { const i = css.indexOf(bas); assert.ok(i >= 0, `blok bulunamadı: ${bas}`); return yorumsuz(css.slice(i, css.indexOf("\n}", i))); };
 const jetonlar = (b: string) => new Map([...b.matchAll(/(?<![a-z0-9-])(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const));
 const ACIK = jetonlar(blok(":root {")), KOYU = jetonlar(blok('[data-tema="koyu"] {'));
-const SABIT_ACIK = jetonlar(blok(':root:where([data-yuz="platform"], :has(.giris), :has(.vt)) {'));
+const SABIT_ACIK = jetonlar(blok(':root:where(:has(.giris), :has(.vt)) {'));
 const belge = oku("../../../.claude/skills/pvquant-tasarim/referans/solargis-pdf.md");
 const rapor = yorumsuz(oku("../../src/shell/rapor.css"));
-const KAPSAM = ':where(:root:not([data-yuz="platform"]) .kabuk)';
+const KAPSAM = ':where(.kabuk)';   // 26.12.2026: müşteri ve platform kabuğu aynı rapor katmanını okur; giriş ve vitrin kabuğun dışında
 
 type Renk = [number, number, number, number];
 const renk = (v: string): Renk => {
@@ -53,7 +53,7 @@ test("geometri: kap 0 px, kontrol ve etiket 2 px; gölge jetonları kapalı (iki
   assert.equal(ACIK.get("--rk"), "0px"); for (const j of ["--r", "--r-hap", "--r-etiket"]) assert.equal(ACIK.get(j), "2px", j);
   for (const j of ["--r", "--rk", "--r-hap", "--r-etiket"]) assert.ok(!KOYU.has(j), `${j} temaya göre değişmez`);
   for (const j of ["--golge-menu", "--golge-kutu"]) { assert.equal(ACIK.get(j), "none", `${j} açık`); assert.equal(KOYU.get(j), "none", `${j} koyu`); }
-  // platform, giriş ve vitrin eski köşe ve gölgede kalır (sızma yok)
+  // giriş ekranları (platform giriş kapısı dâhil) ve vitrin eski köşe ve gölgede kalır (sızma yok)
   assert.equal(SABIT_ACIK.get("--r"), "8px"); assert.equal(SABIT_ACIK.get("--rk"), "12px"); assert.equal(SABIT_ACIK.get("--r-hap"), "999px");
   assert.equal(SABIT_ACIK.get("--golge-menu"), "0 4px 14px rgba(0,0,0,.12)"); assert.equal(SABIT_ACIK.get("--t-baslik"), "28px"); assert.equal(SABIT_ACIK.get("--chart-p50-future"), "#2D6FB5");
 });
@@ -80,17 +80,17 @@ test("veri renk sözleşmesi korunur: tahmin mavi, gerçekleşen amber, belirsiz
   assert.equal(KOYU.get("--chart-actual"), "#FFB32D", "koyu yüzde gerçekleşen = PDF amberi");
 });
 
-test("rapor katmanı (shell/rapor.css): yalnız müşteri kabuğuna kapsamlı, tembel parçada; platform, giriş ve vitrin okumaz", () => {
-  // her kural müşteri kabuğu kapsamında başlar (virgüllü seçicinin her kolu dahil); @media içinde de aynı
+test("rapor katmanı (shell/rapor.css): yalnız panel kabuğuna (.kabuk: müşteri ve platform) kapsamlı, tembel parçada; giriş ve vitrin okumaz", () => {
+  // her kural panel kabuğu kapsamında başlar (virgüllü seçicinin her kolu dahil); @media içinde de aynı
   const kurallar = [...rapor.replace(/@media[^{]+\{/g, "").matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter(Boolean);
   assert.ok(kurallar.length >= 60, `kural sayısı ${kurallar.length}`);
   for (const k of kurallar) for (const kol of k.split(/,\s*(?=:where)/)) assert.ok(kol.trim().startsWith(KAPSAM), `rapor.css: kapsam dışı seçici «${kol.trim().slice(0, 80)}»`);
-  assert.doesNotMatch(rapor, /\.giris|\.vt\b|\.vt-|\[data-yuz="platform"\]\s+[.\w]/, "giriş, vitrin ya da platform seçicisi yok");
+  assert.doesNotMatch(rapor, /\.giris|\.vt\b|\.vt-|data-yuz/, "giriş ya da vitrin seçicisi yok; yüze göre ayrım yok (iki kabuk aynı katman)");
   // yükleme: yalnız panel kabuğunun tembel parçası
   const stil = oku("../../src/shell/panelStil.ts");
   assert.match(stil, /import "\.\.\/ui\/ui\.css";[\s\S]*import "\.\/rapor\.css";/, "ui.css önce, rapor katmanı sonra");
   for (const giris of ["../../index.html", "../../src/main.tsx", "../../src/App.tsx", "../../src/index.css", "../../src/shell/Kabuk.tsx", "../../src/features/vitrin/Vitrin.tsx", "../../src/features/giris/Giris.tsx",
-    "../../src/features/giris/ParolaYenile.tsx", "../../src/features/yonetim/Yonetim.tsx", "../../src/features/yonetim/PlatformKabugu.tsx"]) assert.doesNotMatch(oku(giris), /rapor\.css/, `${giris}: rapor katmanını yüklemez`);
+    "../../src/features/giris/ParolaYenile.tsx", "../../src/features/yonetim/Yonetim.tsx", "../../src/features/yonetim/PlatformKabugu.tsx", "../../src/features/yonetim/PlatformGiris.tsx"]) assert.doesNotMatch(oku(giris), /rapor\.css/, `${giris}: rapor katmanını doğrudan yüklemez`);
   // katman, PDF tablo dilini taşır: gri başlık, 1 px güçlü kural, sakin kritik etiket, gölgesiz parçalı seçim
   assert.match(rapor, /table\.veri th \{ background: var\(--tablo-bas\); color: var\(--metin\); font-weight: 600;[^}]*border-top: 1px solid var\(--kenar-guclu\); border-bottom: 1px solid var\(--kenar-guclu\); \}/);
   assert.match(rapor, /table\.veri td \{[^}]*border-bottom: 1px solid var\(--kenar-guclu\); \}/);
@@ -98,9 +98,9 @@ test("rapor katmanı (shell/rapor.css): yalnız müşteri kabuğuna kapsamlı, t
   assert.match(rapor, /\.sekme button\[aria-pressed="true"\] \{[^}]*box-shadow: none; \}/);
 });
 
-test("müşteri kaynaklarında eski süs kalmadı: satır içi gradyan, gölge ve 2 px üstü köşe yok; grafik çubukları köşesiz", () => {
+test("panel kaynaklarında (müşteri ve platform) eski süs kalmadı: satır içi gradyan, gölge ve 2 px üstü köşe yok; grafik çubukları köşesiz", () => {
   const dosyalar: string[] = [];
-  const gez = (d: string) => { for (const a of readdirSync(d)) { const y = join(d, a); if (statSync(y).isDirectory()) { if (!/\/(vitrin|yonetim|giris)$/.test(y)) gez(y); } else if (/\.tsx?$/.test(a)) dosyalar.push(y); } };
+  const gez = (d: string) => { for (const a of readdirSync(d)) { const y = join(d, a); if (statSync(y).isDirectory()) { if (!/\/(vitrin|giris)$/.test(y)) gez(y); } else if (/\.tsx?$/.test(a)) dosyalar.push(y); } };
   for (const kok of ["../../src/features/", "../../src/grafik/", "../../src/ui/", "../../src/shell/", "../../src/lib/"]) gez(fileURLToPath(new URL(kok, import.meta.url)));
   assert.ok(dosyalar.length >= 100, `dosya sayısı ${dosyalar.length}`);
   for (const y of dosyalar) {
@@ -132,7 +132,7 @@ test("müşteri stilleri taraması: Finans / Portföy kuralları, tahmin grafiğ
   const musteri = kurallar(css).filter(([sec]) => /(^|[\s,>+~(])\.(fem|pf|mut|snt|tg|hakkinda)[-a-z0-9]*/.test(sec) && !/data-yuz="platform"/.test(sec));
   assert.ok(musteri.length >= 300, `müşteri kuralı sayısı ${musteri.length}`);
   tara("index.css", musteri);
-  for (const dosya of ["../../src/grafik/k2/k2.css", "../../src/features/santralim/santralim.css", "../../src/features/santralim/veriSaha.css", "../../src/features/genel/genelBakis.css", "../../src/shell/rapor.css", "../../src/ui/ui.css"]) {
+  for (const dosya of ["../../src/grafik/k2/k2.css", "../../src/features/santralim/santralim.css", "../../src/features/santralim/veriSaha.css", "../../src/features/genel/genelBakis.css", "../../src/shell/rapor.css", "../../src/ui/ui.css", "../../src/features/yonetim/platform.css"]) {
     const k = oku(dosya); tara(dosya.slice(dosya.indexOf("/src/") + 1), kurallar(k));
     assert.doesNotMatch(yorumsuz(k), /#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla)\(/, `${dosya}: ham renk (renk yalnız index.css jetonlarından)`);
   }
