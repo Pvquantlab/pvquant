@@ -4,6 +4,7 @@ import { api } from "../../api/client";
 import type { SayacOzet, SayacKaynak, SayacGun, SayacAyar } from "../../api/types";
 import { Cipler, Kart, Kpi, Sayfa, sayiTr, SayfaIskeleti } from "./parcalar";
 import { tarihBicimi, yuzdeTr } from "../../lib/bicim";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.523 (P4a) — Sayaç: uzlaştırmaya esas sayaç verisi (OSOS / MASS / EPYS dışa aktarımı) SCADA'dan ayrı yüklenir; sayaç türüne göre EPİAŞ geliş
  *  beklentisi (Ölçüm Sist. Yön. m.8(2)–(3)), bu ayın eksik saatleri, 12. gün 17:30 düzeltme geri sayımı (DUY m.81, m.82), günlük SCADA ↔ sayaç
@@ -71,14 +72,14 @@ export function Sayac({ plantId }: { plantId: string }) {
       <td className="mono">{sayiTr(r.saat_ortak)}{r.saat_ortak < 24 ? <span className="soluk"> / {sayiTr(Math.max(r.saat_scada, r.saat_sayac))}</span> : null}</td>
       <td className="mono" style={{ whiteSpace: "nowrap" }}>{imzali(r.fark_kwh)}</td>
       <td className="mono">{yuzde(r.fark_pct)}</td>
-      <td className="mono">{r.saat_tahmini ? yuzde(r.olc_fark_pct) : r.saat_ortak ? <span className="soluk">aynı</span> : "—"}</td>   {/* G4-10 (Q-17): ortak saat yokken «aynı» denmez */}
+      <td className="mono">{r.saat_tahmini ? yuzde(r.olc_fark_pct) : r.saat_ortak ? <span className="soluk">aynı</span> : "—"}</td>{/* G4-10 (Q-17): ortak saat yokken «aynı» denmez */}
       <td className="mono">{r.saat_tahmini ? <span style={uyari}>{sayiTr(r.saat_tahmini)}</span> : "0"}</td>
     </tr>);
   return (
     <Sayfa baslik="Sayaç" alt="Sayaç ölçümlerinizi dosyayla yükleyin; son ölçümü, eksik saatleri, düzeltme son tarihini ve sayaç ile SCADA arasındaki farkı tek yerden izleyin. Sayaç verisi şebeke işletmecisinindir; PVQuant yalnız karşılaştırır."
       sag={<span className="dugme-sira">
-        <select className="girdi" value={gun} onChange={(e) => setGun(Number(e.target.value))} aria-label="Karşılaştırma aralığı">
-          <option value={30}>son 30 gün</option><option value={90}>son 90 gün</option><option value={365}>son 12 ay</option></select>
+        <Secici className="girdi" value={gun} onChange={(e) => setGun(Number(e.target.value))} aria-label="Karşılaştırma aralığı">
+          <option value={30}>son 30 gün</option><option value={90}>son 90 gün</option><option value={365}>son 12 ay</option></Secici>
         <button className="dugme" onClick={() => api.sayacIndir(plantId, gun).catch((e) => setMesaj({ metin: String((e as Error).message ?? e), ton: "hata" }))}>Günlük tablo (CSV)</button></span>}>
       <div className="ızgara satir-4" style={{ marginBottom: 14 }}>
         <Kpi etiket="Son yüklenen sayaç ölçümü" bilgi="PVQuant'a yüklenmiş en son sayaç saati. EPİAŞ'a fiilen ulaşıp ulaşmadığı buradan görülmez; beklenen iletim anı sayaç türüne göre mevzuattan yazılır."
@@ -98,8 +99,8 @@ export function Sayac({ plantId }: { plantId: string }) {
         <Kart baslik="Sayaç dosyası yükleme" alt="Dağıtım şirketi portalından (OSOS), Millî Akıllı Sayaç Sistemi'nden (MASS) ya da EPİAŞ'ın EPYS sisteminden indirdiğiniz sayaç dosyasını (CSV ya da XLSX) yükleyin. Dosyada zaman ve veriş/üretim kWh sütunu olmalı; 15 dakikalık değerler saate toplanır, durum sütunu veri türü olarak saklanır.">
           <div className="form-izgara">
             <label className="girdi-etiket form-tam">Dosya<input key={dosyaAnahtar} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
-            <label className="girdi-etiket">Kaynak<select className="girdi" value={kaynak} onChange={(e) => setKaynak(e.target.value as SayacKaynak)} title={o.kaynaklar.find((k) => k.kod === kaynak)?.etiket}>
-              {o.kaynaklar.map((k) => <option key={k.kod} value={k.kod} title={k.etiket}>{k.etiket.split(" (")[0]}</option>)}</select></label>
+            <label className="girdi-etiket">Kaynak<Secici className="girdi" value={kaynak} onChange={(e) => setKaynak(e.target.value as SayacKaynak)} title={o.kaynaklar.find((k) => k.kod === kaynak)?.etiket}>
+              {o.kaynaklar.map((k) => <option key={k.kod} value={k.kod} title={k.etiket}>{k.etiket.split(" (")[0]}</option>)}</Secici></label>
             <div className="dugme-sira" style={{ alignSelf: "end" }}><button className="dugme" onClick={gonder} disabled={yukleniyor}>{yukleniyor ? "Yükleniyor…" : "Yükle"}</button></div>
             {mesaj && <div className="form-tam"><span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span></div>}
           </div>
@@ -117,11 +118,11 @@ export function Sayac({ plantId }: { plantId: string }) {
         <Kart baslik="Beklenen sayaç verisi iletimi" alt="Sayaç türüne göre verinin EPİAŞ'a ne zaman ulaşması gerektiği; PVQuant'taki son sayaç ve SCADA saati; dönem düzeltme takvimi"
           sag={g.beklenen.kesinlik ? <span className={`rozet rozet-kucuk ${g.beklenen.kesinlik === "mevzuat" ? "rozet-ok" : "rozet-notr"}`} title={g.beklenen.not ?? g.beklenen.dayanak ?? ""}>{g.beklenen.kesinlik === "mevzuat" ? "mevzuat" : "belirsiz"}</span> : undefined}>
           <div className="form-izgara">
-            <label className="girdi-etiket">Sayaç türü<select className="girdi" value={tur} onChange={(e) => setTur(e.target.value)}>
-              <option value="">seçilmedi</option>{o.sayac_turleri.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select></label>   {/* v2.537: etiket s.etiket — yanlış üçlü her seçeneği «SCADA ölçümü» gösteriyordu */}
+            <label className="girdi-etiket">Sayaç türü<Secici className="girdi" value={tur} onChange={(e) => setTur(e.target.value)}>
+              <option value="">seçilmedi</option>{o.sayac_turleri.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>   {/* v2.537: etiket s.etiket — yanlış üçlü her seçeneği «SCADA ölçümü» gösteriyordu */}
             <label className="girdi-etiket" title="Mutabakat ve dönem raporundaki uzlaştırma yeniden hesabında gerçekleşen üretimin kaynağı. Sayaç seçilirse yüklü sayaç saatlerinde sayacın veriş kWh'si, kalan saatlerde SCADA kullanılır; sayaç dosyasının uzlaştırmaya esas resmî sayaç değeriyle aynı olduğu doğrulanmaz.">
-              Mali hesaplamada kullanılacak üretim verisi<select className="girdi" value={girdi} onChange={(e) => setGirdi(e.target.value === "sayac" ? "sayac" : "scada")}>
-              {(o.uretim_secenekleri ?? [{ kod: "scada", etiket: "SCADA ölçümü" }, { kod: "sayac", etiket: "sayaç verisi (yüklü saatlerde; kalan saatler SCADA)" }]).map((s) => <option key={s.kod} value={s.kod}>{s.kod === "sayac" ? "sayaç ölçümü (yüklü saatlerde; kalanı SCADA)" : "SCADA ölçümü"}</option>)}</select></label>
+              Mali hesaplamada kullanılacak üretim verisi<Secici className="girdi" value={girdi} onChange={(e) => setGirdi(e.target.value === "sayac" ? "sayac" : "scada")}>
+              {(o.uretim_secenekleri ?? [{ kod: "scada", etiket: "SCADA ölçümü" }, { kod: "sayac", etiket: "sayaç verisi (yüklü saatlerde; kalan saatler SCADA)" }]).map((s) => <option key={s.kod} value={s.kod}>{s.kod === "sayac" ? "sayaç ölçümü (yüklü saatlerde; kalanı SCADA)" : "SCADA ölçümü"}</option>)}</Secici></label>
             <div className="dugme-sira" style={{ alignSelf: "end" }}><button className="dugme" onClick={() => ayarKaydet({ sayac_turu: tur || null, uzlastirma_girdi: girdi })}>Kaydet</button>
               {ayarDurum && <span className={`ayar-durum ${ayarDurum.ton}`}>{ayarDurum.metin}</span>}</div>
           </div>
@@ -162,8 +163,8 @@ export function Sayac({ plantId }: { plantId: string }) {
           <div className="ızgara-cift">
             <div>
               <div className="form-izgara">
-                <label className="girdi-etiket">Bağlantı durumu<select className="girdi" value={scada.durum} onChange={(e) => setScada({ ...scada, durum: e.target.value })}>
-                  <option value="">girilmedi</option>{o.scada_durumlari.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select></label>   {/* v2.537: etiket s.etiket (bağlı / kopuk / entegrasyon yok) */}
+                <label className="girdi-etiket">Bağlantı durumu<Secici className="girdi" value={scada.durum} onChange={(e) => setScada({ ...scada, durum: e.target.value })}>
+                  <option value="">girilmedi</option>{o.scada_durumlari.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>   {/* v2.537: etiket s.etiket (bağlı / kopuk / entegrasyon yok) */}
                 {scada.durum === "kopuk" && <label className="girdi-etiket">Kopukluk başlangıcı<input className="girdi" type="date" value={scada.bas} onChange={(e) => setScada({ ...scada, bas: e.target.value })} /></label>}
                 {scada.durum === "kopuk" && <label className="girdi-etiket" title="Dağıtım şirketinin yazılı ve kalıcı veri saklayıcısı ile gönderdiği onarım uyarısının tarihi; (ç) bendinin bir aylık süresi bu tarihten başlar (Karar 14909)">Dağıtım şirketi uyarı tarihi<input className="girdi" type="date" value={scada.uyari} onChange={(e) => setScada({ ...scada, uyari: e.target.value })} /></label>}   {/* v2.538 (DK-656) */}
                 <label className="girdi-etiket">Aylık sistem kullanım bedeli (TL)<input className="girdi" inputMode="decimal" placeholder="dağıtım faturasından" value={scada.bedel} onChange={(e) => setScada({ ...scada, bedel: e.target.value.replace(/[^0-9.,]/g, "") })} /></label>

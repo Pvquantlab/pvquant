@@ -21,6 +21,12 @@ export const SOZLUK = {
                  lisanssiz_dagitim: "Lisanssız dağıtım", oz_tuketim_saatlik: "Öz tüketim" } as Record<string, string>,
   /** hesap ve kullanıcı durumları */
   hesapDurumu: { active: "etkin", suspended: "askıda" } as Record<string, string>,
+  /** P0 (26.12.2026): platform tablolarında kısa santral türü / veri türü (durum_sozlugu.SANTRAL_TURLERI / VERI_TURLERI'nin kısa biçimi) */
+  santralTuru: { operasyonel: "operasyonel", sanal_test: "sanal test", kamu_referans: "kamu referans" } as Record<string, string>,
+  veriTuru: { canli: "canlı ölçüm", tarihsel_arsiv: "tarihsel arşiv", sentetik: "sentetik", yok: "ölçüm yok" } as Record<string, string>,
+  /** P0 (26.12.2026): abonelik durumu rozet sınıfı (yetki_service.DURUMLAR; etiket uçtan gelir) */
+  abonelikRozet: { pilot: "rozet-notr", aktif: "rozet-ok", sona_eriyor: "rozet-uyari", yenileme_bekliyor: "rozet-uyari", askida: "rozet-uyari",
+                   sona_erdi: "rozet-kritik", feshedildi: "rozet-kritik" } as Record<string, string>,
   kullaniciDurumu: { aktif: "etkin", pasif: "pasif" },
   /** 27.10 — denetim izi eylem kodları (denetim_izi.eylem; kaynak denetim_service.EYLEMLER_* + kaydet çağrıları + sunucu CLI betikleri).
    *  Kod API/DB sözleşmesidir, değişmez; burada yalnız görünen Türkçe karşılığı. Sözlükte olmayan kod olduğu gibi gösterilir. */
@@ -51,7 +57,7 @@ export const SOZLUK = {
     santral_tarihler: "Santral tarihleri ayarlandı",   // v2.518 (P3a)
     olay_ekle: "Olay kaydı açıldı", olay_guncelle: "Olay kaydı güncellendi",   // v2.521 (P1a)
     // v2.602 (Faz 4 F4-H) — izsiz uçlar iz bırakır; v2.603 platform temizliği
-    santral_ekle: "Santral eklendi", tarife_ayar: "Satış tarifesi değiştirildi", alarm_kural_ayar: "Alarm kuralları değiştirildi", alarm_deneme: "Deneme alarmı e-postası gönderildi", fizik_terim_ayar: "Fizik terimleri değiştirildi",
+    santral_ekle: "Santral eklendi", tarife_ayar: "Satış tarifesi değiştirildi", meteo_tercih: "Hava verisi kaynak tercihi kaydedildi", alarm_kural_ayar: "Alarm kuralları değiştirildi", alarm_deneme: "Deneme alarmı e-postası gönderildi", fizik_terim_ayar: "Fizik terimleri değiştirildi",
     epias_uretim_ayar: "EPİAŞ santral kimliği değiştirildi", paylasim_ekle: "Veri paylaşımı açıldı", paylasim_iptal: "Veri paylaşımı iptal edildi",
     elle_kosu: "Tahmin elle istendi", scada_yukle: "SCADA dosyası yüklendi", iki_adim_kapat: "İki adımlı doğrulama kapatıldı", iki_adim_kurtarma_yenile: "Kurtarma kodları yenilendi",
     webhook_dene: "Webhook denemesi gönderildi", denetim_temizlik: "Denetim izi saklama temizliği",   // uretim_dosyasi_itme ve sayac_ayar zaten yukarıda/aşağıda
@@ -70,4 +76,7 @@ export const tazelik = (bayat: boolean) => (bayat ? SOZLUK.tazelik.eski : SOZLUK
 export const sorunAdi = (kod: string) => SOZLUK.sorun[kod] ?? kod;
 export const segmentKisa = (kod: string) => SOZLUK.segmentKisa[kod] ?? kod;
 export const hesapDurumu = (durum: string) => SOZLUK.hesapDurumu[durum] ?? durum;
+export const santralTuruKisa = (kod: string) => SOZLUK.santralTuru[kod] ?? kod;   // P0 26.12
+export const veriTuruKisa = (kod: string) => SOZLUK.veriTuru[kod] ?? kod;
+export const abonelikRozet = (durum: string) => SOZLUK.abonelikRozet[durum] ?? "rozet-notr";
 export const eylemAdi = (kod: string) => SOZLUK.eylem[kod] ?? kod;

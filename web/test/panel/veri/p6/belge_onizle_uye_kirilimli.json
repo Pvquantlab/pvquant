@@ -1,0 +1,115 @@
+{
+ "_http": 200,
+ "govde": {
+  "basliklar": [
+   "grup",
+   "donem",
+   "revizyon",
+   "kalem",
+   "yon",
+   "tutar_tl",
+   "uye_kodu",
+   "uye_adi"
+  ],
+  "dosya": {
+   "ad": "uye_kirilimli.csv",
+   "bicim": "csv",
+   "sha256": "8ac8529f1e8fb5caf79d3a21fc005929e17351df9a8999bb34328efaf4cf161a"
+  },
+  "durum": "hatali",
+  "esleme": {
+   "donem": "donem",
+   "grup": "grup",
+   "kalem": "kalem",
+   "organizasyon": "uye_kodu",
+   "revizyon": "revizyon",
+   "tutar": "tutar_tl",
+   "yon": "yon"
+  },
+  "etiket": "Yüklenen belgedeki tutar",
+  "hatalar": [
+   {
+    "kod": "uye_eslenemedi",
+    "metin": "«U-1» bu grubun dönem üyeleri arasında yok.",
+    "satir": 2
+   },
+   {
+    "kod": "uye_eslenemedi",
+    "metin": "«U-2» bu grubun dönem üyeleri arasında yok.",
+    "satir": 3
+   }
+  ],
+  "icerik": {
+   "belge_turu": "grup_toplami",
+   "bilinmeyen_kalemler": [],
+   "bilinmeyen_sutunlar": [
+    "uye_adi"
+   ],
+   "birim": "TL",
+   "fatura_donemi": "2026-10",
+   "grup": "D-WEB",
+   "inceleme_listesi": [],
+   "isaret": "borç −, alacak +",
+   "kaynak_turu": "elle_hazirlanan",
+   "kural_donemi": "2026-10",
+   "nakit_donemi": "2026-10",
+   "revizyon": "2",
+   "satirlar": [
+    {
+     "bilinen": true,
+     "cati": false,
+     "diger": {},
+     "isaretli": "-1005.01",
+     "kalem": "GRUP_EDT",
+     "kalem_ham": "GRUP_EDT",
+     "no": 1,
+     "tutar": "1005.01",
+     "uye_adi": null,
+     "uye_kodu": null,
+     "uye_plant_id": null,
+     "yon": "borc"
+    }
+   ],
+   "surum": "p6-belge-1",
+   "toplamlar": {
+    "belge_toplam_satiri_tl": null,
+    "bilinen_net_tl": "-1005.01",
+    "bilinmeyen_tl": "0.00",
+    "grup_edt_tl": "-1005.01",
+    "kalemler": {
+     "GRUP_EDT": "-1005.01"
+    },
+    "tum_kalemler_net_tl": "-1005.01"
+   },
+   "uye_kirilimi": false,
+   "uye_tutarlari": [],
+   "versiyon_donemi": "2026-10"
+  },
+  "kalem_esleme": {},
+  "kapsam_ozeti": "d58e6e013f1e150912b606503afce19dc828129f2e2516828d484e539b8c8660",
+  "kaynak_notu": "Kaynak türü kullanıcı beyanıdır; belgenin kurumca doğrulandığı anlamına gelmez.",
+  "onay_gerekli": [
+   "bilinmeyen_sutun"
+  ],
+  "portfoy": {
+   "ad": "Örnek DSG",
+   "dsg_kodu": "D-WEB",
+   "id": "3c9f39f4-3c03-4045-944d-2a593ede71aa",
+   "tur": "dsg"
+  },
+  "sablon_notu": "Sütun eşleme bir adaydır; resmî biçimle uyumu gerçek örnekle sınanmadı.",
+  "satir_sayisi": 3,
+  "takvim": {
+   "donem": "2026-10",
+   "nihai": "2026-11-16",
+   "nihai_kaydi": true,
+   "nihai_notu": "Ayın 15'i (15.11.2026) iş günü değil; izleyen ilk iş günü.",
+   "on_bildirim": "2026-11-11",
+   "on_bildirim_notu": "Ön bildirim günü için metinde tatil kayması yok."
+  },
+  "uyarilar": [
+   "Eşlenmeyen sütunlar saklandı, hesaba katılmadı: uye_adi.",
+   "Belge üye kırılımı içermiyor; grup toplamından üye payı üretilmez."
+  ]
+ }
+}

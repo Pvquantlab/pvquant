@@ -78,7 +78,10 @@ function SurekliCizimIc(p: SurekliProps) {
   const simdiMetin = `Şimdi ${saat(simdi, tz)}`, hw = Math.ceil(gen(simdiMetin, F.etiket)) + 12;
   const hx = hs == null ? 0 : Math.round(hs) + hw > L.padL + L.plotW - 2 ? Math.round(hs) - hw : Math.round(hs);
   const xy = yayinMs != null && yayinMs >= bas && yayinMs < bit ? X(yayinMs) : null;
-  const yAc = acKw != null ? Y(acKw) : null;
+  // AC sınırı yalnız eksenin içindeyken çizilir (saf/olcek.ts eksenTepesi: seri tepesi sınırın yarısının altındaysa eksen seriye göre ölçeklenir).
+  // Eksen dışındayken çizgi ve etiket çizilmez; sınır değeri grafiğin ALTINDA not olarak yazılır (SurekliGrafik: «Şimdi» etiketiyle çakışmasın diye çizim alanında değil).
+  const acCizilir = acKw != null && acKw <= olcek.tavan + 1e-9;
+  const yAc = acKw != null && acCizilir ? Y(acKw) : null;
   const xr = L.padL + L.plotW;
   return (
     <svg width={L.W} height={H} viewBox={`0 0 ${L.W} ${H}`} aria-hidden="true" data-surekli="1" data-plot-h={L.plotH} data-pad-t={L.padT}>

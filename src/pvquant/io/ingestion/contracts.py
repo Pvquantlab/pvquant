@@ -131,6 +131,11 @@ class TransformSpec:
     kaynak_damga_tipi: str = "aralik_basi"         # "aralik_basi"|"aralik_sonu"|"anlik" — kaynağın konvansiyonu (çıktı daima aralık başı)
     damga_duzeltme: str | None = None              # "saat-1" (hour-ending 1–24), "adim_geri" (aralık sonu → başı), "24:00→ertesi gün" …
     dst_yok_saat_satiri: int = 0                   # yaz saati ileri alınırken var olmayan yerel saate düşen (seriye alınmayan) satır sayısı
+    # --- Paket 5 (D06-01, D06-05): damganın kendi dilim eki ve zamanı okunamayan satırlar ---
+    zamani_okunamayan_satir: int = 0               # zamanı tarih/saat olarak çözülemediği için seriye alınamayan satır sayısı
+    dilim_ekli_satir: int = 0                      # damgası kendi saat dilimini taşıyan (Z, +03:00) satır: dosya dilimi seçimi yerine ek kullanıldı
+    dilimsiz_satir: int = 0                        # eki olmayan satır: dosya/santral saat dilimiyle çözüldü
+    ileri_tarihli_satir: int = 0                   # Paket 6 (F-15): ölçüm zamanı yükleme anından ileride olan (seriye alınmayan) satır sayısı
     source_timestep_minutes: Optional[int] = None
 
     def to_dict(self) -> dict:

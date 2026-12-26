@@ -59,6 +59,58 @@ def _utc(d: date, tz: str = IST_AD) -> datetime:
     return datetime.combine(d, datetime.min.time(), tzinfo=ZoneInfo(tz)).astimezone(timezone.utc)
 
 
+# ---------------- T4.5-Ek (21.12.2026): gün kapsamı ve karşılaştırma özeti ----------------
+def gun_kapsami(ts_listesi, bas: date, bit: date, tz: str, lat, lon) -> pd.DataFrame:
+    """Her yerel gün [bas, bit) için: toplam ölçülü saat, gündüz saat başı sayısı, ölçülü gündüz saati ve «tam» hükmü. SAF (DB yok).
+
+    Kural (ürün sahibi, 21.12.2026): kısmi gün tam gün gibi değerlendirilmez. Bir gün TAMdır ancak gündüz saat başlarının (saat ortasında güneş
+    yüksekliği > 0°) HEPSİ geçerli ölçülmüşse; gece saatlerinin eksikliği günü kısmi yapmaz (gece üretim yoktur). Konum (lat/lon) yoksa gündüz
+    ayrımı yapılamaz: günün bütün saatleri gerekir. Yaz saati geçişleri yerel gün sınırlarından (23/25 saat) çıkar."""
+    from pvquant.io.ingestion import validate as _vd
+    dilim = ZoneInfo(tz)
+    gunler = pd.date_range(bas, bit - timedelta(days=1), freq="D").date
+    olculen = set()
+    for t in ts_listesi or ():
+        t = pd.Timestamp(t)
+        t = t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+        olculen.add(t.floor("h"))
+    satirlar = []
+    izgara = []
+    for g in gunler:
+        b0 = datetime.combine(g, datetime.min.time(), tzinfo=dilim); b1 = datetime.combine(g + timedelta(days=1), datetime.min.time(), tzinfo=dilim)
+        grid = pd.date_range(b0.astimezone(timezone.utc), b1.astimezone(timezone.utc), freq="h", inclusive="left")
+        izgara.append((g, grid))
+    tum = pd.DatetimeIndex([t for _, grid in izgara for t in grid])
+    if lat is not None and lon is not None and len(tum):
+        try:
+            yuk = pd.Series(_vd._solar_elevation(tum + pd.Timedelta(minutes=30), float(lat), float(lon)).values, index=tum)
+            gunduz_mask = yuk > 0.0
+        except Exception:   # noqa: BLE001 — konum çözülemezse bütün saatler gerekir
+            gunduz_mask = pd.Series(True, index=tum)
+    else:
+        gunduz_mask = pd.Series(True, index=tum)
+    for g, grid in izgara:
+        gm = gunduz_mask.reindex(grid).fillna(True)
+        gunduz = int(gm.sum()); olc = sum(1 for t in grid if t in olculen); gunduz_olc = sum(1 for t in grid if bool(gm[t]) and t in olculen)
+        tam = (gunduz_olc >= gunduz) if gunduz > 0 else (olc >= len(grid))
+        satirlar.append({"gun": g, "saat": olc, "gun_saati": int(len(grid)), "gunduz_saat": gunduz, "gunduz_olculen": gunduz_olc, "tam": bool(tam)})
+    return pd.DataFrame(satirlar, columns=["gun", "saat", "gun_saati", "gunduz_saat", "gunduz_olculen", "tam"])
+
+
+def karsilastirma_ozeti(df: pd.DataFrame) -> dict:
+    """SAF. Günlük çerçeveden (kwh, p50_kwh, tam) karşılaştırma özeti: yalnız iki değerin de bulunduğu ve TAM günler toplanır; kısmi günler
+    (iki değer var ama gündüz ölçümü eksik) ve tek taraflı günler ayrı sayılır. Ortak gün yoksa toplamlar ve sapma None (sıfır uydurulmaz)."""
+    kwh = pd.to_numeric(df["kwh"], errors="coerce"); p50 = pd.to_numeric(df["p50_kwh"], errors="coerce")
+    tam = df["tam"].astype(bool) if "tam" in df.columns else pd.Series(True, index=df.index)
+    iki = kwh.notna() & p50.notna()
+    ortak = iki & tam; kismi = iki & ~tam
+    n = int(ortak.sum())
+    u = float(kwh[ortak].sum()) if n else None; b = float(p50[ortak].sum()) if n else None
+    return {"uretim_kwh": (round(u, 1) if u is not None else None), "beklenen_kwh": (round(b, 1) if b is not None else None), "ortak_gun": n,
+            "kismi_gun": int(kismi.sum()), "yalniz_beklenen_gun": int((p50.notna() & kwh.isna()).sum()), "yalniz_uretim_gun": int((kwh.notna() & p50.isna()).sum()),
+            "sapma_pct": (round((u - b) / b * 100, 1) if n and b and b > 0 else None)}
+
+
 # ---------------- veri ----------------
 def gunluk(tenant_id, plant: dict, bas: date, bit: date) -> pd.DataFrame:
     """Günlük (santral günü, `plants.tz`) gerçekleşen kWh (geçerli SCADA; energy_kwh yoksa power_kw × 1 sa), saat sayısı, POA toplamı (Wh/m² → kWh/m²),
@@ -72,6 +124,10 @@ def gunluk(tenant_id, plant: dict, bas: date, bit: date) -> pd.DataFrame:
             s.connection(), params={"p": plant["id"], "a": _utc(bas, tz), "b": _utc(bit, tz), "tz": tz})
         f = pd.read_sql(text("SELECT gun, p50_kwh, p10_kwh, p90_kwh FROM forecast_daily WHERE plant_id = CAST(:p AS uuid) AND gun >= :a AND gun < :b ORDER BY gun"),
                         s.connection(), params={"p": plant["id"], "a": bas, "b": bit})
+        # T4.5-Ek: gün kapsamı (tam/kısmi) için geçerli ölçümlerin saat damgaları (aynı süzgeç)
+        ts_rows = s.execute(text(f"SELECT ts_utc FROM scada_hourly WHERE plant_id = CAST(:p AS uuid) AND {_ks.sql_kosulu('rapor')} AND ts_utc >= :a AND ts_utc < :b"),
+                            {"p": plant["id"], "a": _utc(bas, tz), "b": _utc(bit, tz)}).scalars().all()
+    kapsam = gun_kapsami(ts_rows, bas, bit, tz, plant.get("lat", plant.get("latitude")), plant.get("lon", plant.get("longitude")))
     gunler = pd.DataFrame({"gun": pd.date_range(bas, bit - timedelta(days=1), freq="D").date})
     g["gun"] = pd.to_datetime(g["gun"]).dt.date if not g.empty else g.get("gun")
     f["gun"] = pd.to_datetime(f["gun"]).dt.date if not f.empty else f.get("gun")
@@ -80,6 +136,8 @@ def gunluk(tenant_id, plant: dict, bas: date, bit: date) -> pd.DataFrame:
         if c not in df.columns:
             df[c] = None
     df["saat"] = df["saat"].fillna(0).astype(int); df["poa_saat"] = df["poa_saat"].fillna(0).astype(int)
+    df = df.merge(kapsam[["gun", "gun_saati", "gunduz_saat", "gunduz_olculen", "tam"]], on="gun", how="left")
+    df["tam"] = df["tam"].fillna(False).astype(bool)
     df["sapma_pct"] = ((df["kwh"] - df["p50_kwh"]) / df["p50_kwh"] * 100).where((df["p50_kwh"] > 0) & df["kwh"].notna())
     return df
 
@@ -178,21 +236,33 @@ def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = 
     ol = olaylar(tenant_id, plant, d["bas"], d["bit"])
     uretim = float(df["kwh"].fillna(0).sum()); beklenen = float(df["p50_kwh"].fillna(0).sum())
     saat_t = int(df["saat"].sum()); p50_var = bool(df["p50_kwh"].notna().any())
-    ortak = df["kwh"].notna() & df["p50_kwh"].notna()
-    u_o = float(df.loc[ortak, "kwh"].sum()); b_o = float(df.loc[ortak, "p50_kwh"].sum())
+    # T4.5-C (F-12): süren dönemde henüz yaşanmamış saat EKSİK ölçüm değildir. Gerçek zamanda (bugun verilmeden) beklenen saat = şimdiye kadar
+    # tamamlanan saatler (ölçülü saat daha fazlaysa o: içinde bulunulan saatin ölçümü gelmiş olabilir). `bugun` verilmişse (sınama, geçmiş
+    # tarihli üretim) saat içi an bilinmez → pencere saati (eski davranış). Kapanmış dönemde değişiklik yok.
+    from pvquant.ext.platform import finans as _fn
+    beklenen_saat = d["saat"]
+    if bugun is None and d.get("suruyor"):
+        beklenen_saat = min(d["saat"], max(_fn.tamamlanan_saat(d), saat_t))
+    # T4.5-Ek (21.12.2026): karşılaştırma yalnız iki değeri de bulunan TAM günlerden; kısmi günler (gündüz ölçümü eksik) tam gün gibi değerlendirilmez.
+    # `uretim_kwh` / `beklenen_kwh` BÜTÜN dönemin toplamıdır (dış API sözleşmesi, değişmedi); karşılaştırılan toplamlar `karsilastirma` altındadır.
+    kars = karsilastirma_ozeti(df)
+    ortak = df["kwh"].notna() & df["p50_kwh"].notna() & df["tam"]
     # 02.11 inceleme (veri bütünlüğü): ölçüm hiç yoksa üretim 0 değil «yok» (None); beklenen de arşivde gün başı tahmini yoksa None.
-    ozet = {"uretim_kwh": (round(uretim, 1) if saat_t > 0 else None), "beklenen_kwh": (round(beklenen, 1) if p50_var else None), "ortak_gun": int(ortak.sum()), "sapma_pct": (round((u_o - b_o) / b_o * 100, 1) if b_o > 0 else None),
-            "gun_sayisi": int(len(df)), "veri_gun": int((df["saat"] > 0).sum()), "saat": int(df["saat"].sum()), "beklenen_saat": d["saat"],
-            "kapsam_pct": round(float(df["saat"].sum()) / d["saat"] * 100, 1) if d["saat"] else None,
+    ozet = {"uretim_kwh": (round(uretim, 1) if saat_t > 0 else None), "beklenen_kwh": (round(beklenen, 1) if p50_var else None), "ortak_gun": kars["ortak_gun"], "sapma_pct": kars["sapma_pct"],
+            "kismi_gun": kars["kismi_gun"], "karsilastirma": kars,
+            "gun_sayisi": int(len(df)), "veri_gun": int((df["saat"] > 0).sum()), "saat": int(df["saat"].sum()), "beklenen_saat": beklenen_saat,
+            "kapsam_pct": round(float(df["saat"].sum()) / beklenen_saat * 100, 1) if beklenen_saat else None,
             "olay": len(ol), "ariza": sum(1 for o in ol if o["ariza"]), "en_iyi_gun": None, "en_dusuk_gun": None}
     # veri durumu: tam (ölçülü saat ≥ %99,5) | kismi | yok — önizleme, HTML ve JSON aynı sınıfı taşır; eksik saat tahminle doldurulmaz
     kp = ozet["kapsam_pct"] or 0.0
     ozet["veri_durumu"] = "yok" if saat_t == 0 else ("tam" if kp >= 99.5 else "kismi")
-    ozet["veri_durumu_metni"] = {"yok": f"Veri yok: dönemde geçerli SCADA ölçümü yok; üretim, sapma ve performans oranı verilmez ({d['saat']} saat beklenirdi).",
-                                 "tam": f"Tam: dönemin {d['saat']} saatinin {saat_t}'i ölçülü.",
-                                 "kismi": f"Kısmi: {saat_t}/{d['saat']} saat ölçülü (%{kp:.0f}); toplamlar yalnız ölçülü saatleri kapsar, eksik saatler tahminle doldurulmaz."}[ozet["veri_durumu"]]
-    if d.get("kirpildi"):
+    ozet["veri_durumu_metni"] = {"yok": f"Veri yok: dönemde geçerli SCADA ölçümü yok; üretim, sapma ve performans oranı verilmez ({beklenen_saat} saat beklenirdi).",
+                                 "tam": f"Tam: dönemin {beklenen_saat} saatinin {saat_t}'i ölçülü.",
+                                 "kismi": f"Kısmi: {saat_t}/{beklenen_saat} saat ölçülü (%{kp:.0f}); toplamlar yalnız ölçülü saatleri kapsar, eksik saatler tahminle doldurulmaz."}[ozet["veri_durumu"]]
+    if d.get("suruyor", d.get("kirpildi")):   # T4.5-C (F-02): dönemin son gününde de süren dönemdir (eski koşul yalnız kırpılmış pencereye bakıyordu)
         ozet["veri_durumu_metni"] += " Süren dönem; bugüne kadar."
+        if beklenen_saat < d["saat"]:
+            ozet["veri_durumu_metni"] += f" Bugünün henüz tamamlanmamış {d['saat'] - beklenen_saat} saati eksik sayılmadı."
     if (df["saat"] > 0).any():
         v = df[df["saat"] > 0]; ozet["en_iyi_gun"] = {"gun": str(v.loc[v["kwh"].idxmax(), "gun"]), "kwh": round(float(v["kwh"].max()), 1)}
         ozet["en_dusuk_gun"] = {"gun": str(v.loc[v["kwh"].idxmin(), "gun"]), "kwh": round(float(v["kwh"].min()), 1)}
@@ -200,7 +270,18 @@ def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = 
     if d["tur"] != "ay":
         x = df.copy(); x["ay"] = pd.to_datetime(x["gun"]).dt.strftime("%Y-%m")
         a = x.groupby("ay").agg(uretim_kwh=("kwh", lambda s: float(s.fillna(0).sum())), beklenen_kwh=("p50_kwh", lambda s: float(s.fillna(0).sum())), saat=("saat", "sum"), gun=("gun", "count")).reset_index()
-        a["sapma_pct"] = ((a["uretim_kwh"] - a["beklenen_kwh"]) / a["beklenen_kwh"] * 100).where(a["beklenen_kwh"] > 0)
+        # T4.5-D (D08-02): ay satırının sapması da özetle AYNI kuralla — yalnız iki değerin de bulunduğu günlerden — hesaplanır (raporun kendi notu:
+        # «sapma yalnız iki değerin de bulunduğu günlerde»). Eskiden satırdaki iki toplamdan bölünüyordu; ölçümü ya da beklentisi eksik günü olan ayda
+        # sapma yapay büyüyordu. Satırdaki üretim/beklenen toplamları ve alan adları değişmez; ortak günü olmayan ya da beklentisi sıfır ayda sapma boş.
+        o = x[ortak.values].groupby("ay").agg(_u=("kwh", "sum"), _b=("p50_kwh", "sum"), ortak_gun=("gun", "count"))
+        kismi_m = (df["kwh"].notna() & df["p50_kwh"].notna() & ~df["tam"]).values
+        km = x[kismi_m].groupby("ay").agg(kismi_gun=("gun", "count"))
+        a = a.merge(o, left_on="ay", right_index=True, how="left").merge(km, left_on="ay", right_index=True, how="left")
+        a["ortak_gun"] = a["ortak_gun"].fillna(0).astype(int); a["kismi_gun"] = a["kismi_gun"].fillna(0).astype(int)
+        a["sapma_pct"] = ((a["_u"] - a["_b"]) / a["_b"] * 100).where(a["_b"] > 0)
+        # T4.5-Ek: karşılaştırılan toplamlar (ortak+tam günler) ayrı alanda; `uretim_kwh`/`beklenen_kwh` ayın bütün günleri (değişmedi)
+        a["uretim_ortak_kwh"] = a["_u"].where(a["ortak_gun"] > 0); a["beklenen_ortak_kwh"] = a["_b"].where(a["ortak_gun"] > 0)
+        a = a.drop(columns=["_u", "_b"])
         aylik = [{k: (None if pd.isna(v) else (round(float(v), 1) if isinstance(v, float) else int(v) if not isinstance(v, str) else v)) for k, v in r.items()} for r in a.to_dict("records")]
     gun_satirlari = [{"gun": str(r["gun"]), "kwh": (None if pd.isna(r["kwh"]) else round(float(r["kwh"]), 1)), "saat": int(r["saat"]),
                       "p50_kwh": (None if pd.isna(r["p50_kwh"]) else round(float(r["p50_kwh"]), 1)), "p10_kwh": (None if pd.isna(r["p10_kwh"]) else round(float(r["p10_kwh"]), 1)),
@@ -241,7 +322,7 @@ def finansal(tenant_id, plant: dict, d: dict, bugun: date | None = None) -> dict
         from pvquant.services import finansal_etki_service as fe
         from pvquant.services.sablon_rapor_service import FINANS_NITELIK_AD, finansal_durum
         kod = d["kod"]
-        s = (fe.son(tenant_id, plant["id"], kod, donem_bit=d["bit"], plant=plant) if bugun is None else None) or fe.ozet(tenant_id, plant, kod, bugun=bugun)   # v2.587
+        s = (fe.son_etiketli(tenant_id, plant["id"], kod, donem_bit=d["bit"], plant=plant) if bugun is None else None) or fe.ozet(tenant_id, plant, kod, bugun=bugun)   # v2.587
         kodlar = {b["kod"]: b for b in s.get("bilesenler") or []}
         top = s.get("toplam") or {}; durum, _ = finansal_durum(s)
         return {"durum": durum, "toplam_tl": top.get("tutar_tl"), "nitelik": top.get("nitelik"), "nitelik_ad": FINANS_NITELIK_AD.get(top.get("nitelik"), top.get("nitelik")),
@@ -249,7 +330,8 @@ def finansal(tenant_id, plant: dict, d: dict, bugun: date | None = None) -> dict
                              for k, b in kodlar.items()],
                 "planlanan_mwh": (s.get("uretim") or {}).get("planlanan", {}).get("mwh"), "gerceklesen_mwh": (s.get("uretim") or {}).get("gerceklesen", {}).get("mwh"),
                 "sapma_pct": (s.get("uretim") or {}).get("sapma", {}).get("pct"), "oneriler": [x["metin"] for x in (s.get("oneriler") or [])][:5],
-                "kayitli": bool(s.get("kayitli")), "hesap_zamani": s.get("hesap_zamani") or (s.get("meta") or {}).get("hesap_zamani"), "isaret": (s.get("meta") or {}).get("isaret")}
+                "kayitli": bool(s.get("kayitli")), "hesap_zamani": s.get("hesap_zamani") or (s.get("meta") or {}).get("hesap_zamani"), "isaret": (s.get("meta") or {}).get("isaret"),
+                "on_hesap": s.get("on_hesap")}   # K-1 (M4b): toplam ön hesap HARİÇ; ön hesap satırı ayrı (etiket adında) + makinece okunur durum
     except Exception as e:   # noqa: BLE001
         return {"hata": f"{type(e).__name__}: {e}"}
 
@@ -257,8 +339,12 @@ def finansal(tenant_id, plant: dict, d: dict, bugun: date | None = None) -> dict
 def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = None) -> tuple[rs.Rapor, dict]:
     v = veri(tenant_id, plant, donem, bugun); oz = v["ozet"]; d = v["donem"]
     bol: list = []
-    ozet_df = pd.DataFrame([{"Veri durumu": oz["veri_durumu_metni"], "Üretim (kWh)": _kwh(oz["uretim_kwh"]), "Beklenen P50 (kWh)": _kwh(oz["beklenen_kwh"]),
-                             "Sapma (ortak günler)": ("—" if oz["sapma_pct"] is None else f"%{oz['sapma_pct']:+.1f}".replace(".", ",")),
+    kr = oz.get("karsilastirma") or {}
+    ozet_df = pd.DataFrame([{"Veri durumu": oz["veri_durumu_metni"],
+                             "Üretim, karşılaştırılan günler (kWh)": _kwh(kr.get("uretim_kwh")), "Beklenen P50, karşılaştırılan günler (kWh)": _kwh(kr.get("beklenen_kwh")),
+                             "Sapma (karşılaştırılan günler)": ("—" if oz["sapma_pct"] is None else f"%{oz['sapma_pct']:+.1f}".replace(".", ",")),
+                             "Karşılaştırılan / kısmi gün": f"{kr.get('ortak_gun', oz['ortak_gun'])} / {kr.get('kismi_gun', 0)} (kısmi gün: gündüz ölçümü eksik, karşılaştırma dışı)",
+                             "Üretim, bütün dönem (kWh)": _kwh(oz["uretim_kwh"]), "Beklenen P50, bütün dönem (kWh)": _kwh(oz["beklenen_kwh"]),
                              "Veri kapsamı": f"{oz['saat']}/{oz['beklenen_saat']} saat (%{oz['kapsam_pct'] or 0:.0f})", "Olay": f"{oz['olay']} ({oz['ariza']} arıza/hasar)",
                              "Kullanılabilirlik (olay kaydı)": ("—" if not v["kullanilabilirlik"] else f"%{v['kullanilabilirlik']['oran'] * 100:.1f}".replace(".", ",")),
                              "PR (temel)": ("ölçülen düzlem ışınımı yok" if not v["pr"] else f"{v['pr']['pr']:.3f}".replace(".", ",")),
@@ -268,7 +354,9 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
         g = pd.DataFrame(v["gunler"]).rename(columns={"gun": "Gün", "kwh": "Üretim (kWh)", "saat": "Saat", "p50_kwh": "Beklenen P50 (kWh)", "p10_kwh": "P10", "p90_kwh": "P90", "sapma_pct": "Sapma %"})
         bol.append(("Günlük üretim ve beklenti", g))
     if v["aylar"]:
-        a = pd.DataFrame(v["aylar"]).rename(columns={"ay": "Ay", "uretim_kwh": "Üretim (kWh)", "beklenen_kwh": "Beklenen P50 (kWh)", "saat": "Saat", "gun": "Gün", "sapma_pct": "Sapma %"})
+        a = pd.DataFrame(v["aylar"]).rename(columns={"ay": "Ay", "uretim_kwh": "Üretim, bütün ay (kWh)", "beklenen_kwh": "Beklenen P50, bütün ay (kWh)", "saat": "Saat", "gun": "Gün",
+                                                      "uretim_ortak_kwh": "Üretim, karşılaştırılan günler (kWh)", "beklenen_ortak_kwh": "Beklenen P50, karşılaştırılan günler (kWh)",
+                                                      "ortak_gun": "Karşılaştırılan gün", "kismi_gun": "Kısmi gün", "sapma_pct": "Sapma % (karşılaştırılan günler)"})
         bol.append(("Aylık üretim ve beklenti", a))
     if v.get("kaynak_niteligi"):   # v2.559 (V4): veri kaynağı niteliği tablosu
         kn = v["kaynak_niteligi"]; satirlar = [{"Kaynak": x["etiket"], "Nitelik": "üretim serisi (geçerli)", "Saat": x["saat"]} for x in kn["uretim_serisi"]]
@@ -299,7 +387,10 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
         bol.append(("Finansal etki özeti (Finansal Etki Merkezi)", ft))
         bol.append(("Finansal etki notu", f"{fi['durum']}: toplam {_tl(fi['toplam_tl'])} net ({fi['nitelik_ad']}; {fi['isaret']}). Planlanan {fi['planlanan_mwh']} MWh, gerçekleşen {fi['gerceklesen_mwh']} MWh"
                     + (f", fark %{fi['sapma_pct']}" if fi.get("sapma_pct") is not None else "") + ". " + (f"Gece kaydı {fi['hesap_zamani']}." if fi.get("kayitli") else "Anlık hesap.")
-                    + (" Gözlemler: " + " ".join(fi["oneriler"]) if fi.get("oneriler") else "") + " Resmî uzlaştırma belgesi değildir; ayrıntı Finansal etki sayfası ve şablon raporunda."))
+                    + (" Gözlemler: " + " ".join(fi["oneriler"]) if fi.get("oneriler") else "")
+                    + (f" {fi['on_hesap']['etiket']}: {fi['on_hesap']['donem']['bas']}–{fi['on_hesap']['donem']['bit']} teslim günlerinin enerji dengesizlik tutarı "
+                       f"({_tl(fi['on_hesap'].get('tutar_tl'))}) rapor toplamına KATILMADI; toplam bu yüzden kesin değildir." if fi.get("on_hesap") else "")
+                    + " Resmî uzlaştırma belgesi değildir; ayrıntı Finansal etki sayfası ve şablon raporunda."))
     elif fi and fi.get("hata"):
         bol.append(("Finansal etki özeti", f"Hesap alınamadı: {fi['hata']}"))
     if v["pr"]:

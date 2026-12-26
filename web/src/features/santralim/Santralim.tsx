@@ -3,7 +3,7 @@ import { ALARM_KURALI } from "../../lib/alarmSozluk";
 import type { ReactNode } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { useGorunur } from "../../lib/gorunur";
-import type { PrKarti, Saglik, AlarmKurallari, FizikTerimleri, FizikOnizleme, Kullanilabilirlik, Tarife, Yekdem, Sensorler, Sensor, Depolama, Kirlenme, VeriYolu, VeriYoluOzet, VeriYoluSinama, GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikSonuc, PilotDurum, EdgeToplayici, EdgeToplayiciYeni } from "../../api/types";
+import type { PilotHazirlik, MeteoTercih, PrKarti, Saglik, AlarmKurallari, FizikTerimleri, FizikOnizleme, Kullanilabilirlik, Tarife, Yekdem, Sensorler, Sensor, Depolama, Kirlenme, VeriYoluOzet, VeriYoluSinama, GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikSonuc, PilotDurum, EdgeToplayici, EdgeToplayiciYeni } from "../../api/types";
 import { SEGMENTLER } from "../../api/types";
 import type { BildirimBilgisi } from "../../api/types";   // G4-B (K-A)
 /** G4-B (K-A): bildirim kesinliği sözcükleri — «doğrulanamadı» kesin hüküm değildir. */
@@ -11,13 +11,18 @@ const KESINLIK_AD: Record<string, string> = { dogrulandi: "doğrulandı", kismen
 import type { UevcbArama } from "../../api/types";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi } from "../../api/client";
+import { yerelGun } from "../../lib/takvim";   // T4.5-C (F-16)
+import { golgeMetni, modelDurumu, SAPMA_ETIKETI, SAPMA_NOTU } from "../../lib/modEtiketi";   // K2 (§70 F2): servis edilen mod kalibrasyon kaydından çıkarılmaz
 import type { SantralOzeti, TahminSerisi, GunesYolu, SaatAyMatrisi } from "../../api/types";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
-import { Kart, Kpi, Sayfa, sayiTr, sayiTrN, gucTr, enerjiTr, isiTonu, isiMetni, YerTutucu, VeriDurumu, Katla } from "../sayfalar/parcalar";
+import { Bilgi, Kart, Kpi, sayiTr, sayiTrN, gucTr, enerjiTr, YerTutucu, VeriDurumu, Katla } from "../sayfalar/parcalar";
 import { type ActualPoint, type ForecastPoint, type Plant } from "../sayfalar/ProductionForecastChart";
 import { TahminGrafigiSecici } from "../../grafik/bilesen/secici";   // 29.11 grafik-p0: yeni grafik katmanı (A/B seçici)
 import { Meta } from "../../lib/Meta";
+import { gunKapsamiNotu, haftaKapsamiNotu } from "../../lib/durum";   // Paket 7 (T-02): gün kapsamı notu sunucunun sözlüğünden
+import type { MeteoKaynaklar, MeteoPlan, MeteoBilesen, KalibrasyonCalistirSonuc, KalibrasyonOzeti, PencereDurumu, DeneyDurum, MeteoOneri, KanitSonucu, MeteoLiteratur } from "../../api/types";   // 08.12 M2 (Adaptif Meteoroloji); 09.12 M3 deney; 09.12 M4 kanıt
+import { BILESEN_ETIKETI, PLAN_OTOMATIK, atiflar, kunyeSatirlari, planDogrula, planOtomatikMi, secenekler, planOzeti, deneySatirlari, metrikMetni, oneriMetni, literaturPlani, onerilenMi, planEsitMi, literaturOzeti, literaturSatirlari } from "../../lib/meteoPlan";   // 08.12 M2 + 09.12 M3 + M4
 
 /** 29.10 dil turu — alarm kuralı adları ve açıklamaları (arka uç KURAL_ETIKET ile aynı; sunucu etiket göndermese de kod görünmez).
  *  test/panel/alarm-sozluk.test.ts arka uçla kıyaslar. */
@@ -41,29 +46,16 @@ function ayrintiGovdesi(acik: string | null, id: string, icerik: ReactNode) {
 /** v2.543 (P9): depolama bağlantı şekli seçenekleri — ext/turkiye/depolama.KONFIGURASYONLAR ile birebir (sunucu yanıtı varsa o esas). */
 const DEPOLAMA_KONF: Record<string, string> = { ek1a: "EK-1a — üretim barası; depolama ayrı kolda", ek1b: "EK-1b — aynı barada birden çok depolama ünitesi", ek1c: "EK-1c — iki üretim barası, ayrı trafo ve ölçü",
   ek1c_dagitim: "EK-1ç — dağıtım şebekesine bağlantı", ek2: "EK-2 — üretim ve depolama ayrı trafo ve ölçüyle" };
-/** v2.542 (P8b-2, IH-092): sensör envanteri seçenekleri — performans_service.SENSOR_TURLERI / OLCUMLER ile birebir (sunucu yanıtı varsa o esas). */
-const SENSOR_TURLERI: Record<string, string> = { piranometre: "Piranometre (termopil)", referans_hucre: "Referans hücre (fotovoltaik)", uydu: "Uydu türevli ışınım (saha sensörü değil)",
-  modul_sicaklik: "Modül sıcaklık sensörü", meteo_istasyonu: "Meteoroloji istasyonu (hava sıcaklığı, rüzgâr)" };
-const OLCUMLER: Record<string, string> = { poa: "düzlem-içi ışınım (POA)", ghi: "yatay ışınım (GHI)", t_module: "modül sıcaklığı", t_air: "hava sıcaklığı", wind: "rüzgâr hızı" };
-const OLCUM_SECENEKLERI: Record<string, string[]> = { piranometre: ["poa", "ghi"], referans_hucre: ["poa", "ghi"], uydu: ["ghi", "poa"], modul_sicaklik: ["t_module"], meteo_istasyonu: ["t_air", "wind"] };
-const SENSOR_DURUM: Record<string, string> = { gecti: "Vadesi geçti", yaklasiyor: "Vade yaklaşıyor", uygun: "Uygun", tarih_yok: "Tarih yok" };
 const KAL_DURUM: Record<string, string> = { gecti: "kalibrasyon vadesi geçti", yaklasiyor: "kalibrasyon vadesi yaklaşıyor", uygun: "kalibrasyon uygun", tarih_yok: "kalibrasyon tarihi yok" };
-type SensorForm = { tur: string; olcum: string; marka_model: string; seri_no: string; sinif: string; kalibrasyon_tarihi: string; periyot: string };
-const SENSOR_FORM_BOS: SensorForm = { tur: "piranometre", olcum: "poa", marka_model: "", seri_no: "", sinif: "", kalibrasyon_tarihi: "", periyot: "24" };
-const gunKisa = (iso: string) => tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso.slice(0, 10) + "T00:00:00"));
-const anKisa = (iso: string) => tarihBicimi("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));   // v2.557: çekiş/alınma anı (yerel saat)
-/** 08.11 inceleme II (faz 4): bağlantı sınaması durum adları — anlık sonuç ve kalıcı «son sınama» satırı aynı sözlüğü kullanır */
-/** v2.641 (02A-B10): ölçüm sınırı seçenekleri — kaynak kıyası ve referans kıyası aynı listeyi kullanır (api kaynak_secim.SINIR_ETIKET ile birebir) */
-const SINIR_SECENEK = [["inverter_ac", "inverter AC çıkışı"], ["plant_gross_ac", "tesis brüt AC"], ["pcc_net", "bağlantı noktası net"], ["settlement", "uzlaştırma sayacı"]] as const;
+/** 13.12 K-3: pencere sınıfı etiketi — iki sınıf ayrı adlandırılır, doğruluk/üstünlük iddiası yok. */
+const pencereEtiketi = (sinif: string) => sinif === "tarihsel" ? "tarihsel kalibrasyon (geçmiş dönem, dış meteo zinciri)" : sinif === "operasyonel" ? "operasyonel kalibrasyon (işletme dönemi, kendi hava tahmini arşivi)" : sinif;
 /** v2.641 (02B-B10): kirlenme modelinin sayısal terimleri (API'de vardı, UI'da yoktu); aralıklar fizik_service.SAYISAL ile birebir */
 const FT_SAYISAL = {
   soiling_gunluk_kayip: { etiket: "Günlük kirlenme kaybı (oran)", aralik: "0–0,02", ornek: "örn. 0,002", ipucu: "Yağışsız her gün biriken kayıp oranı; 0,002 = günde %0,2" },
   soiling_temizleme_mm: { etiket: "Temizleyen yağış (mm/gün)", aralik: "0,5–30", ornek: "örn. 5", ipucu: "Bu eşiği aşan günlük yağış birikimi sıfırlar" },
   soiling_baslangic: { etiket: "Başlangıç kirlenmesi (oran)", aralik: "0–0,3", ornek: "örn. 0,02", ipucu: "Serinin başındaki birikmiş kayıp oranı" },
 } as const;
-const KAYNAK_ETIKET: Record<string, string> = { fusionsolar: "FusionSolar bulutu", scada_dosya: "SCADA dosyası", sayac_dosya: "sayaç dosyası", iec104: "IEC 104", modbus_sunspec: "Modbus / SunSpec", epias_seffaflik: "EPİAŞ Şeffaflık", bulut: "bulut API" };   // v2.550: gölge kartı; kod müşteri yüzüne çıkmaz
-const SINAMA_ETIKET: Record<string, string> = { ok: "bağlantı başarılı", kismi: "cihaza erişildi, inverter modeli yok", veri_modeli_yok: "cihaza erişildi, veri modeli desteklenmiyor", protokol_yaniti_yok: "istasyona ulaşıldı, 104 onayı yok", kimlik_hatasi: "kimlik doğrulanamadı", saglayici_desteklenmiyor: "sağlayıcı desteklenmiyor", saglayici_kapandi: "üretici API'si kapandı", onay_yok: "onay yok", adres_reddedildi: "adres reddedildi", ayar_hatasi: "ayar hatası", baglanti_hatasi: "ulaşılamadı" };
-const tarihSaatKisa = (iso: string) => tarihBicimi("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(new Date(iso));   // 08.11 inceleme II: değerlendirme anı
+const tarihSaatKisa = (iso: string) => zamanTr(iso);   // T4.5-Ek: piyasa saati, «TSİ» etiketli   // 08.11 inceleme II: değerlendirme anı
 /** Alarm kuralları konuya göre gruplanır; sözlükte olmayan yeni kural son gruba düşer (etiket bozulmaz). */
 const KURAL_GRUPLARI: { ad: string; kurallar: string[] }[] = [
   { ad: "Veri ve model", kurallar: ["veri_gelmedi", "skill_dustu", "iletisim_kesintisi", "pr_dustu", "clipping_orani_yuksek", "kullanilabilirlik_dustu", "sensor_kalibrasyon"] },
@@ -107,9 +99,10 @@ const ESIK_ALANLARI: { k: string; etiket: string; yuzde?: boolean; aralik: strin
   { k: "ariza_esik", etiket: "Arıza sayacı (adet)", aralik: "1–30" },
   { k: "sayac_eksik_esik_saat", etiket: "Eksik sayaç saati (adet)", aralik: "1–744" },   // v2.526 (P7b)
 ];
-import { sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr } from "../../lib/bicim";   // v2.641: dosyadaki yerel tarife sayiOku ile çakışmasın
+import { sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr, zamanTr, saatDilimiEtiketi } from "../../lib/bicim";   // v2.641: dosyadaki yerel tarife sayiOku ile çakışmasın
 import { rolum } from "../../api/client";   // v2.641: izleyici rolünde yazma kontrolleri pasif
-import { simdiDegeri, simdiGercekSon, dilimle } from "../sayfalar/tahminPencere";
+import { yillikArtisNotu } from "../../lib/tarifeMetin";   // T4.6 (B6): yıllık artış ve baz yılı varsayımı ekranda açık yazılır
+import { simdiDegeri, simdiGercekSon } from "../sayfalar/tahminPencere";
 import { useT0 } from "../../lib/useT0";   // G4-C1: kadran son tamamlanmış saatin ölçümü
 /** G4-C1 (QA İ-2): kadran ve not — veri türüne göre ad; sentetik/arşiv «SCADA ölçümü» denmez. */
 const OLCUM_ADI: Record<string, string> = { canli: "SCADA ölçümü", sentetik: "sentetik veri", tarihsel_arsiv: "arşiv verisi", yok: "ölçüm" };
@@ -117,23 +110,29 @@ const OLCUM_ADI: Record<string, string> = { canli: "SCADA ölçümü", sentetik:
 const AYAR_OKUNMADI = "Santral ayarları henüz okunmadı; birkaç saniye sonra yeniden deneyin.";
 const OLCUM_NOTU: Record<string, string> = { sentetik: "Gerçekleşen seri sentetik veridir; canlı ölçüm olarak okunmamalı.", tarihsel_arsiv: "Gerçekleşen seri tarihsel arşiv verisidir; canlı ölçüm olarak okunmamalı." };
 import { Cubuklar } from "./Cubuklar";
+import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporTabanEkseni } from "../../grafik/rapor";
+// UI03 (24.12.2026): 4 sekmeli kokpit — sunum bileşenleri (KokpitParcalari.tsx), saf hesap (kokpitHesap.ts) ve yalnız jetonlardan kurulu stil (santralim.css)
+import "./santralim.css";
+import "./veriSaha.css";
+import { VeriSahaSekmesi } from "./VeriSaha";
+import { PILOT_DURUM, SENSOR_FORM_BOS, baglantiFormu, gunKisa, hedefFormu, hedefGovdesi, type SensorForm } from "./veriSahaHesap";   // Faz 1: sekmenin sözlükleri ve saf hesapları ortak modülde
+import type { EpiasUretim } from "../../api/types";
+import { IsiMatrisi, KpiSeridi, Parcali, SantralBasligi, SekmeCubugu, VeriDefteri, type KpiHucresi } from "./KokpitParcalari";
+import { SEKMELER, aylikDenetle, aylikOlcek, gunGerceklesenKwh, gunPenceresi, profilDenetle, sekmeAdresi, sekmeOku, seriDenetle, veriDefteri, type IsiKipi, type SantralSekme } from "./kokpitHesap";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
+/** UI03: sekme paneli kimliği (sekme düğmeleri aria-controls ile buna bağlanır). */
+const PANEL_ID = "snt-panel";
 
 /** v2.200 (D imzasi): 7 gunluk gorunum — cubuk yerine profilli tablo.
  *  Gun-ici profil 16 gunluk saatlik P50'den turetilir (dilimleme istemcide,
  *  Tahminler kalibi); toplam MWh API'nin kendi gunluk degeridir. Tum gunler
  *  AYNI olcekle cizilir — profiller karsilastirilabilir kalsin. */
-/** 10.11 inceleme: tür düzeyindeki «bağlantı henüz kurulmadı» etiketi, santralin kendi bağlantı durumuyla çelişmesin.
- *  Santralin beyan ettiği türde tek durum kodu (baglanti_durumu) gösterilir; diğer türlerde tür etiketi kalır. */
 // v2.640: EAK kaynağı müşteri etiketi (iç kod «kurulu_guc» mesaja sızıyordu) ve MW altı güçte kW gösterimi («0,00 MW» yerine «2 kW»)
 const EAK_KAYNAK_ETIKET: Record<string, string> = { kurulu_guc: "kurulu güç", ac_tavani: "AC sınırı", eak_alani: "EAK alanı", gecici: "geçici kısıt", olay: "olay kaydı" };
+const PILOT_ALAN_ETIKET: Record<string, string> = { panel_tipi: "Panel tipi", bifasiyal: "Bifasiyal", izleyici: "İzleyici", ac_siniri_kw: "AC sınırı", olcum_siniri: "Ölçüm sınırı", devreye_alma_tarihi: "Devreye alma tarihi" };
 function eakKaynakEtiketi(kaynak: string): string { return kaynak.split("+").map((p) => EAK_KAYNAK_ETIKET[p] ?? p).join(" + "); }
 function eakGucMetni(mw: number): string { return mw >= 1 ? `${sayiTr(mw, 2)} MW` : `${sayiTr(Math.round(mw * 1000))} kW`; }
 
-function yolDurumu(vy: VeriYoluOzet, y: VeriYolu): { etiket: string; ok: boolean } {
-  if (y.durum === "kurulmadi" && vy.beyan?.tur === y.tur && vy.baglanti_durumu) return { etiket: vy.baglanti_durumu.etiket, ok: vy.baglanti_durumu.kod === "veri_akisi" || vy.baglanti_durumu.kod === "veri_akisi_toplayici" };   // v2.640: toplayıcı akışı ayrı kod
-  return { etiket: y.durum_etiketi, ok: y.durum === "mevcut" };
-}
-const buyukBas = (s: string) => (s ? s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) : s);
 function gunAnahtari(ms: number, tz: string): string {
   return tarihBicimi("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 }
@@ -181,16 +180,35 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const [altRef, altGorunur] = useGorunur<HTMLElement>();
   const [pr, setPr] = useState<PrKarti | null>(null);   // v2.249
   const [seri, setSeri] = useState<TahminSerisi | null>(() => bellekten.tahmin(plantId, "16d") ?? null);
+  // K2 (§70 F2): servis edilen mod YALNIZ tahmin yanıtından, kalibrasyon kaydından ÇIKARILMAZ. Önce Kabuk üst şeridiyle aynı bellek (fetch yanıtı);
+  // yoksa bu sayfanın kendi tahmin yanıtı (`seri.mod`/`kosu_zamani` = yanıtın mode/run_at alanları; örnek kipte tek kaynak). `seri` değişince tazelenir.
+  const servis = useMemo(() => bellekten.servisModu(plantId) ?? (seri ? { plant_id: plantId, mod: seri.mod, kosu_zamani: seri.kosu_zamani } : undefined), [plantId, seri]);
+  const md = useMemo(() => modelDurumu(o?.mod ?? null, servis, plantId, Date.now()), [o?.mod, servis, plantId]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [gy, setGy] = useState<GunesYolu | null>(null);
   const [sam, setSam] = useState<SaatAyMatrisi | null>(null);
   const { n, oku } = useTema();
   const ds = useDamgaSurumu();   // 26.10 eşzamanlama: damga (yeni koşu/ölçüm/fiyat/iş) değişince veri efektleri yeniden koşar
+  // UI03 (24.12.2026): 4 sekme. Sekme adres sorgusuyla eşlenir (?sekme=profil; varsayılan sekmede anahtar yazılmaz) ve yalnız ETKİN sekmenin paneli
+  // bağlanır: bölge verileri mevcut görünürlük kapılarıyla (santralRef / ayarRef / altRef) o sekme açılınca istenir. Form durumu bu bileşende
+  // yaşadığı için sekme değişimi kaydedilmemiş girdiyi silmez. Sağlayıcı dönüşü (?bulut_oauth=) sonucu veri sekmesinde gösterildiği için orada açılır.
+  const [sekme, setSekme] = useState<SantralSekme>(() => (new URLSearchParams(window.location.search).has("bulut_oauth") ? "veri" : sekmeOku(window.location.search)));
+  const [gunSecim, setGunSecim] = useState<"bugun" | "yarin">("bugun");
+  const [isiKipi, setIsiKipi] = useState<IsiKipi>("guc");
+  const [epias, setEpias] = useState<EpiasUretim | null | undefined>(undefined);   // undefined = okunuyor, null = alınamadı
+  const [seriYok, setSeriYok] = useState(false); const [samYok, setSamYok] = useState(false);   // boş durum ile yükleniyor durumu ayrılır
+  useEffect(() => { setEpias(undefined); setSeriYok(false); setSamYok(false); }, [plantId]);
+  useEffect(() => { api.epiasUretim(plantId).then((v) => { if (plantRef.current === plantId) setEpias(v); }).catch(() => { if (plantRef.current === plantId) setEpias(null); }); }, [plantId, ds]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {   // App'in #sayfa/santral eşlemesi aynı çizimde koşar; sorgu onun ardından yazılır (replaceState: geçmişe kayıt eklemez)
+    const z = window.setTimeout(() => { const l = window.location; const hedef = sekmeAdresi(l.pathname, l.search, l.hash, sekme); if (hedef !== l.pathname + l.search + l.hash) history.replaceState(history.state, "", hedef); }, 0);
+    return () => window.clearTimeout(z);
+  }, [sekme, plantId]);
+  useEffect(() => () => { const l = window.location; history.replaceState(history.state, "", sekmeAdresi(l.pathname, l.search, l.hash, null)); }, []);   // sayfadan çıkınca sorgu anahtarı kalmaz
   const [oHata, setOHata] = useState(false);   // 26.10 denetim-3: özet alınamazsa iskelet sonsuza dek kalıyordu (yakalanmamış ret)
   useEffect(() => { setO(bellekten.ozet(plantId) ?? null); setOHata(false);
     api.ozet(plantId).then((v) => { if (plantRef.current === plantId) setO((e) => ayniysaEskisi(e, v)); }, () => { if (plantRef.current === plantId) setOHata(true); }); }, [plantId, ds]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setSeri(bellekten.tahmin(plantId, "16d") ?? null); api.tahmin(plantId, "16d").then((v) => { if (plantRef.current === plantId) setSeri((e) => ayniysaEskisi(e, v)); }).catch(() => {}); }, [plantId, ds]);   // eslint-disable-line react-hooks/exhaustive-deps   // v2.365: kosusuz santralda 404 gurultusuz // v2.166: D1 — tam seri cek, istemcide "24h" dilimle (Tahminler kalibi)
+  useEffect(() => { setSeri(bellekten.tahmin(plantId, "16d") ?? null); api.tahmin(plantId, "16d").then((v) => { if (plantRef.current === plantId) { setSeri((e) => ayniysaEskisi(e, v)); setSeriYok(false); } }).catch(() => { if (plantRef.current === plantId) setSeriYok(true); }); }, [plantId, ds]);   // eslint-disable-line react-hooks/exhaustive-deps   // v2.365: kosusuz santralda 404 gurultusuz // v2.166: D1 — tam seri cek, istemcide "24h" dilimle (Tahminler kalibi)
   useEffect(() => { if (!altGorunur) return; api.gunesYolu(plantId).then((v) => { if (plantRef.current === plantId) setGy(v); }).catch(() => {}); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!altGorunur) return; api.saatAyMatrisi(plantId).then((v) => { if (plantRef.current === plantId) setSam(v); }).catch(() => {}); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!altGorunur) return; api.saatAyMatrisi(plantId).then((v) => { if (plantRef.current === plantId) { setSam(v); setSamYok(false); } }).catch(() => { if (plantRef.current === plantId) setSamYok(true); }); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.pr(plantId).then((v) => { if (plantRef.current === plantId) setPr(v); }).catch(() => {}); }, [plantId, ds]);   // eslint-disable-line react-hooks/exhaustive-deps   // v2.249
   const [sg, setSg] = useState<Saglik | null>(null);   // v2.256
   const [seg, setSeg] = useState<{ segment: string | null; dengesizlik_sahibi: string | null; bildirim?: BildirimBilgisi } | null>(null);   // v2.260; G4-B bildirim muhatabı
@@ -336,7 +354,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     if (Object.keys(sinifYeni).length) zincir = zincir.then(() => api.santralSinifiAyarla(hedef, sinifYeni).then((r) => { if (!ayni()) return; setSinif({ santral_turu: r.santral_turu, veri_turu: r.veri_turu }); setSinifSecim({}); }));
     zincir.then(() => { if (ayni()) setSegMesaj("Kaydedildi"); }).catch((err) => { if (ayni()) setSegMesaj(`Kaydedilemedi: ${String((err as Error).message ?? err)}`); }).finally(() => { if (ayni()) setSegYolda(false); });
   };
-  const pilotKapi = (kod: string, tamam: boolean) => { const n = tamam ? window.prompt("Beyan notu (isteğe bağlı): izin belgesi, tarih, kişi", "") : null; if (tamam && n === null) return; setRefMesaj(null); api.pilotKapi(plantId, kod, { tamam, aciklama: n || null }).then(setPilot).catch((e) => setRefMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`)); };   // v2.641: hata artık görünür
+  const pilotKapi = (kod: string, tamam: boolean, aciklama: string | null) => { setRefMesaj(null); api.pilotKapi(plantId, kod, { tamam, aciklama }).then(setPilot).catch((e) => setRefMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`)); };   // v2.641: hata artık görünür · Faz 1: beyan notu satır içi alandan gelir (tarayıcı istem penceresi kalktı)
   const [refSaatSonu, setRefSaatSonu] = useState(false);   // v2.640: portal dışa aktarımında damga saat SONU ise 1 saat geri alınır
   const pilotRef = (dosya: File | null) => { if (!dosya) return; setRefMesaj("kıyaslanıyor…"); api.pilotReferans(plantId, dosya, refSinirEtkin, refSaatSonu).then(() => { setRefMesaj(null); pilotYukle(); }).catch((e) => setRefMesaj(`Kıyaslanamadı: ${String((e as Error).message ?? e)}`)); };
   const edgeOlustur = () => { const ad = window.prompt("Toplayıcı adı (ör. Kabin A)", "saha toplayıcısı"); if (ad === null) return; api.edgeToplayiciOlustur(plantId, ad || "saha toplayıcısı").then((r) => { setEdgeYeni(r); pilotYukle(); }).catch((e) => setRefMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`)); };
@@ -364,6 +382,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     .catch((e) => setBkSonuc({ durum: "hata", kaydedildi: false, aciklama: String((e as Error).message ?? e) })); };
   const [bkKiyasMesaj, setBkKiyasMesaj] = useState<{ sg: string; metin: string } | null>(null);   // v2.565: birim kıyası yükleme durumu · 10.11 inceleme: hangi sağlayıcıya ait olduğunu taşır
   const bkAyarla = (sg: string, g: { cekis_acik?: boolean; birim_dogrulandi?: boolean }) => { setBkKiyasMesaj(null); api.bulutKimlikAyarla(plantId, sg, g).then(bkYukle).catch((e) => setBkKiyasMesaj({ sg, metin: String((e as Error).message ?? e) })); };
+  const bkSantralSec = (sg: string, disKimlik: string) => { api.bulutKimlikAyarla(plantId, sg, { dis_kimlik: disKimlik }).then(() => { setBkOAuth(null); bkYukle(); }).catch(() => {}); };   // v2.564: ertelenmiş seçim
   const bkKiyas = (sg: string, dosya: File | null) => { if (!dosya) return; setBkKiyasMesaj({ sg, metin: "kıyaslanıyor…" }); api.bulutBirimKiyas(plantId, sg, dosya).then((r) => { setBkKiyasMesaj(r.isaret_kaldirildi ? { sg, metin: "«Birim doğrulandı» işareti kaldırıldı: yeni kıyas belge yorumunu doğrulamadı. Saatler kaynak kıyasına yazılmıyor." } : null); bkYukle(); }).catch((e) => setBkKiyasMesaj({ sg, metin: `Kıyaslanamadı: ${String((e as Error).message ?? e)}` })); };
   const bkSil = (sg: string) => { if (!window.confirm("Kayıtlı kimlik silinsin mi? Düzenli çekiş durur; çekilmiş saatler kalır.")) return; api.bulutKimlikSil(plantId, sg).then(() => { setBkSonuc(null); setBkDegistir(false); bkYukle(); }).catch((e) => setBkKiyasMesaj({ sg, metin: `Silinemedi: ${String((e as Error).message ?? e)}` })); };
   const vyBulutSina = () => { setVyMesaj(null); setSinama("bekliyor"); api.veriYoluBulutSina(plantId, { saglayici: vyf.saglayici, kimlik: Object.fromEntries(Object.entries(bulutKimlik).filter(([, v]) => v)), bolge: bulutBolge })
@@ -375,12 +394,11 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const [noktaMesaj, setNoktaMesaj] = useState<string | null>(null);   // v2.554 (S4)
   const vyNoktaYukle = (dosya: File | null) => { if (!dosya) return; setNoktaMesaj("yükleniyor…"); api.veriYoluNoktaTablosu(plantId, dosya).then((r) => { setNoktaMesaj(`${sayiTr(r.n)} IOA yüklendi (${r.alanlar.join(", ")})`); api.veriYolu(plantId).then((v) => { if (v) setVy(v); }).catch(() => {}); }).catch((e) => setNoktaMesaj(`Yüklenemedi: ${String((e as Error).message ?? e)}`)); };
   const vySina = () => { setVyMesaj(null); setSinama("bekliyor"); api.veriYoluSina(plantId).then((r) => { setSinama(r); api.veriYolu(plantId).then((v) => { if (v) setVy(v); }).catch(() => {}); }).catch((e) => setSinama({ durum: "baglanti_hatasi", zaman: new Date().toISOString(), aciklama: String((e as Error).message ?? e) })); };   // 08.11 inceleme II: sonuç kalıcı yazıldığı için aşamalar hemen yenilenir
-  const vyDoldur = (v: VeriYoluOzet | null) => { setVy(v); setVyf(v?.beyan ? { tur: v.beyan.tur, saglayici: v.beyan.saglayici ?? "", periyot: v.beyan.periyot_dk != null ? String(v.beyan.periyot_dk) : "", onay: v.beyan.salt_okuma_onayi, not: v.beyan.not ?? "", cekis: !!v.beyan.ornekleme_acik, startdt: !!v.beyan.startdt_onayi } : { tur: "", saglayici: "", periyot: "", onay: false, not: "", cekis: false, startdt: false }); };   // seçim kaldırılınca form da sıfırlanır
-  const vybDoldur = (v: VeriYoluOzet | null) => { const b = v?.beyan?.baglanti; setVyb(b ? { host: b.host, port: String(b.port), birim: String(b.birim ?? 1), zaman: b.zaman_asimi_sn != null ? String(b.zaman_asimi_sn) : "", profil: b.profil ?? "sunspec", ca: v?.beyan?.iec104?.ca != null ? String(v.beyan.iec104.ca) : "1", cihazlar: (b.cihazlar ?? []).map((c) => String(c.birim)).join(", ") } : { host: "", port: v?.beyan?.tur === "iec104" ? "2404" : "502", birim: "1", zaman: "", profil: "sunspec", ca: "1", cihazlar: "" }); setSinama(null); };   // v2.549 (D3): zaman aşımı bağlantı başına
+  const vyDoldur = (v: VeriYoluOzet | null) => { setVy(v); setVyf(hedefFormu(v)); };   // seçim kaldırılınca form da sıfırlanır
+  const vybDoldur = (v: VeriYoluOzet | null) => { setVyb(baglantiFormu(v)); setSinama(null); };   // v2.549 (D3): zaman aşımı bağlantı başına
   const vyKaydet = (sil = false) => {
     setVyMesaj(null);
-    api.veriYoluAyarla(plantId, sil ? { tur: null } : { tur: vyf.tur || null, saglayici: vyf.saglayici || null, periyot_dk: vyf.periyot ? Number(vyf.periyot) : null, salt_okuma_onayi: vyf.onay, not: vyf.not || null, ornekleme_acik: vyf.cekis, startdt_onayi: vyf.tur === "iec104" && vyf.onay && vyf.startdt, iec104: vyf.tur === "iec104" ? { ca: vyb.ca ? Number(vyb.ca) : 1 } : null,
-      baglanti: (vyf.tur === "modbus_sunspec" || vyf.tur === "iec104") && vyb.host.trim() ? { host: vyb.host.trim(), port: vyb.port ? Number(vyb.port) : null, birim: vyf.tur === "modbus_sunspec" && vyb.birim ? Number(vyb.birim) : null, zaman_asimi_sn: vyb.zaman ? Number(vyb.zaman) : null, profil: vyf.tur === "modbus_sunspec" ? vyb.profil || "sunspec" : null, cihazlar: vyf.tur === "modbus_sunspec" && vyb.cihazlar.trim() ? vyb.cihazlar.split(/[,;\s]+/).filter(Boolean).map((x) => ({ birim: Number(x) })) : undefined } : null })
+    api.veriYoluAyarla(plantId, sil ? { tur: null } : hedefGovdesi(vyf, vyb))
       .then((r) => { vyDoldur(r); vybDoldur(r); setVyMesaj(r.beyan ? `Kaydedildi: hedeflenen veri kaynağı ${r.hedef?.kisa ?? r.beyan.tur}.${r.beyan.tur === "modbus_sunspec" && r.beyan.baglanti ? " Ayarlar kaydedildi; bağlantı henüz sınanmadı — «Bağlantıyı sına» ile doğrulayın." : ""}` : "Kaydedildi: hedeflenen veri kaynağı seçimi kaldırıldı."); })
       .catch((e) => setVyMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`));
   };
@@ -451,6 +469,92 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
       kalibrasyon_tarihi: s.kalibrasyon_tarihi ?? null, kalibrasyon_periyodu_ay: s.kalibrasyon_periyodu_ay ?? 24, not: s.not ?? null })))
       .then((r) => { setSens(r); setSf(SENSOR_FORM_BOS); setSensMesaj(`Kaydedildi: ${sayiTr(r.sensorler.length)} sensör; ışınım kaynağı: ${r.isinim.etiket}.`); })
       .catch((e) => setSensMesaj(String((e as Error).message ?? e)));
+  };
+  // 08.12 M2 (Adaptif Meteoroloji): hava verisi kaynak seçimi + kalibrasyonu çalıştırma (editor/admin; açık onay; sunucu planı doğrular)
+  const [mkay, setMkay] = useState<MeteoKaynaklar | null | undefined>(undefined);
+  const [kalOz, setKalOz] = useState<KalibrasyonOzeti | null | undefined>(undefined);
+  // 17.12 (§51/§52) pilot alım sertleştirme: santral bilgisi tamlığı + devreye alma rampası (yalnız rapor); onay ALAN BAZINDA ve DEĞERE BAĞLI
+  const [pilotHaz, setPilotHaz] = useState<PilotHazirlik | null | undefined>(undefined);
+  const [pilotOnayDurum, setPilotOnayDurum] = useState<string | null>(null);
+  const [pilotGirdi, setPilotGirdi] = useState<Record<string, string>>({});   // alan → kullanıcı girdisi (panel_tipi, izleyici, devreye_alma_tarihi)
+  useEffect(() => { setPilotHaz(undefined); setPilotOnayDurum(null); setPilotGirdi({}); api.pilotHazirlik(plantId).then((v) => { if (plantRef.current === plantId) setPilotHaz(v); }).catch(() => { if (plantRef.current === plantId) setPilotHaz(null); }); }, [plantId]);
+  const pilotOnayla = (alan: string, deger?: string) => {
+    setPilotOnayDurum("kaydediliyor…");
+    const govde: { alanlar: string[]; onay: true; degerler?: Record<string, string> } = { alanlar: [alan], onay: true };
+    if (deger) govde.degerler = { [alan]: deger };
+    api.pilotHazirlikOnay(plantId, govde).then(() => api.pilotHazirlik(plantId)).then((v) => { if (plantRef.current !== plantId) return; setPilotHaz(v); setPilotOnayDurum(`${PILOT_ALAN_ETIKET[alan] ?? alan}: onay kaydedildi`); })
+      .catch((e: unknown) => { if (plantRef.current === plantId) setPilotOnayDurum(`onay kaydedilemedi: ${e instanceof Error ? e.message : String(e)}`); });
+  };  const [pencereDurumu, setPencereDurumu] = useState<PencereDurumu | null | undefined>(undefined);   // 13.12 K-3: kayıt olmasa da döner
+  const [plan, setPlan] = useState<MeteoPlan>(PLAN_OTOMATIK);
+  const [donem, setDonem] = useState<"otomatik" | "operasyonel" | "tarihsel">("otomatik");
+  const [onayAdimi, setOnayAdimi] = useState(false);
+  const [kalKosuyor, setKalKosuyor] = useState(false);
+  const [kalSonuc, setKalSonuc] = useState<KalibrasyonCalistirSonuc | null>(null);
+  const [kalHata, setKalHata] = useState<string | null>(null);
+  useEffect(() => { if (!altGorunur) return; api.meteoKaynaklar().then(setMkay).catch(() => setMkay(null)); }, [altGorunur]);
+  useEffect(() => { if (!altGorunur) return; setKalOz(undefined); api.kalibrasyonOzeti(plantId).then((v) => { if (plantRef.current === plantId) setKalOz(v); }).catch(() => { if (plantRef.current === plantId) setKalOz(null); }); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!altGorunur) return; setPencereDurumu(undefined); api.kalibrasyonPencere(plantId).then((v) => { if (plantRef.current === plantId) setPencereDurumu(v); }).catch(() => { if (plantRef.current === plantId) setPencereDurumu(null); }); }, [plantId, altGorunur]);   // 13.12 K-3
+  // M6 (16.12): kayıtlı tercih varsa ekran onunla açılır (yoksa otomatik); kaydetme ayrı ve açık onaylı
+  const [tercih, setTercih] = useState<MeteoTercih | null | undefined>(undefined);
+  const [tercihDurum, setTercihDurum] = useState<string | null>(null);
+  useEffect(() => { setPlan(PLAN_OTOMATIK); setDonem("otomatik"); setOnayAdimi(false); setKalSonuc(null); setKalHata(null); setTercih(undefined); setTercihDurum(null);
+    api.meteoTercih(plantId).then((t) => { if (plantRef.current !== plantId) return; setTercih(t); if (t?.plan) setPlan(t.plan); if (t?.pencere) setDonem(t.pencere); }).catch(() => { if (plantRef.current === plantId) setTercih(null); }); }, [plantId]);
+  const tercihPlani: MeteoPlan = tercih?.plan ?? PLAN_OTOMATIK;
+  const tercihEsit = planEsitMi(plan, tercihPlani) && donem === (tercih?.pencere ?? "otomatik");
+  const tercihKaydet = (otomatik = false) => {
+    const govde = otomatik ? { plan: null, pencere: "otomatik" as const, onay: true as const } : { plan: planOtomatikMi(plan) ? null : plan, pencere: donem, onay: true as const };
+    setTercihDurum("kaydediliyor…");
+    api.meteoTercihKaydet(plantId, govde).then((t) => { setTercih(t); if (otomatik) { setPlan(PLAN_OTOMATIK); setDonem("otomatik"); } setTercihDurum(t.plan || t.pencere !== "otomatik" ? "tercih kaydedildi — aylık otomatik kalibrasyon bu seçimi kullanır" : "otomatik seçime dönüldü ve kaydedildi"); })
+      .catch((e) => setTercihDurum(`kaydedilemedi: ${String((e as Error).message ?? e)}`));
+  };
+  const planHatalari = mkay ? planDogrula(plan, mkay.kaynaklar) : [];
+  const kalCalistir = () => {
+    if (!mkay || planHatalari.length) return;
+    setKalKosuyor(true); setKalHata(null); setKalSonuc(null);
+    api.kalibrasyonCalistir(plantId, { meteo_plan: planOtomatikMi(plan) ? null : plan, pencere: donem, hibrit: false, onay: true })
+      .then((r) => { setKalSonuc(r); setOnayAdimi(false); if (r.durum === "ok") api.kalibrasyonOzeti(plantId).then(setKalOz).catch(() => undefined); })
+      .catch((e) => setKalHata(String((e as Error).message ?? e)))
+      .finally(() => setKalKosuyor(false));
+  };
+  // 09.12 M3: RAPOR-ONLY kaynak karşılaştırması — otomatik plan + en çok 3 elle plan; açık onay; arka plan işi + ilerleme + iptal; kayıt yazmaz
+  const [dPlanlar, setDPlanlar] = useState<MeteoPlan[]>([{ ghi: "otomatik", temp: "era5", wind: "era5" }]);
+  const [dOnay, setDOnay] = useState(false);
+  const [dId, setDId] = useState<string | null>(null);
+  const [dDurum, setDDurum] = useState<DeneyDurum | null>(null);
+  const [dHata, setDHata] = useState<string | null>(null);
+  useEffect(() => { setDId(null); setDDurum(null); setDHata(null); setDOnay(false); }, [plantId]);
+  useEffect(() => {   // ilerleme: 2 sn'de bir durum; bitince durur (bileşen sökülürse de)
+    if (!dId) return;
+    let canli = true;
+    const oku = () => api.deneyDurum(plantId, dId).then((d) => { if (!canli) return; setDDurum(d); if (d.durum === "calisiyor") z = window.setTimeout(oku, 2000); }).catch((e) => { if (canli) setDHata(String((e as Error).message ?? e)); });
+    let z = window.setTimeout(oku, 500);
+    return () => { canli = false; window.clearTimeout(z); };
+  }, [dId, plantId]);
+  const dPlanHatalari = mkay ? dPlanlar.flatMap((p, i) => planDogrula(p, mkay.kaynaklar).map((h) => `Plan ${i + 2}: ${h}`)) : [];
+  const dBaslat = () => {
+    if (!mkay || dPlanHatalari.length) return;
+    setDHata(null); setDDurum(null);
+    api.deneyBaslat(plantId, { planlar: [PLAN_OTOMATIK, ...dPlanlar], pencere: donem, onay: true })
+      .then((r) => { setDId(r.deney_id); setDOnay(false); })
+      .catch((e) => setDHata(String((e as Error).message ?? e)));
+  };
+  const dIptal = () => { if (dId) api.deneyIptal(plantId, dId).catch((e) => setDHata(String((e as Error).message ?? e))); };
+  // 09.12 M4: kanıt tabanı — açık onay + rıza kutusu; bölgesel öneri (eşik sağlanmazsa sabit «Kanıt yetersiz» cümlesi)
+  const [kRiza, setKRiza] = useState(false);
+  const [kOnay, setKOnay] = useState(false);
+  const [kSonuc, setKSonuc] = useState<KanitSonucu | null>(null);
+  const [kHata, setKHata] = useState<string | null>(null);
+  const [oneri, setOneri] = useState<MeteoOneri | null | undefined>(undefined);
+  // 10.12 M5: literatür danışma katmanı — salt-okunur; santral/sayfa değişiminde bekleyen seçime DOKUNMAZ (yalnız etiket + açık düğme)
+  const [lit, setLit] = useState<MeteoLiteratur | null | undefined>(undefined);
+  useEffect(() => { if (!altGorunur) return; setLit(undefined); api.meteoLiteratur(plantId).then((v) => { if (plantRef.current === plantId) setLit(v); }).catch(() => { if (plantRef.current === plantId) setLit(null); }); }, [plantId, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!altGorunur) return; setOneri(undefined); api.meteoOneri(plantId).then((v) => { if (plantRef.current === plantId) setOneri(v); }).catch(() => { if (plantRef.current === plantId) setOneri(null); }); }, [plantId, ds, altGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setKSonuc(null); setKHata(null); setKOnay(false); }, [dId]);
+  const kanitGonder = () => {
+    if (!dId) return;
+    setKHata(null);
+    api.kanitEkle(plantId, dId, { onay: true, anonim_paylasim: kRiza }).then((r) => { setKSonuc(r); setKOnay(false); api.meteoOneri(plantId).then(setOneri).catch(() => undefined); })
+      .catch((e) => setKHata(String((e as Error).message ?? e)));
   };
   const [tarife, setTarife] = useState<Tarife>({ tip: "sabit" });
   const [tarifeMesaj, setTarifeMesaj] = useState<string | null>(null);
@@ -539,8 +643,17 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const nowGercek = useMemo(
     () => (seri ? simdiGercekSon(seri.saatlik, t0) : null), [seri, t0]);   // G4-C1 (QA İ-1): t0 süren saat → son tamamlanmış saat
   const veriTuru = seri?.gercek_veri_turu ?? sinif?.veri_turu ?? null;   // G4-C1 (QA Ö-1): önce seriyle gelen tür
+  // UI03: saatlik grafik artık seçilen TAKVİM GÜNÜNÜ çizer (Bugün / Yarın; santral saat dilimi) — eskiden t0 − 6 sa … t0 + 24 sa kayan pencereydi
+  const tzSantral = o?.tz ?? null;
   const dilim = useMemo(
-    () => (seri ? dilimle(seri.saatlik, t0, "24h") : null), [seri, t0]);
+    () => (seri && tzSantral ? { saatlik: gunPenceresi(seri.saatlik, tzSantral, t0, gunSecim) } : null), [seri, tzSantral, t0, gunSecim]);
+  const bugunOlculen = useMemo(
+    () => (seri && tzSantral ? gunGerceklesenKwh(gunPenceresi(seri.saatlik, tzSantral, t0, "bugun")) : null), [seri, tzSantral, t0]);
+  // UI03 veri tutarlılığı: AC sınırı tek kaynaktan (tahmin yanıtı, yoksa özet); saat × ay hücreleri, tipik gün satırı, aylık enerji ve saatlik seri buna göre denetlenir
+  const acKw = seri?.ac_tavani_kw ?? o?.ac_tavani_kw ?? null;
+  const profil = useMemo(() => profilDenetle(sam, acKw), [sam, acKw]);
+  const seriAsim = useMemo(() => (seri ? seriDenetle(seri.saatlik, acKw) : null), [seri, acKw]);
+  const defter = useMemo(() => veriDefteri(vy?.etkin), [vy]);
   // 24.10 açık tema geçiş turu: grafik girdileri dilim/seri/özet değişmeden aynı referans — bu sayfanın 12 bağımsız
   // isteğinin her yanıtı (PR, sağlık, alarm, tarife…) render'ı tetikler; eski inline map'ler her seferinde yeni dizi
   // üretip ECharts option'ını boşuna yeniden kuruyordu.
@@ -568,23 +681,9 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     return { gunler, tepe };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seri, o, t0]);
-  const AYLAR_K = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
-  const samAralik = useMemo(() => {
-    const v = (sam?.hucreler ?? []).flat().filter((x): x is number => x !== null);
-    const lo = v.length ? Math.min(...v) : 0, hi = v.length ? Math.max(...v) : 1;
-    // v2.365: tum hucreler esitken payda sifirlaniyordu (NaN -> renk cokusu)
-    return { lo, hi: hi > lo ? hi : lo + 1 };
-  }, [sam]);
-  // v2.215 (F "Panel Cami"): iki temali rampa — acikta gok->yesil->amber,
-  // koyuda gece laciverti->filiz->amber (parlaklik degerle buyur).
-  const koyuTema = typeof document !== "undefined" &&
-    document.documentElement.dataset.tema === "koyu";
-  // v2.226: duraklar parcalar.tsx'e ortaklandi (Aylik ayni dili konusur)
-  const solargisTon = (t: number) => isiTonu(t, koyuTema);
-  const piMetin = (t: number) => isiMetni(t, koyuTema);
 
   const gyOption = useMemo(() => {
-    const soluk = oku("--soluk"), kenar = oku("--kenar"), veri = oku("--font");
+    const soluk = oku("--soluk"), veri = oku("--font");
     const izgara = oku("--izgara");
     const renk: Record<string, string> = {  // v2.196: sabit hex -> D tokenlari
       yaz: oku("--ch-gy-yaz") || oku("--marka"),
@@ -632,7 +731,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
           itemStyle: { color: e.ad === "yaz" ? oku("--chart-p50-future") : renk[e.ad] },   /* G3-B: amber yalnız gerçekleşen — güneş yolu «yaz» noktası tahmin mavisi */
           tooltip: { show: true },
           label: { show: e.ad === "yaz", position: "top" as const,
-            color: soluk, fontSize: 11.5, fontFamily: veri,
+            color: soluk, fontSize: 12, fontFamily: veri,
             formatter: (pr: { value: [number, number, number] }) =>
               `${pr.value[2]}:00` },
           data: e.saat },
@@ -641,8 +740,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     ];
     return {
       grid: { left: 60, right: 16, top: 26, bottom: 46 }, animation: false,
-      tooltip: { backgroundColor: oku("--kart"), borderColor: kenar,
-        borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { ...raporIpucu(oku),   // Solargis PDF standardı (26.12.2026): ipucu ve eksenler ortak rapor kurucusundan
         formatter: (p0: unknown) => {
           const p1 = p0 as { seriesName: string; value: number[] };
           const saat = p1.value.length > 2 ? ` ${p1.value[2]}:00` : "";
@@ -652,161 +750,148 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
         nameLocation: "middle", nameGap: 30,
         // v2.202: tikler 45'lik adimla — 90/180/270 tam duser, ana yonler okunur
         interval: 45,
-        nameTextStyle: { color: soluk, fontFamily: veri, fontSize: 12.5 },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 12.5,
+        ...raporTabanEkseni(oku),
+        axisLabel: { ...raporEksenYazisi(oku),
           formatter: (v: number) =>
             ({ 90: "Doğu 90°", 180: "Güney 180°", 270: "Batı 270°"
-             } as Record<number, string>)[v] ?? `${v}°` },
-        splitLine: { show: false },
-        axisLine: { lineStyle: { color: kenar } } },
+             } as Record<number, string>)[v] ?? `${v}°` } },
       yAxis: { type: "value", min: 0, max: 90, name: "Güneş yüksekliği [°]",
         interval: 30,
         nameLocation: "middle", nameGap: 36, nameRotate: 90,
-        nameTextStyle: { color: soluk, fontFamily: veri, fontSize: 12.5 },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 12.5 },
-        splitLine: { lineStyle: { color: izgara } }, axisLine: { show: false } },
+        ...raporDegerEkseni(oku) },
       series: seriler,
     } as EChartsOption;  // v2.148: üretim derlemesi literal daraltması
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gy, n]);
 
-  if (!o) return oHata ? <div style={{ color: "var(--soluk)" }}>Santral özeti alınamadı; sayfayı yenileyin.</div> : <SantralimIskeleti ad={ad} />;
+
+  if (!o) return oHata ? <div style={{ color: "var(--soluk)" }} role="status">Santral özeti alınamadı; sayfayı yenileyin.</div> : <SantralimIskeleti ad={ad} />;
 
   const s = o.saglik;
   // v2.198 (D ozet seridi): anlik guc = simdiDegeri; gece/veri yokken "—".
-  const tavan = seri?.ac_tavani_kw ?? o.ac_tavani_kw ?? null;
+  const tavan = acKw;
   // v2.318: gercek_kw=0 da ölçümdür (gece) — ?? sıfırı korur, yalnız null'da düşer.
   const gosterilen = nowGercek?.kw ?? nowVal;
   const olcumMu = nowGercek !== null;
-  const olcumSaati = nowGercek ? new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: o.tz }).format(new Date(nowGercek.ts)) : null;
+  const olcumSaati = nowGercek ? `${new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: o.tz }).format(new Date(nowGercek.ts))} ${saatDilimiEtiketi(o.tz)}` : null;   // T4.5-Ek: santralin yerel saati + dilim etiketi (yabancı santralde yerel saat korunur)
   const olcumAdi = OLCUM_ADI[veriTuru ?? ""] ?? "ölçüm";
   const anlikPay = gosterilen !== null && tavan ? Math.max(0, Math.min(1, gosterilen / tavan)) : null;
+  // UI03: gösterge şeridi — dört hücre; değer yoksa tire (birim yazılmaz), alt satır yalnız değerin kapsamını ya da kaynağını söyler
+  const enerjiParca = (kwh: number | null | undefined): [string | null, string | undefined] => { if (kwh == null) return [null, undefined]; const [d, b] = enerjiTr(kwh).split(" "); return [d, b]; };
+  const [bugunD, bugunB] = enerjiParca(o.bugun_kwh); const [yarinD, yarinB] = enerjiParca(o.yarin_kwh);
+  const prDeger = pr?.durum === "ok" && pr.PR != null ? pr.PR : null;
+  const kpiler: KpiHucresi[] = [
+    { etiket: "Bugün beklenen", deger: bugunD, birim: bugunB, ton: "tahmin", bilgi: "Beklenen değer (P50); her gece gerçekleşenle sınanır.",
+      alt: bugunOlculen && !gunKapsamiNotu(o.bugun_kapsam) ? `ölçülen ${enerjiTr(bugunOlculen.kwh)} · ${sayiTr(bugunOlculen.saat)} saat` : (gunKapsamiNotu(o.bugun_kapsam) ?? "gün sonu itibarıyla") },   // Paket 7 (T-02): kapsam notu önce
+    { etiket: "Yarın KGÜP", deger: yarinD, birim: yarinB, ton: "tahmin", bilgi: "Yarının beklenen üretimi (P50); üretim programı önerisi bu değerden kurulur.",
+      alt: gunKapsamiNotu(o.yarin_kapsam) ?? (o.hava[1] ? `${sayiTr(o.hava[1].isinim, 1)} kWh/m² ışınım` : null) },
+    { etiket: "PR · 30 gün", deger: prDeger === null ? null : yuzdeTr(prDeger * 100, 1), bilgi: "Performans oranı (IEC 61724-1), ölçülen düzlem ışınımından; son 30 günün geçerli ölçümleri.",
+      alt: pr === null ? null : prDeger !== null ? (pr.PR_sicaklik != null ? `sıcaklık düzeltmeli ${yuzdeTr(pr.PR_sicaklik * 100, 1)}` : null) : pr.durum === "poa_yok" ? "düzlem ışınımı ölçümü yetersiz" : "ölçüm birikmedi" },
+    { etiket: "Anlık / Son ölçüm", deger: gosterilen === null ? null : sayiTr(gosterilen), birim: "kW", ton: gosterilen === null ? undefined : olcumMu ? "olcum" : "tahmin",
+      alt: gosterilen === null ? "şu anı kapsayan tahmin yok" : `${olcumMu ? `${olcumAdi} · ${olcumSaati} saati` : "son tahminden"}${anlikPay !== null ? ` · AC ${yuzdeTr(anlikPay * 100, 0)}` : ""}` },
+  ];
+  const isiKipEtkin: IsiKipi = isiKipi === "isinim" && prDeger === null ? "guc" : isiKipi;   // PR düşerse ışınım kipi boş matris göstermez, güce döner
+  const bugunScadaVar = !!(o.saglik?.son_scada_iso && gunAnahtari(Date.parse(o.saglik.son_scada_iso), o.tz) === gunAnahtari(Date.now(), o.tz));   /* G2 Y-2 + QA İ-1: ham ISO + gunAnahtari (aynı tz, gün sınırında doğru) */
   return (
-    <Sayfa baslik={o.ad}
-      alt={o.anlati}
-      sag={<div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        {/* 22.10 (v2.463): mod yokken «— · Mod» basılıyordu; «Model durumu» kutusuyla aynı dil */}
-        {o.mod
-          ? <span className="rozet rozet-ok"><Meta items={[o.model_adi, `Mod ${o.mod}`]} /></span>
-          : <span className="cip">kalibrasyon bekliyor</span>}
-        <span className="mono t-kod" style={{ color: "var(--soluk)" }}>
-          <Meta items={[`${gucTr(o.kapasite_kwp)} kWp`, `${sayiTr(o.lat, 2)}°K, ${sayiTr(o.lon, 2)}°D`]} />
-        </span>
-      </div>}>
+    <div className="snt">
+      <SantralBasligi ad={o.ad}
+        dc={`${gucTr(o.kapasite_kwp)} kWp`} ac={o.ac_tavani_kw == null ? null : `${sayiTr(o.ac_tavani_kw)} kW`}
+        konum={`${sayiTr(o.lat, 2)}°K, ${sayiTr(o.lon, 2)}°D`}
+        durum={s.son_scada == null ? <span className="rozet rozet-notr">ölçüm yüklenmedi</span>
+          : s.veri_durumu ? <VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} kucuk={false} />
+          : (s.kesinti_gun ?? 0) > 2 ? <span className="rozet rozet-uyari" title="Son yüklemeden bu yana yeni ölçüm yok">{sayiTr(s.kesinti_gun!)} gündür yeni veri yok</span>
+          : <span className="rozet rozet-notr">tazelik bilgisi yok</span>}
+        sonGuncelleme={s.son_scada_iso ? zamanTr(s.son_scada_iso, o.tz) : s.son_scada}
+        sag={/* 22.10 (v2.463): mod yokken «— · Mod» basılıyordu; K2 (§70 F2): rozet SERVİS EDİLEN tahmini yazar (kalibrasyon kaydı «Hibrit · Mod C» değil) */
+          md.yayin.durum === "yok"
+          ? <span className="cip">{md.yayin.metin}</span>
+          : <span className={`rozet ${md.yayin.durum === "var" ? "rozet-ok" : "rozet-notr"}`}><Meta items={["servis edilen tahmin", md.yayin.metin]} /></span>} />
+      <SekmeCubugu sekme={sekme} onSekme={setSekme} panelId={PANEL_ID} />
 
-      {/* v2.198 — D "Rapor Odasi" yerlesimi: 1 Ozet seridi (kartsiz), 2 hero
-          tam genislik, hava+kunye/saglik cifti, 3 parmak izi, 4 gunes yolu,
-          5 yedi gun + 6 aylik. */}
-      {/* 25.10 kullanıcı kararı: bölüm numaraları (1–7) kalktı; başlıklar ve sıra aynı */}
-      {/* 17.11 Santralim bütünlük turu: tek dikey ritim (.santralim-akis 28 px / .bolum 14 px), dört bölüm başlığı (Özet, Santral,
-          Ölçüm ve veri kalitesi, Profil ve dönem), ölçülmüş çift sütunlar (ÖLÇÜLDÜ 1440: Hava+Künye 1121 px ↔ Veri kaynakları+Kaynak
-          kıyası 1065 px; Ayarlar 3561 px tek başına 2400 px boşluk bırakıyordu → tam genişlik, ayar blokları iki sütun). Bölüm
-          sarmalayıcıları görünürlük kapısı da taşır (useGorunur): bölge yaklaşınca verisi istenir. */}
-      <div className="santralim-akis">
+      {/* UI03 (24.12.2026): dört sekme. Kart blokları 17.11 bütünlük turundaki içerikleriyle AYNEN taşındı; yeniden yazılan dört parça: gösterge
+          şeridi, saatlik grafik kartı (Bugün / Yarın + durum satırı), saat × ay matrisi (AC sınırı denetimli) ve aylık üretim kartı.
+          Uzun açıklama paragrafları tek satırlık dip nota ya da bilgi simgesine alındı. Görünürlük kapıları (useGorunur) sekme panellerinde. */}
+      <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${PANEL_ID}-sekme-${sekme}`} className="santralim-akis snt-panel" data-sekme={sekme}>
+
+      {sekme === "uretim" && <>
       <section className="bolum">
-      <div className="ozet-bas">Özet
-        <span className="sag">tümü beklenen değer (P50); her gece gerçekleşenle sınanır</span></div>
-      <div className="ozet">
-        <div className="anlik">
-          <svg viewBox="0 0 160 112" role="img" style={{ width: "100%", maxWidth: 118 }}
-            aria-label={gosterilen === null ? "Şimdi beklenen güç verisi yok"
-              : olcumMu ? `Anlık güç ${sayiTr(gosterilen)} kilovat, ${olcumAdi}, ${olcumSaati} saati`
-              : `Şimdi beklenen güç ${sayiTr(gosterilen)} kilovat, tahmin`}>
-            <path d="M18,88 A62,62 0 0 1 142,88" fill="none"
-              stroke="var(--izgara)" strokeWidth="10" strokeLinecap="round" />
-            {/* pay ~0 iken cizme: round linecap sifirda bile nokta basiyordu */}
-            {anlikPay !== null && anlikPay > 0.005 && (
-              <path d="M18,88 A62,62 0 0 1 142,88" fill="none"
-                stroke={olcumMu ? "var(--chart-actual)" : "var(--chart-p50-future)"}
-                strokeWidth="10" strokeLinecap="round"
-                strokeDasharray={`${(Math.PI * 62 * anlikPay).toFixed(1)} ${(Math.PI * 62).toFixed(1)}`} />
-            )}
-            <text x="80" y="66" textAnchor="middle" className="ch-gauge-deger">
-              {gosterilen === null ? "—" : sayiTr(gosterilen)}</text>
-            <text x="80" y="84" textAnchor="middle" className="ch-gauge-birim">
-              {gosterilen === null ? "veri yok" :
-                anlikPay === null ? "kW" : `kW (${yuzdeTr(anlikPay * 100)})`}</text>
-          </svg>
-          <div>
-            <div className="et">Anlık güç</div>
-            <div className="alt">{tavan ? `AC sınırı ${sayiTr(tavan)} kW` : "AC sınırı —"}</div>
-            <div className="alt">{gosterilen === null
-              ? "şu anı kapsayan tahmin yok"
-              : olcumMu ? `${olcumAdi} · ${olcumSaati} saati` : "son tahminden"}</div>
+        <KpiSeridi hucreler={kpiler} />
+        <Kart baslik="Saatlik üretim" alt={o.anlati || undefined}
+          sag={<Parcali etiket="Gün" deger={gunSecim} onDeger={setGunSecim} secenekler={[{ kod: "bugun", ad: "Bugün" }, { kod: "yarin", ad: "Yarın" }]} />}>
+          {seri && dilim && dilim.saatlik.length > 0 && grafikSantral ? (
+            <TahminGrafigiSecici
+              forecast={grafikTahmin}
+              actual={grafikGercek}
+              nowMs={t0}
+              nowValue={gunSecim === "bugun" ? nowVal : null}
+              gunes={seri.gunes}
+              mode="hourly"
+              plant={grafikSantral}
+              features={GRAFIK_OZELLIKLERI}
+              height={340}
+              kunye={{ kosuZamani: seri.kosu_zamani || null, mod: seri.mod }}
+            />
+          ) : !seri && !seriYok ? <YerTutucu yukseklik={340} />
+            : <p className="snt-bos" role="status">{gunSecim === "bugun" ? "Bugünü" : "Yarını"} kapsayan tahmin yok; yeni tahminle grafik kendiliğinden dolar.</p>}
+          {/* durum satırı: canlı ölçüm ve EPİAŞ eşitlemesi + üretim programına geçiş. G4-C1 (UAT G4-3): sentetik/arşiv seri «ölçüm» diye sunulmaz;
+              G2 Y-2 (UAT video, 21.11): yükleme çağrısı yalnız bugünün ölçümü yokken. */}
+          <div className="snt-durum" role="group" aria-label="Veri eşitleme durumu">
+            <span className="snt-durum-o"><b>SCADA</b>
+              {s.son_scada == null ? <span className="rozet rozet-kucuk rozet-notr">yüklenmedi</span>
+                : <>{s.veri_durumu ? <VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} /> : null}<span className="snt-durum-zaman">{s.son_scada_iso ? zamanTr(s.son_scada_iso, o.tz) : s.son_scada}</span></>}
+              {grafikGercek.length > 0 && veriTuru && veriTuru !== "canli" && <span className="rozet rozet-kucuk rozet-uyari" title={OLCUM_NOTU[veriTuru] ?? "Gerçekleşen seri canlı ölçüm değildir."}>{OLCUM_ADI[veriTuru] ?? "canlı ölçüm değil"}</span>}
+            </span>
+            <span className="snt-durum-o"><b>EPİAŞ</b>
+              {epias === undefined ? <span className="snt-eksik">okunuyor…</span>
+                : epias === null ? <span className="rozet rozet-kucuk rozet-notr">bilgi alınamadı</span>
+                : epias.uygun ? <><span className="rozet rozet-kucuk rozet-ok">eşitleme açık</span><span className="snt-durum-zaman">{epias.son ? zamanTr(epias.son, o.tz) : "kayıt bekleniyor"}</span></>
+                : <span className="rozet rozet-kucuk rozet-notr" title={epias.neden}>eşitleme kapalı</span>}
+            </span>
+            {seriAsim && (seriAsim.p50 > 0 || seriAsim.gercek > 0) && tavan !== null && <span className="snt-denetim uyari" role="status">AC sınırı ({sayiTr(tavan)} kW) üstünde {sayiTr(seriAsim.p50)} tahmin, {sayiTr(seriAsim.gercek)} ölçüm saati</span>}
+            {!bugunScadaVar && <a className="snt-baglanti" href={`#veri/${plantId}`}>Bugünün SCADA verisini yükle</a>}
+            <a className="snt-baglanti snt-durum-son" href={`#kgup/${plantId}`}>Üretim programı (KGÜP) →</a>
           </div>
-        </div>
-        <div>
-          <div className="et">Bugün beklenen</div>
-          <div className="dg">{o.bugun_kwh == null ? <span style={{ color: "var(--soluk)" }}>—</span>
-                                : <>{sayiTr(o.bugun_kwh)} <small>kWh</small></>}</div>
-          <div className="alt">gün sonu itibarıyla</div>
-        </div>
-        <div>
-          <div className="et">Yarın</div>
-          <div className="dg">{o.yarin_kwh == null ? <span style={{ color: "var(--soluk)" }}>—</span>
-                                : <>{sayiTr(o.yarin_kwh)} <small>kWh</small></>}</div>
-          <div className="alt">{o.hava[1]
-            ? `${sayiTr(o.hava[1].isinim, 1)} kWh/m² ışınım` : "—"}</div>
-        </div>
-        <div>
-          <div className="et">Önümüzdeki 7 gün</div>
-          {/* v2.360: birim santral ölçeğine uyar — 2,4 kWp'te "0,0 MWh" okunuyordu */}
-          <div className="dg">{o.hafta_mwh == null ? <span style={{ color: "var(--soluk)" }}>—</span>
-                                : (() => { const [d, b] = enerjiTr(o.hafta_mwh * 1000).split(" ");
-                                           return <>{d} <small>{b}</small></>; })()}</div>
-          <div className="alt">ayrıntı «7 günlük görünüm» kartında</div>
-        </div>
-        <div>
-          <div className="et">Model durumu</div>
-          <div className="md-dizi">
-            <div><span className="e">Durum</span>
-              {o.mod
-                ? <span className="rozet rozet-ok"><Meta items={[o.model_adi, `Mod ${o.mod}`]} /></span>
-                : <span className="cip"><Meta items={[o.model_adi, "kalibrasyon bekliyor"]} /></span>}</div>
-            <div><span className="e">Yıllık sapma</span>
-              <span className="d">{o.sapma_pct == null ? "—" : yuzdeTr(o.sapma_pct, 2)}</span></div>
-            <div><span className="e">Son kalibrasyon</span>
-              <span className="d">{o.son_kalibrasyon ?? "—"}</span></div>
-          </div>
-        </div>
-      </div>
-
-      <Kart baslik="Bugün" alt="Saatlik üretim"
-        sag={<span className="cip">saatlik çözünürlük</span>}>
-        {seri && dilim && grafikSantral && (
-          <TahminGrafigiSecici
-            forecast={grafikTahmin}
-            actual={grafikGercek}
-            nowMs={t0}
-            nowValue={nowVal}
-            gunes={seri.gunes}
-            mode="hourly"
-            plant={grafikSantral}
-            features={GRAFIK_OZELLIKLERI}
-            height={340}
-            kunye={{ kosuZamani: seri.kosu_zamani || null, mod: seri.mod }}
-          />
-        )}
-        {/* G4-C1 (UAT G4-3): gerçekleşen seri artık API'den (geçmiş tamamlanmış saatler) — amber yalnız gerçekleşen. Sentetik/arşiv santralde
-            seri çizilir ama «ölçüm» diye sunulmaz (Faz 0 P0-01 veri türü). */}
-        {grafikGercek.length > 0 && veriTuru && veriTuru !== "canli" && (
-          <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "10px 0 0" }}>
-            {OLCUM_NOTU[veriTuru] ?? "Gerçekleşen seri canlı ölçüm değildir."}
-          </p>)}
-        {/* G2 Y-2 (UAT video, 21.11): metin koşulsuzdu — bugün ölçüm varken de «yükleyin» diyordu. Bugünün (santral saat diliminde) ölçümü
-            varsa yazılmaz. */}
-        {!(o.saglik?.son_scada_iso && gunAnahtari(Date.parse(o.saglik.son_scada_iso), o.tz) === gunAnahtari(Date.now(), o.tz)) && (   /* QA İ-1: son_scada Türkçe metin (trTarih) → ham ISO + gunAnahtari (aynı tz, gün sınırında doğru) */
-          <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "10px 0 0" }}>
-            Gerçekleşen üretimi görmek için bugünün SCADA verisini yükleyin.
-          </p>)}
-      </Kart>
+        </Kart>
       </section>
-
-      <section className="bolum" ref={santralRef}>
-      <div className="ozet-bas">Santral<span className="sag">kimlik, hava, veri durumu ve ayarlar</span></div>
-      {/* v2.319 (K5) Hava+Künye | Ayarlar çifti 17.11'de kalktı: Ayarlar tam genişlikte (.ayar-izgara), bu satır Hava+Künye ↔ Veri kaynakları+Kaynak kıyası (ÖLÇÜLDÜ 1440: 1.247 ↔ 1.649 px). */}
+      <section className="bolum">
       <div className="sira-2">
-        <div className="kart-sutunu">
+        <Kart baslik="7 günlük görünüm" alt={haftaKapsamiNotu(o.hafta_kapsam) ?? undefined} sag={<span className="cip mono">
+          {o.hafta_mwh == null ? "—" : `${enerjiTr(o.hafta_mwh * 1000)} toplam`}</span>}>
+          {/* v2.200 (D imzasi): profilli tablo — profil gun-ici P50 egrisi,
+              tum gunler ayni olcekte; tepe = gunun en yuksek P50 saati */}
+          <table className="veri">
+            <thead><tr>
+              <th>Gün</th><th style={{ textAlign: "left" }}>Profil</th>
+              <th>Tepe güç (kW)</th><th>Günlük toplam</th>
+            </tr></thead>
+            <tbody className="mono">
+              {/* v2.310: "bugün" satırı DİZİN 0 DEĞİL. Pencere son koşunun gününden
+                  başlıyor; koşu dünse (9 Eyl'de görüldü: SAL · BUGÜN · YARIN · CUM…)
+                  0. satır dünü gösteriyor. Eski kod 0. satırı koşulsuz "Bugün · " diye
+                  etiketliyor ve profili orada vurguluyordu — dünü bugün diye yazıyordu.
+                  Artık etiketin kendisi söylüyor; vurgu da onu izliyor. */}
+              {o.gunler.map((g, i) => {
+                const nk = gunProfilleri?.gunler[i] ?? [];
+                const gunTepe = nk.length ? Math.max(...nk) : null;
+                const bugunMu = g.etiket.toLocaleUpperCase("tr-TR") === "BUGÜN";
+                return (
+                  <tr key={g.etiket}>
+                    <td style={{ color: bugunMu ? "var(--metin)" : "var(--ikincil)",
+                                 fontWeight: bugunMu ? 600 : undefined }}>
+                      {g.etiket}</td>
+                    <td style={{ textAlign: "left" }}>
+                      <GunProfili noktalar={nk}
+                        tepe={gunProfilleri?.tepe ?? 1} vurgu={bugunMu} /></td>
+                    <td>{gunTepe === null ? "—" : sayiTr(gunTepe)}</td>
+                    <td>{enerjiTr(g.mwh == null ? null : g.mwh * 1000)}
+                      {gunKapsamiNotu(g.kapsam) && <span className="hucre-alt soluk t-kucuk" style={{ display: "block" }}>{gunKapsamiNotu(g.kapsam)}</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="snt-dip"><span>Profiller aynı ölçekte · değerler beklenen (P50)</span><Bilgi metin="Profiller aynı ölçekte çizilir; kısa görünen gün, beklenen üretimi düşük olan gündür. Değerler beklenen (P50) tahmindir." /></p>
+        </Kart>
         <Kart baslik="Hava" alt="Önümüzdeki günler"
           sag={<span className="cip">profesyonel meteoroloji verisi</span>}>
           {o.hava.length === 0 && (
@@ -826,7 +911,142 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
             ))}
           </div>
         </Kart>
-        <Kart baslik="Santral bilgileri ve veri durumu">
+      </div>
+      </section>
+      </>}
+
+      {sekme === "profil" && <>
+      <section className="bolum" ref={altRef}>
+      <div className="snt-cift">
+        <Kart baslik="Saatlik üretim profili" alt="Saat × ay matrisi"
+          sag={sam && sam.saatler.length > 0 ? <span className="cip"><Meta items={["tüm geçerli ölçümler", sam.tz]} /></span> : null}>
+          {samYok && !sam
+            ? <p className="snt-bos" role="status">Saat × ay profili şu anda alınamadı.</p>
+            : <IsiMatrisi sam={sam} denetim={profil} kip={isiKipEtkin} onKip={setIsiKipi} kwp={o.kapasite_kwp} pr={prDeger} saatDilimi={saatDilimiEtiketi(sam?.tz ?? o.tz)} />}
+        </Kart>
+        {/* v2.205: beklenti-P50 imleci (D bullet dili) — yalniz TAM kapsanmis aylarda; imlecin hakemi gun-oncesi arsiv.
+            v2.360: küçük santralda aylar kWh konuşur; UI03: 10.000 MWh üstünde GWh (kokpitHesap.aylikOlcek), son 12 ay, son ay --cubuk-vurgu. */}
+        {(() => { const son12 = o.aylik.slice(-12); const olcek = aylikOlcek(son12);
+          const olc = (v: number | null) => (v == null ? null : v * olcek.carpan);
+          const asan = aylikDenetle(son12, acKw);
+          return (
+        <Kart baslik="Aylık üretim" alt="Gerçekleşen üretim"
+          sag={<span className="cip"><Meta items={["son 12 ay", olcek.birim]} /></span>}>
+          {son12.length === 0 ? <p className="snt-bos" role="status">Aylık üretim için geçerli ölçüm birikmedi.</p> : <>
+          <Cubuklar etiketler={son12.map((a) => a.ay)} degerler={son12.map((a) => olc(a.mwh))}
+            kapsamPct={son12.map((a) => a.kapsam_pct)}
+            beklenti={son12.map((a) => olc(a.beklenti_mwh))}
+            birim={olcek.birim} ondalik={olcek.ondalik}
+            vurguIdx={son12.length - 1} yukseklik={300} />
+          <Katla ozet="Aylık tablo" not={`üretim, beklenti, sapma ve kapsam; ${olcek.birim}`}>
+          <table className="veri">
+            <thead><tr><th>Ay</th><th>Üretim {olcek.birim}</th><th>Beklenti {olcek.birim}</th><th>Sapma</th><th>Kapsam %</th></tr></thead>
+            <tbody className="mono">
+              {[...son12].reverse().map((a) => (
+                <tr key={a.ay}>
+                  <td>{a.ay}</td><td>{sayiTrN(olc(a.mwh), olcek.ondalik)}</td>
+                  <td>{a.beklenti_mwh === null ? "—" : sayiTr(olc(a.beklenti_mwh) as number, olcek.ondalik)}</td>
+                  <td>{a.mwh === null || a.beklenti_mwh === null || a.beklenti_mwh === 0 ? "—"
+                    : `${a.mwh >= a.beklenti_mwh ? "+" : "−"}${yuzdeTr(
+                        Math.abs((a.mwh - a.beklenti_mwh) / a.beklenti_mwh) * 100, 1)}`}</td>
+                  <td style={{ color: "var(--ikincil)" }}>{sayiTr(a.kapsam_pct, 1)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </Katla>
+          <p className="snt-dip">
+            <span>Çubuk {olcek.birim} · vurgulu çubuk son ay</span>
+            <Bilgi metin="Beklenti, her gün için gün başlamadan önce verilmiş son tahminin toplamıdır; ay tamamen kapsanmadan gösterilmez." />
+            {acKw === null ? null : asan.length > 0
+              ? <span className="snt-denetim uyari" role="status">{sayiTr(asan.length)} ay AC sınırının izin verdiği enerjiyi aşıyor ({asan.map((a) => a.ay).join(", ")})</span>
+              : <span className="snt-denetim ok">tüm aylar AC sınırı × ay saatinin içinde</span>}
+          </p>
+          </>}
+        </Kart>); })()}
+      </div>
+      <div className="snt-cift">
+      <Kart baslik="Kirlenme ve ölçüm tutarlılığı" bilgi="Açık günlerde ölçülen ışınımın açık-gök modeline oranı ile açık gün performans oranı birlikte okunur: sapma sensörde mi, modüllerde mi? Ön tanı göstergesidir; kayıp satırı ayrı etiketli bir tahmindir."
+        sag={kir?.durum === "ok" ? <span className="cip">{sayiTr(kir.acik_gun ?? 0)} açık gün · son ölçümden geriye {sayiTr(kir.pencere_gun)} gün</span> : null}>
+        {kir === undefined ? <YerTutucu yukseklik={160} /> : kir?.durum === "ok" ? (
+          <>
+            <p className="t-ikincil" style={{ margin: "0 0 10px" }}>
+              {kir.tazelik?.bayat && <span className="rozet rozet-kucuk rozet-uyari" style={{ marginRight: 8 }}>veri {sayiTr(kir.tazelik.veri_yasi_gun)} gündür güncellenmedi</span>}
+              <span className="soluk">{kir.hesaplama_zamani ? `Değerlendirme ${tarihSaatKisa(kir.hesaplama_zamani)}; veri ${kir.son_olcum ? gunKisa(kir.son_olcum) : "son ölçüm"} gününe kadar.` : ""}{kir.tazelik?.not ? ` ${kir.tazelik.not}` : ""}</span>
+            </p>
+            <div className="ızgara satir-4" style={{ marginBottom: 12 }}>
+              <Kpi etiket="Açık-gök endeksi (son 7 açık gün)" deger={kir.age_7g != null ? yuzdeTr(kir.age_7g * 100, 1) : "—"} alt="ölçülen ışınım / açık-gök modeli, medyan" />
+              <Kpi etiket="Endeks eğilimi (son 30 gün)" deger={kir.age_egim_pct_ay != null ? `${kir.age_egim_pct_ay > 0 ? "+" : ""}${sayiTr(kir.age_egim_pct_ay, 1)} %/ay` : "—"} alt={kir.age_egim_pct_ay != null ? `${sayiTr(kir.acik_gun_30 ?? 0)} açık günle · göreli değişim, puan değil` : `eğilim için en az 8 açık gün gerekir (${sayiTr(kir.acik_gun_30 ?? 0)} var)`} />
+              <Kpi etiket="Açık gün PR (son 7 açık gün)" deger={kir.pr_acik_7g != null ? yuzdeTr(kir.pr_acik_7g * 100, 1) : "—"} alt={kir.pr_egim_pct_ay != null ? `eğilim ${kir.pr_egim_pct_ay > 0 ? "+" : ""}${sayiTr(kir.pr_egim_pct_ay, 1)} %/ay` : "eğilim için açık gün yetersiz"} />
+              <Kpi etiket="Son yağış (hava tahmini arşivi)" deger={kir.son_yagis?.gun_once != null ? `${sayiTr(kir.son_yagis.gun_once)} gün önce` : "—"} alt={kir.son_yagis?.mm != null ? `son ölçüm gününe göre · ${sayiTr(kir.son_yagis.mm, 1)} mm tahmin, ölçülen yağış değil` : (kir.son_yagis?.not ?? "")} />
+            </div>
+            {kir.yorum && <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>   {/* v2.641 (02C-B12): bayat veride yorum geçmiş zaman ve nötr rozet */}
+              <span className={`rozet rozet-kucuk ${kir.tazelik?.bayat ? "rozet-notr" : kir.yorum.kod === "kararli" || kir.yorum.kod === "toparlanma" ? "rozet-ok" : kir.yorum.kod === "yetersiz" || kir.yorum.kod === "atmosfer" ? "rozet-notr" : "rozet-uyari"}`} style={{ marginRight: 8 }}>{kir.yorum.baslik}{kir.tazelik?.bayat ? " (o tarihte)" : ""}</span>
+              <span className="soluk">{kir.yorum.metin}</span>
+              {kir.yorum.kod !== "yetersiz" && <> <b style={{ fontWeight: 500 }}>{kir.tazelik?.bayat
+                ? (kir.yorum.tur === "olcum" ? "Son ölçüm tarihinde ölçüm sapması vardı; üretim kaybı değil." : kir.yorum.tur === "uretim" ? "Son ölçüm tarihinde üretim kaybı olasıydı; bugünkü durum bilinmiyor." : "O tarihte eylem gerekmiyordu.")
+                : (kir.yorum.tur === "olcum" ? "Ölçüm sapması; üretim kaybı değil." : kir.yorum.tur === "uretim" ? "Üretim kaybı olası." : "Eylem gerekmez.")}</b></>}</p>}
+            {kir.son_temizlik && <p className="soluk t-ikincil" style={{ margin: "0 0 10px" }}>Son temizlik {gunKisa(kir.son_temizlik.tarih)} (son ölçüm gününe göre {sayiTr(kir.son_temizlik.gun_once)} gün önce){kir.kayip?.referans_kaynak ? `; temiz referans: ${kir.kayip.referans_kaynak}` : ""}.</p>}
+            {/* 08.11 inceleme (faz 1): kayıp satırı güvenilirlik sınıfına göre — anlamlı: tahmin + temizlik karşılaştırması; zayıf/belirsiz: şartlı senaryo, karşılaştırma yok; sensör şüphesi: askıda, sayı yok */}
+            {kir.kayip && (kir.kayip.durum === "ok" ? (
+              <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
+                <span className={`rozet rozet-kucuk ${kir.kayip.nitelik === "tahmin" && !kir.tazelik?.bayat ? "rozet-uyari" : "rozet-notr"}`} style={{ marginRight: 8 }}>{kir.kayip.nitelik === "tahmin" ? "kirlenme kaybı tahmini" : "kirlenme kaybı · şartlı senaryo"}{kir.tazelik?.bayat ? " (o tarihte)" : ""}</span>
+                Son ölçüme kadar {sayiTr(kir.kayip.son30_gun ?? 30)} gün: <b className={kir.kayip.nitelik !== "tahmin" ? "soluk" : undefined} style={{ fontWeight: kir.kayip.nitelik !== "tahmin" ? 400 : 500 }} title={kir.kayip.nitelik !== "tahmin" ? "şartlı senaryo: güvenilirlik zayıf/belirsiz; karşılaştırma için değil" : undefined}>{sayiTr((kir.kayip.son30_kayip_kwh ?? 0) / 1000, 1)} MWh</b>{kir.kayip.son30_kayip_tl != null ? <> · <b className={kir.kayip.nitelik !== "tahmin" ? "soluk" : undefined} style={{ fontWeight: kir.kayip.nitelik !== "tahmin" ? 400 : 500 }}>{sayiTr(kir.kayip.son30_kayip_tl, 0)} TL</b></> : <> · TL karşılığı yok (satış fiyatı tanımlı değil)</>}
+                {kir.kayip.son7_gunluk_kayip_pct != null ? <> · son 7 günde günlük ortalama {yuzdeTr(kir.kayip.son7_gunluk_kayip_pct, 1)}</> : null}; temiz referans PR {yuzdeTr((kir.kayip.referans_pr ?? 0) * 100, 1)}.
+                {kir.kayip.temizlik ? <> Temizlik maliyeti {sayiTr(kir.kayip.temizlik.maliyet_tl, 0)} TL: {kir.kayip.temizlik.son30_karsilar ? "son 30 günün tahmini kaybı karşılıyor" : "son 30 günün tahmini kaybı henüz karşılamıyor"}{kir.kayip.temizlik.geri_odeme_gun != null ? `, geri ödeme yaklaşık ${sayiTr(kir.kayip.temizlik.geri_odeme_gun)} gün` : ""}.</>
+                  : kir.kayip.temizlik_neden ? <> Temizlik karşılaştırması yok: {kir.kayip.temizlik_neden}.</> : kir.kayip.nitelik === "tahmin" ? <> Temizlik maliyeti girilmedi (Santral ayarları).</> : null}
+                <span className="soluk"> {kir.kayip.gecerlilik_metin}</span>
+              </p>
+            ) : kir.kayip.durum === "askida" ? (
+              <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
+                <span className="rozet rozet-kucuk rozet-notr" style={{ marginRight: 8 }}>kirlenme kaybı tahmini askıda</span>
+                <span className="soluk">{kir.kayip.aciklama}{kir.kayip.temizlik_neden ? ` Temizlik maliyeti girilmişse de ${kir.kayip.temizlik_neden}.` : ""}</span>
+              </p>
+            ) : <p className="soluk t-ikincil" style={{ margin: "0 0 10px" }}>Kirlenme kaybı tahmini: {kir.kayip.aciklama ?? "hesaplanamadı"}</p>)}
+            {kir.gunler && kir.gunler.length > 0 && (
+              <div className="grafik-kaydir">
+                <table className="veri">
+                  <thead><tr><th>Açık gün</th><th>Açık saat</th><th>Açık-gök endeksi</th><th>Açık gün PR</th></tr></thead>
+                  <tbody>{kir.gunler.map((g) => (<tr key={g.gun}><td>{gunKisa(g.gun)}</td><td>{sayiTr(g.acik_saat)}</td><td>{yuzdeTr(g.age * 100, 1)}</td><td>{g.pr_acik != null ? yuzdeTr(g.pr_acik * 100, 1) : "—"}</td></tr>))}</tbody>
+                </table>
+              </div>)}
+            <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>Işınım sensörü: {kir.sensor.etiket}. Kirlenme sensörü ve uydu referansı yok; kirlenme oranı doğrudan ölçülmez, kayıp açık-gök performans oranından tahmin edilir.</p>
+            {kir.yontem && <details className="aciklama" style={{ marginTop: 8 }}><summary>Yöntem ve sınırlar</summary><ul className="t-ikincil" style={{ margin: "6px 0 0 18px", padding: 0 }}>{kir.yontem.map((s, i) => <li key={i}>{s}</li>)}{kir.kayip?.not && <li>{kir.kayip.not}</li>}</ul></details>}
+          </>
+        ) : (
+          <p className="soluk" style={{ margin: 0 }}>{kir?.aciklama ?? "Gösterge şu anda alınamadı."}{kir?.tazelik?.not ? ` ${kir.tazelik.not}` : ""}</p>
+        )}
+      </Kart>
+      {gy && gy.egriler.length > 0 && (
+        <Kart baslik="Güneş yolu" alt="Yaz, ekinoks ve kış karşılaştırması"
+          sag={<span className="cip"><Meta items={[`${gy.lat}°K`, gy.tz]} /></span>}>
+          <EChart option={gyOption} height={300}
+            ariaLabel="Azimut ve yükseklik düzleminde yaz gündönümü, ekinoks ve kış gündönümü güneş yolları, saat işaretleriyle" />
+          <p className="snt-dip"><span>Eğri: günlük güneş yolu · nokta: saat başı</span><Bilgi metin="Eğriler güneşin gökyüzündeki günlük yolunu, noktalar saat başlarını gösterir. Panel eğimi, yönü ve gölgelenme değerlendirmesi bu geometriye dayanır." /></p>
+        </Kart>
+      )}
+      </div>
+      </section>
+      </>}
+
+      {sekme === "veri" && <>
+      <section className="bolum" ref={santralRef}>
+        {/* Faz 1 (25.12.2026): sekme rapor diliyle tek sütun — özet şeridi + numaralı kartlar (VeriSaha.tsx çizer). Durum, API çağrıları ve yarış korumaları bu bileşende kalır. */}
+        <VeriSahaSekmesi plantId={plantId} yazabilir={yazabilir} islenenSaat={s.islenen_saat} anomaliSaat={s.anomali}
+          defterTablosu={<VeriDefteri satirlar={defter} tz={o.tz} yukleniyor={!vy && vyDurum === "bekliyor"} hata={!vy && vyDurum === "hata"} />}
+          {...{ vy, vyDurum, vyf, setVyf, vyb, setVyb, vyMesaj, sinama, noktaMesaj, vyKaydet, vySina, vyBulutSina, vyNoktaYukle }}
+          {...{ bk, bkOnay, setBkOnay, bkDegistir, setBkDegistir, bkSantral, setBkSantral, bkSonuc, bkOAuth, bkKiyasMesaj, bulutKimlik, setBulutKimlik, bulutBolge, setBulutBolge, bkKaydet, bkOAuthBaslat, bkAyarla, bkKiyas, bkSil, bkSantralSec, bkDurumSatiri }}
+          golge={golge} adaylar={adaylar} golgeSinirEtkin={golgeSinirEtkin} setGolgeSinir={setGolgeSinir} beyanSiniri={beyanSinir(vy)}
+          {...{ pilotHaz, pilotGirdi, setPilotGirdi, pilotOnayDurum, pilotOnayla }}
+          tarihliBilgiyeGit={() => { setSekme("ayar"); window.setTimeout(() => document.getElementById(PANEL_ID)?.scrollIntoView({ block: "start" }), 0); }}   // tarihli santral bilgileri «Ayarlar ve Alarmlar» sekmesinde (Santral ayarları)
+          {...{ sens, sf, setSf, sensMesaj, sensKaydet, vadeGecti }}
+          {...{ pilot, pilotHata, edge, edgeYeni, refSinirEtkin, setRefSinir, refSaatSonu, setRefSaatSonu, refMesaj, pilotKapi, pilotRef, edgeOlustur, edgeIptal }} edgeYeniKapat={() => setEdgeYeni(null)} />
+      </section>
+      </>}
+
+      {sekme === "ayar" && <>
+      <section className="bolum">
+        <Kart baslik="Santral bilgileri ve veri durumu" className="snt-teknik">
           {/* 23.10 dördüncü tur: tablo → tanım listesi (.kunye, vitrin .vt-tanim kalıbı). Etiket solda sabit kolon,
               değer solda hizalı kendi kolonunda; sayı/tarih/kimlik mono (.kunye-sayi), durum ve açıklama cümleleri
               gövde ailesinde (.kunye-not / .kunye-uyari). Değerler ve anlamları aynen korunur. */}
@@ -840,12 +1060,22 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               ? <><span className="kunye-durum eksik">Tanımlı değil</span><span className="kunye-not">santral ayarlarından girilir</span></>
               : <span className="kunye-sayi">{sayiTr(o.ac_tavani_kw)} kW</span>}</dd></div>
             <div><dt>Eğim / azimut</dt><dd><span className="kunye-sayi">{o.egim_azimut}</span></dd></div>
+            {/* 17.12 (§54): devreye alma / işletmeye giriş tarihi — etkin kaynak, onay durumu, çelişki (pilot hazırlığı verisinden; yalnız bilgi) */}
+            <div><dt>Devreye alma tarihi</dt>
+              <dd>{pilotHaz === undefined ? <span className="kunye-not">yükleniyor…</span>
+                : !pilotHaz?.kunye.alanlar.devreye_alma_tarihi ? <span className="kunye-durum eksik">Okunamadı</span>
+                : (() => { const a = pilotHaz.kunye.alanlar.devreye_alma_tarihi; return a.deger == null
+                    ? <><span className="kunye-durum eksik">Girilmemiş</span><span className="kunye-not">tarih varsayılmaz; Pilot hazırlığı kartından girilir</span></>
+                    : <><span className="kunye-sayi">{String(a.deger)}</span>{" "}
+                        <span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eski" ? "rozet-uyari" : "rozet-notr"}`} title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span>
+                        {a.kaynak && <span className="kunye-not">{a.kaynak}</span>}   {/* §63 ek: teknik kaynak hiçbir kullanıcı niteliğinde (title/aria) sunulmaz; yalnız eskiAlanMi mantığında */}
+                        {a.celiski && a.celiski.length > 0 && <span className="kunye-not">Farklı tarih de kayıtlı: {a.celiski.join(", ")} — tarihli santral bilgisi geçerli</span>}</>; })()}</dd></div>
             <div><dt>Saat dilimi</dt><dd><span className="kunye-sayi">{o.tz}</span></dd></div>
             <div><dt>Son veri</dt>
               <dd>{s.son_scada == null
                 ? <><span className="kunye-durum eksik">Yüklenmedi</span><span className="kunye-not">SCADA verisi henüz yüklenmedi</span></>
                 : s.veri_durumu
-                  ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}<VeriDurumu d={s.veri_durumu} />   {/* v2.605 (F4-K): tazelik ortak sözlükten; etiket süreyi söyler, ikinci not yok */}</>
+                  ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}<VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} />   {/* v2.605 (F4-K): tazelik ortak sözlükten; etiket süreyi söyler, ikinci not yok */}</>
                 : (s.kesinti_gun ?? 0) > 2
                   ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}
                       <span className="rozet rozet-uyari t-kucuk" style={{ marginLeft: 6 }} title="Son yüklemeden bu yana yeni ölçüm yok">{sayiTr(s.kesinti_gun!)} gündür yeni veri yok</span></>
@@ -888,240 +1118,101 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                     <span className="kunye-not">{sayiTr(ku.ariza_saat ?? 0)} arıza saati, veri {yuzdeTr((ku.veri_orani ?? 0) * 100, 0)}, otomatik tespit; sözleşmesel tanım O&amp;M sözleşmenize göre ayrı{(ku.ariza_olay_sayisi ?? 0) > 0 && ku.mtbf_saat != null ? ` · olay kaydı: ${sayiTr(ku.ariza_olay_sayisi ?? 0)} arıza, MTBF ${sayiTr(ku.mtbf_saat, 0)} sa, MTTR ${sayiTr(ku.mttr_saat ?? 0, 1)} sa` : ""}{ku.sozlesme ? (ku.sozlesme.acik_puan > 0 ? ` · sözleşme eşiği ${yuzdeTr(ku.sozlesme.esik * 100, Number.isInteger(ku.sozlesme.esik * 100) ? 0 : 1)}: açık ${sayiTr(ku.sozlesme.acik_puan * 100, 1)} puan ≈ ${sayiTr(ku.sozlesme.acik_kwh / 1000, 1)} MWh${ku.sozlesme.acik_tl != null ? ` / ${sayiTr(ku.sozlesme.acik_tl)} TL, fiyat: ${ku.sozlesme.fiyat_kaynak}` : ""} — kıyas tabanı, alacak değil` : ` · sözleşme eşiği ${yuzdeTr(ku.sozlesme.esik * 100, Number.isInteger(ku.sozlesme.esik * 100) ? 0 : 1)} karşılanıyor`) : ""}</span></>
                 : <><span className="kunye-durum eksik">Hesaplanamadı</span><span className="kunye-not">{ku?.durum === "yetersiz" ? "üretim mümkün saat yetersiz" : "ölçüm/beklenti birikmedi"}</span></>}</dd></div>
           </dl>
-          <p className="kunye-dip">
-            Model en güncel verinizle en iyi sonucu verir. Yeni SCADA dosyanızı
-            yükleyin; tahmin o gece gerçekleşenle yeniden karşılaştırılır ve doğruluk karneniz büyür.
-          </p>
-        </Kart>
-        </div>
-        <div className="kart-sutunu">
-      {/* v2.544 (P4b hazırlık, IH-023): veri kaynakları ve bağlantı durumu — kaynak türü, tanımlı mı, son geliş, tazelik; protokol/bulut API için hazırlık listesi; bağlayıcı yazılmadı */}
-      <Kart baslik="Veri kaynakları ve bağlantı durumu" alt={`Santralınızın üretim verilerinin hangi kaynaklardan alındığını, ne zaman güncellendiğini ve yeni bağlantılar için gereken bilgileri buradan takip edersiniz. ${vy?.bulut?.hesap_durumu ? `Bu santralın bulut hesabında çekiş başarılı; ${vy.bulut.hesap_durumu.birim_dogrulandi ? "birim doğrulandı" : "birim doğrulaması bekliyor"}. Diğer protokol ve bulut bağlantıları` : "Protokol ve bulut bağlantıları"} gerçek cihaz ya da hesapla henüz doğrulanmadı; sınanabilenler ve düzenli çekişi açılabilenler aşağıda işaretlidir.`}
-        sag={vy?.baglanti_durumu ? <span className="cip">hedef: {vy.hedef?.kisa ?? "seçilmedi"} · {vy.baglanti_durumu.etiket}</span> : null}>
-        <fieldset className="rol-alan" disabled={!yazabilir}>{!yazabilir && <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>İzleyici rolü: bağlantı ayarları salt okunur.</p>}
-        {vy && (
-          <>
-            {/* 09.11 inceleme III (faz 6): üç bölüm — A mevcut kaynaklar, B yeni bağlantı, C gereksinimler; bağlantı durumu tek koddan (baglanti_durumu) */}
-            <div className="kart-bolum">Mevcut veri kaynakları</div>
-            <div className="t-ikincil" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, marginBottom: 12 }}>   {/* 10.11 inceleme: sütun en uzun rozetin genişliğine açılıp dar ekranda kartı taşırıyordu */}
-              {vy.etkin.length === 0 && <span className="soluk">Henüz veri gelmedi: SCADA dosyası yükleyin ya da lisanslı tesiste EPİAŞ Şeffaflık santral kimliğini girin.</span>}
-              {/* 08.11 inceleme II (faz 3): bağlantı sağlığı ile veri tazeliği ayrı rozetlerdir — başarılı sorgu, eski veriyi «güncel» yapmaz; eski veri, bağlantıyı «hatalı» yapmaz */}
-              {vy.etkin.map((e, i) => { const dosya = e.tazelik === "dosya" || e.tazelik === "dosya_eski"; const gun = e.yas_saat == null ? "" : e.yas_saat < 1 ? " (1 saatten az önce)" : e.yas_saat < 24 ? ` (${sayiTr(Math.round(e.yas_saat))} saat önce)` : ` (${sayiTr(Math.round(e.yas_saat / 24))} gün önce)`;   /* 10.11 inceleme: 24 saatten genç veri «0 gün önce» yazıyordu */ return <span key={`${e.tur}-${i}`}>
-                {e.baglanti && <span className={`rozet rozet-kucuk ${e.baglanti.durum === "ok" ? "rozet-ok" : e.baglanti.durum === "hata" ? "rozet-uyari" : "rozet-notr"}`} title={`Bağlantı: ${e.baglanti.etiket}${e.baglanti.zaman ? ` · ${gunKisa(e.baglanti.zaman)}` : ""}`} style={{ marginRight: 4, whiteSpace: "normal", maxWidth: "100%" }}>bağlantı: {e.baglanti.etiket}</span>}
-                <span className={`rozet rozet-kucuk ${e.tazelik === "guncel" ? (e.birim_dogrulandi === false ? "rozet-notr" : "rozet-ok") : e.tazelik === "gecikmis" || e.tazelik === "dosya_eski" ? "rozet-uyari" : "rozet-notr"}`} title={dosya ? "Dosya kaynağı: yükleme ritmi sizindir" : "Veri tazeliği: son başarıyla gelen verinin yaşı"} style={{ whiteSpace: "normal", maxWidth: "100%" }}>{dosya ? (e.veri_etiketi ?? e.tazelik_etiketi) : `veri: ${e.veri_etiketi ?? e.tazelik_etiketi}`}</span> {e.etiket}
-                <span className="soluk"> · {e.tur_etiketi}{e.ayrinti ? ` · ${e.ayrinti}` : ""}{e.son ? ` · ${dosya ? "son yükleme" : "son veri gelişi"} ${gunKisa(e.son)}${gun}` : ""}{e.son_olcum ? ` · son ölçüm ${gunKisa(e.son_olcum)}` : ""}{e.cekis ? ` · ${e.cekis.zaman ? `son sorgu ${gunKisa(e.cekis.zaman)}: ` : ""}${e.cekis.etiket}` : ""}</span></span>; })}
-              <span className="soluk t-ikincil" style={{ maxWidth: "90ch" }}>«Bağlantı» son sorgunun sonucudur; «veri» son gelen verinin yaşıdır (bağlantı kaynaklarında güncel = {sayiTr(vy.taze_saat)} saat içinde). Dosya kaynakları yüklediğiniz güne kadar veri taşır, yükleme ritmi sizindir; {sayiTr(vy.dosya_eski_gun ?? 30)} günden eski yükleme uyarı alır. «Son ölçüm» verinin kendi zaman damgasıdır.</span>
-            </div>
-            <div className="kart-bolum">Yeni veri bağlantısı</div>
-            <div className="dugme-sira" style={{ alignItems: "flex-end", flexWrap: "wrap", gap: "8px 12px" }}>   {/* 10.11 inceleme: alan etiketleri 6 px arayla bitişik okunuyordu («Bölge sunucusu Northbound kullanıcı adı») */}
-              <label className="girdi-etiket" style={{ minWidth: 0, maxWidth: "100%" }}>Hedeflenen veri kaynağı
-                <select className="girdi" style={{ maxWidth: "100%" }} value={vyf.tur} aria-label="Hedeflenen veri kaynağı" onChange={(e) => { const t = e.target.value; setVyf({ ...vyf, tur: t }); if (t === "iec104" && (!vyb.port || vyb.port === "502")) setVyb({ ...vyb, port: "2404" }); else if (t === "modbus_sunspec" && (!vyb.port || vyb.port === "2404")) setVyb({ ...vyb, port: "502" }); }}>   {/* v2.547: protokole göre varsayılan port */}
-                  <option value="">Hedef bağlantı seçilmedi</option>{vy.yollar.map((y) => <option key={y.tur} value={y.tur}>{y.kisa} · {yolDurumu(vy, y).etiket}</option>)}</select></label>
-              {(() => { const yon = vy.yollar.find((y) => y.tur === vyf.tur)?.yon; const baglanti = !!vyf.tur && yon !== "dosya"; return <>   {/* 08.11 inceleme (faz 4): dosya kaynağında sağlayıcı/aralık/onay alanları anlamsız — yalnız bağlantı kaynaklarında */}
-              {baglanti && (vyf.tur !== "inverter_bulut_api" || !vy.bulut?.saglayicilar.some((x) => x.kod === vyf.saglayici)) && <label className="girdi-etiket">{vyf.tur === "inverter_bulut_api" ? "Sağlayıcı adı (yalnız santral ayarına ve denetim izine yazılır)" : vyf.tur === "iec104" ? "SCADA / kayıt cihazı (isteğe bağlı)" : "Cihaz / sistem (isteğe bağlı)"}
-                <input className="girdi" maxLength={64} placeholder={vyf.tur === "inverter_bulut_api" ? "ör. Deye Cloud" : vyf.tur === "iec104" ? "ör. Inavitas, SmartLogger3000" : "ör. SMA, Huawei SUN2000"} value={vyf.saglayici} onChange={(e) => setVyf({ ...vyf, saglayici: e.target.value })} /></label>}
-              {baglanti && vyf.tur !== "inverter_bulut_api" && <label className="girdi-etiket">Veri aralığı (dakika)
-                <input className="girdi" inputMode="numeric" style={{ width: 90 }} placeholder="15" value={vyf.periyot} onChange={(e) => setVyf({ ...vyf, periyot: e.target.value.replace(/[^0-9]/g, "") })} /></label>}
-              {(vyf.tur === "modbus_sunspec" || vyf.tur === "iec104") && <>   {/* v2.545/v2.547: Modbus TCP / SunSpec ya da IEC 104 hedefi — yalnız okuma / ulaşılabilirlik sınaması için; parola yok */}
-                <label className="girdi-etiket">{vyf.tur === "iec104" ? "İstasyon adresi (IP ya da ad)" : "Cihaz adresi (IP ya da ad)"}
-                  <input className="girdi" maxLength={253} placeholder="ör. 10.8.0.12" value={vyb.host} onChange={(e) => setVyb({ ...vyb, host: e.target.value })} /></label>
-                <label className="girdi-etiket">Port
-                  <input className="girdi" inputMode="numeric" style={{ width: 80 }} placeholder={vyf.tur === "iec104" ? "2404" : "502"} value={vyb.port} onChange={(e) => setVyb({ ...vyb, port: e.target.value.replace(/[^0-9]/g, "") })} /></label>
-                {vyf.tur === "iec104" && <label className="girdi-etiket" title="IEC 104 ortak adres (CA); istasyonun ASDU adresi. k/w/t ve adres boyları varsayılan (12/8/30/15/10/20; CA 2, IOA 3, COT 2)">Ortak adres (CA)
-                  <input className="girdi" inputMode="numeric" style={{ width: 80 }} placeholder="1" value={vyb.ca} onChange={(e) => setVyb({ ...vyb, ca: e.target.value.replace(/[^0-9]/g, "") })} /></label>}   {/* v2.554 (S4) */}
-                {vyf.tur === "modbus_sunspec" && vy.profiller && <label className="girdi-etiket" title="Cihazın kayıt haritası: SunSpec modelleri otomatik keşfedilir; üretici haritaları herkese açık belgeden yazıldı, gerçek cihazla doğrulanmadı">Kayıt haritası
-                  <select className="girdi" style={{ maxWidth: 320 }} value={vyb.profil} aria-label="Kayıt haritası" onChange={(e) => { const pr = vy.profiller?.find((x) => x.kod === e.target.value); setVyb({ ...vyb, profil: e.target.value, birim: pr && vyb.birim === "1" && pr.birim_varsayilan !== 1 ? String(pr.birim_varsayilan) : vyb.birim }); }}>
-                    {vy.profiller.map((x) => <option key={x.kod} value={x.kod}>{x.ad}</option>)}
-                  </select></label>}   {/* v2.552 (S2) */}
-                {vyf.tur === "modbus_sunspec" && <label className="girdi-etiket">Birim kimliği
-                  <input className="girdi" inputMode="numeric" style={{ width: 70 }} value={vyb.birim} onChange={(e) => setVyb({ ...vyb, birim: e.target.value.replace(/[^0-9]/g, "") })} /></label>}
-                {vyf.tur === "modbus_sunspec" && <label className="girdi-etiket" title="Aynı kayıt cihazı (aynı adres ve port) arkasındaki diğer inverterlerin birim kimlikleri; virgülle, en çok 32. Her cihaz ayrı örneklenir; saatlik toplam cihazların toplamıdır.">Ek cihazlar (birim kimlikleri)
-                  <input className="girdi" style={{ width: 160 }} placeholder="2, 3, 4" value={vyb.cihazlar} onChange={(e) => setVyb({ ...vyb, cihazlar: e.target.value.replace(/[^0-9,;\s]/g, "") })} /></label>}   {/* v2.558 (V3) */}
-                <label className="girdi-etiket" title="Cihazın yanıt süresi sınırı; varsayılan 5 sn. Bazı kayıt cihazları (ör. Fronius Datamanager) 10 sn ve üstünü önerir.">Zaman aşımı (sn, isteğe bağlı)
-                  <input className="girdi" inputMode="numeric" style={{ width: 90 }} placeholder="5" value={vyb.zaman} onChange={(e) => setVyb({ ...vyb, zaman: e.target.value.replace(/[^0-9]/g, "") })} /></label>   {/* v2.549 (D3) */}
-              </>}
-              {vyf.tur === "inverter_bulut_api" && vy.bulut && <>   {/* v2.547: bulut sağlayıcısı + kimlik — kimlik yalnız sınama isteğinde gider, kaydedilmez */}
-                <label className="girdi-etiket" style={{ minWidth: 0, maxWidth: "100%" }}>Bulut sağlayıcısı
-                  <select className="girdi" style={{ maxWidth: "100%" }} value={vy.bulut.saglayicilar.some((x) => x.kod === vyf.saglayici) ? vyf.saglayici : "diger"} aria-label="Bulut sağlayıcısı" onChange={(e) => { const kod = e.target.value === "diger" ? "" : e.target.value; setVyf({ ...vyf, saglayici: kod }); setBulutKimlik({}); setBkDegistir(false); const sg = vy.bulut?.saglayicilar.find((x) => x.kod === kod); setBulutBolge(sg?.varsayilan_bolge ?? sg?.bolgeler?.[0] ?? "intl"); }}>
-                    {vy.bulut.saglayicilar.map((x) => <option key={x.kod} value={x.kod} disabled={x.durum === "kapandi"}>{x.ad}{x.durum === "kapandi" ? " — devre dışı" : ""}</option>)}   {/* v2.548 H1: kapanan API seçilemez */}
-                    <option value="diger">Diğer (bağlantı yok)</option>
-                  </select></label>
-                {(() => { const sg = vy.bulut.saglayicilar.find((x) => x.kod === vyf.saglayici); if (!sg || sg.durum === "kapandi") return null; const bolgeler = sg.bolgeler && sg.bolgeler.length ? sg.bolgeler : (sg.kod === "fusionsolar" ? vy.bulut.bolgeler : []); const gizli = !bkDegistir && !!bk?.kayitlar.some((k) => k.saglayici === sg.kod); const hd = vy.bulut.hesap_durumu && vy.bulut.hesap_durumu.saglayici === sg.kod ? vy.bulut.hesap_durumu : null; return <>   {/* v2.562: kimlik alanları ve bölgeler sağlayıcı sicilinden */}
-                  {!gizli && bolgeler.length > 0 && <label className="girdi-etiket">Bölge sunucusu
-                    <select className="girdi" value={bolgeler.includes(bulutBolge) ? bulutBolge : (sg.varsayilan_bolge ?? bolgeler[0])} aria-label="Bulut bölgesi" onChange={(e) => setBulutBolge(e.target.value)}>{bolgeler.map((b) => <option key={b} value={b}>{b}</option>)}</select></label>}
-                  {!gizli && sg.elle_giris !== false && !(sg.oauth && bk?.oauth?.uygulamalar?.[sg.kod]?.yapilandirildi) && sg.kimlik_alanlari.map((a) => <label key={a} className="girdi-etiket" title={`${sg.kimlik_etiketleri?.[a] ?? a}: sınamada gönderilir, yalnız aşağıdaki onayla şifreli saklanır`}>{sg.kimlik_etiketleri?.[a] ?? a}
-                    <input className="girdi" type={(sg.gizli_alanlar ?? []).includes(a) ? "password" : "text"} autoComplete={(sg.gizli_alanlar ?? []).includes(a) ? "new-password" : "off"} value={bulutKimlik[a] ?? ""} onChange={(e) => setBulutKimlik({ ...bulutKimlik, [a]: e.target.value })} /></label>)}
-                  <p className="soluk t-ikincil" style={{ margin: "4px 0 0", flexBasis: "100%" }}><span style={{ display: "block", maxWidth: "90ch" }}>{buyukBas(hd?.etiket ?? sg.durum_etiketi ?? "")}.{gizli ? "" : ` ${sg.not}`}</span></p>   {/* 10.11 inceleme II: çekiş başarılıysa hesabın kendi durumu; kimlik kayıtlıyken «kimlik nasıl alınır» notu gizli */}
-                </>; })()}
-                {(() => { const sg = vy.bulut.saglayicilar.find((x) => x.kod === vyf.saglayici); return sg && sg.durum === "kapandi" ? <p className="soluk t-ikincil" style={{ margin: "4px 0 0" }}>{buyukBas(sg.durum_etiketi ?? "")}. {sg.not}</p> : null; })()}   {/* v2.548 H1: SolarEdge V1 kapandı — kimlik alanı yok */}
-              </>}
-              {vyf.tur === "modbus_sunspec" && vyb.profil !== "sunspec" && (() => { const pr = vy.profiller?.find((x) => x.kod === vyb.profil); return pr ? <p className="soluk t-ikincil" style={{ margin: "4px 0 0" }}>{pr.aciklama} Belge: {pr.belge}. Ölçüm sınırı: {pr.sinir === "plant_gross_ac" ? "santral toplamı" : "inverter çıkışı"}. {pr.dogrulama}.</p> : null; })()}
-              {baglanti && <label className="ayar-onay" title="Tesis sahibi olarak PVQuant'ın bu kaynaktan yalnızca veri okumasını onaylıyorum; yazma ya da kumanda yok">
-                <input type="checkbox" checked={vyf.onay} onChange={(e) => setVyf({ ...vyf, onay: e.target.checked, cekis: e.target.checked ? vyf.cekis : false })} /> yalnızca veri okunmasını onaylıyorum</label>}
-              {vyf.tur === "iec104" && vyf.onay && <label className="ayar-onay" title="İkinci bir istemcinin STARTDT'si bazı istasyonlarda mevcut SCADA oturumunu düşürebilir. Bu kutu işaretli değilken sınama yalnız TCP bağlantısı açar; işaretliyse STARTDT gönderilir (komut ve veri okuma yine yok).">   {/* v2.548 H2 */}
-                <input type="checkbox" checked={vyf.startdt} onChange={(e) => setVyf({ ...vyf, startdt: e.target.checked })} /> istasyonda PVQuant için ayrı istemci yuvası tanımlandı; STARTDT gönderilmesini onaylıyorum</label>}
-              {((vyf.tur === "modbus_sunspec" && vyf.onay) || (vyf.tur === "iec104" && vyf.onay && vyf.startdt)) && <label className="ayar-onay" title={vyf.tur === "iec104" ? "İstasyona düzenli aralıkla genel sorgulama gönderilir (yalnız tip 100), nokta tablosuyla eşlenen alanlar örnek olarak saklanır; tam saatler üretim serisine yazılır. Nokta tablosu yüklü değilse çekiş açılmaz." : "Cihazdan düzenli aralıkla (veri aralığı, varsayılan 15 dk) yalnız okuma örnekleri alınır ve tamamlanan saatler üretim serisine yazılır; var olan dosya/EPİAŞ saatleri korunur. Bağlantı sınaması bunu başlatmaz."}>   {/* v2.546 (P4b-2), v2.554 (S4) */}
-                <input type="checkbox" checked={vyf.cekis} onChange={(e) => setVyf({ ...vyf, cekis: e.target.checked })} /> düzenli veri çekişini başlat{vyf.tur === "iec104" && !(vy.beyan?.nokta_tablosu?.length) ? <span className="soluk"> (önce nokta tablosu yükleyin)</span> : null}</label>}
-              {vyf.tur === "iec104" && vy.beyan?.tur === "iec104" && <label className="girdi-etiket" title="CSV: ioa, alan, carpan[, ad][, tip]. Alanlar: guc_w, enerji_wh, dc_guc_w, durum_kodu, isinim_wm2, sicaklik_c, frekans_hz. Üretici dışa aktarımı önce bu kolonlara indirgenir.">Nokta tablosu (CSV)
-                <input className="girdi" type="file" accept=".csv,text/csv" onChange={(e) => vyNoktaYukle(e.target.files?.[0] ?? null)} />
-                <span className="soluk t-ikincil">{noktaMesaj ?? (vy.beyan?.nokta_tablosu?.length ? `${sayiTr(vy.beyan.nokta_tablosu.length)} IOA yüklü` : "yüklü değil")}</span></label>}   {/* v2.554 (S4) */}
-              {vyf.tur === "inverter_bulut_api" && vy.bulut?.saglayicilar.some((x) => x.kod === vyf.saglayici && x.durum !== "kapandi") && vy.beyan?.tur === "inverter_bulut_api" && vy.beyan.salt_okuma_onayi && bk && !bkDegistir && bk.kayitlar.some((k) => k.saglayici === vyf.saglayici) && <>   {/* 10.11 inceleme II: kimlik kayıtlı — alanlar kapalı; son işlem mesajı görünür kalır */}
-                {bkDurumSatiri}
-              </>}
-              {vyf.tur === "inverter_bulut_api" && vy.bulut?.saglayicilar.some((x) => x.kod === vyf.saglayici && x.durum !== "kapandi") && vy.beyan?.tur === "inverter_bulut_api" && vy.beyan.salt_okuma_onayi && bk && (bkDegistir || !bk.kayitlar.some((k) => k.saglayici === vyf.saglayici)) && <>   {/* v2.556 (K1): şifreli saklama onayı + sına ve kaydet */}
-                <label className="ayar-onay" title={!bk.kasa.var ? "Bu kurulumda şifreli saklama anahtarı tanımlı değil; yalnız sınama yapılabilir" : "Kimlik bilgisi sunucuda şifreli saklanır (kayıt başına veri anahtarı; ana anahtar veritabanının dışında), yalnız düzenli çekişte çözülür, bu ekranda ve denetim izinde görünmez; dilediğiniz an silebilirsiniz"}>
-                  <input type="checkbox" checked={bkOnay} disabled={!bk.kasa.var} onChange={(e) => setBkOnay(e.target.checked)} /> {bk.onay_metinleri.sifreli_saklama}</label>
-                {!bk.kasa.var && <p className="soluk t-ikincil" style={{ margin: "2px 0 0" }}>Şifreli saklama bu kurulumda kapalı (ana anahtar tanımlı değil); kimlik kaydedilemez, yalnız sınanabilir.</p>}
-                {bkSonuc && bkSonuc !== "bekliyor" && bkSonuc.santraller && bkSonuc.santraller.length > 1 && <label className="girdi-etiket" title="Hesapta birden çok santral var; bu PVQuant santralına karşılık geleni seçin">Sağlayıcıdaki santral
-                  <select className="girdi" value={bkSantral} aria-label="Sağlayıcıdaki santral" onChange={(e) => setBkSantral(e.target.value)}><option value="">seçin</option>{bkSonuc.santraller.map((x) => <option key={x.kimlik} value={x.kimlik}>{x.ad ?? x.kimlik}{x.kapasite_kwp ? ` · ${sayiTr(x.kapasite_kwp)} kWp` : ""}</option>)}</select></label>}
-                {(() => { const sg = vy.bulut?.saglayicilar.find((x) => x.kod === vyf.saglayici); const uyg = sg?.oauth ? bk.oauth?.uygulamalar?.[sg.kod] : undefined; const oauthAcik = !!(sg?.oauth && uyg?.yapilandirildi); return <>   {/* v2.564: sahip onayı yolu — platform uygulaması yapılandırılmışsa elle kimlik yerine sağlayıcı sayfasında onay */}
-                {sg?.oauth && !oauthAcik && <p className="soluk t-ikincil" style={{ margin: "2px 0 0" }}>Sahip onayı yolu bu kurulumda kapalı: platform uygulaması tanımlı değil.{sg.elle_giris !== false ? " Kimlik bilgisi elle girilebilir." : " Bu bağlantı yalnız sahip onayıyla kurulur."}</p>}
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                  {oauthAcik ? <button className="dugme" disabled={bkOAuth === "yönlendiriliyor…" || !bkOnay || !bk.kasa.var} title="Sağlayıcının kendi sayfasına gidersiniz ve PVQuant'a yalnızca okuma yetkisi verirsiniz; dönen belirteçler sunucuda şifreli saklanır. Bağlantı 15 dakika geçerlidir ve bir kez kullanılır." onClick={() => bkOAuthBaslat(sg.kod)}>{bkOAuth === "yönlendiriliyor…" ? "Yönlendiriliyor…" : "Sahip onayına git (sağlayıcı sayfası)"}</button>
-                  : sg?.elle_giris === false ? null : <button className="dugme" disabled={bkSonuc === "bekliyor" || !bkOnay || !bk.kasa.var || !(sg?.kimlik_alanlari ?? []).every((a) => bulutKimlik[a])} title="Girilen kimlikle giriş yapılır ve santral listesi okunur; sınama geçerse kimlik şifreli kaydedilir. Düzenli çekiş ayrı adımla açılır." onClick={bkKaydet}>{bkSonuc === "bekliyor" ? "Sınanıyor…" : "Sına ve şifreli kaydet"}</button>}
-                  {bkDurumSatiri}
-                </div>
-                </>; })()}
-              </>}
-              </>; })()}
-              <button className="dugme" onClick={() => vyKaydet(false)}>Ayarları kaydet</button>
-              {vy.beyan && <button className="dugme" onClick={() => vyKaydet(true)}>Seçimi kaldır</button>}
-              {(vy.beyan?.tur === "modbus_sunspec" || vy.beyan?.tur === "iec104") && vyf.tur === vy.beyan.tur && vy.beyan.baglanti && <button className="dugme" disabled={sinama === "bekliyor" || !vy.beyan.salt_okuma_onayi} title={!vy.beyan.salt_okuma_onayi ? "Önce «yalnızca veri okunmasını onaylıyorum» kutusunu işaretleyip kaydedin" : vy.beyan.tur === "iec104" ? (vy.beyan.startdt_onayi && vy.beyan.nokta_tablosu?.length ? "STARTDT gönderilir ve genel sorgulama (yalnız tip 100) ile noktalar okunup tabloyla eşlenir; komut gönderilmez" : vy.beyan.startdt_onayi ? "Kayıtlı adrese bağlanılır ve STARTDT gönderilir (sahip onayı var); komut gönderilmez, veri okunmaz" : "Kayıtlı adrese yalnız TCP bağlantısı açılır; STARTDT gönderilmez (istasyonun SCADA oturumunu etkilememek için)") : "Kayıtlı adres, port ve birimle cihaza yalnız okuma amaçlı bağlanır (Modbus fonksiyon 3); veri çekişi başlatmaz"} onClick={vySina}>{sinama === "bekliyor" ? "Sınanıyor…" : vy.beyan.tur === "iec104" ? (vy.beyan.startdt_onayi && vy.beyan.nokta_tablosu?.length ? "Noktaları oku" : "Ulaşılabilirliği sına") : "Bağlantıyı sına"}</button>}
-              {vy.beyan?.tur === "inverter_bulut_api" && vyf.tur === "inverter_bulut_api" && vy.bulut?.saglayicilar.some((x) => x.kod === vyf.saglayici && x.durum !== "kapandi" && x.elle_giris !== false) && (bkDegistir || !bk?.kayitlar.some((k) => k.saglayici === vyf.saglayici)) && <button className="dugme" disabled={sinama === "bekliyor" || !vy.beyan.salt_okuma_onayi || !(vy.bulut.saglayicilar.find((x) => x.kod === vyf.saglayici)?.kimlik_alanlari ?? []).every((a) => bulutKimlik[a])} title={vy.beyan.salt_okuma_onayi ? "Girilen kimlikle giriş yapılır ve santral listesi okunur; anahtar kaydedilmez, veri çekişi başlamaz" : "Önce «yalnızca veri okunmasını onaylıyorum» kutusunu işaretleyip kaydedin"} onClick={vyBulutSina}>{sinama === "bekliyor" ? "Sınanıyor…" : "Bulut bağlantısını sına"}</button>}
-            </div>
-            {vyMesaj && <span className={`ayar-durum ${vyMesaj.startsWith("Kaydedildi") ? "ok" : "hata"}`}>{vyMesaj}</span>}
-            {vy.beyan?.tur === "inverter_bulut_api" && bk && bk.kayitlar.length > 0 && (   /* v2.556/v2.557 (K1/K2): kayıtlı kimlik, çekiş, birim doğrulama, ham saatler */
-              <div className="t-ikincil" style={{ marginTop: 10 }}>
-                {bk.kayitlar.map((k) => (
-                  <div key={k.saglayici} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-                    <span className="rozet rozet-kucuk rozet-ok">kimlik şifreli kayıtlı</span>
-                    <span>{k.saglayici_adi} · hesap {k.etiket}{k.bolge ? ` · ${k.bolge}` : ""}{k.dis_kimlik ? ` · sağlayıcı santralı ${k.dis_kimlik}` : ""}</span>
-                    {!k.dis_kimlik && <label className="girdi-etiket" style={{ margin: 0 }} title="Sahip onayı birden çok santral kapsıyor; bu PVQuant santralına karşılık geleni seçin. Seçilmeden çekiş yapılmaz.">Sağlayıcıdaki santral   {/* v2.564: ertelenmiş seçim */}
-                      <select className="girdi" value="" aria-label="Sağlayıcıdaki santral (seçim bekliyor)" onChange={(e) => { if (e.target.value) { api.bulutKimlikAyarla(plantId, k.saglayici, { dis_kimlik: e.target.value }).then(() => { setBkOAuth(null); bkYukle(); }).catch(() => {}); } }}>
-                        <option value="">seçin</option>{(bk.oauth?.son?.saglayici === k.saglayici ? bk.oauth.son.santraller : []).map((x) => <option key={x.kimlik} value={x.kimlik}>{x.ad ?? x.kimlik}{x.kapasite_kwp ? ` · ${sayiTr(x.kapasite_kwp)} kWp` : ""}</option>)}</select></label>}
-                    <span className={`rozet rozet-kucuk ${k.son_durum === "ok" ? "rozet-ok" : k.son_durum ? "rozet-uyari" : "rozet-notr"}`} title={k.son_hata ?? undefined}>{k.son_durum ? `${k.son_durum_etiketi}${k.son_cekis ? ` · ${anKisa(k.son_cekis)}` : ""}` : k.cekis_acik ? "çekiş açık, ilk tur bekleniyor" : "düzenli çekiş kapalı"}</span>
-                    <span className="soluk">bugün {sayiTr(k.kota_sayac)}/{sayiTr(bk.saglayici_alanlari?.[k.saglayici]?.gunluk_tavan ?? bk.gunluk_tavan)} çağrı</span>
-                    <button className="dugme" title="Saatte bir çağrı; aynı hesaptaki santrallar tek çağrıda; yerel 01:00'de dünkü saatler tamamlanır" onClick={() => bkAyarla(k.saglayici, { cekis_acik: !k.cekis_acik })}>{k.cekis_acik ? "Düzenli çekişi durdur" : "Düzenli çekişi başlat"}</button>
-                    <label className="ayar-onay" title={k.birim_kanit?.belge_uyumlu ? `${k.birim_kanit.metin} ${bk.saglayici_alanlari?.[k.saglayici]?.birim_notu ?? bk.birim_notu}` : (k.birim_kanit?.metin ?? "Önce portalın saatlik dışa aktarımını yükleyip birim kıyası yapın; kanıt olmadan işaretlenemez")}>
-                      <input type="checkbox" checked={k.birim_dogrulandi} disabled={!k.birim_dogrulandi && !k.birim_kanit?.belge_uyumlu} onChange={(e) => bkAyarla(k.saglayici, { birim_dogrulandi: e.target.checked })} /> birim doğrulandı (saatler kaynak kıyasına yazılsın)</label>   {/* v2.565: yalnız kanıtla */}
-                    {k.saglayici === vyf.saglayici && <button className="dugme" aria-expanded={bkDegistir} title="Yeni kimlik bilgisini girip sınar ve kaydedersiniz. Kayıtlı kimlik, yenisi kaydedilene kadar kullanılmaya devam eder." onClick={() => { setBkDegistir(!bkDegistir); setBulutKimlik({}); setBkOnay(false); }}>{bkDegistir ? "Değiştirmekten vazgeç" : "Kimliği değiştir"}</button>}   {/* 10.11 inceleme II */}
-                    <button className="dugme" onClick={() => bkSil(k.saglayici)}>Kimliği sil</button>
-                    <label className="girdi-etiket" style={{ margin: 0, minWidth: 0, maxWidth: "100%" }} title="Sağlayıcı portalının kendi saatlik üretim dışa aktarımı (CSV: zaman, kwh; yalnız tam saatler). Çekilen ham saatlerle aynı saatlerde birim/anlam kıyası yapılır; dosya saklanmaz, yalnız özet kalır.">Portal dışa aktarımıyla birim kıyası (CSV)
-                      <input className="girdi" style={{ maxWidth: "100%" }} type="file" accept=".csv,text/csv" disabled={!k.son_cekis && !bk.ham_son.some((h) => h.saglayici === k.saglayici)} onChange={(e) => { bkKiyas(k.saglayici, e.target.files?.[0] ?? null); e.target.value = ""; }} /></label>
-                    {!k.son_cekis && !bk.ham_son.some((h) => h.saglayici === k.saglayici) && <span className="soluk t-ikincil">Kıyas için önce düzenli çekişi başlatın; ham saat çekilmeden kıyas yapılamaz.</span>}
-                    {bkKiyasMesaj && bkKiyasMesaj.sg === k.saglayici && <span className={`ayar-durum ${bkKiyasMesaj.metin.startsWith("kıyas") ? "" : "hata"}`}>{bkKiyasMesaj.metin}</span>}
-                    {k.birim_kanit && <div className="t-ikincil" style={{ flexBasis: "100%", minWidth: 0 }}>
-                      <div style={{ maxWidth: "90ch" }}><span className={`rozet rozet-kucuk ${k.birim_kanit.belge_uyumlu ? "rozet-ok" : k.birim_kanit.sonuc === "yetersiz" ? "rozet-notr" : "rozet-uyari"}`}>{k.birim_kanit.belge_uyumlu ? "belge yorumu uyumlu" : k.birim_kanit.sonuc === "yetersiz" ? "kıyas için yetersiz saat" : k.birim_kanit.sonuc === "belgeyle_celisiyor" ? "belge yorumuyla çelişiyor" : "uyumsuz"}</span>
-                      <span> {k.birim_kanit.metin}{k.birim_kanit.zaman ? ` (${anKisa(k.birim_kanit.zaman)}${k.birim_kanit.dosya ? `, ${k.birim_kanit.dosya}` : ""})` : ""}</span></div>
-                      {k.birim_kanit.alanlar.length > 0 && <div style={{ overflowX: "auto" }}><table className="veri dar" style={{ marginTop: 4 }}>   {/* 10.11 inceleme: dar tablo, ham saat tablosundan ayrı okunur */}
-                        <thead><tr><th>Alan</th><th>En iyi yorum</th><th>Ortak saat</th><th>Üretimli saat</th><th>Toleransta</th><th>Sonuç</th></tr></thead>
-                        <tbody>{k.birim_kanit.alanlar.map((a) => <tr key={a.alan}><td>{a.etiket ?? a.alan}</td><td>{a.hipotez_etiketi}</td><td>{sayiTr(a.n_ortak)}</td><td>{a.n_uretimli == null ? "—" : sayiTr(a.n_uretimli)}</td><td title={a.sonuc === "yetersiz" ? "Üretimli saat sayısı karar için yetersiz; oran gösterilmez" : undefined}>{a.oran == null || a.sonuc === "yetersiz" ? "—" : yuzdeTr(a.oran * 100, 1)}</td><td>{a.sonuc === "uyumlu" ? "uyumlu" : a.sonuc === "yetersiz" ? "yetersiz" : "uyumsuz"}</td></tr>)}</tbody>
-                      </table></div>}
-                    </div>}
-                  </div>))}
-                {bk.ham_son.length > 0 ? (
-                  <div style={{ overflowX: "auto", marginTop: 12 }}>
-                    <div className="soluk t-ikincil">Son çekilen ham saatler</div>
-                    <table className="veri dar">
-                      {(() => { const sgk = bk.ham_son[0].saglayici; const al = bk.saglayici_alanlari?.[sgk]?.alanlar ?? bk.alanlar; const sut = Object.keys(al).filter((a) => a !== "enerji_kwh_belge").slice(0, 3); return <>
-                      <thead><tr><th>Saat (UTC)</th>{sut.map((a) => <th key={a}>{al[a]?.etiket ?? a}{al[a] ? ` (${al[a].birim})` : ""}</th>)}<th>belgeye göre kWh</th><th>Alındı</th></tr></thead>
-                      <tbody>{bk.ham_son.slice(0, 8).map((h) => <tr key={h.ts_utc}><td>{h.ts_utc.slice(5, 16).replace("T", " ")}</td>{sut.map((a) => <td key={a}>{h.alanlar[a] == null ? "—" : typeof h.alanlar[a] === "number" ? sayiTr(h.alanlar[a] as number, a === "radiation_intensity" ? 2 : 1) : String(h.alanlar[a])}</td>)}<td>{typeof h.alanlar.enerji_kwh_belge === "number" ? sayiTr(h.alanlar.enerji_kwh_belge, 1) : "—"}</td><td className="soluk">{anKisa(h.alinma)}</td></tr>)}</tbody></>; })()}
-                    </table>
-                    <p className="soluk t-ikincil" style={{ margin: "4px 0 0", maxWidth: "90ch" }}>{bk.saglayici_alanlari?.[bk.ham_son[0].saglayici]?.birim_notu ?? bk.birim_notu}</p>
-                  </div>) : <p className="soluk t-ikincil" style={{ margin: "4px 0 0" }}>Henüz saatlik veri çekilmedi. {bk.not}</p>}
-              </div>)}
-            {vy.asamalar && vy.asamalar.length > 0 && (   /* 08.11 inceleme (faz 3): aşamalar ayrı — seçildi ≠ ayar ≠ sınama ≠ veri akışı */
-              <div className="t-ikincil" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-                {vy.asamalar.map((a) => <span key={a.kod} className={`rozet rozet-kucuk ${a.tamam ? "rozet-ok" : "rozet-notr"}`} title={a.zaman ? `${a.etiket} · ${gunKisa(a.zaman)}` : a.etiket}>{a.tamam ? "✓ " : "○ "}{a.etiket}</span>)}
-              </div>)}
-            {!sinama && vy.beyan?.son_sinama && (
-              <p className="soluk t-ikincil" style={{ margin: "8px 0 0", maxWidth: "90ch" }}>Son bağlantı sınaması {gunKisa(vy.beyan.son_sinama.zaman)}: {vy.beyan.son_sinama.durum === "ok" ? `${(vy.beyan.son_sinama.ozet as { yontem?: string } | null | undefined)?.yontem === "tcp" ? "TCP bağlantısı açıldı" : "başarılı"} — ${(vy.beyan.son_sinama.ozet as { uretici?: string | null; model?: string | null; santral_sayisi?: number; startdt_con?: boolean } | null | undefined)?.santral_sayisi != null ? `${sayiTr((vy.beyan.son_sinama.ozet as { santral_sayisi: number }).santral_sayisi)} santral okundu` : (vy.beyan.son_sinama.ozet as { yontem?: string } | null | undefined)?.yontem === "tcp" ? "TCP bağlantısı kuruldu (STARTDT gönderilmedi)" : (vy.beyan.son_sinama.ozet as { startdt_con?: boolean | null } | null | undefined)?.startdt_con ? "IEC 104 STARTDT onayı" : `${(vy.beyan.son_sinama.ozet as { uretici?: string | null } | null | undefined)?.uretici ?? ""} ${(vy.beyan.son_sinama.ozet as { model?: string | null } | null | undefined)?.model ?? ""}`}`.trim() : `${SINAMA_ETIKET[vy.beyan.son_sinama.durum] ?? vy.beyan.son_sinama.durum}${vy.beyan.son_sinama.aciklama ? ` — ${vy.beyan.son_sinama.aciklama}` : ""}`}. Sınama {vy.beyan.tur === "inverter_bulut_api" ? "hesaba" : "cihaza"} erişildiğini gösterir; düzenli veri çekişini kendiliğinden başlatmaz.</p>)}
-            {sinama && sinama !== "bekliyor" && (
-              <p className="t-ikincil" style={{ margin: "8px 0 0", lineHeight: 1.5 }}>
-                <span className={`rozet rozet-kucuk ${sinama.durum === "ok" && sinama.ozet?.yontem === "tcp" ? "rozet-notr" : sinama.durum === "ok" ? "rozet-ok" : sinama.durum === "kismi" ? "rozet-notr" : "rozet-uyari"}`} style={{ marginRight: 8 }}>{sinama.durum === "ok" && sinama.ozet?.yontem === "tcp" ? "TCP bağlantısı açıldı" : SINAMA_ETIKET[sinama.durum] ?? sinama.durum}</span>
-                {sinama.durum === "ok" && sinama.ozet && sinama.ozet.santral_sayisi != null ? <>{sayiTr(sinama.ozet.santral_sayisi)} santral okundu{sinama.ozet.ilk_santral ? ` · ilk: ${sinama.ozet.ilk_santral}` : ""}{sinama.ozet.ilk_kapasite_kwp != null ? ` (${sayiTr(sinama.ozet.ilk_kapasite_kwp, 0)} kWp)` : ""}{sinama.ozet.saat_dilimi ? ` · saat dilimi ${sinama.ozet.saat_dilimi}` : ""}</>
-                  : sinama.durum === "ok" && sinama.ozet && sinama.ozet.yontem === "tcp" ? <>TCP bağlantısı kuruldu; STARTDT gönderilmedi, istasyonun 104 konuştuğu kanıtlanmadı{sinama.hedef?.ag ? <span className="soluk"> · {sinama.hedef.ag}</span> : null}</>   /* v2.548 H2 */
-                  : sinama.ozet && sinama.ozet.yontem === "gi" ? <>genel sorgulama: {sayiTr(sinama.ozet.nokta_sayisi ?? 0)} nokta, {sayiTr(sinama.ozet.eslesen ?? 0)} alan eşlendi{sinama.ozet.guc_kw != null ? ` · güç ${sayiTr(sinama.ozet.guc_kw, 1)} kW` : ""}{sinama.ozet.enerji_mwh != null ? ` · sayaç ${sayiTr(sinama.ozet.enerji_mwh, 1)} MWh` : ""}{sinama.ozet.gelmeyen_ioa?.length ? ` · gelmeyen IOA: ${sinama.ozet.gelmeyen_ioa.slice(0, 5).join(", ")}` : ""}{sinama.hedef?.ag ? <span className="soluk"> · {sinama.hedef.ag}</span> : null}</>   /* v2.554 (S4) */
-                  : sinama.durum === "ok" && sinama.ozet && sinama.ozet.startdt_con ? <>istasyon IEC 104 konuşuyor (STARTDT onayı alındı){sinama.hedef?.ag ? <span className="soluk"> · {sinama.hedef.ag}</span> : null}</>
-                  : sinama.durum === "ok" && sinama.ozet ? <>{sinama.ozet.uretici ?? "—"} {sinama.ozet.model ?? ""}{sinama.ozet.seri_no ? ` · seri ${sinama.ozet.seri_no}` : ""} · {sinama.ozet.guc_kw != null ? `anlık ${sayiTr(sinama.ozet.guc_kw, 1)} kW` : "güç okunamadı"}{sinama.ozet.enerji_mwh != null ? ` · sayaç ${sayiTr(sinama.ozet.enerji_mwh, 1)} MWh` : ""} · durum {sinama.ozet.durum ?? "—"}{sinama.ozet.olaylar?.length ? ` · olay: ${sinama.ozet.olaylar.join(", ")}` : ""}{sinama.ozet.profil ? ` · harita ${sinama.ozet.profil}` : ""}{sinama.ozet.enerji_yolu === "yok" ? " · kümülatif enerji yok (entegrasyon)" : ""}{sinama.hedef?.ag ? <span className="soluk"> · {sinama.hedef.ag}</span> : null}</> : <span className="soluk">{sinama.aciklama}</span>}
-                {sinama.not && <span className="soluk"> · {sinama.not}</span>}
-              </p>)}
-            {vyf.tur === "inverter_bulut_api" && vy.bulut && !vy.bulut.saglayicilar.some((x) => x.kod === vyf.saglayici) && (
-              <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>Bu sağlayıcı için bağlantı yok: {vy.bulut.diger_etiketi ?? "kaydederseniz yalnız santral ayarına ve denetim izine yazılır; talep listesi ya da bildirim yoktur"}. Desteklenen sağlayıcılar (hiçbiri gerçek hesapla henüz doğrulanmadı): {vy.bulut.saglayicilar.filter((x) => x.durum !== "kapandi").map((x) => x.ad).join(", ")}. Devre dışı: {vy.bulut.saglayicilar.filter((x) => x.durum === "kapandi").map((x) => x.ad).join(", ") || "—"}. {vy.bulut.henuz_yok_etiketi ?? "Planlanan"}: {vy.bulut.henuz_yok.join(", ")}.</p>)}
-            {(() => { const h = vy.yollar.find((y) => y.tur === vyf.tur) ?? vy.hedef; const y = h?.yetenekler; return h ? (
-              <>
-                <div className="kart-bolum">Bağlantı gereksinimleri</div>
-                <div className="t-ikincil">
-                  <b>{h.etiket}</b> <span className={`rozet rozet-kucuk ${yolDurumu(vy, h).ok ? "rozet-ok" : "rozet-notr"}`}>{yolDurumu(vy, h).etiket}</span> <span className="soluk">· {h.tur_etiketi}</span>
-                  {y && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>   {/* yetenek matrisi: sınama türü, veri okuma, düzenli çekiş, doğrulama — kod ne yapıyorsa o */}
-                    <span className={`rozet rozet-kucuk ${y.sinama ? "rozet-notr" : "rozet-notr"}`}>{y.sinama_etiketi}</span>
-                    <span className={`rozet rozet-kucuk ${y.veri_okuma ? "rozet-ok" : "rozet-notr"}`}>{y.veri_okuma ? "veri okuma var" : "veri okuma yok"}</span>
-                    <span className={`rozet rozet-kucuk ${y.duzenli_cekis ? "rozet-ok" : "rozet-notr"}`}>{y.duzenli_cekis ? "düzenli çekiş var" : "düzenli çekiş yok"}</span>
-                    {h.tur === "inverter_bulut_api" && vy.bulut?.hesap_durumu ? <span className={`rozet rozet-kucuk ${vy.bulut.hesap_durumu.birim_dogrulandi ? "rozet-ok" : "rozet-notr"}`} style={{ whiteSpace: "normal", maxWidth: "100%" }}>{vy.bulut.hesap_durumu.etiket}</span>   /* 10.11 inceleme II: bu hesabın durumu, tür etiketinin yerine */
-                    : <span className={`rozet rozet-kucuk ${y.dogrulama === "canli" ? "rozet-ok" : y.dogrulama === "sahte" ? "rozet-uyari" : "rozet-notr"}`}>{y.dogrulama_etiketi}</span>}
-                  </div>}
-                  <div className="soluk" style={{ marginTop: 6 }}>{h.durum === "mevcut" ? "Bu kaynak uygulamada çalışır; gerekenler:" : "Bağlantı için sizden istenecekler:"}</div>
-                  <ul style={{ margin: "4px 0 0 18px", padding: 0 }}>{h.gerekenler.map((g, i) => <li key={i}>{g}</li>)}</ul>
-                  {y?.yapilandirma && <p className="soluk t-ikincil" style={{ margin: "6px 0 0", maxWidth: "90ch" }}>Yapılandırma: {y.yapilandirma}. {y.ozet}</p>}
-                </div>
-                <details className="aciklama" style={{ marginTop: 10 }}><summary>Teknik ayrıntılar</summary>
-                  <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{h.not}</p>
-                  <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{vy.not}</p>
-                </details>
-              </>) : <details className="aciklama" style={{ marginTop: 10 }}><summary>Teknik ayrıntılar</summary><p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{vy.not}</p></details>; })()}
-          </>
-        )}
-        </fieldset>
-        {!vy && (vyDurum === "bekliyor" ? <YerTutucu yukseklik={120} /> : <p className="soluk" style={{ margin: 0 }} role="status">Veri kaynağı bilgisi şu anda alınamadı.</p>)}   {/* G1-C (B5-2): yükleniyor ≠ hata */}
-      </Kart>
-      {golge ? (   /* v2.550 (D5) + v2.555 (V2): gölge görünüm ve cihaz olay adayları — tahmin bu görünümü kullanmaz; örnek kipte ve API yokken gizli */
-        <Kart baslik="Kaynak kıyası ve cihaz durumu" alt="Canlı okumalardan türetilen saatlerin üretim serisiyle yan yana görünümü; cihaz durumundan olay adayları. Tahmin ve doğruluk bu görünümü kullanmaz.">
-          <div className="t-ikincil" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
-            <label className="girdi-etiket" style={{ margin: 0 }}>Ölçüm sınırı <select className="girdi" style={{ padding: "2px 6px" }} value={golgeSinirEtkin} aria-label="Kaynak kıyası ölçüm sınırı" onChange={(e) => setGolgeSinir(e.target.value)}>{SINIR_SECENEK.map(([d, e]) => <option key={d} value={d}>{e}</option>)}</select></label>   {/* v2.641 (02A-B10): eskiden hep inverter_ac; IEC 104 kullanıcısı boş tablo görüyordu */}
-            <span className="rozet rozet-kucuk rozet-notr">{sayiTr(golge.ozet.n_saat)} saat</span>
-            <span className={`rozet rozet-kucuk ${golge.ozet.n_tam ? "rozet-ok" : "rozet-notr"}`}>{sayiTr(golge.ozet.n_tam)} tam saat ölçümü</span>
-            <span className={`rozet rozet-kucuk ${golge.ozet.n_kismi ? "rozet-uyari" : "rozet-notr"}`}>{sayiTr(golge.ozet.n_kismi)} kısmi saat (üretim serisine yazılmadı)</span>
-            <span className={`rozet rozet-kucuk ${golge.ozet.n_fark_05kwh ? "rozet-uyari" : "rozet-notr"}`}>{sayiTr(golge.ozet.n_fark_05kwh)} saatte fark &gt; 0,5 kWh</span>
-            {golge.uyari ? <span className="rozet rozet-kucuk rozet-uyari">{golge.uyari}</span> : null}
+          <div className="snt-teknik-alt">
+            <div className="etiket-ust">Model ve kalibrasyon</div>
+          {/* K2 (§70 F2): «Durum: Hibrit · Mod C» aktif KALİBRASYON kaydıydı, üst şerit aynı anda «Mod B servis» diyordu. Satırlar ayrıldı:
+              servis edilen tahmin (yanıt meta verisi; yoksa açıkça «bilgi yok») · kalibrasyon (kayıt + tarih) · hibrit uygunluğu · sapma etiketi
+              «yıllık» değil: calibrations.quality_json.deviation_pct kalibrasyon penceresinde örneklem içi toplam sapmadır. */}
+          <div className="md-dizi md-dizi-model">
+            <div className="md-uzun"><span className="e">Servis edilen tahmin</span>
+              {md.yayin.durum === "yok"
+                ? <span className="cip">bilgi yok</span>
+                : <span className={`rozet ${md.yayin.durum === "var" ? "rozet-ok" : "rozet-notr"}`}>{md.yayin.metin}</span>}</div>
+            <div className="md-uzun"><span className="e">Kalibrasyon</span>
+              <span className="d t-ikincil">{md.kalibrasyon.metin}{o.son_kalibrasyon ? ` · ${o.son_kalibrasyon}` : ""}</span></div>
+            {md.hibritMetni && <div className="md-uzun"><span className="e">Hibrit (Mod C)</span>
+              <span className="d t-ikincil">{md.hibritMetni}</span></div>}
+            {(() => { const gm = golgeMetni(o.golge, o.tz); return gm == null ? null :   /* K8.4: gölge meta verisi — kanıt amaçlı paralel hesap; yayını ve aktivasyonu etkilemez */
+              <div className="md-uzun"><span className="e">Paralel tahmin (gölge) <small className="soluk">(kanıt amaçlı; yayını etkilemez)</small></span>
+                <span className="d t-ikincil">{gm}</span></div>; })()}
+            {md.farkli && md.hibrit === "yok" && <div className="md-uzun"><span className="e">Not</span>
+              <span className="d t-ikincil">kalibrasyon kaydı (Mod {md.kalibrasyon.mod}) servis edilen tahminden farklı</span></div>}
+            <div><span className="e">{SAPMA_ETIKETI} <small className="soluk">({SAPMA_NOTU})</small></span>
+              <span className="d">{o.sapma_pct == null ? "—" : yuzdeTr(o.sapma_pct, 2)}</span></div>
           </div>
-          {golge.saatler.length === 0 ? <p className="soluk t-ikincil" style={{ margin: 0 }}>Son 7 günde «{golge.sinir_etiketi}» sınırında canlı okumadan türetilmiş saat yok{golge.sinir !== beyanSinir(vy) ? "; beyan edilen sınır farklı, seçimi kontrol edin" : ""}. Modbus / SunSpec ya da IEC 104 çekişi açıldığında saatler burada üretim serisiyle karşılaştırılır.</p> : (
-            <Katla ozet="Saatlik kıyas tablosu" not={`son ${sayiTr(Math.min(24, golge.saatler.length))} saat; özet rozetleri yukarıda`}>   {/* G3-C (O-11/U-10): 24 satırlık tablo varsayılan katlı — sağ sütun 700–900 px uzuyordu */}
-            <div style={{ overflowX: "auto" }}>
-              <table className="veri dar">
-                <thead><tr><th>Saat (UTC)</th><th>Seçilen kaynak</th><th>Nitelik</th><th>kWh</th><th>Üretim serisi kWh</th><th>Fark</th><th>Neden</th></tr></thead>
-                <tbody>{golge.saatler.slice(-24).reverse().map((h) => (
-                  <tr key={h.ts_utc}>
-                    <td>{h.ts_utc.slice(5, 16).replace("T", " ")}</td>
-                    <td>{h.secilen ? `${KAYNAK_ETIKET[h.secilen.kaynak] ?? h.secilen.kaynak}${h.secilen.cihaz_id && h.secilen.cihaz_id !== "santral" ? ` · ${h.secilen.cihaz_id}` : ""}${h.alternatif_sayisi ? ` (+${h.alternatif_sayisi})` : ""}` : "—"}</td>
-                    <td>{h.secilen ? <span className={`rozet rozet-kucuk ${h.secilen.tamlik === "measured_complete" ? "rozet-ok" : "rozet-uyari"}`}>{h.secilen.tamlik_etiketi ?? h.secilen.tamlik}{h.secilen.yontem ? ` · ${h.secilen.yontem}` : ""}{h.secilen.revizyon && h.secilen.revizyon > 1 ? ` · r${h.secilen.revizyon}` : ""}</span> : "—"}</td>
-                    <td>{h.secilen?.energy_kwh != null ? sayiTr(h.secilen.energy_kwh, 1) : "—"}</td>
-                    <td>{h.mevcut?.energy_kwh != null ? `${sayiTr(h.mevcut.energy_kwh, 1)}${h.mevcut.kaynak ? ` (${KAYNAK_ETIKET[h.mevcut.kaynak] ?? h.mevcut.kaynak})` : ""}` : "—"}</td>
-                    <td>{h.fark_kwh != null ? sayiTr(h.fark_kwh, 1) : "—"}</td>
-                    <td className="soluk">{h.neden ?? ""}</td>
-                  </tr>))}</tbody>
-              </table>
+          </div>
+        </Kart>
+        {/* UI03: alarm kuralları, eşikler ve bildirim alıcıları kendi kartında (içerik «Santral ayarları» kartından aynen); eşikler açık başlar */}
+        <Kart baslik="Alarmlar ve bildirimler" alt="Kural anahtarları, eşikler ve alıcılar" className="snt-alarm">
+          <fieldset className="rol-alan" disabled={!yazabilir}>
+          <div className="ayar">
+            <div><div className="ayar-ad">Alarm kuralları ve bildirimler</div>
+              <div className="ayar-aciklama">Hangi durumda uyarı üretileceği ve kime gideceği. İki temel kural her santralde açık; diğerleri seçime bağlıdır ve işaretlendiği anda geçerli olur.</div>
+              {ayrintiDugmesi(ayrinti, setAyrinti, "alarm")}
+              </div>
+            <div className="ayar-kontrol">
+              {ak ? <>
+                {/* 01.11 (P7a incelemesi + dil turu): sabit iki kural listede işaretli ve değiştirilemez (gerçek API secilebilir'e koymaz); kurallar konu gruplarında */}
+                <div className="kural-gruplar">
+                  {(() => {
+                    const hepsi = [...ak.varsayilan.filter((k) => !ak.secilebilir.includes(k)), ...ak.secilebilir];
+                    const yerlesen = new Set(KURAL_GRUPLARI.flatMap((g) => g.kurallar));
+                    return KURAL_GRUPLARI.map((g, gi) => {
+                      const kurallar = [...g.kurallar.filter((k) => hepsi.includes(k)), ...(gi === KURAL_GRUPLARI.length - 1 ? hepsi.filter((k) => !yerlesen.has(k)) : [])];
+                      if (kurallar.length === 0) return null;
+                      return (
+                        <div key={g.ad} className="kural-grup">
+                          <div className="etiket-ust">{g.ad}</div>
+                          <div className="kural-izgara">
+                            {kurallar.map((k) => { const sabit = ak.varsayilan.includes(k); return (
+                              <label key={k} className={`kural-satir${sabit ? " sabit" : ""}`}>
+                                <input type="checkbox" checked={sabit || akSecili.includes(k)} disabled={sabit} onChange={(e) => akDegistir(k, e.target.checked)} />
+                                <span className="kural-metin">
+                                  <span className="kural-ad">{ak.etiket[k] ?? KURAL_ADI[k] ?? k}{sabit && <span className="soluk"> (her santralde açık)</span>}</span>
+                                  <span className="kural-kosul">{(KURAL_KOSULU[k] ?? (() => ""))(ak.esik)}</span>
+                                </span>
+                              </label>); })}
+                          </div>
+                        </div>);
+                    });
+                  })()}
+                </div>
+                {/* v2.519 (P7a) + 01.11 ikinci dil turu: tüm eşikler düzenlenebilir (yüzdeler panelde %, API'de oran); alıcılar; Kaydet hücreye yayılmaz */}
+                <div className="form-izgara form-alarm">
+                  <Katla className="form-tam" ozet="Eşikleri düzenle" not="kural cümlelerindeki değerler; varsayılanlar çoğu santral için yeterlidir" acik>
+                    <div className="form-izgara form-alarm" style={{ marginTop: 0 }}>
+                      {ESIK_ALANLARI.map((a) => (
+                        <label key={a.k} className="girdi-etiket" title={`Geçerli aralık: ${a.aralik}`}>{a.etiket}
+                          <input className="girdi" inputMode="decimal" placeholder={a.aralik} value={akEsik[a.k] ?? ""} onChange={(e) => { akDokunuldu.current = true; setAkEsik({ ...akEsik, [a.k]: e.target.value }); }} /></label>))}
+                      <p className="form-not form-tam">Kural cümlelerindeki değerler bu eşiklerden gelir. Düşük fiyat eşiği 0 ise sıfır ve negatif fiyatlı saatler sayılır; YEKDEM'li santralde yarının YEK fiyatı (Cetvel I günün kuruyla, 7189 aylık ilan) kullanılır.</p>
+                    </div>
+                  </Katla>
+                  <div className="etiket-ust form-tam">Bildirim alıcıları</div>
+                  <label className="girdi-etiket form-tam">E-posta alıcıları (virgülle ayırın; en çok 10; isteğe bağlı)
+                    <input className="girdi" value={akAlici} onChange={(e) => { akDokunuldu.current = true; setAkAlici(e.target.value); }} placeholder="sahip@ornek.com, saha@ornek.com" /></label>
+                  <p className="form-not form-tam">Alarmlar paneldeki zile{ak.ortam_alicisi ? ", PVQuant izleme adresine" : ""} ve Kuruluş sayfasındaki «alarm.yeni» webhook alıcılarına da gider.</p>
+                  <div className="form-tam satir-tam">
+                    <button className="dugme kucuk" onClick={akKaydet}>Kaydet</button>
+                    <button className="dugme kucuk" onClick={akDeneme} title="Kayıtlı alıcılara deneme e-postası; alarm listesine yazılmaz, webhook'a gitmez">Deneme e-postası gönder</button>
+                    {akKirli && !akMesaj && <span className="ayar-durum">Kural seçimi değişti; kaydedilmedi.</span>}
+                    {akMesaj && <span className={`ayar-durum ${/^(Kayded|Deneme gönderildi)/.test(akMesaj) ? "ok" : "hata"}`}>{akMesaj}</span>}
+                  </div>
+                </div>
+              </> : <span className="ayar-durum">—</span>}
             </div>
-            </Katla>)}
-          <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>{golge.not}</p>
-          {adaylar ? (
-            <div style={{ marginTop: 12 }}>
-              <b className="t-ikincil">Cihaz durumundan olay adayları</b> <span className="soluk t-ikincil">· son {sayiTr(adaylar.pencere_saat)} saat, {sayiTr(adaylar.n_ornek)} örnek</span>
-              {adaylar.adaylar.length === 0 ? <p className="soluk t-ikincil" style={{ margin: "4px 0 0" }}>Aday yok: cihaz durumu arıza ya da alarm biti taşımıyor, örnekleme boşluğu yok.</p> : (
-                <ul className="t-ikincil" style={{ margin: "4px 0 0", paddingLeft: 18, lineHeight: 1.5 }}>
-                  {adaylar.adaylar.slice(0, 10).map((a, i) => (
-                    <li key={i}><span className={`rozet rozet-kucuk ${a.tur === "ariza" ? "rozet-uyari" : "rozet-notr"}`}>{a.tur_etiketi}</span> {a.cihaz_id} · {a.bas.slice(5, 16).replace("T", " ")}{a.bit ? ` → ${a.bit.slice(11, 16)}` : " → sürüyor"} UTC · {sayiTr(a.sure_dk, 0)} dk{a.tur === "kisit" && a.kisma_yuzde_ort != null ? ` · kısma ort. ${yuzdeTr(a.kisma_yuzde_ort, 0)} (en çok ${yuzdeTr(a.kisma_yuzde_maks ?? a.kisma_yuzde_ort, 0)})` : ""}{a.kodlar.length ? ` · ${a.kodlar.join(", ")}` : ""}{a.kayitli ? <span className="soluk"> · olay kaydıyla çakışıyor</span> : <span className="soluk"> · kayıt yok (Olay kaydı sayfasından ekleyebilirsiniz)</span>}</li>))}
-                </ul>)}
-              <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{adaylar.not}</p>
-            </div>) : null}
-        </Kart>) : null}
-        </div>
-      </div>
+            {ayrintiGovdesi(ayrinti, "alarm", <>
+<p><b>Zilde:</b> her alarm paneldeki zile düşer; okundu işaretlenir ve bir ekip üyesine atanabilir.</p>
+                <p><b>Sıklık sınırı:</b> her kural aynı santralde günde en çok bir alarm üretir; yaklaşan son tarih kuralı her tarih için bir kez. Kuralın altındaki cümle ne zaman çalıştığını, kullandığı eşiği ve kontrol saatini söyler.</p>
+              </>)}
+          </div>
+          </fieldset>
+        </Kart>
         {/* v2.285 (tasarım çıtası): ayarlar veri tablosundan çıktı — her ayar ad + açıklama solda, kontroller sağda.
             01.11 dil turu: sol sütun = ad + 1–2 cümle + «Ayrıntı» (details); sağ sütun = yalnız karar vermeyi kolaylaştıran etiketler
             (birim, aralık, zorunlu/isteğe bağlı) ve ne zaman geçerli olduğu. Kaynak: segment.KURALLAR, kgup_service.eak_etkin, tarife_service,
             fizik_service, alarm_service — açıklamalar koddan doğrulandı, tahmin yok. */}
       <div ref={ayarRef}>
-        <Kart baslik="Santral ayarları" alt="Piyasa kimliği, satış tarifesi, üretim programı sınırları, fiziksel model terimleri ve alarm bildirimleri.">
+        <Kart baslik="Santral ayarları" bilgi="Piyasa kimliği, satış tarifesi, üretim programı sınırları, fiziksel model terimleri ve alarm bildirimleri.">
           <fieldset className="rol-alan" disabled={!yazabilir}>{!yazabilir && <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>İzleyici rolü: santral ayarları salt okunur; değişiklik için editör ya da yönetici rolü gerekir.</p>}
           <div className="ayar-izgara">   {/* 17.11: kısa ayar blokları geniş ekranda iki sütun (ÖLÇÜLDÜ: tek sütunda kart 3561 px, yanında 2400 px boşluk) */}
           <div className="ayar">
@@ -1131,24 +1222,24 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               </div>
             <div className="ayar-kontrol">
               <label className="girdi-etiket">Segment (uzlaştırma hesapları için gerekli)
-                <select className="girdi" value={segSecim ?? seg?.segment ?? ""} disabled={seg === null} aria-label="Piyasa segmenti"
+                <Secici className="girdi" value={segSecim ?? seg?.segment ?? ""} disabled={seg === null} aria-label="Piyasa segmenti"
                   onChange={(e) => { setSegMesaj(null); setSegSecim(e.target.value); }}>   {/* G1-A: yalnız yerel seçim; yazma Kaydet'te */}
                   <option value="" disabled>seçiniz</option>
                   {SEGMENTLER.map((x) => <option key={x.deger} value={x.deger}>{x.etiket}</option>)}
-                </select>
+                </Secici>
               </label>
               {seg?.dengesizlik_sahibi && <span className="ayar-durum">Dengesizlik sorumlusu: {seg.dengesizlik_sahibi}</span>}
               {seg?.bildirim && <span className={`ayar-durum${seg.bildirim.kesinlik === "dogrulanamadi" ? " uyari" : ""}`} title={[seg.bildirim.dayanak, seg.bildirim.not].filter((x) => x && x !== "—").join(" — ")}>
                 Bildirim muhatabı: {seg.bildirim.muhatap_etiketi} ({KESINLIK_AD[seg.bildirim.kesinlik] ?? seg.bildirim.kesinlik})</span>}   {/* G4-B (K-A): mevzuat ekseni; abonelik kapsamı ve santral türünden ayrı */}
               <label className="girdi-etiket">Santral türü <span className="soluk">(sanal test santralında ölçüm tazeliği izlenmez ve veri gecikmesi alarmı üretilmez; tahmin, karne ve kota değişmez)</span>
-                <select className="girdi" value={sinifSecim.santral_turu ?? sinif?.santral_turu ?? ""} disabled={sinif === null} aria-label="Santral türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, santral_turu: e.target.value })); }}>
+                <Secici className="girdi" value={sinifSecim.santral_turu ?? sinif?.santral_turu ?? ""} disabled={sinif === null} aria-label="Santral türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, santral_turu: e.target.value })); }}>
                   {sinif === null && <option value="" disabled>okunuyor…</option>}<option value="operasyonel">operasyonel santral</option><option value="sanal_test">sanal test santralı (geliştirme)</option><option value="kamu_referans">kamu referans kaydı (kamuya açık gerçek santral; müşteri değil)</option>
-                </select>
+                </Secici>
               </label>
               <label className="girdi-etiket">Veri türü <span className="soluk">(yalnız etiket; karne ve finans çıktılarında arşiv/sentetik notu)</span>
-                <select className="girdi" value={sinifSecim.veri_turu ?? sinif?.veri_turu ?? ""} disabled={sinif === null} aria-label="Veri türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, veri_turu: e.target.value })); }}>
+                <Secici className="girdi" value={sinifSecim.veri_turu ?? sinif?.veri_turu ?? ""} disabled={sinif === null} aria-label="Veri türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, veri_turu: e.target.value })); }}>
                   {sinif === null && <option value="" disabled>okunuyor…</option>}<option value="canli">canlı ölçüm</option><option value="tarihsel_arsiv">tarihsel arşiv verisi</option><option value="sentetik">sentetik veri</option><option value="yok">ölçüm verisi yok</option>
-                </select>
+                </Secici>
               </label>   {/* Faz 0 P0-01 C1 (21.11) */}
               <div className="dugme-sira" style={{ marginTop: 8 }}>
                 <button className="dugme" disabled={!segDegisti || segYolda} onClick={segKaydet} aria-label="Piyasa segmenti, santral türü ve veri türünü kaydet">{segYolda ? "Kaydediliyor…" : "Kaydet"}</button>
@@ -1227,8 +1318,8 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 <label className="girdi-etiket">Kapasite (MWh, isteğe bağlı)
                   <input className="girdi" inputMode="decimal" style={{ width: 120 }} placeholder="ör. 24" value={df.kap} onChange={(e) => setDf({ ...df, kap: e.target.value.replace(/[^0-9.,]/g, "") })} /></label>
                 <label className="girdi-etiket">Bağlantı şekli (Depolama Yön. EK)
-                  <select className="girdi" value={df.konf} aria-label="Bağlantı konfigürasyonu" onChange={(e) => setDf({ ...df, konf: e.target.value })}>
-                    <option value="">beyan yok</option>{Object.entries(dep?.konfigurasyonlar ?? DEPOLAMA_KONF).map(([k, v]) => <option key={k} value={k}>{v.split(" — ")[0]}</option>)}</select></label>
+                  <Secici className="girdi" value={df.konf} aria-label="Bağlantı konfigürasyonu" onChange={(e) => setDf({ ...df, konf: e.target.value })}>
+                    <option value="">beyan yok</option>{Object.entries(dep?.konfigurasyonlar ?? DEPOLAMA_KONF).map(([k, v]) => <option key={k} value={k}>{v.split(" — ")[0]}</option>)}</Secici></label>
                 <label className="girdi-etiket">Depolama UEVÇB kodu
                   <input className="girdi" maxLength={32} placeholder="ayrı UEVÇB" value={df.uevcb} onChange={(e) => setDf({ ...df, uevcb: e.target.value })} /></label>
                 <label className="girdi-etiket">Depolama kabul tarihi
@@ -1302,9 +1393,9 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               </div>
             <div className="ayar-kontrol">
               <label className="girdi-etiket">Tarife tipi (isteğe bağlı)
-                <select className="girdi" value={tarife.tip} onChange={(e) => setTarife({ ...tarife, tip: e.target.value as Tarife["tip"] })}>
+                <Secici className="girdi" value={tarife.tip} onChange={(e) => setTarife({ ...tarife, tip: e.target.value as Tarife["tip"] })}>
                   <option value="sabit">sabit fiyat</option><option value="cok_zamanli">çok zamanlı (gündüz/puant/gece)</option><option value="ptf">piyasa (PTF) endeksli</option><option value="yekdem">YEKDEM (YEK destek fiyatı)</option>
-                </select>
+                </Secici>
               </label>
               {tarife.tip === "sabit" &&
                 <label className="girdi-etiket">Fiyat (TL/MWh)
@@ -1323,14 +1414,14 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                   <input className="girdi" style={{ width: 110 }} inputMode="decimal" {...tarifeSayi("gece_tl_mwh")} /></label></>}
               {tarife.tip === "yekdem" && <>
                 <label className="girdi-etiket">Fiyat rejimi
-                  <select className="girdi" value={tarife.rejim ?? "otomatik"} onChange={(e) => { setTarife({ ...tarife, rejim: e.target.value as Tarife["rejim"] }); setTarifeMesaj(null); }}>
+                  <Secici className="girdi" value={tarife.rejim ?? "otomatik"} onChange={(e) => { setTarife({ ...tarife, rejim: e.target.value as Tarife["rejim"] }); setTarifeMesaj(null); }}>
                     <option value="otomatik">işletmeye giriş tarihinden (otomatik)</option><option value="cetvel1">Cetvel I (ABD senti, günlük kur)</option><option value="7189">7189 sayılı CK (TL, aylık ilan)</option>
-                  </select></label>
+                  </Secici></label>
                 {rejimEtkin === "7189" && <>
                   <label className="girdi-etiket">Tesis tipi
-                    <select className="girdi" value={tarife.tesis_tipi ?? "gunes"} onChange={(e) => { setTarife({ ...tarife, tesis_tipi: e.target.value as Tarife["tesis_tipi"] }); setTarifeMesaj(null); }}>
+                    <Secici className="girdi" value={tarife.tesis_tipi ?? "gunes"} onChange={(e) => { setTarife({ ...tarife, tesis_tipi: e.target.value as Tarife["tesis_tipi"] }); setTarifeMesaj(null); }}>
                       <option value="gunes">güneş</option><option value="gunes_depolamali">bütünleşik depolamalı güneş</option>
-                    </select></label>
+                    </Secici></label>
                   <div className="onay-grubu satir-tam">
                     <label className="ayar-onay" title="7189 sayılı CK Ek-1: yerli aksam kullanan tesise işletmeye girişten 5 yıl (depolamalı 10 yıl) ek fiyat; EPİAŞ ilanındaki yerli katkı satırı">
                       <input type="checkbox" checked={!!tarife.yerli_katki} onChange={(e) => { setTarife({ ...tarife, yerli_katki: e.target.checked }); setTarifeMesaj(null); }} /> Yerli katkı fiyatı uygulanıyor (işletmeye girişten 5 yıl)</label>
@@ -1354,6 +1445,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                       {" "}{yk.fiyat?.toplam_tl_mwh != null ? <>Bugünkü fiyat {sayiTr(yk.fiyat.toplam_tl_mwh, 0)} TL/MWh: {yk.fiyat.kaynak_etiket}{yk.fiyat.yerli_tl_mwh ? `; yerli katkı ${sayiTr(yk.fiyat.yerli_tl_mwh, 0)} TL/MWh dâhil` : ""}.</>
                         : yk.fiyat ? <>Bugün fiyat hesaplanamadı: {yk.fiyat.kaynak_etiket}.</> : "Kaydedince bugünkü fiyat burada görünür."}</>}
                 </p></>}
+              {yillikArtisNotu(tarife) && <p className="form-not satir-tam">{yillikArtisNotu(tarife)}</p>}
               <div className="satir-tam">
                 <button className="dugme" onClick={tarifeKaydet}>Kaydet</button>
                 <button className="dugme" onClick={() => api.tarifeAyarla(plantId, null).then(() => { setTarife({ tip: "sabit" }); setTarifeMetin({}); setTarifeMesaj("Kaldırıldı."); }).catch((e) => setTarifeMesaj(`Kaldırılamadı: ${String((e as Error).message ?? e)}`))}>Kaldır</button>
@@ -1389,11 +1481,11 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 <label className="girdi-etiket">Kısıt bitişi (bitiş günü dâhil)
                   <input className="girdi" type="date" value={gecBitis} onChange={(e) => dokun("gecici", setGecBitis)(e.target.value)} /></label>
                 <label className="girdi-etiket">Piyasa pozisyonu
-                  <select className="girdi" value={pozKaynak ?? "program"} onChange={(e) => dokun("pozisyon", setPozKaynak)(e.target.value as "program" | "uretim" | "sabit")} aria-label="Piyasa pozisyonu kaynağı">
+                  <Secici className="girdi" value={pozKaynak ?? "program"} onChange={(e) => dokun("pozisyon", setPozKaynak)(e.target.value as "program" | "uretim" | "sabit")} aria-label="Piyasa pozisyonu kaynağı">
                     <option value="program">programa eşit satış</option>
                     <option value="uretim">üretildiği kadar satış</option>
                     <option value="sabit">sabit miktar (baz yük)</option>
-                  </select></label>
+                  </Secici></label>
                 {pozKaynak === "sabit" && (
                   <label className="girdi-etiket">Sabit satış (MWh/saat)
                     <input className="girdi" inputMode="decimal" placeholder="ör. 2,5" value={pozSabit} onChange={(e) => dokun("pozisyon", setPozSabit)(e.target.value)} /></label>)}
@@ -1406,7 +1498,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                   <input className="girdi" inputMode="decimal" placeholder="ör. 98" value={kullSoz} onChange={(e) => dokun("kullSoz", setKullSoz)(e.target.value.replace(/[^0-9.,]/g, ""))} /></label>
                 <div className="form-tam ayar-grup">Bakım ve temizlik</div>
                 <label className="girdi-etiket" title="Son modül temizliğinin tarihi. Girilirse kirlenme kaybı tahmininin temiz referansı bu tarihten sonraki açık günlere bağlanır (en az 3 açık gün gerekir).">Son temizlik tarihi (isteğe bağlı)
-                  <input className="girdi" type="date" max={new Date().toISOString().slice(0, 10)} value={sonTemizlik} onChange={(e) => dokun("sonTemizlik", setSonTemizlik)(e.target.value)} /></label>
+                  <input className="girdi" type="date" max={yerelGun(new Date(), bellekten.santralTz(plantId))} value={sonTemizlik} onChange={(e) => dokun("sonTemizlik", setSonTemizlik)(e.target.value)} /></label>
                 <label className="girdi-etiket" title="Santralın tamamı için BİR temizlik işleminin toplam bedeli (TL; modül başına değil). Kirlenme kaybı tahmini bu bedelle karşılaştırılır ve geri ödeme süresi gösterilir.">Santral temizlik maliyeti (TL, bir temizlik; isteğe bağlı)
                   <input className="girdi" inputMode="decimal" placeholder="ör. 45.000" value={temizlikTl} onChange={(e) => dokun("temizlik", setTemizlikTl)(e.target.value.replace(/[^0-9.,]/g, ""))} /></label>
                 {/* v2.608 (Faz 5 F5-E) aşamalı açılım: seyrek değişen alanlar katlı; aynı Kaydet hepsini yazar, alanlar DOM'da */}
@@ -1459,66 +1551,6 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               </>)}
           </div>
           </Katla>
-          <div className="ayar">
-            <div><div className="ayar-ad">Alarm kuralları ve bildirimler</div>
-              <div className="ayar-aciklama">Hangi durumda uyarı üretileceği ve kime gideceği. İki temel kural her santralde açık; diğerleri seçime bağlıdır ve işaretlendiği anda geçerli olur.</div>
-              {ayrintiDugmesi(ayrinti, setAyrinti, "alarm")}
-              </div>
-            <div className="ayar-kontrol">
-              {ak ? <>
-                {/* 01.11 (P7a incelemesi + dil turu): sabit iki kural listede işaretli ve değiştirilemez (gerçek API secilebilir'e koymaz); kurallar konu gruplarında */}
-                <div className="kural-gruplar">
-                  {(() => {
-                    const hepsi = [...ak.varsayilan.filter((k) => !ak.secilebilir.includes(k)), ...ak.secilebilir];
-                    const yerlesen = new Set(KURAL_GRUPLARI.flatMap((g) => g.kurallar));
-                    return KURAL_GRUPLARI.map((g, gi) => {
-                      const kurallar = [...g.kurallar.filter((k) => hepsi.includes(k)), ...(gi === KURAL_GRUPLARI.length - 1 ? hepsi.filter((k) => !yerlesen.has(k)) : [])];
-                      if (kurallar.length === 0) return null;
-                      return (
-                        <div key={g.ad} className="kural-grup">
-                          <div className="etiket-ust">{g.ad}</div>
-                          <div className="kural-izgara">
-                            {kurallar.map((k) => { const sabit = ak.varsayilan.includes(k); return (
-                              <label key={k} className={`kural-satir${sabit ? " sabit" : ""}`}>
-                                <input type="checkbox" checked={sabit || akSecili.includes(k)} disabled={sabit} onChange={(e) => akDegistir(k, e.target.checked)} />
-                                <span className="kural-metin">
-                                  <span className="kural-ad">{ak.etiket[k] ?? KURAL_ADI[k] ?? k}{sabit && <span className="soluk"> (her santralde açık)</span>}</span>
-                                  <span className="kural-kosul">{(KURAL_KOSULU[k] ?? (() => ""))(ak.esik)}</span>
-                                </span>
-                              </label>); })}
-                          </div>
-                        </div>);
-                    });
-                  })()}
-                </div>
-                {/* v2.519 (P7a) + 01.11 ikinci dil turu: tüm eşikler düzenlenebilir (yüzdeler panelde %, API'de oran); alıcılar; Kaydet hücreye yayılmaz */}
-                <div className="form-izgara form-alarm">
-                  <Katla className="form-tam" ozet="Eşikleri düzenle" not="kural cümlelerindeki değerler; varsayılanlar çoğu santral için yeterlidir">
-                    <div className="form-izgara form-alarm" style={{ marginTop: 0 }}>
-                      {ESIK_ALANLARI.map((a) => (
-                        <label key={a.k} className="girdi-etiket" title={`Geçerli aralık: ${a.aralik}`}>{a.etiket}
-                          <input className="girdi" inputMode="decimal" placeholder={a.aralik} value={akEsik[a.k] ?? ""} onChange={(e) => { akDokunuldu.current = true; setAkEsik({ ...akEsik, [a.k]: e.target.value }); }} /></label>))}
-                      <p className="form-not form-tam">Kural cümlelerindeki değerler bu eşiklerden gelir. Düşük fiyat eşiği 0 ise sıfır ve negatif fiyatlı saatler sayılır; YEKDEM'li santralde yarının YEK fiyatı (Cetvel I günün kuruyla, 7189 aylık ilan) kullanılır.</p>
-                    </div>
-                  </Katla>
-                  <div className="etiket-ust form-tam">Bildirim alıcıları</div>
-                  <label className="girdi-etiket form-tam">E-posta alıcıları (virgülle ayırın; en çok 10; isteğe bağlı)
-                    <input className="girdi" value={akAlici} onChange={(e) => { akDokunuldu.current = true; setAkAlici(e.target.value); }} placeholder="sahip@ornek.com, saha@ornek.com" /></label>
-                  <p className="form-not form-tam">Alarmlar paneldeki zile{ak.ortam_alicisi ? ", PVQuant izleme adresine" : ""} ve Kuruluş sayfasındaki «alarm.yeni» webhook alıcılarına da gider.</p>
-                  <div className="form-tam satir-tam">
-                    <button className="dugme kucuk" onClick={akKaydet}>Kaydet</button>
-                    <button className="dugme kucuk" onClick={akDeneme} title="Kayıtlı alıcılara deneme e-postası; alarm listesine yazılmaz, webhook'a gitmez">Deneme e-postası gönder</button>
-                    {akKirli && !akMesaj && <span className="ayar-durum">Kural seçimi değişti; kaydedilmedi.</span>}
-                    {akMesaj && <span className={`ayar-durum ${/^(Kayded|Deneme gönderildi)/.test(akMesaj) ? "ok" : "hata"}`}>{akMesaj}</span>}
-                  </div>
-                </div>
-              </> : <span className="ayar-durum">—</span>}
-            </div>
-            {ayrintiGovdesi(ayrinti, "alarm", <>
-<p><b>Zilde:</b> her alarm paneldeki zile düşer; okundu işaretlenir ve bir ekip üyesine atanabilir.</p>
-                <p><b>Sıklık sınırı:</b> her kural aynı santralde günde en çok bir alarm üretir; yaklaşan son tarih kuralı her tarih için bir kez. Kuralın altındaki cümle ne zaman çalıştığını, kullandığı eşiği ve kontrol saatini söyler.</p>
-              </>)}
-          </div>
           {/* v2.608 (Faz 5 F5-E) aşamalı açılım: tahmin fiziğinin terimleri kart düzeyinde katlı — piyasa kimliği, tarife, işletme ve alarm satırları açık kalır */}
           <Katla className="ayar-gelismis" ozet="Gelişmiş ayarlar" not="fiziksel model terimleri; varsayılanlar çoğu santral için yeterlidir">
             <div className="ayar">
@@ -1530,12 +1562,12 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 {ft ? <>
                   {(["iam_model", "spectral_model", "soiling_model", "kar_model"] as const).map((k) => (
                     <label key={k} className="girdi-etiket" title={ft.not[k] ?? ""}>{ft.etiket[k]}
-                      <select className="girdi" value={ftSon[k] ?? ft[k]} onChange={(e) => ftDegistir(k, e.target.value)}>
+                      <Secici className="girdi" value={ftSon[k] ?? ft[k]} onChange={(e) => ftDegistir(k, e.target.value)}>
                         {/* v2.368 (bulgu 7 kararı): yöntem adları sektörün adlarıdır,
                             çevrilmez — ama ÖZEL AD yazımıyla basılır (imla, çeviri
                             değil); ne yaptıkları title ipucunda anlatılır. */}
                         {ft.secenekler[k].map((sc) => <option key={sc} value={sc}>{sc === "none" ? "kapalı" : "açık" + (ft.secenekler[k].length > 2 ? ` (${YONTEM_ADI[sc] ?? sc.replace("_", " ")})` : "")}</option>)}
-                      </select>
+                      </Secici>
                     </label>))}
                   {(ftSon.soiling_model ?? ft.soiling_model) !== "none" && (Object.keys(FT_SAYISAL) as (keyof typeof FT_SAYISAL)[]).map((k) => (   /* v2.641 (02B-B10): kirlenme açıkken sayısal terimler; boş = sunucu varsayılanı; Türkçe ondalık okunur; önizleme alan terk edilince */
                     <label key={`${k}-${ft[k] ?? ""}`} className="girdi-etiket" title={FT_SAYISAL[k].ipucu}>{FT_SAYISAL[k].etiket} <span className="soluk">({FT_SAYISAL[k].aralik})</span>
@@ -1566,322 +1598,228 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
         </Kart>
       </div>
       </section>
-
       <section className="bolum" ref={altRef}>
-      <div className="ozet-bas">Ölçüm ve veri kalitesi<span className="sag">sensörler, kirlenme ve saha hazırlığı</span></div>
-      <div className="sira-2">
-        <div className="kart-sutunu">
-      {/* v2.542 (P8b-2, IH-092): sensör envanteri — ışınım kaynağı etiketi (PR kartı), IEC 61724-1:2021 sınıfı, kalibrasyon vadesi (türetilir), vadesi geçen için alarm kuralı */}
-      <Kart baslik="Sensörler ve kalibrasyon" alt="Işınım, modül sıcaklığı ve hava sensörlerinin beyanı. Kalibrasyon vadesi son kalibrasyon tarihi ve periyottan türetilir; vadesi geçen sensör için alarm kuralı seçilebilir."
-        sag={sens ? <span className="cip">{sayiTr(sens.sensorler.length)} sensör · {sens.isinim.duzlem ? (sens.isinim.duzlem === "poa" ? "düzlem-içi ışınım" : "yatay ışınım") : "ışınım sensörü yok"}</span> : null}>
-        <fieldset className="rol-alan" disabled={!yazabilir}>
-        {/* v2.608 (Faz 5 F5-E) aşamalı açılım: envanter ve ekleme formu katlı; başlık çipi sayıyı ve ışınım kaynağını söyler, vadesi geçen sensör varsa açık başlar */}
-        <Katla ozet="Sensör envanteri ve ekleme" not={vadeGecti ? "vadesi geçen sensör var" : undefined} acik={vadeGecti}>
-          {sens && sens.sensorler.length > 0 && (
-            <div className="grafik-kaydir" style={{ marginBottom: 12 }}>
-              <table className="veri">
-                <thead><tr><th>Tür</th><th>Ölçüm</th><th>Marka / model</th><th>Sınıf</th><th>Son kalibrasyon</th><th>Vade</th><th>Durum</th><th></th></tr></thead>
-                <tbody>{sens.sensorler.map((s, i) => (<tr key={`${s.tur}-${s.olcum}-${i}`}>
-                  <td>{sens.turler[s.tur] ?? s.tur}</td><td>{sens.olcumler[s.olcum] ?? s.olcum}</td>
-                  <td>{s.marka_model ?? "—"}{s.seri_no ? <span className="soluk mono"> · {s.seri_no}</span> : null}</td>
-                  <td className="mono">{s.sinif ?? "—"}</td>
-                  <td className="mono">{s.kalibrasyon_tarihi ? `${gunKisa(s.kalibrasyon_tarihi)} (${sayiTr(s.kalibrasyon_periyodu_ay ?? 24)} ay)` : "tarih yok"}</td>
-                  <td className="mono">{s.vade ? gunKisa(s.vade) : "—"}</td>
-                  <td><span className={`rozet rozet-kucuk ${s.durum === "gecti" ? "rozet-uyari" : s.durum === "uygun" ? "rozet-ok" : ""}`}>{SENSOR_DURUM[s.durum ?? "tarih_yok"]}{s.kalan_gun != null && s.durum !== "gecti" ? ` (${sayiTr(s.kalan_gun)} gün)` : ""}</span></td>
-                  <td><button className="dugme" title="Bu sensörü envanterden kaldır" onClick={() => sensKaydet(sens.sensorler.filter((_, j) => j !== i))}>Kaldır</button></td>
-                </tr>))}</tbody>
-              </table>
-            </div>
-          )}
-          {sens && sens.sensorler.length === 0 && <p className="soluk" style={{ margin: "0 0 10px" }}>Sensör beyan edilmedi. Performans oranı ve beklenen üretim ölçülen düzlem-içi ışınımı kullanır; ölçümün kaynağını ve kalibrasyonunu burada beyan edin.</p>}
-          <div className="dugme-sira" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
-            <label className="girdi-etiket">Tür
-              <select className="girdi" value={sf.tur} aria-label="Sensör türü" onChange={(e) => { const tur = e.target.value; setSf({ ...sf, tur, olcum: OLCUM_SECENEKLERI[tur]?.[0] ?? sf.olcum }); }}>
-                {Object.entries(sens?.turler ?? SENSOR_TURLERI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label className="girdi-etiket">Ölçüm
-              <select className="girdi" value={sf.olcum} aria-label="Sensör ölçümü" onChange={(e) => setSf({ ...sf, olcum: e.target.value })}>
-                {(OLCUM_SECENEKLERI[sf.tur] ?? Object.keys(OLCUMLER)).map((k) => <option key={k} value={k}>{(sens?.olcumler ?? OLCUMLER)[k] ?? k}</option>)}</select></label>
-            <label className="girdi-etiket">Marka / model
-              <input className="girdi" maxLength={80} placeholder="ör. SMP10" value={sf.marka_model} onChange={(e) => setSf({ ...sf, marka_model: e.target.value })} /></label>
-            <label className="girdi-etiket">Seri no
-              <input className="girdi" maxLength={40} value={sf.seri_no} onChange={(e) => setSf({ ...sf, seri_no: e.target.value })} /></label>
-            <label className="girdi-etiket" title="IEC 61724-1:2021 izleme sınıfı; 2017 baskısındaki C sınıfı kaldırıldı">Sınıf
-              <select className="girdi" value={sf.sinif} aria-label="IEC 61724-1 sınıfı" onChange={(e) => setSf({ ...sf, sinif: e.target.value })}>
-                <option value="">beyan yok</option>{(sens?.siniflar ?? ["A", "B"]).map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
-            <label className="girdi-etiket">Son kalibrasyon
-              <input className="girdi" type="date" value={sf.kalibrasyon_tarihi} onChange={(e) => setSf({ ...sf, kalibrasyon_tarihi: e.target.value })} /></label>
-            <label className="girdi-etiket">Periyot (ay)
-              <input className="girdi" inputMode="numeric" style={{ width: 80 }} value={sf.periyot} onChange={(e) => setSf({ ...sf, periyot: e.target.value.replace(/[^0-9]/g, "") })} /></label>
-            <button className="dugme" onClick={() => sensKaydet([...(sens?.sensorler ?? []), { tur: sf.tur, olcum: sf.olcum, marka_model: sf.marka_model || null, seri_no: sf.seri_no || null, sinif: sf.sinif || null,
-              kalibrasyon_tarihi: sf.kalibrasyon_tarihi || null, kalibrasyon_periyodu_ay: sf.periyot ? Number(sf.periyot) : 24 }])}>Ekle</button>
-          </div>
-          {sensMesaj && <span className={`ayar-durum ${sensMesaj.startsWith("Kaydedildi") ? "ok" : "hata"}`}>{sensMesaj}</span>}
-          <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{sens?.not ?? "IEC 61724-1:2021 izleme sınıfları A ve B. Kalibrasyon periyodu üreticinin ya da izleme sınıfının şartına göre girilir; varsayılan 24 ay beyandır."}</p>
-        </Katla>
-        </fieldset>
-      </Kart>
-
-      {/* v2.544 (dalga 3 kalanı, IH-090/092): kirlenme ve ölçüm tutarlılığı — ön tanı göstergesi; v2.545 kayıp satırı ayrı etiketli tahmin; sensör/modül ayrımı açık gün PR çapraz okumasıyla */}
-      {pilot ? (   /* v2.560 (Aşama 4) + v2.561 (Aşama 6): pilot kapıları, referans kıyası, saha toplayıcısı — örnek kipte ve API yokken gizli */
-        <Kart baslik="Sahaya bağlantı ön şartları ve saha toplayıcısı" alt="Sahaya bağlanmadan önce tamamlanması gereken ön şartlar, referans dışa aktarımıyla kıyas ve saha toplayıcısı kimlikleri. Beyanlar sorumluluğu adlandırır; sahadaki gerçeği kanıtlamaz.">
-          <fieldset className="rol-alan" disabled={!yazabilir}>
-          <div className="t-ikincil" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
-            <span className={`rozet rozet-kucuk ${pilot.sahaya_hazir ? "rozet-ok" : "rozet-uyari"}`}>{pilot.sahaya_hazir ? "Ön şartlar tamam: sahaya bağlantı başlatılabilir" : `açık ön şart: ${pilot.p0_acik.join(", ")}`}</span>
-          </div>
-          <ul className="t-ikincil" style={{ margin: 0, paddingLeft: 0, listStyle: "none", lineHeight: 1.6 }}>
-            {pilot.kapilar.map((k) => (
-              <li key={k.kod} style={{ display: "flex", gap: 8, alignItems: "flex-start" }} title={[k.aciklama, k.kaynak === "saha" ? null : k.not].filter(Boolean).join(" — ")}>   {/* G3-C (U-19) + QA İ-2: kod şartının teknik notu (test yolu, CI) ipucunda; saha şartının beyan notu görünür */}
-                <span style={{ display: "inline-flex", width: 38, justifyContent: "center", flex: "0 0 38px" }}>{k.kaynak === "saha" ? <input type="checkbox" checked={k.tamam} onChange={(e) => pilotKapi(k.kod, e.target.checked)} style={{ marginTop: 5 }} title="İşaretleyince beyan notu sorulur (izin belgesi, tarih, kişi)" /> : <span className="rozet rozet-kucuk rozet-ok" style={{ marginTop: 3 }}>kod</span>}</span>
-                <span><b>{k.kod}</b> {k.ad}{k.p0 ? "" : <span className="soluk"> (markaya özgü; ön şart değil)</span>} <span className="soluk">· {k.durum_etiketi}{k.zaman ? ` · ${gunKisa(k.zaman)}` : ""}{k.kaynak === "saha" && k.not ? ` · ${k.not}` : ""}</span></span>
-              </li>))}
-          </ul>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end", marginTop: 10 }}>
-            <label className="girdi-etiket" title="Aynı cihazın, aynı ölçüm sınırında saatlik referans dışa aktarımı (CSV: zaman, kWh). Yalnız kaynak kıyasındaki tam saatler kıyaslanır; ham dosya saklanmaz.">Referans dışa aktarımı (CSV)
-              <input className="girdi" type="file" accept=".csv,text/csv" onChange={(e) => pilotRef(e.target.files?.[0] ?? null)} />
-              <span className="soluk t-ikincil">sütunlar: zaman (saat dilimli), kWh · yalnız tam ölçülmüş saatler kıyaslanır</span></label>
-            <label className="girdi-etiket">Ölçüm sınırı
-              <select className="girdi" value={refSinirEtkin} aria-label="Referans ölçüm sınırı" onChange={(e) => setRefSinir(e.target.value)}>{SINIR_SECENEK.map(([d, e]) => <option key={d} value={d}>{e}</option>)}</select></label>
-            <label className="ayar-onay" title="Bazı portal dışa aktarımlarında zaman damgası saatin SONUNU gösterir (10:00 satırı 09:00–10:00 üretimidir). İşaretlerseniz damgalar 1 saat geri alınır.">
-              <input type="checkbox" checked={refSaatSonu} onChange={(e) => setRefSaatSonu(e.target.checked)} /> damga saat sonunu gösteriyor</label>
-            {refMesaj && <span className={`ayar-durum ${/^(Kıyaslanamadı|Kaydedilemedi)/.test(refMesaj) ? "hata" : ""}`}>{refMesaj}</span>}
-          </div>
-          {pilot.referans_sonuc && (() => { const r = pilot.referans_sonuc; return (<>
-            <p className="t-ikincil" style={{ margin: "8px 0 0" }}><span className={`rozet rozet-kucuk ${r.sonuc === "uyumlu" ? "rozet-ok" : r.sonuc === "uyumsuz" ? "rozet-uyari" : "rozet-notr"}`}>referans kıyası: {r.sonuc}</span> {r.metin} <span className="soluk">· {sayiTr(r.n_referans)} referans saati, {sayiTr(r.n_ortak)} ortak tam saat, kaynak kıyasında olmayan {sayiTr(r.n_golge_yok)}, kısmi/tahmini dışı {sayiTr(r.n_golge_kismi_disi)}{r.mape_pct != null ? `, ortalama mutlak sapma ${yuzdeTr(r.mape_pct, 1)}` : ""}, en büyük fark {sayiTr(r.maks_mutlak_fark_kwh, 1)} kWh{r.n_atlanan ? `, ${sayiTr(r.n_atlanan)} satır atlandı` : ""}{r.zaman ? ` · ${gunKisa(r.zaman)}` : ""}</span>
-              {r.uyarilar && r.uyarilar.length > 0 && <span className="rozet rozet-kucuk rozet-uyari" style={{ marginLeft: 6 }} title={r.uyarilar.join(" · ")}>uyarı {sayiTr(r.uyarilar.length)}</span>}</p>
-            {r.uyarilar && r.uyarilar.length > 0 && <ul className="soluk t-ikincil" style={{ margin: "4px 0 0", paddingLeft: 18 }}>{r.uyarilar.map((u, i) => <li key={i}>{u}</li>)}</ul>}</>); })()}   {/* v2.640: atlanan satır, çift damga, UTC varsayımı artık görünür; liste paragraf DIŞINDA (DOM iç içelik) */}
-          <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }} title={pilot.not}>Sahaya bağlantı, listedeki ön şartlar tamamlanmadan başlatılmaz. Kod şartlarını PVQuant kendi sınamalarıyla, saha şartlarını siz beyanınızla kapatırsınız.</p>   {/* G3-C QA İ-1: sunucunun teknik notu (test adları) yalnız ipucunda */}
-          {edge && (
-            <div style={{ marginTop: 12 }}>
-              <b className="t-ikincil">Saha toplayıcısı</b> <span className="soluk t-ikincil">· sahadaki inverteri yalnızca okuyup PVQuant'a gönderen saha bilgisayarı; anahtar tek santrala bağlı, bir kez gösterilir</span>
-              {edge.toplayicilar.length === 0 ? <p className="soluk t-ikincil" style={{ margin: "4px 0 0" }}>Tanımlı toplayıcı yok.</p> : (
-                <ul className="t-ikincil" style={{ margin: "4px 0 0", paddingLeft: 18, lineHeight: 1.5 }}>
-                  {edge.toplayicilar.map((t) => <li key={t.id}><span className={`rozet rozet-kucuk ${t.durum === "etkin" ? "rozet-ok" : "rozet-notr"}`}>{t.durum}</span> {t.ad} <span className="soluk">· önek {t.prefix} · {t.son_gorulme ? `son veri ${anKisa(t.son_gorulme)} (sıra ${t.son_sira ?? 0})` : "henüz veri gelmedi"}</span>{t.durum === "etkin" && <> <button className="dugme" style={{ marginLeft: 6 }} onClick={() => edgeIptal(t.id)}>İptal et</button></>}</li>)}
-                </ul>)}
-              {edgeYeni && <p className="t-ikincil" style={{ margin: "6px 0 0" }}>Yeni anahtar (<b>yalnız şimdi görünür</b>; sahada anahtar dosyasına yazın): <code style={{ userSelect: "all" }}>{edgeYeni.anahtar}</code></p>}
-              <button className="dugme" style={{ marginTop: 6 }} onClick={edgeOlustur}>Toplayıcı anahtarı üret</button>
-              <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{edge.not}</p>
-            </div>)}
-          </fieldset>
-        </Kart>) : pilotHata ? (
-        <Kart baslik="Sahaya bağlantı ön şartları ve saha toplayıcısı" alt="Ön şart bilgisi bu kez okunamadı; kart gizlenmedi.">
-          <p className="ayar-durum hata" style={{ margin: 0 }}>Ön şartlar ya da saha toplayıcısı okunamadı: {pilotHata}. Sayfayı yenileyin; sürerse destek.</p>
-        </Kart>) : null}
-        </div>
-      <Kart baslik="Kirlenme ve ölçüm tutarlılığı" alt="Açık günlerde ölçülen ışınımın açık-gök modeline oranı ile açık gün performans oranı birlikte okunur: sapma sensörde mi, modüllerde mi? Ön tanı göstergesidir; kayıp satırı ayrı etiketli bir tahmindir."
-        sag={kir?.durum === "ok" ? <span className="cip">{sayiTr(kir.acik_gun ?? 0)} açık gün · son ölçümden geriye {sayiTr(kir.pencere_gun)} gün</span> : null}>
-        {kir === undefined ? <YerTutucu yukseklik={160} /> : kir?.durum === "ok" ? (
+      {/* 08.12.2026 M2 (Adaptif Meteoroloji): hava verisi kaynakları — son kalibrasyonun kaynak bilgisi (istenen → gerçekleşen, kapsama, geri dönüş,
+          atıf) ve bileşen başına (ışınım / sıcaklık / rüzgar) otomatik ya da elle kaynak seçimiyle kalibrasyonu çalıştırma. Elle seçilen kaynak
+          kapsamıyorsa başka kaynak konmaz (sunucu 'atlandi' + sebep). Kabul şartları, formül ve eşikler değişmez. Üstünlük iddiası yok. */}
+      <Kart baslik="Hava verisi kaynakları" bilgi="Kalibrasyonda kullanılan geçmiş ışınım, sıcaklık ve rüzgar verisinin kaynağı. Otomatik seçim bugünkü sırayı izler; elle seçilen kaynak dönemi kapsamıyorsa yerine başka kaynak konmaz, kalibrasyon yapılmaz."
+        sag={kalOz?.meteo?.kunye ? <span className="cip"><Meta items={[`ışınım: ${kunyeSatirlari(kalOz.meteo, mkay?.kaynaklar ?? [])[0]?.gerceklesen ?? "—"}`, kalOz.pencere?.sinif === "tarihsel" ? "geçmiş dönem" : "işletme dönemi"]} /></span>
+          : <span className="cip">{kalOz === undefined ? "yükleniyor" : "kaynak bilgisi yok"}</span>}>
+        {(() => { const o = oneriMetni(oneri === undefined ? null : oneri, mkay?.kaynaklar ?? []); const ky = mkay?.kaynaklar ?? []; const bolge = lit?.bolge ?? oneri?.bolge ?? null; return (
           <>
-            <p className="t-ikincil" style={{ margin: "0 0 10px" }}>
-              {kir.tazelik?.bayat && <span className="rozet rozet-kucuk rozet-uyari" style={{ marginRight: 8 }}>veri {sayiTr(kir.tazelik.veri_yasi_gun)} gündür güncellenmedi</span>}
-              <span className="soluk">{kir.hesaplama_zamani ? `Değerlendirme ${tarihSaatKisa(kir.hesaplama_zamani)}; veri ${kir.son_olcum ? gunKisa(kir.son_olcum) : "son ölçüm"} gününe kadar.` : ""}{kir.tazelik?.not ? ` ${kir.tazelik.not}` : ""}</span>
-            </p>
-            <div className="ızgara satir-4" style={{ marginBottom: 12 }}>
-              <Kpi etiket="Açık-gök endeksi (son 7 açık gün)" deger={kir.age_7g != null ? yuzdeTr(kir.age_7g * 100, 1) : "—"} alt="ölçülen ışınım / açık-gök modeli, medyan" />
-              <Kpi etiket="Endeks eğilimi (son 30 gün)" deger={kir.age_egim_pct_ay != null ? `${kir.age_egim_pct_ay > 0 ? "+" : ""}${sayiTr(kir.age_egim_pct_ay, 1)} %/ay` : "—"} alt={kir.age_egim_pct_ay != null ? `${sayiTr(kir.acik_gun_30 ?? 0)} açık günle · göreli değişim, puan değil` : `eğilim için en az 8 açık gün gerekir (${sayiTr(kir.acik_gun_30 ?? 0)} var)`} />
-              <Kpi etiket="Açık gün PR (son 7 açık gün)" deger={kir.pr_acik_7g != null ? yuzdeTr(kir.pr_acik_7g * 100, 1) : "—"} alt={kir.pr_egim_pct_ay != null ? `eğilim ${kir.pr_egim_pct_ay > 0 ? "+" : ""}${sayiTr(kir.pr_egim_pct_ay, 1)} %/ay` : "eğilim için açık gün yetersiz"} />
-              <Kpi etiket="Son yağış (hava tahmini arşivi)" deger={kir.son_yagis?.gun_once != null ? `${sayiTr(kir.son_yagis.gun_once)} gün önce` : "—"} alt={kir.son_yagis?.mm != null ? `son ölçüm gününe göre · ${sayiTr(kir.son_yagis.mm, 1)} mm tahmin, ölçülen yağış değil` : (kir.son_yagis?.not ?? "")} />
-            </div>
-            {kir.yorum && <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>   {/* v2.641 (02C-B12): bayat veride yorum geçmiş zaman ve nötr rozet */}
-              <span className={`rozet rozet-kucuk ${kir.tazelik?.bayat ? "rozet-notr" : kir.yorum.kod === "kararli" || kir.yorum.kod === "toparlanma" ? "rozet-ok" : kir.yorum.kod === "yetersiz" || kir.yorum.kod === "atmosfer" ? "rozet-notr" : "rozet-uyari"}`} style={{ marginRight: 8 }}>{kir.yorum.baslik}{kir.tazelik?.bayat ? " (o tarihte)" : ""}</span>
-              <span className="soluk">{kir.yorum.metin}</span>
-              {kir.yorum.kod !== "yetersiz" && <> <b style={{ fontWeight: 500 }}>{kir.tazelik?.bayat
-                ? (kir.yorum.tur === "olcum" ? "Son ölçüm tarihinde ölçüm sapması vardı; üretim kaybı değil." : kir.yorum.tur === "uretim" ? "Son ölçüm tarihinde üretim kaybı olasıydı; bugünkü durum bilinmiyor." : "O tarihte eylem gerekmiyordu.")
-                : (kir.yorum.tur === "olcum" ? "Ölçüm sapması; üretim kaybı değil." : kir.yorum.tur === "uretim" ? "Üretim kaybı olası." : "Eylem gerekmez.")}</b></>}</p>}
-            {kir.son_temizlik && <p className="soluk t-ikincil" style={{ margin: "0 0 10px" }}>Son temizlik {gunKisa(kir.son_temizlik.tarih)} (son ölçüm gününe göre {sayiTr(kir.son_temizlik.gun_once)} gün önce){kir.kayip?.referans_kaynak ? `; temiz referans: ${kir.kayip.referans_kaynak}` : ""}.</p>}
-            {/* 08.11 inceleme (faz 1): kayıp satırı güvenilirlik sınıfına göre — anlamlı: tahmin + temizlik karşılaştırması; zayıf/belirsiz: şartlı senaryo, karşılaştırma yok; sensör şüphesi: askıda, sayı yok */}
-            {kir.kayip && (kir.kayip.durum === "ok" ? (
-              <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
-                <span className={`rozet rozet-kucuk ${kir.kayip.nitelik === "tahmin" && !kir.tazelik?.bayat ? "rozet-uyari" : "rozet-notr"}`} style={{ marginRight: 8 }}>{kir.kayip.nitelik === "tahmin" ? "kirlenme kaybı tahmini" : "kirlenme kaybı · şartlı senaryo"}{kir.tazelik?.bayat ? " (o tarihte)" : ""}</span>
-                Son ölçüme kadar {sayiTr(kir.kayip.son30_gun ?? 30)} gün: <b className={kir.kayip.nitelik !== "tahmin" ? "soluk" : undefined} style={{ fontWeight: kir.kayip.nitelik !== "tahmin" ? 400 : 500 }} title={kir.kayip.nitelik !== "tahmin" ? "şartlı senaryo: güvenilirlik zayıf/belirsiz; karşılaştırma için değil" : undefined}>{sayiTr((kir.kayip.son30_kayip_kwh ?? 0) / 1000, 1)} MWh</b>{kir.kayip.son30_kayip_tl != null ? <> · <b className={kir.kayip.nitelik !== "tahmin" ? "soluk" : undefined} style={{ fontWeight: kir.kayip.nitelik !== "tahmin" ? 400 : 500 }}>{sayiTr(kir.kayip.son30_kayip_tl, 0)} TL</b></> : <> · TL karşılığı yok (satış fiyatı tanımlı değil)</>}
-                {kir.kayip.son7_gunluk_kayip_pct != null ? <> · son 7 günde günlük ortalama {yuzdeTr(kir.kayip.son7_gunluk_kayip_pct, 1)}</> : null}; temiz referans PR {yuzdeTr((kir.kayip.referans_pr ?? 0) * 100, 1)}.
-                {kir.kayip.temizlik ? <> Temizlik maliyeti {sayiTr(kir.kayip.temizlik.maliyet_tl, 0)} TL: {kir.kayip.temizlik.son30_karsilar ? "son 30 günün tahmini kaybı karşılıyor" : "son 30 günün tahmini kaybı henüz karşılamıyor"}{kir.kayip.temizlik.geri_odeme_gun != null ? `, geri ödeme yaklaşık ${sayiTr(kir.kayip.temizlik.geri_odeme_gun)} gün` : ""}.</>
-                  : kir.kayip.temizlik_neden ? <> Temizlik karşılaştırması yok: {kir.kayip.temizlik_neden}.</> : kir.kayip.nitelik === "tahmin" ? <> Temizlik maliyeti girilmedi (Santral ayarları).</> : null}
-                <span className="soluk"> {kir.kayip.gecerlilik_metin}</span>
-              </p>
-            ) : kir.kayip.durum === "askida" ? (
-              <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
-                <span className="rozet rozet-kucuk rozet-notr" style={{ marginRight: 8 }}>kirlenme kaybı tahmini askıda</span>
-                <span className="soluk">{kir.kayip.aciklama}{kir.kayip.temizlik_neden ? ` Temizlik maliyeti girilmişse de ${kir.kayip.temizlik_neden}.` : ""}</span>
-              </p>
-            ) : <p className="soluk t-ikincil" style={{ margin: "0 0 10px" }}>Kirlenme kaybı tahmini: {kir.kayip.aciklama ?? "hesaplanamadı"}</p>)}
-            {kir.gunler && kir.gunler.length > 0 && (
-              <div className="grafik-kaydir">
-                <table className="veri">
-                  <thead><tr><th>Açık gün</th><th>Açık saat</th><th>Açık-gök endeksi</th><th>Açık gün PR</th></tr></thead>
-                  <tbody>{kir.gunler.map((g) => (<tr key={g.gun}><td>{gunKisa(g.gun)}</td><td>{sayiTr(g.acik_saat)}</td><td>{yuzdeTr(g.age * 100, 1)}</td><td>{g.pr_acik != null ? yuzdeTr(g.pr_acik * 100, 1) : "—"}</td></tr>))}</tbody>
-                </table>
-              </div>)}
-            <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>Işınım sensörü: {kir.sensor.etiket}. Kirlenme sensörü ve uydu referansı yok; kirlenme oranı doğrudan ölçülmez, kayıp açık-gök performans oranından tahmin edilir.</p>
-            {kir.yontem && <details className="aciklama" style={{ marginTop: 8 }}><summary>Yöntem ve sınırlar</summary><ul className="t-ikincil" style={{ margin: "6px 0 0 18px", padding: 0 }}>{kir.yontem.map((s, i) => <li key={i}>{s}</li>)}{kir.kayip?.not && <li>{kir.kayip.not}</li>}</ul></details>}
-          </>
-        ) : (
-          <p className="soluk" style={{ margin: 0 }}>{kir?.aciklama ?? "Gösterge şu anda alınamadı."}{kir?.tazelik?.not ? ` ${kir.tazelik.not}` : ""}</p>
-        )}
-      </Kart>
-      </div>
-      </section>
-
-      <section className="bolum">
-      <div className="ozet-bas">Profil ve dönem<span className="sag">saatlik profil, güneş yolu, 7 gün ve aylar</span></div>
-      {sam && sam.saatler.length > 0 && (
-        <Kart baslik="Saatlik üretim profili" alt="Saat × ay matrisi"
-          sag={<span className="cip"><Meta items={["tüm geçerli SCADA", "kW", sam.tz]} /></span>}>
-          <div style={{ overflowX: "auto" }}>
-            <table className="t-kod" style={{ borderCollapse: "collapse", width: "100%", fontFamily: "var(--font)" }}>   {/* 16.11 tek aile: yoğun veri tablosu gövde ailesinde (tabular body düzeyinde) */}
-              <thead><tr>
-                <th style={{ textAlign: "left", padding: "4px 6px",
-                             color: "var(--soluk)", fontWeight: 500 }}></th>
-                {AYLAR_K.map((a) => (
-                  <th key={a} style={{ padding: "4px 2px", color: "var(--soluk)",
-                                       fontWeight: 500 }}>{a}</th>))}
-              </tr></thead>
-              <tbody>
-                {sam.saatler.map((st, si) => (
-                  <tr key={st}>
-                    <td style={{ padding: "2px 6px", color: "var(--soluk)" }}>{st}</td>
-                    {sam.hucreler[si].map((v, mi) => (
-                      <td key={mi} style={{ padding: "2px 2px", textAlign: "center",
-                        border: "1px solid var(--kart)",
-                        color: v === null ? "var(--pi-metin)"
-                          : piMetin((v - samAralik.lo) / (samAralik.hi - samAralik.lo)),
-                        background: v === null ? "transparent"
-                          : solargisTon((v - samAralik.lo) / (samAralik.hi - samAralik.lo)) }}>
-                        {v === null ? <span style={{ color: "var(--soluk)" }}>–</span> : v}
-                      </td>))}
-                  </tr>))}
-                <tr style={{ borderTop: "2px solid var(--marka)" }}>
-                  <td style={{ padding: "3px 6px", fontWeight: 600,
-                               color: "var(--metin)" }}>Tipik gün</td>
-                  {sam.toplam.map((v, mi) => (
-                    <td key={mi} style={{ padding: "3px 2px", textAlign: "center",
-                      fontWeight: 600, color: "var(--metin)" }}>
-                      {v === null ? "–" : enerjiTr(v)}
-                    </td>))}
-                </tr>
+            {/* 10.12 M5: iki kanıt kaynağı AYRI satırlarda — literatür (atlas) ve santrale özgü ampirik (M4); birleştirme/sıralama yok */}
+            <dl className="kunye" style={{ margin: "0 0 10px" }}>
+              <div><dt>Bölge</dt><dd>{lit === undefined && oneri === undefined ? <span className="kunye-not">yükleniyor</span> : <>{bolge ? `${bolge} (yaklaşık)` : "belirlenemedi"}{lit?.bolge_sinirlamasi ? <span className="kunye-not"> · {lit.bolge_sinirlamasi}</span> : null}</>}</dd></div>
+              <div><dt>Literatür temelli öneri</dt><dd>{lit === undefined ? <span className="kunye-not">yükleniyor</span> : <>{literaturOzeti(lit, ky)}{lit?.yuklendi ? <span className="kunye-not"> · {lit.atlas_adi ?? `Türkiye Meteoroloji Atlası v${lit.atlas_surum}`}</span> : null}</>}</dd></div>
+              <div><dt>Santrale özgü performans kanıtı</dt><dd>{oneri === undefined ? <span className="kunye-not">yükleniyor</span> : <>{o.metin}{oneri?.kapsam ? <span className="kunye-not"> · kapsam: {oneri.kapsam}</span> : null}</>}</dd></div>
+            </dl>
+            <Katla ozet="Bilimsel dayanaklar ve sınırlamalar" not={lit?.yuklendi ? `${lit.atlas_adi ?? "Türkiye Meteoroloji Atlası"} · ${lit.atlas_tarih ?? ""}` : "literatür katmanı yok"}>
+              {lit?.yuklendi ? (
+                <>
+                  <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>{lit.aciklama}</p>
+                  <table className="veri" aria-label="Literatür temelli öneri dayanakları">
+                    <thead><tr><th>Veri</th><th>Önerilen</th><th>Kanıt kaynağı</th><th>Bilimsel kanıt düzeyi</th><th>Bağımsız kanıt sayısı</th><th>Gerekçe</th></tr></thead>
+                    <tbody>{literaturSatirlari(lit, ky).map((r) => (
+                      <tr key={r.bilesen}><td>{r.bilesen}</td><td>{r.onerilen}{r.kullanilabilir === false ? <span className="kunye-not"> · bu ortamda kullanılamıyor</span> : null}</td><td>{r.kanitKaynagi}</td><td>{r.guven}</td><td className="mono">{r.n}</td><td className="soluk">{r.sebep}</td></tr>))}
+                    </tbody>
+                  </table>
+                  <ul className="tanim-listesi" style={{ margin: "8px 0 0" }}>
+                    {literaturSatirlari(lit, ky).flatMap((r) => [
+                      ...r.kisitlar.map((k, i) => <li key={`${r.bilesen}-k${i}`} className="soluk t-ikincil">{r.bilesen}: {k}</li>),
+                      ...r.atiflar.map((a, i) => <li key={`${r.bilesen}-a${i}`} className="t-ikincil">{r.bilesen} · {a.url ? <a href={a.url} target="_blank" rel="noopener noreferrer">{a.metin}</a> : a.metin}{a.dogrulandi ? "" : " (atıf içeriği doğrulanamadı)"}</li>),
+                    ])}
+                  </ul>
+                  <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>Santrale özgü performans kanıtı (karşılaştırma deneyleri) ayrı satırda gösterilir; iki kanıt kaynağı birleştirilmez ve sıralanmaz. Atlas sürümü {lit.atlas_surum}{lit.atlas_sha256 ? ` · sağlama ${lit.atlas_sha256.slice(0, 12)}` : ""}.</p>
+                </>
+              ) : <p className="soluk" style={{ margin: 0 }}>{lit === undefined ? "yükleniyor" : literaturOzeti(lit, ky)}</p>}
+            </Katla>
+          </>); })()}
+        {/* 13.12 K-3 (onboarding kalibrasyon mimarisi): tarihsel (geçmiş dönem, dış meteo zinciri) ile operasyonel (işletme dönemi, kendi NWP) pencere
+            AYRI gösterilir; «işletme dönemi ölçümü» yalnız ÖRNEKLEM ilerlemesidir — Mod B kaydı ayrıca holdout ve tavan kapılarına bağlıdır; uygunluk ya da
+            doğruluk iddiası yok, kalibrasyon mantığı/eşik değişmez. Kayıt yoksa da görünür (yeni müşteri ilk günden). */}
+        <dl className="kunye" style={{ margin: "0 0 10px" }} aria-label="Kalibrasyon penceresi">
+          <div><dt>Son kalibrasyon penceresi</dt><dd>{kalOz === undefined ? <span className="kunye-not">yükleniyor</span>
+            : kalOz === null ? <>aktif kalibrasyon kaydı yok<span className="kunye-not"> · tahmin kalibrasyonsuz (Mod A) servis edilir</span></>
+            : kalOz.pencere?.sinif ? <>{pencereEtiketi(kalOz.pencere.sinif)}{kalOz.pencere.meteo_kaynak ? <span className="kunye-not"> · kaynak: {kalOz.pencere.meteo_kaynak}</span> : null}</>
+            : <>{kalOz.mode}<span className="kunye-not"> · eski kayıt, pencere sınıfı yazılmamış</span></>}</dd></div>
+          <div><dt>İşletme dönemi ölçümü</dt><dd>{pencereDurumu === undefined ? <span className="kunye-not">yükleniyor</span>
+            : !pencereDurumu || pencereDurumu.hata ? <>—<span className="kunye-not"> · hesaplanamadı</span></>
+            : <>{sayiTr(pencereDurumu.n_gunduz_operasyonel ?? 0)} / {sayiTr(pencereDurumu.asgari_gunduz_saat ?? 0)} temiz gündüz saati
+              <span className="kunye-not"> · hava tahmini arşivi başlangıcı {pencereDurumu.kesim_utc ? gunKisa(pencereDurumu.kesim_utc.replace(" ", "T")) : "—"} sonrası · {pencereDurumu.orneklem_tamam ? "asgari örneklem tamam" : "örneklem birikiyor"} · uygunluk iddiası değil (örneklem dışı doğrulama ve tavan kapıları ayrı)</span></>}</dd></div>
+          <div><dt>Otomatik pencere seçimi</dt><dd>{pencereDurumu === undefined ? <span className="kunye-not">yükleniyor</span>
+            : !pencereDurumu || pencereDurumu.hata ? "—"
+            : <>{pencereDurumu.sinif_otomatik ? pencereEtiketi(pencereDurumu.sinif_otomatik) : "—"}{pencereDurumu.kesim_oncesi_olcum ? <span className="kunye-not"> · kesim öncesi geçmiş ölçüm var</span> : <span className="kunye-not"> · kesim öncesi ölçüm yok</span>}</>}</dd></div>
+        </dl>
+        {kalOz?.meteo ? (
+          <>
+            <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Son kalibrasyon {kalOz.tarih ? gunKisa(kalOz.tarih) : "—"} · {kalOz.meteo.uygulandi ? "seçilen kaynaklar uygulandı" : `uygulanmadı: ${kalOz.meteo.neden ?? "—"}`}</p>
+            <table className="veri" aria-label="Son kalibrasyonun hava verisi kaynakları">
+              <thead><tr><th>Veri</th><th>İstenen</th><th>Kullanılan</th><th>Kapsama</th><th>Deneme sırası</th></tr></thead>
+              <tbody>{kunyeSatirlari(kalOz.meteo, mkay?.kaynaklar ?? []).map((r) => (
+                <tr key={r.bilesen}><td>{r.bilesen}</td><td>{r.istenen}</td><td>{r.gerceklesen}</td><td className="mono">{r.kapsama}</td><td className="soluk">{r.adimlar}</td></tr>))}
               </tbody>
             </table>
-          </div>
-          <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "12px 0 0" }}>
-            Her hücre o ay ve saatteki çok yıllı ortalama gücü (kW) gösterir; "Tipik gün"
-            satırı o ayın karakteristik günlük üretimidir.
-          </p>
-        </Kart>
-      )}
-      <div className="sira-2">
-      {gy && gy.egriler.length > 0 && (
-        <Kart baslik="Güneş yolu" alt="Yaz, ekinoks ve kış karşılaştırması"
-          sag={<span className="cip"><Meta items={[`${gy.lat}°K`, gy.tz]} /></span>}>
-          <EChart option={gyOption} height={300}
-            ariaLabel="Azimut ve yükseklik düzleminde yaz gündönümü, ekinoks ve kış gündönümü güneş yolları, saat işaretleriyle" />
-          <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "12px 0 0" }}>
-            Eğriler güneşin gökyüzündeki günlük yolunu, noktalar saat başlarını gösterir.
-            Panel eğimi, yönü ve gölgelenme değerlendirmesi bu geometriye dayanır.
-          </p>
-        </Kart>
-      )}
-        <Kart baslik="7 günlük görünüm" sag={<span className="cip mono">
-          {o.hafta_mwh == null ? "—" : `${enerjiTr(o.hafta_mwh * 1000)} toplam`}</span>}>
-          {/* v2.200 (D imzasi): profilli tablo — profil gun-ici P50 egrisi,
-              tum gunler ayni olcekte; tepe = gunun en yuksek P50 saati */}
-          <table className="veri">
-            <thead><tr>
-              <th>Gün</th><th style={{ textAlign: "left" }}>Profil</th>
-              <th>Tepe güç (kW)</th><th>Günlük toplam</th>
-            </tr></thead>
-            <tbody className="mono">
-              {/* v2.310: "bugün" satırı DİZİN 0 DEĞİL. Pencere son koşunun gününden
-                  başlıyor; koşu dünse (9 Eyl'de görüldü: SAL · BUGÜN · YARIN · CUM…)
-                  0. satır dünü gösteriyor. Eski kod 0. satırı koşulsuz "Bugün · " diye
-                  etiketliyor ve profili orada vurguluyordu — dünü bugün diye yazıyordu.
-                  Artık etiketin kendisi söylüyor; vurgu da onu izliyor. */}
-              {o.gunler.map((g, i) => {
-                const nk = gunProfilleri?.gunler[i] ?? [];
-                const gunTepe = nk.length ? Math.max(...nk) : null;
-                const bugunMu = g.etiket.toLocaleUpperCase("tr-TR") === "BUGÜN";
-                return (
-                  <tr key={g.etiket}>
-                    <td style={{ color: bugunMu ? "var(--metin)" : "var(--ikincil)",
-                                 fontWeight: bugunMu ? 600 : undefined }}>
-                      {g.etiket}</td>
-                    <td style={{ textAlign: "left" }}>
-                      <GunProfili noktalar={nk}
-                        tepe={gunProfilleri?.tepe ?? 1} vurgu={bugunMu} /></td>
-                    <td>{gunTepe === null ? "—" : sayiTr(gunTepe)}</td>
-                    <td>{enerjiTr(g.mwh == null ? null : g.mwh * 1000)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "10px 0 0" }}>
-            Profiller aynı ölçekte çizilir; kısa görünen gün, beklenen üretimi düşük olan gündür. Değerler beklenen (P50) tahmindir.
-          </p>
-        </Kart>
-      </div>
-        <Kart baslik="Aylık üretim" alt="Gerçekleşen üretim"
-          sag={<span className="cip">son 12 ay</span>}>
-          {/* v2.205: beklenti-P50 imleci (D bullet dili) — yalniz TAM
-              kapsanmis aylarda; imlecin hakemi gun-oncesi arsiv */}
-          {/* v2.360: küçük santralda aylar kWh konuşur — MWh'de 0,2/0,0
-              etiketleri hem kaba hem eksende hep "0" okunuyordu */}
-          {(() => { const kucuk = !o.aylik.some((a) =>
-              Math.max(a.mwh ?? 0, a.beklenti_mwh ?? 0) >= 10);
-            const olcek = (v: number | null) => (v == null ? null : kucuk ? v * 1000 : v);
-            return (<>
-          <Cubuklar etiketler={o.aylik.map((a) => a.ay)} degerler={o.aylik.map((a) => olcek(a.mwh))}
-            kapsamPct={o.aylik.map((a) => a.kapsam_pct)}
-            beklenti={o.aylik.map((a) => olcek(a.beklenti_mwh))}
-            birim={kucuk ? "kWh" : "MWh"} ondalik={kucuk ? 0 : 1}
-            vurguIdx={o.aylik.length - 1} yukseklik={230} />
-          <table className="veri" style={{ marginTop: 14 }}>
-            <thead><tr><th>Ay</th><th>Üretim {kucuk ? "kWh" : "MWh"}</th><th>Beklenti {kucuk ? "kWh" : "MWh"}</th><th>Sapma</th><th>Kapsam %</th></tr></thead>
-            <tbody className="mono">
-              {[...o.aylik].reverse().slice(0, 6).map((a) => (
-                <tr key={a.ay}>
-                  <td>{a.ay}</td><td>{sayiTrN(olcek(a.mwh), kucuk ? 0 : 1)}</td>
-                  <td>{a.beklenti_mwh === null ? "—" : sayiTr(olcek(a.beklenti_mwh) as number, kucuk ? 0 : 1)}</td>
-                  <td>{a.mwh === null || a.beklenti_mwh === null || a.beklenti_mwh === 0 ? "—"
-                    : `${a.mwh >= a.beklenti_mwh ? "+" : "−"}${yuzdeTr(
-                        Math.abs((a.mwh - a.beklenti_mwh) / a.beklenti_mwh) * 100, 1)}`}</td>
-                  <td style={{ color: "var(--ikincil)" }}>{sayiTr(a.kapsam_pct, 1)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "8px 0 0" }}>
-            Beklenti, her gün için gün başlamadan önce verilmiş son tahminin
-            toplamıdır; ay tamamen kapsanmadan gösterilmez.
-          </p>
-          </>); })()}
-        </Kart>
+            {atiflar(kalOz.meteo, mkay?.kaynaklar ?? []).length > 0 && <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>Kaynak ve lisans: {atiflar(kalOz.meteo, mkay?.kaynaklar ?? []).join(" · ")}. Veriler PVQuant tarafından işlenmiştir.</p>}
+          </>
+        ) : kalOz === undefined ? <YerTutucu yukseklik={72} /> : <p className="soluk" style={{ margin: 0 }}>Bu santral için kaynak bilgisi taşıyan bir kalibrasyon kaydı yok; bir sonraki kalibrasyon kaynakları kayda yazar.</p>}
+        <div style={{ marginTop: 12 }}>
+        <fieldset className="rol-alan" disabled={!yazabilir}>
+          {!yazabilir && <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>İzleyici rolü: kaynak seçimi ve kalibrasyon salt okunur.</p>}
+          <Katla ozet="Kaynak seçimi ve kalibrasyonu çalıştır" not={mkay === null ? "kaynak kaydı alınamadı" : undefined}>
+            {mkay ? (
+              <>
+                <div className="girdi-satir" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
+                  {(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => (
+                    <label key={b} className="girdi-etiket">{BILESEN_ETIKETI[b]}
+                      <Secici className="girdi" value={plan[b]} aria-label={`${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { setPlan({ ...plan, [b]: e.target.value }); setOnayAdimi(false); setKalSonuc(null); }}>
+                        <option value="otomatik">{onerilenMi(lit, b, "otomatik") ? "Otomatik — Önerilen" : "Otomatik"} ({mkay.otomatik_sira[b].map((k) => mkay.kaynaklar.find((x) => x.anahtar === k)?.ad.split(" (")[0] ?? k).join(" → ")})</option>
+                        {secenekler(mkay.kaynaklar, b).map((o) => <option key={o.anahtar} value={o.anahtar} disabled={o.pasif}>{o.ad}{onerilenMi(lit, b, o.anahtar) ? " — Önerilen" : ""}{o.pasif ? ` — ${o.neden ?? "kullanılamaz"}` : ""}</option>)}
+                      </Secici></label>))}
+                  <label className="girdi-etiket">Dönem
+                    <Secici className="girdi" value={donem} aria-label="Kalibrasyon dönemi" onChange={(e) => { setDonem(e.target.value as typeof donem); setOnayAdimi(false); }}>
+                      <option value="otomatik">otomatik</option><option value="operasyonel">işletme dönemi (kendi arşivi)</option><option value="tarihsel">geçmiş dönem (dış kaynaklar)</option>
+                    </Secici></label>
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>   {/* 10.12 M5: yalnız bekleyen seçim; kayıt/kalibrasyon/dış istek yok */}
+                  <button type="button" className="dugme" disabled={!lit?.yuklendi || planEsitMi(plan, literaturPlani(lit)) || kalKosuyor} onClick={() => { setPlan(literaturPlani(lit)); setOnayAdimi(false); setKalSonuc(null); }}>Önerilen kaynakları seç</button>
+                  <button type="button" className="dugme" disabled={planOtomatikMi(plan) || kalKosuyor} onClick={() => { setPlan(PLAN_OTOMATIK); setOnayAdimi(false); setKalSonuc(null); }}>Otomatik seçime dön</button>
+                  <button type="button" className="dugme" disabled={tercih === undefined || tercihEsit || planHatalari.length > 0 || kalKosuyor} onClick={() => tercihKaydet(false)} title="Kayıtlı tercih aylık otomatik kalibrasyonda da kullanılır">Tercih olarak kaydet</button>
+                  {(tercih?.plan || (tercih?.pencere && tercih.pencere !== "otomatik")) && <button type="button" className="dugme" disabled={kalKosuyor} onClick={() => tercihKaydet(true)}>Kayıtlı tercihi sil (otomatik)</button>}
+                  <span className="soluk t-ikincil">Kaydetmeden yapılan seçim yalnız bu ekranda bekler; kalibrasyon ayrıca onaylanır.</span>
+                </div>
+                {/* M6 (16.12): şeffaflık — önerilen (literatür) · kayıtlı tercih · son kalibrasyonda gerçekten kullanılan (üçü ayrı kaynaktan okunur) */}
+                <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }} aria-label="Kaynak seçimi şeffaflığı">
+                  Önerilen: {lit?.yuklendi ? planOzeti(literaturPlani(lit), mkay.kaynaklar) : "literatür katmanı kapalı — otomatik"} ·
+                  Kayıtlı tercih: {tercih === undefined ? "…" : tercih?.plan ? `${planOzeti(tercih.plan, mkay.kaynaklar)} (dönem ${tercih.pencere})` : tercih?.pencere && tercih.pencere !== "otomatik" ? `otomatik kaynaklar, dönem ${tercih.pencere}` : "yok (otomatik)"} ·
+                  Son kalibrasyonda kullanılan: {kalOz?.meteo?.kunye?.bilesenler ? (["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => `${BILESEN_ETIKETI[b].toLocaleLowerCase("tr")} ${kalOz.meteo?.kunye?.bilesenler?.[b]?.kaynak ?? "—"}`).join(", ") : "kayıt yok"}
+                  {tercihDurum && <span role="status" style={{ marginLeft: 8 }}>{tercihDurum}</span>}
+                </p>
+                {planHatalari.length > 0 && <ul className="tanim-listesi" role="alert" style={{ margin: "8px 0 0" }}>{planHatalari.map((h) => <li key={h} className="kunye-uyari">{h}</li>)}</ul>}
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+                  {!onayAdimi
+                    ? <button type="button" className="dugme" disabled={planHatalari.length > 0 || kalKosuyor} onClick={() => setOnayAdimi(true)}>Kalibrasyonu çalıştır…</button>
+                    : <>
+                      <span className="t-ikincil">{planOtomatikMi(plan) ? "Otomatik kaynak seçimiyle" : `Seçim: ${(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => `${BILESEN_ETIKETI[b].toLocaleLowerCase("tr")} ${plan[b] === "otomatik" ? "otomatik" : (mkay.kaynaklar.find((x) => x.anahtar === plan[b])?.ad ?? plan[b])}`).join(", ")} ile`} kalibrasyon şimdi çalışacak; kabul şartları değişmez, mevcut ayar yalnız kabul edilirse yenilenir.</span>
+                      <button type="button" className="dugme dugme-ana" disabled={kalKosuyor} onClick={kalCalistir}>{kalKosuyor ? "Çalışıyor…" : "Onayla ve çalıştır"}</button>
+                      <button type="button" className="dugme" disabled={kalKosuyor} onClick={() => setOnayAdimi(false)}>Vazgeç</button>
+                    </>}
+                </div>
+                {kalHata && <p className="kunye-uyari" role="alert" style={{ margin: "8px 0 0" }}>{kalHata}</p>}
+                {kalSonuc && (
+                  <div role="status" style={{ marginTop: 10 }}>
+                    <p style={{ margin: "0 0 6px" }}>{kalSonuc.durum === "ok" ? <span className="rozet rozet-ok">kabul edildi · Mod {kalSonuc.mode}</span> : <span className="rozet rozet-uyari">kabul edilmedi</span>}
+                      <span className="soluk t-ikincil" style={{ marginLeft: 8 }}>{kalSonuc.kabul_sebebi ?? ""}</span></p>
+                    <table className="veri" aria-label="Çalıştırılan kalibrasyonun hava verisi kaynakları">
+                      <thead><tr><th>Veri</th><th>İstenen</th><th>Kullanılan</th><th>Kapsama</th><th>Deneme sırası</th></tr></thead>
+                      <tbody>{kunyeSatirlari(kalSonuc.meteo, mkay.kaynaklar).map((r) => (
+                        <tr key={r.bilesen}><td>{r.bilesen}</td><td>{r.istenen}</td><td>{r.gerceklesen}</td><td className="mono">{r.kapsama}</td><td className="soluk">{r.adimlar}</td></tr>))}
+                      </tbody>
+                    </table>
+                    {kalSonuc.challenger_notu && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{kalSonuc.challenger_notu}</p>}
+                  </div>)}
+                <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{mkay.not}</p>
+              </>
+            ) : mkay === undefined ? <YerTutucu yukseklik={60} /> : <p className="soluk" style={{ margin: 0 }}>Kaynak kaydı şu anda alınamadı.</p>}
+          </Katla>
+          <Katla ozet="Kaynakları karşılaştır" not="rapor; kayıt yazmaz">
+            {mkay ? (
+              <>
+                <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Aynı ölçüm dönemi, aynı eğitim dilimi ve aynı kabul şartlarıyla birden çok kaynak planı yan yana uydurulur; metrikler tüm planların tahmin ürettiği ortak saatlerde, dokunulmamış son dilimde ölçülür. Sonuç yalnız rapordur: mevcut ayar değişmez, kaynak terfisi yoktur. Plan 1 her zaman otomatik seçimdir.</p>
+                {dPlanlar.map((p, i) => (
+                  <div key={i} className="girdi-satir" style={{ display: "grid", gridTemplateColumns: "auto repeat(3, minmax(160px, 1fr)) auto", gap: 10, alignItems: "end", marginBottom: 6 }}>
+                    <span className="t-ikincil" style={{ paddingBottom: 8 }}>Plan {i + 2}</span>
+                    {(["ghi", "temp", "wind"] as MeteoBilesen[]).map((b) => (
+                      <label key={b} className="girdi-etiket">{BILESEN_ETIKETI[b]}
+                        <Secici className="girdi" value={p[b]} aria-label={`Plan ${i + 2} ${BILESEN_ETIKETI[b]} kaynağı`} onChange={(e) => { const y = dPlanlar.slice(); y[i] = { ...p, [b]: e.target.value }; setDPlanlar(y); setDOnay(false); }}>
+                          <option value="otomatik">otomatik</option>
+                          {secenekler(mkay.kaynaklar, b).map((o) => <option key={o.anahtar} value={o.anahtar} disabled={o.pasif}>{o.ad}{o.pasif ? ` — ${o.neden ?? "kullanılamaz"}` : ""}</option>)}
+                        </Secici></label>))}
+                    <button type="button" className="dugme" aria-label={`Plan ${i + 2} kaldır`} disabled={dPlanlar.length <= 1} onClick={() => { setDPlanlar(dPlanlar.filter((_, j) => j !== i)); setDOnay(false); }}>Kaldır</button>
+                  </div>))}
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+                  <button type="button" className="dugme" disabled={dPlanlar.length >= 3} onClick={() => setDPlanlar([...dPlanlar, { ghi: "otomatik", temp: "nasa_power", wind: "nasa_power" }])}>Plan ekle</button>
+                  <span className="soluk t-ikincil">en çok 4 plan (otomatik + 3); dönem seçimi yukarıdaki «Dönem» alanından</span>
+                </div>
+                {dPlanHatalari.length > 0 && <ul className="tanim-listesi" role="alert" style={{ margin: "8px 0 0" }}>{dPlanHatalari.map((h) => <li key={h} className="kunye-uyari">{h}</li>)}</ul>}
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+                  {dDurum?.durum === "calisiyor"
+                    ? <>
+                      <span className="rozet"><Meta items={[`${dDurum.ilerleme.adim}/${dDurum.ilerleme.toplam}`, dDurum.ilerleme.mesaj]} /></span>
+                      <button type="button" className="dugme" onClick={dIptal}>İptal</button>
+                    </>
+                    : !dOnay
+                      ? <button type="button" className="dugme" disabled={dPlanHatalari.length > 0 || !!dId && dDurum == null} onClick={() => setDOnay(true)}>Kaynakları karşılaştır…</button>
+                      : <>
+                        <span className="t-ikincil">{[PLAN_OTOMATIK, ...dPlanlar].map((p, i) => `${i + 1}: ${planOzeti(p, mkay.kaynaklar)}`).join(" · ")} — {dPlanlar.length + 1} plan sırayla uydurulacak; kayıt yazılmaz, mevcut ayar değişmez.</span>
+                        <button type="button" className="dugme dugme-ana" onClick={dBaslat}>Onayla ve başlat</button>
+                        <button type="button" className="dugme" onClick={() => setDOnay(false)}>Vazgeç</button>
+                      </>}
+                </div>
+                {dHata && <p className="kunye-uyari" role="alert" style={{ margin: "8px 0 0" }}>{dHata}</p>}
+                {dDurum && dDurum.durum !== "calisiyor" && (
+                  <div role="status" style={{ marginTop: 10 }}>
+                    {dDurum.durum === "hata" && <p className="kunye-uyari" style={{ margin: "0 0 6px" }}>Karşılaştırma tamamlanamadı: {dDurum.hata ?? "—"}</p>}
+                    {dDurum.sonuc?.hata && <p className="kunye-uyari" style={{ margin: "0 0 6px" }}>{dDurum.sonuc.hata}</p>}
+                    {dDurum.sonuc && !dDurum.sonuc.hata && (
+                      <>
+                        <p className="soluk t-ikincil" style={{ margin: "0 0 6px" }}>{dDurum.durum === "iptal" ? "İptal edildi; tamamlanan planlar gösterilir. " : ""}Ortak saat: son dilim {sayiTr(dDurum.sonuc.ortak_saat.holdout ?? 0)}, seçim doğrulaması {sayiTr(dDurum.sonuc.ortak_saat.dogrulama ?? 0)} · dilimler: eğitim {sayiTr(dDurum.sonuc.dilimler?.egitim.saat ?? 0)} s, doğrulama {sayiTr(dDurum.sonuc.dilimler?.dogrulama.saat ?? 0)} s, son dilim {sayiTr(dDurum.sonuc.dilimler?.holdout.saat ?? 0)} s · süre {sayiTr(Math.round(dDurum.sonuc.sure_sn ?? 0))} s</p>
+                        <table className="veri" aria-label="Kaynak karşılaştırması sonuçları">
+                          <thead><tr><th>Plan</th><th>Kullanılan (ışınım / sıcaklık / rüzgar)</th><th>Kapsama</th><th>Kabul</th><th>WMAPE</th><th>MAE</th><th>RMSE</th><th>MBE</th><th>n</th></tr></thead>
+                          <tbody>{deneySatirlari(dDurum.sonuc.planlar, mkay.kaynaklar).map((r, i) => (
+                            <tr key={i}><td>{i + 1}: {r.plan}</td><td>{r.kaynaklar}</td><td className="mono">{r.kapsama}</td>
+                              <td>{r.kabul == null ? <span className="soluk">{r.durum}</span> : <span className={`rozet ${r.kabul ? "rozet-ok" : "rozet-uyari"}`} title={r.durum}>{r.kabul ? "kabul edilir" : "kabul edilmez"}</span>}</td>
+                              <td className="mono">{metrikMetni(r.holdout, "wmape_pct")}</td><td className="mono">{metrikMetni(r.holdout, "mae_kw")}</td><td className="mono">{metrikMetni(r.holdout, "rmse_kw")}</td><td className="mono">{metrikMetni(r.holdout, "mbe_kw")}</td><td className="mono">{metrikMetni(r.holdout, "n")}</td></tr>))}
+                          </tbody>
+                        </table>
+                        <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>Metrikler son dilimde (eğitimde kullanılmadı), ortak saatlerde. Sayısal fark tek başına üstünlük göstermez; kapsama, n ve kabul durumuyla birlikte okunur. «Kabul edilmez» satırının sebebi rozetin açıklamasında.</p>
+                        {dDurum.durum === "bitti" && dId && (
+                          <div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                            {kSonuc
+                              ? <span className="ayar-durum ok">Kanıt tabanına eklendi: {sayiTr(kSonuc.eklenen)} satır{kSonuc.atlanan_duplike ? `, ${sayiTr(kSonuc.atlanan_duplike)} tekrar atlandı` : ""}{kSonuc.bolge ? ` · bölge ${kSonuc.bolge} (yaklaşık)` : ""}.</span>
+                              : !kOnay
+                                ? <>
+                                  <label className="girdi-etiket" style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><input type="checkbox" checked={kRiza} onChange={(e) => setKRiza(e.target.checked)} /> anonim paylaşıma izin veriyorum (bölgesel öneri için; kiracı ve santral kimliği paylaşılmaz)</label>
+                                  <button type="button" className="dugme" onClick={() => setKOnay(true)}>Sonucu kanıt tabanına ekle…</button>
+                                </>
+                                : <>
+                                  <span className="t-ikincil">Bu karşılaştırmanın uygulanan planları kanıt tabanına yazılacak ({kRiza ? "anonim paylaşım açık" : "yalnız kendi hesabınız"}); mevcut ayar ve kaynak seçimi değişmez, kayıt silinmez.</span>
+                                  <button type="button" className="dugme dugme-ana" onClick={kanitGonder}>Onayla ve kaydet</button>
+                                  <button type="button" className="dugme" onClick={() => setKOnay(false)}>Vazgeç</button>
+                                </>}
+                            {kHata && <span className="kunye-uyari" role="alert">{kHata}</span>}
+                          </div>)}
+                      </>)}
+                  </div>)}
+              </>
+            ) : mkay === undefined ? <YerTutucu yukseklik={60} /> : <p className="soluk" style={{ margin: 0 }}>Kaynak kaydı şu anda alınamadı.</p>}
+          </Katla>
+        </fieldset>
+        </div>
+      </Kart>
       </section>
+      </>}
+
       </div>
-    </Sayfa>
+    </div>
   );
 }
 
-/** 17.11 Santralim hız turu — sayfanın kendi iskeleti: başlık gerçek santral adıyla ANINDA (tıklama → ilk kare), özet şeridi ve
- *  «Bugün» kartı gerçek boyutlarında yer tutucu. ÖLÇÜLDÜ (örnek yığın, santral geçişi): genel iskelet 16 boş kare (~260 ms) ve
- *  yükseklik çöküşü üretiyordu; yapı korununca içerik gelince sıçrama yok. Sayı göstermez. */
+/** 17.11 Santralim hız turu — sayfanın kendi iskeleti: başlık gerçek santral adıyla ANINDA (tıklama → ilk kare); UI03: kalıcı başlık, sekme
+ *  adları, dört gösterge hücresi ve grafik kartı gerçek boyutlarında yer tutucu (içerik gelince sıçrama yok). Sayı göstermez. */
 function SantralimIskeleti({ ad }: { ad?: string }) {
   return (
-    <Sayfa baslik={ad && ad !== "—" ? ad : "Santralim"} alt="Santral özeti yükleniyor…">   {/* App santral listesi gelmeden «—» geçirir; tire başlık olmasın */}
-      <div className="santralim-akis" role="status" aria-live="polite" aria-label="Yükleniyor">
+    <div className="snt" role="status" aria-live="polite" aria-label="Yükleniyor">
+      <SantralBasligi ad={ad && ad !== "—" ? ad : "Santralim"} dc={null} ac={null} konum={null} durum={null} sonGuncelleme={null} yukleniyor />   {/* App santral listesi gelmeden «—» geçirir; tire başlık olmasın */}
+      <div className="snt-sekmeler" aria-hidden="true">{SEKMELER.map((t, i) => <span key={t.kod} className={i === 0 ? "etkin" : undefined}>{t.ad}</span>)}</div>
+      <div className="santralim-akis snt-panel">
         <section className="bolum">
-          <div className="ozet-bas">Özet<span className="sag">tümü beklenen değer (P50); her gece gerçekleşenle sınanır</span></div>
-          <div className="ozet iskelet-ozet">
-            {Array.from({ length: 5 }, (_, i) => <div key={i}><span className="iskelet-alan" style={{ height: 12, width: "55%" }} /><span className="iskelet-alan" style={{ height: 30, width: "70%" }} /><span className="iskelet-alan" style={{ height: 12, width: "80%" }} /></div>)}
-          </div>
-          <Kart baslik="Bugün" alt="Saatlik üretim" sag={<span className="cip">saatlik çözünürlük</span>}>
+          <KpiSeridi yukleniyor hucreler={[{ etiket: "Bugün beklenen", deger: null }, { etiket: "Yarın KGÜP", deger: null }, { etiket: "PR · 30 gün", deger: null }, { etiket: "Anlık / Son ölçüm", deger: null }]} />
+          <Kart baslik="Saatlik üretim">
             <div className="iskelet-alan" style={{ height: 340 }} />
           </Kart>
         </section>
-        <section className="bolum">
-          <div className="ozet-bas">Santral<span className="sag">kimlik, hava, veri durumu ve ayarlar</span></div>
-          <div className="sira-2"><div className="iskelet-kart" /><div className="iskelet-kart" /></div>
-        </section>
         <span className="gorsel-gizli">Yükleniyor…</span>
       </div>
-    </Sayfa>
+    </div>
   );
 }

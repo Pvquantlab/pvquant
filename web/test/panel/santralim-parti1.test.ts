@@ -35,9 +35,10 @@ test("Santralim: UEVÇB boş dize gönderilir; referans saat sonu + uyarılar; t
   assert.match(s, /api\.segmentAyarla\(plantId, seg\.segment, kod\.trim\(\)\)/);
   assert.doesNotMatch(s, /kod\.trim\(\) \|\| undefined/);
   assert.match(s, /api\.pilotReferans\(plantId, dosya, refSinirEtkin, refSaatSonu\)/);
-  assert.match(s, /damga saat sonunu gösteriyor/);
-  assert.match(s, /r\.uyarilar\.map\(\(u, i\) => <li key=\{i\}>\{u\}<\/li>\)/);
-  assert.match(s, /vy\.baglanti_durumu\.kod === "veri_akisi_toplayici"/);
+  const veri = oku("../../src/features/santralim/VeriSaha.tsx");   // Faz 1 (25.12.2026): sekmenin sunumu VeriSaha.tsx'te, sözlükleri veriSahaHesap.ts'te
+  assert.match(veri, /damga saat sonunu gösteriyor/);
+  assert.match(veri, /r\.uyarilar\.map\(\(u, i\) => <li key=\{i\}>\{u\}<\/li>\)/);
+  assert.match(oku("../../src/features/santralim/veriSahaHesap.ts"), /vy\.baglanti_durumu\.kod === "veri_akisi_toplayici"/);
 });
 
 test("eak etiket ve güç metni", async () => {

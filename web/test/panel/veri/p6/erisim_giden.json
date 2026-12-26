@@ -1,0 +1,97 @@
+{
+ "_http": 200,
+ "govde": {
+  "alanlar": [
+   {
+    "ad": "Gerçekleşen üretim (saatlik)",
+    "kod": "olcum"
+   },
+   {
+    "ad": "Üretim tahmini (saatlik)",
+    "kod": "tahmin"
+   },
+   {
+    "ad": "Santral bilgileri (kurulu güç, saat dilimi)",
+    "kod": "kunye"
+   }
+  ],
+  "azami_gun": 366,
+  "izinler": [
+   {
+    "alan_adlari": [
+     "Gerçekleşen üretim (saatlik)",
+     "Üretim tahmini (saatlik)"
+    ],
+    "alanlar": [
+     "olcum",
+     "tahmin"
+    ],
+    "amac": "Portföy programı, risk ve aylık rapor",
+    "durum": "onaylandi",
+    "durum_ad": "Onaylandı",
+    "etkin_durum": "onaylandi",
+    "gecerli_bas": "2026-12-01",
+    "gecerli_bit": "2027-02-01",
+    "hedef_kurulus_adi": "Örnek Toplayıcı",
+    "hedef_kurulus_kisa_kimlik": "01ed5568",
+    "hedef_plant_id": "37a217e3-8d5b-4616-8d52-683a6bdbc0da",
+    "hedef_portfoy_adi": "P-WEB",
+    "hedef_portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+    "id": "54d31cd3-109e-40b0-adfe-fc1122ae72ce",
+    "kapanma_zamani": null,
+    "karar_notu": null,
+    "karar_zamani": "2026-12-23T08:22:14.279894+00:00",
+    "kaynak_iletisim_maske": "a***@ornek-sentetik.invalid",
+    "kurum_kaydi": "beyan_edildi",
+    "kurum_kaydi_ad": "Kurum kaydı beyan edildi",
+    "kurum_kaydi_notu": "sentetik beyan",
+    "not": "PVQuant izni yalnız PVQuant içindeki veri okumayı düzenler; EPYS ya da TPYS'teki yetki kaydının yerini tutmaz ve onu göstermez.",
+    "santral_tanimi": "S02 santrali",
+    "surum": 4,
+    "talep_zamani": "2026-12-23T08:22:14.250029+00:00",
+    "taraf": "hedef",
+    "veri_bas": "2026-10-01"
+   },
+   {
+    "alan_adlari": [
+     "Santral bilgileri (kurulu güç, saat dilimi)",
+     "Gerçekleşen üretim (saatlik)",
+     "Üretim tahmini (saatlik)"
+    ],
+    "alanlar": [
+     "kunye",
+     "olcum",
+     "tahmin"
+    ],
+    "amac": "Portföy programı, risk ve aylık rapor",
+    "durum": "onaylandi",
+    "durum_ad": "Onaylandı",
+    "etkin_durum": "onaylandi",
+    "gecerli_bas": "2026-12-01",
+    "gecerli_bit": "2027-03-01",
+    "hedef_kurulus_adi": "Örnek Toplayıcı",
+    "hedef_kurulus_kisa_kimlik": "01ed5568",
+    "hedef_plant_id": "2922410b-7b6f-43e7-9a62-b7d1a796485a",
+    "hedef_portfoy_adi": "P-WEB",
+    "hedef_portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+    "id": "a6631dfd-47a2-466b-a76d-6085f621755d",
+    "kapanma_zamani": null,
+    "karar_notu": null,
+    "karar_zamani": "2026-12-23T08:22:14.207096+00:00",
+    "kaynak_iletisim_maske": "a***@ornek-sentetik.invalid",
+    "kurum_kaydi": "gorulmedi",
+    "kurum_kaydi_ad": "Kurum kaydı görülmedi",
+    "kurum_kaydi_notu": null,
+    "not": "PVQuant izni yalnız PVQuant içindeki veri okumayı düzenler; EPYS ya da TPYS'teki yetki kaydının yerini tutmaz ve onu göstermez.",
+    "santral_tanimi": "S01 santrali",
+    "surum": 2,
+    "talep_zamani": "2026-12-23T08:22:14.155274+00:00",
+    "taraf": "hedef",
+    "veri_bas": "2026-10-01"
+   }
+  ],
+  "kuruluslar_arasi": true,
+  "not": "Üyelik tek başına okuma hakkı vermez; santral sahibinin onayı, geçerli ve onaylı üyelik, alan kapsamı ve süre birlikte aranır.",
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029"
+ }
+}

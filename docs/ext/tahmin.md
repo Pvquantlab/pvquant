@@ -30,7 +30,7 @@ pytest -q          # 14 test, ağ gerektirmez (McClear/CAMS ağ ister, testte yo
 - `konformal`, `ensemble_belirsizlik`: mevcut P10/P90 çıktısını **sonradan** düzeltir; çekirdek değişmez ama "PVQuant'ın P10/P90'ı" tanımı değişir → ★ onay.
 - `kisitlama`: kalibrasyon girdisini maskeler → kalibrasyon davranışı değişir → ★ onay.
 - `fizik_terimler`, `kirlenme`: POA'ya çarpan; zincirin neresine gireceği çekirdek kararı → ★ onay.
-- `alt_saatlik`: DUY 15 dk uzlaştırma 1/1/2027 hedefi için hazırlık; bugün yalnız görüntüleme/uzlaştırma yardımcısı.
+- `alt_saatlik`: DUY 15 dk uzlaştırma (en erken 1/1/2028, Geçici m.40) için hazırlık; bugün yalnız görüntüleme/uzlaştırma yardımcısı.
 
 ## Bilinen sınırlar
 - CRPS kantillerden yaklaşık (kantil ızgarası sıklığıyla doğruluk artar); tam CRPS için ensemble üyeleri.

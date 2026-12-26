@@ -175,10 +175,23 @@ def test_faz3_sistem_izleme(temiz):
         assert len(bizim["kgup_yarin"]["gun"]) == 10
         dsan = [x for x in ps.kiraci_detay(pid, y["tenant_id"])["santraller"] if x["id"] == str(plant_id)][0]
         assert dsan["segment"] is None and "uevcb" in dsan and "kgup_yukumlu" in dsan
+        # P0 (26.12.2026, denetim 49 B1–B3): tür beyan edilmemiş → varsayılan + beyan_edildi False; künye sözleşmesi (None ya da sözlük); AC sınırı anahtarı
+        assert dsan["sinif"]["santral_turu"] == "operasyonel" and dsan["sinif"]["veri_turu"] == "canli" and dsan["sinif"]["beyan_edildi"] is False
+        assert dsan["sinif"]["tazelik_izlenir"] is True and "ac_limit_kw" in dsan
+        assert dsan["kunye"] is None or {"ac_kw", "dc_kwp", "lisans_durumu", "devreye_alma_tarihi", "dogrulama", "kaynak", "gecerli_bas"} <= set(dsan["kunye"])
+        # Müşteriler listesi: abonelik durumu alanları (yeni kiracı pilot süresi içinde → «pilot»; hesap durumu ayrı)
+        lk = [x for x in ps.kiraci_listesi(pid) if x["id"] == y["tenant_id"]][0]
+        assert lk["abonelik_durum"] == "pilot" and lk["abonelik_etiketi"] == "Pilot" and lk["abonelik_bitis"] and lk["durum"] == "active"
         with sistem_baglami() as s2:
             s2.execute(text("UPDATE plants SET params_json = '{\"segment\": \"lisansli_serbest\", \"uevcb\": \"40X0000000000001A\"}'::jsonb WHERE id = :p"), {"p": plant_id})
         bizim2 = [x for x in ss.santraller(pid)["santraller"] if x["id"] == str(plant_id)][0]
         assert "segment_yok" not in bizim2["sorunlar"] and bizim2["segment"] == "lisansli_serbest" and bizim2["uevcb"] == "40X0000000000001A" and bizim2["kgup_yukumlu"] is True
+        # P0 (26.12): beyan edilen tür detayda okunur (yazma yalnız müşteri ucu; burada DB'ye doğrudan yazılarak okuma sınanır)
+        with sistem_baglami() as s2:
+            s2.execute(text("UPDATE plants SET params_json = params_json || '{\"santral_turu\": \"sanal_test\", \"veri_turu\": \"sentetik\"}'::jsonb WHERE id = :p"), {"p": plant_id})
+        dsan2 = [x for x in ps.kiraci_detay(pid, y["tenant_id"])["santraller"] if x["id"] == str(plant_id)][0]
+        assert dsan2["sinif"] == {"santral_turu": "sanal_test", "veri_turu": "sentetik", "santral_turu_etiketi": "sanal test santralı (geliştirme)",
+                                  "veri_turu_etiketi": "sentetik veri", "tazelik_izlenir": False, "beyan_edildi": True}
         assert {"scada_yok", "kosu_yok"} <= set(bizim["sorunlar"]) and bizim["kiraci"] == f"Firma3 {e}" and bizim["son_hata"]
     finally:
         with sistem_baglami() as s:
@@ -304,7 +317,7 @@ def test_faz6_kurulus_politikasi(temiz):
     pid = ps.ilk_sahip_olustur(f"sahip7-{e}@pvq.test", "cok-gizli-parola-123")
     y = ps.kiraci_olustur(pid, f"Firma7 {e}", f"admin7-{e}@musteri.test", rol="sahip")
     tid, uid = y["tenant_id"], y["user_id"]
-    assert kr.ayarlar(tid) == {"yonetici_2fa_zorunlu": False, "iki_adimsiz_yonetici": 1}
+    assert kr.ayarlar(tid) == {"yonetici_2fa_zorunlu": False, "iki_adimsiz_yonetici": 1, "fem_sorumlu_kaynagi": "beyan"}   # Faz 3 tur 2 (F-07): bayrak varsayılan beyan
     assert au.oturum_durumu(uid)["iki_adim_kurulmali"] is False
     assert kr.ayar_guncelle(tid, yonetici_2fa_zorunlu=True)["yonetici_2fa_zorunlu"] is True
     assert au.oturum_durumu(uid)["iki_adim_kurulmali"] is True                               # önbellek düşürüldü, DB'den

@@ -48,15 +48,16 @@ function useKoyu(override?: boolean): boolean {
 }
 
 function CizgiOrnek({ renk, kesik, kalinlik }: { renk: string; kesik?: boolean; kalinlik: number }) {
-  return <span aria-hidden="true" style={{ display: "inline-block", width: 20, borderTop: `${kalinlik}px ${kesik ? "dashed" : "solid"} ${renk}`, verticalAlign: "middle", borderRadius: 2 }} />;
+  return <span aria-hidden="true" style={{ display: "inline-block", width: 20, borderTop: `${kalinlik}px ${kesik ? "dashed" : "solid"} ${renk}`, verticalAlign: "middle" }} />;
 }
 function BantOrnek({ gecmis, gelecek, kenarGecmis, kenarGelecek }: { gecmis: string; gelecek: string; kenarGecmis?: string; kenarGelecek?: string }) {
-  return <span aria-hidden="true" style={{ display: "inline-block", width: 18, height: 10, verticalAlign: "middle",
-    background: `linear-gradient(90deg, ${gecmis} 0 50%, ${gelecek} 50% 100%)`,
-    borderTop: `1px solid ${kenarGelecek ?? "transparent"}`, borderBottom: `1px solid ${kenarGecmis ?? "transparent"}`, borderRadius: 2 }} />;
+  // Solargis PDF standardı: örnek kutu köşesiz; iki ton (geçmiş | gelecek) geçişsiz iki yarım kutu
+  return <span aria-hidden="true" style={{ display: "inline-flex", width: 18, height: 10, verticalAlign: "middle",
+    borderTop: `1px solid ${kenarGelecek ?? "transparent"}`, borderBottom: `1px solid ${kenarGecmis ?? "transparent"}` }}>
+    <i style={{ flex: 1, background: gecmis }} /><i style={{ flex: 1, background: gelecek }} /></span>;
 }
 function CubukOrnek({ renk }: { renk: string }) {
-  return <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 12, verticalAlign: "middle", background: renk, borderRadius: "2px 2px 0 0" }} />;
+  return <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 12, verticalAlign: "middle", background: renk }} />;
 }
 function BiyikOrnek({ renk }: { renk: string }) {
   return <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 12, verticalAlign: "middle", borderLeft: `1.5px solid ${renk}`, borderTop: `1.5px solid ${renk}`, borderBottom: `1.5px solid ${renk}`, marginLeft: 4, marginRight: 4 }} />;

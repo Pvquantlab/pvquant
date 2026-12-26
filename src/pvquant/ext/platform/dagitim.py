@@ -27,16 +27,28 @@ def _r(v, n=2):
     return None if v is None else round(float(v), n)
 
 
-def sozlesme_etiketi(sozlesme: dict | None) -> tuple[str, fn.Nitelik, str]:
-    """(etiket, nitelik, not): yalnız dogrulandi + belge → sözleşmeye dayalı / hesaplanan; aksi varsayımsal / senaryo."""
-    if sozlesme and sozlesme.get("dogrulama") == "dogrulandi" and sozlesme.get("belge_adi"):
+def sozlesme_etiketi(sozlesme: dict | None, uyelikler_onayli: bool | None = None) -> tuple[str, fn.Nitelik, str]:
+    """(etiket, nitelik, not): yalnız dogrulandi + belge (+ sözleşme onaylı, + bütün üyelikler onaylı — Faz 3 tur 2, «en zayıf kazanır») → sözleşmeye dayalı /
+    hesaplanan; aksi varsayımsal / senaryo. `uyelikler_onayli` None → üyelik bilgisi yok, yalnız sözleşmeye bakılır (geriye uyum)."""
+    if sozlesme and sozlesme.get("dogrulama") == "dogrulandi" and sozlesme.get("belge_adi") and sozlesme.get("onay_durumu", "onaylandi") == "onaylandi" \
+            and uyelikler_onayli is not False:
         return ETIKET_SOZLESME, fn.Nitelik.HESAPLANAN, NOT_SOZLESME
     return ETIKET_VARSAYIMSAL, fn.Nitelik.SENARYO, NOT_VARSAYIMSAL
 
 
-def agirliklar(uyeler: dict[str, dict], yontem: str, parametreler: dict | None = None) -> tuple[dict[str, float], list[str]]:
-    """Üye → pay (Σ = 1) ve notlar. uyeler[ad]: {grup_payi_mwh, uretim_mwh, sapma_mwh}. Toplam ağırlık 0 ise eşit pay (not düşülür).
-    sabit_pay/ozel: parametreler.paylar bütün üyeleri kapsamalı ve Σ ≈ 1; aksi hata (ValueError) — sessizce eşitlenmez."""
+def _pay_anahtari(a: str, u: dict, paylar: dict[str, float]) -> float | None:
+    """D-3: sözleşme payları `plant_id` anahtarlı; üyenin `plant_ids` (birleşik üyede birden çok) toplanır; ad yalnız okuma yedeği."""
+    ids = [str(x) for x in (u.get("plant_ids") or ([u["plant_id"]] if u.get("plant_id") else []))]
+    if ids and all(i in paylar for i in ids):
+        return float(sum(paylar[i] for i in ids))
+    return paylar.get(a)
+
+
+def agirliklar(uyeler: dict[str, dict], yontem: str, parametreler: dict | None = None, tur: str = "dsg") -> tuple[dict[str, float], list[str]]:
+    """Üye → pay (Σ = 1) ve notlar. uyeler[ad]: {grup_payi_mwh, uretim_mwh, sapma_mwh[, plant_id | plant_ids]}.
+    sabit_pay/ozel: parametreler.paylar (`plant_id` anahtarlı, D-3; ad yedeği yalnız okuma) bütün üyeleri kapsamalı ve Σ ≈ 1; aksi ValueError — sessizce eşitlenmez.
+    Faz 3 tur 2 PK-02: anahtar ağırlıklarının toplamı 0 ise EŞİT PAYA DÜŞÜŞ YOK → ValueError («hesaplanamadı»); «özel» kuralda pay tablosu yoksa da ValueError.
+    `tur` = toplayici → sapma anahtarı santralin bütün |sapma|sından (Σ abs(e), PK-01); dsg → grupta netleşen |w| (grup_payi_mwh)."""
     if yontem not in YONTEMLER:
         raise ValueError("yontem " + "|".join(YONTEMLER))
     adlar = list(uyeler); n = len(adlar); notlar: list[str] = []
@@ -45,43 +57,66 @@ def agirliklar(uyeler: dict[str, dict], yontem: str, parametreler: dict | None =
     prm = parametreler or {}
     if yontem in ("sabit_pay", "ozel") and prm.get("paylar"):
         paylar = {str(k): float(v) for k, v in prm["paylar"].items()}
-        eksik = [a for a in adlar if a not in paylar]
+        secili = {a: _pay_anahtari(a, uyeler[a], paylar) for a in adlar}
+        eksik = [a for a in adlar if secili[a] is None]
         if eksik:
             raise ValueError("sözleşme payları şu üyeleri kapsamıyor: " + ", ".join(eksik))
-        top = sum(paylar[a] for a in adlar)
+        top = sum(secili[a] for a in adlar)
         if abs(top - 1.0) > 1e-6:
             raise ValueError("sözleşme paylarının toplamı 1 olmalı")
-        return {a: paylar[a] for a in adlar}, notlar
+        return {a: float(secili[a]) for a in adlar}, notlar
     if yontem == "sabit_pay":
         raise ValueError("sabit pay yöntemi için sözleşme payları gerekli")
-    if yontem in ("esit", "ozel"):
-        if yontem == "ozel":
-            notlar.append("özel kuralda pay tablosu yok; eşit pay varsayıldı")
+    if yontem == "ozel":
+        raise ValueError("özel kuralda pay tablosu yok; dağılım hesaplanamadı (PK-02: eşit paya sessiz düşüş yok)")
+    if yontem == "esit":
         return {a: 1.0 / n for a in adlar}, notlar
-    kol = "grup_payi_mwh" if yontem == "sapma" else "uretim_mwh"
+    kol = ("sapma_mwh" if tur == "toplayici" else "grup_payi_mwh") if yontem == "sapma" else "uretim_mwh"
     w = {a: max(float(uyeler[a].get(kol) or 0.0), 0.0) for a in adlar}
     top = sum(w.values())
     if top <= 1e-12:
-        notlar.append(f"{YONTEM_AD[yontem]} ağırlıkların toplamı sıfır; eşit pay uygulandı")
-        return {a: 1.0 / n for a in adlar}, notlar
+        raise ValueError(f"{YONTEM_AD[yontem]} ağırlıkların toplamı sıfır; dağılım hesaplanamadı (PK-02: eşit paya sessiz düşüş yok)")
     return {a: w[a] / top for a in adlar}, notlar
 
 
-def dagit(grup_tutar_tl: float | None, uyeler: dict[str, dict], yontem: str = "sapma", parametreler: dict | None = None, sozlesme: dict | None = None) -> dict:
+def _hesaplanamadi(grup_tutar_tl, uyeler, yontem, etiket, not_, hata: str) -> dict:
+    """PK-02: dağılım anahtarı kurulamadı — grup tutarı dağıtılamaz; bireysel EDT ve KÜPST yine üyede gösterilir, pay «—»."""
+    satirlar = []
+    for a, u in uyeler.items():
+        bireysel = float(u.get("edt_bireysel_tl") or 0.0); kupst = u.get("kupst_tl")
+        satirlar.append({"santral": a, "pay_pct": None, "grup_payi_tl": None, "edt_bireysel_tl": _r(bireysel), "ucret_tl": None, "dsg_ici_tl": None, "toplam_tl": None,
+                         "kupst_tl": _r(-abs(float(kupst))) if kupst is not None else None, "kupst_dahil_degil": True, "edt_tek_tl": _r(u.get("edt_tek_tl")),
+                         "netlesme_farki_tl": None, "uretim_mwh": _r(u.get("uretim_mwh"), 3), "grup_payi_mwh": _r(u.get("grup_payi_mwh"), 3), "durum": "hesaplanamadi"})
+    return {"yontem": yontem, "yontem_ad": YONTEM_AD.get(yontem, yontem), "etiket": etiket, "nitelik": fn.Nitelik.EKSIK.value, "satirlar": satirlar,
+            "toplam": {"grup_tl": _r(grup_tutar_tl), "grup_payi_tl": None, "dagitilamayan_tl": _r(grup_tutar_tl), "edt_bireysel_tl": _r(sum(s["edt_bireysel_tl"] for s in satirlar))},
+            "durum": "hesaplanamadi", "dagitilamayan_tl": _r(grup_tutar_tl),
+            "notlar": [not_, NOT_KUPST, f"Dağılım hesaplanamadı: {hata}.", "Dağıtılamayan grup tutarı ayrı satırda; portföy net etkisinde (NS-06a) kalır, üyelere yazılmadı."],
+            "kontrol": False, "hata": hata}
+
+
+def dagit(grup_tutar_tl: float | None, uyeler: dict[str, dict], yontem: str = "sapma", parametreler: dict | None = None, sozlesme: dict | None = None,
+          tur: str = "dsg", uyelikler_onayli: bool | None = None) -> dict:
     """Grubun EDT'sini (artı = lehte) üyelere paylaştırır; bireysel EDT ve KÜPST üyede kalır. uyeler[ad]: {edt_bireysel_tl, kupst_tl, grup_payi_mwh,
-    uretim_mwh, sapma_mwh, edt_tek_tl}. parametreler: paylar {ad: oran}, yonetim_ucreti_tl (dönem; paylarla ya da eşit bölünür), ucret_tl_mwh (× üretim).
-    Döner: satırlar, toplamlar, etiket, nitelik, kontrol (Σ grup payı = grup tutarı)."""
-    etiket, nitelik, not_ = sozlesme_etiketi(sozlesme)
+    uretim_mwh, sapma_mwh, edt_tek_tl[, plant_id | plant_ids]}. parametreler: paylar {plant_id: oran} (D-3; ad yedeği okumada), yonetim_ucreti_tl (dönem; paylarla
+    ya da eşit bölünür), ucret_tl_mwh (× üretim). `tur` dsg|toplayici (PK-01 sapma anahtarı tabanı). `uyelikler_onayli` etiket için (en zayıf kazanır).
+    Döner: satırlar, toplamlar, etiket, nitelik, kontrol (Σ grup payı = grup tutarı). PK-02: payda 0 → grup tutarı 0 ise pay «—» ve dağıtılan 0;
+    grup tutarı ≠ 0 ise `durum = hesaplanamadi`, `dagitilamayan_tl`, eşit paya düşüş yok."""
+    etiket, nitelik, not_ = sozlesme_etiketi(sozlesme, uyelikler_onayli)
     prm = parametreler or {}
     adlar = list(uyeler)
     if grup_tutar_tl is None or not adlar:
         return {"yontem": yontem, "yontem_ad": YONTEM_AD.get(yontem, yontem), "etiket": etiket, "nitelik": fn.Nitelik.EKSIK.value, "satirlar": [], "toplam": None,
                 "notlar": [not_, "Grup tutarı ya da üye yok; dağılım hesaplanamadı."], "kontrol": None}
     try:
-        pay, notlar = agirliklar(uyeler, yontem, prm)
+        pay, notlar = agirliklar(uyeler, yontem, prm, tur)
     except ValueError as e:
-        return {"yontem": yontem, "yontem_ad": YONTEM_AD.get(yontem, yontem), "etiket": etiket, "nitelik": fn.Nitelik.EKSIK.value, "satirlar": [], "toplam": None,
-                "notlar": [not_, f"Dağılım hesaplanamadı: {e}."], "kontrol": None, "hata": str(e)}
+        if yontem in ("sapma", "uretim") and abs(float(grup_tutar_tl)) < 0.005:
+            pay = {a: 0.0 for a in adlar}; notlar = ["anahtar paydası sıfır ve grup tutarı 0: pay «—», dağıtılan 0 (PK-02)"]   # dağıtacak tutar yok
+        elif yontem in ("sapma", "uretim"):
+            return _hesaplanamadi(grup_tutar_tl, uyeler, yontem, etiket, not_, str(e))
+        else:
+            return {"yontem": yontem, "yontem_ad": YONTEM_AD.get(yontem, yontem), "etiket": etiket, "nitelik": fn.Nitelik.EKSIK.value, "satirlar": [], "toplam": None,
+                    "notlar": [not_, f"Dağılım hesaplanamadı: {e}."], "kontrol": None, "hata": str(e)}
     yonetim = float(prm.get("yonetim_ucreti_tl") or 0.0); ucret_mwh = float(prm.get("ucret_tl_mwh") or 0.0)
     ucret_pay = pay
     if prm.get("ucret_paylari"):
@@ -96,7 +131,7 @@ def dagit(grup_tutar_tl: float | None, uyeler: dict[str, dict], yontem: str = "s
         bireysel = float(u.get("edt_bireysel_tl") or 0.0)
         ucret = -(yonetim * ucret_pay[a] + ucret_mwh * max(float(u.get("uretim_mwh") or 0.0), 0.0))
         kupst = u.get("kupst_tl")
-        satirlar.append({"santral": a, "pay_pct": _r(pay[a] * 100, 1), "grup_payi_tl": _r(grup_payi), "edt_bireysel_tl": _r(bireysel), "ucret_tl": _r(ucret),
+        satirlar.append({"santral": a, "pay_pct": (_r(pay[a] * 100, 1) if sum(pay.values()) > 0 else None), "grup_payi_tl": _r(grup_payi), "edt_bireysel_tl": _r(bireysel), "ucret_tl": _r(ucret),
                          "dsg_ici_tl": _r(grup_payi + bireysel), "toplam_tl": _r(grup_payi + bireysel + ucret),
                          "kupst_tl": _r(-abs(float(kupst))) if kupst is not None else None, "kupst_dahil_degil": True,
                          "edt_tek_tl": _r(u.get("edt_tek_tl")), "netlesme_farki_tl": _r((grup_payi + bireysel) - float(u["edt_tek_tl"])) if u.get("edt_tek_tl") is not None else None,
@@ -105,7 +140,7 @@ def dagit(grup_tutar_tl: float | None, uyeler: dict[str, dict], yontem: str = "s
     kontrol = abs(top_grup - float(grup_tutar_tl)) < 0.01 * max(1.0, abs(float(grup_tutar_tl)) / 100)
     if not kontrol:
         notlar.append("Σ üye payı grup tutarına eşit çıkmadı (yuvarlama dışı).")
-    return {"yontem": yontem, "yontem_ad": YONTEM_AD[yontem], "etiket": etiket, "nitelik": nitelik.value, "satirlar": satirlar,
+    return {"yontem": yontem, "yontem_ad": YONTEM_AD[yontem], "etiket": etiket, "nitelik": nitelik.value, "satirlar": satirlar, "durum": "ok", "dagitilamayan_tl": 0.0,
             "toplam": {"grup_tl": _r(grup_tutar_tl), "grup_payi_tl": _r(top_grup), "edt_bireysel_tl": _r(sum(s["edt_bireysel_tl"] for s in satirlar)),
                        "ucret_tl": _r(top_ucret), "dsg_ici_tl": _r(sum(s["dsg_ici_tl"] for s in satirlar)), "toplam_tl": _r(sum(s["toplam_tl"] for s in satirlar)),
                        "yonetim_ucreti_tl": _r(yonetim), "ucret_tl_mwh": _r(ucret_mwh)},

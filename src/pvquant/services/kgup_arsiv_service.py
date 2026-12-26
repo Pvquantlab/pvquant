@@ -182,8 +182,9 @@ SAKLAMA_TABAN_AY = 15   # itiraz 12 ay (m.133(5)) + fatura itirazı + pay; v2502
 def temizle(ay: int | None = None) -> int:
     """29.10 (F-06 saklama) — teslim günü `ay` aydan eski kgup_surum satırlarını siler; silinen sayısını döner.
     ay None → ayar (kgup_saklama_ay, varsayılan 24); 0 → dokunmaz; 1–14 → SAKLAMA_TABAN_AY'a çekilir (itiraz penceresi
-    kapanmadan kayıt silinmez). Uygulama rolü (pvq_app) DELETE yetkisiz olduğundan iş bağlantı rolüyle (sistem_baglami) koşar;
-    yalnız worker'ın aylık işi çağırır."""
+    kapanmadan kayıt silinmez). Faz 9 P4 (v2683, 13.12.2026): pvq_api'nin de kgup_surum'da DELETE yetkisi yok; tek izinli yol
+    SECURITY DEFINER `kgup_surum_temizle(ay)` (taban 15 ay fonksiyonun içinde de uygulanır; v2602 denetim_izi_temizle kalıbı).
+    Yalnız worker'ın aylık işi çağırır."""
     if ay is None:
         from pvquant.config import get_settings
         ay = int(get_settings().kgup_saklama_ay or 0)
@@ -192,4 +193,4 @@ def temizle(ay: int | None = None) -> int:
     ay = max(int(ay), SAKLAMA_TABAN_AY)
     from pvquant.db import sistem_baglami
     with sistem_baglami() as s:
-        return int(s.execute(text("DELETE FROM kgup_surum WHERE teslim_gunu < current_date - (:ay * interval '1 month')"), {"ay": ay}).rowcount)
+        return int(s.execute(text("SELECT kgup_surum_temizle(:ay)"), {"ay": ay}).scalar() or 0)

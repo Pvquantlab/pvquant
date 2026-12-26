@@ -21,17 +21,46 @@ from pvquant.services import posta_service, yetki_service
 
 _EPOSTA = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$")
 
+# MKT01 (24.12.2026): vitrin formundaki rol seçenekleri — kod → görünen ad (arayüzdeki sözlükle aynı: web/src/features/vitrin/basvuruAlan.ts)
+ROLLER = {"toplayici": "Toplayıcı", "dsg": "DSG", "santral_sahibi": "Santral sahibi"}
+AZAMI_SANTRAL = 100_000   # akıl dışı santral adedi yok sayılır (kurulu güçteki 5 GW tavanıyla aynı yaklaşım)
+
+
+def kayit_adi(santral_adi: str | None, kurulus_adi: str | None = None, rol: str | None = None,
+              santral_sayisi: int | None = None) -> str | None:
+    """SAF (MKT01). Başvurunun `santral_adi` sütununa yazılacak metin. Şema değişmez (göç yok): kurumsal alanlar bu sütuna
+    «Kuruluş · Santral · Rol · N santral» olarak işlenir (`talep_kaydet` ile aynı idiom; platform Başvurular'da aynen görünür).
+    Yeni alanların hiçbiri yoksa çıktı eski davranışla birebir aynıdır (kırpılmış santral adı ya da None). 120 karakter tavanı sütunla aynı."""
+    ad = (santral_adi or "").strip()[:120] or None
+    kurulus = (kurulus_adi or "").strip()[:80] or None
+    parca = [p for p in (kurulus, ad, ROLLER.get(rol or ""), f"{santral_sayisi} santral" if santral_sayisi else None) if p]
+    return " · ".join(parca)[:120] or None
+
 
 def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
-           balkupu: str | None = None) -> dict:
+           balkupu: str | None = None, *, kurulus_adi: str | None = None, rol: str | None = None,
+           santral_sayisi: int | None = None) -> dict:
     """dönen: {"tamam": bool, "neden": str|None}. Bot reddi de 'tamam' görünür —
-    saldırgana sinyal verilmez; yalnız gerçek doğrulama hatası kullanıcıya söylenir."""
+    saldırgana sinyal verilmez; yalnız gerçek doğrulama hatası kullanıcıya söylenir.
+    MKT01: `kurulus_adi`, `rol`, `santral_sayisi` isteğe bağlı (yalnız anahtar sözcükle); verilmezse davranış değişmez."""
     if balkupu:                        # bal küpü dolduysa bot: sessizce yut
         return {"tamam": True}
     eposta = (eposta or "").strip().lower()[:255]
     if not _EPOSTA.match(eposta):
         return {"tamam": False, "neden": "Geçerli bir e-posta girin."}
-    ad = (santral_adi or "").strip()[:120] or None
+    rol = (rol or "").strip() or None
+    if rol is not None and rol not in ROLLER:
+        return {"tamam": False, "neden": "Rol tanımsız."}
+    adet = None
+    if santral_sayisi is not None:
+        try:
+            adet = int(santral_sayisi)
+            if not (0 < adet <= AZAMI_SANTRAL):
+                adet = None
+        except (TypeError, ValueError):
+            adet = None
+    kurulus = (kurulus_adi or "").strip()[:80] or None
+    ad = kayit_adi(santral_adi, kurulus, rol, adet)
     kwp = None
     if kurulu_guc_kwp is not None:
         try:
@@ -44,12 +73,16 @@ def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
         s.execute(text(
             "INSERT INTO vitrin_basvurulari (eposta, santral_adi, kurulu_guc_kwp) "
             "VALUES (:e, :a, :k)"), {"e": eposta, "a": ad, "k": kwp})
+    santral = (santral_adi or "").strip()[:120] or None
     teyit = posta_service.gonder(
         eposta, "PVQuant — başvurunuz alındı",
         "Merhaba,\n\n"
         "PVQuant başvurunuz bize ulaştı. Başvurunuz değerlendirilip teklifimiz "
         "bu e-posta adresinize iletilecektir.\n\n"
-        + (f"Santral: {ad}\n" if ad else "")
+        + (f"Kuruluş: {kurulus}\n" if kurulus else "")
+        + (f"Rol: {ROLLER[rol]}\n" if rol else "")
+        + (f"Santral: {santral}\n" if santral else "")
+        + (f"Santral sayısı: {adet}\n" if adet else "")
         + (f"Kurulu güç: {kwp/1000:.1f} MW\n" if kwp else "")
         + "\nBu iletiye yanıt vermenize gerek yoktur.\n\nPVQuant")
     sahip = os.environ.get("PVQ_BILDIRIM_EPOSTA")
@@ -58,7 +91,9 @@ def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
             sahip, "[PVQuant] Yeni vitrin başvurusu",
             f"E-posta: {eposta}\n"
             f"Santral: {ad or '—'}\n"
-            f"Kurulu güç (kWp): {kwp if kwp is not None else '—'}\n\n"
+            + (f"Rol: {ROLLER[rol]}\n" if rol else "")
+            + (f"Santral sayısı: {adet}\n" if adet else "")
+            + f"Kurulu güç (kWp): {kwp if kwp is not None else '—'}\n\n"
             "Ayrıntı: pvquant.com/yonetim → Başvurular")
     return {"tamam": True, "teyit": teyit}
 

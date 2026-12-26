@@ -191,3 +191,47 @@ def karne_satirlari(df: pd.DataFrame) -> pd.DataFrame:
     if prog is None or prog.empty:
         return sec
     return pd.concat([sec, prog[sec.columns.intersection(prog.columns)]], ignore_index=True)
+
+
+# ------------------------------------------------------------------------------------------------ B03: dönem becerisinin TEK tanımı
+BECERI_TANIM = ("1 − ort(günlük model WMAPE) / ort(günlük referans WMAPE); ikisi de ölçüm, model ve referansın birlikte geçerli olduğu saatlerde, "
+                "beceri puanı olan günler")
+
+
+def _sayi(v) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if f == f and f not in (float("inf"), float("-inf")) else None
+
+
+def gunluk_referans_wmape(mape, referans_wmape, beceri) -> float | None:
+    """SAF. Günün referans WMAPE'si (%): SAKLANAN değer önceliklidir (ölçümdür). Kolonun olmadığı eski satırda özdeşlikten türetilir:
+    beceri = 100 × (1 − WMAPE / referans) → referans = WMAPE / (1 − beceri / 100). Beceri ≥ 100 ya da girdiler eksikse None (sayı uydurulmaz)."""
+    r = _sayi(referans_wmape)
+    if r is not None:
+        return r
+    m, b = _sayi(mape), _sayi(beceri)
+    if m is None or b is None or b >= 100:
+        return None
+    return m / (1 - b / 100.0)
+
+
+def donem_becerisi_pct(gunler) -> float | None:
+    """SAF — dönem (pencere) becerisinin TEK tanımı (T-03; bulgu D-2). `gunler`: (referans WMAPE %, günlük beceri %) çiftleri; None / NaN olabilir.
+
+        dönem becerisi = 100 × (1 − ort(model WMAPE, ortak saatler) / ort(referans WMAPE))
+        günün model WMAPE'si (ortak saatler) = referans WMAPE × (1 − günlük beceri / 100)
+
+    Yalnız İKİSİ de dolu günler girer. Günlük beceri ORANLARININ ortalaması DEĞİLDİR: referansın neredeyse hatasız olduğu tek bir gün (ör. referans
+    WMAPE %1,7 → günlük beceri −694) o ortalamayı tersine çevirir. Karne özeti, vitrin, Excel özeti, API ve rapor aynı işlevi ya da SQL karşılığını
+    (`dogrulama_service._BECERI_SQL` + `donem_becerisi`) kullanır. Dolu gün yoksa ya da referans ortalaması ≤ 0 ise None. Yuvarlama çağırana aittir."""
+    cift = [(r, b) for r, b in ((_sayi(x), _sayi(y)) for x, y in gunler) if r is not None and b is not None]
+    if not cift:
+        return None
+    ref_ort = sum(r for r, _ in cift) / len(cift)
+    if ref_ort <= 0:
+        return None
+    model_ort = sum(r * (1 - b / 100.0) for r, b in cift) / len(cift)
+    return (1 - model_ort / ref_ort) * 100.0

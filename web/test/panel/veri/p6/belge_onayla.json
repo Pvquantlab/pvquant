@@ -1,0 +1,12 @@
+{
+ "_http": 200,
+ "govde": {
+  "belge_id": "f1a56e78-8a4a-4893-9c05-40c9db74e636",
+  "belge_turu": "grup_toplami",
+  "fatura_donemi": "2026-11",
+  "not": "Belge yeni sürüm olarak eklendi; önceki sürümler ve hesap kayıtları değişmedi.",
+  "surum": 1,
+  "tekrar": false,
+  "versiyon_donemi": "2026-11"
+ }
+}

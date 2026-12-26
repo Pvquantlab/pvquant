@@ -43,7 +43,7 @@ export function JsonOnizleme({ veri, onKapat }: { veri: RaporJson; onKapat: () =
   const etiket: React.CSSProperties = { fontSize: 12.5, letterSpacing: "0.06em", textTransform: "uppercase",
     color: "var(--ikincil)", marginBottom: 4 };
   const kutu: React.CSSProperties = { padding: "12px 14px", border: "1px solid var(--cizgi)",
-    borderRadius: 10, background: "var(--yuzey)" };
+    borderRadius: "var(--rk)", background: "var(--yuzey)" };
 
   return (
     <div style={{ fontFamily: ARIAL, fontVariantNumeric: "tabular-nums", lineHeight: 1.5 }}>
@@ -129,7 +129,7 @@ export function JsonOnizleme({ veri, onKapat }: { veri: RaporJson; onKapat: () =
       </button>
       {saatlikAcik && (
         <div style={{ maxHeight: 340, overflow: "auto", marginTop: 10, border: "1px solid var(--cizgi)",
-          borderRadius: 8 }}>
+          borderRadius: "var(--rk)" }}>
           <table className="veri" style={{ fontFamily: ARIAL, margin: 0 }}>
             <thead><tr><th>Zaman (UTC)</th><th>P10 kW</th><th>P50 kW</th><th>P90 kW</th></tr></thead>
             <tbody>
@@ -146,7 +146,7 @@ export function JsonOnizleme({ veri, onKapat }: { veri: RaporJson; onKapat: () =
         </div>
       )}
       {hamAcik && (
-        <pre className="t-ikincil" style={{ maxHeight: 340, overflow: "auto", marginTop: 10, padding: 12, border: "1px solid var(--cizgi)", borderRadius: 8, background: "var(--yuzey)" }}>
+        <pre className="t-ikincil" style={{ maxHeight: 340, overflow: "auto", marginTop: 10, padding: 12, border: "1px solid var(--cizgi)", borderRadius: "var(--rk)", background: "var(--yuzey)" }}>
           {JSON.stringify(veri, null, 2)}
         </pre>
       )}

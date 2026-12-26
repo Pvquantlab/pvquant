@@ -46,6 +46,9 @@ def test_db_api_yetki_dogrulama_ve_gece_isi(portfoy):
         assert e.post(f"/v1/portfoyler/{did}/uyeler", json={"plant_id": pl["B"], "gecerli_bas": "2026-01-01", "dogrulama": "belgeli"}).status_code == 422   # belge adı yok
         assert e.post(f"/v1/portfoyler/{did}/uyeler", json={"plant_id": pl["B"], "gecerli_bas": "2026-01-01", "dogrulama": "dogrulandi", "belge_adi": "b.pdf"}).status_code == 200
         assert e.put(f"/v1/portfoyler/{did}/uyeler/{u.json()['id']}", json={"notlar": "x"}).json()["notlar"] == "x"
+        # Faz 3 tur 2 (D-8): «Sözleşmeye dayalı dağılım» etiketi bütün üyelikler + sözleşme onaylıyken — ikinci yönetici (oluşturandan farklı) onaylar
+        with tenant_baglami(tid, "00000000-0000-4000-8000-0000000000b2") as s_:
+            s_.execute(text("UPDATE portfoy_uyelik SET onay_durumu = 'onaylandi' WHERE portfoy_id = CAST(:d AS uuid) AND onay_durumu = 'bekliyor'"), {"d": did})
         assert e.put(f"/v1/portfoyler/{did}", json={"notlar": "güncel", "dsg_kodu": "DSG-API-2"}).json()["dsg_kodu"] == "DSG-API-2"
         assert e.post("/v1/sozlesmeler", json={"tur": "dsg_uyelik", "gecerli_bas": "2026-01-01", "portfoy_id": did, "dagitim_yontemi": "esit"}).status_code == 403
         assert e.get("/v1/sozlesmeler").status_code == 200 and e.get("/v1/sozlesmeler").json()["sozlesmeler"] == []
@@ -56,6 +59,8 @@ def test_db_api_yetki_dogrulama_ve_gece_isi(portfoy):
         assert z.status_code == 200 and a.post("/v1/sozlesmeler", json={"tur": "dsg_uyelik", "gecerli_bas": "2026-01-01", "portfoy_id": did, "dagitim_yontemi": "sabit_pay",
                                                                         "parametreler": {"paylar": {"GES A": 0.9}}}).status_code == 422
         assert a.put(f"/v1/sozlesmeler/{z.json()['id']}", json={"notlar": "ok"}).json()["notlar"] == "ok" and a.get(f"/v1/sozlesmeler?portfoy_id={did}&tarih=2026-09-10").json()["sozlesmeler"][0]["dagilim_etiketi"] == "Sözleşmeye dayalı dağılım"
+        with tenant_baglami(tid, "00000000-0000-4000-8000-0000000000b2") as s_:   # sözleşme onayı (ikinci yönetici)
+            s_.execute(text("UPDATE ticari_sozlesme SET onay_durumu = 'onaylandi' WHERE id = CAST(:z AS uuid)"), {"z": z.json()["id"]})
         # hesap uçları (viewer okur)
         r = v.get(f"/v1/portfoyler/{pid}/tahmin?gun=2&bugun=2026-09-11"); assert r.status_code == 200 and r.json()["durum"] == "ok" and r.json()["santral"] == 3
         assert v.get(f"/v1/portfoyler/{pid}/tahmin?kural=x").status_code == 422 and v.get(f"/v1/portfoyler/{pid}/tahmin?gun=0").status_code == 422

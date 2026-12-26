@@ -2,7 +2,8 @@
 from __future__ import annotations
 import os
 from contextlib import contextmanager
-from sqlalchemy import create_engine, text
+from contextvars import ContextVar
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 DB_URL = os.environ.get(
@@ -13,14 +14,83 @@ engine = create_engine(DB_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
+# Paket 8 (D10): açık okuma kapsamı — {"tenant": kiracı kimliği, "s": Session}. ContextVar: istek / iş parçacığı başına ayrı.
+_OKUMA_KAPSAMI: ContextVar[dict | None] = ContextVar("pvq_okuma_kapsami", default=None)
+
+
 @contextmanager
-def tenant_baglami(tenant_id: str):
+def okuma_kapsami(tenant_id):
+    """Paket 8 (D10) — SALT OKUMA hesabı boyunca kiracı oturumunu paylaştırır.
+
+    Ölçüm (KANIT/D06_12/10_Performans): tek finansal etki isteği 34 ayrı kiracı oturumu açıyor; her oturum iki kurulum sorgusu
+    (`SET LOCAL ROLE` + `set_config`) çalıştırıyor — 112 sorgunun 68'i. Bu kapsam açıkken AYNI kiracı için `tenant_baglami(tenant_id)`
+    (kullanıcı kimliği verilmeden) yeni oturum açmaz, kapsamın oturumunu verir.
+
+    Kiracı yalıtımı DEĞİŞMEZ ve kapsamdan bağımsız korunur:
+      - Paylaşım yalnız aynı kiracı kimliğiyle olur; başka kiracı ya da `kullanici_id` isteyen çağrı her zaman kendi ayrı oturumunu açar.
+      - Rol ve kiracı değişkeni işlem (transaction) yereldir. Kapsam oturumunda HER işlem başlangıcında (`after_begin`) yeniden kurulur:
+        içerideki bir blok hata verip işlemi geri alsa ya da onaylasa bile sonraki sorgu RLS bağlamı olmadan çalışamaz.
+      - Kapsam ContextVar'dadır; iş parçacıkları arasında oturum paylaşılmaz.
+    Yalnız okuma akışları için açılır (finansal etki özeti ve portföy satırları). İç blokların yazdıkları kapsam kapanırken onaylanır.
+    İç içe açılırsa dıştaki kapsam sahiptir. Kapatma anahtarı: PVQ_OKUMA_KAPSAMI=0 (davranış eski: her blok kendi oturumu)."""
+    if _OKUMA_KAPSAMI.get() is not None or os.environ.get("PVQ_OKUMA_KAPSAMI", "1") == "0":
+        yield
+        return
+    tid = str(tenant_id)
+    s = SessionLocal()
+
+    @event.listens_for(s, "after_begin")
+    def _rls_kur(_oturum, _islem, baglanti):   # her işlem başında: rol + kiracı (işlem yerel)
+        baglanti.execute(text("SET LOCAL ROLE pvq_app"))
+        baglanti.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": tid})
+
+    tok = _OKUMA_KAPSAMI.set({"tenant": tid, "s": s})
+    try:
+        yield
+        s.commit()
+    except Exception:
+        s.rollback()
+        raise
+    finally:
+        _OKUMA_KAPSAMI.reset(tok)
+        s.close()
+
+
+def _islem_hatali(s) -> bool:
+    """Oturumun açık işlemi veritabanında «hatalı» durumda mı (bir ifade hata verdi, işlem henüz geri alınmadı). Yeni işlem BAŞLATMAZ."""
+    try:
+        if not s.in_transaction():
+            return False
+        from psycopg.pq import TransactionStatus
+        return s.connection().connection.dbapi_connection.info.transaction_status == TransactionStatus.INERROR
+    except Exception:   # noqa: BLE001 — durum okunamazsa dokunulmaz
+        return False
+
+
+@contextmanager
+def tenant_baglami(tenant_id: str, kullanici_id=None):
     """Her is birimi bu blok icinde kosar; RLS bu degiskeni okur.
-    KURAL: services/ icindeki her fonksiyon session'i BURADAN alir."""
+    KURAL: services/ icindeki her fonksiyon session'i BURADAN alir.
+    Faz 3 tur 2 (04.12.2026, D-8): `kullanici_id` verilirse `app.user_id` de kurulur — onay/oluşturan tetikleyicileri (portfoy_uyelik, ticari_sozlesme)
+    aktörü istek gövdesinden değil oturumdan okur.
+    Paket 8 (D10): açık bir `okuma_kapsami` aynı kiracı içinse (ve `kullanici_id` yoksa) o kapsamın oturumu verilir; aksi hâlde eskisi gibi yeni oturum."""
+    kapsam = _OKUMA_KAPSAMI.get()
+    if kapsam is not None and not kullanici_id and kapsam["tenant"] == str(tenant_id):
+        s = kapsam["s"]
+        try:
+            yield s
+        except Exception:
+            s.rollback()   # işlem biter; sonraki kullanımda after_begin kiracı bağlamını YENİDEN kurar
+            raise
+        if _islem_hatali(s):   # blok SQL hatasını kendi içinde yuttuysa: eski davranışta blok sonu oturumu kapatırdı; burada işlem geri alınır
+            s.rollback()
+        return
     s = SessionLocal()
     try:
         s.execute(text("SET LOCAL ROLE pvq_app"))
         s.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant_id)})
+        if kullanici_id:
+            s.execute(text("SELECT set_config('app.user_id', :u, true)"), {"u": str(kullanici_id)})
         yield s
         s.commit()
     except Exception:

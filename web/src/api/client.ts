@@ -1,5 +1,8 @@
-import type { MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi } from "./types";
+import type { PencereDurumu, PilotHazirlik, FinansRisk, SayacRevizyonlar, YenidenUretim, KuralSicil, MusteriAbonelik, AbonelikTalep, DengesizlikSaatlik, DsgAnahtar, KgupRevizyon, PiyasaDurum, KgupSurum, KgupKiyas, DengesizlikGeriTest, SantralOzeti, TahminSerisi, Karne, AylikBeklenti , SaatProfili , HataDagilimi , GunesYolu , SaatAyMatrisi , KalibrasyonOzeti , PrKarti , KonformalAyar , Backtest , Kayma , Hijyen , Saglik , Dengesizlik , KgupOnizleme , SantralKisa , Portfoy , PortfoyDsg , PortfoyTahmin , EpiasUretim , Bankable , PDegerleri , Kullanilabilirlik , KayipAyrisimi , KayipAgaci , GucMatrisi , Tarife , ApiAnahtar , ApiAnahtarYeni , Webhook , Kullanici , AlarmKurallari , Damga , Nowcast , Hakkinda , Guvenilirlik , FizikTerimleri , FizikOnizleme , PaylasimListesi , PaylasilanVeri , Dogrulama , TakimUyesi , Isler , RaporJson , DenetimKaydi , KurulusAyarlar, PortfoyAnahtar, PortfoyKupst, UevcbArama , Takvim, KunyeTarihler, Yekdem, Olay, OlayOzet, OlayGiris, OlayYanit, MutabakatOzet, MutabakatYukleme, SaatlikKiyas, SaatlikYuklemeYanit, KuralTablosu, SayacOzet, SayacYuklemeYanit, SayacAyar, SayacKaynak, RaporDonemVeri, RaporGonderim, RaporGonderimSonuc, Performans, Sensorler, Sensor, Kirlenme, VeriYoluOzet, VeriYoluSinama , GolgeGorunum, OlayAdaylari, BulutKimlikDurum, BulutKimlikKayit, BulutKimlikSonuc, BulutOAuthBaslat, BulutBirimKiyas, PilotDurum, ReferansKiyasOzet, EdgeToplayici, EdgeToplayiciYeni , EakDurum, BagimsizDogrulama, FinansalEtki, FinansalEtkiGecmis, PortfoyFinansalEtki, PortfoyKisa, PortfoyDetay, PortfoyUye, PortfoySozlesme, Kurulus, PortfoyTahminT, PortfoySapmaT, PortfoyRiskT, PortfoyDsgT, PortfoyRevizyonT, PortfoyFinansT, GenelBakis, SantralSinifi, BildirimBilgisi, PortfoyGenelT, PortfoyProgramT, PortfoyNetlesmeT, PortfoyUyelikT, PortfoySantralProgramiT, PortfoyKararYaniti , MeteoKaynaklar, MeteoTercih, MeteoPlan, KalibrasyonCalistirSonuc, DeneyDurum, KanitSonucu, MeteoOneri, MeteoLiteratur } from "./types";
+import type { ModCYonetim, ModCOnKontrolYaniti, ModCProvaYaniti } from "./types";   // T5-I: Mod C yönetimi (salt okunur)
 import { donemSecenekleri } from "../lib/donem";   // 16.11: ısıtma — Finansal etki varsayılan dönemi
+import type { ScadaKarar } from "../lib/yuklemeKarari";   // T4.5-B (D06-03)
+import { PIYASA_TZ } from "../lib/takvim";   // T4.5-C (F-16)
 import { damgaYay } from "../shell/damgaOlay";   // 18.11 bayat-önce: taze yanıt gelince açık sayfa yenilenir
 import { ornekOzet, ornekTahmin, ornekKarne, ornekAylik, ornekBagimsiz, ornekFinansalEtki } from "./ornek";
 
@@ -27,6 +30,7 @@ interface ForecastYanit {
   hours: number;
   /** v2.203 — pencerenin astronomik dogus/batis ciftleri (UTC ISO). */
   gunes?: { gun: string; dogus_utc: string; batis_utc: string }[];
+  gun_kapsami?: import("./types").GunKapsami[];   // Paket 7 (T-02)
   series: { ts_utc: string; p10_kw: number | null;
             p50_kw: number | null; p90_kw: number | null;
             /* v2.204: ic bant — eski kosu/Mod A-B'de null */
@@ -63,7 +67,76 @@ const BELLEK_MS = 600_000;
 const olumsuz = new Map<string, { hata: Error; zaman: number }>();
 const OLUMSUZ_MS = 30_000;
 let bellekNesli = 0;   // QA İ-6: boşaltma/eskitme sonrası gelen ESKİ uçuşun 404'ü olumsuz belleğe yazılmaz
-function bellekBosalt(): void { bellekte.clear(); olumsuz.clear(); bellekNesli++; }   // 16.11 gezinme hızı: 60 sn → 10 dk. Tazelik damgaya bağlı: damga değişince bellekEskit yaşı sıfırlar (görünür sekmede 60 sn yoklama), her yazma belleği boşaltır; süre yalnız emniyet.
+/** T4.4 (D07-02): OTURUM NESLİ — çıkışta (ve başka jetonla girişte) artar. Eski oturumun yoldaki isteği yeni oturuma HİÇBİR ŞEY veremez:
+ *  yanıtı (başarılı, boş, hatalı ya da 401) belleğe / olumsuz belleğe yazılmaz, bekleyenine teslim edilmez, yeni oturumu düşüremez. */
+let oturumNesli = 0;
+const ASLA = <T,>(): Promise<T> => new Promise<T>(() => {});   // v2.84 kalıbı: eski oturumun sözü çözülmez (konsol gürültüsü yok)
+/** T4.5 (D07-03): SEKME KİMLİĞİ — aynı tarayıcı profilindeki sekmeler jetonu ve seçimi ORTAK depoda (localStorage) tutar; ama görünüm, seçim,
+ *  bellek ve yoldaki istekler sekmeye özeldir. Bu sekmenin elindeki her şeyin HANGİ oturuma ait olduğu burada tutulur (kullanıcı + kuruluş +
+ *  görüntüleme işareti; jetonun kendisi değil — aynı hesabın jeton yenilemesi kimliği DEĞİŞTİRMEZ). Depodaki jetonun kimliği bundan farklıysa
+ *  oturumu BAŞKA BİR SEKME değiştirmiştir: bu sekmenin eski görünümü, seçimi, belleği ve istekleri kapatılır; ortak anahtarlara DOKUNULMAZ
+ *  (onlar artık yeni, geçerli oturumundur). Doğrulama yalnız `storage` olayına bağlı değildir: sekme görünür olunca, odak alınca, geçmişten
+ *  dönülünce ve HER ağ çağrısından önce / sonra yeniden yapılır (uyuyan sekme olayı kaçırır). */
+function depoJetonu(): string | null { try { return localStorage.getItem("pvq_token"); } catch { return null; } }
+export function jetonKimligi(jeton: string | null): string | null {
+  if (!jeton) return null;
+  try {
+    const g = JSON.parse(atob(jeton.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: unknown; tenant_id?: unknown; temsil?: unknown };
+    if (g && typeof g.sub === "string" && g.sub) return `${g.sub}|${typeof g.tenant_id === "string" ? g.tenant_id : ""}|${typeof g.temsil === "string" ? g.temsil : ""}`;
+  } catch { /* çözülemeyen jeton */ }
+  return `ham:${jeton}`;   // gövdesi okunamayan jeton: kimlik jetonun kendisidir (her değişim kullanıcı değişimi sayılır — güvenli taraf)
+}
+let sekmeKimligi: string | null = TABAN == null ? null : jetonKimligi(depoJetonu());
+const degisimDinleyenler = new Set<(oturumVar: boolean) => void>();
+/** T4.5: başka sekme oturumu değiştirdiğinde çağrılır — `oturumVar`: depoda şimdi geçerli bir oturum var mı (yoksa giriş ekranı). */
+export function oturumDegisince(f: (oturumVar: boolean) => void): () => void {
+  degisimDinleyenler.add(f);
+  return () => { degisimDinleyenler.delete(f); if (degisimDinleyenler.size === 0) gecisKilidi = false; };   // kilidi açacak taraf kalmadıysa kilit de kalmaz
+}
+/** T4.5: bu sekmenin kimliği depodaki oturumla aynı mı? Farklıysa sekme YERELDE kapatılır / yeni oturuma geçirilir ve dinleyenlere bildirilir.
+ *  Dönüş `false` = çağıranın elindeki iş ESKİ oturuma aittir (istek atılmaz, yanıt teslim edilmez, depoya yazılmaz).
+ *  Sekmede oturum yokken (giriş / vitrin ekranı) depoya oturum gelmişse eski veri yoktur: oturum devralınır ve `true` döner. */
+export function oturumDogrula(): boolean {
+  if (TABAN == null) return true;
+  const k = jetonKimligi(depoJetonu());
+  if (k === sekmeKimligi) return !gecisKilidi;
+  const eskiVar = sekmeKimligi !== null;
+  sekmeKimligi = k;
+  if (eskiVar) { kopusSayisi++; yerelKapat(); gecisKilidi = degisimDinleyenler.size > 0; oturumKanal.yay(); }
+  for (const f of [...degisimDinleyenler]) f(k !== null);
+  return !eskiVar;
+}
+/** T4.5: GEÇİŞ KİLİDİ — sekme eski oturumdan koparıldığı anda eski görünümün bileşenleri hâlâ takılıdır (React henüz çizmedi) ve zamanlayıcıları,
+ *  görünürlük dinleyicileri ya da düğmeleri yeni oturumun jetonuyla ESKİ santral için istek atabilir. Kilit, görünümü yöneten taraf (App) eski
+ *  ağacı söküp `oturumGecisiBitti()` diyene dek bu sekmenin bütün kimlikli isteklerini ve seçim yazımlarını durdurur. Dinleyen yoksa (görünüm
+ *  yok) kilit kurulmaz. */
+let gecisKilidi = false;
+export function oturumGecisiBitti(): void { gecisKilidi = false; }
+/** T4.5: bu sekmenin başka sekme yüzünden eski oturumdan KOPARILMA sayısı. Kopuştan önce atılmış her isteğin yanıtı (GET, kayıt, dosya, indirme)
+ *  kilit açıldıktan sonra gelse de teslim edilmez. Aynı sekmedeki çıkış / giriş bunu artırmaz (orada oturum nesli ve jeton karşılaştırması var). */
+let kopusSayisi = 0;
+/** T4.5: seçim (santral / portföy) ortak depoya YALNIZ sekme depodaki oturumun sekmesiyken yazılır ya da silinir — eski oturumun sekmesi
+ *  yeni oturumun seçimini ezemez, silemez. */
+export function secimYaz(anahtar: "pvq_plant" | "pvq_portfoy", deger: string | null): void {
+  if (!oturumDogrula()) return;
+  try { if (deger) localStorage.setItem(anahtar, deger); else localStorage.removeItem(anahtar); } catch { /* depo yok */ }
+}
+/** T4.5: KİMLİKLİ AĞ ÇAĞRISI — panelin kimlik taşıyan bütün istekleri buradan geçer. İstekten önce ve yanıt geldiğinde sekme kimliği yeniden
+ *  doğrulanır: eski oturumun sekmesi yeni oturumun jetonuyla istek ATMAZ (kayıt dahil), oturum değiştikten sonra dönen başarı / hata / 401
+ *  bu sekmeye teslim edilmez (söz çözülmez) ve yeni oturumu düşüremez. */
+async function ag(adres: string, secenek?: RequestInit): Promise<Response> {
+  if (!oturumDogrula()) return ASLA<Response>();
+  const kopus = kopusSayisi;
+  let y: Response;
+  try { y = await fetch(adres, secenek); } catch (h) { if (!oturumDogrula() || kopus !== kopusSayisi) return ASLA<Response>(); throw h; }
+  if (!oturumDogrula() || kopus !== kopusSayisi) return ASLA<Response>();   // kopuş: istek eski oturumun sekmesinden atılmıştı (sekme yenisine geçmiş olsa bile)
+  return y;
+}
+/** T4.4 (F-13, D07-02): boşaltma uçuştaki GET kayıtlarını da düşürür — yazmadan / çıkıştan SONRAKİ okuma, ÖNCE başlamış isteğe katılmaz.
+ *  Aynı nesildeki (aynı oturum, arada yazma / damga yok) eşdeğer okumalar yine TEK istekte birleşir. */
+function bellekBosalt(): void { bellekte.clear(); olumsuz.clear(); ucustakiler.clear(); bellekNesli++; }
+/** T4.2 (19.12.2026, dış inceleme T4 s.3): YALNIZ bir yolun önbellek kaydını düşürür — yanlış dönemle gelen 200 yanıtı yeniden kullanılmasın (genel önbellek ve diğer kayıtlar aynen). */
+export function bellekUnut(yol: string): void { bellekte.delete(yol); olumsuz.delete(yol); }   // 16.11 gezinme hızı: 60 sn → 10 dk. Tazelik damgaya bağlı: damga değişince bellekEskit yaşı sıfırlar (görünür sekmede 60 sn yoklama), her yazma belleği boşaltır; süre yalnız emniyet.
 function getir<T>(yol: string): Promise<T> {
   const anilan = bellekte.get(yol);
   if (anilan && Date.now() - anilan.zaman < BELLEK_MS)
@@ -72,11 +145,15 @@ function getir<T>(yol: string): Promise<T> {
   if (olumsuzKayit && Date.now() - olumsuzKayit.zaman < OLUMSUZ_MS) return Promise.reject(olumsuzKayit.hata);
   const eldeki = ucustakiler.get(yol);
   if (eldeki) return eldeki as Promise<T>;
-  const nesil = bellekNesli;
-  const soz = (async () => {
+  const nesil = bellekNesli; const oturum = oturumNesli;
+  const soz: Promise<T> = (async () => {
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}${yol}`, {
-      headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    let y: Response;
+    try {
+      y = await ag(`${TABAN}${yol}`, {
+        headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    } catch (h) { if (oturum !== oturumNesli) return ASLA<T>(); throw h; }
+    if (oturum !== oturumNesli) return ASLA<T>();   // T4.4 (D07-02): yanıt geldiğinde oturum değişmiş — yeni oturuma veri, hata ya da 401 düşüşü taşınmaz
     if (y.status === 401) {
       cikis(); oturumDusunce?.();
       // v2.379 (bulgu 30, Chrome canlı): asla-çözülmeyen söz finally'ye
@@ -85,24 +162,31 @@ function getir<T>(yol: string): Promise<T> {
       // panel "Yükleniyor..."da asılıyordu (oturumu dolan HER müşteri,
       // yeniden girişte). Kayıt burada elle düşer; söz yine çözülmez —
       // v2.84'ün "konsol gürültüsü yok" sözleşmesi aynen.
-      ucustakiler.delete(yol);
+      // T4.4: kayıt artık cikis() içinde düşer (bellekBosalt uçuş haritasını boşaltır); ayrı silme gerekmez ve yeni oturumun kaydına dokunulmaz.
       return new Promise<T>(() => {});
     }
     if (!y.ok) {   // G1-C (UAT Y-3, 21.11): hataya durum kodu ve sunucu gerekçesi iliştirilir — mesaj metni aynı (startsWith("404") kontrolleri bozulmaz)
       let detay: string | undefined;
       try { const g = (await y.json()) as { detail?: unknown }; const m = detayMesaji(g.detail, ""); detay = m || undefined; } catch { /* gövde yok */ }
+      if (oturum !== oturumNesli) return ASLA<T>();
       const hata = Object.assign(new Error(`${y.status} ${yol}`), { durum: y.status, detay });
       if ((y.status === 404 || y.status === 409 || y.status === 422) && nesil === bellekNesli) olumsuz.set(yol, { hata, zaman: Date.now() });
       throw hata;
     }
     const veri = (await y.json()) as T;
-    bellekte.set(yol, { veri, zaman: Date.now() });
-    if (TAHMIN_YOLU.test(yol)) tahminKanal.yay();   // v2.673: üst şerit servis edilen modu aynı yanıttan okur (yeni istek yok)
-    bayatIsle(yol, y.headers.get("x-bayat") === "1"); surumIsle(y.headers.get("x-pvq-yazilim"));
+    if (oturum !== oturumNesli) return ASLA<T>();
+    surumIsle(y.headers.get("x-pvq-yazilim"));
+    // T4.4 (F-13): yazmadan / damga eskitmesinden ÖNCE başlamış isteğin yanıtı belleğe YAZILMAZ (eski tutar geri gelmesin) ve bayat / tahmin
+    // sinyali üretmez. İsteği atan çağrı yanıtını yine alır; sırayı bileşen kendi bağlamıyla korur.
+    if (nesil === bellekNesli) {
+      bellekte.set(yol, { veri, zaman: Date.now() });
+      if (TAHMIN_YOLU.test(yol)) tahminKanal.yay();   // v2.673: üst şerit servis edilen modu aynı yanıttan okur (yeni istek yok)
+      bayatIsle(yol, y.headers.get("x-bayat") === "1");
+    }
     return veri;
   })();
   ucustakiler.set(yol, soz);
-  soz.finally(() => ucustakiler.delete(yol)).catch(() => {});
+  soz.finally(() => { if (ucustakiler.get(yol) === soz) ucustakiler.delete(yol); }).catch(() => {});   // T4.4: eski isteğin temizliği YENİ isteğin kaydını silmez
   return soz;
 }
 
@@ -165,7 +249,7 @@ function bayatPlanla(yol: string, n: number): void {
  *  çekim bellekten dönüyor, panel yeni koşuyu/ölçümü bir sonraki değişime dek göremiyordu. */
 export function bellekEskit(): void {
   for (const [k, v] of bellekte) bellekte.set(k, { veri: v.veri, zaman: 0 });
-  olumsuz.clear(); bellekNesli++;   // G2 O-3: damga değişti → «veri yok» yanıtı da yeniden sorulur
+  olumsuz.clear(); ucustakiler.clear(); bellekNesli++;   // G2 O-3: damga değişti → «veri yok» yanıtı da yeniden sorulur; T4.4: damgadan sonraki okuma eski uçuşa katılmaz
 }
 
 /** 29.10: Portföy DSG yolu — varsayılan anahtar yolda yazılmaz (bellek anahtarı eski yolla aynı kalsın) */
@@ -195,6 +279,15 @@ function finansalEtkiYolu(p: string, donem?: string | null, uretim?: string | nu
   const q = new URLSearchParams(); if (donem) q.set("donem", donem); if (uretim) q.set("uretim", uretim); if (taze) q.set("taze", "1");
   return `/v1/plants/${p}/finansal-etki${q.size ? `?${q}` : ""}`;
 }
+const portfoyFinansalEtkiYolu = (donem?: string | null): string => `/v1/portfoy/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`;   // Faz 2 UX: api + bellekten aynı yol
+/** Faz 3 tur 2 P6 (04.12.2026): portföy ALAN uçları — yol kurucu TEK yerde (api.* ve bellekten.* birebir aynı dizgiyi kurar). Sorgu sırası sabit (bellek anahtarı). */
+export const pfAlanYolu = {
+  genel: (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit", parca?: "hafif" | "ek") => `/v1/portfoyler/${id}/genel?gorunum=${gorunum}${donem ? `&donem=${encodeURIComponent(donem)}` : ""}${parca ? `&parca=${parca}` : ""}`,
+  program: (id: string, hedef: "yarin" | "bugun" = "yarin") => `/v1/portfoyler/${id}/program?hedef=${hedef}`,
+  netlesme: (id: string, donem?: string | null, anahtar?: string | null) => `/v1/portfoyler/${id}/netlesme${[donem ? `donem=${encodeURIComponent(donem)}` : "", anahtar ? `anahtar=${encodeURIComponent(anahtar)}` : ""].filter(Boolean).map((q, i) => (i ? "&" : "?") + q).join("")}`,
+  uyelik: (id: string) => `/v1/portfoyler/${id}/uyelik`,
+  santralProgrami: (id: string, kod: string, hedef: "yarin" | "bugun" = "yarin") => `/v1/portfoyler/${id}/senaryo/${encodeURIComponent(kod)}/santral-programi?hedef=${hedef}`,
+};
 function finansalEtkiSenaryoYolu(p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", sabitMwh?: number | null, uretim?: string | null): string {
   const q = new URLSearchParams({ pozisyon }); if (donem) q.set("donem", donem); if (sabitMwh != null) q.set("sabit_mwh", String(sabitMwh)); if (uretim) q.set("uretim", uretim);
   return `/v1/plants/${p}/finansal-etki/senaryo?${q}`;
@@ -204,8 +297,13 @@ function saatlikKiyasYolu(p: string, donem?: string | null, uretim?: string | nu
   return `/v1/plants/${p}/mutabakat/saatlik${q ? `?${q}` : ""}`;
 }
 
+export type OnayKarari = "onaylandi" | "reddedildi" | "geri_cekildi";
 export const bellekten = {
   ozet: (p: string): SantralOzeti | undefined => { const g = bellektenOku<OzetYanit>(`/v1/plants/${p}/summary`); return g ? uyarlaOzet(g) : undefined; },
+  /** T4.5-C (F-16): santralin saat dilimi (plants.tz) — bellekteki özetten ya da santral listesinden; ikisi de yoksa (ve örnek kipte) piyasa dilimi.
+   *  Dönem seçicileri «bugün»ü bu dilimde hesaplar (sunucu: santral günü). Ağa çıkmaz. */
+  santralTz: (p: string): string => bellektenOku<OzetYanit>(`/v1/plants/${p}/summary`)?.plant?.tz
+    || bellektenOku<SantralKisa[]>(`/v1/plants`)?.find((x) => x.id === p)?.tz || PIYASA_TZ,
   tahmin: (p: string, u: Ufuk): TahminSerisi | undefined => { const g = bellektenOku<ForecastYanit>(`/v1/plants/${p}/forecast?hours=${UFUK_SAAT[u]}`); return g ? uyarla(g) : undefined; },
   /** v2.673: santralın bellekteki EN YENİ tahmin yanıtından servis edilen mod (ufuklar arasında run_at en büyük); yanıt yoksa undefined — iddia yok.
    *  plant_id yanıtın kendi alanıdır (istek yolundan türetilmez): santral geçişinde eski santralın yanıtı eşleşmez. */
@@ -237,6 +335,13 @@ export const bellekten = {
   portfoyFinans: (id: string, donem?: string | null): PortfoyFinansT | undefined => bellektenOku<PortfoyFinansT>(`/v1/portfoyler/${id}/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`),
   portfoyRisk: (id: string, gun = 2): PortfoyRiskT | undefined => bellektenOku<PortfoyRiskT>(`/v1/portfoyler/${id}/risk?gun=${gun}`),
   portfoyRevizyon: (id: string, hedef: "yarin" | "bugun" = "yarin"): PortfoyRevizyonT | undefined => bellektenOku<PortfoyRevizyonT>(`/v1/portfoyler/${id}/revizyon?hedef=${hedef}`),
+  // Faz 3 tur 2 P6/P7 (04.12.2026): dört alan + senaryo santral programı bayat-önce (pfAlanYolu ile birebir)
+  portfoyGenel: (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): PortfoyGenelT | undefined => bellektenOku<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum)),
+  portfoyProgram: (id: string, hedef: "yarin" | "bugun" = "yarin"): PortfoyProgramT | undefined => bellektenOku<PortfoyProgramT>(pfAlanYolu.program(id, hedef)),
+  portfoyNetlesme: (id: string, donem?: string | null, anahtar?: string | null): PortfoyNetlesmeT | undefined => bellektenOku<PortfoyNetlesmeT>(pfAlanYolu.netlesme(id, donem, anahtar)),
+  portfoyUyelik: (id: string): PortfoyUyelikT | undefined => bellektenOku<PortfoyUyelikT>(pfAlanYolu.uyelik(id)),
+  portfoySenaryoSantralProgrami: (id: string, kod: string, hedef: "yarin" | "bugun" = "yarin"): PortfoySantralProgramiT | undefined => bellektenOku<PortfoySantralProgramiT>(pfAlanYolu.santralProgrami(id, kod, hedef)),
+  portfoy: (): Portfoy | undefined => bellektenOku<Portfoy>("/v1/portfoy"),   // Faz 3 tur 2 P7: KGÜP hazırlık kartı Genel bakış'a taşındı (bayat-önce)
   // 18.11 Doğruluk (Grup 1): karne dışındaki altı yanıt da bayat-önce (api.* yollarıyla birebir)
   bagimsizDogrulama: (p: string, gun = 30, kural: "program" | "gun_oncesi" = "program"): BagimsizDogrulama | undefined => bellektenOku<BagimsizDogrulama>(`/v1/plants/${p}/dogrulama/bagimsiz?gun=${gun}&kural=${kural}`),
   dengesizlik: (p: string, gun = 90): Dengesizlik | undefined => bellektenOku<Dengesizlik>(`/v1/plants/${p}/dengesizlik?gun=${gun}`),
@@ -262,6 +367,7 @@ export const bellekten = {
   // 18.11 Finansal etki (Grup 1): sonuç ve senaryo bayat-önce (örnek kipte yok → undefined, sayfa ağ yolunu izler)
   finansalEtki: (p: string, donem?: string | null, uretim?: string | null): FinansalEtki | undefined => TABAN == null ? undefined : bellektenOku<FinansalEtki>(finansalEtkiYolu(p, donem, uretim)),
   finansalEtkiSenaryo: (p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", sabitMwh?: number | null, uretim?: string | null): FinansalEtki | undefined => TABAN == null ? undefined : bellektenOku<FinansalEtki>(finansalEtkiSenaryoYolu(p, donem, pozisyon, sabitMwh, uretim)),
+  portfoyFinansalEtki: (donem?: string | null): PortfoyFinansalEtki | undefined => TABAN == null ? undefined : bellektenOku<PortfoyFinansalEtki>(portfoyFinansalEtkiYolu(donem)),   // Faz 2 UX (02.12.2026): portföy bayat-önce
 };
 
 /** 24.10 — bayat-önce tazelemesi: taze yanıt bellekteki bayat değerle BİREBİR aynıysa eski referans korunur; böylece
@@ -284,13 +390,27 @@ export function hataDurumu(e: unknown): number | undefined { const d = (e as { d
 export function hataDetayi(e: unknown): string | undefined { const d = (e as { detay?: unknown } | null)?.detay; return typeof d === "string" && d ? d : undefined; }
 
 /** v2.264: JSON gövdeli POST/DELETE — getir'in 401 sözleşmesi; 4xx'te sunucunun detail'i Error olur. */
+/** 09.12 M3: bellek DIŞI GET — iş durumu yoklaması gibi her çağrıda taze yanıt gereken uçlar için (getir 10 dk bellekler). */
+async function tazeGetir<T>(yol: string): Promise<T> {
+  const jeton = localStorage.getItem("pvq_token");
+  const y = await ag(`${TABAN}${yol}`, { cache: "no-store", headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) } });
+  surumIsle(y.headers.get("x-pvq-yazilim"));
+  if (y.status === 401) { oturumDustu(jeton); return new Promise<T>(() => {}); }
+  if (!y.ok) {
+    let mesaj = `${y.status} ${yol}`;
+    try { const g = (await y.json()) as { detail?: unknown }; mesaj = detayMesaji(g.detail, mesaj); } catch { /* gövde yok */ }
+    throw Object.assign(new Error(mesaj), { durum: y.status });
+  }
+  return (await y.json()) as T;
+}
+
 async function gonder<T>(yol: string, method: "POST" | "DELETE" | "PUT" | "PATCH", govde?: unknown): Promise<T> {
   const jeton = localStorage.getItem("pvq_token");
-  const y = await fetch(`${TABAN}${yol}`, {
+  const y = await ag(`${TABAN}${yol}`, {
     method, body: govde === undefined ? undefined : JSON.stringify(govde),
     headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...(govde === undefined ? {} : { "Content-Type": "application/json" }) } });
   surumIsle(y.headers.get("x-pvq-yazilim"));   // 19.11 Bulgu 7
-  if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<T>(() => {}); }
+  if (y.status === 401) { oturumDustu(jeton); return new Promise<T>(() => {}); }
   if (!y.ok) {
     let mesaj = `${y.status} ${yol}`;
     try { const g = (await y.json()) as { detail?: unknown }; mesaj = detayMesaji(g.detail, mesaj); } catch { /* gövde yok */ }
@@ -302,6 +422,25 @@ async function gonder<T>(yol: string, method: "POST" | "DELETE" | "PUT" | "PATCH
   // (ilk ölçümde yakalandı: dönüş yine 393 ms'ydi).
   if (yol !== "/v1/oturum/yenile") bellekBosalt();
   return (await y.json()) as T;
+}
+
+/** P6 V2 (22.12.2026): portföy paketi (6.1–6.10) uçları için ham istek. 401 sözleşmesi ve hata nesnesi (`durum`) getir/gonder ile aynıdır; `kod` sunucunun
+ *  makinece okunur gerekçesidir. Yanıt GET belleğine ALINMAZ: bu uçlarda yetki ve erişim izni her okumada sunucuda yeniden denetlenir. Yazma başarılıysa GET
+ *  belleği düşer (gonder ile aynı). Örnek kipte (API tabanı yok) 404 atar: paket alanı çizilmez. */
+export async function p6Istek(yol: string, secenek?: { method?: "GET" | "POST"; govde?: unknown; form?: FormData }): Promise<Response> {
+  if (TABAN == null) throw Object.assign(new Error("Örnek kipte bu bölüm yok."), { durum: 404 });
+  const jeton = localStorage.getItem("pvq_token"); const method = secenek?.method ?? "GET";
+  const y = await ag(`${TABAN}${yol}`, { method, cache: "no-store", body: secenek?.form ?? (secenek?.govde === undefined ? undefined : JSON.stringify(secenek.govde)),
+    headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...(secenek?.govde === undefined || secenek?.form ? {} : { "Content-Type": "application/json" }) } });
+  surumIsle(y.headers.get("x-pvq-yazilim"));
+  if (y.status === 401) { oturumDustu(jeton); return new Promise<Response>(() => {}); }
+  if (!y.ok) {
+    let mesaj = `${y.status} ${yol}`; let kod: string | undefined;
+    try { const g = (await y.json()) as { detail?: unknown }; mesaj = detayMesaji(g.detail, mesaj); const k = (g.detail as { kod?: unknown } | null)?.kod; if (typeof k === "string") kod = k; } catch { /* gövde yok */ }
+    throw Object.assign(new Error(mesaj), { durum: y.status, kod });
+  }
+  if (method !== "GET") bellekBosalt();
+  return y;
 }
 
 /** v2.264: oturum rolü — JWT gövdesinden (imza sunucuda doğrulanır; burada yalnız görünürlük kararı). */
@@ -340,6 +479,7 @@ function uyarla(g: ForecastYanit): TahminSerisi {
     gercek_veri_turu: g.gercek_veri_turu ?? null,   // G4-C1 (QA Ö-1): aynı yanıttan; sentetik/arşiv etiketi yarışsız
     gunes: (g.gunes ?? []).map((x) =>
       ({ gun: x.gun, dogus: x.dogus_utc, batis: x.batis_utc })),
+    gun_kapsami: g.gun_kapsami ?? [],   // Paket 7 (T-02): gün kapsamı sunucudan; istemci yeniden hesaplamaz
     saatlik,
     gunluk: [...gunler].map(([tarih, p50_kwh]) =>
       ({ tarih, p50_kwh, p10_kwh: null, p90_kwh: null })),
@@ -359,15 +499,63 @@ export async function giris(email: string, sifre: string, kod?: string):
   const g = (await y.json()) as { token?: string; iki_adim_gerekli?: boolean };
   if (g.iki_adim_gerekli) return "iki_adim";
   if (!g.token) return "hata";
+  if (localStorage.getItem("pvq_token") !== g.token) { oturumNesli++; isitildi.clear(); oturumJetonlari.clear(); bellekBosalt(); }   // T4.4: başka jetonla giriş de oturum sınırıdır (arada cikis() çağrılmamış olsa bile)
+  // T4.5 (D07-03): depoda BAŞKA kimliğin oturumu duruyorsa (öteki sekmede açık kalmış) onun seçimi ve görüntüleme işareti yeni oturuma taşınmaz
+  if (jetonKimligi(depoJetonu()) !== jetonKimligi(g.token)) { localStorage.removeItem("pvq_plant"); localStorage.removeItem("pvq_portfoy"); localStorage.removeItem("pvq_temsil"); }
   localStorage.setItem("pvq_token", g.token);
+  sekmeKimligi = jetonKimligi(g.token);   // bu sekme artık yeni oturumun sekmesi (öteki sekmeler `storage` olayı ya da ilk doğrulamada öğrenir)
   return "ok";
 }
 
+/** T4.4: 401 yalnız isteği ATAN oturumu düşürür. Yanıt geldiğinde jeton değişmişse (çıkış + başka kullanıcının girişi, ya da jeton yenileme)
+ *  eski isteğin 401'i yeni oturumu kapatamaz. */
+function oturumDustu(jeton: string | null): void {
+  let simdiki: string | null = null; try { simdiki = localStorage.getItem("pvq_token"); } catch { /* depo yok */ }
+  // Aynı oturumun kayan yenilemeyle (oturumYenile) değişmiş ÖNCEKİ jetonu da bu oturuma aittir: onun 401'i eskisi gibi girişe düşürür.
+  if (simdiki !== jeton && !(jeton !== null && oturumJetonlari.has(jeton))) return;
+  cikis(); oturumDusunce?.();
+}
+const oturumJetonlari = new Set<string>();   // bu oturumda yenilemeyle bırakılmış jetonlar (çıkışta / başka jetonla girişte boşalır)
+/** T4.4: oturum kapandı kanalı — App santral seçimini ve listesini bununla sıfırlar (gönüllü çıkış, 401 düşüşü ve her cikis() çağrısı aynı yoldan). */
+const oturumKanal = kanal();
+export const oturumKapaninca = oturumKanal.dinle;
+
+/** T4.5: sekmenin YEREL oturum durumu kapanır — oturumu başka sekme değiştirdiğinde (oturumDogrula). cikis() ile aynı yerel temizlik (bayat
+ *  yenilemeler, ısıtma kaydı, yenilenmiş jeton kümesi, bellek, uçuştaki GET kayıtları; oturum nesli artar → yoldaki yanıtlar teslim edilmez);
+ *  ortak depoya DOKUNMAZ: oradaki jeton ve seçim yeni oturumundur. */
+function yerelKapat(): void {
+  bayatlar.clear(); bayatYay(); for (const z of bayatZamanlayici.values()) window.clearTimeout(z); bayatZamanlayici.clear();
+  oturumNesli++; isitildi.clear(); oturumJetonlari.clear();
+  bellekBosalt();
+}
 export function cikis(): void {
   bayatlar.clear(); bayatYay(); for (const z of bayatZamanlayici.values()) window.clearTimeout(z); bayatZamanlayici.clear();   // 18.11: bekleyen bayat yenilemeleri hesapla birlikte düşer
-  localStorage.removeItem("pvq_token");
-  localStorage.removeItem("pvq_temsil");   // 26.10 denetim-2: görüntüleme işareti oturumla birlikte gider (süresi dolan temsil sonraki girişte şerit bırakmasın)
-  bellekBosalt();   // v2.325: hesap sınırı — sonraki oturum önceki hesabın verisini bellekte bulmasın
+  // T4.5 (D07-03): ortak anahtarlar YALNIZ bu sekmenin oturumuna aitse silinir. Başka sekme arada başka kullanıcıyla girdiyse (bu sekme henüz
+  // fark etmeden çıkışa basıldı ya da eski isteğin 401'i geldi) depodaki jeton ve seçim YENİ oturumundur: silinmez, yalnız bu sekme kapanır.
+  const benim = TABAN == null || sekmeKimligi === null || jetonKimligi(depoJetonu()) === sekmeKimligi;
+  if (benim) {
+    localStorage.removeItem("pvq_token");
+    localStorage.removeItem("pvq_temsil");   // 26.10 denetim-2: görüntüleme işareti oturumla birlikte gider (süresi dolan temsil sonraki girişte şerit bırakmasın)
+    // T4.4 (D07-02): kullanıcıya bağlı SEÇİM de oturumla gider — sonraki kullanıcı önceki kuruluşun santral / portföy kimliğiyle istek atmasın
+    localStorage.removeItem("pvq_plant"); localStorage.removeItem("pvq_portfoy");
+  }
+  sekmeKimligi = null;   // sekmede oturum kalmadı; depoda başka oturum varsa ilk doğrulamada (odak, görünürlük, istek) devralınır
+  oturumNesli++; isitildi.clear(); oturumJetonlari.clear();
+  bellekBosalt();   // v2.325: hesap sınırı — sonraki oturum önceki hesabın verisini bellekte bulmasın; T4.4: uçuştaki GET kayıtları da düşer
+  oturumKanal.yay();
+}
+
+/** T4.5 (D07-03): sekme kimliği doğrulamasının tetikleyicileri. `storage` olayı görünür / arka plandaki sekmeye hemen haber verir; uyuyan
+ *  (dondurulmuş) sekme ve geçmişten (bfcache) dönen sayfa olayı KAÇIRIR — bu yüzden görünürlük, uyanış, odak ve pageshow da doğrular.
+ *  Hiçbiri gelmezse bile her ağ çağrısı (ag) ve her seçim yazımı (secimYaz) kendi doğrulamasını yapar. Örnek kipte oturum yoktur. */
+if (TABAN != null && typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  const dogrula = () => { oturumDogrula(); };
+  window.addEventListener("storage", (e) => { if (e.key === null || e.key === "pvq_token") oturumDogrula(); });
+  window.addEventListener("focus", dogrula); window.addEventListener("pageshow", dogrula); window.addEventListener("popstate", dogrula);
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") oturumDogrula(); });
+    document.addEventListener("resume", dogrula);
+  }
 }
 
 /** v2.88: SCADA onizleme yaniti — apps/api/main.py v2.87 ile birebir. */
@@ -384,12 +572,17 @@ export interface ScadaOnizleme {
   matched_template: string | null;
   notes: string[];
   onerilen_tz: string;
+  /** T4.5-B (D06-03): aynı dosya kaydedilirse ne olacağı — sunucu YAZMADAN hesaplar. Hesaplanamadıysa null ve nedeni `karar_notu`. */
+  karar?: ScadaKarar | null;
+  karar_notu?: string | null;
 }
 
 /** v2.89: kayit yaniti — apps/api/main.py v2.87 /scada ucu ile birebir. */
 export interface ScadaKayit {
   batch_id: string;
   n_satir: number;
+  /** T4.5-B (D06-03): uygulanan karar — eklenen, değişen, aynı kalan, korunan, alınmayan saat sayıları ve nedenleri. */
+  karar?: ScadaKarar;
   report: { n_rows_read: number; n_rows_valid: number;
             flag_counts: Record<string, number>; gap_hours: number;
             gap_periods: [string, string][];
@@ -427,8 +620,14 @@ export interface KosuSatiri { run_at: string; mode: string; model: string;
   bant?: { kaynak: string; uye?: number; not?: string } | null;
   /** v2.274: sapma katmanı — aktifse oran_genel (ör. 0,95 = tahmin %5 yüksek kalıyordu) */
   sapma?: { aktif: boolean; neden?: string | null; oran_genel?: number; n_gun?: number } | null;
+  /** G2-08 (16.12): bandın (P10–P90) ve P50'nin koşu anından itibaren gerçek ufku, saat; bant yoksa null */
+  bant_ufuk_saat?: number | null;
+  tahmin_ufuk_saat?: number | null;
   /** v2.276: koşu türü — 'gun_ici' (öğle/ikindi güncellemesi) | null (sabah) */
   etiket?: string | null;
+  /** G2-04 (16.12): uygulanan katmana göre dürüst bant yöntemi metni; konformal_durumu: uygulanmadi | artefakt_k3 | gece_qhat */
+  bant_yontemi?: string | null;
+  konformal_durumu?: string | null;
 }
 /** v2.240 — zil kapısı satırı (apps/api alarmlar ile birebir). */
 export interface AlarmSatiri {
@@ -446,11 +645,11 @@ async function dosyaGonder<T>(yol: string, dosya: File,
   veri.append("dosya", dosya);
   if (alanlar)
     for (const [k, v] of Object.entries(alanlar)) veri.append(k, v);
-  const y = await fetch(`${TABAN}${yol}`, {
+  const y = await ag(`${TABAN}${yol}`, {
     method: "POST", body: veri,
     headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
   if (y.status === 401) {
-    cikis(); oturumDusunce?.();
+    oturumDustu(jeton);
     return new Promise<T>(() => {});   // v2.84 sozlesmesi: sessiz dusus
   }
   if (!y.ok) {
@@ -487,6 +686,9 @@ interface OzetYanit {
   kalibrasyon_tarihi: string | null;
   hava: { gun: string; derece: number; kwhm2: number }[];
   gunler: { etiket: string; mwh: number | null }[];
+  gunler_kapsam?: import("./types").GunKapsami[];   // Paket 7 (T-02): gunler ile aynı sırada
+  bugun_kapsam?: import("./types").GunKapsami | null; yarin_kapsam?: import("./types").GunKapsami | null;   // Paket 7 (T-02)
+  hafta_kapsam?: { gun: number; tam: number; kismi: number; veri_yok: number } | null;
   saglik: { son_scada: string | null; islenen_saat: number; anomali: number;
             veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null } | null }   // v2.605 (F4-K);
   aylik: { ay: string; mwh: number | null; saglam_saat: number | null;
@@ -531,10 +733,12 @@ function uyarlaOzet(g: OzetYanit): SantralOzeti {
     son_kalibrasyon: trTarih(g.kalibrasyon_tarihi),
     saatlik_mape: null, son_kosu: null,
     bugun_kwh: g.bugun_kwh, yarin_kwh: g.yarin_kwh, hafta_mwh: g.hafta_mwh,
+    bugun_kapsam: g.bugun_kapsam ?? null, yarin_kapsam: g.yarin_kapsam ?? null, hafta_kapsam: g.hafta_kapsam ?? null,   // Paket 7 (T-02)
     anlati: g.anlati ?? "",
     hava: g.hava.map((h) => ({ etiket: h.gun, sicaklik: h.derece,
                                isinim: h.kwhm2 })),
-    gunler: g.gunler.map((x) => ({ etiket: x.etiket, mwh: x.mwh ?? 0 })),
+    // Paket 7 (T-02): mwh null GEÇİRİLİR — gündüz verisi olmayan gün «0,0 MWh» değil «—» okunur (eskiden ?? 0 sıfıra çeviriyordu)
+    gunler: g.gunler.map((x, i) => ({ etiket: x.etiket, mwh: x.mwh, kapsam: g.gunler_kapsam?.[i] ?? null })),
     // v2.316: mwh null GEÇİRİLİR — rapor doğrulaması dersi: buradaki ?? 0,
     // API dürüst boşluk gönderse bile onu "0,0 MWh" ölçümüne çeviriyordu.
     aylik: g.aylik.map((a) => ({ ay: ayEtiketi(a.ay), mwh: a.mwh,
@@ -588,11 +792,11 @@ export const api = {
     if (TABAN == null) throw new Error(
       "Örnek kipte koşu tetiklenmez — VITE_API_URL tanımlı değil.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/forecast/run`, {
+    const y = await ag(`${TABAN}/v1/plants/${p}/forecast/run`, {
       method: "POST",
       headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) {
-      cikis(); oturumDusunce?.();
+      oturumDustu(jeton);
       return new Promise(() => {});   // v2.84 sozlesmesi
     }
     if (!y.ok) {
@@ -623,10 +827,10 @@ export const api = {
     if (TABAN == null) throw new Error(
       "Örnek kipte rapor üretimi yok — VITE_API_URL tanımlı değil.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/report?fmt=${fmt}`, {
+    const y = await ag(`${TABAN}/v1/plants/${p}/report?fmt=${fmt}`, {
       headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) {
-      cikis(); oturumDusunce?.();
+      oturumDustu(jeton);
       return new Promise<void>(() => {});   // v2.84 sozlesmesi
     }
     if (!y.ok) {
@@ -662,10 +866,10 @@ export const api = {
     if (TABAN == null) throw new Error(
       "Örnek kipte rapor üretimi yok — VITE_API_URL tanımlı değil.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/report?fmt=json`, {
+    const y = await ag(`${TABAN}/v1/plants/${p}/report?fmt=json`, {
       headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (y.status === 401) {
-      cikis(); oturumDusunce?.();
+      oturumDustu(jeton);
       return new Promise<RaporJson>(() => {});
     }
     if (!y.ok) {
@@ -715,11 +919,51 @@ export const api = {
     return getir<FinansalEtki>(finansalEtkiYolu(p, donem, uretim, taze));   // 18.11: yol tek yerde (bellekten ile birebir)
   },
   /** v2.584: pozisyon senaryosu (program | uretim | sabit MWh/saat) — kaydedilmez, «senaryo» damgalı. */
+  /** T4.2: seçilen dönemin finansal etki kaydını (program ve senaryo yolu) belleğten düşür — dönem uyuşmazlığında yenileme ağa çıkar; sunucuda yeniden hesap tetiklenmez (taze=1 kullanılmaz). */
+  finansalEtkiUnut: (p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", uretim?: string | null): void => { const d = donem ?? null; bellekUnut(finansalEtkiYolu(p, d, uretim)); if (pozisyon !== "program") bellekUnut(finansalEtkiSenaryoYolu(p, d, pozisyon, null, uretim)); },
   finansalEtkiSenaryo: async (p: string, donem: string | null, pozisyon: "program" | "uretim" | "sabit", sabitMwh?: number | null, uretim?: string | null): Promise<FinansalEtki> => {
     if (TABAN == null) { const o = ornekFinansalEtki(donem ?? "2026-10") as unknown as FinansalEtki; return { ...o, kayitli: false, meta: { ...o.meta, senaryo: { pozisyon: { kaynak: pozisyon, sabit_mwh: sabitMwh ?? null }, etiket: pozisyon === "uretim" ? "üretildiği kadar satış" : pozisyon === "sabit" ? `sabit ${sabitMwh} MWh/saat` : "satış programa eşit", not: "Senaryo hesabı (örnek kip)." } } }; }
     return getir<FinansalEtki>(finansalEtkiSenaryoYolu(p, donem, pozisyon, sabitMwh, uretim));
   },
   /** v2.584: dönemin kayıtlı sürümleri ve varsayımları. */
+  /** F1 (02.12.2026): mevzuat kural sicili (kod içi, sürümlü) + anlık görüntüler; örnek kipte yok (null) */
+  kuralSicil: async (bas?: string | null, bit?: string | null): Promise<KuralSicil | null> => {   // F3 kabul: döneme yürürlük süzgeci sunucuda da (isteğe bağlı)
+    if (TABAN == null) return null;
+    const q = bas || bit ? `?${[bas ? `bas=${bas}` : null, bit ? `bit=${bit}` : null].filter(Boolean).join("&")}` : "";
+    return getir<KuralSicil>(`/v1/kurallar/sicil${q}`);
+  },
+  /** F2 (02.12.2026): saatlik finansal risk (senaryo); örnek kipte temsili veri */
+  finansRisk: async (p: string, gun = 3): Promise<FinansRisk | null> => {
+    if (TABAN == null) return (await import("./ornek")).ornekFinansRisk(p);
+    return getir<FinansRisk>(`/v1/plants/${p}/finans/risk?gun=${gun}`);
+  },
+  /** F3: kayıtlı sonucun girdi paketinden yeniden üretimi (yazmaz); örnek kipte null */
+  finansalEtkiYenidenUretim: async (p: string, sonucId: string): Promise<YenidenUretim | null> => {
+    if (TABAN == null) return null;
+    return getir<YenidenUretim>(`/v1/plants/${p}/finansal-etki/${sonucId}/yeniden-uretim`);
+  },
+  /** T5-I: Mod C yönetim ekranı — YALNIZ OKUMA (yönetici). Örnek kipte null: örnek değer gerçek sonuç gibi gösterilmez. */
+  modCYonetim: async (p: string): Promise<ModCYonetim | null> => {
+    if (TABAN == null) return null;
+    return getir<ModCYonetim>(`/v1/plants/${p}/mod-c/yonetim`);
+  },
+  /** T5-I: «Aktivasyon ön kontrolü» — her çağrıda sunucudan YENİDEN okunur (bellekteki yanıt kullanılmaz); hiçbir şey yazmaz. */
+  modCOnKontrol: async (p: string): Promise<ModCOnKontrolYaniti | null> => {
+    if (TABAN == null) return null;
+    const yol = `/v1/plants/${p}/mod-c/on-kontrol`; bellekUnut(yol);
+    return getir<ModCOnKontrolYaniti>(yol);
+  },
+  /** T5-I: «B'ye dönüş provası» — her çağrıda yeniden okunur; hiçbir ayar ya da kayıt değişmez. */
+  modCDonusProvasi: async (p: string): Promise<ModCProvaYaniti | null> => {
+    if (TABAN == null) return null;
+    const yol = `/v1/plants/${p}/mod-c/donus-provasi`; bellekUnut(yol);
+    return getir<ModCProvaYaniti>(yol);
+  },
+  /** F3: sayaç revizyon günlüğü; örnek kipte null */
+  sayacRevizyonlar: async (p: string): Promise<SayacRevizyonlar | null> => {
+    if (TABAN == null) return null;
+    return getir<SayacRevizyonlar>(`/v1/plants/${p}/sayac/revizyonlar`);
+  },
   finansalEtkiGecmis: async (p: string, donem: string | null): Promise<FinansalEtkiGecmis> => {
     if (TABAN == null) return { donem_kodu: donem ?? "2026-10", surumler: [] };
     return getir<FinansalEtkiGecmis>(`/v1/plants/${p}/finansal-etki/gecmis${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`);
@@ -727,7 +971,7 @@ export const api = {
   /** v2.584: portföy finansal etki (santral satırları + toplam); örnek kipte yok. */
   portfoyFinansalEtki: async (donem?: string | null): Promise<PortfoyFinansalEtki | null> => {
     if (TABAN == null) return null;
-    return getir<PortfoyFinansalEtki>(`/v1/portfoy/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`);
+    return getir<PortfoyFinansalEtki>(portfoyFinansalEtkiYolu(donem));
   },
   alarmlar: async (p: string, n = 20): Promise<AlarmSatiri[]> => {
     if (TABAN == null) return [];
@@ -780,10 +1024,10 @@ export const api = {
   damga: async (p: string, etag: string | null): Promise<{ etag: string | null; veri: Damga | null; degisti: boolean }> => {
     if (TABAN == null) return { etag: null, veri: null, degisti: false };
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/damga`, { headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...(etag ? { "If-None-Match": etag } : {}) } });
+    const y = await ag(`${TABAN}/v1/plants/${p}/damga`, { headers: { ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...(etag ? { "If-None-Match": etag } : {}) } });
     surumIsle(y.headers.get("x-pvq-yazilim"));   // 19.11 Bulgu 7 (inceleme): boşta duran sekme kaymayı 30 s'lik yoklamadan öğrenir (304'te de başlık var; middleware her yanıta yazar)
     if (y.status === 304) return { etag, veri: null, degisti: false };
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise(() => {}); }
+    if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) throw new Error(`${y.status} damga`);
     return { etag: y.headers.get("ETag"), veri: (await y.json()) as Damga, degisti: true };
   },
@@ -817,9 +1061,9 @@ export const api = {
     if (TABAN == null) throw new Error("Örnek kipte dışa aktarma yok.");
     const jeton = localStorage.getItem("pvq_token");
     const q = [baslangic ? `baslangic=${baslangic}` : "", bitis ? `bitis=${bitis}` : ""].filter(Boolean).join("&");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/scada/disa${q ? `?${q}` : ""}`,
+    const y = await ag(`${TABAN}/v1/plants/${p}/scada/disa${q ? `?${q}` : ""}`,
       { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) throw new Error(`Dışa aktarma başarısız (${y.status}).`);
     const es = /filename="([^"]+)"/.exec(y.headers.get("Content-Disposition") ?? "");
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -849,9 +1093,15 @@ export const api = {
       v2.355: yanıt artık hesap kimliğini de taşır (firma/rol/e-posta) — kabuk bunu çizer. */
   oturumYenile: async (): Promise<{ role: string; firma: string; email: string; iki_adim_kurulmali?: boolean } | null> => {
     if (TABAN == null) return null;
+    const oturum = oturumNesli; const onceki = localStorage.getItem("pvq_token");
     try {
       const y = await gonder<{ token: string; role: string; firma: string; email: string; iki_adim_kurulmali?: boolean }>(`/v1/oturum/yenile`, "POST");
-      if (y?.token) localStorage.setItem("pvq_token", y.token);
+      // T4.4 (D07-02): yenileme yanıtı geldiğinde oturum değişmişse (çıkış + başka kullanıcının girişi) ESKİ kullanıcının jetonu YENİ oturumun
+      // üzerine yazılmaz ve kimliği kabuğa verilmez.
+      if (oturum !== oturumNesli) return null;
+      // T4.5 (D07-03): başka sekme arada oturumu değiştirdiyse bu yanıt buraya hiç ulaşmaz (ag teslim etmez) — A'nın geç yenilemesi B'nin jetonunu ezemez.
+      // Yenilenen jeton aynı hesabındır; sekme kimliği onunla eşitlenir (öteki sekmeler için kimlik değişmez: kullanıcı değişimi sayılmaz).
+      if (y?.token) { if (onceki && onceki !== y.token) oturumJetonlari.add(onceki); localStorage.setItem("pvq_token", y.token); sekmeKimligi = jetonKimligi(y.token); }
       return y ? { role: y.role, firma: y.firma, email: y.email, iki_adim_kurulmali: !!y.iki_adim_kurulmali } : null;
     } catch { return null; /* ağ hatası: mevcut jetonla devam */ }
   },
@@ -910,7 +1160,8 @@ export const api = {
       return { tamam: false, neden: typeof j?.detail === "string" ? j.detail : undefined };
     } catch { return { tamam: false, neden: "Sunucuya ulaşılamadı." }; }
   },
-  vitrinBasvuru: async (g: { eposta: string; santral_adi?: string; kurulu_guc_kwp?: number }): Promise<{ tamam: boolean; neden?: string; teyit?: boolean }> => {
+  vitrinBasvuru: async (g: { eposta: string; santral_adi?: string; kurulu_guc_kwp?: number;
+    /** MKT01: toplayıcı / DSG / santral sahibi başvurusu — isteğe bağlı; eski gövde geçerli kalır */ kurulus_adi?: string; rol?: string; santral_sayisi?: number }): Promise<{ tamam: boolean; neden?: string; teyit?: boolean }> => {
     if (TABAN == null) return { tamam: true };
     try {
       const y = await fetch(`${TABAN}/v1/vitrin/basvuru`, { method: "POST",
@@ -939,8 +1190,8 @@ export const api = {
   kgupIndir: async (p: string, gun?: string, kantil = "p50", fmt: "csv" | "eak" = "csv"): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte KGÜP dosyası yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/kgup?kantil=${kantil}${gun ? `&gun=${gun}` : ""}${fmt === "eak" ? "&fmt=eak" : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/kgup?kantil=${kantil}${gun ? `&gun=${gun}` : ""}${fmt === "eak" ? "&fmt=eak" : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -955,8 +1206,8 @@ export const api = {
   kgupBildirilenYukle: async (p: string, gun: string, dosya: File): Promise<{ kayit: { surum: number; sha256: string; yeni: boolean; toplam_mwh: number }; kiyas: KgupKiyas }> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/kgup/bildirilen?gun=${gun}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/kgup/bildirilen?gun=${gun}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
     return y.json();
@@ -965,8 +1216,8 @@ export const api = {
   kgupSablonOgren: async (p: string, dosya: File): Promise<{ sablon: NonNullable<KgupOnizleme["sablon"]>; eslesme: Record<string, string>; eslesmeyen: string[]; uyarilar: string[] }> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/kgup/sablon`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/kgup/sablon`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
     return y.json();
@@ -982,16 +1233,16 @@ export const api = {
   saatlikYukle: async (p: string, dosya: File, donem?: string | null): Promise<SaatlikYuklemeYanit> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/mutabakat/saatlik${donem ? `?donem=${donem}` : ""}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<SaatlikYuklemeYanit>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/mutabakat/saatlik${donem ? `?donem=${donem}` : ""}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<SaatlikYuklemeYanit>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
     return (await y.json()) as SaatlikYuklemeYanit; },
   saatlikKiyasIndir: async (p: string, donem: string, uretim?: string | null): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte indirme yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/mutabakat/saatlik?donem=${donem}&fmt=csv${uretim ? `&uretim=${uretim}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/mutabakat/saatlik?donem=${donem}&fmt=csv${uretim ? `&uretim=${uretim}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -1000,8 +1251,8 @@ export const api = {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
     const q = [donem ? `donem=${donem}` : "", surum ? `surum=${surum}` : ""].filter(Boolean).join("&");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/mutabakat${q ? `?${q}` : ""}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/mutabakat${q ? `?${q}` : ""}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
     return y.json();
@@ -1013,8 +1264,8 @@ export const api = {
   sayacYukle: async (p: string, dosya: File, kaynak: SayacKaynak): Promise<SayacYuklemeYanit> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/sayac?kaynak=${kaynak}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/sayac?kaynak=${kaynak}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
     return y.json();
@@ -1023,8 +1274,8 @@ export const api = {
   veriYoluNoktaTablosu: async (p: string, dosya: File): Promise<{ n: number; alanlar: string[]; tablo: { ioa: number; alan: string; carpan: number; ad: string | null }[] }> => {
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/veri-yolu/iec104-nokta-tablosu`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/veri-yolu/iec104-nokta-tablosu`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
     return y.json();
@@ -1033,7 +1284,7 @@ export const api = {
   sayacIndir: async (p: string, gun = 30): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte indirme yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/sayac.csv?gun=${gun}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/plants/${p}/sayac.csv?gun=${gun}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const b = await y.blob(); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = `pvquant_sayac_scada_${gun}g.csv`; a.click(); URL.revokeObjectURL(u);
   },
@@ -1042,8 +1293,8 @@ export const api = {
   raporDonemIndir: async (p: string, donem: string): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte rapor üretimi yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/rapor-donem?donem=${donem}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/rapor-donem?donem=${donem}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -1056,7 +1307,7 @@ export const api = {
   portfoyDsgIndir: async (gun = 30, anahtar: DsgAnahtar = "sapma", grup?: string | null): Promise<void> => {   // v2.539: grup
     if (TABAN == null) throw new Error("Örnek kipte indirme yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/portfoy/dsg.csv?gun=${gun}&anahtar=${anahtar}${grup ? `&grup=${encodeURIComponent(grup)}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    const y = await ag(`${TABAN}/v1/portfoy/dsg.csv?gun=${gun}&anahtar=${anahtar}${grup ? `&grup=${encodeURIComponent(grup)}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const b = await y.blob(); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = `pvquant_dsg_uye_dagilimi_${gun}g_${anahtar}.csv`; a.click(); URL.revokeObjectURL(u);
   },
@@ -1083,8 +1334,8 @@ export const api = {
   kgupSurumIndir: async (p: string, surumId: string): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte arşiv yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/kgup/surumler/${surumId}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/kgup/surumler/${surumId}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -1094,8 +1345,8 @@ export const api = {
   toplayiciIndir: async (p: string, fmt: "csv" | "xlsx" = "csv", adim: 60 | 15 = 60, gun?: string): Promise<void> => {
     if (TABAN == null) throw new Error("Örnek kipte toplayıcı dosyası yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/toplayici?fmt=${fmt}&adim=${adim}${gun ? `&gun=${gun}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/toplayici?fmt=${fmt}&adim=${adim}${gun ? `&gun=${gun}` : ""}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -1129,8 +1380,8 @@ export const api = {
   raporSablonIndir: async (p: string, ad: "kapasite-testi" | "fatura" | "kullanilabilirlik" | "beklenen-gerceklesen" | "bagimsiz-dogrulama" | "finansal-etki"): Promise<void> => {   // v2.576: bağımsız doğrulama raporu
     if (TABAN == null) throw new Error("Örnek kipte şablon rapor yok.");
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/rapor-sablon/${ad}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/rapor-sablon/${ad}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     const cd = y.headers.get("Content-Disposition") ?? ""; const es = /filename="([^"]+)"/.exec(cd);
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -1155,6 +1406,30 @@ export const api = {
     try { return await getir<Sensorler>(`/v1/plants/${p}/sensorler`); } catch { return null; }
   },
   sensorlerAyarla: (p: string, sensorler: Sensor[]): Promise<Sensorler> => gonder(`/v1/plants/${p}/sensorler`, "PUT", { sensorler }),
+  /** 08.12 M2: aktif kalibrasyon özeti (ağdan; meteo künyesi dâhil). Kayıt yoksa null. */
+  kalibrasyonOzeti: async (p: string): Promise<KalibrasyonOzeti | null> => { if (TABAN == null) return null; const v = await getir<KalibrasyonOzeti | { yok: true }>(`/v1/plants/${p}/kalibrasyon`); return (v as { yok?: boolean }).yok === true ? null : (v as KalibrasyonOzeti); },
+  /** 13.12 K-3: aynı uçtan pencere durumu — aktif kalibrasyon kaydı olmasa da (yok:true) döner; sunucu önbelleği paylaşılır. */
+  kalibrasyonPencere: async (p: string): Promise<PencereDurumu | null> => { if (TABAN == null) return null; const v = await getir<{ pencere_durumu?: PencereDurumu | null }>(`/v1/plants/${p}/kalibrasyon`); return v.pencere_durumu ?? null; },
+  /** 09.12 M3: rapor-only kaynak karşılaştırması — başlat (202, {deney_id}) / durum / iptal. Kayıt yazmaz. */
+  deneyBaslat: (p: string, govde: { planlar: MeteoPlan[]; pencere: "otomatik" | "operasyonel" | "tarihsel"; onay: true }): Promise<{ deney_id: string; durum: string }> =>
+    gonder(`/v1/plants/${p}/kalibrasyon/deney`, "POST", govde),
+  deneyDurum: (p: string, id: string): Promise<DeneyDurum> => tazeGetir<DeneyDurum>(`/v1/plants/${p}/kalibrasyon/deney/${id}`),   // bellek dışı: ilerleme her yoklamada taze
+  deneyIptal: (p: string, id: string): Promise<{ iptal: boolean; durum: string }> => gonder(`/v1/plants/${p}/kalibrasyon/deney/${id}/iptal`, "POST"),
+  /** 09.12 M4: biten karşılaştırmayı açık onayla kanıt tabanına yaz (rıza isteğe bağlı); bölgesel öneri; kendi kanıt satırları. */
+  kanitEkle: (p: string, deneyId: string, govde: { onay: true; anonim_paylasim: boolean }): Promise<KanitSonucu> => gonder(`/v1/plants/${p}/kalibrasyon/deney/${deneyId}/kanit`, "POST", govde),
+  meteoLiteratur: async (p: string): Promise<MeteoLiteratur | null> => { if (TABAN == null) return null; try { return await getir<MeteoLiteratur>(`/v1/plants/${p}/meteo/literatur`); } catch { return null; } },   // 10.12 M5: salt-okunur literatür katmanı; hata → null (UI «otomatik» varsayar)
+  meteoOneri: async (p: string, bilesen: "temp" | "wind" | "ghi" = "temp"): Promise<MeteoOneri | null> => { if (TABAN == null) return null; try { return await getir<MeteoOneri>(`/v1/plants/${p}/meteo/oneri?bilesen=${bilesen}`); } catch { return null; } },
+  /** 08.12 M2 (Adaptif Meteoroloji): tarihsel meteo kaynak kaydı (yetenek matrisi, kullanılabilirlik, lisans) — bellekten/önbellek dışı, küçük. */
+  /** M6 (16.12): kalıcı kaynak tercihi — okuma / kaydetme (açık onay); plan null + pencere otomatik = otomatiğe dön */
+  meteoTercih: async (p: string): Promise<MeteoTercih | null> => { if (TABAN == null) return null; try { return await getir<MeteoTercih>(`/v1/plants/${p}/meteo/tercih`); } catch { return null; } },
+  meteoTercihKaydet: (p: string, govde: { plan: MeteoPlan | null; pencere: "otomatik" | "operasyonel" | "tarihsel"; onay: true }): Promise<MeteoTercih> => gonder(`/v1/plants/${p}/meteo/tercih`, "PUT", govde),
+  /** 17.12 (§51): pilot hazırlığı — künye tamlığı + devreye alma rampası (yalnız rapor); onay: alanları «doğrulandı» işaretler (editör/yönetici). */
+  pilotHazirlik: async (p: string): Promise<PilotHazirlik | null> => { if (TABAN == null) return null; try { return await getir<PilotHazirlik>(`/v1/plants/${p}/pilot-hazirlik`); } catch { return null; } },
+  pilotHazirlikOnay: (p: string, govde: { alanlar: string[]; onay: true; degerler?: Record<string, string> }): Promise<{ kunye_onay: Record<string, unknown>; panel_tech?: string | null }> => gonder(`/v1/plants/${p}/pilot-hazirlik/onay`, "PUT", govde),
+  meteoKaynaklar: async (): Promise<MeteoKaynaklar | null> => { if (TABAN == null) return null; try { return await getir<MeteoKaynaklar>(`/v1/meteo/kaynaklar`); } catch { return null; } },
+  /** 08.12 M2: seçilen kaynak planıyla kalibrasyon çalıştır (editor/admin, açık onay; sunucu planı doğrular; elle plan kapsamıyorsa 'atlandi'). */
+  kalibrasyonCalistir: (p: string, govde: { meteo_plan: MeteoPlan | null; pencere: "otomatik" | "operasyonel" | "tarihsel"; hibrit: boolean; onay: true }): Promise<KalibrasyonCalistirSonuc> =>
+    gonder(`/v1/plants/${p}/kalibrasyon/calistir`, "POST", govde),
   kirlenme: async (p: string, gun = 90): Promise<Kirlenme | null> => {   // v2.544 (dalga 3 kalanı)
     if (TABAN == null) return null;
     try { return await getir<Kirlenme>(`/v1/plants/${p}/kirlenme?gun=${gun}`); } catch { return null; }
@@ -1170,8 +1445,8 @@ export const api = {
   pilotReferans: async (p: string, dosya: File, sinir: string, saatSonu = false): Promise<ReferansKiyasOzet> => {   // v2.640: saat sonu etiketi
     if (TABAN == null) throw new Error("Örnek kipte yükleme yok.");
     const jeton = localStorage.getItem("pvq_token"); const fd = new FormData(); fd.append("dosya", dosya);
-    const y = await fetch(`${TABAN}/v1/plants/${p}/pilot/referans?sinir=${encodeURIComponent(sinir)}&saat_sonu=${saatSonu ? 1 : 0}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/pilot/referans?sinir=${encodeURIComponent(sinir)}&saat_sonu=${saatSonu ? 1 : 0}`, { method: "POST", body: fd, headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise(() => {}); }
     if (!y.ok) { let m = `${y.status}`; try { const g = await y.json(); if (typeof g.detail === "string") m = g.detail; } catch { /* yok */ } throw new Error(m); }
     bellekBosalt();   // v2.565 inceleme: dosyalı yazma sonrası GET belleği düşer (gonder ile aynı sözleşme)
     return y.json();
@@ -1214,8 +1489,8 @@ export const api = {
   olayGuncelle: (p: string, id: string, g: Partial<OlayGiris> & { durum?: "iptal" }): Promise<Olay> => gonder(`/v1/plants/${p}/olaylar/${id}`, "PUT", g),
   olaylarIndir: async (p: string, gun = 365): Promise<void> => {
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/olaylar.csv?gun=${gun}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/olaylar.csv?gun=${gun}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) throw new Error(`Dışa aktarma başarısız (${y.status}).`);
     const es = /filename="([^"]+)"/.exec(y.headers.get("Content-Disposition") ?? "");
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -1239,7 +1514,7 @@ export const api = {
   santralSinifiAyarla: (p: string, g: { santral_turu?: string; veri_turu?: string }): Promise<SantralSinifi> => gonder(`/v1/plants/${p}/santral-sinifi`, "PUT", g),
   segmentAyarla: async (p: string, segment: string, uevcb?: string, ek?: { dsg_kodu?: string; toplayici_portfoyu?: boolean; yek_g_kayitli?: boolean; piyasa_katilimcisi?: string; lisans_yillik_uretim_mwh?: number | null; gts_toplayici_adi?: string; depolama?: Record<string, unknown> }): Promise<{ segment: string | null; dengesizlik_sahibi: string | null; kgup_yukumlu: boolean | null; dsg_kodu?: string | null; toplayici_portfoyu?: boolean; yek_g_kayitli?: boolean; bildirim?: BildirimBilgisi }> => {   // v2.539: DSG kodu / toplayıcı portföyü; v2.540: YEK-G; G4-B: bildirim muhatabı
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/segment`, { method: "PUT", headers: { "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) }, body: JSON.stringify({ segment, uevcb, ...(ek ?? {}) }) });
+    const y = await ag(`${TABAN}/v1/plants/${p}/segment`, { method: "PUT", headers: { "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) }, body: JSON.stringify({ segment, uevcb, ...(ek ?? {}) }) });
     if (!y.ok) throw new Error(`${y.status} segment`);
     return y.json();
   },
@@ -1255,8 +1530,8 @@ export const api = {
   },
   dengesizlikSaatlikIndir: async (p: string, fmt: "csv" | "xlsx", gun = 90): Promise<void> => {
     const jeton = localStorage.getItem("pvq_token");
-    const y = await fetch(`${TABAN}/v1/plants/${p}/dengesizlik/saatlik?gun=${gun}&fmt=${fmt}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
-    if (y.status === 401) { cikis(); oturumDusunce?.(); return new Promise<void>(() => {}); }
+    const y = await ag(`${TABAN}/v1/plants/${p}/dengesizlik/saatlik?gun=${gun}&fmt=${fmt}`, { headers: jeton ? { Authorization: `Bearer ${jeton}` } : {} });
+    if (y.status === 401) { oturumDustu(jeton); return new Promise<void>(() => {}); }
     if (!y.ok) throw new Error(`Dışa aktarma başarısız (${y.status}).`);
     const es = /filename="([^"]+)"/.exec(y.headers.get("Content-Disposition") ?? "");
     const url = URL.createObjectURL(await y.blob()); const a = document.createElement("a");
@@ -1358,6 +1633,20 @@ export const api = {
   portfoyDsgPerspektif: async (id: string, donem?: string | null): Promise<PortfoyDsgT | null> => { if (TABAN == null) return null; return getir<PortfoyDsgT>(`/v1/portfoyler/${id}/dsg${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`); },
   portfoyRevizyon: async (id: string, hedef: "yarin" | "bugun" = "yarin"): Promise<PortfoyRevizyonT | null> => { if (TABAN == null) return null; return getir<PortfoyRevizyonT>(`/v1/portfoyler/${id}/revizyon?hedef=${hedef}`); },
   portfoyFinans: async (id: string, donem?: string | null): Promise<PortfoyFinansT | null> => { if (TABAN == null) return null; return getir<PortfoyFinansT>(`/v1/portfoyler/${id}/finansal-etki${donem ? `?donem=${encodeURIComponent(donem)}` : ""}`); },
+  // Faz 3 tur 2 P6/P7 (04.12.2026): dört ALAN ucu (tek istekte alanın bütün verisi) + senaryo santral programı (yalnız okur; KGÜP sayfası taslak olarak açar) + onay akışı
+  portfoyGenel: async (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): Promise<PortfoyGenelT | null> => { if (TABAN == null) return null; return getir<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum)); },
+  /** 14.12 P-A: iki aşamalı Genel bakış — hafif (yarın/eylemler hariç, hızlı) + ek (yalnız yarın + eylemler); sayfa önce hafifi çizer, ek gelince birleştirir. */
+  portfoyGenelHafif: async (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): Promise<PortfoyGenelT | null> => { if (TABAN == null) return null; return getir<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum, "hafif")); },
+  portfoyGenelEk: async (id: string, donem?: string | null, gorunum: "nakit" | "performans" = "nakit"): Promise<PortfoyGenelT | null> => { if (TABAN == null) return null; return getir<PortfoyGenelT>(pfAlanYolu.genel(id, donem, gorunum, "ek")); },
+  portfoyProgram: async (id: string, hedef: "yarin" | "bugun" = "yarin"): Promise<PortfoyProgramT | null> => { if (TABAN == null) return null; return getir<PortfoyProgramT>(pfAlanYolu.program(id, hedef)); },
+  portfoyNetlesme: async (id: string, donem?: string | null, anahtar?: string | null): Promise<PortfoyNetlesmeT | null> => { if (TABAN == null) return null; return getir<PortfoyNetlesmeT>(pfAlanYolu.netlesme(id, donem, anahtar)); },
+  portfoyUyelik: async (id: string): Promise<PortfoyUyelikT | null> => { if (TABAN == null) return null; return getir<PortfoyUyelikT>(pfAlanYolu.uyelik(id)); },
+  portfoySenaryoSantralProgrami: async (id: string, kod: string, hedef: "yarin" | "bugun" = "yarin"): Promise<PortfoySantralProgramiT | null> => { if (TABAN == null) return null; return getir<PortfoySantralProgramiT>(pfAlanYolu.santralProgrami(id, kod, hedef)); },
+  /** D-8 onay akışı: onay/ret yalnız admin (sunucu 403), geri çekme yalnız açan; bekliyor dışı 409 — hata iletisi sunucudan. */
+  uyelikKarar: (portfoyId: string, uyelikId: string, g: { karar: OnayKarari; not?: string | null }) => gonder<PortfoyKararYaniti>(`/v1/portfoyler/${portfoyId}/uyeler/${uyelikId}/karar`, "POST", g),
+  /** Üyelik kapatma (03 §3.3 madde 5): bitiş hariç sınır (ay başı); DSG'de aynı katılımcının santralleri `birlikte`; erken bitiş geçmiş düzeltme (neden + belge). */
+  uyelikKapat: (portfoyId: string, uyelikId: string, g: { gecerli_bit: string; birlikte?: boolean; neden?: string | null; dogrulama?: string | null; belge_adi?: string | null }) => gonder<PortfoyKararYaniti>(`/v1/portfoyler/${portfoyId}/uyeler/${uyelikId}/kapat`, "POST", g),
+  sozlesmeKarar: (sozlesmeId: string, g: { karar: OnayKarari; not?: string | null }) => gonder<PortfoyKararYaniti>(`/v1/sozlesmeler/${sozlesmeId}/karar`, "POST", g),
 };
 
 /** 16.11 gezinme hızı — ISITMA: yan menüde fareyle/odakla üzerine gelinen sayfanın ana verisi önceden çekilir (getir: uçuş
@@ -1376,7 +1665,7 @@ const ISITMA: Record<string, (p: string) => Promise<unknown>[]> = {
   finans: (p) => [api.finansalEtki(p, donemSecenekleri("ay")[1]?.kod ?? donemSecenekleri("ay")[0].kod)],   // FinansalEtki.tsx varsayılanı: son tam ay
   // 18.11 DSG ve portföyler: liste + hatırlanan portföyün (pvq_portfoy) açılış uçları, sayfanın varsayılan dönemiyle (geçen ay) — ilk tıklamada bellekten
   portfoyler: () => { const pf = localStorage.getItem("pvq_portfoy"); const d = donemSecenekleri("ay")[1]?.kod ?? donemSecenekleri("ay")[0].kod;
-    return pf ? [api.portfoyler(), api.portfoyDetay(pf), api.portfoylerTahmin(pf, 7), api.portfoySapma(pf, d), api.portfoyFinans(pf, d)] : [api.portfoyler()]; },
+    return pf ? [api.portfoyler(), api.portfoyGenelHafif(pf, d), api.portfoyGenelEk(pf, d)] : [api.portfoyler()]; /* 14.12 P-A: sayfa hafif+ek ister; ısıtma aynı iki parça */ },   // Faz 3 tur 2 P7: açılış = liste + Genel bakış alanı (tek uç)
   // 16.11 operasyon: sayfaların açılış çağrılarıyla aynı yollar
   sayac: (p) => [api.sayac(p)],
   veri: (p) => [api.epiasUretim(p), api.isler()],

@@ -45,11 +45,17 @@ async function istek<T>(yol: string, method: "GET" | "POST" | "PUT" = "GET", gov
 
 export interface Ben { id: string; email: string; rol: "sahip" | "operator"; totp_aktif: boolean; son_giris: string | null; olusturma: string; kalan_kurtarma?: number | null }
 export interface Kiraci { id: string; ad: string; plan: string; durum: string; olusturma: string; guncelleme: string | null; notlar: string | null;
-  santral: number; kurulu_guc_kwp: number; kullanici: number; son_giris: string | null }
+  santral: number; kurulu_guc_kwp: number; kullanici: number; son_giris: string | null;
+  /** P0 (26.12.2026, denetim 49 B2): abonelik durumu (yetki_service.durum_turet; Kullanım ekranıyla aynı kaynak) — `durum` kiracı hesabıdır */
+  abonelik_durum?: string; abonelik_etiketi?: string; abonelik_bitis?: string | null }
 export interface KiraciKullanici { id: string; email: string; rol: string; aktif: boolean; totp_aktif: boolean; son_giris: string | null; olusturma: string }
 export interface KiraciSantral { id: string; ad: string; kapasite_kwp: number; tz: string; arsivli: boolean; olusturma: string; son_scada: string | null; son_kosu: string | null;
   /** v2.515: piyasa segmenti ve UEVÇB (params_json); segment yoksa KÜPST/DSG hesaplanamaz */
-  segment?: string | null; uevcb?: string | null; kgup_yukumlu?: boolean | null }
+  segment?: string | null; uevcb?: string | null; kgup_yukumlu?: boolean | null;
+  /** P0 (26.12.2026, denetim 49 B1/B3): salt okunur santral/veri türü (beyan yoksa varsayılan + beyan_edildi=false), künye özeti, AC sınırı */
+  ac_limit_kw?: number | null; sinif?: SantralSinifOzeti; kunye?: KunyeOzeti | null }
+export interface SantralSinifOzeti { santral_turu: string; veri_turu: string; santral_turu_etiketi: string; veri_turu_etiketi: string; tazelik_izlenir: boolean; beyan_edildi: boolean }
+export interface KunyeOzeti { ac_kw: number | null; dc_kwp: number | null; lisans_durumu: string | null; devreye_alma_tarihi: string | null; dogrulama: string | null; kaynak: string | null; gecerli_bas: string }
 export interface KiraciDetay { id: string; ad: string; plan: string; durum: string; notlar: string | null; olusturma: string; guncelleme: string | null; yonetici_2fa_zorunlu?: boolean;
   kullanicilar: KiraciKullanici[]; santraller: KiraciSantral[] }
 export interface Kullanici extends KiraciKullanici { tenant_id: string; firma: string }
@@ -100,7 +106,10 @@ export interface SistemSagligi {
     epias: SagDurum & { kimlik: boolean | null; son_baglanti: SonIs | null; son_veri_alimi: string | null; en_yeni_kayit: string | null; yon_son: string | null; yon_saat_7g: number; gop_son: string | null; epias_uretim: SonIs | null };
     veritabani: SagDurum & { baglanti: SagDurum & { boyut_bayt: number }; yedek: SagDurum & { son_basarili: string | null; son_deneme: { zaman: string | null; tamam: boolean; ayrinti: string | null } | null; esik_saat: number }; yedek_dogrulama: SagDurum; hiz_sayaci?: SagDurum & { hata_sayisi: number; son_hata: string | null; son_basari: string | null };
       kunye?: SagDurum & { kosu: number; eksik: Record<string, number> };   // G5-P2 (25.11): koşu künyesi doluluğu (izlenebilirlik)
-      yeniden_kurma?: SagDurum & { kosu: number; kurulabilir: number; kismi: number; kurulamaz: number } };   // G5-P4 (26.11): son yayın koşusu yeniden kurulabilirliği
+      yeniden_kurma?: SagDurum & { kosu: number; kurulabilir: number; kismi: number; kurulamaz: number };   // G5-P4 (26.11): son yayın koşusu yeniden kurulabilirliği
+      kalibrasyon?: SagDurum & { esik_gun: number; uyari_gun?: number; sayim: Record<string, number>; santraller: { ad: string; mode: string | null; yas_gun: number | null; durum: string; yas_uyari?: boolean }[] };
+      golge?: SagDurum & { etkin?: boolean; santral_sayisi?: number; kosu_7g?: number };   // C3: gölge pilotu görünürlüğü
+      mod_c?: SagDurum & { uyari_sayisi?: number; kritik?: number; dikkat?: number; uyarilar?: { imza: string | null; seviye: string | null; metin: string | null }[] } };   // C4: Mod C izleme   // Tasarım A (26.11): kalibrasyon yaşı (danışma)
     sunucu: SagDurum & { api: SagDurum; hata_gunlugu: SagDurum; is_hatalari: SagDurum };
   };
   sureler: { is: string; kod: string; n: number; hata: number; ort_sn: number | null; en_uzun_sn: number | null; son: string | null }[];

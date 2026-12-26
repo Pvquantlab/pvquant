@@ -1,0 +1,32 @@
+{
+  "A": {
+    "n": 3,
+    "gercek_kw_toplami": 700.0,
+    "wmape_pct": 10.0,
+    "sapma_pct": 1.4285714,
+    "rmse_kw": 26.4575131,
+    "n_bant": 2,
+    "picp80_pct": 50.0,
+    "genislik_kw": 30.0
+  },
+  "B": {
+    "n": 3,
+    "gercek_kw_toplami": 700.0,
+    "wmape_pct": 2.8571429,
+    "sapma_pct": 2.8571429,
+    "rmse_kw": 11.5470054,
+    "n_bant": 2,
+    "picp80_pct": 100.0,
+    "genislik_kw": 30.0
+  },
+  "C": {
+    "n": 3,
+    "gercek_kw_toplami": 700.0,
+    "wmape_pct": 4.2857143,
+    "sapma_pct": -1.4285714,
+    "rmse_kw": 12.9099445,
+    "n_bant": 2,
+    "picp80_pct": 50.0,
+    "genislik_kw": 30.0
+  }
+}

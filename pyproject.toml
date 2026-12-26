@@ -31,6 +31,7 @@ dependencies = [
     "pydantic>=2.10",
     "pydantic-settings>=2.1",
     "fastapi>=0.110",
+    "jsonschema>=4.18",   # 10.12 M5: literatür atlası şema doğrulaması (fail-closed)
     "uvicorn[standard]>=0.27",
     "httpx>=0.26",
     "python-multipart>=0.0.9",
@@ -58,6 +59,8 @@ dependencies = [
     "xarray>=2024.1",        # v2.268: GRIB → nokta serisi
     "cfgrib>=0.9.14",        # v2.268
     "eccodes>=2.37",         # v2.268: wheel kütüphaneyi bindirir (apt gerekmez)
+    "cdsapi>=0.7.2",         # 08.12.2026: ERA5 (Copernicus CDS) tarihsel sıcaklık/rüzgar yedeği; anahtar PVQUANT_CDS_KEY, yoksa yol atlanır
+    "netCDF4>=1.6",          # 08.12.2026: ERA5 NetCDF4 okuma motoru (xarray); yerel .venv 1.7.4 ile sınandı
     "tabulate>=0.9",   # v2.246: ext.platform.rapor_sablon Markdown tablosu
     "pyotp>=2.9",      # v2.338: TOTP iki adımlı doğrulama (saf python)
     "qrcode>=7.4",     # v2.338: kayıt QR'ı SVG olarak (Pillow'suz, saf python)
@@ -82,6 +85,9 @@ Issues = "https://github.com/Pvquantlab/pvquant/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+pvquant = ["veri/meteo_atlas/*.json", "veri/meteo_atlas/SHA256SUMS"]   # 10.12 M5: sürümlü atlas verisi + şema
 
 [tool.ruff]
 line-length = 100

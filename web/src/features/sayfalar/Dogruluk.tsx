@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sonGunYaz, zamanTr, yuzdeTr } from "../../lib/bicim";
+import { onHesapCumlesi } from "../../lib/onHesap";
+import { BAYRAK_AD, OLAY_AD } from "../../lib/durum";   // T4 (19.12): Finansal etki ile ortak sözlük
+import { referansAdi, referansKiyasi } from "../../lib/referansKiyas";   // K3 (§70 F3b/F3c)
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi } from "../../api/client";
 import type { Karne, HataDagilimi, KonformalAyar, Backtest, Dengesizlik, DengesizlikGeriTest, DengesizlikSaatlik, Guvenilirlik, Yekdem, BagimsizDogrulama } from "../../api/types";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
+import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporLejant, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { BilgiliEtiket, GrafikIskeleti, Kpi, KpiIskeleti, Kart, MetinIskeleti, SatirlarIskeleti, Sayfa, sayiTr, TabloIskeleti, type IskeletSutun } from "./parcalar";
 import { useGorunur } from "../../lib/gorunur";   // 18.11 Doğruluk (Grup 1): sayfa altı istekleri görünürlük kapısıyla
 import { Meta } from "../../lib/Meta";
@@ -79,7 +83,7 @@ function YekdemKarti({ yk }: { yk: Yekdem | null | undefined }) {   // 18.11 Par
       sag={<span className="cip">{yk ? <Meta items={[yk.rejim.etiket, `${sayiTr(yk.pencere_gun)} gün`]} /> : yk === null ? "alınamadı" : "hesaplanıyor"}</span>}>
       {yk === undefined ? YK_ISK : yk === null ? <p className="soluk" style={{ margin: 0 }}>YEKDEM bilgisi alınamadı.</p> : (
         <>
-          <div className="ızgara satir-4" style={{ marginBottom: 12 }}>
+          <div className="ızgara satir-4 kpi-satir-alt">
             <Kpi etiket="Fiyat rejimi" deger={yk.rejim.rejim === "cetvel1" ? "Cetvel I" : yk.rejim.rejim === "7189" ? "7189 sayılı CK" : "belirsiz"} ton={yk.rejim.rejim ? undefined : "uyari"}
               alt={yk.rejim.rejim === "cetvel1" ? `ABD senti/kWh × günün TCMB alış kuru; ${rejimAlt(yk.rejim)}` : yk.rejim.rejim === "7189" ? `TL fiyat, aylık EPİAŞ ilanı; ${rejimAlt(yk.rejim)}` : yk.rejim.kaynak} />
             <Kpi etiket={`YEK fiyatı (${yk.fiyat ? new Date(yk.fiyat.gun).toLocaleDateString("tr-TR") : "bugün"})`} deger={yk.fiyat?.toplam_tl_mwh != null ? sayiTr(yk.fiyat.toplam_tl_mwh, 0) : "—"} birim="TL/MWh"
@@ -157,11 +161,9 @@ function kupstEtiketi(dz: Dengesizlik): string {
  *  Mevcut karne KPI'larından ayrı bir hesaptır (saat başına tek tahmin, havuzlanmış hata, nedenli dışlama); ikisi yan yana okunur.
  *  Dil: müşteri dili; sayı uydurulmaz («—»); durum sözcüğü + neden. */
 const NEDEN_AD: Record<string, string> = { eksik: "ölçüm yok", kismi_saat: "kısmi saat (45 dakikadan az ölçüm)", tahmin_yok: "o saat için tahmin yok" };
-const BAYRAK_AD: Record<string, string> = { negative_power: "negatif güç", night_production: "gece üretimi", over_capacity: "kurulu güç üstü", frozen_value: "donmuş değer",
-  duplicate_time: "yinelenen zaman", dst_ambiguous: "yaz saati belirsizliği", unparseable: "okunamayan değer", gunluk_ozet: "günlük özet satırı", partial_hour: "kısmi saat", kisinti: "kısıntı", anomali: "aykırı değer" };
-const OLAY_AD: Record<string, string> = { ariza: "arıza", planli_bakim: "planlı bakım", talimat_yat: "yük atma talimatı", talimat_yal: "yük alma talimatı", acil_kesme: "acil durum kesmesi", sebeke_kesintisi: "şebeke kesintisi", hasar: "hasar" };
+// T4 (19.12): BAYRAK_AD / OLAY_AD lib/durum.ts'te (Finansal etki ile ortak)
 const SAYAC_AD: Record<string, string> = { tahmini: "tahmini", doldurulmus: "doldurulmuş", elle: "elle girilmiş" };
-const REF_AD: Record<string, string> = { fizik: "Fiziksel model (öğrenilmiş düzeltme olmadan)", cliper: "Sektör referansı (iklim ortalaması ve son ölçümler)" };
+// K3 (§70 F3c): referans adları tek sözlükten (lib/referansKiyas); ham_fizik ve persistans artık ayrı adlandırılır, bilinmeyen anahtar yanıltıcı yedek ada düşmez
 const KURAL_AD: Record<string, string> = { program: "bir gün önce 15:30 kesimi öncesi son tahmin", gun_oncesi: "gün başlamadan önceki son tahmin" };
 const MOD_AD: Record<string, string> = { A: "fiziksel model (kalibrasyonsuz)", B: "kalibre fiziksel model", C: "fiziksel model ve öğrenilmiş düzeltme" };
 const nedenYaz = (k: string): string => {
@@ -186,7 +188,7 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
     if (b && b.gece.tahmin_pozitif_saat > 0 && (b.gece.tahmin_kwh ?? 0) > 0.001 * meta!.kapasite_kwp * b.gece.n_saat) uyarilar.push("Gece saatlerinde sıfırdan büyük tahmin var; gece ayrı sayılır, hata ölçütlerine girmez.");
     if (m.wmape == null && m.n_saat > 0) uyarilar.push(m.not ?? "Hata oranı hesaplanamadı.");
   }
-  const refSatirlari = Object.entries(r).map(([k, v]) => ({ ad: REF_AD[k] ?? "Son ölçümlere göre tahmin (gök açıklığıyla ölçekli)", ...v }));
+  const refSatirlari = Object.entries(r).map(([k, v]) => ({ anahtar: k, ad: referansAdi(k), kiyas: referansKiyasi(v.wmape, v.model_wmape_ayni_saatler, v.beceri_pct), ...v }));   // K3: ad + iki ölçü (yüzde puanı, göreli)
   const dis = b ? Object.entries(b.gunduz_dislanan) : [];
   return (
     <Kart baslik="Bağımsız doğrulama — yayımlandığı andaki tahmin, uygun ölçümle saat saat"
@@ -235,15 +237,16 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
           <div className="ızgara satir-2" style={{ marginTop: 14, gap: 16 }}>
             <section aria-label="Referans karşılaştırması">
               <div className="etiket-ust">Referanslara göre</div>
-              <p className="kart-alt" style={{ margin: "2px 0 6px" }}>Aynı saatlerde, aynı ölçümle; fark lehte de aleyhte de olduğu gibi yazılır.</p>
+              <p className="kart-alt" style={{ margin: "2px 0 6px" }}>Aynı saatlerde, aynı ölçümle; fark lehte de aleyhte de olduğu gibi yazılır. Fark iki ölçüyle verilir: yüzde puanı (referans hatası − PVQuant hatası) ve göreli oran (farkın referans hatasına oranı).</p>
               <div className="grafik-kaydir"><table className="veri sayisal dar">
-                <thead><tr><th>Referans</th><th>Referans hatası</th><th>PVQuant hatası</th><th>Fark</th></tr></thead>
-                <tbody>{refSatirlari.map((x) => (
-                  <tr key={x.ad}><td style={{ whiteSpace: "normal" }}>{x.ad}{x.wmape == null && x.tanim && <div className="hucre-alt soluk">{x.tanim.replace(/^hesaplanamadı: /, "hesaplanamadı; ")}</div>}</td>
+                <thead><tr><th>Referans</th><th>Referans hatası</th><th>PVQuant hatası</th><th>Fark (yüzde puanı · göreli)</th></tr></thead>
+                <tbody>{refSatirlari.map((x) => (   /* K3 (§70 F3b): eski hücre göreli oranı «puan» diye yazıyordu (31,1→29,8: «+4,3 puan»; gerçek 1,3 puan) */
+                  <tr key={x.anahtar} data-referans={x.anahtar}><td style={{ whiteSpace: "normal" }}>{x.ad}{x.wmape == null && x.tanim && <div className="hucre-alt soluk">{x.tanim.replace(/^hesaplanamadı: /, "hesaplanamadı; ")}</div>}</td>
                     <td className={x.wmape == null ? "soluk" : undefined}>{yuzde(x.wmape)}</td>
                     <td className={x.model_wmape_ayni_saatler == null ? "soluk" : undefined}>{yuzde(x.model_wmape_ayni_saatler)}</td>
-                    <td className={x.beceri_pct == null ? "soluk" : undefined}>{x.beceri_pct == null ? "—" : `${x.beceri_pct > 0 ? "+" : ""}${sayiTr(x.beceri_pct, 1)} puan`}
-                      {x.sonuc && <div className="hucre-alt soluk">{x.sonuc === "model daha iyi" ? "PVQuant daha iyi" : x.sonuc === "referans daha iyi" ? "referans daha iyi" : "eşit"}</div>}</td></tr>))}
+                    <td className={x.kiyas.hukum === "hesaplanamadi" ? "soluk" : undefined} style={{ whiteSpace: "normal", minWidth: 128 }}>{x.kiyas.puanMetin}   {/* 375 px: üç satırlık hücre kaydırma alanında kırpılmasın */}
+                      <div className="hucre-alt">{x.kiyas.goreliMetin}</div>
+                      {/* T3 (19.12): hesaplanamayan satırda aynı sözcük iki kez yazılıyordu */}{x.kiyas.hukumMetin !== x.kiyas.goreliMetin && <div className="hucre-alt soluk">{x.kiyas.hukumMetin}</div>}</td></tr>))}
                 </tbody>
               </table></div>
             </section>
@@ -265,16 +268,18 @@ function BagimsizDogrulamaKarti({ bd, kural, setKural, gun }:
             <div><dt>Doğrulanan tahmin</dt><dd>{KURAL_AD[meta?.kural ?? ""] ?? meta?.kural ?? "—"}</dd></div>
             <div><dt>Ölçüm sınırı</dt><dd>{b?.olcum.sinir_etiketi ?? "—"}</dd></div>
             <div><dt>Model</dt><dd>{meta?.kosu_kunyesi?.mode?.length ? meta.kosu_kunyesi.mode.map((x) => MOD_AD[x] ?? x).join(", ") : <span className="kunye-durum eksik">Belirtilmedi</span>}</dd></div>
-            <div><dt>Tahmin kümesi</dt><dd className="kunye-sayi">{meta ? <>{sayiTr(meta.kosu_sayisi)} tahmin, özet <span className="kimlik">{meta.kosu_kumesi_sha}</span></> : "—"}</dd></div>
+            <div><dt>Tahmin kümesi</dt><dd className="kunye-sayi">{meta ? <span title={`tahmin kümesi özeti (denetim izi): ${meta.kosu_kumesi_sha}`}>{sayiTr(meta.kosu_sayisi)} tahmin</span> : "—"}</dd></div>   {/* T4 (19.12): karma özeti müşteri satırından denetim izine (ipucu + Nasıl hesaplanır) */}
             <div><dt>Hesap sözlüğü</dt><dd className="kunye-sayi">{meta ? `${meta.sozluk_surumu}${meta.yazilim_surumu ? `, yazılım ${meta.yazilim_surumu}` : ""}` : "—"}</dd></div>
             <div><dt>Hesap zamanı</dt><dd className="kunye-sayi">{saatYaz(bd.hesap_zamani ?? meta?.hesap_zamani)}</dd></div>
           </dl>
           <details className="aciklama">
             <summary>Nasıl hesaplanır</summary>
+            {meta && <p className="soluk">Denetim izi: tahmin kümesi özeti <span className="kimlik">{meta.kosu_kumesi_sha}</span>; hesap sözlüğü {meta.sozluk_surumu}.</p>}
             <p>Her saat için tek tahmin alınır: seçilen kurala göre o gün için elde olan son tahmin. Gündüz saati, gerçek üretim ya da tahmin kurulu gücün %2'sini aşan saattir; gece ayrı sayılır.
               Hata oranı (WMAPE), tüm gündüz saatlerindeki mutlak hataların toplamının gerçek üretim toplamına oranıdır; günlük ortalaması ayrıca verilir.
               Ölçüm yoksa, yükleme kontrolünden geçmediyse, saatin 45 dakikasından azı ölçüldüyse ya da olay kaydında üretimi etkileyen bir olay varsa o saat değerlendirmeye girmez ve nedeniyle sayılır.
               Referanslar aynı saatlerde ve aynı ölçümle hesaplanır; sektör referansı dönem öncesi verilerle ağırlıklandırılır, yeterli geçmiş yoksa hesaplanmaz.
+              Referans farkı iki ölçüdür: yüzde puanı farkı = referans hatası − PVQuant hatası (ör. %31,1 → %29,8 = 1,3 yüzde puanı); göreli oran = bu farkın referans hatasına bölümü (aynı örnekte %4,2). Referans daha iyiyse fark eksi ve «göreli kötüleşme» yazılır.
               Sonuç, tahmin kümesi ve saat kümesi özetleriyle yeniden üretilebilir.</p>
           </details>
         </>
@@ -312,6 +317,12 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   // v2.575 (Faz 1 F1-D): bağımsız doğrulama — dönem segmenti ve kural (program / gün öncesi) ile yeniden çekilir; mevcut karneden ayrı istek
   const [bdKural, setBdKural] = useState<"program" | "gun_oncesi">("program");
   const [bd, setBd] = useState<BagimsizDogrulama | null | undefined>(() => bellekten.bagimsizDogrulama(plantId, donem, bdKural));
+  // T4.5 (D07-04): BAĞLAM = santral × dönem. Geç gelen yanıt yalnız isteği atan bağlam hâlâ ekrandaysa yazılır — dönem düğmesine art arda
+  // basıldığında ya da yanıt yoldayken santral değiştiğinde eski sonuç, hata ya da yüklenme durumu yeni bağlama taşınmaz. (Efekt temizliği tek başına
+  // yetmez: santral efekti dönemi, dönem efekti santralı bağımlılık almıyor; biri değişince ötekinin `acik` bayrağı açık kalıyordu.)
+  const santralRef = useRef(plantId); const donemRef = useRef(donem);
+  useLayoutEffect(() => { santralRef.current = plantId; donemRef.current = donem; }, [plantId, donem]);
+  const bagdas = (p: string, d?: number) => santralRef.current === p && (d === undefined || donemRef.current === d);
   useEffect(() => {
     let acik = true; setBd(bellekten.bagimsizDogrulama(plantId, donem, bdKural));
     api.bagimsizDogrulama(plantId, donem, bdKural).then((v) => { if (acik) setBd(v); }, () => { if (acik) setBd(null); });
@@ -325,7 +336,8 @@ export function Dogruluk({ plantId }: { plantId: string }) {
     setGv(bellekten.guvenilirlik(plantId)); setDz(bellekten.dengesizlik(plantId)); setHd(bellekten.hataDagilimi(plantId)); setYk(bellekten.yekdem(plantId));   // kapılı ikili (gv, dz): bellekte varsa anında; ağ yalnız kart görünür olunca
     // Denendi, alınmadı (24.10, perf/analiz/acik-tema/deney): yanıt yazımlarını startTransition'a almak 4× CPU'da «tam»
     // süresini uzattı (sıcak 211 → 471 ms); düz setState kaldı.
-    api.karne(plantId, donem).then((v) => { if (acik) { setK((e) => ayniysaEskisi(e, v)); setKD("tamam"); } }, () => { if (acik) { setK((e) => e ?? null); setKD("hata"); } });
+    const d0 = donem;   // T4.5: istek atıldığı andaki dönem — yanıt gelene dek dönem değiştiyse (dönem efekti kendi isteğini attı) bu yanıt yazılmaz
+    api.karne(plantId, d0).then((v) => { if (acik && bagdas(plantId, d0)) { setK((e) => ayniysaEskisi(e, v)); setKD("tamam"); } }, () => { if (acik && bagdas(plantId, d0)) { setK((e) => e ?? null); setKD("hata"); } });
     api.konformal(plantId).then((v) => { if (acik) setKf(v); }, () => { if (acik) setKf({ aktif: false }); });
     // 18.11 Parti 3: hata dağılımı üstteki «Günlük sapma (ortalama)» KPI'ını besler — alt kartın kapısına bağlıyken KPI kaydırılana dek «hesaplanıyor» kalıyordu;
     // YEKDEM kartı segmenti yanıtın kendisinden (uygulanir) bilir, dz'yi beklemez (önceden dz gelince araya giriyordu: CLS 0,355)
@@ -350,43 +362,51 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   const [ilkDonem, setIlkDonem] = useState(true);
   useEffect(() => {
     if (ilkDonem) { setIlkDonem(false); return; }   // ilk değer kapıda çekildi
-    api.karne(plantId, donem).then(setK);
+    // T4.5 (D07-04): dönem isteği de bağlamlı ve durumlu. Eski hâli (`.then(setK)`) korumasızdı: 30 → 90 geçişinde geç gelen 30 günlük yanıt 90 gün
+    // seçiliyken ekrana yazılıyor, yanıt yoldayken santral değişirse önceki santralın karnesi yeni santralın başlığı altında görünüyor, istek
+    // düşerse hiçbir durum gösterilmiyordu. Şimdi: yoldayken «güncelleniyor», düşerse «güncellenemedi» (ekrandaki karne kendi «Kapsanan dönem»
+    // satırıyla etiketli kalır; seçili dönemin sonucu gibi sunulmaz), yalnız seçili santral × dönemin yanıtı yazılır.
+    let acik = true; const p0 = plantId, d0 = donem;
+    setKD("bekliyor");
+    api.karne(p0, d0).then((v) => { if (acik && bagdas(p0, d0)) { setK(v); setKD("tamam"); } }, () => { if (acik && bagdas(p0, d0)) setKD("hata"); });
+    return () => { acik = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [donem]);
   // v2.271: güvenilirlik diyagramı — x nominal τ, y gözlenen P(y ≤ q_τ); köşegen ideal. Ham ince/soluk, kalibre kalın mavi.
   const gvOption = useMemo<EChartsOption | null>(() => {
     if (!gv || gv.durum !== "ok" || !gv.guvenilirlik) return null;
-    const kenar = oku("--kenar"), soluk = oku("--soluk"), veri = oku("--font"), mavi = oku("--chart-p50-future");
+    // Solargis PDF standardı (26.12.2026): eksen, ızgara, ipucu, lejant ortak rapor kurucusundan (grafik/rapor.ts); lejant altta ortalı
+    const soluk = oku("--chart-muted"), mavi = seriRengi(oku, "tahmin");
     const seri = (ad: string, rows: { tau: number; gozlenen: number }[], renk: string, kalin: number) => ({
       name: ad, type: "line" as const, data: rows.map((r) => [r.tau, r.gozlenen]), symbol: "circle", symbolSize: 8,
       lineStyle: { color: renk, width: kalin }, itemStyle: { color: renk } });
     return {
-      animation: false, grid: { left: 44, right: 12, top: 26, bottom: 34 },
-      legend: { top: 0, right: 0, textStyle: { color: soluk, fontSize: 13 }, itemWidth: 14 },
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: kenar, borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      animation: false, grid: { left: 44, right: 12, top: 26, bottom: 58 },
+      legend: { ...raporLejant(oku), data: ["ham aralık", "ayarlı aralık", "ideal"] },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         valueFormatter: (v: unknown) => yuzdeTr(Number(v) * 100, 0) },
-      xAxis: { type: "value", min: 0, max: 1, name: "nominal", nameTextStyle: { color: soluk, fontSize: 12 },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, formatter: (v: number) => `P${Math.round(v * 100)}` }, splitLine: { lineStyle: { color: oku("--izgara") } } },
-      yAxis: { type: "value", min: 0, max: 1, name: "gözlenen", nameTextStyle: { color: soluk, fontSize: 12 },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, formatter: (v: number) => `%${Math.round(v * 100)}` }, splitLine: { lineStyle: { color: oku("--izgara") } } },
+      xAxis: { type: "value", min: 0, max: 1, name: "nominal", ...raporTabanEkseni(oku, true),
+        axisLabel: { ...raporEksenYazisi(oku, true), formatter: (v: number) => `P${Math.round(v * 100)}` } },
+      yAxis: { type: "value", min: 0, max: 1, name: "gözlenen", ...raporDegerEkseni(oku, true),
+        axisLabel: { ...raporEksenYazisi(oku, true), formatter: (v: number) => `%${Math.round(v * 100)}` } },
       series: [
         { name: "ideal", type: "line", data: [[0, 0], [1, 1]], symbol: "none", showSymbol: false, itemStyle: { color: soluk },
           lineStyle: { color: soluk, type: "dashed", width: 1 }, silent: true },
-        seri("ham aralık", gv.guvenilirlik.ham, oku("--ch-dusuk"), 1.5),
-        seri("ayarlı aralık", gv.guvenilirlik.kalibre, mavi, 2.5),
+        seri("ham aralık", gv.guvenilirlik.ham, seriRengi(oku, "enDusuk"), 1),
+        seri("ayarlı aralık", gv.guvenilirlik.kalibre, mavi, 2),
       ],
     };
   }, [gv, n, oku]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pitOption = useMemo<EChartsOption | null>(() => {
     if (!gv || gv.durum !== "ok" || !gv.pit) return null;
-    const soluk = oku("--soluk"), veri = oku("--font");
+    const soluk = oku("--chart-muted");
     return {
       animation: false, grid: { left: 40, right: 12, top: 18, bottom: 30 },
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: oku("--kenar"), borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         valueFormatter: (v: unknown) => yuzdeTr(Number(v) * 100, 0) },
-      xAxis: { type: "category", data: gv.pit.map((p) => p.kutu), axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, interval: 1 }, axisTick: { show: false } },
-      yAxis: { type: "value", min: 0, axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, formatter: (v: number) => `%${Math.round(v * 100)}` }, splitLine: { lineStyle: { color: oku("--izgara") } } },
-      series: [{ type: "bar", data: gv.pit.map((p) => p.oran), itemStyle: { color: oku("--ch-cubuk") }, barMaxWidth: 26,
+      xAxis: { type: "category", data: gv.pit.map((p) => p.kutu), ...raporTabanEkseni(oku, true), axisLabel: { ...raporEksenYazisi(oku, true), interval: 1 } },
+      yAxis: { type: "value", min: 0, ...raporDegerEkseni(oku, true), axisLabel: { ...raporEksenYazisi(oku, true), formatter: (v: number) => `%${Math.round(v * 100)}` } },
+      series: [{ type: "bar", data: gv.pit.map((p) => p.oran), itemStyle: { color: seriRengi(oku, "tahmin") }, barMaxWidth: 26,
         markLine: { silent: true, symbol: "none", lineStyle: { color: soluk, type: "dashed" }, data: [{ yAxis: 0.1 }], label: { show: false } } }],
     };
   }, [gv, n, oku]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -396,10 +416,10 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   // 7 gun egilimi TEK kalin cizgi, naif INCE gri cizgi (alan degil).
   // Hiyerarsi: nokta < gri cizgi < egilim; ic ice cizgi karmasasi biter.
   const wmapePanel = useMemo(() => {
-    const izgara = oku("--izgara"), soluk = oku("--soluk");
-    const kenar = oku("--kenar"), veri = oku("--font");
-    const marka = oku("--marka"), dusuk = oku("--ch-dusuk");
-    const markaKoyu = oku("--marka-koyu");
+    // Solargis PDF standardı (26.12.2026; PDF Şekil 4.3 / 7.3 sağ panel dili): günlük değerler seri renginde nokta, eğilim (ortalama) koyu arduvaz kalın
+    // çizgi, referans ince nötr gri çizgi. Eksen, ızgara, ipucu ortak rapor kurucusundan.
+    const veri = oku("--font");
+    const nokta = seriRengi(oku, "tahmin"), egilimRengi = seriRengi(oku, "ortalama"), dusuk = seriRengi(oku, "enDusuk");
     const g = k?.gunluk ?? [];
     const tarihler = [...new Set(g.map((r) => r.tarih))].sort();
     const bul = (t: string, kova: string) =>
@@ -422,34 +442,31 @@ export function Dogruluk({ plantId }: { plantId: string }) {
       egilim.forEach((v, i) => { if (v !== null) si = i; });
       return {
         grid: { left: 40, right: 14, top: 18, bottom: 26 }, animation: false,
-        tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: kenar,
-          borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+        tooltip: { trigger: "axis", ...raporIpucu(oku),
           valueFormatter: (v: unknown) => (v == null ? "—" : yuzdeTr(Number(v), 1)) },
-        xAxis: { type: "category", data: tarihler, axisTick: { show: false },
-          axisLine: { lineStyle: { color: kenar } },
+        xAxis: { type: "category", data: tarihler, ...raporTabanEkseni(oku, true),
           // v2.231: sabit 13 araligi 30g penceresinde tek etiket birakiyordu —
           // hedef ~4 etiket, pencereye gore olceklenir
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 12,
+          axisLabel: { ...raporEksenYazisi(oku, true),
             interval: Math.max(1, Math.ceil(tarihler.length / 4) - 1) } },
-        yAxis: { type: "value", max: ymax, splitLine: { lineStyle: { color: izgara } },
-          axisLine: { show: false },
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 12,
+        yAxis: { type: "value", max: ymax, ...raporDegerEkseni(oku, true),
+          axisLabel: { ...raporEksenYazisi(oku, true),
                        formatter: (v: number) => `%${v}` } },
         series: [
           { name: "Referans tahmin", type: "line", symbol: "none", z: 1,
-            lineStyle: { color: dusuk, width: 1.4 },
+            lineStyle: { color: dusuk, width: 1 },
             data: naif, connectNulls: true },
-          { name: "Günlük", type: "scatter", z: 2, symbolSize: 4.5,
-            itemStyle: { color: marka, opacity: 0.42 }, data: gunluk },
+          { name: "Günlük", type: "scatter", z: 2, symbolSize: 4,
+            itemStyle: { color: nokta, opacity: 0.6 }, data: gunluk },
           {
             name: "7 gün eğilimi", type: "line", symbol: "none", z: 3,
-            lineStyle: { color: marka, width: 2.6, cap: "round", join: "round" },
+            lineStyle: { color: egilimRengi, width: 2 },
             data: egilim, connectNulls: true,
             ...(si >= 0 ? { markPoint: {
               silent: true, symbol: "circle", symbolSize: 7,
-              itemStyle: { color: marka, borderColor: oku("--kart"), borderWidth: 1.5 },
-              label: { show: true, position: "top", distance: 6, color: markaKoyu,
-                fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif", fontSize: 12, fontWeight: 600,   /* 16.11 inceleme: merdiven 400/500/600, 700 yok */
+              itemStyle: { color: egilimRengi, borderColor: oku("--kart"), borderWidth: 1.5 },
+              label: { show: true, position: "top", distance: 6, color: oku("--metin"),
+                fontFamily: veri, fontSize: 12, fontWeight: 600,
                 formatter: () => yuzdeTr(egilim[si] as number, 1) },
               data: [{ coord: [tarihler[si], egilim[si]] }],
             } } : {}),
@@ -470,9 +487,10 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   // P10-P90 acik bant + duz medyan cizgisi (Solargis Fig 7.5 dili).
   // API p25/p75 vermez \u2014 ic bant cizilmez (tire ilkesinin alan hali).
   const dagOption = useMemo<EChartsOption>(() => {
-    const kenar = oku("--kenar"), soluk = oku("--soluk"), veri = oku("--font");
-    const marka = oku("--marka"), markaKoyu = oku("--marka-koyu");
-    const mavi = oku("--chart-p50-future");
+    // Solargis PDF standardı (26.12.2026): histogram tahmin mavisi düz çubuk; birikimli pay koyu arduvaz eğri; eksen, ızgara, ipucu ortak kurucudan
+    const soluk = oku("--chart-muted"), veri = oku("--font");
+    const egri = seriRengi(oku, "ortalama");
+    const mavi = seriRengi(oku, "tahmin");
     const kutular = hd?.kutular ?? [];
     const kutuGen = hd?.kutu_mwh ?? (kutular.length ? kutular[0].hi - kutular[0].lo : 1);
     // v2.232: TR sayi bicimi + bosluklu ayrac — "-1.5-–1" yigilmasi biter; G4-C2: ondalık kutu genişliğinden (0,01 MWh kutu → 2 hane)
@@ -487,34 +505,27 @@ export function Dogruluk({ plantId }: { plantId: string }) {
     });
     return {
       grid: { left: 46, right: 46, top: 24, bottom: 44 }, animation: false,
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: kenar,
-        borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         valueFormatter: (v: unknown) => `${v}` },
       xAxis: [
         { type: "category", data: etiket, name: `MWh/g\u00fcn (tahmin \u2212 ger\u00e7ekle\u015fen) \u00b7 kutu ${sayiTr(kutuGen, ond)} MWh`,   // G4-C2: kutu genişliği görünür
+          ...raporTabanEkseni(oku),
           nameLocation: "middle", nameGap: 26,
-          nameTextStyle: { color: soluk, fontSize: 13 },
-          axisTick: { show: false },
-          axisLine: { lineStyle: { color: oku("--chart-baseline") || kenar } },
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 13, hideOverlap: true } },   // G4-C2: 20 kutuya kadar etiket çakışması gizlenir
+          axisLabel: { ...raporEksenYazisi(oku), hideOverlap: true } },   // G4-C2: 20 kutuya kadar etiket çakışması gizlenir   // G4-C2: 20 kutuya kadar etiket çakışması gizlenir
         // v2.232: KDF icin gizli deger ekseni — kutu KENARLARI (kumulatif pay
         // kutunun SONUNDA birikir; Solargis Fig 7.5 egriyi kenardan gecirir)
         { type: "value", min: -0.5, max: Math.max(0.5, kutular.length - 0.5),
           show: false },
       ],
       yAxis: [
-        { type: "value", splitLine: { lineStyle: { color: oku("--izgara") } },
-          axisLine: { show: false }, axisTick: { show: false },
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 13 } },
-        { type: "value", min: 0, max: 100, splitLine: { show: false },
-          axisLine: { show: false }, axisTick: { show: false },
-          axisLabel: { color: markaKoyu, fontFamily: veri, fontSize: 13,
-                       formatter: (v: number) => `%${v}` } },
+        { type: "value", ...raporDegerEkseni(oku) },
+        { type: "value", min: 0, max: 100, ...raporDegerEkseni(oku), splitLine: { show: false },
+          axisLabel: { ...raporEksenYazisi(oku), formatter: (v: number) => `%${v}` } },
       ],
       series: [
         { name: "G\u00fcn say\u0131s\u0131", type: "bar", barWidth: "58%",
           data: kutular.map((b) => b.adet),
-          itemStyle: { color: mavi, opacity: 0.88, borderRadius: [2, 2, 0, 0] },
+          itemStyle: { color: mavi },
           z: 2,
           markLine: hd?.p50 != null
             // v2.232: medyan etiketi dikeyken cubugun icinde kayboluyordu —
@@ -548,14 +559,14 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                xAxisIndex: 1, yAxisIndex: 1, z: 1,
                silent: true, symbol: "none",
                data: [[xi(0), 0], [xi(0), 100]],
-               lineStyle: { color: oku("--chart-baseline") || kenar,
-                            type: "solid" as const, width: 1.6 },
+               lineStyle: { color: oku("--chart-baseline"),
+                            type: "solid" as const, width: 1 },
                tooltip: { show: false } }]
           : []),
         { name: "Birikimli pay", type: "line", xAxisIndex: 1, yAxisIndex: 1, z: 3,
           symbol: "none",
           data: [[-0.5, 0], ...kdf.map((v, i) => [i + 0.5, v])],
-          lineStyle: { color: marka, width: 2.2 } },
+          lineStyle: { color: egri, width: 2 } },
       ],
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -755,9 +766,9 @@ export function Dogruluk({ plantId }: { plantId: string }) {
         )}
         <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "12px 0 0" }}>
           <b style={{ color: "var(--ikincil)" }}>Ne gösterir:</b>{" "}
-          her nokta bir günün tahmin hatasıdır (WMAPE); kalın yeşil çizgi 7 günlük eğilim,
+          her nokta bir günün tahmin hatasıdır (WMAPE); kalın koyu çizgi 7 günlük eğilim,
           ince gri çizgi referans tahmindir (dün aynı saat).{" "}
-          <b style={{ color: "var(--ikincil)" }}>Neye bakmalı:</b> yeşil çizgi grinin
+          <b style={{ color: "var(--ikincil)" }}>Neye bakmalı:</b> koyu çizgi grinin
           altında kaldıkça PVQuant'ın katkısı o kadar büyüktür. 24–72 saat ufkunda hatanın
           biraz daha yüksek olması normaldir; önemli olan farkın kontrollü kalmasıdır.
         </p>
@@ -790,8 +801,8 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                 <div className="kpi-et">{et}</div>
                 <div className="kpi-dg">{v == null ? "—" : yuzdeTr(v * 100, 0)}
                   <span className="t-ikincil" style={{ color: "var(--soluk)", marginLeft: 6 }}>hedef {yuzdeTr(hedef * 100, 0)}</span></div>
-                <div style={{ position: "relative", height: 6, background: "var(--yuzey2)", borderRadius: 3, margin: "8px 0 6px" }}>
-                  <div style={{ width: `${Math.min(100, (v ?? 0) * 100)}%`, height: "100%", borderRadius: 3,
+                <div style={{ position: "relative", height: 6, background: "var(--yuzey2)", margin: "8px 0 6px" }}>
+                  <div style={{ width: `${Math.min(100, (v ?? 0) * 100)}%`, height: "100%",
                     background: v != null && Math.abs(v - hedef) <= 0.05 ? "var(--basari)" : "var(--chart-p50-future)" }} />
                   <div style={{ position: "absolute", left: `${hedef * 100}%`, top: -3, width: 2, height: 12, background: "var(--metin)" }} />
                 </div>
@@ -852,7 +863,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
         {gv && (gv.durum === "ok" && gvOption && pitOption ? (
           <div style={{ marginTop: 14 }}>
             {/* 24.10: beş çip → üç ölçüt grubu (örneklem · aralık ayarının etkisi · seviyeler); sayılar ve kaynak aynı */}
-            <div className="olcut-serit" style={{ marginBottom: 12 }}>
+            <div className="olcut-serit olcut-serit-alt">
               <section className="olcut-grup" aria-label="Güvenilirlik örneklemi">
                 <div className="olcut-bas">Örneklem</div>
                 <dl className="olcut-liste">
@@ -937,7 +948,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                 <thead><tr><th>Ay</th><th>Üretim (MWh)</th><th>Sapma (MWh)</th><th>EDT borç (TL)</th><th>EDT alacak (TL)</th><th>Dengesizlik maliyeti (TL)</th><th>KÜPST (TL)</th><th title="KGÜP sapma tutarı doğuran saat sayısı: sapmanın toleransı (m × program) aştığı saatler">Tolerans dışı saat</th><th title="KGÜP sapma miktarı (KÜPSM): toleransın üstündeki sapma toplamı, MWh">KÜPSM (MWh)</th><th>Toplam (TL)</th><th>Referans (TL)</th><th>Fark (TL)</th><th>Hesaplanamayan saat</th></tr></thead>
                 <tbody className="mono">
                   {dz.aylar.map((a) => (
-                    <tr key={a.ay} title={a.kural_surumu ? `kural: ${a.kural_surumu}` : undefined}><td>{a.ay}</td><td>{sayiTr(a.uretim_mwh, 1)}</td><td>{sayiTr(a.sapma_mwh, 1)}</td>
+                    <tr key={a.ay} title={a.kural_surumu ? `kural: ${a.kural_surumu}` : undefined}><td>{a.ay}{a.on_hesap ? " (ön hesap)" : ""}</td><td>{sayiTr(a.uretim_mwh, 1)}</td><td>{sayiTr(a.sapma_mwh, 1)}</td>
                       <td>{a.edtb_tl != null ? sayiTr(a.edtb_tl) : "—"}</td><td>{a.edta_tl != null ? sayiTr(a.edta_tl) : "—"}</td>
                       <td>{a.dengesizlik_tl != null ? sayiTr(a.dengesizlik_tl) : "—"}</td>
                       <td>{a.kupst_tl != null ? sayiTr(a.kupst_tl) : "—"}</td>
@@ -949,7 +960,9 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                 </tbody>
               </table>
             </div>
-            <SaatlikDokum plantId={plantId} gun={dz.pencere_gun} />
+            {/* T4.5 (D07-04): anahtar santral × pencere — yeni santralın uzlaştırma kartı bellekten anında geldiğinde bileşen yerinde kalıyor, önceki
+                santralın açılmış saatlik dökümü (ve geç gelen yanıtı / indirme hatası) yeni santralın altında görünüyordu. Anahtar değişince sıfırdan kurulur. */}
+            <SaatlikDokum key={`${plantId}|${dz.pencere_gun}`} plantId={plantId} gun={dz.pencere_gun} />
             <p className="t-ikincil" style={{ marginTop: 10, marginBottom: 0 }}>
               {dz.toplam?.yeum && <>Piyasadan alım sınırı göstergesi ({dz.toplam.yeum.yil}): {dz.toplam.yeum.negatif_dengesizlik_mwh != null ? <>yıl içi negatif dengesizlik miktarı <b>{sayiTr(dz.toplam.yeum.negatif_dengesizlik_mwh, 1)} MWh</b> ({sayiTr(dz.toplam.yeum.saat)} hesaplanan saat; pencere {sayiTr(dz.toplam.yeum.pencere_gun ?? 0)} gün)</> : "hesaplanan saat yok"}
                 {dz.toplam.yeum.yeum_mwh != null ? <>; YEÜM {sayiTr(dz.toplam.yeum.yeum_mwh, 0)} MWh, oran <b>{yuzdeTr(dz.toplam.yeum.oran_pct ?? 0, 1)}</b></> : <>; YEÜM için Santralim › Santral ayarları'na lisanstaki yıllık üretimi girin</>}
@@ -969,6 +982,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
               Bu kart yürürlükteki kuralla yapılan bir yeniden hesaptır; EPİAŞ uzlaştırma sonucu değildir. Referans sütunu, dünün aynı saatteki üretimini program kabul eden basit referansın aynı kuralla maliyetidir; fark varsayımsaldır.
               {dz.fiyat.senaryo_saat > 0 && " Senaryo fiyatı: EPİAŞ piyasa fiyatı bağlı olmadığından EPDK 2025 yıllık ortalaması kullanılmış, sistem yönü dengede varsayılmıştır; piyasa kimliği tanımlandığında gerçek saatlik fiyat ve yönle hesaplanır."}
               {dz.kural?.belirsiz_2027 && " 1.1.2027 sonrası kural metni hukuken belirsiz; 2026 kuralı sürdürüldü."}
+              {dz.on_hesap && ` ${onHesapCumlesi(dz.on_hesap)} Bu pencerenin toplamları ön hesap içerir.`}
             </p>
             <details className="aciklama">
               <summary>Hesap yöntemi ve formüller</summary>
@@ -991,7 +1005,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
       {/* v2.503 (F-07): 12 aylık geri test — aylık tablo + karşı-olgu sütunları; istek yalnız kart açılınca (ağır sorgu) */}
       <Kart baslik="Uzlaştırma kalemleri geri testi — son 12 ay, varsayımsal yeniden hesap"
         sag={<span className="cip">{gt ? <Meta items={[`${sayiTr(gt.gun_sayisi)} gün`, gt.mekanizma && gt.mekanizma.senaryo_saat > 0 ? `senaryo fiyatı ${sayiTr(gt.mekanizma.senaryo_saat)} saat` : "fiyat: EPİAŞ"]} /> : gt === null ? "alınamadı" : "kapalı"}</span>}>
-        <details className="aciklama genis" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && gt === undefined) api.dengesizlikGeriTest(plantId).then((v) => setGt(v), () => setGt(null)); }}>
+        <details className="aciklama genis" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && gt === undefined) { const p0 = plantId; api.dengesizlikGeriTest(p0).then((v) => { if (bagdas(p0)) setGt(v); }, () => { if (bagdas(p0)) setGt(null); }); } }}>   {/* T4.5 (D07-04): yanıt yoldayken santral değiştiyse yazılmaz */}
           <summary>Aylık tablo ve kural karşılaştırmaları</summary>
           {gt === undefined ? <p className="soluk">açılınca hesaplanır…</p>
            : gt === null ? <p className="soluk">Geri test alınamadı (sunucu hatası ya da örnek kip).</p>
@@ -1070,7 +1084,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
               her mavi çubuk, günlük toplam sapması (tahmin − gerçekleşen, MWh) o aralığa
               düşen gün sayısını verir; sıfırın solu eksik, sağı fazla tahmindir. Kesikli
               çizgiler günlerin %80'inin arasında kaldığı P10 ve P90 sınırları, düz
-              çizgi medyan, yeşil eğri birikimli paydır (sağ eksen).{" "}
+              çizgi medyan, koyu eğri birikimli paydır (sağ eksen).{" "}
               <b style={{ color: "var(--ikincil)" }}>Neye bakmalı:</b> gövde sıfır
               çevresinde ne kadar dar toplanırsa tahmin o kadar güvenilirdir; sola ya da
               sağa kayma sistematik eksik ya da fazla tahminin işaretidir.
@@ -1117,7 +1131,7 @@ const BD_ISK = (
   </>);
 const GV_ISK = (
   <div aria-hidden="true">
-    <div className="olcut-serit" style={{ marginBottom: 12 }}>
+    <div className="olcut-serit olcut-serit-alt">
       {([["Örneklem", ["Gündüz saati", "Gün"]], ["Aralık ayarının etkisi", ["Genişlik", "Aralık puanı", "PIT en büyük sapma"]], ["Seviyeler", ["P10 altı", "P50 altı", "P90 altı"]]] as const).map(([bas, dtler]) => (
         <section key={bas} className="olcut-grup"><div className="olcut-bas">{bas}</div>
           <dl className="olcut-liste">{dtler.map((d) => <div key={d}><dt>{d}</dt><dd><span className="iskelet-alan iskelet-cubuk" style={{ width: 56 }} /></dd></div>)}</dl></section>))}

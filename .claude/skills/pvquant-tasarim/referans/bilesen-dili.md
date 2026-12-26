@@ -7,6 +7,39 @@ Alternatif merdiveni (önce bunlar denenır): satır içi değer → tablo özet
 anotasyonu → künye çipi → tek-yüzey kesit hücresi (TL bölümü emsali) → en son kart.
 Kart-içinde-kart (2+ seviye çerçeve/gölge) yasak.
 
+## Rapor bileşenleri — `web/src/ui/` (Faz 2, 25.12.2026)
+
+Yeniden tasarlanan her müşteri ekranı bileşenlerini buradan alır; ekranın kök öğesi `ui` sınıfını taşır (rapor yüzeyi kabı: aile, punto,
+mürekkep, odak halkası oradan gelir). Ortak stil `ui/ui.css` panel kabuğuyla iner; ekran kendi CSS'inde yalnız YERLEŞİMİNİ yazar ve ortak
+bileşenin görünüşünü kopyalamaz. Bileşenler stil içe aktarmaz (Node'da çizilir), ekranlara ve API'ye bağlanmaz.
+
+| Bileşen | Ne zaman | Ne zaman KULLANMA / kural |
+|---|---|---|
+| `Kart` | numaralı bölüm: başlık + isteğe bağlı durum etiketi, açıklama düğmesi, sağ araçlar; gövde `ui-govde` bölümleri | kart içinde kart yok; bölümü ayırmak için `ui-govde ui-ayrac` (ince çizgi) |
+| `Rozet` · `Cip` | kısa durum etiketi (1–3 sözcük): `ton="ok"` sağlıklı/tamam, `ton="uyari"` dikkat, tonsuz nötr · çerçeveli sayım çipi | cümle yazılmaz (uzun metin gerekiyorsa `sar` ya da açıklama satırı); renk yalnız anlam taşır, süs değil |
+| `Dugme` | `ana`: ekranın birincil eylemi · `kucuk`: tablo ve araç satırı | `ana` ekranda en çok bir kez; bağlantı gibi davranan eylem `ui-baglanti` |
+| `Girdi` · `Alan` | metin girdisi · etiketi ve kontrolü tek `<label>` altında toplayan alan | yer tutucu açıklama yerine geçmez; hata yalnız `hatali` + görünür neden satırı (`ui-durum hata`) |
+| `OnayKutusu` | açık rıza ve seçenek; yerel `<input type="checkbox">` basar | rol taklidi (`role="checkbox"`) yok; açıklaması uzunsa `Bilgi` etiketin DIŞINDA durur (tıklaması kutuyu değiştirmez) |
+| `Tablo` · `TabloEtiketi` | yalnız yatay kurallı veri tablosu; «Tablo 2.1 Başlık» numarası kartın numarasını izler | sayı sütunu `sayi` sınıfıyla sağa; satıra özgü ikincil bilgi sayının YANINA değil ALTINA; dar ekranda `ui-kaydir` |
+| `Bilgi` | uzun açıklama: ⓘ düğmesinin arkasındaki kutu (sayfa gövdesine bağlanır; Esc, dışarı tıklama, kaydırma kapatır) | karar için gereken bilgi kutuya saklanmaz; görünür kalır |
+| `Acilir` | seçim listesi: yalnız-seçim birleşik kutusu (klavye, yazarak atlama, gruplu seçenek) | serbest metin araması gerekmiyorsa; iki seçenekli durumda parçalı düğme ya da onay kutusu |
+
+**Rapor yapısı (Solargis PDF standardı, 26.12.2026)** — kaynak düzen: PDF'in bölüm başlığı + güçlü kuralla başlayan tablo + kutusuz «Notes:» satırı.
+
+| Bileşen | Ne zaman | Ne zaman KULLANMA / kural |
+|---|---|---|
+| `RaporYapragi` · `Bolum` | sayfa tek beyaz yapraktır; bölüm = numarasız tipografik başlık + kısa açıklama + sağda durum, altında güçlü üst kuralla başlayan içerik, en altta not satırı | kart ızgarası (2 × 2) kurulmaz; bölüm kutuya alınmaz; boş bölümde ölü boşluk bırakılmaz |
+| `OzetBandi` · `OzetOlcut` | sayfanın yönetici özeti: 3–5 ölçüt tek yüzeyde, sayı 28 px; dikkat / kritik hücrede 3 px üst çizgi + aynı hücrede durum sözcüğü | kayıt yokken kısa «kayıtlı sonuç yok»; uzun neden bölümde. Renk tek başına bırakılmaz |
+| `Durum` | nokta + sözcük (hap değil): `ok`, `dikkat`, `kritik`, `notr` (içi boş halka: bekliyor, doğrulanamadı) | sözcük her zaman yazılır; etiket gerekiyorsa `Rozet` |
+| `AdimHatti` | sıralı süreç (ör. KGÜP: tahmin → dosya → beyan → kabul): yatay eşit sütunlar, her adımda ad + durum + kısa not | sırasız liste için kullanılmaz; dar ekranda alt alta iner |
+| `ParametreTablosu` | ad · değer çiftleri (PDF Ek I): başlıksız iki sütun, her satırın altında 1 px kural | sayısal karşılaştırma için `Tablo`; uzun açıklama değerin ALTINDA (`not`) |
+| `Dipnot` · `OkBaglanti` | tablonun altındaki kutusuz not satırı (yasal ve yöntem notu) · başka sayfaya götüren oklu bağlantı (sağ altta) | renkli uyarı kutusu yok; karar için gereken bilgi dipnota saklanmaz |
+| `Rozet ton="kritik"` | hizmeti durduran sorun: sakin ton (açık zemin + kırmızı mürekkep + 1 px çerçeve) | dolu kırmızı hap yok |
+
+Eski `features/sayfalar/parcalar.tsx` (`Kart`, `Kpi`, `Sayfa` …) sınıfları müşteri panelinde `web/src/shell/rapor.css` katmanıyla aynı rapor diline çevrilir; yeni ekran onu değil
+`src/ui`'yi kullanır, eski bileşen yeni ekrana KOPYALANMAZ. Yeni bir ortak bileşen gerekiyorsa `src/ui`'ye eklenir, stili `ui.css`'e
+(`.ui` kapsamı, `ui-` öneki), dosyası `web/test/panel/dil.test.ts` listesine girer. İlk örnek ekran: `features/santralim/VeriSaha.tsx`.
+
 ## KPI kalıbı
 
 `değer (mono, tabular, birimli) + çapa (Δ hedef/dün/bant) + pencere etiketi`.
@@ -51,8 +84,10 @@ Ayna/karşılaştırma tablosu: role=table + ✓ hücrelerinde alt-metin kuralı
 
 ## Durum göstergeleri
 
-- Semantik aile: `--uyari(-metin)` / `--basari(-metin)` — koyu yüz türevleri TANIMLI
-  (v2.309); AMBER DURUM RENGİ DEĞİLDİR.
+- Semantik aileler (07.12.2026 Paket 1, jetonlar.md «Renk rolleri»): kritik `--kritik`/`--uyari(-metin)` (kırmızı, dolu rozet + tehlike) ·
+  dikkat/uyarı `--uyari-amber-*` (amber tint + mürekkep; grafik amberiyle AYRI jeton) · sağlıklı `--basari-*` (düşük doygunluk yeşil; marka değil) ·
+  eksik/doğrulanmamış nötr (`--yuzey` + `--ikincil`). Koyu yüz türevleri tanımlı. Seçim/odak rengi semantik değildir: `--vurgu` (müşteri panelinde
+  Faz 2'den beri rapor laciverti, odak `--odak`; platformda kobalt).
 - Durum çipi: nokta + mono etiket; yanıp sönme yasak; alarm rozeti yalnız okunmamış sayısı.
 - Dolu/primary düğme sayfada EN FAZLA bir; gerisi outline/ghost.
 
@@ -130,3 +165,41 @@ kısma emsali); fold üstü gerçek veri alanı / krom ≥ %50.
 Tek orkestrasyon anı (bölüm belirmesi R25: keyframe `from` ile gizleme + fill:backwards,
 statik opacity-0 YASAK — v2.391 Ö10 dersi); durum geçişi ≤200 ms; print'te animation:none;
 reduced-motion her şeyi keser.
+
+### Secici — açılır liste (26.12.2026, ürün sahibi canlı denetimi)
+- **Ne:** `web/src/ui/Secici.tsx`; yerel `select` öğesinin yerine geçer, aynı JSX sözleşmesi (çocuklar `option` / `optgroup`, `onChange` `e.target.value`).
+  İçeride `Acilir` çizer: düğme `role="combobox"` + `aria-expanded/controls/haspopup`, menü `role="listbox"`, seçenek `role="option"`
+  + `aria-selected`; ok / Home / End / Enter / boşluk / Esc, yazarak atlama, dışarı tıklama; menü gövdeye bağlıdır (kart ve kaydırma
+  kabı kırpamaz), altta yer yoksa yukarı açılır, genişlik düğmeyi izler.
+- **Görünüm:** IBM Plex Sans, ≥ 12 px; 2 px köşe; 1 px kenar (`--kenar-kontrol` düğme, `--menu-kenar` menü); düz yüzey (`--kart` / `--menu-zemin`);
+  gölge jetondan (`--golge-menu: none`); etkin satır `--menu-etkin` + 2 px `--odak` iç çizgi (sakin arduvaz, parlak mavi yok); seçili satırda ✓.
+- **Kapsam kuralı (istisna):** `.ui-acilir` ve `.ui-menu` kuralları `.ui` kabının DIŞINDA da geçerlidir — kabuk (santral seçimi) ve henüz
+  rapor yüzeyine taşınmamış ekranlar aynı seçiciyi kullanır. **Müşteri panelinde ve platformda yerel `select` kalmadı**; bekçi
+  `test/panel/secici.test.ts` (features/ ve shell/ taraması; vitrin ve giriş dışarıda) ve `platform-solargis.test.ts` (platformda 14 seçici).
+- **Ne zaman KULLANMA:** çok seçimli liste (ayrı bileşen gerekir), 200+ seçenek (arama kutusu gerekir), vitrin / giriş yüzleri.
+
+### Denetim kaydı — teknik tablo (26.12.2026)
+- `Kuruluş › Denetim izi`: dört sütun (Zaman · İşlem · Kullanıcı · Ayrıntı), başlık satırı sabit (`.tablo-sabit` kaydırma kabı), işlem adı
+  sözlükten (`eylemAdi`) ve kod ikincil satırda (`.dk-kod`); ayrıntı `lib/denetimOzet.ts` ile tek özet satırı (öncelikli ≤ 3 alan, kısaltma yok)
+  + çok alanlı kayıtta `Ayrıntı (n alan)` açılır listesi (Ek I iki sütun, her satırın altında 1 px kıl çizgi). Hiçbir alan atılmaz.
+- Platform (`/yonetim` › Denetim izi ve Genel bakış › Son işlemler) aynı dili konuşur: beş sütun (Zaman · İşlem · Aktör · Müşteri · Ayrıntı); kapsam ve
+  eylem kodu işlem adının, IP aktörün, nesne türü ve kimliği müşterinin altında ikincil satırda; aynı özetleyici, aynı açılır Ek I listesi.
+  Sütun planı sabit (`platform.css .plat-dk`): 1440 px'te kesilme ve yatay kaydırma yok. Eski `AyrintiCipleri` çip bileşeni kaldırıldı.
+
+### Uzun tablolar — sabit başlık (26.12.2026)
+- Sayfa akışında uzayan tablolar (`Denetim izi`, `Olay kaydı`, `Mutabakat kalemleri`, portföy santral / risk / netleşme tabloları) `grafik-kaydir
+  tablo-sabit` kabında: en çok `min(62vh, 640px)`, kendi kaydırması, `thead th` `position: sticky; top: 0`. Üst ve alt kural iç gölgeyle
+  (`inset 0 1px / -1px`) çizilir ki kaydırırken kaybolmasın. Platform liste tabloları da aynı kabı kullanır (kurallar `:where(.kabuk)`).
+
+### Platform rapor parçaları — `web/src/features/yonetim/` (26.12.2026)
+- **`DurumBandi` + `BantHucre`** (`bant.tsx`): tek satırda hizalı durum hücreleri (sağlık şeritleri, hüküm satırı). Hücrenin solunda 2 px anlam
+  çizgisi (`ok` / `dikkat` / `kritik` / `notr`), üstte küçük ad, altta durum sözcüğü; bantlar kıl çizgiyle ayrılır. Hap etiketi KULLANILMAZ.
+  `onClick` verilirse bandın tamamı düğmedir ve sağında oklu hedef metni durur.
+- **`DurumHucre`**: bileşen / boyut hükmü ızgarası (`plat-hucreler s3 | s5`): ad (mikro etiket), durum sözcüğü (sözlükten), gerekçe.
+- **`Olcut`** (`ortak.tsx`): eski ölçüt kartının girdileriyle `OzetOlcut` çizer; `ton="uyari"` 3 px dikkat çizgisidir (dolgu ve renkli sayı yok).
+- **`Hata` / `Bildirim`**: kutusuz not satırı, solda 2 px çizgi, `role="alert"` / `role="status"`. **`GeriBag`**: detaydan listeye dönüş.
+- **`TekSeferlik`**: bir kez gösterilen sır (davet bağlantısı, geçici parola, kurtarma kodları): köşesiz kutu, 1 px güçlü çerçeve, solda 3 px uyarı çizgisi.
+- **Ton** uçtan gelen hizmet durumu kodundan sözlük yoluyla türetilir (`yardimci.ts durumTonu`); arayüz hüküm üretmez, bilinmeyen kod nötrdür.
+- **Kimlik işareti** kabuğun parçasıdır (`PlatformKabugu.tsx`): mercan üst kural + dolu bant + üst çubuk etiketi; sayfalar ayrıca rozet basmaz.
+- **Ne zaman KULLANMA:** müşteri panelinde (oradaki eşleri `Durum`, `OzetBandi`, `AdimHatti`); platformda kipli pencere ya da çekmece açmak için
+  (onay ve yeniden doğrulama satır içi paneldir: `Kart className="plat-onay"`).

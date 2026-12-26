@@ -1,9 +1,10 @@
 import { Suspense, lazy, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { cikis, oturumDusunce_kaydet } from "./api/client";
+import { cikis, oturumDegisince, oturumDusunce_kaydet, oturumGecisiBitti, oturumKapaninca, secimYaz } from "./api/client";
 import { Vitrin } from "./features/vitrin/Vitrin";
 import { Yontem } from "./features/vitrin/Yontem";
 import type { SayfaId } from "./shell/Kabuk";
 import { SAYFALAR } from "./shell/Kabuk";
+import { sayfaKimligi } from "./shell/sayfaKimligi";   // F2_02: veriden gelen sayfa kimliği (API yanıtı, adres çubuğu) geçerli kimliğe çözülür
 import { GRUPLAR, SANTRALSIZ } from "./shell/gruplar";   // v2.608 (F5-A): santral seçimi gerektirmeyen sayfalar tek kaynaktan; 18.11: ön yükleme sırası yan menü sırası
 import { Sayfa, SayfaIskeleti } from "./features/sayfalar/parcalar";   // 18.11 gezinme (Parti A #1): geçiş iskeleti hedef sayfanın başlığıyla
 import { api, yeniSurumVar } from "./api/client";   // 19.11 Bulgu 7
@@ -44,7 +45,16 @@ function tembel<P extends object>(yukle: () => Promise<ComponentType<P>>) {
   }
   return Object.assign(Bilesen, { onYukle, /** 18.11 gezinme (Parti A #1): parça inmiş mi — soğuksa geçişte hedef başlıklı iskelet basılır */ hazirMi: () => hazir !== null });
 }
-const Kabuk = tembel(() => import("./shell/Kabuk").then((m) => m.Kabuk));
+/** Faz 2 (25.12.2026): müşteri panelinin yazı tipi IBM Plex Sans. @font-face kuralları kendi tembel parçasındadır (shell/panelStil.ts) ve panel kabuğu
+ *  çizilmeden önce iner; vitrin, giriş ve platform yüklemez. Yazılar inene dek kabuk en çok 1,2 sn bekler (giriş ekranıyla aynı kalıp), sonra yine açılır. */
+function panelYazilari(): Promise<unknown> {
+  return import("./shell/panelStil").then(() => {
+    if (typeof document === "undefined" || !document.fonts?.load) return;
+    const yukle = Promise.all(["400", "500", "600", "700"].map((a) => document.fonts.load(`${a} 15px 'IBM Plex Sans'`, "Aa ğşİ"))).catch(() => {});
+    return Promise.race([yukle, new Promise((coz) => window.setTimeout(coz, 1200))]);
+  });
+}
+const Kabuk = tembel(() => Promise.all([import("./shell/Kabuk"), panelYazilari()]).then(([m]) => m.Kabuk));
 const Santralim = tembel(() => import("./features/santralim/Santralim").then((m) => m.Santralim));
 const GenelBakis = tembel(() => import("./features/genel/GenelBakis").then((m) => m.GenelBakis));   // v2.608 (Faz 5 F5-B): varsayılan açılış
 const Tahminler = tembel(() => import("./features/sayfalar/Tahminler").then((m) => m.Tahminler));
@@ -61,7 +71,6 @@ const Aylik = tembel(() => import("./features/sayfalar/Aylik").then((m) => m.Ayl
 const VeriYukleme = tembel(() => import("./features/sayfalar/Digerleri").then((m) => m.VeriYukleme));
 const Kalibrasyon = tembel(() => import("./features/sayfalar/Digerleri").then((m) => m.Kalibrasyon));
 const Raporlar = tembel(() => import("./features/sayfalar/Digerleri").then((m) => m.Raporlar));
-const Portfoy = tembel(() => import("./features/sayfalar/Portfoy").then((m) => m.Portfoy));
 const Kurulus = tembel(() => import("./features/sayfalar/Kurulus").then((m) => m.Kurulus));   // 26.10 Faz 6
 const Hakkinda = tembel(() => import("./features/sayfalar/Hakkinda").then((m) => m.Hakkinda));
 /** 24.10 performans turu: panel açılınca öteki sayfa parçaları BOŞ ZAMANDA sırayla indirilir — ilk ziyarette
@@ -71,7 +80,7 @@ const Hakkinda = tembel(() => import("./features/sayfalar/Hakkinda").then((m) =>
  *  başlığı 150–180 ms). Artık HER sayfanın parçası (SAYFALAR ile aynı kaynaktan; test pini) yan menü sırasıyla + ECharts
  *  (grafik sayfaları artık onu beklemez, ama görünür grafik gelince hazır olsun diye Santralim'den hemen sonra). */
 const PARCALAR: Record<SayfaId, { onYukle: () => Promise<unknown>; hazirMi: () => boolean }> = {
-  genel: GenelBakis, portfoy: Portfoy, santralim: Santralim, tahminler: Tahminler, aylik: Aylik, dogruluk: Dogruluk,
+  genel: GenelBakis, santralim: Santralim, tahminler: Tahminler, aylik: Aylik, dogruluk: Dogruluk,
   kalibrasyon: Kalibrasyon, veri: VeriYukleme, raporlar: Raporlar, kgup: Kgup, portfoyler: Portfoyler, mutabakat: Mutabakat,
   finans: FinansalEtki, sayac: Sayac, olaylar: Olaylar, takvim: Takvim, paylasim: Paylasim, kurulus: Kurulus, hakkinda: Hakkinda,
 };
@@ -93,7 +102,7 @@ function parcalariOnyukle() {
 /** 18.11 gezinme (Parti A #1): parça inerken içerik alanı — hedef sayfanın gerçek başlığı + genel iskelet (sayfaya özel iskelet
  *  parçanın içinde; o gelince yerine oturur). Başlık çubuğu yok (bas={false}): başlık zaten gerçek. Parça inince sayfa bileşeni
  *  tembel() sayesinde eşzamanlı çizilir — yeni Suspense sınırı askıya almaz, boş kare yok. */
-const GECIS_BASLIK: Partial<Record<SayfaId, string>> = { dogruluk: "Doğruluk karnesi", kgup: "Üretim programı (KGÜP)", portfoyler: "Portföy yönetimi" };   // h1'i yan menü adından farklı sayfalar (test: sayfa dosyasında aynı metin); Santralim'in h1'i santral adı
+const GECIS_BASLIK: Partial<Record<SayfaId, string>> = { dogruluk: "Doğruluk karnesi", kgup: "Üretim programı (KGÜP)" };   // Faz 3 tur 2 P7: Portföy h1 = yan menü adı   // h1'i yan menü adından farklı sayfalar (test: sayfa dosyasında aynı metin); Santralim'in h1'i santral adı
 function GecisIskeleti({ sayfa, santralAd }: { sayfa: SayfaId; santralAd: string }) {
   const ad = sayfa === "santralim" ? santralAd : GECIS_BASLIK[sayfa] ?? SAYFALAR.find((s) => s.id === sayfa)?.ad ?? "";
   return <Sayfa baslik={ad}><SayfaIskeleti kpi={4} kart={2} bas={false} /></Sayfa>;
@@ -115,13 +124,21 @@ function SantralYok() {
   );
 }
 
+/** T4.5: müşteri panelini çizmeyen yollar (App'in alt kısmındaki dallarla aynı liste). */
+function ozelYol(): boolean {
+  const y = window.location.pathname;
+  return y === "/yonetim" || y.startsWith("/yonetim/") || y === "/yontem" || y === "/parola-yenile" || new URLSearchParams(window.location.search).has("vitrin");
+}
+
+const SAYFA_KIMLIKLERI: readonly SayfaId[] = SAYFALAR.map((s) => s.id);
+
 /** v2.525 (B16): «#takvim/<santral>» → {sayfa, santral}; bilinmeyen sayfa adı yok sayılır */
 function hashBaglanti(): { sayfa?: SayfaId; santral?: string } {
-  const h = window.location.hash.replace(/^#\/?/, "");
+  const h = window.location.hash.replace(/^#\/?/, "").split("?")[0];   // Faz 3 tur 2 P7: #kgup/<santral>?portfoy=&senaryo= — sorgu sayfaya kalır (Kgup önizleme)
   if (!h) return {};
-  const [sayfa, santral] = h.split("/");
-  const bilinen = SAYFALAR.some((s) => s.id === sayfa);
-  return { sayfa: bilinen ? (sayfa as SayfaId) : undefined, santral: santral && /^[A-Za-z0-9-]{1,40}$/.test(santral) ? santral : undefined };
+  const [ham, santral] = h.split("/");
+  const sayfa = sayfaKimligi(ham, SAYFA_KIMLIKLERI);   // F2_02: kaldırılmış kimlik (eski «#portfoy» yer imi) bugünkü sayfasına çözülür; bilinmeyen yok sayılır
+  return { sayfa: sayfa ?? undefined, santral: santral && /^[A-Za-z0-9-]{1,40}$/.test(santral) ? santral : undefined };
 }
 
 export default function App() {
@@ -152,6 +169,39 @@ export default function App() {
     });
     return () => oturumDusunce_kaydet(null);
   }, []);
+  // T4.4 (D07-02): oturum kapanınca (gönüllü çıkış ya da 401 düşüşü — ikisi de cikis() üzerinden) santral seçimi, santral listesi ve
+  // adresteki santral kimliği sıfırlanır. Sonraki kullanıcı önceki kuruluşun santral kimliğiyle tek istek atmaz; seçim yeni listeden gelir.
+  const [listeHazir, setListeHazir] = useState(false);
+  useEffect(() => oturumKapaninca(() => {
+    setPlantId(""); setSantraller([]); setListeHazir(false);
+    if (window.location.pathname === "/" && window.location.hash.includes("/"))
+      history.replaceState(history.state, "", window.location.hash.split("/")[0]);
+  }), []);
+  // T4.5 (D07-03): oturumu BAŞKA SEKME değiştirdi (çıkış, başka kullanıcının girişi, görüntüleme kipi başlangıcı / bitişi). İstemci bu sekmenin
+  // eski belleğini ve isteklerini kapattı ve geçiş kilidini kurdu; burada eski GÖRÜNÜM kapanır. İki adım:
+  //  (1) `perde`: panel / giriş dalı o çizimde HİÇBİR ŞEY basmaz. Bu çizim askıya alınamaz (tembel parça yok), bu yüzden eski kuruluşun kabuğu
+  //      ve sayfaları — bütün durumlarıyla — hemen sökülür; ekranda eski kuruluşun bilgisi yeni parça / veri beklenirken kalmaz.
+  //  (2) perde çiziminin yerleşim etkisinde kilit açılır ve hedef görünüm kurulur: depoda geçerli oturum varsa panel SIFIRDAN takılır (liste onun
+  //      jetonuyla istenir, seçim listeden gelir), yoksa giriş ekranı.
+  // Özel yollar (/yonetim, /yontem, /parola-yenile, ?vitrin) müşteri panelini çizmez: orada yalnız seçim sıfırlanır ve kilit açılır; `girdi`
+  // değişmez, müşteri ucu çağrılmaz (platform sekmesi görüntüleme başlatınca kendi içinde müşteri paneli istekleri atmasın).
+  const [perde, setPerde] = useState(false);
+  useEffect(() => oturumDegisince((oturumVar) => {
+    oturumKusagi.current++;
+    setPlantId(""); setSantraller([]); setListeHazir(false);
+    if (window.location.pathname === "/" && window.location.hash.includes("/"))
+      history.replaceState(history.state, "", window.location.hash.split("/")[0]);
+    if (!ozelYol()) {
+      setGirdi(oturumVar);
+      if (!oturumVar) { setGorunum("giris"); setGirisNo((n) => n + 1); }
+    }
+    setPerde(true);
+  }), []);
+  useLayoutEffect(() => {
+    if (!perde) return;
+    oturumGecisiBitti(); setPerde(false);
+    if (girdi && !ozelYol()) santralYenile();
+  }, [perde]);   // eslint-disable-line react-hooks/exhaustive-deps -- yalnız perde çiziminden sonra; girdi o çizimde hedef değerindedir
   // 19.10: giriş ekranı URL değil durum — vitrinden girişe geçiş geçmişe kayıt düşmüyordu, tarayıcının Geri tuşu
   // vitrine dönmek yerine siteden çıkıyordu. Geçiş aynı adrese bir kayıt ekler; Geri/İleri kaydın durumunu izler.
   const giriseGec = () => {
@@ -167,13 +217,16 @@ export default function App() {
 
   const santralYenile = () => {
     api.santraller().then((l) => {
-      setSantraller(l);
+      setSantraller(l); setListeHazir(true);
       // v2.353: liste BOŞSA da seçim temizlenir. Eski hâlinde `l.length &&`
       // koşulu yüzünden boş listede hiçbir şey olmuyor, geçersiz kimlik asılı
       // kalıyordu; son santral arşivlenince de aynı tuzak doğardı.
+      // T4.5: seçim boşsa (oturum bu sekmeye başka sekmeden geldi) önce GEÇERLİ oturumun ortak depodaki seçimine bakılır — öteki sekmede
+      // seçilmiş santral ilk santralla ezilmesin. Depodaki değer de listede yoksa (yabancı / eski) ilk santral.
+      let kayitli = ""; try { kayitli = localStorage.getItem("pvq_plant") ?? ""; } catch { /* depo yok */ }
       setPlantId((mevcut) =>
-        l.some((x) => x.id === mevcut) ? mevcut : (l.length ? l[0].id : ""));
-    }).catch(() => {});
+        l.some((x) => x.id === mevcut) ? mevcut : l.some((x) => x.id === kayitli) ? kayitli : (l.length ? l[0].id : ""));
+    }).catch(() => { setListeHazir(true); });   // liste alınamadıysa eski davranış: kapı metni görünür (sonsuz boş alan olmaz)
   };
   useEffect(() => { if (girdi) santralYenile(); }, [girdi]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (girdi) parcalariOnyukle(); }, [girdi]);
@@ -207,13 +260,20 @@ export default function App() {
     if (PARCALAR[s].hazirMi()) gec();
     else { setBekleyen(s); PARCALAR[s].onYukle().catch(() => {}).then(() => { if (seciliRef.current === s) gec(); }); }
   }, []);
+  // F2_02 (24.12.2026): Genel bakış kartları ayrıntı sayfasının kimliğini SUNUCUDAN alır. Sunucu kuruluş geneli satırında kaldırılmış `portfoy`
+  // kimliğini gönderiyordu; sayfaSec onu denetlemeden `PARCALAR[s].hazirMi` ile okuyup çöküyordu («Portföy» düğmesi). Veriden gelen kimlik önce
+  // çözülür: eski kimlik bugünkü sayfasına gider, tanınmayan kimlikte geçiş yapılmaz.
+  const veridenSayfaSec = useCallback((ham: string) => { const s = sayfaKimligi(ham, SAYFA_KIMLIKLERI); if (s) sayfaSec(s); }, [sayfaSec]);
   // v2.353: kalıcılık TEK yerde — seçim nereden değişirse değişsin (kullanıcı
   // tıklaması, otomatik ilk santral, son santral arşivlenince boşalma) depo
   // izler. Eskiden yalnız elle seçim yazıyordu; otomatik geçişler kaydolmuyordu.
+  // T4.5 (D07-03): yazma ve silme secimYaz üzerinden — sekme depodaki oturumun sekmesi değilse (başka sekme oturumu değiştirdi) ortak seçime
+  // dokunulmaz. Boş seçim yalnız liste GELDİKTEN sonra silinir (liste boş / son santral arşivlendi); oturum kapanırken silmeyi cikis() yapar,
+  // başka sekmenin oturumuna geçerken ise seçim silinmez (o oturumun öteki sekmede yaptığı seçimdir).
   useEffect(() => {
-    if (plantId) localStorage.setItem("pvq_plant", plantId);
-    else localStorage.removeItem("pvq_plant");
-  }, [plantId]);
+    if (plantId) secimYaz("pvq_plant", plantId);
+    else if (listeHazir) secimYaz("pvq_plant", null);
+  }, [plantId, listeHazir]);
   // v2.525 (P10 B16): derin bağlantı — adres çubuğu #sayfa/santral'ı izler (panelde, yonetim/yontem dışında; replaceState: geçmişe kayıt eklemez, elle yazılan/yapıştırılan adres sayfayı seçer)
   useEffect(() => {
     if (!girdi || window.location.pathname !== "/") return;
@@ -242,6 +302,8 @@ export default function App() {
   // müşteriye göstermeden önce kendi gözünle denetle; "Panele giriş" adresi temizler).
   else if (new URLSearchParams(window.location.search).has("vitrin"))
     icerik = <Vitrin onPanel={() => { window.location.search = ""; }} />;
+  else if (perde)
+    icerik = null;   // T4.5: oturum başka sekmede değişti — eski görünüm bu çizimde sökülür (yukarıdaki açıklama)
   else if (!girdi)
     icerik = gorunum === "vitrin"
       ? <Vitrin onPanel={giriseGec} />   // v2.81
@@ -265,11 +327,11 @@ export default function App() {
           uç çağırır ve boş kimlikte 404/asılı istek üretirdi. Portföy istisna:
           santral eklemenin ikinci yolu orada. */}
       {/* v2.608 (F5-A): santral seçimi gerektirmeyen sayfalar kapıdan muaf */}
-      {!plantId && !SANTRALSIZ.includes(sayfa) && <SantralYok />}
-      {sayfa === "portfoy" && <Portfoy onSec={(id) => { santralSec(id); sayfaSec("santralim"); }} />}
+      {/* T4.4: seçim çıkışta sıfırlandığı için liste gelene dek «santral eklenmedi» DENMEZ (yanlış hüküm olurdu); liste gelince ya seçim ya kapı */}
+      {listeHazir && !plantId && !SANTRALSIZ.includes(sayfa) && <SantralYok />}
       {sayfa === "portfoyler" && <Portfoyler />}   {/* v2.595 (Faz 3 F3-H): santral seçimi gerektirmez */}
       {sayfa === "kurulus" && <Kurulus santralYenile={santralYenile} />}   {/* 26.10 Faz 6 */}
-      {plantId && sayfa === "genel" && <GenelBakis plantId={plantId} git={sayfaSec} />}   {/* v2.608 (Faz 5 F5-B) */}
+      {plantId && sayfa === "genel" && <GenelBakis plantId={plantId} git={veridenSayfaSec} />}   {/* v2.608 (Faz 5 F5-B) */}
       {plantId && sayfa === "santralim" && <Santralim plantId={plantId} ad={santralAd} />}   {/* 17.11: iskelet başlığı gerçek adla anında */}
       {plantId && sayfa === "veri" && <VeriYukleme plantId={plantId}
         santralimeGit={() => sayfaSec("santralim")}
@@ -282,7 +344,7 @@ export default function App() {
       {plantId && sayfa === "takvim" && <Takvim plantId={plantId} />}
       {plantId && sayfa === "olaylar" && <Olaylar plantId={plantId} />}
       {plantId && sayfa === "mutabakat" && <Mutabakat plantId={plantId} />}
-      {plantId && sayfa === "finans" && <FinansalEtki plantId={plantId} />}
+      {plantId && sayfa === "finans" && <FinansalEtki plantId={plantId} santraller={santraller} onSantral={santralSec} />}
       {plantId && sayfa === "sayac" && <Sayac plantId={plantId} />}
       {plantId && sayfa === "aylik" && <Aylik plantId={plantId} />}
       {plantId && sayfa === "raporlar" && <Raporlar plantId={plantId} />}

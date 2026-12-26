@@ -1,7 +1,7 @@
 """Uzlaştırma kalemleri simülatörü — EDT (DUY m.110(1)-(2)) ve KÜPST (m.110(3)-(6)); kural TARİHE göre (kurallar.py, F-01).
 
-Saatlik (uzlaştırma dönemi u = saat, m.91(1) değişmedi; 15 dakikaya geçen yalnız DGP «ç» alt dönemi (m.91(2), Geçici 40: 1.1.2027'den önce
-başlamaz) — o zaman SMF_N/SMF_P çeyrek SMF'lerin max/min'i olur; 2026'da saat içinde tek SMF var, SMF_N = SMF_P = saatlik SMF — çıkarım, metinde açık hüküm yok):
+Saatlik (uzlaştırma dönemi u = saat, m.91(1) değişmedi; 15 dakikaya geçen yalnız DGP «ç» alt dönemi (m.91(2), Geçici 40: 1.1.2028'den önce
+başlatılmaz) — o zaman SMF_N/SMF_P çeyrek SMF'lerin max/min'i olur; 2026'da saat içinde tek SMF var, SMF_N = SMF_P = saatlik SMF — çıkarım, metinde açık hüküm yok):
   EDM = gerçekleşen − piyasa pozisyonu (pozisyon verilmezse KGÜP; MWh).
   2025 rejimi (≤31.12.2025): P(−) = max(PTF, SMF)·(1+k); P(+) = min(PTF, SMF)·(1−l); k = l = 0,03.
   2026 rejimi (≥1.1.2026): P(−) = max(V, PTF, SMF_N)·(1+k_yön); max(PTF, SMF_N) = AFL ise P(−) = AFL·1,05·(1+k_yön) [AFL dalı].
@@ -17,7 +17,7 @@ KÜPST: UDÜPS = |UEVM − BUDÜP| (≤31.10.2026) ya da |(UEVM − UEÇM) − B
 Aylık (m.110(1)): 2025 tek net EDT; 1.1–18.10.2026 EDTA = max(ΣEDT(+);0), EDTB = ΣEDT(−) − min(ΣEDT(+);0);
   19.10.2026'dan dönem bazında (B borcu alacakla netleşmez): EDTA = Σ max(EDT(+);0), EDTB = ΣEDT(−) − Σ min(EDT(+);0).
 EDT ve KÜPST hiçbir yerde tek sayı olarak sunulmaz; toplam yalnız «uzlaştırma kalemleri toplamı» (toplam_maliyet = kayıp + KÜPST).
-DSG (dsg_saatlik): üye PH = max(UEVM, satış); eşik tarihe göre (%10 → %5); eşik altı grup içinde netleşir, aşan bireysel EDT DST faturasına girer
+DSG (dsg_saatlik): üye PH = max(UEVM, satış); eşik tarihe göre (%10 → %5 → 1.1.2027'den %4,9); eşik altı grup içinde netleşir, aşan bireysel EDT DST faturasına girer
   (üyeye aktarımı sözleşmesel); KÜPST üye bazında toplanır, netleşmez (DUY m.110(3)-(4)). v2.537 DK-255: docstring güncel davranışa çekildi.
 Teminat: son 3 ayın en yüksek aylık EDT(−) × risk katsayısı — sadeleştirilmiş gösterge, Teminat U&E ile doğrulanmadı.
 Kıyas: iki program (ör. referans vs PVQuant) → aylık kalem farkı (kolon adı 'kurtarilan_tl' API sözleşmesidir; ekranda «referansa göre fark»).
@@ -33,16 +33,17 @@ import numpy as np
 import pandas as pd
 
 from pvquant.ext.turkiye import kurallar as kr
-# v2.535 dayanak künyeleri [DUY, KARAR_13025, KARAR_14029, KARAR_14030, KARAR_14907, KARAR_14911, KARAR_13869, AFL_UE, TUE, TOPLAYICI, YAZ_SAATI] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
+# v2.535 dayanak künyeleri [DUY, KARAR_13025, KARAR_14029, KARAR_14030, KARAR_14907, KARAR_14911, KARAR_13869, KARAR_15046, AFL_UE, TUE, TOPLAYICI, YAZ_SAATI] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'Karar 13025: EPDK Kurul Kararı 13025 (KÜPST 2025), RG 17.12.2024-32755; '
     'Karar 14029: EPDK Kurul Kararı 14029 (KÜPST 2026), RG 29.12.2025-33122; '
     'Karar 14030: EPDK Kurul Kararı 14030 (yöne bağlı k/l, 1.1.2026), RG 29.12.2025-33122; '
     'Karar 14907: EPDK Kurul Kararı 14907 (KÜPST, 1.11.2026 çıkarım), RG 19.10.2026-33405; '
     'Karar 14911: EPDK Kurul Kararı 14911 (DUY m.110 V = 100 TL/MWh), RG 19.10.2026-33405; '
     'Karar 13869: EPDK Kurul Kararı 13869 (DSG üye dengesizlik oranı %5), RG 18.10.2025-33051; '
+    "Karar 15046: EPDK Kurul Kararı 15046 (19.11.2026; DSG üye dengesizlik oranı %4,9, 1.1.2027'den), RG 05.12.2026-33451; "
     "AFL U&E: GÖP ve DGP'de Asgari ve Azami Fiyat Limitlerinin Belirlenmesine İlişkin Usul ve Esaslar, Karar 5629-16, RG 21.06.2015-29393; Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213; "
     'Teminat U&E: Teminat Usul ve Esasları, Karar 6282-3, RG 28.05.2016-29725; son değişiklik Karar 14954, RG 21.10.2026-33407; '
     'Toplayıcılık Yön.: Elektrik Piyasasında Toplayıcılık Faaliyeti Yönetmeliği, RG 17.12.2024-32755; değişiklik RG 29.12.2025-33122; '
@@ -153,7 +154,7 @@ def saatlik(kgup_mwh: pd.Series, gerceklesen_mwh: pd.Series, ptf: pd.Series, smf
                          "pozitif_gelir": edt_poz, "negatif_gider": edt_neg,          # eski kolon adları (API/rapor uyumu)
                          "referans_gelir": referans_gelir, "gerceklesen_gelir": gerceklesen_gelir,
                          "dengesizlik_maliyeti": kayip, "kupsm": kupsm, "kupst_m": m, "kupst_n": n, "kupst": kupst_s,
-                         "toplam_maliyet": toplam, "kural_surumu": prm["surum"].values, "rejim": f["rejim"], "durum": durum,   # YB-1 (15.11.2026): etiket KÜPST çerçevesinden — LÜY istisnası / portföy koşulunu taşır; fiyat çerçevesi (f) bayrağı bilmez
+                         "toplam_maliyet": toplam, "kural_surumu": prm["surum"].values, "kural_surumu_tam": prm["surum_tam"].values, "rejim": f["rejim"], "durum": durum,   # YB-1 (15.11.2026): etiket KÜPST çerçevesinden — LÜY istisnası / portföy koşulunu taşır; fiyat çerçevesi (f) bayrağı bilmez
                          "belirsiz_2027": f["belirsiz_2027"], "net_sapma": net, "uecm": uecm.values})   # v2.532: net sapma bayrağı ve UEÇM (MWh)
 
 
@@ -210,29 +211,76 @@ def dsg_netlestir(programlar: dict[str, pd.Series], gerceklesenler: dict[str, pd
     return K, G
 
 
+def _esik_dilimleri(idx: pd.DatetimeIndex, esik: pd.Series, sabit_kaynak: str | None = None) -> list[dict]:
+    """M2 (P6-20261222-V2) — SAF. Dönemdeki DSG üye eşiği dilimleri: ardışık saatlerde eşik aynı kaldıkça tek dilim. Her dilim
+    {bas, bit (İstanbul takvim günü, ikisi de DAHİL), esik (None → eşik yok), kaynak (o dilimin kendi saatinden dayanak), saat}.
+    Seçim teslim saatinin İstanbul gününe göredir (UTC gününe göre değil). `sabit_kaynak` ("parametre") verilirse eşik dışarıdan gelmiştir."""
+    if idx is None or len(idx) == 0:
+        return []
+    yerel = idx.tz_convert(kr.IST) if idx.tz is not None else idx.tz_localize("UTC").tz_convert(kr.IST)
+    out: list[dict] = []
+    for ts, gun, e in zip(idx, yerel.date, esik.values):
+        deger = None if pd.isna(e) else float(e)
+        if out and out[-1]["esik"] == deger:
+            out[-1]["bit"] = gun.isoformat(); out[-1]["saat"] += 1
+            continue
+        out.append({"bas": gun.isoformat(), "bit": gun.isoformat(), "esik": deger,
+                    "kaynak": sabit_kaynak if sabit_kaynak is not None else kr.kural(ts).dsg_dayanak, "saat": 1})
+    return out
+
+
 DAGITIM_ANAHTARLARI = ("sapma", "esit", "uretim")   # 29.10: grubun EDT'sinin üyelere paylaşımı — sözleşmesel parametre
 DAGITIM_ETIKET = {"sapma": "sapma payına göre", "esit": "eşit", "uretim": "üretime göre"}
+
+
+def _dsg_surum_tam(surum_tam: pd.Series, esik: pd.Series) -> list[str]:
+    """M4 (P6-20261222-V2): saatlik TAM kural kimliği — sicilin o saatteki `surum_tam`ının (EDT+KÜPST+AFL) DSG parçası hesapta UYGULANAN eşikle yeniden yazılır.
+    Eşik sicilden geldiyse sonuç `Kural.surum_tam` ile aynıdır; dışarıdan verildiyse (ör. toplayıcı: eşik yok → `dsg-yok`) kimlik gerçekte uygulanan değeri taşır."""
+    onbellek: dict[tuple[str, str], str] = {}
+    out = []
+    for s, e in zip(surum_tam.astype(str).values, esik.values):
+        et = kr.dsg_etiketi(None if pd.isna(e) else float(e))
+        a = (s, et)
+        if a not in onbellek:
+            onbellek[a] = s.rsplit("+", 1)[0] + "+" + et
+        out.append(onbellek[a])
+    return out
 
 
 def dsg_saatlik(programlar: dict[str, pd.Series], gerceklesenler: dict[str, pd.Series], ptf: pd.Series, smf: pd.Series, *,
                 yon=None, segmentler: dict[str, str | None] | None = None, pozisyonlar: dict[str, pd.Series] | None = None,
                 esik_oran: float | None = None, ariza_sayilari: dict[str, int] | None = None,
                 luy_istisnalar: dict[str, bool] | None = None,
-                dagitim_anahtari: str = "sapma") -> dict:
-    """F-08 (v2.502) — DSG netleşmesi, DUY m.111(3)-(5) + Karar 13869: her üye için PH = max(UEVM, satış) (saf satıcı GES: max(A, F));
+                dagitim_anahtari: str = "sapma", uecm: dict[str, pd.Series] | None = None,
+                katsayilar: dict[str, "Katsayilar | None"] | None = None, uevcb: dict[str, list[dict]] | None = None) -> dict:
+    """F-08 (v2.502) — DSG netleşmesi, DUY m.111(3)-(5) + Karar 13869: her üye için PH = max(NAM, NSM) (PK-03; UEÇM yoksa saf satıcı GES: max(A, F));
     üyenin |EDM|'sinin esik × PH kadarı grupta netleşir, aşan kısım üyenin kendi P(−)/P(+)'sıyla bireysel kalır; grubun net EDM'si
-    grup fiyatıyla (aynı saatlik birim fiyat). Eşik tarihe göre kural tablosundan (%10 → %5 — 2026+ için grupta sayılan payın %5 alınması yorumdur; 2027 varsayım) ya da esik_oran.
+    grup fiyatıyla (aynı saatlik birim fiyat). Eşik tarihe göre kural tablosundan (%10 → %5 → 1.1.2027'den %4,9, Karar 15046 — grupta sayılan payın oran × PH alınması yorumdur; 2027'de belirsiz olan dengesizlik FORMÜLÜDÜR, oran değil) ya da esik_oran.
+    M2 (22.12.2026): `esik_kaynak` eşik alanıyla AYNI saate (son saat) aittir; dönem birden çok eşik içeriyorsa `esik_dilimleri` her dilimi (İstanbul günü aralığı, oran, kaynak) ayrı verir.
     KÜPST üye UEVÇB'si bazında (segment/tarih/arıza) hesaplanır ve TOPLANIR, netleşmez (DUY m.110(3)-(4); m.110(6) yalnız toplayıcı portföyü). Eşiği aşan bireysel EDT DST faturasına girer,
     üyeye aktarımı sözleşmeseldir. Dengesizlik taşımayan
     segmentteki üye (dağıtım lisanssız, öz tüketim) portföye GİRMEZ, 'disi' listesinde döner. Toplayıcı DSG'de yer alamaz (DUY m.20(4)); iletime bağlı lisanssız v2.539'dan portföy dışı (EDT GTŞ/toplayıcı portföyünde, DSG üyeliği doğrulanmadı.
     Üyelere dağıtım (29.10): grubun EDT'si üyelere `dagitim_anahtari` ile paylaştırılır — "sapma" (saatlik |grup payı| oranı; varsayılan),
-    "esit" (1/n), "uretim" (saatlik gerçekleşen üretim oranı). Anahtar SÖZLEŞMESELDİR (DSG sözleşmesi belirler), mevzuat sabitlemez;
-    pay sıfıra bölünürse eşit dağıtılır. Üye: edt_dsg = edt_bireysel + pay × edt_grup; netlesme_farki = edt_dsg − edt_tek; Σ üye = grup.
-    Dönüş: {"saatlik": DataFrame (edt_tek, edt_dsg, edt_grup, edt_bireysel, netlesme_farki, kayip_tek, kayip_dsg, kupst_uye, esik, kural_surumu, durum),
-            "uyeler": {ad: DataFrame (…, uretim, pay, edt_dsg, netlesme_farki)}, "disi": [ad…], "esik_kaynak": str, "dagitim_anahtari": str}."""
+    "esit" (1/n), "uretim" (saatlik gerçekleşen üretim oranı). Anahtar SÖZLEŞMESELDİR (DSG sözleşmesi belirler), mevzuat sabitlemez.
+    Üye: edt_dsg = edt_bireysel + pay × edt_grup; netlesme_farki = edt_dsg − edt_tek; Σ üye + dağıtılamayan = grup.
+
+    Faz 3 tur 2 (04.12.2026):
+    * PK-02 — anahtar paydası 0 olan saatte EŞİT PAYA DÜŞÜŞ YOK: pay NaN; grup tutarı 0 ise dağıtılan 0 («pay yok»), değilse o saatin grup tutarı
+      `dagitilamayan` sütununa yazılır («hesaplanamadı»); üyenin `edt_dsg`si o saatte yalnız bireysel kalanı (eşik aşımı) taşır, dağıtılan 0 sayılır
+      (Σ üye edt_dsg + dağıtılamayan = grup edt_dsg); `pay` NaN ve `dagitim_durumu` = hesaplanamadi ile işaretlenir. Eşik aşımı her durumda üyede.
+    * PK-03 / B10 — `uecm[ad]` (MWh, iç tüketim/çekiş) verilen üyede EDM = (A − UEÇM) − F ve PH = max(NAM, NSM) = max(A, UEÇM + F)
+      (TAM/TSM verisi yok: NAM ≈ UEVM, NSM ≈ UEÇM + F; yaklaşım `ph_kaynak` ile yazılır); KÜPST çağrısına `uecm_mwh` geçer (Karar 14907 net sapma, 1.11.2026'dan).
+      UEÇM verilmeyen üyeler `uyarilar` içinde listelenir («iç tüketim verisi yok; PH = max(A, F) varsayıldı»).
+    * B9 / KB-03 — `uevcb[ad]` = aynı katılımcının (birleşik üyenin) UEVÇB bileşenleri: [{ad, program, gerceklesen, segment, ariza_sayisi, luy_istisna, uecm, kat}];
+      KÜPST her bileşen için ayrı `saatlik()` ile hesaplanır ve TOPLANIR (birleşik seriden değil). Dengesizlik oranı/EDM katılımcı bazında kalır.
+      Üyenin `kupst_uevcb` {bileşen ad: Series} döner; PK-01/ÖR-2b için `bilesen_edm` {ad: Series}.
+    * `katsayilar[ad]` — üye başına `Katsayilar` (santral ayarı kupst_n / kupst_tolerans geçersiz kılması) KÜPST çağrısına geçer.
+    Dönüş: {"saatlik": DataFrame (edt_tek, edt_dsg, edt_grup, edt_bireysel, netlesme_farki, kayip_tek, kayip_dsg, kupst_uye, esik, kural_surumu, kural_surumu_tam, durum, dagitilamayan, dagitim_durumu),
+            "uyeler": {ad: DataFrame (…, uretim, pay, edt_dsg, netlesme_farki)}, "disi": [ad…], "esik_kaynak": str, "dagitim_anahtari": str, "uyarilar": [..], "ph_kaynak": {ad: str},
+            "kupst_uevcb": {ad: {bileşen: Series}}, "bilesen_edm": {ad: {bileşen: Series}}}."""
     if dagitim_anahtari not in DAGITIM_ANAHTARLARI:
         raise ValueError(f"dagitim_anahtari {'|'.join(DAGITIM_ANAHTARLARI)}")
-    segmentler = segmentler or {}
+    segmentler = segmentler or {}; uecm = uecm or {}; katsayilar = katsayilar or {}; uevcb = uevcb or {}
     disi = [ad for ad in programlar if segmentler.get(ad) in ("lisanssiz_dagitim", "oz_tuketim_saatlik", "lisanssiz_iletim")]   # v2.539 (DK-653/785): iletime bağlı lisanssız da portföy dışı
     uyeler = [ad for ad in programlar if ad not in disi]
     idx = None
@@ -240,40 +288,72 @@ def dsg_saatlik(programlar: dict[str, pd.Series], gerceklesenler: dict[str, pd.S
         i = _hizala(programlar[ad], gerceklesenler[ad], ptf, smf)
         idx = i if idx is None else idx.intersection(i)
     if idx is None or len(idx) == 0:
-        return {"saatlik": pd.DataFrame(), "uyeler": {}, "disi": disi, "esik_kaynak": ""}
+        return {"saatlik": pd.DataFrame(), "uyeler": {}, "disi": disi, "esik_kaynak": "", "esik_dilimleri": [], "uyarilar": [], "ph_kaynak": {}, "kupst_uevcb": {}, "bilesen_edm": {}}
     P = ptf.loc[idx].astype(float); S = smf.loc[idx].astype(float)
     f = birim_fiyatlar(P, S, yon)
     prm = kr.parametre_cercevesi(idx)
     esik = pd.Series(esik_oran, index=idx, dtype=float) if esik_oran is not None else prm["dsg_esik"].astype(float)
-    esik_kaynak = "parametre" if esik_oran is not None else kr.kural(idx[0]).dsg_dayanak
+    # M2 (P6-20261222-V2): kaynak, `esik` alanını okuyanların kullandığı saatle (SON saat) aynı saatten — eskiden ilk saatten alınıyordu:
+    # yıl sınırını geçen dönemde %4,9 yanında 2026 kararı yazıyordu. Tek dilimli dönemde iki saat aynı kaydı verir (çıktı değişmez).
+    esik_kaynak = "parametre" if esik_oran is not None else kr.kural(idx[-1]).dsg_dayanak
+    esik_dilimleri = _esik_dilimleri(idx, esik, None if esik_oran is None else "parametre")
     grup_edm = pd.Series(0.0, index=idx); birey_edt = pd.Series(0.0, index=idx); tek_edt = pd.Series(0.0, index=idx)
     kayip_tek = pd.Series(0.0, index=idx); kayip_birey = pd.Series(0.0, index=idx); kupst_top = pd.Series(0.0, index=idx)
-    kupst_eksik = pd.Series(False, index=idx); detay = {}
+    kupst_eksik = pd.Series(False, index=idx); detay = {}; ph_kaynak = {}; uecm_yok = []; kupst_uevcb = {}; bilesen_edm = {}
+
+    def _kupst(prog, A_, seg, ariza, luy, U_, kat_):
+        return saatlik(prog, A_, P, S, kat_, yon=yon, segment=seg, ariza_sayisi=int(ariza or 0), luy_istisna=bool(luy),
+                       uecm_mwh=(U_ if U_ is not None else None), budup_mwh=prog)["kupst"].reindex(idx)
+
     for ad in uyeler:
         F = (pozisyonlar or {}).get(ad, programlar[ad]).reindex(idx).astype(float).fillna(programlar[ad].reindex(idx).astype(float))
-        A = gerceklesenler[ad].loc[idx].astype(float); edm = A - F
-        ph = pd.concat([A, F], axis=1).max(axis=1)
+        A = gerceklesenler[ad].loc[idx].astype(float)
+        U = uecm.get(ad)
+        if U is not None:
+            U = U.reindex(idx).astype(float).fillna(0.0)
+            edm = (A - U) - F                                                   # DUY m.111(3): (UEVM − UEÇM) − (TSM − TAM); TAM = 0 varsayımı
+            ph = pd.concat([A, U + F], axis=1).max(axis=1)                      # PK-03: max(NAM, NSM), NAM ≈ UEVM, NSM ≈ UEÇM + F (TAM/TSM yok)
+            ph_kaynak[ad] = "max(NAM, NSM); NAM ≈ UEVM, NSM ≈ UEÇM + F (TAM/TSM verisi yok, yaklaşım)"
+        else:
+            edm = A - F
+            ph = pd.concat([A, F], axis=1).max(axis=1)
+            ph_kaynak[ad] = "max(A, F) (iç tüketim verisi yok)"; uecm_yok.append(ad)
         grup = edm.clip(lower=-esik * ph, upper=esik * ph).where(esik.notna(), edm); birey = edm - grup   # eşik yok (1.1.2025 öncesi) → tamamı grupta netleşir
         # tek başına (netleşme olmasaydı) ve bireysel kalan kısım — aynı saatlik birim fiyatlarla
         tek = edm.clip(lower=0) * f["p_poz"] - (-edm).clip(lower=0) * f["p_neg"]
         br = birey.clip(lower=0) * f["p_poz"] - (-birey).clip(lower=0) * f["p_neg"]
         k_tek = edm.clip(lower=0) * (P - f["p_poz"]) + (-edm).clip(lower=0) * (f["p_neg"] - P)
         k_br = birey.clip(lower=0) * (P - f["p_poz"]) + (-birey).clip(lower=0) * (f["p_neg"] - P)
-        uye = saatlik(programlar[ad].loc[idx], A, P, S, yon=yon, segment=segmentler.get(ad), ariza_sayisi=(ariza_sayilari or {}).get(ad, 0),
-                      luy_istisna=bool((luy_istisnalar or {}).get(ad, False)))
-        detay[ad] = pd.DataFrame({"edm": edm, "ph": ph, "grup_payi": grup, "bireysel": birey, "edt_tek": tek, "edt_bireysel": br, "kupst": uye["kupst"], "uretim": A})
+        # KÜPST: UEVÇB bazında (B9/KB-03) — bileşen listesi varsa her bileşen ayrı, yoksa üyenin kendi serisi; UEÇM ve katsayı geçersiz kılma taşınır (B10)
+        bilesenler = uevcb.get(ad)
+        if bilesenler:
+            parcalar = {}; edmler = {}
+            for b in bilesenler:
+                bp = b["program"].reindex(idx).astype(float); ba = b["gerceklesen"].reindex(idx).astype(float)
+                bu = b.get("uecm"); bu = bu.reindex(idx).astype(float).fillna(0.0) if bu is not None else None
+                parcalar[b["ad"]] = _kupst(bp, ba, b.get("segment", segmentler.get(ad)), b.get("ariza_sayisi", 0), b.get("luy_istisna", False), bu, b.get("kat"))
+                edmler[b["ad"]] = (ba - (bu if bu is not None else 0.0)) - bp
+            kupst_uye = pd.concat(parcalar.values(), axis=1).sum(axis=1, min_count=len(parcalar))   # bir bileşen NaN → saat NaN (hesaplanamaz)
+            kupst_uevcb[ad] = parcalar; bilesen_edm[ad] = edmler
+        else:
+            kupst_uye = _kupst(programlar[ad].loc[idx], A, segmentler.get(ad), (ariza_sayilari or {}).get(ad, 0), (luy_istisnalar or {}).get(ad, False), U, katsayilar.get(ad))
+        detay[ad] = pd.DataFrame({"edm": edm, "ph": ph, "grup_payi": grup, "bireysel": birey, "edt_tek": tek, "edt_bireysel": br, "kupst": kupst_uye, "uretim": A})
         grup_edm += grup; birey_edt += br; tek_edt += tek; kayip_tek += k_tek; kayip_birey += k_br
-        kupst_top += uye["kupst"].fillna(0.0); kupst_eksik |= uye["kupst"].isna()
+        kupst_top += kupst_uye.fillna(0.0); kupst_eksik |= kupst_uye.isna()
     grup_edt = grup_edm.clip(lower=0) * f["p_poz"] - (-grup_edm).clip(lower=0) * f["p_neg"]
-    # üyelere dağıtım: anahtar sütunu (|grup payı| / üretim / 1) saatlik normalize; toplam 0 olan saatte eşit pay
-    n = len(uyeler)
+    # üyelere dağıtım: anahtar sütunu (|grup payı| / üretim / 1) saatlik normalize; PK-02: toplam 0 → pay NaN (eşit paya düşüş yok)
     agirlik = {ad: (detay[ad]["grup_payi"].abs() if dagitim_anahtari == "sapma" else detay[ad]["uretim"].clip(lower=0) if dagitim_anahtari == "uretim"
                     else pd.Series(1.0, index=idx)) for ad in uyeler}
     toplam_agirlik = sum(agirlik.values())
+    payda_var = toplam_agirlik > 0
+    dagitilamayan = grup_edt.where(~payda_var & (grup_edt != 0), 0.0)
+    dagitim_durumu = np.where(payda_var, "ok", np.where(grup_edt == 0, "pay_yok", "hesaplanamadi"))
     for ad in uyeler:
-        pay = (agirlik[ad] / toplam_agirlik).where(toplam_agirlik > 0, 1.0 / n)
+        pay = (agirlik[ad] / toplam_agirlik.where(payda_var)).astype(float)                    # payda 0 → NaN
+        dagitilan = (pay * grup_edt).where(payda_var, pd.Series(np.where(grup_edt == 0, 0.0, np.nan), index=idx))
         detay[ad]["pay"] = pay
-        detay[ad]["edt_dsg"] = detay[ad]["edt_bireysel"] + pay * grup_edt
+        detay[ad]["dagitilan"] = dagitilan                                                        # NaN = o saatte dağıtılamadı (PK-02)
+        detay[ad]["edt_dsg"] = detay[ad]["edt_bireysel"] + dagitilan.fillna(0.0)                  # eşik aşımı üyede; dağıtılamayan grup tutarı ayrı satırda
         detay[ad]["netlesme_farki"] = detay[ad]["edt_dsg"] - detay[ad]["edt_tek"]
     kayip_grup = grup_edm.clip(lower=0) * (P - f["p_poz"]) + (-grup_edm).clip(lower=0) * (f["p_neg"] - P)
     out = pd.DataFrame({"ptf": P, "smf": S, "yon": f["yon"], "p_neg": f["p_neg"], "p_poz": f["p_poz"], "esik": esik,
@@ -281,8 +361,17 @@ def dsg_saatlik(programlar: dict[str, pd.Series], gerceklesenler: dict[str, pd.S
                         "edt_tek": tek_edt, "netlesme_farki": (grup_edt + birey_edt) - tek_edt,
                         "kayip_tek": kayip_tek, "kayip_dsg": kayip_grup + kayip_birey,
                         "kupst_uye": kupst_top.where(~kupst_eksik, np.nan), "kural_surumu": f["kural_surumu"],
-                        "durum": np.where(f["yon_eksik"].values, "yon_eksik", np.where(kupst_eksik.values, "kupst_hesaplanamaz", "ok"))})
-    return {"saatlik": out, "uyeler": detay, "disi": disi, "esik_kaynak": esik_kaynak, "dagitim_anahtari": dagitim_anahtari}
+                        "kural_surumu_tam": _dsg_surum_tam(prm["surum_tam"], esik),   # M4: DSG parçası UYGULANAN eşikten (dışarıdan verilen dâhil; eşik yok → dsg-yok)
+                        "durum": np.where(f["yon_eksik"].values, "yon_eksik", np.where(kupst_eksik.values, "kupst_hesaplanamaz", "ok")),
+                        "dagitilamayan": dagitilamayan, "dagitim_durumu": dagitim_durumu,
+                        "belirsiz_2027": f["belirsiz_2027"]})   # K-1 (M4b): dengesizlik formülü teyitsiz saat (birim fiyat çerçevesinden; tutarlar aynı)
+    uyarilar = []
+    if uecm_yok:
+        uyarilar.append("İç tüketim (UEÇM) verisi yok; PH = max(A, F) varsayıldı: " + ", ".join(uecm_yok))
+    if (dagitim_durumu == "hesaplanamadi").any():
+        uyarilar.append(f"{int((dagitim_durumu == 'hesaplanamadi').sum())} saatte dağıtım anahtarının paydası 0; grup tutarı üyelere dağıtılamadı (PK-02), ayrı satırda")
+    return {"saatlik": out, "uyeler": detay, "disi": disi, "esik_kaynak": esik_kaynak, "esik_dilimleri": esik_dilimleri, "dagitim_anahtari": dagitim_anahtari, "uyarilar": uyarilar,
+            "ph_kaynak": ph_kaynak, "kupst_uevcb": kupst_uevcb, "bilesen_edm": bilesen_edm}
 
 
 # ---------------------------------------------------------------- toplayıcı/GTŞ portföyü: KÜPST UEVÇB bazında (04 #14, v2.511) -------

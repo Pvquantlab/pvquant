@@ -3,10 +3,11 @@ import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, bellekten } from "../../api/client";
 import type { MutabakatOzet, MutabakatSatir, SaatlikKiyas } from "../../api/types";
 import { Cipler, Kart, Kpi, Sayfa, sayiTr, YerTutucu } from "./parcalar";
-import { donemEtiket } from "../../lib/donem";   // 18.11: dönem eyebrow'u ortak biçimle
+import { donemEtiket, varsayilanDonem } from "../../lib/donem";   // 18.11: dönem eyebrow'u ortak biçimle
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
-import { tarihBicimi, yuzdeTr } from "../../lib/bicim";
+import { tarihBicimi, yuzdeTr, zamanTr } from "../../lib/bicim";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.522 (P2b-1) — Mutabakat: müşterinin EPYS'den indirdiği «Uzlaştırma Bildirimi» dosyası (CSV/XLSX) yüklenir; kalemler tanınır ve PVQuant'ın
  *  yeniden hesabıyla (enerji dengesizlik tutarı, KGÜP sapma tutarı, lisanslı YEKDEM'de YEK alacağı) kalem kalem yan yana konur. Bildirim esastır;
@@ -17,14 +18,14 @@ const DURUM: Record<string, { etiket: string; sinif: string }> = {
   uyumlu: { etiket: "uyumlu", sinif: "rozet-ok" }, fark: { etiket: "fark var", sinif: "rozet-uyari" }, senaryo: { etiket: "senaryo hesabı", sinif: "rozet-notr" },
   hesaplanamaz: { etiket: "yalnız bildirim", sinif: "rozet-notr" }, bildirimde_yok: { etiket: "bildirimde yok", sinif: "rozet-notr" }, hesap_yok: { etiket: "hesaplanamadı", sinif: "rozet-notr" } };
 const GUVEN_SINIF: Record<string, string> = { gercek: "rozet-ok", kismi: "rozet-notr", senaryo: "rozet-uyari", veri_yok: "rozet-notr" };
-const saatTr = (iso: string | null | undefined) => iso ? tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "—";
+const saatTr = (iso: string | null | undefined) => zamanTr(iso);   // T4.5-Ek: yükleme anı piyasa saatiyle ve «TSİ» etiketli (eskiden cihaz dilimi, etiketsiz)
 const gunTr = (iso: string | null | undefined) => iso ? tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso.slice(0, 10) + "T12:00:00")) : "—";
 const ayAd = (d: string) => donemEtiket(d);   // 18.11 Grup 3: «10.2026» → «Ekim 2026» (ortak biçim; seçici, mesajlar, KPI etiketi)
 const tl = (v: number | null | undefined) => v == null ? "—" : sayiTr(v, 2);   // kuruşlu: bildirimdeki tutarla birebir
 const binTl = (v: number | null | undefined) => v == null ? "—" : sayiTr(v / 1000, 1);
 const yuzde = (p: number | null) => p == null ? "" : ` (${yuzdeTr(p, 1, true)})`;   // 16.11: ortak kural, işaret «%»den önce
 const sol = { textAlign: "left" as const };
-const oncekiAy = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const oncekiAy = () => varsayilanDonem("ay");   // T4.5-C (F-16): son tam ay, piyasa diliminde (uzlaştırma ayı İstanbul takvimidir); eskiden cihaz tarihinden
 
 /** v2.527 (P2b-2): EPYS saatlik detayı ↔ PVQuant dökümü — yalnız ortak saatlerde (eş kapsamlı) kıyas, fark ayrıştırması, en büyük farklı saatler, CSV */
 function SaatlikDetayKarti({ plantId, donem, uretim, ds }: { plantId: string; donem: string; uretim: string | null; ds: number }) {
@@ -34,6 +35,7 @@ function SaatlikDetayKarti({ plantId, donem, uretim, ds }: { plantId: string; do
   const canli = useRef(0);   // 16.11 gezinme hızı — yarış koruması: son çağrı kazanır (santral/dönem değişimi, yükleme sonrası yenileme)
   const yukle = () => { const n = ++canli.current; return api.saatlikKiyas(plantId, donem, uretim).then((v) => { if (n === canli.current) setK(v); }, () => { if (n === canli.current) setK((e) => e ?? null); }); };
   useEffect(() => { setK(bellekten.saatlikKiyas(plantId, donem, uretim)); void yukle(); }, [plantId, donem, uretim, ds]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDosya(null); setMesaj(null); setAnahtar((x) => x + 1); }, [plantId, donem]);   // T4.2 C: santral ya da dönem değişince seçili saatlik dosya ve iletisi düşer — dosya yeni hedefe gidemez (aylık kartla aynı kural)
   const gonder = () => {
     if (!dosya) { setMesaj({ metin: "Önce EPYS'den indirdiğiniz saatlik detay dosyasını seçin (XLSX ya da CSV).", ton: "hata" }); return; }
     setMesaj(null); setMesgul(true);
@@ -113,7 +115,11 @@ export function Mutabakat({ plantId }: { plantId: string }) {
   const [yukDonem, setYukDonem] = useState(oncekiAy());
   const [yukSurum, setYukSurum] = useState("");
   const [yukleniyor, setYukleniyor] = useState(false);
+  const [deneniyor, setDeneniyor] = useState(false);   // T4: hata durumunda yeniden deneme (iskelete düşmeden, bayat-önce pini korunur)
   const canli = useRef(0);   // 16.11 gezinme hızı — yarış koruması: son çağrı kazanır
+  useEffect(() => { setDosya(null); setMesaj(null); setDosyaAnahtar((k) => k + 1); }, [plantId]);   // T4 (19.12): önceki santral için seçilen dosya yeni santrala bağlanmasın
+  const [santralAd, setSantralAd] = useState<string | null>(null);   // T4: yükleme kartında santral adı (santral listesinden; gelene dek «seçili santral»)
+  useEffect(() => { let acik = true; setSantralAd(null); api.santraller().then((l) => { if (acik) setSantralAd(l.find((x) => x.id === plantId)?.name ?? null); }, () => {}); return () => { acik = false; }; }, [plantId]);
   const yukle = () => { const n = ++canli.current; return api.mutabakat(plantId, donem, surum, uretim).then((v) => { if (n === canli.current) setO(v); }, () => { if (n === canli.current) setO((e) => e ?? null); }); };   // 18.11: tazeleme düşerse bellekteki kalır
   useEffect(() => { setO(bellekten.mutabakat(plantId, donem, surum, uretim)); void yukle(); }, [plantId, ds, donem, surum, uretim]);   // eslint-disable-line react-hooks/exhaustive-deps
   const gonder = () => {
@@ -127,12 +133,23 @@ export function Mutabakat({ plantId }: { plantId: string }) {
       setDosya(null); setDosyaAnahtar((k) => k + 1); setDonem(y.donem); setSurum(y.surum); }).catch((e) => setMesaj({ metin: String((e as Error).message ?? e), ton: "hata" })).finally(() => setYukleniyor(false));
   };
   if (o === undefined) return <MutabakatIskeleti />;
-  if (o === null) return <Sayfa baslik="Mutabakat"><p className="soluk">Mutabakat alınamadı.</p></Sayfa>;
+  if (o === null) return <Sayfa baslik="Mutabakat"><div className="bos-durum" role="alert"><div className="bos-bas">Mutabakat sunucudan alınamadı</div>
+    <p>Bağlantı kurulamadı ya da yanıt gelmedi; seçili santral ve dönem korunur. Yeniden deneyin, sorun sürerse sistem yöneticinize bildirin.</p>
+    <button type="button" className="dugme kucuk" disabled={deneniyor} onClick={() => { setDeneniyor(true); yukle().finally(() => setDeneniyor(false)); }}>{deneniyor ? "Deneniyor…" : "Yeniden dene"}</button></div></Sayfa>;   {/* T4 (19.12): yönergesiz tek satır yerine eylemli hata durumu */}
   const m = o.secili; const oz = m.ozet; const bil = m.bildirim; const g = m.guvenilirlik; const sd = bil?.surum_dogrulama;
   const donemler = Array.from(new Set([...o.donemler.map((d) => d.donem), m.donem])).sort().reverse();
   const hesaplanan = m.satirlar.filter((s) => s.hesaplanir); const digerler = m.satirlar.filter((s) => !s.hesaplanir);
+  // T4 (19.12, dış inceleme F3): «N karşılaştırılan» hesaplanabilir satır sayısıydı — bildirim yokken de «2 karşılaştırılan» yazıyordu. Sayım satır durumundan:
+  // karşılaştırıldı = uyumlu|fark; senaryo = EPİAŞ fiyatı yok (bildirim bekleniyor); hesaplanamadı = PVQuant hesabı yok; bildirimde yok; yalnız bildirim = PVQuant kapsamı dışı kalem.
+  const sayim = { kiyas: m.satirlar.filter((s) => s.durum === "uyumlu" || s.durum === "fark").length, fark: m.satirlar.filter((s) => s.durum === "fark").length, senaryo: m.satirlar.filter((s) => s.durum === "senaryo").length,
+    hesapYok: m.satirlar.filter((s) => s.durum === "hesap_yok").length, bildirimdeYok: m.satirlar.filter((s) => s.durum === "bildirimde_yok").length, yalniz: m.satirlar.filter((s) => s.durum === "hesaplanamaz").length };
+  const cipler = [bil ? surumDurumu(bil) : "bildirim yok", g.etiket,
+    ...(sayim.kiyas ? [`${sayiTr(sayim.kiyas)} kalem karşılaştırıldı`, sayim.fark ? `${sayiTr(sayim.fark)} fark incelenmeli` : "fark yok"] : []),
+    ...(sayim.senaryo ? [`${sayiTr(sayim.senaryo)} senaryo hesabı${bil ? "" : " · bildirim bekleniyor"}`] : []),
+    ...(sayim.hesapYok ? [`${sayiTr(sayim.hesapYok)} hesaplanamadı`] : []), ...(sayim.bildirimdeYok ? [`${sayiTr(sayim.bildirimdeYok)} bildirimde yok`] : []), ...(sayim.yalniz ? [`${sayiTr(sayim.yalniz)} yalnız bildirim`] : [])];
+  const ilkFark = m.satirlar.find((s) => s.durum === "fark")?.kod ?? null;
   const satir = (s: MutabakatSatir) => (
-    <tr key={s.kod} className={s.hesaplanir ? undefined : "soluk"}>
+    <tr key={s.kod} id={s.kod === ilkFark ? "mut-ilk-fark" : undefined} className={s.hesaplanir ? undefined : "soluk"}>
       <td style={sol}>{s.etiket}{s.kalem_ad && s.kalem_ad !== s.etiket ? <span className="soluk"> · {s.kalem_ad}</span> : null}{s.kaba ? <span className="soluk" title={s.pvquant_not ?? ""}> · kaba hesap</span> : null}</td>
       <td className="mono">{tl(s.bildirim_alacak_tl)}</td><td className="mono">{tl(s.bildirim_borc_tl)}</td>
       <td className="mono">{s.hesaplanir ? tl(s.pvquant_alacak_tl) : "—"}</td><td className="mono">{s.hesaplanir ? tl(s.pvquant_borc_tl) : "—"}</td>
@@ -140,60 +157,31 @@ export function Mutabakat({ plantId }: { plantId: string }) {
         {s.fark_tl != null ? `${s.fark_tl > 0 ? "+" : ""}${sayiTr(s.fark_tl, 2)}${yuzde(s.fark_pct)}` : "—"}</td>
       <td><span className={`rozet rozet-kucuk ${DURUM[s.durum].sinif}`} title={s.dogrulama === "kismi" ? "Kısmi kapsam: EPİAŞ tutarı bütün ayı, PVQuant tutarı yalnız hesaplanan saatleri kapsar; hüküm tam ay verisiyle kesinleşir" : (s.bilesen_notu ?? s.pvquant_not ?? undefined)}>{DURUM[s.durum].etiket}{s.dogrulama === "kismi" && (s.durum === "uyumlu" || s.durum === "fark") ? " · kısmi" : ""}</span>{s.bilesen_notu ? <div className="soluk t-kucuk" style={{ marginTop: 2 }}>{s.bilesen_notu}</div> : null}</td>
     </tr>);
-  return (
-    <Sayfa baslik="Mutabakat" alt="EPİAŞ uzlaştırma bildirimini PVQuant'ın yeniden hesabıyla kalem kalem karşılaştırın. EPİAŞ bildirimi esastır; PVQuant tutarları yeniden hesaptır, fark bilgi amaçlıdır."
-      sag={<span className="dugme-sira">
-        <ModulNotu kod="mutabakat" />
-        <select className="girdi" value={m.donem} onChange={(e) => setDonem(e.target.value)} aria-label="Fatura dönemi">
-          {donemler.map((d) => <option key={d} value={d}>{ayAd(d)}</option>)}</select>
-        <select className="girdi" value={surum ?? ""} onChange={(e) => setSurum(e.target.value || null)} aria-label="Bildirim sürümü">
-          <option value="">son yüklenen sürüm</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select>
-        <select className="girdi" style={{ maxWidth: "calc(100vw - 48px)" }} value={uretim ?? ""} onChange={(e) => setUretim(e.target.value || null)} aria-label="Üretim girdisi" title="Yeniden hesapta gerçekleşen üretimin kaynağı. «Santral ayarı» Sayaç sayfasındaki kalıcı seçimdir; öbür ikisi bu sayfada geçici görünümdür (ayarla aynı olan seçenek aynı sonucu verir).">
-          <option value="">üretim: santral ayarı — {o.uretim_ayari === "sayac" ? "sayaç" : "SCADA"}</option>{o.uretim_secenekleri.map((s) => <option key={s.kod} value={s.kod}>üretim: {s.kod === "sayac" ? "sayaç, yüklü saatlerde" : "SCADA"} (geçici)</option>)}</select></span>}>
-      <div className="akis">
-      <section className="bolum">
-      <div className="ozet-bas">Dönem özeti<span className="sag">{donemEtiket(m.donem)}</span></div>   {/* ortak biçim «Ekim 2026»; ayAd («10.2026») seçicide kalır */}
-      <div className="ızgara satir-4">
-        <Kpi etiket={`EPİAŞ toplam alacak (${m.donem_etiket})`} bilgi="EPİAŞ bildirimindeki bütün alacak kalemlerinin toplamı (GÖP, GİP, YEK, dengesizlik, …); «Toplam» satırı hariç. PVQuant bu toplamın yalnız bir bölümünü yeniden hesaplar."
-          deger={binTl(oz.bildirim_alacak_tl)} birim={oz.bildirim_alacak_tl != null ? "bin TL" : undefined}
-          alt={bil ? `${surumDurumu(bil)}; yükleme ${saatTr(bil.zaman)}` : "bu dönem için bildirim yüklenmedi"} />
-        <Kpi etiket="EPİAŞ toplam borç" bilgi="EPİAŞ bildirimindeki bütün borç kalemlerinin toplamı (dengesizlik, KÜPST, PİÜ, …); «Toplam» satırı hariç."
-          deger={binTl(oz.bildirim_borc_tl)} birim={oz.bildirim_borc_tl != null ? "bin TL" : undefined}
-          alt={bil ? "tüm kalemler; kapsamı PVQuant hesabından geniştir" : "bildirim yok"} />
-        <Kpi etiket="PVQuant yeniden hesaplanan tutar" bilgi="Yalnız santral verisinden hesaplanabilen kalemler: enerji dengesizlik tutarı, KGÜP sapma tutarı (lisanslı YEKDEM'de YEK alacağı). Net = alacak − borç; eksi tutar santralin ödediğidir. EPİAŞ toplamıyla değil, aynı kalemlerin EPİAŞ tutarıyla karşılaştırılır."
-          deger={binTl(oz.pvquant_net_tl)} birim={oz.pvquant_net_tl != null ? "bin TL" : undefined}
-          ikinci={oz.bildirim_kiyas_net_tl != null ? { etiket: "aynı kalemlerde EPİAŞ", deger: `${binTl(oz.bildirim_kiyas_net_tl)} bin TL` } : undefined}
-          alt={oz.kapsam ? `net; kapsam: ${oz.kapsam} (${sayiTr(m.pvquant.saat)} saat)` : m.pvquant.saat ? "karşılaştırılacak kalem yok" : "bu dönem için saatlik veri yok"} />
-        <Kpi etiket="Hesaplama farkı (aylık bildirim)" bilgi="Aylık bildirim ↔ PVQuant: PVQuant net − EPİAŞ net, yalnız karşılaştırılan kalemlerde (dengesizlik + KÜPST). Kapsam farklıdır: EPİAŞ bütün ay, PVQuant hesaplanan saatler. Saatlik detay yüklüyse ikinci satırdaki eş kapsamlı dengesizlik farkı ayrı bir ölçüdür; ikisi birbirinin yerine geçmez. Artı: PVQuant daha çok alacak hesaplıyor; eksi: daha çok borç. Uyum ölçütü PVQuant'ın işletme ölçütüdür, mevzuat toleransı değildir."
-          deger={oz.fark_tl != null ? `${oz.fark_tl > 0 ? "+" : ""}${binTl(oz.fark_tl)}` : "—"} birim={oz.fark_tl != null ? "bin TL" : undefined}
-          ton={oz.farkli > 0 ? "uyari" : undefined}
-          ikinci={m.saatlik_detay?.yuklu && m.saatlik_detay.toplam?.edt_net_fark_tl != null ? { etiket: `saatlik eş kapsamlı, ${sayiTr(m.saatlik_detay.ortak_saat)} saat (yalnız dengesizlik)`, deger: `${m.saatlik_detay.toplam.edt_net_fark_tl > 0 ? "+" : m.saatlik_detay.toplam.edt_net_fark_tl < 0 ? "−" : ""}${sayiTr(Math.abs(m.saatlik_detay.toplam.edt_net_fark_tl), 2)} TL` } : undefined}
-          alt={oz.kiyaslanan ? (g.durum === "senaryo" ? `${sayiTr(oz.kiyaslanan)} kalem; senaryo hesabı, uyum sınıflandırması yapılmadı` : g.durum === "kismi" ? `aylık bildirim ↔ PVQuant, ${sayiTr(oz.kiyaslanan)} kalem: ${sayiTr(oz.uyumlu)} uyumlu, ${sayiTr(oz.farkli)} farklı — kapsam kısmi (${sayiTr(oz.kapsam_saat ?? m.pvquant.saat)}/${sayiTr(oz.beklenen_saat ?? 0)} saat), fark doğrulanmış değil` : `${sayiTr(oz.kiyaslanan)} kalem: ${sayiTr(oz.uyumlu)} uyumlu, ${sayiTr(oz.farkli)} farklı; ölçüt bileşen başına ${yuzdeTr(m.uyum.pct)} ya da ${sayiTr(m.uyum.tl)} TL`) : "kıyaslanacak kalem yok"} />
-      </div>
-      </section>
+  const girdiBolumu = (
       <section className="bolum">
       <div className="ozet-bas">Bildirim ve girdiler<span className="sag">dosya ve hesap girdileri</span></div>
       <div className="sira-2">
         <Kart baslik="EPİAŞ bildirimi yükleme" alt="EPYS › Uzlaştırma › Uzlaştırma Bildirimi ekranından indirdiğiniz dosya (CSV ya da XLSX). Dönem ve uzlaştırma durumu dosyadan okunur; okunamazsa buradaki seçim geçerlidir.">
+          <p className="mut-baglam t-ikincil"><b>Santral:</b> {santralAd ?? "seçili santral"} · <b>Yüklenecek dönem:</b> {yukDonem ? ayAd(yukDonem) : "dosyadan okunur"}{yukSurum ? ` · ${o.surumler.find((x) => x.kod === yukSurum)?.etiket ?? yukSurum}` : ""}</p>   {/* T4 (19.12): dosya seçmeden önce santral ve dönem açıkça yazılı */}
           <div className="form-izgara">
-            <label className="girdi-etiket form-tam">Dosya<input key={dosyaAnahtar} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
+            <label className="girdi-etiket form-tam">Dosya<input key={`${dosyaAnahtar}-${plantId}`} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
             <label className="girdi-etiket">Fatura dönemi (ay)<input className="girdi" type="month" value={yukDonem} onChange={(e) => setYukDonem(e.target.value)} /></label>
-            <label className="girdi-etiket">Sürüm (dosyada yoksa)<select className="girdi" value={yukSurum} onChange={(e) => setYukSurum(e.target.value)}>
-              <option value="">dosyadan oku</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select></label>
+            <label className="girdi-etiket">Sürüm (dosyada yoksa)<Secici className="girdi" value={yukSurum} onChange={(e) => setYukSurum(e.target.value)}>
+              <option value="">dosyadan oku</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>
             <div className="form-tam dugme-sira"><button className="dugme" onClick={gonder} disabled={yukleniyor}>{yukleniyor ? "Yükleniyor…" : "Yükle"}</button>
               {mesaj && <span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span>}</div>
           </div>
           <p className="form-not t-ikincil" style={{ marginTop: 10 }}>Her yükleme ayrı sürüm olarak saklanır; önceki yüklemeler silinmez, dönem ve sürüm başına en yeni yükleme hesaba girer. Ön bildirim (izleyen ayın 11'i) ve nihai bildirim (15'i, iş günü) ayrı yüklenebilir; dosyadaki «Uzlaştırma Durumu» alanı seçiminizden üstündür.</p>
           {o.donemler.length > 0 && (
-            <div className="grafik-kaydir" style={{ marginTop: 10 }}><table className="veri">
+            <div className="grafik-kaydir mut-yukleme-kap mut-kaydir" style={{ marginTop: 10 }}>{/* T3 (19.12): dar kapta yığın (container query), geniş kapta tablo · 16.11: dosya adı kırılabilir (Inter tabular rakamla tablo 1440'ta karta sığmıyordu) */}<table className="veri">
               <thead><tr><th style={sol}>Dönem</th><th style={sol}>Sürüm</th><th style={sol}>Yükleme</th><th style={sol} title="Sürüm etiketinin resmî takvimle tutarlılığı; EPİAŞ'ın uzlaştırma durumu dosyadan doğrulanamaz">Takvim</th><th style={sol}>Dosya</th><th>Kalem</th></tr></thead>
               <tbody>{o.donemler.map((d) => (
                 <tr key={d.yukleme_id} style={d.yukleme_id === bil?.yukleme_id ? { fontWeight: 600 } : !d.gecerli ? { opacity: 0.7 } : undefined}>
                   <td style={sol}><button className="dugme kucuk" title="Bu dönemi ve sürümü göster" onClick={() => { setDonem(d.donem); setSurum(d.surum); }}>{ayAd(d.donem)}</button></td>
-                  <td style={sol}>{d.surum_etiket}{d.surum_kaynagi === "dosya" ? "" : <span className="soluk"> · {d.surum_kaynagi === "kullanici" ? "seçim" : "varsayılan"}</span>}{!d.gecerli && <span className="soluk"> · eski yükleme</span>}</td>
-                  <td style={{ ...sol, whiteSpace: "nowrap" }}>{saatTr(d.zaman)}</td>
-                  <td style={sol}><span className={`rozet rozet-kucuk ${d.surum_dogrulama.durum === "takvimden_once" ? "rozet-uyari" : "rozet-notr"}`} title={`${d.surum_dogrulama.aciklama} Takvim tarihi: ${gunTr(d.surum_dogrulama.beklenen_tarih)}.`}>{d.surum_dogrulama.durum === "takvimden_once" ? "takvimden önce" : "doğrulanmadı"}</span></td>
-                  <td style={{ ...sol, whiteSpace: "normal", overflowWrap: "anywhere" }}>{d.dosya_adi ?? "—"}</td><td className="mono">{sayiTr(d.kalem_sayisi)}</td></tr>))}</tbody>   {/* 16.11: dosya adı kırılabilir — Inter tabular rakamla tablo 1440'ta karta sığmıyordu (690/663 px) */}
+                  <td data-etiket="Sürüm" style={sol}>{d.surum_etiket}{d.surum_kaynagi === "dosya" ? "" : <span className="soluk"> · {d.surum_kaynagi === "kullanici" ? "seçim" : "varsayılan"}</span>}{!d.gecerli && <span className="soluk"> · eski yükleme</span>}</td>
+                  <td data-etiket="Yükleme" style={{ ...sol, whiteSpace: "nowrap" }}>{saatTr(d.zaman)}</td>
+                  <td data-etiket="Takvim" style={sol}><span className={`rozet rozet-kucuk ${d.surum_dogrulama.durum === "takvimden_once" ? "rozet-uyari" : "rozet-notr"}`} title={`${d.surum_dogrulama.aciklama} Takvim tarihi: ${gunTr(d.surum_dogrulama.beklenen_tarih)}.`}>{d.surum_dogrulama.durum === "takvimden_once" ? "takvimden önce" : "doğrulanmadı"}</span></td>
+                  <td data-etiket="Dosya" style={{ ...sol, whiteSpace: "normal", overflowWrap: "anywhere" }}>{d.dosya_adi ?? "—"}</td><td data-etiket="Kalem" className="mono">{sayiTr(d.kalem_sayisi)}</td></tr>))}</tbody>
             </table></div>)}
         </Kart>
         <Kart baslik="Hesaplamada kullanılan veriler" alt="PVQuant'ın bu dönem için saatlik yeniden hesabının girdileri; sonucun güvenilirliği bunlara bağlıdır"
@@ -244,18 +232,54 @@ export function Mutabakat({ plantId }: { plantId: string }) {
         </Kart>
       </div>
       </section>
+  );
+  const kalemBolumu = (
       <section className="bolum">
       <div className="ozet-bas">Kalem kalem<span className="sag">bildirim ↔ yeniden hesap</span></div>
       <Kart baslik="Uzlaştırma kalemlerinin karşılaştırılması" alt={`${m.donem_etiket} dönemi; EPİAŞ bildirimi ↔ PVQuant yeniden hesabı; fark = PVQuant net − EPİAŞ net (artı: PVQuant daha çok alacak hesaplıyor); uyum alacak ve borç bileşenlerine ayrı bakılır`}
-        sag={<Cipler items={[bil ? surumDurumu(bil) : "bildirim yok", g.etiket, `${sayiTr(hesaplanan.length)} karşılaştırılan`, `${sayiTr(digerler.length)} yalnız bildirim`]} />}>
+        sag={<span className="dugme-sira"><Cipler items={cipler} />{sayim.fark > 0 && <button type="button" className="dugme kucuk" onClick={() => document.getElementById("mut-ilk-fark")?.scrollIntoView({ block: "center" })}>Farklı satıra git</button>}</span>}>
         {m.satirlar.length === 0 ? <p className="soluk" style={{ margin: 0 }}>Bu dönem için ne bildirim ne de saatlik hesap var. Önce bildirim dosyasını yükleyin.</p> : (
-          <div className="grafik-kaydir"><table className="veri">
+          <div className="grafik-kaydir mut-kaydir tablo-sabit">{/* T3 (19.12): ilk sütun en az 160 px; kaydırma ipucu */}<table className="veri mut-kalemler">
             <thead><tr><th style={sol}>Kalem</th><th title="EPİAŞ bildirimindeki alacak tutarı">EPİAŞ alacak (TL)</th><th title="EPİAŞ bildirimindeki borç tutarı">EPİAŞ borç (TL)</th>
               <th title="PVQuant yeniden hesabı: fazla üretim alacağı, YEK alacağı">PVQuant alacak (TL)</th><th title="PVQuant yeniden hesabı: eksik üretim borcu, KÜPST">PVQuant borç (TL)</th><th title="PVQuant net − EPİAŞ net; parantezde EPİAŞ netine oranı; alacak ve borç farkları ipucunda">Fark (TL)</th><th>Durum</th></tr></thead>
             <tbody>{hesaplanan.map(satir)}{digerler.map(satir)}</tbody>
           </table></div>)}
       </Kart>
       </section>
+  );
+  return (
+    <Sayfa baslik="Mutabakat" alt="EPİAŞ uzlaştırma bildirimini PVQuant'ın yeniden hesabıyla kalem kalem karşılaştırın. EPİAŞ bildirimi esastır; PVQuant tutarları yeniden hesaptır, fark bilgi amaçlıdır."
+      sag={<span className="dugme-sira">
+        <ModulNotu kod="mutabakat" />
+        <Secici className="girdi" value={m.donem} onChange={(e) => setDonem(e.target.value)} aria-label="Fatura dönemi">
+          {donemler.map((d) => <option key={d} value={d}>{ayAd(d)}</option>)}</Secici>
+        <Secici className="girdi" value={surum ?? ""} onChange={(e) => setSurum(e.target.value || null)} aria-label="Bildirim sürümü">
+          <option value="">son yüklenen sürüm</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici>
+        <Secici className="girdi" style={{ maxWidth: "calc(100vw - 48px)" }} value={uretim ?? ""} onChange={(e) => setUretim(e.target.value || null)} aria-label="Üretim girdisi" title="Yeniden hesapta gerçekleşen üretimin kaynağı. «Santral ayarı» Sayaç sayfasındaki kalıcı seçimdir; öbür ikisi bu sayfada geçici görünümdür (ayarla aynı olan seçenek aynı sonucu verir).">
+          <option value="">üretim: santral ayarı — {o.uretim_ayari === "sayac" ? "sayaç" : "SCADA"}</option>{o.uretim_secenekleri.map((s) => <option key={s.kod} value={s.kod}>üretim: {s.kod === "sayac" ? "sayaç, yüklü saatlerde" : "SCADA"} (geçici)</option>)}</Secici></span>}>
+      <div className="akis">
+      <section className="bolum">
+      <div className="ozet-bas">Dönem özeti<span className="sag">{donemEtiket(m.donem)}</span></div>   {/* ortak biçim «Ekim 2026»; ayAd («10.2026») seçicide kalır */}
+      <div className="ızgara satir-4 mut-kpi">
+        <Kpi etiket={`EPİAŞ toplam alacak (${m.donem_etiket})`} bilgi="EPİAŞ bildirimindeki bütün alacak kalemlerinin toplamı (GÖP, GİP, YEK, dengesizlik, …); «Toplam» satırı hariç. PVQuant bu toplamın yalnız bir bölümünü yeniden hesaplar."
+          deger={binTl(oz.bildirim_alacak_tl)} birim={oz.bildirim_alacak_tl != null ? "bin TL" : undefined}
+          alt={bil ? `${surumDurumu(bil)}; yükleme ${saatTr(bil.zaman)}` : "bu dönem için bildirim yüklenmedi"} />
+        <Kpi etiket="EPİAŞ toplam borç" bilgi="EPİAŞ bildirimindeki bütün borç kalemlerinin toplamı (dengesizlik, KÜPST, PİÜ, …); «Toplam» satırı hariç."
+          deger={binTl(oz.bildirim_borc_tl)} birim={oz.bildirim_borc_tl != null ? "bin TL" : undefined}
+          alt={bil ? "tüm kalemler; kapsamı PVQuant hesabından geniştir" : "bildirim yok"} />
+        <Kpi etiket="PVQuant yeniden hesaplanan tutar" bilgi="Yalnız santral verisinden hesaplanabilen kalemler: enerji dengesizlik tutarı, KGÜP sapma tutarı (lisanslı YEKDEM'de YEK alacağı). Net = alacak − borç; eksi tutar santralin ödediğidir. EPİAŞ toplamıyla değil, aynı kalemlerin EPİAŞ tutarıyla karşılaştırılır."
+          deger={binTl(oz.pvquant_net_tl)} birim={oz.pvquant_net_tl != null ? "bin TL" : undefined}
+          ikinci={oz.bildirim_kiyas_net_tl != null ? { etiket: "aynı kalemlerde EPİAŞ", deger: `${binTl(oz.bildirim_kiyas_net_tl)} bin TL` } : undefined}
+          alt={oz.kapsam ? `net; kapsam: ${oz.kapsam} (${sayiTr(m.pvquant.saat)} saat)` : m.pvquant.saat ? "karşılaştırılacak kalem yok" : "bu dönem için saatlik veri yok"} />
+        <Kpi etiket="Hesaplama farkı (aylık bildirim)" bilgi="Aylık bildirim ↔ PVQuant: PVQuant net − EPİAŞ net, yalnız karşılaştırılan kalemlerde (dengesizlik + KÜPST). Kapsam farklıdır: EPİAŞ bütün ay, PVQuant hesaplanan saatler. Saatlik detay yüklüyse ikinci satırdaki eş kapsamlı dengesizlik farkı ayrı bir ölçüdür; ikisi birbirinin yerine geçmez. Artı: PVQuant daha çok alacak hesaplıyor; eksi: daha çok borç. Uyum ölçütü PVQuant'ın işletme ölçütüdür, mevzuat toleransı değildir."
+          deger={oz.fark_tl != null ? `${oz.fark_tl > 0 ? "+" : ""}${binTl(oz.fark_tl)}` : "—"} birim={oz.fark_tl != null ? "bin TL" : undefined}
+          ton={oz.farkli > 0 ? "uyari" : undefined}
+          ikinci={m.saatlik_detay?.yuklu && m.saatlik_detay.toplam?.edt_net_fark_tl != null ? { etiket: `saatlik eş kapsamlı, ${sayiTr(m.saatlik_detay.ortak_saat)} saat (yalnız dengesizlik)`, deger: `${m.saatlik_detay.toplam.edt_net_fark_tl > 0 ? "+" : m.saatlik_detay.toplam.edt_net_fark_tl < 0 ? "−" : ""}${sayiTr(Math.abs(m.saatlik_detay.toplam.edt_net_fark_tl), 2)} TL` } : undefined}
+          alt={oz.kiyaslanan ? (g.durum === "senaryo" ? `${sayiTr(oz.kiyaslanan)} kalem; senaryo hesabı, uyum sınıflandırması yapılmadı` : g.durum === "kismi" ? `aylık bildirim ↔ PVQuant, ${sayiTr(oz.kiyaslanan)} kalem: ${sayiTr(oz.uyumlu)} uyumlu, ${sayiTr(oz.farkli)} farklı — kapsam kısmi (${sayiTr(oz.kapsam_saat ?? m.pvquant.saat)}/${sayiTr(oz.beklenen_saat ?? 0)} saat), fark doğrulanmış değil` : `${sayiTr(oz.kiyaslanan)} kalem: ${sayiTr(oz.uyumlu)} uyumlu, ${sayiTr(oz.farkli)} farklı; ölçüt bileşen başına ${yuzdeTr(m.uyum.pct)} ya da ${sayiTr(m.uyum.tl)} TL`) : "kıyaslanacak kalem yok"} />
+      </div>
+      </section>
+      {/* T4 (19.12, dış inceleme F6): karşılaştırma verisi varsa sonuç (Kalem kalem) dosya geçmişinden önce; bildirim yoksa yükleme önce */}
+      {sayim.kiyas > 0 ? <>{kalemBolumu}{girdiBolumu}</> : <>{girdiBolumu}{kalemBolumu}</>}
       <section className="bolum">
       <div className="ozet-bas">Saat saat<span className="sag">yüklenen EPYS detayına göre</span></div>
       <SaatlikDetayKarti plantId={plantId} donem={m.donem} uretim={uretim} ds={ds} />

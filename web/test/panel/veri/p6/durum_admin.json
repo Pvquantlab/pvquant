@@ -1,0 +1,53 @@
+{
+ "_http": 200,
+ "govde": {
+  "kuruluslar_arasi": true,
+  "moduller": [
+   {
+    "ad": "Erişim izinleri",
+    "kod": "erisim"
+   },
+   {
+    "ad": "Toplu yükleme",
+    "kod": "toplu"
+   },
+   {
+    "ad": "Dönem riski",
+    "kod": "risk"
+   },
+   {
+    "ad": "Portföy KGÜP ve EAK",
+    "kod": "program"
+   },
+   {
+    "ad": "Uzlaştırma belgesi",
+    "kod": "belge"
+   },
+   {
+    "ad": "Portföy aylık raporu",
+    "kod": "rapor"
+   },
+   {
+    "ad": "Üye dağılım belgeleri",
+    "kod": "dagilim"
+   },
+   {
+    "ad": "Portföy bildirimleri",
+    "kod": "bildirim"
+   },
+   {
+    "ad": "Portföy webhook",
+    "kod": "webhook"
+   },
+   {
+    "ad": "Ölçek ve önbellek",
+    "kod": "olcek"
+   }
+  ],
+  "p6": true,
+  "rol": "admin",
+  "sentetik_profil": true,
+  "surum": "p6-v2-1",
+  "webhook_teslim": false
+ }
+}

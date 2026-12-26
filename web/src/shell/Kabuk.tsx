@@ -1,14 +1,17 @@
+import { tazelikDurumu } from "../lib/durum";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SOZLUK } from "../lib/sozluk";
 import { ALARM_KURALI } from "../lib/alarmSozluk";
-import { api, bayatDinle, bayatSayisi, bellekten, isit, ISITMA_GECIKME_MS, surumDinle, tahminDinle, yeniSurumVar, type AlarmSatiri, rolum } from "../api/client";   // v2.673: bellekten.servisModu + tahminDinle   // 16.11: isit — yan menüde ısıtma; 18.11: gecikmeli; bayat-önce çipi
+import { api, bayatDinle, bayatSayisi, bellekten, cikis, isit, ISITMA_GECIKME_MS, surumDinle, tahminDinle, yeniSurumVar, type AlarmSatiri, rolum } from "../api/client";   // v2.673: bellekten.servisModu + tahminDinle   // 16.11: isit — yan menüde ısıtma; 18.11: gecikmeli; bayat-önce çipi
 import { GRUPLAR, NAV_KAPALI_ANAHTAR, kapaliGruplariOku } from "./gruplar";   // v2.608 (F5-A): bileşen dosyasından ayrı (fast refresh kuralı)
 import { IkiAdimBolumu } from "../features/sayfalar/Kurulus";   // 26.10 Faz 6: 2FA kurulum kapısı
 import type { SantralOzeti, Kullanici } from "../api/types";
 import { useDamga } from "./useDamga";
-import { sayiTr, gucTr } from "../features/sayfalar/parcalar";
+import { sayiTr } from "../features/sayfalar/parcalar";
+import { gucOlcekli } from "../lib/bicim";
 import { Meta } from "../lib/Meta";
 import { modEtiketi } from "../lib/modEtiketi";   // v2.673: kalibrasyon uygunluğu ≠ servis edilen mod
+import { Secici } from "../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /* v2.290 — "Çift Yüz": her sayfanın varsayılan yüzü. Operasyon sayfaları (portföy,
    santral, veri, tahmin) koyu terminal; kanıt sayfaları (kalibrasyon, doğruluk,
@@ -16,8 +19,8 @@ import { modEtiketi } from "../lib/modEtiketi";   // v2.673: kalibrasyon uygunlu
    devrededir; kullanıcı Açık/Koyu seçtiyse seçimi her sayfada geçerlidir. */
 export const SAYFALAR = [
   { id: "genel", ad: "Genel bakış", yuz: "acik" },        // v2.608 (Faz 5 F5-B): varsayılan açılış — dört iş sorusu
-  { id: "portfoy", ad: "Portföy", yuz: "koyu" },        // v2.263
-  { id: "portfoyler", ad: "DSG ve portföyler", yuz: "acik" },   // v2.595 (Faz 3 F3-H): toplayıcı/DSG portföyleri; v2.608 (F5-A): ad «DSG ve portföyler»
+  // Faz 3 tur 2 P7 (04.12.2026): «Portföy» (kiracı geneli, Portfoy.tsx) kaldırıldı — kimlik `portfoyler` korunur, görünen ad «Portföy» (03 §2.2 K-2); KGÜP hazırlık kartı Genel bakış'a taşındı
+  { id: "portfoyler", ad: "Portföy", yuz: "acik" },   // v2.595 (Faz 3 F3-H): toplayıcı/DSG portföyleri; v2.608 (F5-A) «DSG ve portföyler»; P7 «Portföy»
   { id: "santralim", ad: "Santralim", yuz: "koyu" },
   { id: "veri", ad: "Veri yükleme", yuz: "koyu" },
   { id: "kalibrasyon", ad: "Kalibrasyon", yuz: "acik" },
@@ -43,7 +46,6 @@ const IKON_ORTAK = { width: 15, height: 15, viewBox: "0 0 20 20", fill: "none",
   strokeLinejoin: "round" as const, "aria-hidden": true as const };
 const IKONLAR: Record<SayfaId, ReactNode> = {
   genel: <svg {...IKON_ORTAK}><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>,   // v2.608 (F5-B): dört kart
-  portfoy: <svg {...IKON_ORTAK}><path d="M3 16h14"/><path d="M5 16V9M9 16V5M13 16v-6M17 16V7"/></svg>,
   santralim: <svg {...IKON_ORTAK}><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>,
   veri: <svg {...IKON_ORTAK}><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5"/><path d="M4 14v2.5h12V14"/></svg>,
   kalibrasyon: <svg {...IKON_ORTAK}><circle cx="10" cy="10" r="6.5"/><path d="M10 6.5V10l2.5 1.5"/></svg>,
@@ -84,7 +86,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
   { sayfa: SayfaId; /** 24.10: tıklanan sayfa — vurgu geçişi beklemez (yoksa sayfa) */ tiklanan?: SayfaId; setSayfa: (s: SayfaId) => void; santral: string;
     plantId?: string; onCikis?: () => void; children: ReactNode;
     /** v2.263: gerçek santral seçici — liste ve seçim geri çağrısı (yoksa tek santral). */
-    santraller?: { id: string; name: string }[]; onSantral?: (id: string) => void;
+    santraller?: { id: string; name: string; /** UI01: portföy kurulu güç toplamı için (/v1/plants zaten taşır) */ capacity_kwp?: number }[]; onSantral?: (id: string) => void;
     /** v2.302: yeni santral eklenince liste tazelensin */ santralYenile?: () => void }) {
   // v2.290: tema kipi — Açık/Koyu kalıcı seçimdir. 17.11: "oto" (varsayılan) artık SİSTEM tercihini izler (prefers-color-scheme);
   // eskiden sayfanın yüzünü izliyordu ve Genel bakış → Portföy geçişi temayı açıktan koyuya çeviriyordu (kullanıcı bulgusu).
@@ -121,6 +123,10 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
   // v2.237: ayni ozet istegi telemetri seridini de besler (yeni cagri yok)
   const [ozet, setOzet] = useState<SantralOzeti | null>(null);
   const kwp = ozet?.kapasite_kwp ?? null;
+  // UI01 (24.12.2026): sol özet kutusu PORTFÖY bağlamıdır — santral sayısının yanında seçili santralin gücü duruyordu (iki farklı kapsam yan yana).
+  // Toplam, santral listesindeki kurulu güçlerin toplamıdır; listede gücü olmayan kayıt varsa toplam yazılmaz (tire), liste hiç verilmediyse tek santralin gücü.
+  const portfoyKwp = santraller === undefined ? kwp : santraller.length > 0 && santraller.every((x) => typeof x.capacity_kwp === "number") ? santraller.reduce((t, x) => t + (x.capacity_kwp ?? 0), 0) : null;
+  const portfoyGuc = portfoyKwp === null ? null : gucOlcekli(portfoyKwp);
   // v2.238: ozet.son_kosu API'de yok (uyarlayici sabit null basiyor) —
   // "henuz kosu yok" her zaman yaniyordu, OYSA kosular vardi. Gercek kaynak
   // forecast_runs kapisi: undefined=yuklenmedi (segment gizli), null=liste
@@ -233,11 +239,11 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
         <div className="logo"><GunesLogo />PVQuant</div>
         <div className="yan-etiket">Santral</div>
         {/* v2.263: seçici artık gerçek — liste /v1/plants'ten, seçim App'e döner */}
-        <select className="yan-secim" value={plantId ?? ""} aria-label="Santral seç"
+        <Secici className="yan-secim" value={plantId ?? ""} aria-label="Santral seç"
                 onChange={(e) => onSantral?.(e.target.value)}>
           {(santraller && santraller.length ? santraller : [{ id: plantId ?? "", name: santral }]).map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>))}
-        </select>
+        </Secici>
         {/* v2.302: "Yakında" çipi gerçek oldu — form yazma yetkisine açık */}
         {yazabilir ? (
           <button className="yan-yeni" onClick={() => { setSantralFormu(true); setMenuAcik(false); }}>
@@ -251,9 +257,9 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
         <div className="yan-ozet">
           {/* v2.353: Math.max(1, …) tabanı kaldırıldı — sıfır santralde "1"
               yazıyordu (canlı kurulumda yakalandı). Sayaç gerçeği söyler. */}
-          <div><div className="et">Santral</div><div className="dg">{sayiTr(santraller?.length ?? 0)}</div></div>
+          <div><div className="et">Portföy</div><div className="dg">{sayiTr(santraller?.length ?? 0)} <small>santral</small></div></div>
           <div><div className="et">Kurulu güç</div>
-            <div className="dg">{kwp === null ? "—" : <>{gucTr(kwp)} <small>kWp</small></>}</div></div>
+            <div className="dg">{portfoyGuc === null ? "—" : <>{portfoyGuc[0]} <small>{portfoyGuc[1]}</small></>}</div></div>
         </div>
         {/* v2.608 (Faz 5 F5-A): iş akışı grupları — başlık düğmesi açar/kapar; etkin grup başlığı mürekkep renginde (16.11: katlanabilir, sayfa değişince açılır) */}
         {GRUPLAR.map((g) => {
@@ -285,15 +291,14 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
               {(hesap?.firma ?? "").split(/\s+/).slice(0, 2).map((k) => k[0] ?? "").join("").toUpperCase() || "·"}
             </div>
             <div style={{ minWidth: 0 }}>
-              <div className="t-ikincil" style={{ color: "var(--metin)", fontWeight: 600 }}>{hesap?.firma ?? "—"}</div>
-              <div className="t-ikincil" style={{ color: "var(--yan-metin)" }}>
+              <div className="t-ikincil hesap-ad">{hesap?.firma ?? "—"}</div>
+              <div className="t-ikincil hesap-rol">
                 {hesap ? ({ admin: "Yönetici", editor: "Editör", viewer: "İzleyici" }[hesap.rol] ?? hesap.rol) : "—"}
               </div>
             </div>
           </div>
           {onCikis && (
-            <button className="t-ikincil" onClick={onCikis}
-              style={{ marginTop: 4, background: "none", border: "none", padding: "6px 0", minHeight: 28, color: "var(--yan-metin)", cursor: "pointer", fontFamily: "var(--display)", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            <button className="t-ikincil hesap-cikis" onClick={onCikis}>
               Çıkış yap
             </button>
           )}
@@ -310,9 +315,9 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
               <path d="M3 5.5h14M3 10h14M3 14.5h14" />
             </svg>
           </button>
-          <div className="t-ikincil" style={{ color: "var(--ikincil)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            Panel<span className="ust-yol-ayrac" aria-hidden="true">/</span><b style={{ color: "var(--metin)" }}>{santral}</b>
-            <span className="mono ust-tarih" style={{ color: "var(--soluk)", marginLeft: 14 }}>{bugun}</span>
+          <div className="t-ikincil ust-yol">
+            Panel<span className="ust-yol-ayrac" aria-hidden="true">/</span><b>{santral}</b>
+            <span className="mono ust-tarih">{bugun}</span>
           </div>
           <div className="ust-arac">
             <button className="arama"
@@ -378,11 +383,11 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                           : <button className="dugme t-etiket" 
                               onClick={() => plantId && api.alarmOkundu(plantId, x.id).then(alarmYenile).catch(() => {})}>Okundu</button>}
                         {yazabilir && kullanicilar && kullanicilar.length > 0 && (
-                          <select className="mono t-kod" value={x.atanan_id ?? ""} aria-label="Ata" 
+                          <Secici className="mono t-kod" value={x.atanan_id ?? ""} aria-label="Ata" 
                                   onChange={(e) => plantId && api.alarmAta(plantId, x.id, e.target.value || null).then(alarmYenile).catch(() => {})}>
                             <option value="">atanmadı</option>
                             {kullanicilar.map((u) => <option key={u.id} value={u.id}>{u.email}</option>)}
-                          </select>)}
+                          </Secici>)}
                         {!yazabilir && x.atanan && <span className="mono">→ {x.atanan}</span>}
                       </div>
                     </div>
@@ -398,7 +403,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
             iddialar bilerek yok. Ozet gelmeden serit hic cizilmez. */}
         {ozet && (() => {
           const sg = ozet.saglik;
-          const gecikti = sg.kesinti_gun !== null && sg.kesinti_gun > 2;
+          const tazelik = tazelikDurumu(sg);   // T4.3 (F-03): ışık ve metin aynı kuraldan (gecikmiş saatlik ölçümde yeşil ışık kalmaz)
           const trKosu = (x: string) => {
             const d = new Date(x);
             return isNaN(+d) ? x : d.toLocaleDateString("tr-TR",
@@ -408,16 +413,15 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
           return (
             <div className="telemetri">
               <span>
-                <i className="nokta-isik" aria-hidden="true"
-                   style={{ background: sg.son_scada === null
-                     ? "var(--soluk)" : gecikti ? "var(--uyari)" : "var(--basari)" }} />
+                <i className={"nokta-isik " + tazelik.sinif} aria-hidden="true" />
                 {/* 23.10 yedinci tur: «son yükleme» → «son veri» (alan = son ÖLÇÜM zaman damgası); tarih ve
                     gecikme uyarısı ayrı dilimler, orta nokta yok */}
                 {sg.son_scada === null
                   ? "SCADA verisi henüz yüklenmedi"
                   : <Meta items={[
                       <span key="son-veri"><span className="meta-et">{SOZLUK.sonVeri}</span>{sg.son_scada}</span>,
-                      gecikti ? <span key="gecikme" className="meta-uyari">{sg.kesinti_gun} gündür yeni veri yok</span> : "veri akışı sağlıklı",
+                      // T4.2/T4.3: günlük kesinti, saatlik tazelik ve bilgi eksikliği tek kuraldan (lib/durum tazelikDurumu); metin rengi tekrarlar
+                      tazelik.kod === "guncel" ? tazelik.metin : <span key="tazelik" className="meta-uyari">{tazelik.metin}</span>,
                     ]} />}
               </span>
               {/* Faz 1 G1 (Ü-2): kamu referans / sanal test kaydı her sayfada rozetle söylenir — müşteri santrali izlenimi vermesin */}
@@ -432,10 +436,12 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
               )}
               <span className="tele-sag">
                 {/* v2.265: 'tazelenir' iddiası ancak damga yoklaması gerçekten çalışıyorsa yazılır */}
+                {/* UI01 (24.12.2026): şerit tek sakin satır — solda veri tazeliği, sağda son kontrol. Kalibrasyon kalemleri (uygunluk, tarih, dönem sapması)
+                    silinmedi: tek «kalibrasyon <tarih>» kaleminde toplandı, öbür ikisi o kalemin ipucunda; aynı bilgi Santralim sayfasının model özetinde görünür yazılıdır. */}
                 <Meta items={[
-                  ...modEtiketi(ozet.mod, servis, plantId, Date.now()),   // v2.673: «model Hibrit, Mod C» (kalibrasyon modu) servis modu gibi sunulmaz
-                  ozet.son_kalibrasyon && `kalibrasyon ${ozet.son_kalibrasyon}`,
-                  ozet.sapma_pct !== null && `sapma %${sayiTr(ozet.sapma_pct, 2)}`,
+                  (() => { const ayrinti = [...modEtiketi(ozet.mod, servis, plantId, Date.now()),   // v2.673: «model Hibrit, Mod C» (kalibrasyon modu) servis modu gibi sunulmaz
+                    ozet.sapma_pct !== null && `kalibrasyon dönemi sapması %${sayiTr(ozet.sapma_pct, 2)}`].filter(Boolean).join(" · ");   // K2 (§70 F2): «yıllık» değil, örneklem içi
+                    return ozet.son_kalibrasyon ? <span key="kal" className="tele-ikincil" title={ayrinti || undefined}>kalibrasyon {ozet.son_kalibrasyon}</span> : ayrinti ? <span key="kal" className="tele-ikincil">{ayrinti}</span> : null; })(),
                   sonYoklama && `${SOZLUK.sonKontrol} ${sonYoklama.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
                   bayat > 0 && "güncelleniyor",
                   yeniSurum && "yeni sürüm yayında; sonraki sayfa geçişinde yenilenir",
@@ -492,7 +498,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
 /** v2.302 — yeni santral formu: künyenin zorunlu çekirdeği (ad, konum, kurulu güç) + isteğe bağlı
  *  eğim/azimut/AC tavanı. Panel tipi müşteri diliyle (tek/çift yüzlü); ayrıntılar sonra Santralım'dan. */
 function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: string) => void }) {
-  const [g, setG] = useState({ name: "", lat: "", lon: "", capacity_kwp: "", tilt: "", azimuth: "", ac_limit_kw: "", panel_tech: "bifacial", tz: "Europe/Istanbul" });
+  const [g, setG] = useState({ name: "", lat: "", lon: "", capacity_kwp: "", tilt: "", azimuth: "", ac_limit_kw: "", panel_tech: "", tz: "Europe/Istanbul" });   // 17.12 §52: panel tipi açık seçim (sessiz «bifacial» yok)
   const [hata, setHata] = useState<string | null>(null);
   const [mesgul, setMesgul] = useState(false);
   // 19.11 (canlı özellik testi, Bulgu 6): Escape = Vazgeç (⌘K paleti ve vitrin üst çubuğuyla tutarlı); gönderim sürerken kapanmaz
@@ -504,7 +510,9 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
   const al = (k: keyof typeof g) => (e: { target: { value: string } }) => setG({ ...g, [k]: e.target.value });
   const say = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
   const gonderF = async () => {
-    setHata(null); setMesgul(true);
+    setHata(null);
+    if (!g.panel_tech) { setHata("Panel tipini seçin (tek yüzlü / çift yüzlü) — varsayılan atanmaz."); return; }
+    setMesgul(true);
     try {
       const r = await api.santralEkle({
         name: g.name.trim(), lat: Number(g.lat.replace(",", ".")), lon: Number(g.lon.replace(",", ".")),
@@ -521,7 +529,7 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
       <div className="palet palet-genis" role="dialog" aria-label="Yeni santral bağla"
            onClick={(e) => e.stopPropagation()}>
         <div className="palet-govde" style={{ padding: "16px 18px" }}>
-          <div className="t-kart" style={{ fontWeight: 600, marginBottom: 4 }}>Yeni santral bağla</div>
+          <div className="form-baslik">Yeni santral bağla</div>
           <p className="soluk t-ikincil" style={{ margin: "0 0 12px" }}>
             Temel bilgiler yeterli; eğim, AC sınırı ve diğer ayarlar sonra Santralim sayfasından düzenlenir.
             Tahmin, SCADA verisi yüklenmeden fiziksel modelle başlar.</p>
@@ -536,14 +544,15 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
             <label className="girdi-etiket">Kurulu güç (kWp)
               <input className="girdi" style={{ width: 110 }} inputMode="decimal" value={g.capacity_kwp} onChange={al("capacity_kwp")} /></label>
             <label className="girdi-etiket">Panel tipi
-              <select className="girdi" value={g.panel_tech} onChange={al("panel_tech")}>
+              <Secici className="girdi" value={g.panel_tech} onChange={al("panel_tech")} required>
+                <option value="">seçiniz (zorunlu)</option>
                 <option value="bifacial">çift yüzlü</option>
                 <option value="monofacial">tek yüzlü</option>
-              </select></label>
+              </Secici></label>
             {/* v2.361: saat dilimi formda — Istanbul varsayımı Colorado test
                 santralında güneşi 22:00'ye taşımıştı (24 Eyl canlı bulgusu). */}
             <label className="girdi-etiket">Saat dilimi
-              <select className="girdi" value={g.tz} onChange={al("tz")}>
+              <Secici className="girdi" value={g.tz} onChange={al("tz")}>
                 <option value="Europe/Istanbul">Türkiye (Europe/Istanbul)</option>
                 <option value="UTC">UTC</option>
                 <option value="Europe/Berlin">Orta Avrupa (Berlin)</option>
@@ -552,7 +561,7 @@ function YeniSantral({ kapat, eklendi }: { kapat: () => void; eklendi: (id: stri
                 <option value="Asia/Riyadh">Körfez (Riyad)</option>
                 <option value="America/Denver">ABD Dağ (Denver)</option>
                 <option value="Etc/GMT+7">Sabit UTC−7 (yaz saati yok)</option>
-              </select></label>
+              </Secici></label>
             <label className="girdi-etiket">Eğim ° (isteğe bağlı)
               <input className="girdi" style={{ width: 90 }} inputMode="decimal" value={g.tilt} onChange={al("tilt")} /></label>
             <label className="girdi-etiket">Azimut ° (isteğe bağlı)
@@ -592,7 +601,7 @@ function TemsilSeridi() {
     hesapla(); const z = setInterval(hesapla, 30000); return () => clearInterval(z);
   }, [t]);
   if (!t) return null;
-  const kapat = () => { localStorage.removeItem("pvq_temsil"); localStorage.removeItem("pvq_token"); setT(null); window.location.href = "/"; };
+  const kapat = () => { cikis(); setT(null); window.location.href = "/"; };   // T4.4: görüntülemeyi kapatmak da çıkıştır — jeton ve işaretle birlikte seçim (pvq_plant / pvq_portfoy) ve bellek de gider
   return (
     <div className="temsil-serit" role="status">
       <b>Platform görüntülemesi</b><span className="temsil-serit__ayrac" aria-hidden="true">·</span>{t.kiraci}<span className="temsil-serit__ayrac" aria-hidden="true">·</span>salt okunur

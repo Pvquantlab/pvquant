@@ -1,0 +1,27 @@
+{
+ "_http": 200,
+ "govde": {
+  "not": "Anahtar; kuruluş, yetki kapsamı, üyelik, zaman, tam kural kimliği, sicil özeti, ön hesap durumu ve veri sürümüne bağlıdır. Parçalardan biri eksikse sonuç saklanmaz ve okunmaz. Önbellek yetki denetiminin yerine geçmez.",
+  "onbellek": {
+   "anahtar_parcalari": [
+    "kurulus",
+    "yetki",
+    "uyelik",
+    "zaman",
+    "surum_tam",
+    "sicil_sha16",
+    "k1",
+    "veri_surumu"
+   ],
+   "azami_kayit": 256,
+   "kayit": 0,
+   "sayac": {
+    "atlandi": 0,
+    "isabet": 0,
+    "iska": 0,
+    "yazildi": 0
+   },
+   "varsayilan_omur_sn": 300.0
+  }
+ }
+}

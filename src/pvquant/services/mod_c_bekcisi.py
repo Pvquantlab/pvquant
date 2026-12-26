@@ -4,8 +4,9 @@ Sorun: `calib_service.kalibre_et` kapıyı geçen hibriti `ml_models(active=true
 müşteri tahmininde kullanırdı → aylık kalibrasyon = örtük aktivasyon. Bu modül aktivasyonu kalibrasyondan ayırır:
 - `mod_c_aktivasyon()`: ayar → {etkin, onayli}; ayar yok/bozuk → kapalı.
 - `artefakt_uyumlu(model)`: sınıf / MODEL_VERSION / özellik adları kodla birebir mi.
-- `ml_artefakti_sec(...)`: mod C adayı için karar zinciri — bayrak kapalı → B (dosya okunmaz); dosya yok → B; sha onaylı değil → B
-  (pickle HİÇ yüklenmez: güvenilmeyen dosya açılmaz); yüklendi ama uyumsuz → B; aksi C. Neden `geri_dusus`'a yazılır, gizlenmez.
+- `ml_artefakti_sec(...)`: mod C adayı için karar zinciri — bayrak kapalı → B (dosya okunmaz); dosya yok → B; C2: santral aktivasyon
+  kaydı yok/kapalı → B (`mod_c_santral_onaysiz`), kayıt sha ≠ dosya sha → B (`hibrit_artefakt_onaysiz`); ortam sha listesi doluysa ek
+  kısıt; (pickle HİÇ yüklenmez: güvenilmeyen dosya açılmaz); yüklendi ama uyumsuz → B; aksi C. Neden `geri_dusus`'a yazılır, gizlenmez.
 Denklemler, LightGBM, eşikler ve kapı (kalibre_et) değişmez; bu yalnız «kim müşteriye servis edilir» kararıdır.
 """
 from __future__ import annotations
@@ -16,6 +17,8 @@ GERI_DUSUS_KAPALI = "mod_c_kapali"
 GERI_DUSUS_YOK = "hibrit_artefakt_yok"          # v2.80 ile aynı metin (dosya ya da kayıt yok)
 GERI_DUSUS_ONAYSIZ = "hibrit_artefakt_onaysiz"
 GERI_DUSUS_UYUMSUZ = "hibrit_artefakt_uyumsuz"
+GERI_DUSUS_SANTRAL_ONAYSIZ = "mod_c_santral_onaysiz"   # C2: santral için açık aktivasyon kaydı yok ya da kapalı
+GERI_DUSUS_KALIBRASYON_UYUMSUZ = "hibrit_kalibrasyon_uyumsuz"   # 07.12 ayrışma: artefakt, servis edilen Mod B kalibrasyonuna bağlı değil
 
 
 def mod_c_aktivasyon(ayar=None) -> dict:
@@ -68,23 +71,57 @@ def artefakt_uyumlu(model) -> tuple[bool, str | None]:
     return True, None
 
 
-def ml_artefakti_sec(girdi, artefakt_yolu: str | None, aktivasyon: dict | None = None, *, yukle, sha16) -> None:
+def santral_onayi_gecerli(santral_onay: dict | None, sha: str) -> tuple[bool, str | None]:
+    """C2 (SAF). Santral kapsamlı aktivasyon kaydı: en yeni satır `acik` ∧ kayıttaki sha16 = dosyanın sha16'sı → geçerli.
+    Kayıt yok / kapalı → (False, mod_c_santral_onaysiz); sha farklı (şampiyon değişti, onay eski artefakta) → (False, hibrit_artefakt_onaysiz)."""
+    if not santral_onay or str(santral_onay.get("durum", "")).lower() != "acik":
+        return False, GERI_DUSUS_SANTRAL_ONAYSIZ
+    kayit = str(santral_onay.get("artefakt_sha16") or "").strip().lower()
+    if not kayit or kayit != str(sha).lower():
+        return False, GERI_DUSUS_ONAYSIZ
+    return True, None
+
+
+def kalibrasyon_bagi_uyumlu(bagli_kalibrasyon_id, aktif_kalibrasyon_id) -> bool:
+    """07.12 ayrışma (SAF): artefaktın eğitimde bağlandığı Mod B kalibrasyon kimliği, şu an servis edilen (aktif) kalibrasyonla aynı mı.
+    Bağ yok (eski artefakt) ya da farklı (şampiyon değişti) → uyumsuz (fail-closed). `aktif_kalibrasyon_id=None` → denetim istenmedi."""
+    if aktif_kalibrasyon_id is None:
+        return True
+    return bool(bagli_kalibrasyon_id) and str(bagli_kalibrasyon_id) == str(aktif_kalibrasyon_id)
+
+
+def ml_artefakti_sec(girdi, artefakt_yolu: str | None, aktivasyon: dict | None = None, *, yukle, sha16, santral_onay: dict | None = None,
+                     santral_onay_gerekli: bool = True, bagli_kalibrasyon_id=None, aktif_kalibrasyon_id=None, aday_var: bool = False) -> None:
     """`girdi` (TahminGirdisi, mode 'C' adayı) üzerinde YERİNDE karar verir; DB/ağ yok. `yukle(yol)`/`sha16(yol)` enjekte edilir
-    (forecast_service._model_yukle / _artefakt_sha16). Çıkış: girdi.mode ∈ {C, B}; B'de model/ml_model_id/artefakt_sha16 None, geri_dusus dolu."""
+    (forecast_service._model_yukle / _artefakt_sha16). Çıkış: girdi.mode ∈ {C, B}; B'de model/ml_model_id/artefakt_sha16 None, geri_dusus dolu.
+    C2: karar zinciri = küresel kesici (`mod_c_musteri`) → dosya sha16 → SANTRAL onay kaydı (`santral_onay`: en yeni mod_c_aktivasyon satırı;
+    None = kayıt yok → B) → ortam sha listesi (doluysa ek kısıt; boşsa santral kaydı yeter) → pickle yükle → kod uyumu."""
     a = aktivasyon if aktivasyon is not None else mod_c_aktivasyon()
 
     def _b(neden: str) -> None:
         girdi.mode, girdi.model, girdi.ml_model_id, girdi.artefakt_sha16, girdi.geri_dusus = "B", None, None, None, neden
 
-    if not artefakt_yolu:
-        return _b(GERI_DUSUS_YOK)                 # kayıt yok (eski davranış)
+    if not artefakt_yolu and not aday_var:
+        return _b(GERI_DUSUS_YOK)                 # kayıt yok (eski davranış); 07.12: onay bekleyen aday varsa «yok» denmez, zincir sürer
     if not a["etkin"]:
-        return _b(GERI_DUSUS_KAPALI)              # bayrak kapalı: dosyaya hiç dokunulmaz
-    sha = sha16(artefakt_yolu)
-    if sha is None:
-        return _b(GERI_DUSUS_YOK)                 # dosya yok/okunamaz (eski davranış)
-    if sha.lower() not in a["onayli"]:
-        return _b(GERI_DUSUS_ONAYSIZ)             # güvenilmeyen dosya: pickle yüklenmez
+        return _b(GERI_DUSUS_KAPALI)              # küresel kesici kapalı: dosyaya hiç dokunulmaz
+    sha = sha16(artefakt_yolu) if artefakt_yolu else None
+    if sha is None and not aday_var:
+        return _b(GERI_DUSUS_YOK)                 # dosya yok/okunamaz (eski davranış, v2.80 vakası)
+    # 07.12 ayrışma: `aday_var` = aktif (onaylı) artefakt yok ama onay bekleyen aday var → künye «artefakt yok» değil «santral onaysız» der;
+    # pickle yine açılmaz (aşağıda sha None → onay eşleşmez / YOK).
+    if a["onayli"] and (sha or "").lower() not in a["onayli"]:
+        return _b(GERI_DUSUS_ONAYSIZ)         # ortam sha listesi doluysa ilk kısıt (eski kural); pickle yüklenmez
+    if santral_onay_gerekli:                  # müşteri servisi (C2): santral kapsamlı, tam artefakta bağlı onay kaydı
+        ok, neden = santral_onayi_gecerli(santral_onay, sha or "")
+        if not ok:
+            return _b(neden)
+    elif not a["onayli"]:                     # gölge (müşteriye çıkmaz): boş onaylı liste = hiçbir artefakt → B
+        return _b(GERI_DUSUS_ONAYSIZ)
+    if sha is None or not artefakt_yolu:
+        return _b(GERI_DUSUS_YOK)                 # onay var ama yüklenebilir aktif artefakt yok (fail-closed)
+    if not kalibrasyon_bagi_uyumlu(bagli_kalibrasyon_id, aktif_kalibrasyon_id):   # 07.12 ayrışma: şampiyon değişti/bağ yok → pickle açılmaz
+        return _b(GERI_DUSUS_KALIBRASYON_UYUMSUZ)
     model = yukle(artefakt_yolu)
     if model is None:
         return _b(GERI_DUSUS_YOK)
@@ -93,3 +130,25 @@ def ml_artefakti_sec(girdi, artefakt_yolu: str | None, aktivasyon: dict | None =
         return _b(GERI_DUSUS_UYUMSUZ)
     girdi.mode, girdi.model, girdi.artefakt_sha16, girdi.geri_dusus = "C", model, sha, None
     return None
+
+def on_karar(aktivasyon: dict, artefakt_sha16: str | None, santral_onay: dict | None, *, artefakt_var: bool = True,
+             bagli_kalibrasyon_id=None, aktif_kalibrasyon_id=None) -> tuple[str, str | None]:
+    """M3 (07.12.2026; SAF, dosya/ağ yok): işletme aracı için bekçi karar zincirinin ÖN hükmü — `ml_artefakti_sec` ile aynı sırada
+    (küresel kesici → artefakt kaydı → sha16 → santral onayı → ortam listesi). Döner (mode, geri_dusus): ('C', None) = pickle yükleme ve
+    kod uyumu DIŞINDA her kapı geçti; aksi ('B', neden). Çalışma anındaki yükleme/uyum kararı yalnız `ml_artefakti_sec`'te verilir."""
+    if not artefakt_var:
+        return "B", GERI_DUSUS_YOK
+    if not aktivasyon.get("etkin"):
+        return "B", GERI_DUSUS_KAPALI
+    sha = (artefakt_sha16 or "").strip().lower()
+    if not sha:
+        return "B", GERI_DUSUS_ONAYSIZ          # v2676 öncesi kayıt (sha16 yok) ya da sha hesaplanamadı → onaysız sayılır
+    ok, neden = santral_onayi_gecerli(santral_onay, sha)
+    if not ok:
+        return "B", neden
+    onayli = aktivasyon.get("onayli") or frozenset()
+    if onayli and sha not in onayli:
+        return "B", GERI_DUSUS_ONAYSIZ
+    if not kalibrasyon_bagi_uyumlu(bagli_kalibrasyon_id, aktif_kalibrasyon_id):
+        return "B", GERI_DUSUS_KALIBRASYON_UYUMSUZ
+    return "C", None

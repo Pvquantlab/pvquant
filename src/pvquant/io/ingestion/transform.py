@@ -65,6 +65,43 @@ class DuplicateTimestampsError(ValueError):
         super().__init__(mesaj)
 
 
+class OlcumSatiriYokError(ValueError):
+    """Paket 5 (D11-02): dosyadan tek bir ölçüm satırı çıkmıyor — dosya boş, yalnız başlık var ya da hiçbir satırın zamanı okunamadı.
+    ValueError'dır: API 422 ve insan diliyle açıklama döner, hiçbir satır yazılmaz. `neden`: «bos» | «zaman»."""
+
+    def __init__(self, neden: str, mesaj: str):
+        self.neden = neden
+        super().__init__(mesaj)
+
+
+def ileri_tarihli_metni(n: int, tumu: bool = False) -> str:
+    """Paket 6 (F-15): önizleme, kayıt ve ret AYNI cümleyi kullanır."""
+    if tumu:
+        return (f"Dosyadaki {n} satırın tamamının ölçüm zamanı gelecekte; ölçüm olarak alınamaz. Hiçbir şey kaydedilmedi. "
+                "Dosya tahmin ya da program içeriyor olabilir; saat dilimi ve tarih biçimi seçimini de kontrol edin.")
+    return (f"{n} satırın ölçüm zamanı gelecekte; bu satırlar ölçüm olarak alınmadı. "
+            "Dosya tahmin ya da program satırı içeriyor olabilir; saat dilimi ve tarih biçimi seçimini de kontrol edin.")
+
+
+# Paket 5 (D06-01): damganın KENDİ saat dilimi eki — «…T07:00:00Z», «…10:00+03:00», «…10:00 +0300». Ekin önünde saat:dakika aranır;
+# böylece yalın tarihin sonundaki «-30» (2026-06-30) ek sanılmaz.
+_DILIM_EKI = re.compile(r"\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:[Zz]|[+-]\d{2}(?::?\d{2})?)$")
+
+
+def _dilimli_coz(s: pd.Series) -> pd.Series:
+    """Dilim eki taşıyan damgalar → UTC an. Ek, dosya saat dilimi seçiminden ÖNCE gelir (damga kendi anını söyler); ikinci kez
+    yerelleştirme yapılmaz. Önce ISO, sonra gün-önce (TR/EU) denenir; daha çok satırı çözen kazanır (yalın yol ile aynı kural)."""
+    try:
+        iso = pd.to_datetime(s, format="ISO8601", errors="coerce", utc=True)
+    except (ValueError, TypeError):
+        iso = pd.to_datetime(s, errors="coerce", utc=True, dayfirst=False, format="mixed")
+    try:
+        eu = pd.to_datetime(s, errors="coerce", utc=True, dayfirst=True, format="mixed")
+    except (ValueError, TypeError):
+        eu = iso
+    return iso if iso.notna().sum() >= eu.notna().sum() else eu
+
+
 _YIRMI_DORT = re.compile(r"^(?P<tarih>\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})[ T]24:00(?::00)?$")
 
 
@@ -93,6 +130,15 @@ def _parse_datetime_robust(raw: pd.Series) -> pd.Series:
     tercih edilir (uluslararası dosyalarda daha yaygın).
     """
     s = raw.astype(str).str.strip()
+    # Paket 5 (D06-01): dilim ekli ve eksiz satır KARIŞIK ise pandas tek seride çözemez (ValueError: Mixed timezones) — eşleme
+    # adımının «bu sütun zaman mı» ölçümü bu yüzden düşüyordu. Karışıkta iki küme ayrı çözülür; dönen seri yalnız ÇÖZÜLEBİLİRLİK
+    # içindir (ekli satırlar UTC'ye çevrilip dilimsiz yazılır). Gerçek dönüşüm parse_timestamps'tedir (her satır kendi kuralıyla).
+    ekli = s.str.contains(_DILIM_EKI).fillna(False)
+    if ekli.any() and not ekli.all():
+        out = pd.Series(pd.NaT, index=s.index, dtype="datetime64[us]")
+        out[ekli] = pd.DatetimeIndex(_dilimli_coz(s[ekli])).tz_localize(None).as_unit("us")
+        out[~ekli] = pd.DatetimeIndex(_parse_datetime_robust(s[~ekli])).as_unit("us")
+        return out
     # v2.599 (F4-D): «24:00» damgası (OSOS/sayaç ve bazı SCADA dışa aktarımları) = ertesi gün 00:00 — sayaç yoluyla (sayac_service._zaman) aynı kural
     s = _yirmi_dort_sifirla(s)
     try:
@@ -113,6 +159,25 @@ def parse_timestamps(
         (utc_index, dst_flag): dst_flag=True olan satırlar DST geçişinde
         belirsiz/yok saatlerdir; doğrulamada DST_AMBIGUOUS bayrağı alır.
     """
+    # Paket 5 (D06-01): damga kendi dilim ekini taşıyorsa (Z, +03:00) o satır DOĞRUDAN UTC ana çevrilir — eskiden tz bilgili seri
+    # ikinci kez tz_localize ediliyor, TypeError yükleme ucundan 500 olarak çıkıyordu (ürünün kendi dışa aktarımı dâhil). Eki olmayan
+    # satırlar bugünkü yoldan, dosya/santral saat dilimiyle çözülür; karışık dosyada her satır kendi kuralına göre.
+    metin = raw.astype(str).str.strip()
+    ekli = metin.str.contains(_DILIM_EKI).fillna(False).to_numpy(dtype=bool)
+    if ekli.any():
+        import numpy as np
+        dst = pd.Series(False, index=range(len(metin)))
+        parcalar = [pd.Series(pd.DatetimeIndex(_dilimli_coz(metin[ekli])).as_unit("us"), index=np.flatnonzero(ekli))]
+        if (~ekli).any():
+            yalin_idx, yalin_dst = _yalin_coz(raw[~ekli], source_timezone)
+            parcalar.append(pd.Series(pd.DatetimeIndex(yalin_idx).as_unit("us"), index=np.flatnonzero(~ekli)))
+            dst.iloc[np.flatnonzero(~ekli)] = yalin_dst.to_numpy(dtype=bool)
+        return pd.DatetimeIndex(pd.concat(parcalar).sort_index()), dst
+    return _yalin_coz(raw, source_timezone)
+
+
+def _yalin_coz(raw: pd.Series, source_timezone: str) -> tuple[pd.DatetimeIndex, pd.Series]:
+    """Dilim eki OLMAYAN damgalar: dosyanın (formda seçilen, yoksa santral kaydındaki) saat dilimiyle UTC'ye çevrilir."""
     parsed = _parse_datetime_robust(raw)
     if source_timezone.upper() == "UTC":
         idx = pd.DatetimeIndex(parsed).tz_localize("UTC")
@@ -329,6 +394,7 @@ def transform_to_canonical(
     decimal: str = ".",
     duplicate_policy: str = "error",
     damga_tipi: str = "aralik_basi",
+    simdi=None,
 ) -> tuple[pd.DataFrame, TransformSpec, pd.Series]:
     """Eşlenmiş ham frame'i kanonik saatlik UTC frame'e dönüştürür.
 
@@ -363,7 +429,15 @@ def transform_to_canonical(
             f"seçenekler: {DUPLICATE_POLICIES}"
         )
 
+    if len(df) == 0:   # Paket 5 (D11-02): yalnız başlık satırı — eskiden aşağıda IndexError/KeyError → 500
+        raise OlcumSatiriYokError("bos", "Dosyada ölçüm satırı yok: yalnız başlık satırı var. Ölçüm satırlarını içeren dosyayı yükleyin.")
     utc_index, dst_flag = parse_timestamps(df[mapping.timestamp], source_timezone)
+    if not utc_index.notna().any():
+        _ornek = next((str(v).strip() for v in df[mapping.timestamp] if str(v).strip() and str(v).strip().lower() != "nan"), "")
+        raise OlcumSatiriYokError("zaman", (
+            f"Zaman sütunundaki («{mapping.timestamp}») hiçbir değer tarih ve saat olarak okunamadı"
+            + (f" (örnek: «{_ornek[:40]}»)" if _ornek else "")
+            + ". Sütun eşlemesini ve tarih biçimini kontrol edin (örnek: 2026-06-30 14:00 ya da 30.06.2026 14:00)."))
     # v2.599 (F4-D): kaynak damgası aralık SONU ise bir adım geri alınır — arşivde her satır aralık başıdır; künyeye kaynağın konvansiyonu yazılır
     from pvquant.zaman import DAMGA_TIPLERI, saat_damgasi_araliga
     if damga_tipi not in DAMGA_TIPLERI:
@@ -371,6 +445,17 @@ def transform_to_canonical(
     if damga_tipi == "aralik_sonu" and df.attrs.get("damga_duzeltme") != "saat-1":   # v2.607: hour-ending dosya pipeline'da zaten saat−1 çevrildi; ikinci kaydırma yok
         _adim = detect_timestep_minutes(pd.DatetimeIndex(utc_index.dropna().unique()).sort_values())
         utc_index = saat_damgasi_araliga(utc_index, "aralik_sonu", _adim)
+    # Paket 6 (F-15): ölçüm zamanı yükleme anından İLERİDE olan satır ölçüm olamaz (tahmin/program satırı ya da yanlış saat dilimi/tarih
+    # biçimi). Aralık başına çevrildikten SONRA kıyaslanır (saat sonu etiketli kaynakta bir adım geri alınmış hâli). İçinde bulunulan saat
+    # (başı ≤ şimdi) ileri tarihli DEĞİLDİR. Bu satırlar seriye alınmaz, sayılır ve karnede söylenir; hiçbiri kalmazsa yükleme durur.
+    _simdi = pd.Timestamp(simdi) if simdi is not None else pd.Timestamp.now(tz="UTC")
+    _simdi = _simdi.tz_localize("UTC") if _simdi.tzinfo is None else _simdi.tz_convert("UTC")
+    _ileri = utc_index.notna() & (utc_index > _simdi)
+    n_ileri = int(_ileri.sum())
+    if n_ileri:
+        if n_ileri == int(utc_index.notna().sum()):
+            raise OlcumSatiriYokError("gelecek", ileri_tarihli_metni(n_ileri, tumu=True))
+        utc_index = utc_index.where(~_ileri)
     opt_map = {
         "poa_global": mapping.poa_irradiance,
         "t_air": mapping.temp_ambient,
@@ -392,11 +477,22 @@ def transform_to_canonical(
     for canon, src in opt_map.items():
         if src is not None:
             raw[canon] = coerce_numeric(df[src], decimal).values
+    # T4.5-B (D06-04): ölçüm hücresi BOŞ mu, yoksa dolu ama sayıya çevrilemiyor mu — ikisi de NaN olur ama aynı şey değildir. Boş hücre
+    # «o saat için veri yok» (eksik), bozuk metin «okunamayan değer»dir. Güç sütunu varsa ona, yoksa enerji sütununa bakılır.
+    _olcum_kol = mapping.power if mapping.power is not None else mapping.energy
+    if _olcum_kol is not None:
+        _ham = df[_olcum_kol]
+        raw["_olcum_dolu"] = (~(_ham.isna() | _ham.astype(str).str.strip().eq(""))).astype(float).values
     dst_series = pd.Series(dst_flag.values, index=utc_index)
 
     # Zamanı çözülemeyen satırlar index'lenemez → düş (rapora yazılır); v2.599: DST yok-saat satırları ayrıca sayılır
     valid_time = raw.index.notna()
     spec.dst_yok_saat_satiri = int((dst_series.values & ~valid_time).sum())
+    spec.ileri_tarihli_satir = n_ileri
+    spec.zamani_okunamayan_satir = int((~valid_time).sum()) - spec.dst_yok_saat_satiri - n_ileri   # Paket 5 (D06-05): düşen satır sayılır, karnede söylenir
+    _metin = df[mapping.timestamp].astype(str).str.strip()
+    spec.dilim_ekli_satir = int(_metin.str.contains(_DILIM_EKI).fillna(False).sum())
+    spec.dilimsiz_satir = int((~_metin.str.contains(_DILIM_EKI).fillna(False) & _metin.ne("") & _metin.str.lower().ne("nan")).sum())
     raw = raw[valid_time].sort_index(kind="stable")
     dst_series = dst_series[valid_time].sort_index(kind="stable")
 
@@ -409,7 +505,7 @@ def transform_to_canonical(
             # alanlardan beslenir. v2.373: mükerrerler birebir kopya mı ölçülür
             # (yalnız mükerrer damgalar üzerinde, ucuz) — öneri ona göre değişir.
             cift = raw.index.duplicated(keep=False)
-            kopya = bool(cift.any() and raw[cift].groupby(level=0).nunique().max().max() <= 1)
+            kopya = bool(cift.any() and raw[cift].drop(columns=["_olcum_dolu"], errors="ignore").groupby(level=0).nunique().max().max() <= 1)   # T4.5-B: yardımcı sütun kopya ölçümüne girmez
             raise DuplicateTimestampsError(
                 rows=n_rows, timestamps=n_ts, ratio=spec.rows_per_timestamp,
                 identical=kopya)
@@ -479,11 +575,15 @@ def transform_to_canonical(
         if e_ornek is not None:
             work.loc[e_ornek.reindex(work.index).fillna(0) == 0, "energy_kwh"] = float("nan")   # boş saat 0 değil, bilinmiyor
         work["kapsama_dk"] = (n_ornek.reindex(work.index).fillna(0) * source_step).clip(upper=60).where(n_ornek.reindex(work.index).fillna(0) > 0)
+        if "_olcum_dolu" in raw.columns:   # T4.5-B (D06-04): yalnız ölçüm hücresi DOLU kaynak satırları sayılır — hepsi boş hücreli saat «eksik»tir
+            n_satir = (raw["_olcum_dolu"] > 0).astype(int).resample("1h").sum()
         work["n_kaynak_satir"] = n_satir.reindex(work.index).fillna(0).astype(int)
         dst_series = dst_series.resample("1h").max().fillna(False)
         spec.timestep_minutes = 60
     elif source_step < 1440:
         work["kapsama_dk"] = work["power_kw"].notna().map({True: 60.0, False: float("nan")})   # saatlik kaynak: satır varsa tam saat
+        if "_olcum_dolu" in raw.columns:   # T4.5-B (D06-04): saatlik kaynakta boş güç hücresi «eksik», bozuk metin «okunamayan» (önceden ikisi de okunamayan)
+            work["n_kaynak_satir"] = (raw["_olcum_dolu"].reindex(work.index).fillna(0) > 0).astype(int)
     # günlük özet (≥1440 dk): kapsama tanımsız, kolon yok
 
     return work, spec, dst_series.astype(bool)

@@ -27,6 +27,10 @@ services:
       # 25.10 v2.488 (denetim Y1): uygulama süper kullanıcı DEĞİL — pvq_api (BYPASSRLS, rol/DB yönetimi yok). Yönetici URL'si yalnız gece pg_dump için.
       PVQ_DB_URL: postgresql+psycopg://pvq_api:${API_DB_PASSWORD:?.env'de API_DB_PASSWORD tanimli olmali (ALTER ROLE pvq_api PASSWORD)}@db:5432/pvquant
       PVQ_DB_ADMIN_URL: postgresql+psycopg://pvquant:${DB_PASSWORD:?.env'de DB_PASSWORD tanimli olmali}@db:5432/pvquant
+      # D10 (RC7 v2.715) performans anahtarları: varsayılan 1 (açık); işletme kapatma = 0. Ana makine .env'den konteynere geçiş.
+      PVQ_ISTEK_ONBELLEK: ${PVQ_ISTEK_ONBELLEK:-1}   # istek kapsamlı okuma tekilleme (istek_onbellegi)
+      PVQ_OKUMA_KAPSAMI: ${PVQ_OKUMA_KAPSAMI:-1}     # iç içe salt okunur oturum kapsamı (db.okuma_kapsami)
+      PVQ_TOPLU_ON_OKUMA: ${PVQ_TOPLU_ON_OKUMA:-1}   # finansal etki toplu ön okuma (finansal_etki_service)
       PVQ_SENTRY_DSN: ${PVQ_SENTRY_DSN:-}
       PVQ_SMTP_HOST: ${PVQ_SMTP_HOST:-}
       PVQ_SMTP_PORT: ${PVQ_SMTP_PORT:-}
@@ -36,6 +40,13 @@ services:
       PVQ_SMTP_TLS: ${PVQ_SMTP_TLS:-}
       PVQ_ALARM_TO: ${PVQ_ALARM_TO:-}
       PVQ_YEDEK_KAPALI: ${PVQ_YEDEK_KAPALI:-}   # v2.337: gece yedegini kapatmak icin
+      PVQ_IZLEME_GUNLUK_OZET: ${PVQ_IZLEME_GUNLUK_OZET:-}   # D13-A: günlük izleme özeti (acik = açık; boş/kapali = eski davranış)
+      PVQ_UYARI_IS_DUZELME_KANITI: ${PVQ_UYARI_IS_DUZELME_KANITI:-}   # D13-C ADAYI (kritik akış politikası; varsayılan kapalı): iş hatasında «düzeldi» yalnız işin başarılı yeni koşusuyla
+      PVQ_UYARI_KILIT: ${PVQ_UYARI_KILIT:-}   # D13-D adayı (varsayılan kapalı): hizmet_uyari turu danışma kilidi altında
+      PVQ_UYARI_TESLIM_DURUMU: ${PVQ_UYARI_TESLIM_DURUMU:-}   # D13-E ADAYI (kritik yol yeniden deneme kuralı; varsayılan kapalı)
+      PVQ_UYARI_KRITIK_KONU: ${PVQ_UYARI_KRITIK_KONU:-}   # D13-09 adayı (varsayılan kapalı): kritik varsa konu öneki [PVQuant KRİTİK]
+      PVQ_UYARI_YENI_OLAY: ${PVQ_UYARI_YENI_OLAY:-}   # D13.1-08 koruması (varsayılan kapalı): kapanıp yeniden oluşan / kritiğe yükselen uyarı 6 saat beklemez
+      PVQ_KGUP_AC_ESASI: ${PVQ_KGUP_AC_ESASI:-}   # P6 V2 T3 (varsayılan kapalı): api ile aynı değer; güç tanımları (EAK ≤ AC) iki süreçte aynı okunur
       # v2.377: EPİAŞ Şeffaflık kimliği — gece_epias_uretim (gerçekleşen akışı) bunu okur
       PVQUANT_EPIAS_KULLANICI: ${PVQUANT_EPIAS_KULLANICI:-}
       PVQUANT_EPIAS_SIFRE: ${PVQUANT_EPIAS_SIFRE:-}
@@ -46,6 +57,17 @@ services:
       # v2.564: sahip onayı (OAuth) platform uygulamaları — geliştirici portalı kaydından; tanımlı değilse yol kapalı (uygulama_yok)
       PVQ_OAUTH_GERI_DONUS_KOK: ${PVQ_OAUTH_GERI_DONUS_KOK:-https://pvquant.com}
       PVQ_SUNGROW_APPKEY: ${PVQ_SUNGROW_APPKEY:-}
+      # 07.12.2026 Mod C gölge pilotu / aktivasyon bayrakları (Settings env_prefix PVQUANT_). Varsayılanlar KAPALI (fail-closed);
+      # .env'de açıkça yazılmadıkça davranış değişmez. Müşteri C servisi ayrıca santral onay kaydı + artefakt sha ister (bekçi).
+      PVQUANT_GOLGE_ETKIN: ${PVQUANT_GOLGE_ETKIN:-kapali}
+      PVQUANT_GOLGE_SANTRALLER: ${PVQUANT_GOLGE_SANTRALLER:-}
+      PVQUANT_GOLGE_MODLAR: ${PVQUANT_GOLGE_MODLAR:-A,B,C}
+      PVQUANT_MOD_C_GOLGE: ${PVQUANT_MOD_C_GOLGE:-kapali}
+      PVQUANT_MOD_C_ONAYLI_ARTEFAKT: ${PVQUANT_MOD_C_ONAYLI_ARTEFAKT:-}
+      PVQUANT_MOD_C_MUSTERI: ${PVQUANT_MOD_C_MUSTERI:-kapali}
+      PVQUANT_CAMS_EMAIL: ${PVQUANT_CAMS_EMAIL:-}   # 08.12.2026: tarihsel kalibrasyon meteo zinciri (CAMS Radiation kayıtlı e-posta); boş = zincir CAMS'ı atlar
+      PVQUANT_TARIHSEL_SICAKLIK_YEDEGI: ${PVQUANT_TARIHSEL_SICAKLIK_YEDEGI:-otomatik}   # 08.12: CAMS'a sıcaklık/rüzgar: ERA5 CDS (anahtar varsa) → NASA POWER
+      PVQUANT_CDS_KEY: ${PVQUANT_CDS_KEY:-}   # Copernicus CDS API anahtarı (sır; boş = ERA5 yolu atlanır)
       PVQ_SUNGROW_ACCESS_KEY: ${PVQ_SUNGROW_ACCESS_KEY:-}
       PVQ_SUNGROW_APP_ID: ${PVQ_SUNGROW_APP_ID:-}
       PVQ_SOLAREDGE_CLIENT_ID: ${PVQ_SOLAREDGE_CLIENT_ID:-}
@@ -78,6 +100,13 @@ services:
       PVQ_JWT_SECRET: ${PVQ_JWT_SECRET:-}
       PVQ_YANIT_ONBELLEK: "1"   # 16.11 gezinme hızı: ağır GET uçları damga anahtarlı yanıt önbelleği (yanit_onbellegi)
       PVQ_YANIT_ISITICI: "1"    # 17.11 Genel bakış hızı: damga değişince genel-bakis/summary/forecast önbelleğini tek işçi önceden üretir (yanit_isitici)
+      # D10 (RC7 v2.715) performans anahtarları: varsayılan 1 (açık); işletme kapatma = 0. Ana makine .env'den konteynere geçiş.
+      PVQ_ISTEK_ONBELLEK: ${PVQ_ISTEK_ONBELLEK:-1}   # istek kapsamlı okuma tekilleme (istek_onbellegi)
+      PVQ_OKUMA_KAPSAMI: ${PVQ_OKUMA_KAPSAMI:-1}     # iç içe salt okunur oturum kapsamı (db.okuma_kapsami)
+      PVQ_TOPLU_ON_OKUMA: ${PVQ_TOPLU_ON_OKUMA:-1}   # finansal etki toplu ön okuma (finansal_etki_service)
+      # P6 V2 T2/T3 (tek santral KGÜP/EAK; ikisi de varsayılan KAPALI, yalnız "1" açar; kararlar K-4 ve K-5 bekliyor). worker ile aynı değer verilmelidir.
+      PVQ_KGUP_EAK_KAYNAK_ENGELI: ${PVQ_KGUP_EAK_KAYNAK_ENGELI:-}   # T2: EAK kurulu güçten türetildiyse KGÜP/EAK/toplayıcı dosyası üretilmez (422)
+      PVQ_KGUP_AC_ESASI: ${PVQ_KGUP_AC_ESASI:-}                     # T3: EAK.csv eksik kapasitede AC esası; EAK alanı AC sınırını aşamaz
       # v2.556 (Aşama 3, K1): bulut kimlik kasası ana anahtarı (api şifreler; kasa yoksa kimlik saklama kapalı)
       PVQ_KEK: ${PVQ_KEK:-}
       PVQ_KEK_ID: ${PVQ_KEK_ID:-k1}
@@ -85,6 +114,17 @@ services:
       # v2.564: sahip onayı (OAuth) platform uygulamaları — geliştirici portalı kaydından; tanımlı değilse yol kapalı (uygulama_yok)
       PVQ_OAUTH_GERI_DONUS_KOK: ${PVQ_OAUTH_GERI_DONUS_KOK:-https://pvquant.com}
       PVQ_SUNGROW_APPKEY: ${PVQ_SUNGROW_APPKEY:-}
+      # 07.12.2026 Mod C gölge pilotu / aktivasyon bayrakları (Settings env_prefix PVQUANT_). Varsayılanlar KAPALI (fail-closed);
+      # .env'de açıkça yazılmadıkça davranış değişmez. Müşteri C servisi ayrıca santral onay kaydı + artefakt sha ister (bekçi).
+      PVQUANT_GOLGE_ETKIN: ${PVQUANT_GOLGE_ETKIN:-kapali}
+      PVQUANT_GOLGE_SANTRALLER: ${PVQUANT_GOLGE_SANTRALLER:-}
+      PVQUANT_GOLGE_MODLAR: ${PVQUANT_GOLGE_MODLAR:-A,B,C}
+      PVQUANT_MOD_C_GOLGE: ${PVQUANT_MOD_C_GOLGE:-kapali}
+      PVQUANT_MOD_C_ONAYLI_ARTEFAKT: ${PVQUANT_MOD_C_ONAYLI_ARTEFAKT:-}
+      PVQUANT_MOD_C_MUSTERI: ${PVQUANT_MOD_C_MUSTERI:-kapali}
+      PVQUANT_CAMS_EMAIL: ${PVQUANT_CAMS_EMAIL:-}   # 08.12.2026: tarihsel kalibrasyon meteo zinciri (CAMS Radiation kayıtlı e-posta); boş = zincir CAMS'ı atlar
+      PVQUANT_TARIHSEL_SICAKLIK_YEDEGI: ${PVQUANT_TARIHSEL_SICAKLIK_YEDEGI:-otomatik}   # 08.12: CAMS'a sıcaklık/rüzgar: ERA5 CDS (anahtar varsa) → NASA POWER
+      PVQUANT_CDS_KEY: ${PVQUANT_CDS_KEY:-}   # Copernicus CDS API anahtarı (sır; boş = ERA5 yolu atlanır)
       PVQ_SUNGROW_ACCESS_KEY: ${PVQ_SUNGROW_ACCESS_KEY:-}
       PVQ_SUNGROW_APP_ID: ${PVQ_SUNGROW_APP_ID:-}
       PVQ_SOLAREDGE_CLIENT_ID: ${PVQ_SOLAREDGE_CLIENT_ID:-}

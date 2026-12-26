@@ -1,12 +1,15 @@
 /** 24.10 Faz 2 — platform yüzü bekçileri (kaynak pinleri):
  *  (1) App'te /yonetim yol kapısı ve tembel Yonetim parçası; (2) platform istemcisi AYRI jeton anahtarı kullanır (pvq_platform_token)
  *  ve müşteri jetonuna dokunmaz; (3) müşteri panelinden GelenTalepler ve başvuru uçları kalktı; (4) platform yüzü koyu + data-yuz;
- *  (5) sahip-only sayfa listede işaretli. */
+ *  (5) sahip-only sayfa listede işaretli.
+ *  26.12.2026 (ürün sahibi kararı): platform kabuğu ve on sayfası Solargis PDF standardına alındı. Bu dosyadaki GÖRSEL pinler (sınıf adı, stil
+ *  dosyası, seçici) yeni standardı korur; işlev, yetki, uç ve dürüstlük doğrulamaları aynen durur. Ayrıntılı görsel bekçi: platform-solargis.test.ts */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const oku = (p: string) => readFileSync(new URL(`../../src/${p}`, import.meta.url), "utf8");
+const platformCss = () => oku("features/yonetim/platform.css");   // 26.12.2026: platform kabuğunun yerleşim kuralları (index.css'te yalnız giriş kapısı kaldı)
 
 test("App: /yonetim kapısı ayrı tembel parça", () => {
   const app = oku("App.tsx");
@@ -24,7 +27,7 @@ test("platform istemcisi: ayrı jeton anahtarı, müşteri jetonuna dokunmaz", (
 });
 
 test("müşteri paneli: GelenTalepler ve başvuru uçları yok", () => {
-  const portfoy = oku("features/sayfalar/Portfoy.tsx");
+  const portfoy = oku("features/sayfalar/Portfoyler.tsx");   // Faz 3 tur 2 P7: Portfoy.tsx kaldırıldı; müşteri Portföy sayfası
   assert.doesNotMatch(portfoy, /<GelenTalepler/);
   assert.doesNotMatch(portfoy, /function GelenTalepler/);
   const client = oku("api/client.ts");
@@ -36,11 +39,14 @@ test("platform yüzü: data-yuz=platform, yüz seçilebilir (açık varsayılan)
   assert.match(kok, /kok\.dataset\.yuz = "platform";/);
   assert.match(kok, /localStorage\.getItem\("pvq_platform_tema"\) === "koyu" \? "koyu" : "acik"/);   // 27.10: açık varsayılan
   const css = oku("index.css");
-  assert.match(css, /:root\[data-yuz="platform"\] \{ --plat-vurgu: #5B8DEF;/);
+  assert.match(css, /:root\[data-yuz="platform"\]:has\(\.giris\) \{ --plat-vurgu: #5B8DEF;/);   // 26.12.2026: nötr lacivert vurgu yalnız giriş kapısında; kabukta kimlik = mercan kural + dolu bant
   const liste = oku("features/yonetim/sayfaListesi.ts");
   assert.match(liste, /\{ id: "operatorler", ad: "Operatörler", sahip: true \}/);
   const kabuk = oku("features/yonetim/PlatformKabugu.tsx");
   assert.match(kabuk, /YSAYFALAR\.filter\(\(s\) => !s\.sahip \|\| ben\?\.rol === "sahip"\)/);
+  // kabukta kimlik işareti: yanlış pencerede işlem riskine karşı yazılı ve keskin (yan menü bandı + üst çubuk etiketi)
+  assert.match(kabuk, /<div className="plat-kimlik"><b>PLATFORM<\/b><span>PVQuant personeli<\/span><\/div>/);
+  assert.match(kabuk, /<span className="plat-ust-kimlik" title="Müşteriler arası yetkili alan"><b>PLATFORM<\/b>/);
 });
 
 test("zorunlu 2FA: jeton var ama totp kapalıysa kurulum ekranı, kabuk açılmaz", () => {
@@ -96,16 +102,18 @@ test("Faz 4: Kullanım sayfası listede, kökte, istemcide; detayda kullanım ka
 // ---------------- 25.10 denetim tablo turu (O1/O2/O3) ----------------
 test("tablo turu: ayrıntı çipleri, müşteri adı ve seçimi, tek zaman tipografisi, yalnız platform CSS", () => {
   const s = oku("features/yonetim/sayfalar.tsx");
-  assert.match(s, /<AyrintiCipleri a=\{k\.ayrinti\} \/>/);
+  assert.match(s, /denetimOzet\(k\.ayrinti\)/);   // 26.12.2026: çip duvarı yerine özet satırı + Ek I listesi (müşteri «Denetim kaydı» ile aynı özetleyici)
   assert.doesNotMatch(s, /JSON\.stringify\(k\.ayrinti\)/);
   assert.match(s, /k\.kiraci_ad \?\?/);
-  assert.match(s, /<label className="girdi-etiket">Müşteri<select/);   // 26.10: görünen ad «müşteri» (kimlikler kiraci)
+  assert.match(s, /<label className="girdi-etiket">Müşteri<Secici className="girdi" value=\{tenant\}/);   // 26.10: görünen ad «müşteri» (kimlikler kiraci); 26.12.2026: yerel select yerine ui/Secici
   for (const f of ["features/yonetim/sayfalar.tsx", "features/yonetim/Sistem.tsx", "features/yonetim/Kullanim.tsx"]) {
     assert.doesNotMatch(oku(f), /[^$]\{zamanTr\(/, f);       // JSX hücrelerinde yalnız <Zaman/> (şablon dizeleri ${zamanTr} serbest)
   }
   const css = oku("index.css");
-  assert.match(css, /:root\[data-yuz="platform"\] table\.veri\.santral th, :root\[data-yuz="platform"\] table\.veri\.santral td \{ text-align: left;/);
-  assert.match(css, /:root\[data-yuz="platform"\] \.zaman \{ font-family: var\(--font\); font-variant-numeric: tabular-nums/);   // 26.10 görsel uyum: gövde ailesi, tabular
+  // 26.12.2026: platform tablo kuralları features/yonetim/platform.css'te (kabuk kapsamlı); metin sola, sayı sütunu sağa (.sayi)
+  assert.match(platformCss(), /:root\[data-yuz="platform"\] \.kabuk table\.veri :is\(th, td\) \{ text-align: left; \}/);
+  assert.match(platformCss(), /:root\[data-yuz="platform"\] \.kabuk table\.veri :is\(th, td\)\.sayi \{ text-align: right; \}/);
+  assert.match(platformCss(), /:root\[data-yuz="platform"\] \.kabuk \.zaman \{ font-family: var\(--font\); font-variant-numeric: tabular-nums/);   // 26.10 görsel uyum: gövde ailesi, tabular
   // müşteri paneli tablo kuralı değişmedi
   assert.match(css, /\ntable\.veri th \{ text-align: right;/);
   assert.match(css, /\ntable\.veri\.santral th, table\.veri\.santral td \{ width: 1%; \}/);
@@ -160,7 +168,7 @@ test("Faz 6: Ayarlar (kimlik kurulus) menüde ve App'te; Portföy yönetim kartl
   assert.match(kabuk, /ikiAdimKurulmali \? <IkiAdimKapisi onTamam=/);
   const app = oku("App.tsx");
   assert.match(app, /\{sayfa === "kurulus" && <Kurulus santralYenile=\{santralYenile\} \/>\}/);
-  const portfoy = oku("features/sayfalar/Portfoy.tsx");
+  const portfoy = oku("features/sayfalar/Portfoyler.tsx");   // Faz 3 tur 2 P7: Portfoy.tsx kaldırıldı
   for (const b of ["<DisErisim", "<SantralArsivi", "<Paylasimlar", "<HesapVeEkip", "function DisErisim", "function HesapVeEkip"]) assert.doesNotMatch(portfoy, new RegExp(b), b);
   const kurulus = oku("features/sayfalar/Kurulus.tsx");
   assert.match(oku("features/sayfalar/Paylasim.tsx"), /function Paylasimlar/);   // v2.608 (Faz 5 F5-A): paylaşım kendi sayfasında
@@ -186,19 +194,25 @@ test("görsel uyum: platform tablolarında zaman/sayı gövde ailesi tabular, mo
   assert.match(sis, /<span title=\{u\.kod\}>\{u\.is\}<\/span>/);   // 27.10: Türkçe ad, kod başlıkta
   const say = oku("features/yonetim/sayfalar.tsx");
   assert.doesNotMatch(say, /className="mono/);                                  // 27.10: kimlik/IP düz gövde metni
-  assert.match(say, /<td><span className="rozet rozet-notr" title=\{k\.eylem\}>\{eylemAdi\(k\.eylem\)\}<\/span><\/td>/);   // eylem = Türkçe ad, nötr rozet
+  assert.match(say, /const ad = eylemAdi\(k\.eylem\);/); assert.match(say, /<span className="dk-islem">\{ad\}<\/span>/);   // eylem = Türkçe ad; 26.12.2026: gri hap yerine düz işlem adı, kod altında ikincil satırda
+  assert.match(say, /\{ad !== k\.eylem && <> · <span className="kod-duz">\{k\.eylem\}<\/span><\/>\}/);
   assert.match(say, /<Kart baslik="Kayıtlar"[^>]*>\n\s*\{\/\* 26\.10 görsel uyum[^]*?<form className="form-izgara"/);   // Denetim süzgeci kartta
   assert.match(say, /<Kart baslik="Sonuçlar"[^>]*>\n\s*\{\/\* 26\.10 görsel uyum[^]*?<form className="form-izgara"/);   // Kullanıcılar süzgeci kartta
   const css = oku("index.css");
-  assert.match(css, /:root\[data-yuz="platform"\] \{ --plat-vurgu: #5B8DEF; --plat-vurgu-acik: #9DBBFF;/);
+  assert.match(css, /:root\[data-yuz="platform"\]:has\(\.giris\) \{ --plat-vurgu: #5B8DEF; --plat-vurgu-acik: #9DBBFF;/);   // 26.12.2026: giriş kapısına kapsamlı
   assert.match(css, /--marka: var\(--plat-vurgu\); --marka-koyu: var\(--plat-vurgu-acik\);/);
-  assert.match(css, /:root\[data-yuz="platform"\] \.rozet-ok \{ color: var\(--marka-koyu\); \}/);   // 4,2 → 7,2:1
+  // 26.12.2026: kabukta başarı etiketi müşteri paneliyle aynı jetonlardan (kontrast bekçisi faz2-tasarim-sistemi.test.ts: başarı mürekkebi kendi zemininde ≥ 4,5); platforma özel renk ezmesi kalktı
+  assert.doesNotMatch(css + platformCss(), /\[data-yuz="platform"\][^{]*\.rozet-ok/);
+  assert.match(css, /\n\.rozet-ok \{ background: var\(--basari-zemin\); color: var\(--basari-metin\); \}/);
   assert.match(css, /\.plat-rozet \{[^}]*color: var\(--plat-vurgu-acik, #9DBBFF\)/);
   assert.doesNotMatch(css, /\.plat-rozet-sari \{ opacity/);
-  assert.match(css, /:root\[data-yuz="platform"\] \.plat-ayrinti__cip \{ font-family: var\(--display\); font-size: 12\.5px; font-weight: 500;/);
-  assert.match(css, /\n\.plat-ayrinti__cip \{ display: inline-flex;[^}]*font-family: var\(--mono\)/);   // müşteri Kuruluş çipi değişmedi
+  // 26.12.2026: denetim ayrıntı çipleri kalktı (platform ve müşteri denetim izi özet satırı + Ek I listesi kullanır)
+  assert.doesNotMatch(css + platformCss(), /plat-ayrinti/);
   // müşteri paneli jetonları ve kuralları değişmedi
-  assert.match(css, /\[data-tema="koyu"\] \{\n[^]*?--zemin: #0B0E15; --kart: #181B23;/);
+  // Faz 2 (25.12.2026, ürün sahibi kararı): müşteri koyu yüzü rapor laciverti (önce #090D16 / #1A1F2E, 07.12 Paket 1). Platform koyu yüzü aynı blokları okuduğu için
+  // Faz 2 öncesi değerler sabitleme bloğunda durur. 26.12.2026: o blok artık yalnız giriş ekranlarını (platform giriş kapısı dâhil) ve vitrini kapsar (ayrıntılı bekçi: faz2-tasarim-sistemi.test.ts)
+  assert.match(css, /\[data-tema="koyu"\] \{\n[^}]*?--zemin: #0E1826; --kart: #16253B;/);
+  assert.match(css, /\[data-tema="koyu"\]:where\(:has\(\.giris\), :has\(\.vt\)\) \{\n[^}]*?--zemin: #090D16;\s+--kart: #1A1F2E;/);
   assert.match(css, /\n\.rozet-kucuk \{ font-size: 12px; padding: 2px 8px; \}/);   // 15.11: 12 px tabanı
 });
 
@@ -224,14 +238,19 @@ test("eylem sözlüğü: arka uçtaki her denetim eylem kodu Türkçe karşılı
 });
 
 // ---------------- 27.10 platform açık yüzü (Claude Ivory) ----------------
-test("platform açık yüzü: «ara yol» jetonları, Açık/Koyu seçici, ilk boyama betiği, önizleme kalıntısı yok, müşteri/koyu dokunulmadı", () => {
+test("platform açık yüzü: giriş kapısında «ara yol» jetonları, kabukta Açık/Koyu seçici, ilk boyama betiği, önizleme kalıntısı yok, müşteri/koyu dokunulmadı", () => {
   const css = oku("index.css");
-  assert.match(css, /:root\[data-yuz="platform"\]\[data-tema="acik"\] \{\n  --zemin: #F7F7F8; --yan: #FBFBFC; --kart: #FFFFFF;/);
+  // 26.12.2026: «ara yol» jetonları yalnız giriş kapısında; kabuğun açık ve koyu yüzü müşteri paneliyle aynı Solargis jetonları (index.css ilk iki blok)
+  assert.match(css, /:root\[data-yuz="platform"\]\[data-tema="acik"\]:has\(\.giris\) \{\n  --zemin: #F7F7F8; --yan: #FBFBFC; --kart: #FFFFFF;/);
   assert.match(css, /--metin: #0A0A0A; --ikincil: #3F3F42; --soluk: #66666B;/);
   assert.match(css, /--plat-vurgu: #3D6BCB; --plat-vurgu-acik: #2A52A8;/);
   assert.doesNotMatch(css, /data-palet|ÖNİZLEME/);
-  assert.match(css, /^:root \{[^]*?--zemin: #E8EAEE; --kart: #FFFFFF;/);                   // müşteri açık yüzü aynen (dosya başı)
-  assert.match(css, /\[data-tema="koyu"\] \{\n[^]*?--zemin: #0B0E15; --kart: #181B23;/);   // koyu yüz aynen
+  // Faz 2 (25.12.2026): müşteri açık yüzü nötr rapor zemini (önce #EAEEF5), koyu yüzü rapor laciverti (önce #090D16 / #1A1F2E). Giriş kapısının «ara yol» jetonları yukarıda aynen;
+  // giriş kapısının miras aldığı diğer jetonlar Faz 2 öncesi değerleriyle sabitleme bloklarında
+  assert.match(css, /^:root \{[^}]*?--zemin: #F4F5F7; --kart: #FFFFFF;/);
+  assert.match(css, /\[data-tema="koyu"\] \{\n[^}]*?--zemin: #0E1826; --kart: #16253B;/);
+  assert.match(css, /:root:where\(:has\(\.giris\), :has\(\.vt\)\) \{\n[^}]*?--zemin: #EAEEF5;\s+--kart: #FFFFFF;/);
+  assert.match(css, /\[data-tema="koyu"\]:where\(:has\(\.giris\), :has\(\.vt\)\) \{\n[^}]*?--zemin: #090D16;\s+--kart: #1A1F2E;/);
   const kab = oku("features/yonetim/PlatformKabugu.tsx");
   assert.match(kab, /<div className="seg" role="group" aria-label="Tema">/);
   assert.match(kab, /aria-pressed=\{tema\.kip === "acik"\}[^]*?aria-pressed=\{tema\.kip === "koyu"\}/);
@@ -264,7 +283,7 @@ test("F5-D: Sistem sayfası iki bölüm (sistem / müşteri hizmet sağlığı),
   const say = oku("features/yonetim/sayfalar.tsx");
   assert.match(say, /yonetim\.hizmetSagligi\(\{ yalniz_sorunlu: true \}\)\.then\(setHs\)/);
   assert.match(say, /Müşteri hizmet sağlığı →/);
-  assert.match(say, /<Kart baslik="Dikkat gereken santraller"/);
+  assert.match(say, /<Bolum id="plat-dikkat" baslik="Dikkat gereken santraller"/);   // 26.12.2026: Genel bakış tek rapor yaprağı; kart yerine rapor bölümü
   assert.match(say, /sessionStorage\.setItem\("pvq_platform_sistem_bolum", "hizmet"\)/);
   // müşteri paneli istemcisi platform uçlarını bilmez
   assert.doesNotMatch(oku("api/client.ts"), /sistem-sagligi|\/v1\/yonetim\//);
@@ -311,4 +330,30 @@ test("F6-C: Müşteri detayında Abonelik kartı (gerekçe zorunlu, fesih sahip,
   const soz = oku("lib/sozluk.ts");
   assert.match(soz, /abonelik_guncelle: "Abonelik güncellendi", plan_modul_guncelle: "Plan modülleri güncellendi"/);
   assert.doesNotMatch(oku("api/client.ts"), /abonelik\/guncelle|\/v1\/yonetim\//);                   // müşteri istemcisi platform uçlarını bilmez
+});
+
+test("P0 26.12 (denetim 49 B1–B3): Müşteriler listesinde abonelik durumu; kiracı detayı santral satırında tür/künye/AC sınırı — salt okunur", () => {
+  const y = oku("api/yonetim.ts");
+  assert.match(y, /abonelik_durum\?: string; abonelik_etiketi\?: string; abonelik_bitis\?: string \| null \}/);
+  assert.match(y, /ac_limit_kw\?: number \| null; sinif\?: SantralSinifOzeti; kunye\?: KunyeOzeti \| null \}/);
+  assert.match(y, /export interface SantralSinifOzeti \{ santral_turu: string; veri_turu: string; santral_turu_etiketi: string; veri_turu_etiketi: string; tazelik_izlenir: boolean; beyan_edildi: boolean \}/);
+  assert.match(y, /export interface KunyeOzeti \{ ac_kw: number \| null; dc_kwp: number \| null; lisans_durumu: string \| null; devreye_alma_tarihi: string \| null; dogrulama: string \| null; kaynak: string \| null; gecerli_bas: string \}/);
+  const s = oku("features/yonetim/sayfalar.tsx");
+  // liste: hesap durumu ve abonelik durumu AYRI sütun (tenants.status ≠ abonelik)
+  assert.match(s, /<th>Hesap<\/th><th>Abonelik<\/th><th>Santral<\/th>/);
+  assert.match(s, /<td><DurumRozet durum=\{k\.durum\} \/><\/td><td><AbonelikRozet k=\{k\} \/><\/td>/);
+  assert.match(s, /function AbonelikRozet\(\{ k \}: \{ k: Kiraci \}\)/);
+  assert.match(s, /if \(!k\.abonelik_durum\) return <span className="bos">—<\/span>;/);   // alan yoksa uydurma yok
+  // detay: tür + künye + AC sınırı sütunları; beyansız rozeti; künye yoksa açık söylenir
+  assert.match(s, /<th>AC sınırı<span className="birim">kW<\/span><\/th><th>Tür<span className="birim">veri<\/span><\/th><th>Künye<\/th>/);
+  assert.match(s, /function SinifHucresi\(\{ sinif \}: \{ sinif: SantralSinifOzeti \}\)/);
+  assert.match(s, /\{!sinif\.beyan_edildi && <span className="rozet rozet-uyari"[^>]*>beyansız<\/span>\}/);
+  assert.match(s, /function KunyeHucresi\(\{ k \}: \{ k: KunyeOzeti \}\)/);
+  assert.match(s, /künye yok<\/span>\}/);
+  // platform yalnız okur: sınıf yazan uç çağrısı yok
+  assert.doesNotMatch(s, /santral-sinifi|santralSinifiAyarla/);
+  const d = oku("lib/sozluk.ts");
+  assert.match(d, /santralTuru: \{ operasyonel: "operasyonel", sanal_test: "sanal test", kamu_referans: "kamu referans" \}/);
+  assert.match(d, /veriTuru: \{ canli: "canlı ölçüm", tarihsel_arsiv: "tarihsel arşiv", sentetik: "sentetik", yok: "ölçüm yok" \}/);
+  assert.match(d, /sona_erdi: "rozet-kritik", feshedildi: "rozet-kritik"/);
 });

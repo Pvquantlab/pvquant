@@ -77,12 +77,20 @@ def fatura(tenant_id, plant: dict, ay: str | None = None) -> rs.Rapor:
     try:
         sim = dengesizlik_service.simulasyon(tenant_id, plant, gun=45)
         satir = next((x for x in sim.get("aylar", []) if x["ay"] == ay), None)
-        if satir:
+        on_hesap_ay = bool(satir and satir.get("on_hesap"))   # K-1 (M4b): teyitsiz 2027 dengesizlik tutarı FATURAYA katılmaz
+        if satir and not on_hesap_ay:
             deng = pd.Series([float(satir["pvquant_tl"])])
     except Exception:   # noqa: BLE001
-        deng = None
+        deng = None; on_hesap_ay = False; satir = None
     rapor, _ = rs.fatura(g["uretim_mwh"], g["gelir_tl"].fillna(0.0), deng, santral=plant["name"], donem=ay,
                          ek_kalemler=None)
+    if on_hesap_ay:
+        from pvquant.ext.turkiye import on_hesap as _oh
+        # Bağımsız denetim (23.12.2026): tutar boş olabilir (yön ya da fiyat eksik ay → None / NaN) — rapor yine üretilir; tutar uydurulmaz, 0 yazılmaz
+        _tutar = pd.to_numeric(satir.get("pvquant_tl"), errors="coerce")
+        _tutar_metni = _tl(float(_tutar)) if pd.notna(_tutar) else "tutar hesaplanamadı"
+        rapor.bolumler.append((_oh.ETIKET, f"Bu ayın dengesizlik kalemi ({_tutar_metni}) "
+                               f"<b>{_oh.ETIKET}</b> niteliğindedir; yukarıdaki kalemlere, ara toplama, KDV'ye ve genel toplama KATILMADI. {_oh.NOT_KULLANIM}"))
     rapor.bolumler.append(("Tarife", f"{t['tip']} · ortalama {g['fiyat_tl_mwh'].mean():,.0f} TL/MWh" + (" (PTF: senaryo/EPİAŞ karışık olabilir)" if t["tip"] == "ptf" else "")))
     rapor.kunye = _kunye()
     return rapor
@@ -101,25 +109,49 @@ def kullanilabilirlik(tenant_id, plant: dict, gun: int = 30) -> rs.Rapor:
     return rapor
 
 
-def beklenen_gerceklesen(tenant_id, plant: dict, gun: int = 180) -> rs.Rapor:
+def beklenen_gerceklesen(tenant_id, plant: dict, gun: int = 180, bugun: date | None = None) -> rs.Rapor:
     """v2.288 — aylık beklenen (gün başında verilmiş koşuların günlük P50 arşivi) vs gerçekleşen (SCADA).
-    v2.571 (Faz 0 VZ-06): gün = santral yerel günü (`plants.tz`); eskiden sabit İstanbul'du ve yabancı santralde beklenen (yerel gün) ile gerçekleşen (İstanbul günü) ayrı gün tanımındaydı."""
+    v2.571 (Faz 0 VZ-06): gün = santral yerel günü (`plants.tz`); eskiden sabit İstanbul'du ve yabancı santralde beklenen (yerel gün) ile gerçekleşen (İstanbul günü) ayrı gün tanımındaydı.
+    T4.5-D (D08-02): iki taraf TEK yerel tarih aralığını kullanır — santralın yerel gününe göre tamamlanmış son `gun` gün, [bugün − gun, bugün).
+    Eskiden beklenen `current_date − gun` (veritabanı günü, bugün dâhil), gerçekleşen `now() − gun gün` (kayan an) ile süzülüyordu: ilk gün ve
+    içinde bulunulan gün bir tarafta tam, öbür tarafta kısmi kalıyor, fark yapay olarak büyüyordu. Bugün (henüz bitmemiş gün) karşılaştırmaya girmez.
+    `bugun`: santral yerel günü (sınama ve geçmiş tarihli üretim için); verilmezse şimdiki an santral saat dilimine çevrilir."""
+    from datetime import datetime, time, timedelta
+    from zoneinfo import ZoneInfo
+
     from sqlalchemy import text
+
     from pvquant.db import tenant_baglami
     tz = plant.get("tz") or PIYASA_TZ
+    dilim = ZoneInfo(tz)
+    bit = bugun or datetime.now(dilim).date(); bas = bit - timedelta(days=int(gun))          # [bas, bit): tamamlanmış yerel günler
+    a_utc = datetime.combine(bas, time.min, tzinfo=dilim); b_utc = datetime.combine(bit, time.min, tzinfo=dilim)   # aynı aralığın UTC anları (yaz saati dâhil)
     with tenant_baglami(tenant_id) as s:
-        b = pd.read_sql(text("SELECT gun, p50_kwh FROM forecast_daily WHERE plant_id=:p AND gun >= current_date - :g ORDER BY gun"),
-                        s.connection(), params={"p": plant["id"], "g": gun}, parse_dates=["gun"])
+        b = pd.read_sql(text("SELECT gun, p50_kwh FROM forecast_daily WHERE plant_id=:p AND gun >= :bas AND gun < :bit ORDER BY gun"),
+                        s.connection(), params={"p": plant["id"], "bas": bas, "bit": bit}, parse_dates=["gun"])
+        # T4.5-Ek (21.12.2026): enerji kaynağı dönem raporuyla AYNI — energy_kwh varsa o, yoksa power_kw (×1 sa); eskiden yalnız power_kw
+        # toplanıyordu ve enerji kolonu güçten farklı santralde iki rapor farklı toplam veriyordu.
         g = pd.read_sql(text(
-            "SELECT date_trunc('day', ts_utc AT TIME ZONE :tz) AS gun, sum(power_kw) AS kwh FROM scada_hourly "
-            f"WHERE plant_id=:p AND {_ks.sql_kosulu('rapor')} AND ts_utc >= now() - (:g * INTERVAL '1 day') GROUP BY 1 ORDER BY 1"),
-            s.connection(), params={"p": plant["id"], "g": gun, "tz": tz}, parse_dates=["gun"])
+            "SELECT date_trunc('day', ts_utc AT TIME ZONE :tz) AS gun, sum(COALESCE(energy_kwh, power_kw)) AS kwh FROM scada_hourly "
+            f"WHERE plant_id=:p AND {_ks.sql_kosulu('rapor')} AND ts_utc >= :a AND ts_utc < :b GROUP BY 1 ORDER BY 1"),
+            s.connection(), params={"p": plant["id"], "a": a_utc, "b": b_utc, "tz": tz}, parse_dates=["gun"])
+        ts_rows = s.execute(text(f"SELECT ts_utc FROM scada_hourly WHERE plant_id=:p AND {_ks.sql_kosulu('rapor')} AND ts_utc >= :a AND ts_utc < :b"),
+                            {"p": plant["id"], "a": a_utc, "b": b_utc}).scalars().all()
     if b.empty or g.empty:
         raise ValueError("beklenen–gerçekleşen için günlük beklenti arşivi ve ölçüm gerekir (her gece birikir)")
     bek = pd.Series(b["p50_kwh"].values, index=pd.DatetimeIndex(b["gun"]).tz_localize(tz))
     ger = pd.Series(g["kwh"].values, index=pd.DatetimeIndex(g["gun"]).tz_localize(tz))
-    rapor, _ = rs.beklenen_gerceklesen(bek, ger, santral=plant["name"], donem=f"son {gun} gün", tz=tz)
-    rapor.bolumler.append(("Not", "Beklenen = gün başlamadan verilmiş koşunun günlük P50 toplamı (arşiv; geriye dönük değişmez)."))
+    # T4.5-Ek: kısmi gün (gündüz ölçümü eksik) tam gün gibi değerlendirilmez — karşılaştırma dışı bırakılır ve sayılır (aylik_rapor_service.gun_kapsami)
+    from pvquant.services.aylik_rapor_service import gun_kapsami
+    kapsam = gun_kapsami(ts_rows, bas, bit, tz, plant.get("lat", plant.get("latitude")), plant.get("lon", plant.get("longitude")))
+    kismi_gunler = {pd.Timestamp(r["gun"]) for _, r in kapsam.iterrows() if r["saat"] > 0 and not r["tam"]}
+    ger_tam = ger[[pd.Timestamp(t.date()) not in kismi_gunler for t in ger.index]]
+    son = bit - timedelta(days=1)
+    rapor, _ = rs.beklenen_gerceklesen(bek, ger_tam, santral=plant["name"], donem=f"son {gun} gün ({bas:%d.%m.%Y} – {son:%d.%m.%Y}, santral yerel günü)", tz=tz,
+                                       kismi_gun=len(kismi_gunler))
+    rapor.bolumler.append(("Not", "Beklenen = gün başlamadan verilmiş koşunun günlük P50 toplamı (arşiv; geriye dönük değişmez). "
+                                  "Gerçekleşen = geçerli ölçümlerin enerjisi (enerji kaydı yoksa güç × 1 saat; dönem raporuyla aynı kaynak). "
+                                  "İçinde bulunulan gün tamamlanmadığı için karşılaştırmaya girmez; gündüz ölçümü eksik günler kısmi sayılır ve karşılaştırılmaz."))
     rapor.kunye = _kunye()
     return rapor
 
@@ -131,8 +163,38 @@ BAYRAK_AD = {"negative_power": "negatif güç", "night_production": "gece üreti
              "partial_hour": "kısmi saat", "kisinti": "kısıntı", "anomali": "aykırı değer"}
 OLAY_AD = {"ariza": "arıza", "planli_bakim": "planlı bakım", "talimat_yat": "yük atma talimatı", "talimat_yal": "yük alma talimatı", "acil_kesme": "acil durum kesmesi",
            "sebeke_kesintisi": "şebeke kesintisi", "hasar": "hasar"}
-REF_AD = {"fizik": "Fiziksel model (öğrenilmiş düzeltme olmadan)", "persistans": "Son ölçümlere göre tahmin (gök açıklığıyla ölçekli)",
-          "cliper": "Sektör referansı (iklim ortalaması ve son ölçümler)"}
+# K3 (18.12.2026, §70 F3b/F3c): anahtarlar bagimsiz_dogrulama_service.referanslar() ile birebir; web lib/referansKiyas.ts ile aynı adlar.
+REF_AD = {"fizik": "Fiziksel model (öğrenilmiş düzeltme olmadan)", "ham_fizik": "Kalibrasyonsuz fiziksel model (Mod A eşdeğeri)",
+          "persistans": "Son ölçümlere göre tahmin (gök açıklığıyla ölçekli)", "cliper": "Sektör referansı (iklim ortalaması ve son ölçümler)"}
+
+
+def referans_adi(anahtar: str) -> str:
+    """Bilinmeyen anahtar yanıltıcı bir ada düşmez; teknik anahtar izlenebilirlik için parantezde kalır."""
+    return REF_AD.get(anahtar) or f"Tanımsız referans ({anahtar})"
+
+
+def referans_kiyasi(ref_wmape, model_wmape, goreli_api=None) -> dict:
+    """SAF. İki ayrı ölçü: yüzde puanı farkı = ref − model; göreli oran (%) = 100·(ref − model)/ref (API beceri_pct varsa o).
+    Eski metin göreli oranı «puan» diye yazıyordu. Yuvarlama yalnız gösterimde; NaN/sonsuz/eksik → hesaplanamadı; ref 0 → göreli yok."""
+    def _f(v):
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return None
+        return None if (x != x or x in (float("inf"), float("-inf"))) else x
+    r, m = _f(ref_wmape), _f(model_wmape)
+    yok = {"hukum": "hesaplanamadi", "puan": None, "goreli_pct": None, "puan_metin": "—", "goreli_metin": "hesaplanamadı", "hukum_metin": "hesaplanamadı"}
+    if r is None or m is None or r < 0 or m < 0:
+        return yok
+    puan = r - m
+    g = _f(goreli_api) if goreli_api is not None else None
+    goreli = (g if g is not None else puan / r * 100.0) if r > 0 else None
+    if abs(puan) < 0.05:
+        return {"hukum": "degisim_yok", "puan": puan, "goreli_pct": 0.0 if goreli is not None else None, "puan_metin": "0,0 yüzde puanı", "goreli_metin": "değişim yok", "hukum_metin": "değişim yok"}
+    iyi = puan > 0
+    goreli_metin = "göreli oran hesaplanamadı (referans hatası sıfır)" if goreli is None else f"göreli {'iyileşme' if iyi else 'kötüleşme'} %{_y(abs(goreli))}"
+    return {"hukum": "goreli_iyilesme" if iyi else "goreli_kotulesme", "puan": puan, "goreli_pct": goreli,
+            "puan_metin": f"{'+' if iyi else '−'}{_y(abs(puan))} yüzde puanı", "goreli_metin": goreli_metin, "hukum_metin": "PVQuant daha iyi" if iyi else "referans daha iyi"}
 KURAL_AD = {"program": "bir gün önce 15:30 kesimi öncesi son tahmin", "gun_oncesi": "gün başlamadan önceki son tahmin", "gun_ici": "gün içi son güncelleme", "ufuk": "ufuk kovaları (0–24 saat)"}
 MOD_AD = {"A": "fiziksel model", "B": "kalibre fiziksel model", "C": "fiziksel model ve öğrenilmiş düzeltme"}
 
@@ -184,11 +246,12 @@ def guclu_zayif(sonuc: dict) -> tuple[list[str], list[str]]:
             g.append(f"Aralık içinde kalan saatler %{_y(p, 0)} (hedef %80, ±5 içinde).")
         else:
             z.append(f"Aralık içinde kalan saatler %{_y(p, 0)}: aralık {'dar (fazla iddialı)' if p < 80 else 'geniş (fazla temkinli)'}; hedef %80.")
-    for k, ad in REF_AD.items():
-        v = r.get(k) or {}
-        if v.get("beceri_pct") is None:
+    for k, v in r.items():   # K3: REF_AD'de olmayan anahtar (ör. ham_fizik eskiden) atlanmaz; iki ölçü ayrı yazılır
+        kk = referans_kiyasi(v.get("wmape"), v.get("model_wmape_ayni_saatler"), v.get("beceri_pct"))
+        if kk["hukum"] == "hesaplanamadi":
             continue
-        (g if v["beceri_pct"] > 0 else z).append(f"{ad}: {'+' if v['beceri_pct'] > 0 else ''}{_y(v['beceri_pct'])} puan ({'PVQuant daha iyi' if v['beceri_pct'] > 0 else 'referans daha iyi'}; referans %{_y(v.get('wmape'))}, PVQuant %{_y(v.get('model_wmape_ayni_saatler'))}).")
+        hedef = g if kk["hukum"] == "goreli_iyilesme" else z
+        hedef.append(f"{referans_adi(k)}: {kk['puan_metin']} ({kk['goreli_metin']}; {kk['hukum_metin']}; referans %{_y(v.get('wmape'))}, PVQuant %{_y(v.get('model_wmape_ayni_saatler'))}).")
     kap = (b.get("olcum") or {}).get("kapsama_pct")
     if kap is not None and kap < 90:
         z.append(f"Ölçüm kapsaması %{_y(kap, 0)}: dönemin bir bölümü ölçülmemiş ya da değerlendirmeden dışlanmış.")
@@ -246,9 +309,13 @@ def bagimsiz_dogrulama(tenant_id, plant: dict, gun: int = 30, kural: str = "prog
                             "Ortalama aralık genişliği (% kurulu güç)": m.get("bant_genisligi_oran"), "Winkler skoru (kW, küçük iyi)": m.get("winkler_kw"), "Aralıklı saat": m.get("bant_n")}]).T.rename(columns={0: "Değer"})
     bol.append(("Tahmin aralığı (P10–P90) kapsaması", aralik))
     if r:
-        ref = pd.DataFrame([{"Referans": REF_AD.get(ad, ad), "Saat": v.get("n_saat"), "Referans WMAPE (%)": v.get("wmape"), "PVQuant WMAPE aynı saatlerde (%)": v.get("model_wmape_ayni_saatler"),
-                             "Fark (puan)": v.get("beceri_pct"), "Sonuç": {"model daha iyi": "PVQuant daha iyi", "referans daha iyi": "referans daha iyi", "eşit": "eşit"}.get(v.get("sonuc"), "hesaplanamadı"),
-                             "Not": (v.get("tanim") or "")} for ad, v in r.items()])
+        satirlar = []   # K3: eski «Fark (puan)» sütunu göreli orandı → iki ayrı sütun (yüzde puanı, göreli); ad sözlük dışıysa «Tanımsız referans (anahtar)»
+        for ad, v in r.items():
+            kk = referans_kiyasi(v.get("wmape"), v.get("model_wmape_ayni_saatler"), v.get("beceri_pct"))
+            satirlar.append({"Referans": referans_adi(ad), "Saat": v.get("n_saat"), "Referans WMAPE (%)": v.get("wmape"), "PVQuant WMAPE aynı saatlerde (%)": v.get("model_wmape_ayni_saatler"),
+                             "Fark (yüzde puanı)": None if kk["puan"] is None else round(kk["puan"], 1), "Göreli oran (%)": v.get("beceri_pct"), "Sonuç": kk["hukum_metin"],
+                             "Not": (v.get("tanim") or "")})
+        ref = pd.DataFrame(satirlar)
         bol.append(("Referans modellerle karşılaştırma (aynı saatler, aynı ölçüm)", ref))
     dis = pd.DataFrame([{"Neden": _neden_yaz(kk2), "Saat": n} for kk2, n in sorted(b.get("gunduz_dislanan", {}).items(), key=lambda kv: -kv[1])])
     bol.append(("Eksik ve dışlanan gündüz saatleri", dis if not dis.empty else "Dışlanan gündüz saati yok."))
@@ -314,7 +381,7 @@ def finansal_etki(tenant_id, plant: dict, donem: str | None = None, uretim: str 
     from pvquant.services import finansal_etki_service as fe
     if sonuc is None:
         d = fe.donem(plant, donem, bugun)
-        sonuc = (fe.son(tenant_id, plant["id"], d["kod"], uretim, donem_bit=d["bit"], plant=plant) if bugun is None else None) or fe.ozet(tenant_id, plant, d["kod"], uretim, bugun)   # v2.587
+        sonuc = (fe.son_etiketli(tenant_id, plant["id"], d["kod"], uretim, donem_bit=d["bit"], plant=plant) if bugun is None else None) or fe.ozet(tenant_id, plant, d["kod"], uretim, bugun)   # v2.587
     dn = sonuc["donem"]; u = sonuc["uretim"]; top = sonuc["toplam"]; uz = sonuc["uzlastirma"]; ge = sonuc["gelir"]; du = sonuc.get("dusukluk") or {}; ma = sonuc.get("maruziyet") or {}
     meta = sonuc["meta"]; durum, aciklama = finansal_durum(sonuc)
     bol: list = []
@@ -330,12 +397,18 @@ def finansal_etki(tenant_id, plant: dict, donem: str | None = None, uretim: str 
                             "Ölçüm kapsaması (%)": (g.get("kapsama") or {}).get("kapsama_pct"), "Gün öncesi tahmin (MWh)": u["tahmin"].get("mwh"),
                             "Üretim ve program farkı (MWh)": sap.get("mwh"), "Fark (%)": sap.get("pct"), "Yön": sap.get("yon"), "Ortak saat": sap.get("ortak_saat")}]).T.rename(columns={0: "Değer"})
     bol.append(("Üretim ve program", uretim))
-    bil = pd.DataFrame([{"Bileşen": b["ad"], "Net (TL)": b["tutar_tl"], "Alacak (TL)": b["alacak_tl"], "Borç (TL)": b["borc_tl"], "Nitelik": FINANS_NITELIK_AD.get(b["nitelik"], b["nitelik"]),
+    bil = pd.DataFrame([{"Bileşen": b["ad"], "Net (TL)": b["tutar_tl"], "Alacak (TL)": b["alacak_tl"], "Borç (TL)": b["borc_tl"], "Nitelik": FINANS_NITELIK_AD.get(b["nitelik"], b["nitelik"]) + (", kısmi" if b.get("kismi") else ""),   # F-24
                          "Toplama girer": "evet" if b["toplanir"] else "hayır", "Kapsam (saat)": (f"{b['kapsam_saat']} / {b['beklenen_saat']}" if b.get("kapsam_saat") is not None and b.get("beklenen_saat") else "—"),
                          "Kaynak": b.get("kaynak") or "—", "Kural sürümü": b.get("kural_surumu") or "—"} for b in sonuc["bilesenler"]])
     bol.append(("Finansal sonuç bileşenleri", bil))
     bol.append(("Toplam", f"<b>{_tl(top.get('tutar_tl'))}</b> net (alacak {_tl(top.get('alacak_tl'))}, borç {_tl(top.get('borc_tl'))}); nitelik <b>{FINANS_NITELIK_AD.get(top.get('nitelik'), top.get('nitelik'))}</b>; "
-                f"toplanan: {', '.join(top.get('giren') or []) or 'yok'}; eksik: {', '.join(top.get('eksik') or []) or 'yok'}. {sonuc.get('toplam_etiket')}."))
+                f"toplanan: {', '.join(top.get('giren') or []) or 'yok'}; eksik: {', '.join(top.get('eksik') or []) or 'yok'}"
+                + (f"; kısmi: {', '.join(top.get('kismi'))} (bu kalemler ölçümü ve programı olan saatlerin yalnız bir bölümünde hesaplandı; toplam kesin değildir)" if top.get("kismi") else "")
+                + f". {sonuc.get('toplam_etiket')}."))
+    on = sonuc.get("on_hesap") or (meta.get("on_hesap") if isinstance(meta, dict) else None)
+    if on:   # K-1 (M4b): ön hesap rapor toplamına katılmaz; tutar etiketiyle AYRI bölümde, formül dayanağı ve dönemle
+        bol.append((on["etiket"], f"<b>{_tl(on.get('tutar_tl'))}</b> — {on['donem']['bas']} – {on['donem']['bit']} teslim günlerinin ({on.get('saat')} saat) enerji dengesizlik tutarı, "
+                    f"<b>{on['etiket']}</b>. Bu tutar yukarıdaki toplama KATILMADI; toplam bu yüzden kesin değildir. {on.get('formul_dayanagi')} {on.get('kullanim_notu')}"))
     r = uz.get("resmi") or {}
     if r.get("bilesenler"):
         satir = []

@@ -6,9 +6,13 @@ kaynağı, piyasa fiyatının kaynağı. Kullanılmayan kaynağa atıf yapılmaz
 """
 from __future__ import annotations
 
+import logging
+
 from pvquant.config import get_settings
 from pvquant.ext.kaynak import atif
 from pvquant.ext.turkiye import kunye as _kunye   # v2.535: mevzuat listesi künyeli
+
+_log = logging.getLogger(__name__)
 
 # Panel için okunur açıklama (ext not_ alanı README/teknik künye içindir; UI'da parametre adı geçmez)
 ACIKLAMA = {
@@ -17,35 +21,84 @@ ACIKLAMA = {
     "gfs": "Küresel model (NOAA); 0,25° ızgara, 16 gün ufuk.",
     "cams": "Uydu türevli ışınım serisi; ~2 gün gecikme — kalibrasyon geçmişi.",
     "pvgis": "Uydu türevli ışınım arşivi 2005–2023 — iklim zarfı ve kalibrasyon geçmişi.",
-    "era5": "Yeniden analiz arşivi; 0,25°, saatlik.",
+    "era5": "Yeniden analiz arşivi; 0,25°, saatlik — kalibrasyon geçmişinde sıcaklık/rüzgar.",
+    "era5_land": "Kara yüzeyi yeniden analizi; 0,1°, saatlik — kalibrasyon geçmişinde sıcaklık/rüzgar; yağış/kar girdisi (modeller kapalı).",
     "nasa_power": "Kaba (1°) ışınım arşivi; yalnız eski dönem ve kıyas.",
     "epias": "Piyasa fiyatları (PTF/SMF) — dengesizlik hesabı.",
     "open_meteo": "Ücretsiz katman; ticari kullanıma kapalı.",
 }
 ARSIV_ETIKET = {"acik-nwp": "Açık NWP harmanı (ECMWF IFS + ICON-EU + GFS)", "gefs": "GEFS üyeleri (31)"}
 
-ESLEME = {"acik-nwp": ["ecmwf", "icon"], "cams": ["cams"], "pvgis-sarah3": ["pvgis"], "nasa-power": ["nasa_power"],
-          "open-meteo": ["open_meteo"], "epias": ["epias"]}
+# Kaynak KODU (meteo attrs.kaynak / kalibrasyon quality_json.meteo_kaynak / meteo künyesi bileşen kaynağı / meteo_arsiv.kaynak) → atıf anahtarı.
+# 18.12.2026 (§64): ERA5 ve ERA5-Land yalnız sıcaklık/rüzgar bileşeni olarak kullanılır (meteo_motoru anahtarları «era5»/«era5_land»;
+# yedek dizin adları «era5-cds»/«era5-land»); eşleme eksik olduğundan Hakkında'ya ve lisans bildirimlerine düşmüyordu. Kendi arşivi
+# («nwp_arsiv», «acik-nwp») ayar listesinde zaten var; «yok»/boş → kaynak yok. "+" ile birleşik kodlar (sıcaklık tamamlama) ayrı ayrı çözülür.
+ESLEME = {"acik-nwp": ["ecmwf", "icon"], "nwp_arsiv": [], "nwp-arsiv": [], "cams": ["cams"], "pvgis-sarah3": ["pvgis"], "pvgis": ["pvgis"],
+          "nasa-power": ["nasa_power"], "nasa_power": ["nasa_power"], "era5": ["era5"], "era5-cds": ["era5"], "era5_land": ["era5_land"],
+          "era5-land": ["era5_land"], "open-meteo": ["open_meteo"], "open_meteo": ["open_meteo"], "epias": ["epias"], "yok": [], "": []}
+
+
+def kodlardan_kaynaklar(kodlar) -> tuple[list[str], list[str]]:
+    """Kaynak kodlarını atıf anahtarlarına çözer: (anahtarlar, eşlenmemiş kodlar). «a+b» birleşik kodlar ayrılır; None/boş atlanır.
+    Saf işlev — DB'siz test edilir."""
+    out: list[str] = []; eslenmemis: list[str] = []
+    for kod in kodlar:
+        if not kod:
+            continue
+        for parca in str(kod).split("+"):
+            parca = parca.strip()
+            if parca in ESLEME:
+                out += ESLEME[parca]
+            elif parca:
+                eslenmemis.append(parca)
+    return out, eslenmemis
+
+
+def _db_kaynak_kodlari() -> tuple[list[str], bool]:
+    """DB'den gerçek kullanım kodları: meteo_arsiv.kaynak, kalibrasyon quality_json.meteo_kaynak (ışınım kaynağı) ve
+    18.12.2026 (§64) meteo künyesi bileşen kaynakları (quality_json.meteo.kunye.bilesenler.*.kaynak — ERA5/ERA5-Land sıcaklık-rüzgar
+    buradan görünür). Dönüş: (kodlar, epias kullanıldı mı). DB yoksa yükseltir (çağıran yutar)."""
+    from sqlalchemy import text
+    from pvquant.db import sistem_baglami
+    kodlar: list[str] = []
+    with sistem_baglami() as s:
+        kodlar += [ad for (ad,) in s.execute(text("SELECT DISTINCT kaynak FROM meteo_arsiv"))]
+        kodlar += [q for (q,) in s.execute(text("SELECT DISTINCT quality_json->>'meteo_kaynak' FROM calibrations WHERE quality_json ? 'meteo_kaynak'"))]
+        kodlar += [b for (b,) in s.execute(text(
+            "SELECT DISTINCT b.value->>'kaynak' FROM calibrations c, jsonb_each(c.quality_json->'meteo'->'kunye'->'bilesenler') b "
+            "WHERE jsonb_typeof(c.quality_json->'meteo'->'kunye'->'bilesenler') = 'object'"))]
+        epias = bool(s.execute(text("SELECT 1 FROM piyasa_fiyat WHERE kaynak='epias' LIMIT 1")).first() or
+                     s.execute(text("SELECT 1 FROM ingestion_batches WHERE filename='epias_realtime' LIMIT 1")).first())
+    return kodlar, epias
+
+
+def kaynak_kullanimi() -> dict:
+    """Çağrı bazlı sonuç (paylaşılan modül durumu yok — eşzamanlı istekler birbirini etkilemez):
+    {"kaynaklar": [atıf anahtarları], "eslenmemis": [ham kodlar — yalnız sunucu tarafı/günlük], "db_hatasi": bool}.
+    DB okunamazsa liste yapılandırılmış kaynaklara düşer ve `db_hatasi` True olur (sessiz eksik liste yok: Hakkında bunu müşteri
+    diliyle söyler; teknik hata yalnız sunucu günlüğüne). Test/örnek kip (DB yok) aynı yoldan geçer."""
+    cfg = get_settings()
+    k: list[str] = ["ecmwf", "icon", "gfs", "pvgis"] if cfg.meteo_kaynak == "acik" else ["open_meteo"]
+    eslenmemis: list[str] = []; db_hatasi = False
+    try:
+        kodlar, epias = _db_kaynak_kodlari()
+        anahtarlar, eslenmemis = kodlardan_kaynaklar(kodlar)
+        k += anahtarlar
+        if epias:
+            k.append("epias")
+    except Exception as e:   # noqa: BLE001 — DB yoksa (test/örnek kip) ya da sorgu hatası: ayar listesi + görünür bayrak
+        db_hatasi = True
+        _log.warning("kaynak kullanım sorgusu okunamadı (%s); liste yapılandırılmış kaynaklara düştü", type(e).__name__)
+    if eslenmemis:
+        _log.warning("atıf listesine eşlenmemiş kaynak kodu: %s", ", ".join(sorted(set(eslenmemis))))
+    sira = list(atif.KAYNAKLAR)
+    return {"kaynaklar": sorted(set(x for x in k if x in atif.KAYNAKLAR), key=sira.index),
+            "eslenmemis": sorted(set(eslenmemis)), "db_hatasi": db_hatasi}
 
 
 def kullanilan_kaynaklar() -> list[str]:
-    cfg = get_settings()
-    k: list[str] = ["ecmwf", "icon", "gfs", "pvgis"] if cfg.meteo_kaynak == "acik" else ["open_meteo"]
-    try:
-        from sqlalchemy import text
-        from pvquant.db import sistem_baglami
-        with sistem_baglami() as s:
-            for (ad,) in s.execute(text("SELECT DISTINCT kaynak FROM meteo_arsiv")):
-                k += ESLEME.get(ad, [])
-            for (q,) in s.execute(text("SELECT DISTINCT quality_json->>'meteo_kaynak' FROM calibrations WHERE quality_json ? 'meteo_kaynak'")):
-                k += ESLEME.get(q, [])
-            if s.execute(text("SELECT 1 FROM piyasa_fiyat WHERE kaynak='epias' LIMIT 1")).first() or \
-               s.execute(text("SELECT 1 FROM ingestion_batches WHERE filename='epias_realtime' LIMIT 1")).first():
-                k.append("epias")
-    except Exception:   # noqa: BLE001 — DB yoksa (test/örnek kip) ayar listesi yeter
-        pass
-    sira = list(atif.KAYNAKLAR)
-    return sorted(set(k), key=sira.index)
+    """Mevcut API: yalnız atıf anahtarları (rapor künyesi, Hakkında)."""
+    return kaynak_kullanimi()["kaynaklar"]
 
 
 
@@ -57,13 +110,13 @@ MEVZUAT = [
      "kunye": _kunye.kunye("DEPOLAMA_YON"), "not": "Hazırlık katmanı (v2.543): eşikler mevzuat metninden; emre amadelik ölçüm yöntemi ve 15 dakikalık geçiş tarihi belirsiz etiketli. Oran hesabı ve hibrit akış ayrımı ilk depolamalı müşteriyle."},   # v2.543 (P9)
     {"ad": "DUY — Dengeleme ve Uzlaştırma Yönetmeliği", "kapsam": "KGÜP bildirimi (m.69, 69/A) · dengesizlik fiyatlandırması (m.110–111) · uzlaştırma ve fatura takvimi (m.132–133)",
      "kunye": _kunye.kunye("DUY"), "not": "Pozitif/negatif dengesizlik katsayıları (k/l), V ve fiyat sınırları kural tablosundan (kural motoru) gelir; santral ayarından değişmez."},
-    {"ad": "DUY geçici m.40", "kapsam": "15 dakikalık uzlaştırma dönemi", "kunye": "RG 21.01.2025-32789 Md.19; 15 dakikalık DGP en erken 1.1.2027 (RG 19.10.2026-33405 Geçici m.40)",
-     "not": "Altyapı en geç 1.1.2027'ye kadar tamamlanır; uygulama 1.1.2027'den önce başlatılmaz; fiilî başlangıç duyurulmadı. 15 dakikalık çıktı saatlik tahminin profille bölünmesidir."},
+    {"ad": "DUY geçici m.40", "kapsam": "15 dakikalık uzlaştırma dönemi", "kunye": "RG 21.01.2025-32789 Md.19; 15 dakikalık DGP en erken 1.1.2028 (RG 05.12.2026-33451 Md.5, Geçici m.40)",
+     "not": "15 dakikalık DGP 1.1.2028 tarihinden önce başlatılmaz; bu tarih başlangıç ilanı değildir, fiilî başlangıç duyurulmadı. 15 dakikalık çıktı saatlik tahminin profille bölünmesidir."},
     {"ad": "KÜPST — Kurul kararları", "kapsam": "KGÜP bildirmekle yükümlü birimlerde ayrı sapma kalemi",
      "kunye": _kunye.kunye("KARAR_13025") + " · " + _kunye.kunye("KARAR_14029") + " · " + _kunye.kunye("KARAR_14907"),
      "not": "Katsayı (n) ve tolerans santral ayarından geçersiz kılınabilir (Doğruluk'ta etiketlenir); yalnız yükümlü segmentlerde işler."},
     {"ad": "Dengesizlik katsayıları ve fiyat sınırları — Kurul kararları", "kapsam": "k/l (yöne bağlı), V tabanı, azami fiyat limiti, DSG üye oranı",
-     "kunye": _kunye.kunye("KARAR_14030") + " · " + _kunye.kunye("KARAR_14911") + " · " + _kunye.kunye("KARAR_13869") + " · " + _kunye.kunye("AFL_UE"),
+     "kunye": _kunye.kunye("KARAR_14030") + " · " + _kunye.kunye("KARAR_14911") + " · " + _kunye.kunye("KARAR_13869") + " · " + _kunye.kunye("KARAR_15046") + " · " + _kunye.kunye("AFL_UE"),
      "not": "Değerler kural tablosunda tarihe göre seçilir (Hakkında › Kural tablosu)."},
     {"ad": "LÜY — Lisanssız Üretim Yönetmeliği", "kapsam": "Dağıtım bağlı lisanssız üretici", "kunye": _kunye.kunye("LUY"),
      "not": "Dengesizlik sorumluluğu görevli tedarik şirketi ya da toplayıcı portföyündedir; segment seçimi bu kuralları uygular."},
@@ -114,7 +167,7 @@ def is_tazeligi(isler: dict[str, str] | None = None) -> dict:
 
 def hakkinda() -> dict:
     from pvquant.io import acik_nwp
-    kull = kullanilan_kaynaklar()
+    kullanim = kaynak_kullanimi(); kull = kullanim["kaynaklar"]
     try:
         arsiv = acik_nwp.arsiv_durumu()
     except Exception:   # noqa: BLE001
@@ -130,9 +183,16 @@ def hakkinda() -> dict:
                        "not": ACIKLAMA.get(k, atif.KAYNAKLAR[k].not_),
                        # v2.535: lisans sayfasının son doğrulama tarihi ve notu (yalnız gerçekten okunan sayfalar; yoksa None)
                        "lisans_dogrulama": (atif.LISANS_DOGRULAMA[k][0] if k in atif.LISANS_DOGRULAMA else None),
-                       "lisans_notu": (atif.LISANS_DOGRULAMA[k][1] if k in atif.LISANS_DOGRULAMA else None)}
+                       "lisans_notu": (atif.LISANS_DOGRULAMA[k][1] if k in atif.LISANS_DOGRULAMA else None),
+                       # 16.12.2026 lisans turu: gerçek erişim yolu (CAMS → SoDa) ve ham seri dışa verilmez işareti
+                       "erisim": atif.ERISIM.get(k), "ham_seri_disa_verilmez": k in atif.HAM_SERI_DISA_VERILMEZ}
                       for k in kull],
-        "kunye": atif.kunye(kull), "uyarilar": atif.uyumluluk_denetimi(kull),
+        "kunye": atif.kunye(kull),
+        # 18.12.2026 (§65): müşteri diliyle, ham kod ve teknik hata olmadan; ayrıntı sunucu günlüğünde
+        "uyarilar": atif.uyumluluk_denetimi(kull)
+                    + (["Kaynak kullanım kayıtları şu anda okunamadı; liste yalnız yapılandırılmış kaynakları gösterir."] if kullanim["db_hatasi"] else [])
+                    + ([f"{len(kullanim['eslenmemis'])} kaynak kaydı atıf listesine eşlenemedi; inceleme için kaydedildi."] if kullanim["eslenmemis"] else []),
+        "bildirimler": atif.bildirimler(kull),   # 16.12.2026: Copernicus md.5 cümleleri + reddi, NASA sürüm/erişim tarihi
         "arsiv": {ARSIV_ETIKET.get(k, k): v for k, v in arsiv.items()},
         "isler": isler,   # v2.535: indirme işinin son başarılı koşusu / son denemesi (arşivdeki model koşu saatinden ayrı)
         "mevzuat": MEVZUAT,
@@ -143,5 +203,7 @@ def hakkinda() -> dict:
 def rapor_kunye_satiri() -> str:
     """Rapor künye sayfası için tek satır (PDF/HTML): kaynak adları + lisans."""
     kull = [k for k in kullanilan_kaynaklar() if k != "epias"]
+    bild = " ".join(atif.bildirimler(kull))   # 16.12.2026: rapor künyesinde de lisans bildirimleri
     return "Hava verisi: " + " · ".join(f"{atif.KAYNAKLAR[k].ad} ({atif.KAYNAKLAR[k].lisans})" for k in kull) + \
-        " · Gerçekleşme: santral SCADA'sı · Fizik modeli: pvlib. Veriler PVQuant tarafından işlenmiştir; kaynaklar bu ürünü desteklemez."
+        " · Gerçekleşme: santral SCADA'sı · Fizik modeli: pvlib. Veriler PVQuant tarafından işlenmiştir; kaynaklar bu ürünü desteklemez." + \
+        (f" {bild}" if bild else "")

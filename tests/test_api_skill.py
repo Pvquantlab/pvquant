@@ -52,7 +52,10 @@ def test_skill_200_toplulastirma_streamlit_kopyasi(istemci):
     # Faz 1 G1 (D-2): beceri = 1 - ort(WMAPE)/ort(naif WMAPE), naif degeri olan gunlerde (28 Tem saklanan 11.9; 29 Tem turetme
     # 7.4/(1-0.27); 30 Tem saklanan 13.5) - santral_karne_ozeti ile ayni tanim. Eski gunluk-oran ortalamasi ayri alanda kalir.
     naif = [11.9, round(7.4 / (1 - 0.27), 3), 13.5]
-    beklenen = round((1 - (8.2 + 7.4 + 9.0) / 3 / (sum(naif) / 3)) * 100, 3)
+    # Paket 4 (T-03) — BEKLENTI DEGISTI. Eski: pay gunun TUM saatlerdeki WMAPE'siydi: (1 - (8.2 + 7.4 + 9.0)/3 / ort(naif)) * 100 = 30.776.
+    # Yeni: pay modelin naifle AYNI saatlerdeki WMAPE'si = naif x (1 - beceri/100): 11.9x0.69, 10.137x0.73, 13.5x0.65 -> 31.38.
+    model_ortak = [naif[0] * (1 - 0.31), naif[1] * (1 - 0.27), naif[2] * (1 - 0.35)]
+    beklenen = round((1 - (sum(model_ortak) / 3) / (sum(naif) / 3)) * 100, 3)
     assert abs(g["naife_ustunluk_pct"] - beklenen) < 0.01 and 30 < g["naife_ustunluk_pct"] < 32
     assert g["naife_ustunluk_gun_ort_pct"] == 31.0          # (31+27+35)/3 - eski gosterim, etiketli
     assert "05:00" in g["kova_aciklama"]["ad"] and "ortalama" in g["wmape_tanim"] and "ort(" in g["beceri_yontem"]

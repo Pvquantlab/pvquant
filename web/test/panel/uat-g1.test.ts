@@ -76,20 +76,23 @@ test("G1-C: KGÜP 422 gerekçesi ve diğer hatalar boş durumdan ayrı; Aylık 4
   const s = oku("../../src/features/santralim/Santralim.tsx");
   assert.match(s, /const \[vyDurum, setVyDurum\] = useState<"bekliyor" \| "tamam" \| "hata">\("bekliyor"\);/);
   assert.match(s, /setVy\(null\); setVyDurum\("bekliyor"\); api\.veriYolu\(plantId\)\.then\(\(v\) => \{ if \(plantRef\.current !== plantId\) return; vyDoldur\(v\); vybDoldur\(v\); setVyDurum\(v \? "tamam" : "hata"\); \}\)\.catch\(\(\) => \{ if \(plantRef\.current === plantId\) setVyDurum\("hata"\); \}\)/);
-  assert.match(s, /\{!vy && \(vyDurum === "bekliyor" \? <YerTutucu yukseklik=\{120\} \/> : <p className="soluk" style=\{\{ margin: 0 \}\} role="status">Veri kaynağı bilgisi şu anda alınamadı\.<\/p>\)\}/);
-  assert.equal((s.match(/Veri kaynağı bilgisi şu anda alınamadı/g) ?? []).length, 1, "metin yalnız hata dalında");
+  const veriSaha = oku("../../src/features/santralim/VeriSaha.tsx");   // Faz 1 (25.12.2026): sekmenin sunumu VeriSaha.tsx'te
+  assert.match(veriSaha, /\{!vy && \(vyDurum === "bekliyor" \? <YerTutucu yukseklik=\{120\} \/> : <p className="soluk" style=\{\{ margin: 0 \}\} role="status">Veri kaynağı bilgisi şu anda alınamadı\.<\/p>\)\}/);
+  assert.equal(((s + veriSaha).match(/Veri kaynağı bilgisi şu anda alınamadı/g) ?? []).length, 1, "metin yalnız hata dalında");
 });
 
 // ---------------------------------------------------------------- G2 (UAT video 21.11: Y-2, Y-4, Y-6, O-1, O-2, O-3, O-8, O-10) ----------
 test("G2: SCADA metni koşullu, Portföy «tahmin hazır», dar sütun tabloları tam satır, kpi-alt yok, çip tek satır", () => {
   const s = oku("../../src/features/santralim/Santralim.tsx");
-  assert.match(s, /\{!\(o\.saglik\?\.son_scada_iso && gunAnahtari\(Date\.parse\(o\.saglik\.son_scada_iso\), o\.tz\) === gunAnahtari\(Date\.now\(\), o\.tz\)\) && \([^\n]*\n\s*<p className="t-ikincil"[^>]*>\s*Gerçekleşen üretimi görmek için bugünün SCADA verisini yükleyin\./, "Y-2: bugün ölçüm varken metin yok (ham ISO + gunAnahtari)");
+  // UI03 (24.12): koşul adlandırıldı (bugunScadaVar) ve paragraf, grafik altı durum satırında «Veri yükleme» bağlantısına dönüştü; kural aynı (bugün ölçüm varken çağrı yok)
+  assert.match(s, /const bugunScadaVar = !!\(o\.saglik\?\.son_scada_iso && gunAnahtari\(Date\.parse\(o\.saglik\.son_scada_iso\), o\.tz\) === gunAnahtari\(Date\.now\(\), o\.tz\)\);/, "Y-2: bugün ölçüm var mı (ham ISO + gunAnahtari)");
+  assert.match(s, /\{!bugunScadaVar && <a className="snt-baglanti" href=\{`#veri\/\$\{plantId\}`\}>Bugünün SCADA verisini yükle<\/a>\}/, "Y-2: bugün ölçüm varken çağrı yok");
   assert.match(oku("../../src/api/client.ts"), /son_scada: trTarih\(sonScada\), son_scada_iso: sonScada \?\? null,/, "Y-2: uyarlaOzet ham ISO taşır");
   assert.match(oku("../../src/api/types.ts"), /son_scada_iso\?: string \| null;/);
-  const p = oku("../../src/features/sayfalar/Portfoy.tsx");
+  const p = oku("../../src/features/sayfalar/portfoy/KgupHazirlik.tsx");   // Faz 3 tur 2 P7: KGÜP hazırlık kartı Portfoy.tsx'ten Genel bakış'a taşındı (bileşen dosyası)
   assert.match(p, /\$\{sayiTr\(t\.program_yukumlu\)\} tahmin hazır`/, "Y-4: sayaç «tahmin hazır»");
-  assert.match(p, /pr\.hazir === true \? \["rozet-ok", "tahmin hazır"\]/, "Y-4: satır rozeti «tahmin hazır»");
-  assert.doesNotMatch(p, /\["rozet-ok", "hazır"\]/);
+  assert.match(p, /pr\.hazir === true \? \["ok", "tahmin hazır"\]/, "Y-4: satır durumu «tahmin hazır»");
+  assert.doesNotMatch(p, /\["ok", "hazır"\]/);
   const t = oku("../../src/features/sayfalar/Tahminler.tsx");
   assert.doesNotMatch(t, /minmax\(0,1\.9fr\) minmax\(0,1fr\)/, "Y-6: Günlük toplamlar dar sütunda değil");
   assert.match(t, /<Kart baslik="Günlük toplamlar">/);
@@ -103,7 +106,7 @@ test("G2: SCADA metni koşullu, Portföy «tahmin hazır», dar sütun tablolar�
 });
 
 test("G2: iskelet yükseklikleri gerçek içerikle, kaydırma yeni içerikle aynı karede, 404/409/422 olumsuz bellek", () => {
-  assert.match(oku("../../src/features/sayfalar/FinansalEtki.tsx"), /\{\[0, 1, 2, 3, 4\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}/, "O-1: 5 «toplama girmeyen» iskelet satırı (QA: gerçek 4–6)");
+  assert.match(oku("../../src/features/sayfalar/finans/cerceve.tsx"), /\{\[0, 1, 2, 3, 4\]\.map\(\(i\) => <IskeletSatir key=\{i\} sutunlar=\{BILESEN_SUTUN\} notlu \/>\)\}/, "O-1: 5 «toplama girmeyen» iskelet satırı (QA: gerçek 4–6; Faz 2 UX: finans/cerceve.tsx)");
   assert.match(oku("../../src/features/sayfalar/Tahminler.tsx"), /nc === undefined \? <YerTutucu yukseklik=\{70\} \/>/, "O-1: 6 saat kartı iskeleti 70 px");
   assert.match(oku("../../src/features/sayfalar/Digerleri.tsx"), /<Kart baslik="Zamanlanmış gönderim"><YerTutucu yukseklik=\{250\} \/><\/Kart>/, "O-1: zamanlanmış gönderim iskeleti 250 px");
   const a = oku("../../src/App.tsx");
@@ -115,9 +118,11 @@ test("G2: iskelet yükseklikleri gerçek içerikle, kaydırma yeni içerikle ayn
   assert.match(c, /const olumsuz = new Map<string, \{ hata: Error; zaman: number \}>\(\);\s*const OLUMSUZ_MS = 30_000;/, "O-3: olumsuz bellek 30 s");
   assert.match(c, /if \(olumsuzKayit && Date\.now\(\) - olumsuzKayit\.zaman < OLUMSUZ_MS\) return Promise\.reject\(olumsuzKayit\.hata\);/);
   assert.match(c, /if \(\(y\.status === 404 \|\| y\.status === 409 \|\| y\.status === 422\) && nesil === bellekNesli\) olumsuz\.set\(yol, \{ hata, zaman: Date\.now\(\) \}\);/, "O-3: yalnız «veri yok» kodları, eski uçuş yazmaz (QA İ-6)");
-  assert.match(c, /function bellekBosalt\(\): void \{ bellekte\.clear\(\); olumsuz\.clear\(\); bellekNesli\+\+; \}/);
+  // T4.4 (F-13, D07-02): beklenti güncellendi. Eski gövde `bellekte.clear(); olumsuz.clear(); bellekNesli++;` idi; uçuştaki GET kayıtları
+  // düşmediğinden yazmadan / çıkıştan sonraki okuma ÖNCE başlamış isteğe katılıyordu (KANIT/D03 t13 B, D-b, V-B; KANIT/D06_12 d07 test 4).
+  assert.match(c, /function bellekBosalt\(\): void \{ bellekte\.clear\(\); olumsuz\.clear\(\); ucustakiler\.clear\(\); bellekNesli\+\+; \}/);
   assert.equal((c.match(/bellekte\.clear\(\)/g) ?? []).length, 1, "O-3: her yazma bellekBosalt ile iki belleği de boşaltır");
-  assert.match(c, /for \(const \[k, v\] of bellekte\) bellekte\.set\(k, \{ veri: v\.veri, zaman: 0 \}\);\s*olumsuz\.clear\(\); bellekNesli\+\+;/, "O-3: damga eskitmesi olumsuz belleği de düşürür");
+  assert.match(c, /for \(const \[k, v\] of bellekte\) bellekte\.set\(k, \{ veri: v\.veri, zaman: 0 \}\);\s*olumsuz\.clear\(\); ucustakiler\.clear\(\); bellekNesli\+\+;/, "O-3: damga eskitmesi olumsuz belleği de düşürür; T4.4: uçuştaki kayıtlar da düşer (eski beklentide `ucustakiler.clear()` yoktu)");
 });
 
 // ---------------------------------------------------------------- G3-A (UAT video Y-5 / U-2, 21.11): saatlik grafik seyrek seriye dayanıklı --------
@@ -140,7 +145,7 @@ test("G3-A: saatlik grafik sürekli ızgara (eksik saat null, veri uydurmaz), g�
 // ---------------------------------------------------------------- G3-B (UAT video O-9/U-3/U-16/U-17/U-6, 21.11): renk sözleşmesi + eksen ölçeği ------
 test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabakat'ta tanımsız jeton yok, senaryo/hafta sonu/mevzuat nötr, 7g profili mavi", () => {
   const css = oku("../../src/index.css");
-  assert.match(css, /\.rozet-dikkat \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); \}/);
+  assert.match(css, /\.rozet-dikkat \{ background: var\(--uyari-amber-zemin\); color: var\(--uyari-amber-metin\); \}/);   // 07.12.2026 Paket 1 (Aşama 2.9 B + jetonlar.md sözleşmesi): dikkat = UYARI AMBERİ (ayrı jeton); grafik amberi (--amber-zemin) hâlâ yasak
   assert.doesNotMatch(css, /\.rozet-dikkat \{ background: var\(--amber-zemin\)/);
   const m = oku("../../src/features/sayfalar/Mutabakat.tsx");
   assert.doesNotMatch(m, /amber-koyu|#8a5a00|ton=\{[^}]*"amber"/, "Mutabakat: tanımsız --amber-koyu ve ton=amber kalmadı");
@@ -150,7 +155,7 @@ test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabak
   assert.match(t, /<span className="rozet rozet-notr rozet-kucuk" title=\{o\.not \?\? "Hafta sonuna denk geliyor/);
   assert.doesNotMatch(t, /o\.kaynak_turu === "mevzuat" \? "rozet-ok"/);
   assert.match(oku("../../src/features/santralim/Santralim.tsx"), /stroke="var\(--chart-p50-future\)"[^\n]*\n\s*strokeWidth=\{vurgu \? 2\.4 : 1\.4\}/, "U-3: profil tahmin mavisi");
-  for (const f of ["../../src/features/sayfalar/Takvim.tsx", "../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/Portfoyler.tsx", "../../src/features/sayfalar/Hakkinda.tsx", "../../src/features/sayfalar/Digerleri.tsx", "../../src/features/sayfalar/Mutabakat.tsx", "../../src/features/sayfalar/Dogruluk.tsx"])
+  for (const f of ["../../src/features/sayfalar/Takvim.tsx", "../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/finans/DonemSonucu.tsx", "../../src/features/sayfalar/finans/YarininRiski.tsx", "../../src/features/sayfalar/finans/MutabakatSekmesi.tsx", "../../src/features/sayfalar/finans/AbonelikDegeri.tsx", "../../src/features/sayfalar/finans/PortfoySonucu.tsx", "../../src/features/sayfalar/Portfoyler.tsx", "../../src/features/sayfalar/Hakkinda.tsx", "../../src/features/sayfalar/Digerleri.tsx", "../../src/features/sayfalar/Mutabakat.tsx", "../../src/features/sayfalar/Dogruluk.tsx"])
     assert.doesNotMatch(oku(f), /--amber-zemin|--amber-metin|--amber\b/, `amber jetonu durum için kullanılmaz: ${f}`);
   const d = oku("../../src/features/sayfalar/Digerleri.tsx");
   assert.match(d, /const enb = Math\.max\(1, Math\.max\(\.\.\.degerler\.map\(\(v\) => Math\.abs\(v \?\? 0\)\)\) \* 1\.2\);[\s\S]{0,300}const tepe = \(kat <= 1 \? 1 : kat <= 2 \? 2 : kat <= 5 \? 5 : 10\) \* us;/, "U-6: eksen ucu veriden");
@@ -158,10 +163,10 @@ test("G3-B: amber yalnız gerçekleşen — dikkat rozeti uyarı ailesi, Mutabak
   assert.match(d, /\$\{sayiTr\(x\.ort_hata_kw, tepe < 10 \? 1 : 0\)\} kW/, "QA İ-4: ipucu ondalığı eksenle aynı");
   // QA İ-6: Sayaç, Olay kaydı, kota rozeti, ölü rozet-amber; İ-1/İ-3
   for (const f of ["../../src/features/sayfalar/Sayac.tsx", "../../src/features/sayfalar/Olaylar.tsx"]) assert.doesNotMatch(oku(f), /var\(--amber|"amber"|\{amber\}/, `${f}: amber durum rengi değil`);
-  assert.match(css, /\.plat-rozet-sari \{ background: var\(--uyari-zemin\); color: var\(--uyari-metin\); \}/);
+  assert.match(css, /\.plat-rozet-sari \{ background: var\(--uyari-amber-zemin\); color: var\(--uyari-amber-metin\); \}/);   // 07.12.2026 Paket 1: kota dikkat rozeti de uyarı amberi (grafik amberi değil)
   assert.match(css, /\.ayar-durum\.uyari \{ color: var\(--uyari-metin\); \}/);
   assert.doesNotMatch(oku("../../src/features/sayfalar/Dogruluk.tsx"), /rozet-amber/);
-  for (const f of ["../../src/features/sayfalar/FinansalEtki.tsx", "../../src/features/sayfalar/Portfoyler.tsx"]) assert.match(oku(f), /eylem: "rozet-dikkat", oneri: "rozet-notr", bilgi: "rozet-notr"/, `${f}: eylem > öneri`);
+  for (const f of ["../../src/lib/finansMetin.ts", "../../src/lib/portfoyMetin.ts"]) assert.match(oku(f), /eylem: "rozet-dikkat", oneri: "rozet-notr", bilgi: "rozet-notr"/, `${f}: eylem > öneri`);   // Faz 2 UX: FEM sözlüğü lib/finansMetin.ts; Faz 3 tur 2 P7: Portföy sözlüğü lib/portfoyMetin.ts (Portfoyler.tsx kök yalnız durum)
   assert.doesNotMatch(oku("../../src/features/sayfalar/Mutabakat.tsx"), /\? "hata" : mesaj\.ton/, "QA İ-3: uyarı «hata» sınıfıyla basılmaz");
 });
 
@@ -170,19 +175,25 @@ test("G3-C: Cipler bileşeni ve beş çok bilgili çip, Santralim katlamaları, 
   const p = oku("../../src/features/sayfalar/parcalar.tsx");
   assert.match(p, /export function Cipler\(\{ items, title \}: \{ items: \(string \| false \| null \| undefined\)\[\]; title\?: string \}\)/);
   assert.match(p, /<span className="dugme-sira kart-arac" title=\{title\}>\{liste\.map\(\(x, i\) => <span key=\{i\} className="cip">\{x\}<\/span>\)\}<\/span>/);
-  for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 2], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
+  // Faz 2 UX (02.12.2026): Finansal etki sayfasında çip şeridi yok — rozet/çip azaltma (02 §7); özet metinleri ayrıntı summary satırında
+  for (const [f, n] of [["../../src/features/sayfalar/Mutabakat.tsx", 1], ["../../src/features/sayfalar/FinansalEtki.tsx", 0], ["../../src/features/sayfalar/Sayac.tsx", 1], ["../../src/features/sayfalar/Digerleri.tsx", 1]] as const)
     assert.equal((oku(f).match(/<Cipler items=\{/g) ?? []).length, n, `${f}: ${n} Cipler`);
   const s = oku("../../src/features/santralim/Santralim.tsx");
-  assert.match(s, /<Katla ozet="Saatlik kıyas tablosu" not=\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet rozetleri yukarıda`\}>/);
+  // Faz 1 (25.12.2026): veri sekmesinin sunumu VeriSaha.tsx'te. 24 satırlık tablo yine varsayılan kapalı (sekmenin kendi çekmecesi: open niteliği yok)
+  const veriSaha = oku("../../src/features/santralim/VeriSaha.tsx");
+  assert.match(veriSaha, /<details className="ui-cekmece">[^\n]*\n\s+<summary><OkSimgesi \/>Saatlik kıyas tablosu <span className="ui-say">\{`son \$\{sayiTr\(Math\.min\(24, golge\.saatler\.length\)\)\} saat; özet yukarıda`\}<\/span><\/summary>/);
+  assert.doesNotMatch(veriSaha, /<details[^>]* open/, "çekmeceler kapalı başlar");
   assert.match(s, /<Katla className="ayar-gelismis form-tam" ozet="YEK-G kaydı ve depolama ünitesi" not="nadiren değişen beyanlar">/);
   assert.match(s, /<Katla className="ayar-gelismis form-tam" ozet="İşletme ayarları" not="üretim programı sınırları, bakım pencereleri, tarife ve bütçe">/);
   assert.match(oku("../../src/index.css"), /\.ayar-izgara > \.katla \{ grid-column: 1 \/ -1; \}/);
   // U-19: Pilot kartı müşteri dilinde; sunucu notu ve kod şartı teknik notu yalnız ipucunda, saha beyan notu görünür
-  assert.equal((s.match(/baslik="Sahaya bağlantı ön şartları ve saha toplayıcısı"/g) ?? []).length, 2);
-  assert.doesNotMatch(s, /P0 kapı|P0 değil|>\{pilot\.not\}</, "P0 kapısı ve sunucu notu görünür yüzeyde yok");
-  assert.match(s, /title=\{pilot\.not\}>Sahaya bağlantı, listedeki ön şartlar tamamlanmadan başlatılmaz\./);
-  assert.match(s, /title=\{\[k\.aciklama, k\.kaynak === "saha" \? null : k\.not\]\.filter\(Boolean\)\.join\(" — "\)\}/);
-  assert.match(s, /\{k\.kaynak === "saha" && k\.not \? ` · \$\{k\.not\}` : ""\}/, "QA İ-2: saha beyan notu görünür");
+  assert.match(veriSaha, /const baslik = "Sahaya bağlantı ön şartları ve saha toplayıcısı";/); assert.equal((veriSaha.match(/baslik=\{baslik\}/g) ?? []).length, 2, "kart ve okunamadı kartı aynı başlık");
+  assert.doesNotMatch(s + veriSaha, /P0 kapı|P0 değil|>\{pilot\.not\}</, "P0 kapısı ve sunucu notu görünür yüzeyde yok");
+  assert.match(veriSaha, /title=\{pilot\.not\}>Sahaya bağlantı, listedeki ön şartlar tamamlanmadan başlatılmaz\./);
+  // kod şartının teknik notu (test yolu, CI): eskiden satırın ipucundaydı; Faz 1 (25.12.2026) ile «denetim izi» açıklama kutusunda, satırda ve ipucunda yok
+  assert.match(veriSaha, /<dd>\{\[k\.aciklama, k\.not\]\.filter\(Boolean\)\.join\(" — "\)\}<\/dd>/);
+  assert.doesNotMatch(veriSaha, /<li className="vs-sart"[^>]*title=/);
+  assert.match(veriSaha, /\{k\.kaynak === "saha" && k\.not && <p className="vs-sart-beyan">Beyan notu: \{k\.not\}<\/p>\}/, "QA İ-2: saha beyan notu görünür (Faz 1: açıklamanın altında kendi satırında)");
   // U-20
   assert.match(oku("../../src/features/sayfalar/Dogruluk.tsx"), /Kural sürümü: <span className="kimlik">\{gt\.kural_surumu \?\? "—"\}<\/span>/);
   const k = oku("../../src/features/sayfalar/Kurulus.tsx");
@@ -200,7 +211,7 @@ test("G4-A web: kapsama satırı KPI ile aynı payda; boş kümede yanıltıcı 
   assert.match(d, /alt=\{b \? `ölçülen \$\{sayiTr\(b\.olcum\.olculdu_saat\)\} \/ \$\{sayiTr\(b\.olcum\.beklenen_saat\)\} saat \(gece dahil tüm saatler\); \$\{b\.olcum\.sinir_etiketi\}` : undefined\}/);
   assert.match(oku("../../src/features/sayfalar/Kgup.tsx"), /rv\.saatler\.length === 0\s*\? <p className="soluk t-ikincil"[^>]*>Bugün için kalan üretim saati yok;/, "G4-10/Q-23");
   assert.match(oku("../../src/features/sayfalar/Sayac.tsx"), /r\.saat_tahmini \? yuzde\(r\.olc_fark_pct\) : r\.saat_ortak \? <span className="soluk">aynı<\/span> : "—"/, "G4-10/Q-17");
-  assert.match(oku("../../src/features/sayfalar/Portfoy.tsx"), /\$\{sayiTr\(\(p\?\.santraller \?\? \[\]\)\.filter\(\(r\) => r\.bugun_kwh == null \|\| r\.yarin_kwh == null\)\.length\)\} santralde tam gün tahmini yok; toplam gösterilmez/, "G4-10/Q-13");
+  // Faz 3 tur 2 P7: Q-13 pini (eski Portföy sayfasının kiracı geneli üretim KPI'sı) sayfayla birlikte kalktı; kiracı geneli «Tüm santrallerim» sanal portföyü sunucu tarafında sonra
 });
 
 test("G4-B web (K-A/K-B): bildirim muhatabı satırı, Plan dışı sözlükte, DSG kartı adlandırma + açıklama", () => {
@@ -212,10 +223,8 @@ test("G4-B web (K-A/K-B): bildirim muhatabı satırı, Plan dışı sözlükte, 
   assert.match(s, /KESINLIK_AD: Record<string, string> = \{ dogrulandi: "doğrulandı", kismen: "kısmen doğrulandı", dogrulanamadi: "doğrulanamadı" \}/);
   assert.match(oku("../../src/lib/durum.ts"), /plan_disi: \{ etiket: "Plan dışı", sinif: "rozet-notr" \}/, "plan dışı nötr rozet — uyarı/alarm değil");
   assert.match(oku("../../src/api/types.ts"), /export interface BildirimBilgisi \{ muhatap: string; muhatap_etiketi: string; kesinlik: string; dayanak: string; not: string \}/);
-  const p = oku("../../src/features/sayfalar/Portfoy.tsx");
-  assert.match(p, /MWh \$\{dsg\.gosterge === false \? "grup payı \(eşik sonrası\)" : "net sapma"\}/, "K-B adlandırma");
-  assert.match(p, /EDT ve KÜPST ayrı uzlaştırma kalemleridir, tek başına maliyetin toplamı değildir/, "K-B açıklama");
-  assert.doesNotMatch(p, /MWh net sapma`\}/, "eski etiket hesap modunda kalmaz");
+  // Faz 3 tur 2 P7: K-B pinleri (eski Portföy sayfası DSG kartı) sayfayla kalktı; DSG netleşmesi artık Portföy › Netleşme ve maliyet alanında (portfoy/NetlesmeMaliyet.tsx)
+  assert.match(oku("../../src/features/sayfalar/portfoy/NetlesmeMaliyet.tsx"), /dengesizlik tutarı santrallerin tek başına tutarlarının yerine geçer/, "K-B çift sayım koruması");
   const g = oku("../../src/features/genel/GenelBakis.tsx");
   assert.match(g, /MUTABAKAT_OZET\[r\.mutabakat_durum \?\? ""\] \?\? \(r\.mutabakat_durum === "saglikli" \? ", uzlaştırma belgeleri yüklü" : ""\)/, "«belgeler yüklü» yalnız sağlıklı boyutta (QA İ/Ö-14)");
   assert.match(g, /uygulanmiyor: "; uzlaştırma bildirimi bu santralde takip edilmiyor"/);
@@ -255,6 +264,6 @@ test("G4-C2 web: histogram ondalığı kutu genişliğinden, kutu genişliği ek
   assert.match(d, /const kutuGen = hd\?\.kutu_mwh \?\? \(kutular\.length \? kutular\[0\]\.hi - kutular\[0\]\.lo : 1\);/);
   assert.match(d, /const ond = kutuGen >= 1 \? 0 : kutuGen >= 0\.1 \? 1 : 2;/, "0,01 MWh kutu → 2 hane");
   assert.match(d, /kutu \$\{sayiTr\(kutuGen, ond\)\} MWh`/, "kutu genişliği eksen adında (birim MWh)");
-  assert.match(d, /axisLabel: \{ color: soluk, fontFamily: veri, fontSize: 13, hideOverlap: true \} \},   \/\/ G4-C2/);
+  assert.match(d, /axisLabel: \{ \.\.\.raporEksenYazisi\(oku\), hideOverlap: true \} \},   \/\/ G4-C2/);   // 26.12.2026: eksen yazısı ortak rapor kurucusundan; çakışma gizleme aynen
   assert.match(oku("../../src/api/types.ts"), /kutu_mwh\?: number \| null; kutu_kaynak\?: string \| null;/);
 });

@@ -1,0 +1,69 @@
+{
+ "_http": 200,
+ "govde": {
+  "belge": {
+   "belge_id": "f1a56e78-8a4a-4893-9c05-40c9db74e636",
+   "belge_turu": "grup_toplami",
+   "belge_turu_adi": "Grup toplamı",
+   "bilinmeyen_kalemler": [
+    "EK_BILINMEYEN"
+   ],
+   "birim": "TL",
+   "dosya_adi": "belge.csv",
+   "dosya_sha256": "3b624f7ccfb80e1fee6fd6264e14c10c47ebd0dad8372aa906ea66b1ae78160c",
+   "etiket": "Yüklenen belgedeki tutar",
+   "fatura_donemi": "2026-11",
+   "grup": "D-WEB",
+   "isaret": "borç −, alacak +",
+   "kaynak_adi": "Elle hazırlanan tablo",
+   "kaynak_turu": "elle_hazirlanan",
+   "kural_donemi": "2026-11",
+   "nakit_donemi": "2026-11",
+   "revizyon": "1",
+   "satir_erisimi": "tam",
+   "satir_sayisi": 2,
+   "surum": 1,
+   "toplamlar": {
+    "belge_toplam_satiri_tl": null,
+    "bilinen_net_tl": "-1005.01",
+    "bilinmeyen_tl": "7.50",
+    "grup_edt_tl": "-1005.01",
+    "kalemler": {
+     "GRUP_EDT": "-1005.01"
+    },
+    "tum_kalemler_net_tl": "-997.51"
+   },
+   "uyarilar": [
+    "1 bilinmeyen kalem saklandı ve inceleme listesine alındı; kıyasa katılmaz, onayınız gerekir.",
+    "Belge üye kırılımı içermiyor; grup toplamından üye payı üretilmez."
+   ],
+   "uye_kirilimi": false,
+   "versiyon_donemi": "2026-11",
+   "yukleme_zamani": "2026-12-23T08:22:17.458453+00:00",
+   "yukleyen_rol": "editor"
+  },
+  "belgedeki": {
+   "bilinmeyen_tl": "7.50",
+   "etiket": "Yüklenen belgedeki tutar",
+   "grup_edt_tl": "-1005.01",
+   "tum_kalemler_net_tl": "-997.51"
+  },
+  "durum": "kiyaslanamaz",
+  "fark_tanimi": "belge − hesap",
+  "hesaplanan": {
+   "etiket": "Sistemde hesaplanan tutar",
+   "grup_edt_tl": null
+  },
+  "nedenler": [
+   "kural sicili farklı ya da hesap kaydında kural kimliği yok"
+  ],
+  "sozlesmeyle_dagitilan": {
+   "etiket": "Sözleşmeyle dağıtılan tutar",
+   "not": "Üye dağılım belgelerinden okunur; bu kıyasta kullanılmaz.",
+   "tutar_tl": null
+  },
+  "uye_kirilimi": false,
+  "uye_kiyasi": null,
+  "uye_notu": "Belge üye kırılımı içermiyor; üye düzeyinde resmî kıyas üretilmez."
+ }
+}

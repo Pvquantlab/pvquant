@@ -1,0 +1,198 @@
+/* Solargis PDF standardı (26.12.2026) — GENEL BAKIŞ ekranının YERLEŞİMİ (onaylı prototip v4). Ekran: features/genel/GenelBakis.tsx; son bölüm: sayfalar/portfoy/KgupHazirlik.tsx.
+   NE: tek rapor yaprağı; tam genişlik bölümler alt alta (özet bandı → Bugün → Yarın → Açık riskler → Aylık finansal özet → Portföy KGÜP durumu). 2 × 2 kart ızgarası YOK.
+   Ortak görünüş (yaprak, bölüm başlığı, özet bandı, adım hattı, tablo, durum noktası, etiket, düğme, oklu bağlantı, not satırı) ui/ui.css'tedir; bu dosya YALNIZ bu ekranın
+   yerleşimini yazar: iki izli «Bugün» bandı, çok sütunlu bant, saatlik durum, eylem satırı, tablo sütun oranları, dar ekran dizilişi ve yükleme çubukları.
+   KAPSAM: her kural .ui.gbr altındadır; sınıf adları gbr- önekiyle başlar. JETON TANIMLANMAZ: renk, punto ve köşe yalnız index.css jetonlarından (var(--…)); ham renk,
+   gradyan, cam, gölge ve 12 px altı punto yok. YÜKLEME: shell/panelStil.ts (panel kabuğuyla iner; ui.css ve rapor.css'ten SONRA). Bekçi: test/panel/ui01-genel-bakis.test.ts */
+
+/* ---------------------------------------------------------------- 1) kök, satır yardımcısı, öncelik satırı */
+.ui.gbr { min-width: 0; }
+.ui.gbr .gbr-satir { display: block; }
+.ui.gbr .gbr-dilim-uyari { margin-bottom: 12px; font-size: var(--tr-ikincil); color: var(--uyari-metin); }
+/* öncelik satırı: yalnız dar ekranda (≤ 900 px) ve risk dikkat ya da kritik iken; geniş ekranda aynı madde özet bandının son hücresindedir */
+.ui.gbr .gbr-oncelik { display: none; }
+
+/* ---------------------------------------------------------------- 2) özet bandı: dört ölçüt yan yana (dar ekranda 2 × 2, telefonda alt alta) */
+.ui.gbr .gbr-ozet { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ---------------------------------------------------------------- 3) ad–değer hücresi (Satir): ad, değer, tek not, değerin ek satırları (kırılım, durum) */
+.ui.gbr .gbr-rakamlar dt, .ui.gbr .gbr-meta dt, .ui.gbr .gbr-sutunlar dt { font-size: var(--tr-ikincil); font-weight: 600; line-height: 1.45; color: var(--metin); }
+.ui.gbr .gbr-deger { font-size: var(--tr-baslik); font-weight: 700; line-height: 1.35; color: var(--metin); white-space: nowrap; }
+.ui.gbr .gbr-deger small { font-size: var(--tr-ikincil); font-weight: 400; color: var(--ikincil); }
+.ui.gbr .gbr-deger.sakin { font-size: var(--tr-etiket); font-weight: 400; line-height: 1.9; white-space: normal; }   /* değer sayı değil durum sözcüğü */
+.ui.gbr .gbr-deger.sakin .ui-nokta { font-size: var(--tr-etiket); }
+.ui.gbr .gbr-not, .ui.gbr .gbr-alt { min-width: 0; font-size: var(--tr-kunye); line-height: 1.45; color: var(--ikincil); text-wrap: pretty; }
+.ui.gbr .gbr-alt { display: grid; justify-items: start; gap: 1px; }   /* kırılım ve durum alt alta */
+.ui.gbr .gbr-alt .ui-nokta { font-size: var(--tr-kunye); }
+
+/* ---------------------------------------------------------------- 4) Bugün: iki izli bant (solda %55 iki büyük sayı, sağda %45 ad · değer · durum satırları; iki iz aynı boyda),
+   altında tam genişlik saatlik durum satırı */
+.ui.gbr .gbr-bugun { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); }
+.ui.gbr .gbr-rakamlar { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; min-height: 90px; padding: 9px 24px 9px 0; }
+.ui.gbr .gbr-rakamlar > div { display: grid; align-content: start; min-width: 0; }
+.ui.gbr .gbr-rakamlar > div + div { padding-left: 24px; border-left: 1px solid var(--kenar-hafif); }
+.ui.gbr .gbr-meta { grid-column: 2; grid-row: 1; display: grid; align-content: center; padding-left: 24px; border-left: 1px solid var(--kenar-hafif); }
+.ui.gbr .gbr-meta > div { display: grid; grid-template-columns: 112px minmax(0, 1fr) max-content; grid-template-rows: auto auto; column-gap: 20px; align-items: center; min-height: 45px; padding: 3px 0; border-bottom: 1px solid var(--kenar-hafif); }
+.ui.gbr .gbr-meta > div:last-child { border-bottom: 0; }
+.ui.gbr .gbr-meta dt { grid-column: 1; grid-row: 1 / span 2; }
+.ui.gbr .gbr-meta .gbr-deger { grid-column: 2; grid-row: 1; align-self: end; font-size: var(--tr-ikincil); font-weight: 400; line-height: 1.45; white-space: normal; }   /* uzun dilim etiketi (GMT+5:30) sütuna sığmazsa taşmaz, sarar */
+.ui.gbr .gbr-meta .gbr-not { grid-column: 2; grid-row: 2; align-self: start; }
+.ui.gbr .gbr-meta .gbr-alt { grid-column: 3; grid-row: 1 / span 2; }
+.ui.gbr .gbr-meta .gbr-alt .ui-nokta { font-size: var(--tr-tablo); }
+/* saatlik durum: saat SAYILARININ özeti (uçta saatlik seri yok, eğri çizilmez). Mavi = tahminin kapsadığı saatler, amber = ölçülen saatler */
+.ui.gbr .gbr-saat { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; align-items: baseline; padding: 11px 0 13px; border-top: 1px solid var(--kenar-hafif); }
+.ui.gbr .gbr-saat-bas { font-size: var(--tr-ikincil); font-weight: 600; color: var(--metin); }
+.ui.gbr .gbr-saat-liste { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 18px; }
+.ui.gbr .gbr-saat-liste > div { display: flex; align-items: baseline; gap: 5px; }
+.ui.gbr .gbr-saat-liste dt { display: inline-flex; align-items: center; gap: 5px; font-size: var(--tr-kunye); color: var(--ikincil); }
+.ui.gbr .gbr-saat-liste dt > i { width: 8px; height: 8px; flex: none; }
+.ui.gbr .gbr-saat-liste dd { font-size: var(--tr-tablo); font-weight: 600; color: var(--metin); }
+.ui.gbr .gbr-saat-tahmin { background: var(--chart-p50-strong); }
+.ui.gbr .gbr-saat-olcum { background: var(--chart-actual); }
+.ui.gbr .gbr-saat-cubuk { grid-column: 1 / -1; height: 6px; border-radius: var(--r-etiket); overflow: hidden; background: color-mix(in srgb, var(--chart-p50-strong) 30%, transparent); }
+.ui.gbr .gbr-saat-cubuk > i { display: block; height: 100%; background: var(--chart-actual); }
+
+/* ---------------------------------------------------------------- 5) eylem satırı: dolgu ve kutu yok; ince çizgi + 2 px sol vurgu çizgisi + küçük düğmeler.
+   Metnin esas boyu kendi tek satırıdır: düğmelerle sığıyorsa aynı satır, sığmıyorsa düğmeler metnin ALTINA iner (metin daralıp son sözcüğü yetim bırakmaz) */
+.ui.gbr .gbr-eylem { padding: 10px 0 11px; border-top: 1px solid var(--kenar-hafif); }
+.ui.gbr .gbr-eylem-ic { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 1px 0 1px 10px; border-left: 2px solid var(--uyari-amber); font-size: var(--tr-ikincil); color: var(--metin); }
+.ui.gbr .gbr-eylem-ic > span:first-child { flex: 0 1 auto; min-width: 0; text-wrap: pretty; }
+.ui.gbr .gbr-eylem-ic b { font-weight: 700; color: var(--uyari-amber-metin); }
+.ui.gbr .gbr-dugmeler { display: flex; flex: 0 0 auto; gap: 6px; }
+
+/* ---------------------------------------------------------------- 6) Yarın: dört sütunlu yatay adım hattı (ui/AdimHatti). Dört sütunda adım adı ile durum tek satıra sığmaz
+   («Bildirim beyanı» + «Müşteri beyanı var»): ad kendi satırında, durum hemen altında; adımlar arasındaki ok süstür */
+.ui.gbr .gbr-hat .ui-hat-ad { flex-wrap: wrap; row-gap: 1px; }
+.ui.gbr .gbr-hat .ui-hat-ad > span:first-child { flex: 1 0 100%; }
+.ui.gbr .gbr-adim-ad { display: flex; align-items: baseline; }
+.ui.gbr .gbr-adim-no { flex: none; min-width: 16px; font-weight: 400; color: var(--ikincil); }
+.ui.gbr .gbr-hat .ui-hat-adim:not(:last-child) .gbr-adim-ad::after { content: "→"; content: "→" / ""; margin-left: auto; padding-left: 8px; font-weight: 400; color: var(--ikincil); }
+
+/* ---------------------------------------------------------------- 7) çok sütunlu bant (Aylık finansal özet; adım yokken Yarın): her sütun ad, değer, tek satırlık kalemler.
+   Sütunlar yalnız verisi olan kalemlerdir; eylem bandın sağ sütunudur (dar ekranda bandın altına iner) */
+.ui.gbr .gbr-bant { display: flex; min-width: 0; }
+.ui.gbr .gbr-sutunlar { flex: 1 1 0; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.ui.gbr .gbr-sutunlar > div { display: grid; align-content: start; gap: 1px; min-width: 0; padding: 12px 24px 14px; border-left: 1px solid var(--kenar-hafif); }
+.ui.gbr .gbr-sutunlar > div:first-child { padding-left: 0; border-left: 0; }
+.ui.gbr .gbr-program .gbr-deger.sakin { font-size: var(--tr-ikincil); font-weight: 600; line-height: 1.7; }
+.ui.gbr .gbr-program .gbr-deger.sakin .ui-nokta { font-size: var(--tr-ikincil); }
+.ui.gbr .gbr-bant-eylem { flex: 0 1 32%; min-width: 0; display: grid; align-content: center; padding: 12px 0 14px 24px; border-left: 1px solid var(--kenar-hafif); }
+.ui.gbr .gbr-bant.genis > .gbr-bant-eylem { flex-basis: 54%; }
+.ui.gbr .gbr-bant-eylem .gbr-eylem-ic { display: grid; justify-items: start; gap: 8px; }
+/* katlanan açıklama (finans): tek satırlık başlık, ok süstür */
+.ui.gbr .gbr-katla { margin-bottom: 14px; }
+.ui.gbr .gbr-katla p { color: var(--ikincil); max-width: 104ch; }
+.ui.gbr .gbr-katla-ok { flex: none; width: 7px; height: 7px; margin: 0 3px 0 1px; border-right: 1.5px solid var(--ikincil); border-bottom: 1.5px solid var(--ikincil); transform: rotate(-45deg); transition: transform .15s; }
+.ui.gbr .gbr-katla[open] > summary > .gbr-katla-ok { transform: rotate(45deg); }
+
+/* ---------------------------------------------------------------- 8) Açık riskler: ui/Tablo (durum · risk · zaman damgası) ya da tek satırlık doğrulama.
+   Tablonun son satır kuralı yazılmaz: kapanış çizgisi hemen altındaki not satırının ince çizgisidir (iki çizgi üst üste binmez) */
+.ui.gbr .gbr-risk-tablo thead th:nth-child(1) { width: 190px; } .ui.gbr .gbr-risk-tablo thead th:nth-child(3) { width: 210px; }
+.ui.gbr .gbr-risk-tablo td { padding-top: 9px; padding-bottom: 10px; vertical-align: top; }
+.ui.gbr .gbr-risk-tablo tbody tr:last-child > td { border-bottom: 0; }
+.ui.gbr .gbr-risk-baslik { font-size: var(--tr-ikincil); font-weight: 700; }
+.ui.gbr .gbr-risk-ayrinti { display: block; margin-top: 1px; font-size: var(--tr-kunye); color: var(--ikincil); }
+.ui.gbr .gbr-risk-zaman { color: var(--ikincil); white-space: nowrap; }
+.ui.gbr .gbr-bos { padding: 11px 0 12px; font-size: var(--tr-ikincil); color: var(--ikincil); }
+.ui.gbr .gbr-bos b { margin-right: 6px; font-size: var(--tr-etiket); font-weight: 700; color: var(--metin); }
+.ui.gbr .gbr-bos + .gbr-bos { padding-top: 0; }
+.ui.gbr .gbr-portfoy { padding: 9px 0 10px; border-top: 1px solid var(--kenar-hafif); font-size: var(--tr-kunye); color: var(--ikincil); }
+
+/* ---------------------------------------------------------------- 9) Portföy KGÜP durumu: ui/Tablo, dört sütun sabit oranlı, son sütun sağa yaslı (th.sayi / td.sayi);
+   satır vurgusu yalnız okuma hizasıdır (satır bağlantı değildir). Satır başlığı (santral adı) başlık dolgusu taşımaz */
+.ui.gbr .gbr-kgup { table-layout: fixed; }
+.ui.gbr .gbr-kgup thead th:nth-child(1) { width: 24%; } .ui.gbr .gbr-kgup thead th:nth-child(2) { width: 38%; } .ui.gbr .gbr-kgup thead th:nth-child(3) { width: 20%; } .ui.gbr .gbr-kgup thead th:nth-child(4) { width: 18%; }
+.ui.gbr .gbr-kgup td, .ui.gbr .gbr-kgup tbody th { vertical-align: top; overflow-wrap: anywhere; }
+.ui.gbr .gbr-kgup tbody th { padding: 8px 10px; background: none; border-top: 0; border-bottom: 1px solid var(--kenar-guclu); font-weight: 600; white-space: normal; }
+.ui.gbr .gbr-kgup tbody tr:last-child > * { border-bottom: 0; }
+@media (hover: hover) { .ui.gbr .gbr-kgup tbody tr:hover > * { background: var(--dolgu-hafif); } }   /* dokunmatik ekranda vurgu satırda takılı kalmaz */
+.ui.gbr .gbr-kgup-not { display: block; margin-top: 2px; font-size: var(--tr-kunye); color: var(--ikincil); }
+.ui.gbr .gbr-kgup-bos { color: var(--ikincil); }
+.ui.gbr .gbr-sayac { margin: -1px 0; white-space: normal; }   /* çerçeveli sayaç, çerçevesiz durum etiketiyle aynı satır boyunda; dar ekranda öğe sınırından sarar */
+.ui.gbr .gbr-notlar { flex: 1 1 420px; min-width: 0; display: grid; gap: 3px; }
+
+/* ---------------------------------------------------------------- 10) yükleniyor ve hata: gerçek başlıklar ve etiketler anında; değerler nötr çubuk (veri rengi taşımaz, hareket yok).
+   Çubuk satır içidir: satır boyu yazının satır yüksekliğinden gelir, veri gelince satır uzamaz */
+.ui.gbr .gbr-isk { display: inline-block; height: 12px; max-width: 100%; border-radius: var(--r-etiket); background: var(--dolgu); vertical-align: middle; }
+.ui.gbr .gbr-isk.buyuk { height: 26px; }
+.ui.gbr .gbr-isk.rozet { height: 20px; }
+.ui.gbr .gbr-saat-cubuk.gbr-isk { display: block; height: 6px; background: var(--dolgu); }
+.ui.gbr .gbr-isk-satir { display: grid; justify-items: start; gap: 9px; padding: 14px 0 16px; }
+.ui.gbr .gbr-hata { display: grid; justify-items: start; gap: 6px; padding: 28px 24px 30px; }
+.ui.gbr .gbr-hata-bas { font-size: var(--tr-bolum); font-weight: 700; }
+.ui.gbr .gbr-hata p { margin-bottom: 8px; font-size: var(--tr-ikincil); color: var(--ikincil); }
+
+/* ---------------------------------------------------------------- 11) dar ekran
+   ≤ 1300 px: özet bandı 2 × 2 (dört sütunda 28 px sayı hücreye sığmaz), «Bugün» tek iz (sayılar → saatlik durum → ad · değer · durum satırları; sağ izde değer sütunu 131 px'in altına iner) */
+@media (max-width: 1300px) {
+  .ui.gbr .gbr-ozet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ui.gbr .gbr-ozet > :nth-child(-n+2) { border-bottom: 1px solid var(--kenar); }
+  .ui.gbr .gbr-bugun { grid-template-columns: minmax(0, 1fr); }
+  .ui.gbr .gbr-rakamlar { padding-right: 0; }
+  .ui.gbr .gbr-meta { grid-column: 1; grid-row: 3; padding-left: 0; border-left: 0; border-top: 1px solid var(--kenar-hafif); }
+}
+/* ≤ 1100 px: adım hattı 2 × 2, çok sütunlu bant iki sütun + tam satırlar, eylem bandın altında */
+@media (max-width: 1100px) {
+  .ui.gbr .gbr-bant { flex-direction: column; }
+  .ui.gbr .gbr-sutunlar { flex: none; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ui.gbr .gbr-sutunlar > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .ui.gbr .gbr-sutunlar > div:nth-child(n+3) { grid-column: 1 / -1; padding: 10px 0 12px; border-top: 1px solid var(--kenar-hafif); }
+  .ui.gbr .gbr-sutunlar > div:only-child { grid-column: 1 / -1; }
+  .ui.gbr .gbr-bant-eylem, .ui.gbr .gbr-bant.genis > .gbr-bant-eylem { flex: none; padding: 10px 0 12px; border-left: 0; border-top: 1px solid var(--kenar-hafif); }
+  .ui.gbr .gbr-bant-eylem .gbr-eylem-ic { display: flex; }
+}
+@media (min-width: 861px) and (max-width: 1100px) {
+  .ui.gbr .gbr-hat { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ui.gbr .gbr-hat .ui-hat-adim:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .ui.gbr .gbr-hat .ui-hat-adim:nth-child(n+3) { border-top: 1px solid var(--kenar-hafif); }
+  .ui.gbr .gbr-hat .ui-hat-adim:nth-child(even) .gbr-adim-ad::after { content: none; }   /* satır sonundaki adımın oku boşluğu göstermesin */
+}
+/* ≤ 900 px: yan menü kapalı; eylem gerektiren ilk madde başlığın hemen altında */
+@media (max-width: 900px) {
+  .ui.gbr .gbr-oncelik { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; margin-bottom: 14px; padding: 10px 16px 11px; background: var(--kart); border: 1px solid var(--kenar); border-radius: var(--rk); }
+  .ui.gbr .gbr-oncelik-ust { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--tr-kunye); color: var(--ikincil); }
+  .ui.gbr .gbr-oncelik-govde { min-width: 0; }
+  .ui.gbr .gbr-oncelik-govde .gbr-risk-baslik { font-size: var(--tr-etiket); }
+  .ui.gbr .gbr-risk-tablo thead th:nth-child(1) { width: 150px; } .ui.gbr .gbr-risk-tablo thead th:nth-child(3) { width: 170px; }
+}
+/* ≤ 860 px: adım hattı alt alta (ui.css); ok yatay akışın süsüdür, alt alta dizilişte yazılmaz */
+@media (max-width: 860px) {
+  .ui.gbr .gbr-hat .ui-hat-adim:not(:last-child) .gbr-adim-ad::after { content: none; }
+}
+/* ≤ 760 px: Portföy KGÜP durumu satırları yığılır; sütun adı hücrenin önünde yazılır, değeri olmayan (tire) hücre yer tutmaz */
+@media (max-width: 760px) {
+  .ui.gbr .gbr-kgup thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ui.gbr .gbr-kgup, .ui.gbr .gbr-kgup tbody, .ui.gbr .gbr-kgup tr, .ui.gbr .gbr-kgup tbody th, .ui.gbr .gbr-kgup td { display: block; }
+  .ui.gbr .gbr-kgup { border-top: 1px solid var(--kenar-guclu); }
+  .ui.gbr .gbr-kgup tr { padding: 9px 0 10px; border-bottom: 1px solid var(--kenar-guclu); }
+  .ui.gbr .gbr-kgup tbody tr:last-child { border-bottom: 0; }
+  .ui.gbr .gbr-kgup tbody th, .ui.gbr .gbr-kgup td, .ui.gbr .gbr-kgup td.sayi { padding: 2px 0; border-bottom: 0; text-align: left; }
+  .ui.gbr .gbr-kgup tbody tr:hover > * { background: none; }
+  .ui.gbr .gbr-kgup td[data-et]::before { content: attr(data-et); display: block; margin-top: 4px; font-size: var(--tr-kunye); color: var(--ikincil); }
+  .ui.gbr .gbr-kgup td.gbr-kgup-bos { display: none; }
+}
+/* ≤ 560 px: özet bandı tek sütun; büyük sayılar ve bant sütunları alt alta; durum değerin altına iner; risk tablosu satırları yığılır */
+@media (max-width: 560px) {
+  .ui.gbr .gbr-ozet { grid-template-columns: minmax(0, 1fr); }
+  .ui.gbr .gbr-ozet > :not(:last-child) { border-bottom: 1px solid var(--kenar); }
+  .ui.gbr .gbr-rakamlar { grid-template-columns: minmax(0, 1fr); row-gap: 10px; padding: 12px 0; }
+  .ui.gbr .gbr-rakamlar > div + div { padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--kenar-hafif); }
+  .ui.gbr .gbr-meta > div { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: auto auto auto; padding: 8px 0; }
+  .ui.gbr .gbr-meta dt { grid-row: 1 / span 3; align-self: start; }
+  .ui.gbr .gbr-meta .gbr-alt { grid-column: 2; grid-row: 3; }
+  .ui.gbr .gbr-saat { grid-template-columns: minmax(0, 1fr); }
+  .ui.gbr .gbr-saat-liste { justify-content: flex-start; }
+  .ui.gbr .gbr-sutunlar { grid-template-columns: minmax(0, 1fr); }
+  .ui.gbr .gbr-sutunlar > div, .ui.gbr .gbr-sutunlar > div:nth-child(n+3) { grid-column: 1; padding: 10px 0 12px; border-left: 0; border-top: 1px solid var(--kenar-hafif); }
+  .ui.gbr .gbr-sutunlar > div:first-child { border-top: 0; }
+  .ui.gbr .gbr-dugmeler { flex: 1 1 100%; flex-wrap: wrap; }
+  .ui.gbr .gbr-oncelik { grid-template-columns: minmax(0, 1fr); }
+  .ui.gbr .gbr-oncelik > .ui-dugme { justify-self: start; }
+  .ui.gbr .gbr-risk-tablo thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ui.gbr .gbr-risk-tablo, .ui.gbr .gbr-risk-tablo tbody, .ui.gbr .gbr-risk-tablo tr, .ui.gbr .gbr-risk-tablo td { display: block; }
+  .ui.gbr .gbr-risk-tablo { border-top: 1px solid var(--kenar-guclu); }
+  .ui.gbr .gbr-risk-tablo tr { padding: 9px 0 10px; border-bottom: 1px solid var(--kenar-guclu); }
+  .ui.gbr .gbr-risk-tablo tbody tr:last-child { border-bottom: 0; }
+  .ui.gbr .gbr-risk-tablo td, .ui.gbr .gbr-risk-tablo td.sayi { padding: 1px 0; border-bottom: 0; text-align: left; }
+  .ui.gbr .gbr-risk-tablo td.gbr-bos-hucre { display: none; }
+}

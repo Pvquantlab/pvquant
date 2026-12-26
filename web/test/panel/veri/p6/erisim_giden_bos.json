@@ -1,0 +1,24 @@
+{
+ "_http": 200,
+ "govde": {
+  "alanlar": [
+   {
+    "ad": "Gerçekleşen üretim (saatlik)",
+    "kod": "olcum"
+   },
+   {
+    "ad": "Üretim tahmini (saatlik)",
+    "kod": "tahmin"
+   },
+   {
+    "ad": "Santral bilgileri (kurulu güç, saat dilimi)",
+    "kod": "kunye"
+   }
+  ],
+  "azami_gun": 366,
+  "izinler": [],
+  "kuruluslar_arasi": true,
+  "not": "Üyelik tek başına okuma hakkı vermez; santral sahibinin onayı, geçerli ve onaylı üyelik, alan kapsamı ve süre birlikte aranır.",
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029"
+ }
+}

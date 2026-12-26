@@ -1,0 +1,16 @@
+[Unit]
+Description=PVQuant Operasyon Ajanı — D5 gece koşusu kontrolü (salt-okunur, deterministik)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pvquant-ops/kontrol/d5.sh
+EnvironmentFile=-/etc/pvquant-ops/ops.env
+TimeoutStartSec=600
+Nice=10
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/var/lib/pvquant-ops
+NoNewPrivileges=yes

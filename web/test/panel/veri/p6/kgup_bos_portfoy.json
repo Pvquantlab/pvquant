@@ -1,0 +1,180 @@
+{
+ "_http": 200,
+ "govde": {
+  "baglam": {
+   "hesap_zamani": "2026-12-23T08:22:15+00:00",
+   "kayit_surumu": "kaydedilmedi",
+   "kural": {
+    "sicil_sha16": "5d38266c1be520fa",
+    "surum": "edt-2026-V100-edta_ayrik+kupst-yok",
+    "surum_tam": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5"
+   },
+   "saatler": {
+    "ayarlar": {
+     "bitis_uyari_gun": {
+      "ad": "bitis_uyari_gun",
+      "deger": "30",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı",
+      "varsayilan": true
+     },
+     "byt_son_saat": {
+      "ad": "byt_son_saat",
+      "deger": "14:30",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı (DUY m.69; BYTM'ye bildirim)",
+      "varsayilan": true
+     },
+     "fark_esigi_pct": {
+      "ad": "fark_esigi_pct",
+      "deger": "5",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı",
+      "varsayilan": true
+     },
+     "gop_oteleme_dk": {
+      "ad": "gop_oteleme_dk",
+      "deger": "0",
+      "gecerli_bas": null,
+      "kaynak": "öteleme duyurusu girilmedi",
+      "varsayilan": true
+     },
+     "gun_ici_kapanis_dk": {
+      "ad": "gun_ici_kapanis_dk",
+      "deger": "30",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı (teslimden 30 dakika önce)",
+      "varsayilan": true
+     },
+     "kgup_son_saat": {
+      "ad": "kgup_son_saat",
+      "deger": "15:30",
+      "gecerli_bas": null,
+      "gerekce": "DUY m.69(1) (RG 17.12.2024-32755 Md.17): 1.1.2025'ten D-1 15:30",
+      "kaynak": "kural sicili",
+      "varsayilan": true
+     },
+     "profil": {
+      "ad": "profil",
+      "deger": "tpys",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı",
+      "varsayilan": true
+     }
+    },
+    "gop_oteleme": {
+     "azami_dk": 105,
+     "dakika": 0,
+     "islem_gunu": "2026-12-14",
+     "kaynak": "öteleme duyurusu girilmedi",
+     "not": null
+    },
+    "gun_ici_ornek": {
+     "dakika": 30,
+     "gecerli_bas": null,
+     "kaynak": "ürün varsayılanı (teslimden 30 dakika önce)",
+     "saat": "11:30",
+     "son_an_tsi": "2026-12-15T11:30+03:00",
+     "teslim_tsi": "2026-12-15T12:00+03:00",
+     "varsayilan": true
+    },
+    "kayit_sayisi": 0,
+    "not": "Saatler geçerlilik tarihli ayardan okunur; ayar kaydı yoksa kural sicili ve ürün varsayılanı geçerlidir.",
+    "profiller": {
+     "bytm": {
+      "an_tsi": "2026-12-14T14:30+03:00",
+      "an_utc": "2026-12-14T11:30+00:00",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı (DUY m.69; BYTM'ye bildirim)",
+      "profil": "bytm",
+      "profil_adi": "BYTM'ye bildiren (PYS erişimi yok)",
+      "saat": "14:30",
+      "saat_dilimi": "Europe/Istanbul",
+      "teslim_gunu": "2026-12-15",
+      "varsayilan": true
+     },
+     "tpys": {
+      "an_tsi": "2026-12-14T15:30+03:00",
+      "an_utc": "2026-12-14T12:30+00:00",
+      "gecerli_bas": null,
+      "kaynak": "kural sicili",
+      "profil": "tpys",
+      "profil_adi": "TPYS'ye kendisi bildiren",
+      "saat": "15:30",
+      "saat_dilimi": "Europe/Istanbul",
+      "teslim_gunu": "2026-12-15",
+      "varsayilan": true
+     }
+    },
+    "secili": {
+     "an_tsi": "2026-12-14T15:30+03:00",
+     "an_utc": "2026-12-14T12:30+00:00",
+     "gecerli_bas": null,
+     "kaynak": "kural sicili",
+     "profil": "tpys",
+     "profil_adi": "TPYS'ye kendisi bildiren",
+     "saat": "15:30",
+     "saat_dilimi": "Europe/Istanbul",
+     "teslim_gunu": "2026-12-15",
+     "varsayilan": true
+    },
+    "simdi_tsi": "2026-12-23T11:22+03:00",
+    "son_saat_gecti": true,
+    "teslim_gunu": "2026-12-15",
+    "uyari": "Gün öncesi son saat geçti; dosya yine üretilebilir, bildirimin kabulü sizin sisteminizdedir."
+   }
+  },
+  "bildirilenler": [],
+  "birim": "MW (saatlik ortalama güç); saatlik dilimde MWh ile aynı sayı",
+  "birimler": [],
+  "durum": "bos",
+  "eksikler": [],
+  "etiket": "Taslak (hesaplanan); bildirilen program değildir",
+  "etiketler": {
+   "calisma": "PVQuant çalışma dosyası, TPYS'ye yüklenmez",
+   "ceyrek": "15 dakikalık iç hazırlık verisi; TPYS dosyası değildir",
+   "kurum": "Resmî şablona uygun, TPYS kabulü denenmedi"
+  },
+  "gun": "2026-12-15",
+  "icerik_ozeti": "97b0ea75397be78b7956e8e72c29e01c3736005bae401f58ec17e53640e49f4d",
+  "iletim": "PVQuant piyasa sistemine dosya iletmez. Dosyayı kullanıcı kendi sisteminden yükler; durum en çok «indirildi» olur.",
+  "k3": {
+   "durum": "beklemede",
+   "not": "KGÜP, EAK'yi aşıyorsa çıktı yalnız engellenir. Değer kendiliğinden ya da düğmeyle düşürülmez; yeni revizyon oluşturulmaz."
+  },
+  "karsilastirma": {
+   "bildirilen": null,
+   "birimler": [],
+   "calisma": null,
+   "durum": "eksik",
+   "gun": "2026-12-15",
+   "neden": "Karşılaştırma için hem hesaplanan çalışma kaydı hem onaylanmış bildirilen program gerekir."
+  },
+  "kayitlar": [],
+  "portfoy": {
+   "ad": "Boş portföy",
+   "id": "3f0d00d3-b324-4d33-8246-42fceaf96548",
+   "tur": "ozel"
+  },
+  "saat_dilimi": "Europe/Istanbul",
+  "surum": "p6-program-1",
+  "topluluk": null,
+  "uyeler": [],
+  "uzlasma": {
+   "birim_eksi_uye_mwh": null,
+   "birim_sayisi": 0,
+   "birim_toplami_mwh": null,
+   "kapsam": "0/0",
+   "kapsam_disi_uye": 0,
+   "kismi_not": "Bu gün için kapsamda üye yok.",
+   "kismi_toplam_mwh": null,
+   "portfoy_toplami_mwh": null,
+   "tamam_birim": 0,
+   "tamam_uye": 0,
+   "tutarli": null,
+   "uye_sayisi": 0,
+   "uye_toplami_mwh": null
+  },
+  "yukleme_adimi": "TPYS'de önce UEVÇB'yi ve geçerlilik tarihini seçin, sonra o birimin CSV dosyasını yükleyin. Dosyanın hangi birime ve güne ait olduğu dosyadan okunamaz."
+ }
+}

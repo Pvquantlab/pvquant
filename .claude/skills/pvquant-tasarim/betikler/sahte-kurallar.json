@@ -260,8 +260,8 @@
 "birim": "santral",
 "dayanak": "Karar 14907 Md.1(1) net sapma, Md.2(1)(f), Md.3(1)(b) (RG 19.10.2026-33405); Md.7 «takip eden fatura dönemi» → 1.11.2026 çıkarım"
 },
-"dsg_esik": 0.05,
-"dsg_dayanak": "Karar 13869 yürürlükte (süre sınırı yok, %5); DUY m.111(5) uyarınca yıllık düşürme kararı en geç 1.12.2026'da alınır, RG yayımı Aralık sonuna sarkabilir; yön riski aşağı — %5 VARSAYILDI",
+"dsg_esik": 0.049,
+"dsg_dayanak": "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum",
 "edt_dayanak": "DUY m.110(1)-(2) (RG 29.12.2025-33122 Md.17); Karar 14030 (k/l); Karar 14911 (V = 100; «yayımı takip eden fatura dönemi» → 1.11.2026 çıkarım, EPİAŞ uygulama duyurusu bulunamadı); EPİAŞ günlük bülteni 01.11.2026 12:00 P(+) = 94,00 = 100·(1−0,06) — V = 100 ile tutarlı; ikinci bağımsız kaynak (müşteri Kasım bildirimi) beklenir (T-05, AK-0015); EDTA/EDTB dönem bazlı max/min (RG 19.10.2026-33405 Md.22); AFL 4500: Karar 14459 (RG 3.4.2026-33213 s.47)",
 "belirsiz_2027": true,
 "dogrulama": "belirsiz",

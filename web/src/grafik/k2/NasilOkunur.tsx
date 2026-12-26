@@ -6,6 +6,7 @@ import type { Kapsama } from "./saf/kapsama";
 import type { Pencere } from "./saf/pencere";
 import type { Veri } from "./saf/veriHazirla";
 import { yuzde } from "./saf/bicim";
+import { acEksende } from "./saf/olcek";
 
 type Props = { v: Veri; pencere: Pencere; B: BugunAyrimi | null; K: Kapsama; b: Birim; tz: string; yayinMs: number | null; modEtiketi: string | null; gunluk: boolean };
 
@@ -26,7 +27,7 @@ export function NasilOkunur({ v, pencere, B, K, b, tz, yayinMs, modEtiketi, gunl
         {K.tekTaraf > 0 ? ` Gündüz saatlerinin ${K.tekTaraf}/${K.gunduzN}'inde P25 = P50; iç bant orada tek taraflı görünür — bu veridir, düzeltilmez.` : ""} Bant genişliği gösterim için değiştirilmez. Kantil sırası bozuk saat: {v.sorun.bozukSira}.</li>}
       {gunluk && <li><b>Metrikler</b> yalnız tam (24 saatlik) gelecek günlerden hesaplanır (tarih aralığı ve gün sayısı başlıkta); bugün, geçmiş ve kısmi günler toplama girmez. «Tahmin toplamı» Σ saatlik P50 tahminlerinin toplamıdır; günlük medyan ya da beklenen değer değildir.</li>}
       {!gunluk && <li><b>Σ saatlik P50</b> günlük toplamdır, günlük medyan değildir; saatlik P10/P90 toplanıp «günlük P10–P90» diye sunulmaz.</li>}
-      {!gunluk && v.acKw != null && <li><b>AC {guc(v.acKw, b, 0)}</b> kesik çizgi; P90 AC'yi aşarsa kırpılmaz, okumada not düşülür. <b>Doğrulama</b> anahtarı geçmiş panellerin altında ölçülen − P50 şeridini açar (bant: P10−P50…P90−P50).</li>}
+      {!gunluk && v.acKw != null && <li><b>AC {guc(v.acKw, b, 0)}</b> {acEksende(v.acKw, v.seriTepesiKw) ? "kesik çizgi" : "bu pencerede eksenin üstünde kalır (üretim sınırın yarısının altında): çizgi çizilmez, değer üst köşede yazılır"}; P90 AC'yi aşarsa kırpılmaz, okumada not düşülür. <b>Doğrulama</b> anahtarı geçmiş panellerin altında ölçülen − P50 şeridini açar (bant: P10−P50…P90−P50).</li>}
       {gunluk && <li><b>Üç ayrı durum:</b> gerçek sıfır tahmin (tam gün) tabanda kobalt tik + «0»; eksik veri «veri yok» / «ölçüm yok» metni; kısmi gün kesikli çerçeve + «*» (ölçülen kısmi sütun taramalı).</li>}
     </ul>
   </div>;

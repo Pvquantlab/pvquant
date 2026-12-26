@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from functools import lru_cache
 
-SURUM = "2026-11-12"
+SURUM = "2026-12-22-M3"   # M3 (P6-20261222-V2): Geçici m.40 (15 dk DGP en erken 1.1.2028); M2: DSG üye eşiği %4,9 (Karar 15046); önceki yayın sürümü 2026-11-12 (sha16 5d38266c1be520fa)
 DOGRULAMA = ("dogrulandi", "cikarim", "yorum", "varsayim", "belirsiz", "dogrulanamadi")
 YONLER = ("acik", "fazla", "dengede")
 BASLANGIC = date(2000, 1, 1)   # «kapsam başı» — daha eski tarihler motorun son dalına düşer (eski davranış)
@@ -124,7 +124,7 @@ _EDT_KAYITLARI: tuple[KuralKaydi, ...] = (
                {"k": {"acik": 0.06, "fazla": 0.03, "dengede": 0.03}, "l": {"acik": 0.03, "fazla": 0.06, "dengede": 0.03}, "B": 100.0, "AFL_dali": True},
                "DUY", "DUY m.110(1)-(2) (RG 29.12.2025-33122 Md.17); Karar 14030", "29.12.2025-33122", "dogrulandi", EDT_2026_DAYANAK, rejim="2026", degisiklik="edt-2025"),
     KuralKaydi("edt.V", "V150", "V başlangıç değeri (TL/MWh)", date(2026, 1, 1), date(2026, 11, 1), 150.0, "DUY", "DUY m.110(1) (RG 29.12.2025-33122 Md.17)", "29.12.2025-33122", "dogrulandi", V150_DAYANAK, rejim="2026"),
-    KuralKaydi("edt.V", "V100", "V = 100 TL/MWh", date(2026, 11, 1), None, 100.0, "KARAR_14911", "Karar 14911 (RG 19.10.2026-33405)", "19.10.2026-33405", "cikarim", V100_DAYANAK, rejim="2026", degisiklik="V150"),
+    KuralKaydi("edt.V", "V100", "V = 100 TL/MWh", date(2026, 11, 1), None, 100.0, "KARAR_14911", "Karar 14911 (RG 19.10.2026-33405)", "19.10.2026-33405", "dogrulandi", V100_DAYANAK, rejim="2026", degisiklik="V150"),
     KuralKaydi("edt.B", "B100", "B (fazla üretimde borç parametresi, TL/MWh)", date(2026, 1, 1), None, 100.0, "DUY", "DUY m.110(2) (RG 29.12.2025-33122 Md.17)", "29.12.2025-33122", "dogrulandi", "B başlangıç 100 TL/MWh", rejim="2026"),
     KuralKaydi("edt.toplama", "edta_net", "Aylık toplama: EDTA net, EDTB netlenmiş", date(2026, 1, 1), date(2026, 10, 19), "edta_net", "DUY", "DUY m.110 (RG 29.12.2025-33122 Md.17)", "29.12.2025-33122", "dogrulandi", TOPLAMA_NET_DAYANAK, rejim="2026"),
     KuralKaydi("edt.toplama", "edta_ayrik", "Aylık toplama: EDTA/EDTB dönem bazlı max/min (B borcu alacakla netleşmez)", date(2026, 10, 19), None, "edta_ayrik", "DUY", "DUY m.110 (RG 19.10.2026-33405 Md.22)", "19.10.2026-33405", "dogrulandi", TOPLAMA_AYRIK_DAYANAK, rejim="2026", degisiklik="edta_net"),
@@ -146,7 +146,7 @@ _KUPST_KAYITLARI: tuple[KuralKaydi, ...] = (
                "Karar 13025 Md.2(1)(c) YEK satırı, Md.3(1) (RG 17.12.2024-32755 s.3); taban DUY m.110(3)", LISANSLI, degisiklik="kupst-11589"),
     KuralKaydi("kupst", "kupst-14029", "KÜPST m/n (Karar 14029; arıza ≥30 → n 0,08)", date(2026, 1, 1), date(2026, 11, 1), _K(0.08, 0.05, 0.08, 30), "KARAR_14029", "Karar 14029 Md.2(1)(ç), Md.3(1)", "29.12.2025-33122", "dogrulandi",
                "Karar 14029 Md.2(1)(ç), Md.3(1) (RG 29.12.2025-33122)", LISANSLI, degisiklik="kupst-13025"),
-    KuralKaydi("kupst", "kupst-14907", "KÜPST m/n (Karar 14907; net sapma)", date(2026, 11, 1), None, _K(0.08, 0.05, 0.08, 30), "KARAR_14907", "Karar 14907 Md.1(1), Md.2(1)(f), Md.3(1)(b)", "19.10.2026-33405", "cikarim",
+    KuralKaydi("kupst", "kupst-14907", "KÜPST m/n (Karar 14907; net sapma)", date(2026, 11, 1), None, _K(0.08, 0.05, 0.08, 30), "KARAR_14907", "Karar 14907 Md.1(1), Md.2(1)(f), Md.3(1)(b)", "19.10.2026-33405", "dogrulandi",
                "Karar 14907 Md.1(1) net sapma, Md.2(1)(f), Md.3(1)(b) (RG 19.10.2026-33405); Md.7 «takip eden fatura dönemi» → 1.11.2026 çıkarım", LISANSLI, degisiklik="kupst-14029"),
     # iletime bağlı lisanssız
     KuralKaydi("kupst", "kupst-2025-iletim-belirsiz", "KÜPST m/n (iletime bağlı lisanssız, 2025 ve öncesi)", BASLANGIC, date(2026, 1, 1), _K(None, None), "KARAR_13025", "Karar 13025 Md.4 / DUY m.110(6)", "17.12.2024-32755", "dogrulanamadi",
@@ -154,7 +154,7 @@ _KUPST_KAYITLARI: tuple[KuralKaydi, ...] = (
                "yükümlülük hukuken RG 21.1.2025-32789 m.69(10), fiilen TPYS 11.03.2025", ("lisanssiz_iletim",)),
     KuralKaydi("kupst", "kupst-14029-iletim", "KÜPST m/n (iletime bağlı lisanssız, Karar 14029)", date(2026, 1, 1), date(2026, 11, 1), _K(0.20, 0.02), "KARAR_14029", "Karar 14029 Md.2(1)(c), Md.3(1)", "29.12.2025-33122", "dogrulandi",
                "Karar 14029 Md.2(1)(c), Md.3(1) (RG 29.12.2025-33122; 14907 Md.6 ile 1.11.2026'da kalktı)", ("lisanssiz_iletim",), degisiklik="kupst-2025-iletim-belirsiz"),
-    KuralKaydi("kupst", "kupst-14907-iletim", "KÜPST m/n (iletime bağlı lisanssız, Karar 14907)", date(2026, 11, 1), None, _K(0.20, 0.02), "KARAR_14907", "Karar 14907 Md.2(1)(c), Md.3(1)(d)", "19.10.2026-33405", "cikarim",
+    KuralKaydi("kupst", "kupst-14907-iletim", "KÜPST m/n (iletime bağlı lisanssız, Karar 14907)", date(2026, 11, 1), None, _K(0.20, 0.02), "KARAR_14907", "Karar 14907 Md.2(1)(c), Md.3(1)(d)", "19.10.2026-33405", "dogrulandi",
                "Karar 14907 Md.2(1)(c), Md.3(1)(d); Md.1(3) brüt; LÜY 5(1)(ç),(d),(e) tesislerine uygulanmaz (Md.5 — santral ayarı «LÜY istisnası»)", ("lisanssiz_iletim",), degisiklik="kupst-14029-iletim"),
     KuralKaydi("kupst", "kupst-14907-luy-istisna", "KÜPST uygulanmaz (LÜY m.5(1)(ç),(d),(e) istisnası)", date(2026, 11, 1), None, _K(0.0, 0.0), "KARAR_14907", "Karar 14907 Md.5", "19.10.2026-33405", "yorum",
                "Karar 14907 Md.5: LÜY m.5(1)(ç),(d),(e) kapsamındaki iletime bağlı tesislere karar uygulanmaz (santral ayarı)", ("lisanssiz_iletim",), kosul="luy_istisna"),
@@ -184,9 +184,11 @@ _DSG_KAYITLARI: tuple[KuralKaydi, ...] = (
                "DUY m.111(5), RG 17.12.2024-32755 Md.24 (%10; yürürlük 1.1.2025)", degisiklik="dsg-esik-yok"),
     KuralKaydi("dsg.esik", "dsg-5", "DSG üye dengesizlik oranı eşiği %5", date(2026, 1, 1), date(2027, 1, 1), 0.05, "KARAR_13869", "Karar 13869 (RG 18.10.2025-33051)", "18.10.2025-33051", "yorum",
                "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)", degisiklik="dsg-10"),
-    KuralKaydi("dsg.esik", "dsg-5-2027-varsayim", "DSG üye eşiği 2027 (karar bekleniyor; %5 varsayıldı)", date(2027, 1, 1), None, 0.05, "KARAR_13869", "Karar 13869; DUY m.111(5) yıllık düşürme", "18.10.2025-33051", "varsayim",
-               "Karar 13869 yürürlükte (süre sınırı yok, %5); DUY m.111(5) uyarınca yıllık düşürme kararı en geç 1.12.2026'da alınır, "
-               "RG yayımı Aralık sonuna sarkabilir; yön riski aşağı — %5 VARSAYILDI", degisiklik="dsg-5"),
+    # M2 (P6-20261222-V2): eski «dsg-5-2027-varsayim» (%5 varsayımı) kaydının yerine. Oran karar metniyle doğrulandı («küçük veya eşit», 1.1.2027'den);
+    # doğrulama alanı `yorum` kalır, çünkü eşiği aşan üyede grupta sayılan payın «oran × PH» alınması yorumdur (2026 kaydıyla aynı gerekçe, G-13).
+    KuralKaydi("dsg.esik", "dsg-4_9", "DSG üye dengesizlik oranı eşiği %4,9", date(2027, 1, 1), None, 0.049, "KARAR_15046", "Karar 15046 Md.1 (RG 05.12.2026-33451)", "05.12.2026-33451", "yorum",
+               "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9 — oran karar metninden (dengesizlik oranı %4,9'a küçük veya eşit); "
+               "eşiği aşan üyede grupta sayılan payın %4,9 × PH alınması yorum", degisiklik="dsg-5"),
 )
 
 # ---- KGÜP kesimi ve TPYS takvimi (DUY m.69) -----------------------------------------------------------------------------
@@ -211,15 +213,17 @@ _PIYASA_KAYITLARI: tuple[KuralKaydi, ...] = (
 BELIRSIZ_2027_GEREKCE = (
     "(i) m.110(1)-(2): RG 21.1.2025-32789 Md.13 (tek EDT_f; V/B/AFL ve EDTA/EDTB kalkar) yürürlük tarihi RG'de 1.1.2027 yazılı, ama 33122/33405 aynı "
     "fıkraları sonradan yeniden yazdı — ilişkisi hukuken belirsiz; tek k/l kararı yok (üç aylık duyuru süresinin 1.10.2026'da dolması çıkarım). (ii) m.110(3)-(4): Md.13 KÜPST'yi 15 dakikalık «ç» bazına alır; "
-    "«ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2027'den önce başlamaz, "
+    "«ç» bazlı KÜPSM yöntem kararı yok (14907 «u» bazlı). (iii) m.91(2) + Geçici 40: 15 dakikalık DGP 1.1.2028'den önce başlatılmaz (RG 05.12.2026-33451 Md.5), "
     "fiilî başlangıç ilan edilmedi. (iv) SMF_N/SMF_P çeyrek SMF ister; Karar 14968 Şeffaflık'ta SMF'yi yalnız saatlik listeler. "
-    "Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; Kasım–Aralık 2026 RG'leri izlenir (kanıt kesimi 14.11.2026; haftalık RG taraması; T-06, AK-0018)."
+    "Varsayılan: 2026 rejimi sürer — hukuki dayanağı olmayan varsayım; sonuçlar «belirsiz» etiketi taşır; RG'ler izlenir (kanıt kesimi 22.12.2026; haftalık RG taraması; T-06, AK-0018). Bu belirsizlik dengesizlik formülüne aittir; DSG üye eşiği ayrı kayıttır (dsg.esik)."
 )
 _GELECEK_KAYITLARI: tuple[KuralKaydi, ...] = (
     KuralKaydi("2027", "2027-belirsiz", "1.1.2027 DUY m.110 değişikliği (RG 21.1.2025-32789 Md.13)", date(2027, 1, 1), None, None, "DUY", "RG 21.1.2025-32789 Md.13, Md.20(b)", "21.1.2025-32789", "belirsiz",
                BELIRSIZ_2027_GEREKCE),
-    KuralKaydi("dgp.15dk", "dgp-15dk-belirsiz", "15 dakikalık DGP / uzlaştırma çözünürlüğü", date(2027, 1, 1), None, None, "DUY", "DUY m.91(2) + Geçici 40", "21.1.2025-32789", "belirsiz",
-               "15 dakikalık DGP 1.1.2027'den önce başlamaz; fiilî başlangıç ilan edilmedi — arşiv saatlik, 15 dk tahmin iddia edilmez (docs/ZAMAN-SOZLESMESI.md)"),
+    # M3 (P6-20261222-V2): başlangıç 2027-01-01 → 2028-01-01 (RG 05.12.2026-33451 Md.5). Durum `belirsiz` kalır: tarih «başlatılmaz» sınırıdır, başlangıç ilanı
+    # değildir. Değer None: bu kaydı hiçbir hesap okumaz — sistem saati 2028'e gelince saatlik hesap DEĞİŞMEZ (otomatik aktivasyon yok).
+    KuralKaydi("dgp.15dk", "dgp-15dk-belirsiz", "15 dakikalık DGP / uzlaştırma çözünürlüğü", date(2028, 1, 1), None, None, "DUY", "DUY m.91(2) + Geçici 40 (RG 05.12.2026-33451 Md.5)", "05.12.2026-33451", "belirsiz",
+               "15 dakikalık DGP 1.1.2028 tarihinden önce başlatılmaz; bu tarih başlangıç ilanı değildir — arşiv saatlik, 15 dk tahmin iddia edilmez (docs/ZAMAN-SOZLESMESI.md)"),
 )
 
 
@@ -237,13 +241,39 @@ def kayitlar(kural_id: str | None = None) -> list[KuralKaydi]:
     return [k for k in SICIL if kural_id is None or k.kural_id == kural_id]
 
 
-def ara(kural_id: str, tarih: date, segment: str | None = None, kosul: str | None = None) -> KuralKaydi | None:
-    """Tarihte yürürlükteki kayıt; kupst için segment grubu + koşul (portfoy / luy_istisna) eşleşmeli. Birden çok eşleşirse en yeni başlangıç."""
+# F2_01 (24.12.2026): `ara` saf bir aramadır (sicil değişmez bir demet) ve saatlik hesapta saat başına birkaç kez çağrılır — Portföy Genel bakış
+# profilinde altı santralda 310 bin çağrı, her biri 71 kaydı tarıyordu (ölçülen CPU'nun yaklaşık altıda biri). Sonuç (kural, tarih, segment, koşul)
+# anahtarıyla belleğe alınır: dönen kayıt AYNI nesnedir, seçim kuralı değişmez. Bellek sicil nesnesine bağlıdır (sicil değiştirilirse boşalır) ve
+# üst sınırlıdır; anahtarlanamayan girdi (beklenmez) doğrudan hesaplanır.
+_ARA_BELLEK: dict = {}
+_ARA_SICIL: list = [None]
+_ARA_AZAMI = 100_000
+
+
+def _ara_hesapla(kural_id: str, tarih: date, segment: str | None, kosul: str | None) -> KuralKaydi | None:
     adaylar = [k for k in SICIL if k.kural_id == kural_id and k.kapsar(tarih)
                and (k.segmentler is None or segment in k.segmentler) and (k.kosul == kosul)]
     if not adaylar:
         return None
     return max(adaylar, key=lambda k: k.yururluk_bas)
+
+
+def ara(kural_id: str, tarih: date, segment: str | None = None, kosul: str | None = None) -> KuralKaydi | None:
+    """Tarihte yürürlükteki kayıt; kupst için segment grubu + koşul (portfoy / luy_istisna) eşleşmeli. Birden çok eşleşirse en yeni başlangıç."""
+    if _ARA_SICIL[0] is not SICIL:
+        _ARA_BELLEK.clear(); _ARA_SICIL[0] = SICIL
+    anahtar = (kural_id, type(tarih), tarih, segment, kosul)
+    try:
+        return _ARA_BELLEK[anahtar]
+    except KeyError:
+        pass
+    except TypeError:   # anahtarlanamayan girdi: belleksiz
+        return _ara_hesapla(kural_id, tarih, segment, kosul)
+    sonuc = _ara_hesapla(kural_id, tarih, segment, kosul)
+    if len(_ARA_BELLEK) >= _ARA_AZAMI:
+        _ARA_BELLEK.clear()
+    _ARA_BELLEK[anahtar] = sonuc
+    return sonuc
 
 
 def guncel(kural_id: str) -> KuralKaydi:

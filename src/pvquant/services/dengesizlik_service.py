@@ -44,10 +44,21 @@ PROGRAM_DF_SQL = (
     "FROM g LEFT JOIN kos ON kos.ts_utc = g.ts_utc "
     f"LEFT JOIN scada_hourly s2 ON s2.plant_id=:p AND {_ks.sql_kosulu('uzlastirma', 's2')} AND s2.ts_utc = g.ts_utc - INTERVAL '24 hour' "
     "ORDER BY g.ts_utc")
+# Paket 8 (D10): ÜST KÜME okuması — aynı istekte aynı santral önce dar (dönem), sonra geniş (≥120 gün; teminat göstergesi) pencereyle okunuyordu.
+# Geniş pencere BİR kez okunur; dar pencerenin satırları veritabanının kendi hesapladığı `dar` sütunuyla seçilir (pencere sınırı Python'da
+# yeniden türetilmez → oturum saat dilimi ne olursa olsun PROGRAM_DF_SQL'in :g2 ile döndüreceği satır kümesiyle birebir). Satır içeriği aynıdır:
+# program (kos) ve naif (s2) saat başına seçilir, pencereden bağımsızdır.
+_PROGRAM_DF_SECIM = "SELECT g.ts_utc, g.power_kw AS gercek_kw, kos.p50_kw AS kgup_kw, s2.power_kw AS naif_kw "
+assert PROGRAM_DF_SQL.count(_PROGRAM_DF_SECIM) == 1
+PROGRAM_DF_UST_SQL = PROGRAM_DF_SQL.replace(
+    _PROGRAM_DF_SECIM, _PROGRAM_DF_SECIM[:-1] + ", (g.ts_utc >= (SELECT max(ts_utc) FROM g) - (:g2 * INTERVAL '1 day')) AS dar, current_setting('TimeZone') AS oturum_tz ")
+# Oturum saat dilimi UTC ise «n gün» = tam n × 24 saattir: üst kümeden HERHANGİ bir daha dar pencere Python'da birebir seçilebilir.
+# Başka bir saat diliminde (yaz saati olabilir) yalnız veritabanının işaretlediği `dar` pencere yeniden kullanılır; diğerleri kendi sorgusunu yapar.
+_UTC_ADLARI = frozenset({"UTC", "Etc/UTC", "GMT", "Etc/GMT", "Etc/Universal", "Universal", "Etc/Zulu", "Zulu", "UCT", "Etc/UCT"})
 # v2.535 dayanak künyeleri [DUY, KARAR_14968, KARAR_14907, TUE] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     "Karar 14968: EPDK Kurul Kararı 14968 (15.10.2026; Şeffaflık Platformu veri listesi, 1.1.2027'den; Md.2 Karar 10711'i kaldırır), RG 20.10.2026-33406; öncesi Karar 10711 (06.01.2022, RG'de yayımlanmadı); "
     'Karar 14907: EPDK Kurul Kararı 14907 (KÜPST, 1.11.2026 çıkarım), RG 19.10.2026-33405; '
     'Teminat U&E: Teminat Usul ve Esasları, Karar 6282-3, RG 28.05.2016-29725; son değişiklik Karar 14954, RG 21.10.2026-33407'
@@ -74,6 +85,81 @@ def uretim_secimi(pj) -> str:
     return v if v in URETIM_SECENEKLERI else "scada"
 
 
+def uretim_kunyesi(secim: str, kaynak=None) -> dict:
+    """T4.6 (B3): hesabın üretim kaynağı künyesi — seçim (scada | sayac), etiketi ve saat sayımı (sayaç ölçülmüş / sayaç tahmini / SCADA).
+    `kaynak`: hesaba giren saatlerin uretim_kaynak değerleri (boş/None → sayım 0). Döküm ve simülasyon aynı künyeyi taşır."""
+    k = pd.Series(list(kaynak) if kaynak is not None else [], dtype=object)
+    return {"secim": secim, "etiket": URETIM_SECENEKLERI[secim], "sayac_olculmus_saat": int((k == "sayac_olculmus").sum()),
+            "sayac_tahmini_saat": int((k == "sayac_tahmini").sum()), "scada_saat": int((k == "scada").sum())}
+
+
+def _uretim_izi(secim: str, df) -> dict:
+    """T4.6 (B3): DSG ve UEVÇB özetlerinde santral başına program künyesine eklenen üretim izi — seçim ve sayaçtan alınan saat sayısı."""
+    n = int(df["uretim_kaynak"].astype(str).str.startswith("sayac").sum()) if df is not None and not df.empty and "uretim_kaynak" in df.columns else 0
+    return {"uretim": secim, "sayac_saat": n}
+
+
+def program_penceresi_ipucu(tenant_id, plant_id, asgari_gun: int) -> None:
+    """Paket 8 (D10): açık istek kapsamında bu santralın program çerçevesinin EN AZ `asgari_gun` günle de isteneceğini bildirir (ör. finans özeti:
+    dönem penceresinden sonra ≥120 günlük teminat penceresi). İlk okuma üst küme olarak yapılır; kapsam yoksa etkisizdir."""
+    from pvquant.services import istek_onbellegi as io_
+    c = io_.kapsam_sozlugu()
+    if c is not None:
+        k = ("ds.program_gun_ipucu", str(tenant_id), str(plant_id))
+        c[k] = max(int(asgari_gun), int(c.get(k) or 0))
+
+
+def _program_ham(tenant_id, plant_id, gun: int) -> pd.DataFrame:
+    """PROGRAM_DF_SQL'in ham çerçevesi (ts_utc, gercek_kw, kgup_kw, naif_kw). Açık kapsamda ipucu varsa üst küme BİR kez okunur; aynı istekte
+    üst kümenin kendi günü ve `dar` günü bellekten verilir (kopya), başka bir gün isteği kendi sorgusunu yapar. Kapsam/ipucu yoksa davranış eskidir."""
+    from sqlalchemy import text
+
+    from pvquant.db import tenant_baglami
+    from pvquant.services import istek_onbellegi as io_
+    gun = int(gun)
+    c = io_.kapsam_sozlugu()
+    k = ("ds.program_ham", str(tenant_id), str(plant_id))
+    if c is not None and k in c:
+        kayit = c[k]
+        if gun == kayit["gun"]:
+            io_.SAYAC["ds.program_ham:isabet"] += 1
+            return kayit["df"].copy()
+        if gun == kayit["dar_gun"]:
+            io_.SAYAC["ds.program_ham:isabet"] += 1
+            return _ham_dilim(kayit["df"], kayit["dar"])
+        if gun < kayit["gun"] and kayit["utc"]:
+            io_.SAYAC["ds.program_ham:isabet"] += 1
+            d0 = kayit["df"]
+            return _ham_dilim(d0, (d0["ts_utc"] >= d0["ts_utc"].max() - pd.Timedelta(days=gun)).to_numpy()) if not d0.empty else d0.copy()
+    ipucu = int(c.get(("ds.program_gun_ipucu", str(tenant_id), str(plant_id))) or 0) if c is not None else 0
+    ust = max(gun, ipucu)
+    sql, prm = (PROGRAM_DF_UST_SQL, {"p": plant_id, "g": ust, "g2": gun}) if ust > gun else (PROGRAM_DF_SQL, {"p": plant_id, "g": gun})
+    df = io_.toplu_cerceve("ds.program_ham", tenant_id, plant_id, sql, prm, parse_dates=["ts_utc"])   # F2_01: portföy isteğinde tek ifade
+    if df is None:
+        with tenant_baglami(tenant_id) as s:
+            df = pd.read_sql(text(sql), s.connection(), params=prm, parse_dates=["ts_utc"])
+    if not df.empty:
+        df["ts_utc"] = pd.to_datetime(df["ts_utc"], utc=True)
+    if ust > gun:
+        dar = df["dar"].astype(bool).to_numpy() if not df.empty else np.zeros(0, dtype=bool)
+        utc = bool(df.empty or str(df["oturum_tz"].iloc[0]) in _UTC_ADLARI)
+        df = df.drop(columns=["dar", "oturum_tz"])
+        c[k] = {"gun": ust, "dar_gun": gun, "df": df, "dar": dar, "utc": utc}
+        io_.SAYAC["ds.program_ham:oku"] += 1
+        return _ham_dilim(df, dar)
+    return df
+
+
+def _ham_dilim(df: pd.DataFrame, maske) -> pd.DataFrame:
+    """Üst küme çerçevesinden dar pencerenin satırları — dar pencerenin kendi sorgusunun döndüreceği çerçeveyle AYNI içerik ve sütun türleri:
+    pandas, bütün değerleri NULL olan sayısal sütunu `object` (None) okur; dilimde bütünüyle boş kalan sütun aynı biçime getirilir."""
+    out = df[maske].reset_index(drop=True)
+    for kol in ("gercek_kw", "kgup_kw", "naif_kw"):
+        if len(out) and out[kol].isna().all() and out[kol].dtype != object:
+            out[kol] = pd.Series([None] * len(out), dtype=object)
+    return out
+
+
 def program_df(tenant_id, plant_id, gun: int = 90, uretim: str = "scada") -> pd.DataFrame:
     """DB: ts_utc, gercek_kw, kgup_kw (D-1 15:30 IST öncesi son koşu), naif_kw (dün-aynı-saat), uretim_kaynak (scada | sayac_olculmus | sayac_tahmini).
     v2.526 (P4a-2): uretim='sayac' → sayaç satırı olan saatlerde gercek_kw sayacın veriş kWh'si (1 saat = kW); sayaç olmayan saatlerde SCADA kalır.
@@ -82,11 +168,7 @@ def program_df(tenant_id, plant_id, gun: int = 90, uretim: str = "scada") -> pd.
     from sqlalchemy import text
 
     from pvquant.db import tenant_baglami
-    with tenant_baglami(tenant_id) as s:
-        df = pd.read_sql(text(PROGRAM_DF_SQL),
-            s.connection(), params={"p": plant_id, "g": gun}, parse_dates=["ts_utc"])
-    if not df.empty:
-        df["ts_utc"] = pd.to_datetime(df["ts_utc"], utc=True)
+    df = _program_ham(tenant_id, plant_id, gun)
     df["uretim_kaynak"] = "scada"; df["cekis_kw"] = np.nan
     if uretim == "sayac" and not df.empty:
         from pvquant.services import sayac_service
@@ -137,6 +219,36 @@ def pozisyon_ayari(params_json) -> dict:
     return {"kaynak": k, "sabit_mwh": sabit, "etiket": etiket}
 
 
+def _bildirilen_satirlari(tenant_id, plant_id, gun: int) -> list:
+    """Müşteri KGÜP dosya satırları (teslim günü başına son sürüm), bugünden geriye `gun` gün. Paket 8 (D10): portföy isteğinin toplu ön okuması
+    santralın hiç müşteri KGÜP satırı olmadığını söylüyorsa sorgu atlanır (sonuç aynı: boş). Açık kapsamda ipucu varsa (bkz.
+    `program_penceresi_ipucu`) üst küme bir kez okunur; daha dar gün isteği veritabanının döndürdüğü yaş (CURRENT_DATE − teslim günü) ile süzülür —
+    `teslim_gunu >= CURRENT_DATE − g gün` koşuluyla birebir (tarih aritmetiği; saat dilimi etkisi yok)."""
+    from sqlalchemy import text
+
+    from pvquant.db import tenant_baglami
+    from pvquant.services import istek_onbellegi as io_
+    if io_.tabloda_yok("kgup_musteri", tenant_id, plant_id):
+        return []
+    c = io_.kapsam_sozlugu()
+    k = ("ds.bildirilen_ham", str(tenant_id), str(plant_id))
+    if c is not None and k in c and gun <= c[k]["gun"]:
+        io_.SAYAC["ds.bildirilen_ham:isabet"] += 1
+        return [r for r in c[k]["rows"] if int(r.yas) <= gun]
+    ipucu = int(c.get(("ds.program_gun_ipucu", str(tenant_id), str(plant_id))) or 0) if c is not None else 0
+    ust = max(gun, ipucu)
+    sql = ("SELECT DISTINCT ON (teslim_gunu) teslim_gunu, dosya, (CURRENT_DATE - teslim_gunu) AS yas FROM kgup_surum WHERE plant_id=:p AND kaynak='musteri' "
+           "AND teslim_gunu >= (CURRENT_DATE - (:g * INTERVAL '1 day')) ORDER BY teslim_gunu, surum DESC")
+    rows = io_.toplu_satirlar("ds.bildirilen", tenant_id, plant_id, sql, {"p": plant_id, "g": ust})   # F2_01: portföy isteğinde tek ifade
+    if rows is None:
+        with tenant_baglami(tenant_id) as s:
+            rows = s.execute(text(sql), {"p": plant_id, "g": ust}).fetchall()
+    if c is not None:
+        c[k] = {"gun": ust, "rows": rows}
+        io_.SAYAC["ds.bildirilen_ham:oku"] += 1
+    return [r for r in rows if int(r.yas) <= gun] if ust > gun else rows
+
+
 def bildirilen_serisi(tenant_id, plant_id, params_json=None, gun: int = 90) -> pd.Series:
     """v2.517 (P2a): müşterinin TPYS'ye bildirdiğini beyan ettiği KGÜP dosyaları (kgup_surum kaynak='musteri', teslim günü başına son sürüm)
     → saatlik MWh serisi (UTC index; İstanbul günü 00:00'dan 24 saat). Dosya yoksa boş seri: o saatlerde program PVQuant önerisine düşer.
@@ -146,10 +258,7 @@ def bildirilen_serisi(tenant_id, plant_id, params_json=None, gun: int = 90) -> p
     from pvquant.db import tenant_baglami
     from pvquant.ext.turkiye.kgup import Sablon
     from pvquant.services import kgup_arsiv_service as ka
-    with tenant_baglami(tenant_id) as s:
-        rows = s.execute(text(
-            "SELECT DISTINCT ON (teslim_gunu) teslim_gunu, dosya FROM kgup_surum WHERE plant_id=:p AND kaynak='musteri' "
-            "AND teslim_gunu >= (CURRENT_DATE - (:g * INTERVAL '1 day')) ORDER BY teslim_gunu, surum DESC"), {"p": plant_id, "g": int(gun)}).fetchall()
+    rows = _bildirilen_satirlari(tenant_id, plant_id, int(gun))
     sab = Sablon.params_json_dan(_pj(params_json))
     parcalar = []
     for r in rows:
@@ -174,7 +283,15 @@ def saatlik_hesap(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | Non
     kat = kat or d.Katsayilar()
     if df is None or df.empty:
         return None, None, None, None
-    x = df.dropna(subset=["gercek_kw", "kgup_kw"]).copy().set_index("ts_utc")
+    # F-10: program = bildirilen KGÜP (varsa, 0 MWh dahil) yoksa öneri. Satır yalnız ölçüm yoksa ya da İKİ program kaynağı da yoksa düşer;
+    # öneri eksik diye geçerli bildirimli saat hesaptan çıkmaz (eskiden öneri NaN satır bildirim uygulanmadan ÖNCE düşüyordu).
+    x = df.dropna(subset=["gercek_kw"]).copy().set_index("ts_utc")
+    if x.empty:
+        return None, None, None, None
+    if bildirilen_mwh is not None and len(bildirilen_mwh):
+        x = x[x["kgup_kw"].notna().values | bildirilen_mwh.reindex(x.index).notna().values]
+    else:
+        x = x[x["kgup_kw"].notna().values]
     if x.empty:
         return None, None, None, None
     f = fiyat.reindex(x.index)
@@ -202,6 +319,66 @@ def saatlik_hesap(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | Non
                        yon=yon.loc[xn.index], segment=segment, ariza_sayisi=ariza_sayisi)
         ay_naif = d.aylik_karne(nv)
     return pv, fiyat_ozeti, x, ay_naif
+
+
+EDT_SIFIR_ESIK_MWH = 1e-9   # F-24: bu eşiğin altındaki sapma «sıfır sapma» diye SAYILIR (yalnız bilgi sayımı; KÜPSM > 1e-9 sayımıyla aynı eşik)
+
+
+def kapsam_sayimi(df: pd.DataFrame | None, fiyat: pd.DataFrame | None, bildirilen_mwh: pd.Series | None = None, pv: pd.DataFrame | None = None) -> dict:
+    """SAF (F-10 / F-24). Girdi saatlerinin uzlaştırma hesabına girme durumu, AYRIK sınıflarla — formül yok, yalnız sayım.
+    df: `ts_utc` sütunlu ya da saat indeksli çerçeve (gercek_kw, kgup_kw). Sınıflar (her saat tam birinde):
+      olcum_yok            : program var, ölçüm yok
+      program_yok          : ölçüm var, program yok (bildirilen KGÜP de öneri de yok)
+      olcum_ve_program_yok : ikisi de yok
+      fiyat_yok            : ölçüm ve program var, PTF ya da SMF yok
+      yon_eksik            : ölçüm, program, fiyat var; sistem yönü yok → EDT hesaplanmaz (yürürlükteki çekirdek kuralı: dengesizlik.saatlik durum «yon_eksik»)
+      (kalan)              : EDT hesaplandı
+    `yon_eksik_sifir_sapma` yon_eksik'in BİLGİ amaçlı alt kümesidir: yön yok ve sapma 0 MWh. Çekirdek kuralı bu saati de hesaplanmamış sayar; sayım kuralı
+    DEĞİŞTİRMEZ (aritmetik olarak 0 × birim fiyat = 0 TL olurdu; kuralın gevşetilmesi ayrı karardır).
+    edt_gereken = ölçüm ∧ program olan saat (özetin «ortak saat»i); edt_hesaplanan = EDT'si hesaplanan saat. pv verilmezse yön sınıfları 0 sayılır."""
+    bos = {"saat": 0, "olcum_yok": 0, "program_yok": 0, "olcum_ve_program_yok": 0, "fiyat_yok": 0, "yon_eksik": 0, "yon_eksik_sifir_sapma": 0,
+           "edt_gereken": 0, "edt_hesaplanan": 0}
+    if df is None or len(df) == 0 or "gercek_kw" not in df.columns:
+        return bos
+    x = df.set_index("ts_utc") if "ts_utc" in df.columns else df
+    x = x[~x.index.duplicated(keep="last")]
+    ger = x["gercek_kw"].notna().values
+    prog = x["kgup_kw"].notna().values if "kgup_kw" in x.columns else np.zeros(len(x), dtype=bool)
+    if bildirilen_mwh is not None and len(bildirilen_mwh):
+        prog = prog | bildirilen_mwh.reindex(x.index).notna().values
+    if fiyat is not None and len(fiyat) and {"ptf", "smf"} <= set(fiyat.columns):
+        f = fiyat.reindex(x.index); fiy = (f["ptf"].notna() & f["smf"].notna()).values
+    else:
+        fiy = np.zeros(len(x), dtype=bool)
+    ortak = ger & prog
+    yon_eksik = sifir = edt_ok = 0
+    if pv is not None and not pv.empty:
+        ye = pv["durum"].eq("yon_eksik").values
+        sf = ye & (pv["sapma"].abs().values <= EDT_SIFIR_ESIK_MWH)
+        yon_eksik = int(ye.sum()); sifir = int(sf.sum()); edt_ok = int(pv["edt_net"].notna().sum())
+    return {"saat": int(len(x)), "olcum_yok": int((~ger & prog).sum()), "program_yok": int((ger & ~prog).sum()), "olcum_ve_program_yok": int((~ger & ~prog).sum()),
+            "fiyat_yok": int((ortak & ~fiy).sum()), "yon_eksik": yon_eksik, "yon_eksik_sifir_sapma": sifir,
+            "edt_gereken": int(ortak.sum()), "edt_hesaplanan": edt_ok}
+
+
+def kapsam_metni(k: dict | None) -> str | None:
+    """SAF. kapsam_sayimi çıktısından eksik saatlerin NEDENE göre ayrılmış Türkçe dökümü; eksik yoksa None."""
+    if not k:
+        return None
+    parca = []
+    if k.get("olcum_yok"):
+        parca.append(f"{k['olcum_yok']} saatte ölçüm yok")
+    if k.get("program_yok"):
+        parca.append(f"{k['program_yok']} saatte program yok (bildirilen KGÜP ve öneri birlikte eksik)")
+    if k.get("olcum_ve_program_yok"):
+        parca.append(f"{k['olcum_ve_program_yok']} saatte ölçüm de program da yok")
+    if k.get("fiyat_yok"):
+        parca.append(f"{k['fiyat_yok']} saatte fiyat yok")
+    if k.get("yon_eksik"):
+        parca.append(f"{k['yon_eksik']} saatte sistem yönü yok")
+    if k.get("on_hesap"):   # K-1 (M4b): 2027 teslim saati — tutar ön hesap, kesin hesaba girmez
+        parca.append(f"{k['on_hesap']} saatte tutar ön hesap (2027 teslim saati; kurum teyidi bekliyor)")
+    return ("; ".join(parca) + ".") if parca else None
 
 
 def teminat_gostergesi(pv: pd.DataFrame, risk_katsayisi: float | None = None) -> dict:
@@ -253,6 +430,8 @@ def hesapla_df(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | None =
     pvl = pv.copy(); pvl.index = pvl.index.tz_convert(IST)
     ek = pvl.assign(tol=(pvl["kupsm"] > 1e-9).astype(int), bil=(pvl["program_kaynak"] == "bildirilen").astype(int)).resample("ME").agg(
         {"tol": "sum", "kupsm": "sum", "bil": "sum"})
+    from pvquant.ext.turkiye import on_hesap as _oh   # K-1 (M4b): 2027 teslim saati içeren ay ön hesaptır (tutarlar aynı; yalnız işaret)
+    on_m = _oh.maske(pvl); on_ay = on_m.astype(int).resample("ME").sum() if len(pvl) else None
     out_ay = []
     for ay, r in ay_pv.iterrows():
         kn = (float(ay_naif.loc[ay, "toplam_maliyet"]) if ay_naif is not None and ay in ay_naif.index else None)
@@ -269,6 +448,8 @@ def hesapla_df(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | None =
                        # v2.517 (P2a): tolerans dışı saat (KÜPSM > 0) ve KÜPSM toplamı; bildirilen programla hesaplanan saat
                        "tolerans_disi_saat": int(e["tol"]) if e is not None else 0, "kupsm_mwh": round(float(e["kupsm"]), 3) if e is not None else 0.0,
                        "bildirilen_saat": int(e["bil"]) if e is not None else 0})
+        if on_ay is not None and ay in on_ay.index and int(on_ay.loc[ay]):   # K-1: anahtar yalnız ön hesaplı ayda eklenir (öteki ayların satırı aynen)
+            out_ay[-1]["on_hesap"] = True; out_ay[-1]["on_hesap_etiket"] = _oh.ETIKET; out_ay[-1]["on_hesap_saat"] = int(on_ay.loc[ay])
     top_pv = float(pv["toplam_maliyet"].sum(min_count=1)) if pv["toplam_maliyet"].notna().any() else float("nan")
     top_ref = float(pv["referans_gelir"].sum())
     teminat = teminat_gostergesi(pv, risk_katsayisi)   # v2.522 (P2b): mevzuat formülü (3 ay en yüksek negatif EDM × 12 ay SMF ort. × risk katsayısı); doğrulanmadı
@@ -279,7 +460,16 @@ def hesapla_df(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | None =
     uecm_saat = int(pv["uecm"].notna().sum()) if "uecm" in pv else 0   # v2.532: çekişi bilinen saat (sayaç satırı)
     net_saat = int(pv["net_sapma"].astype(bool).sum()) if "net_sapma" in pv else 0
     from pvquant.ext.turkiye import depolama as _dep
+    on_durum = None
+    if bool(on_m.any()):   # K-1 (M4b): pencere 2027 teslim saati içeriyor — toplamlar ön hesap içerir (kesin değil); kesin kısım ayrı verilir (yoksa None)
+        ilk, son = _oh._aralik(pv.index[on_m.values]); kes = pv.loc[~on_m.values]
+        kes_top = float(kes["toplam_maliyet"].sum(min_count=1)) if len(kes) and kes["toplam_maliyet"].notna().any() else None
+        kes_ref = float(kes["referans_gelir"].sum()) if len(kes) else None
+        on_durum = _oh.durum(ilk, son, int(on_m.sum()), kesin_saat=int((~on_m).sum()),
+                             kesin={"pvquant_tl": _r0(kes_top), "referans_gelir_tl": (round(kes_ref, 0) if kes_ref is not None else None),
+                                    "gelir_oran_pct": (round(kes_top / kes_ref * 100, 2) if kes_top is not None and kes_ref else None)} if len(kes) else None)
     return {"gun_sayisi": int(pd.Series(x.index.tz_convert(IST).date).nunique()), "aylar": out_ay,
+            "on_hesap": on_durum,   # K-1 (M4b)
             "cozunurluk": _dep.SMF_COZUNURLUK,   # v2.543 (P9, IH-109): uzlaştırma dönemi/SMF çözünürlüğü saatlik; 15 dk geçişi belirsiz etiketli
             "toplam": {"pvquant_tl": _r0(top_pv), "kupst_tl": _r0(kupst_top),   # v2.275
                        "dengesizlik_tl": round(float(pv["dengesizlik_maliyeti"].sum()), 0),
@@ -308,7 +498,9 @@ def hesapla_df(df: pd.DataFrame, fiyat: pd.DataFrame, kat: d.Katsayilar | None =
                            # k/l, V, B, AFL ve DSG eşiği her durumda kural tablosundandır (ayarlardan değişmez)
                            "kupst_gecersiz_kilma": bool(kat.kupst_n is not None or kat.kupst_tolerans is not None),
                            "kupst_kaynak": ("santral ayarı (geçersiz kılma)" if (kat.kupst_n is not None or kat.kupst_tolerans is not None)
-                                            else "kural tablosu")}}
+                                            else "kural tablosu")},
+            # F-10 / F-24 (EKLEME): girdi saatlerinin hesaba girme durumu nedene göre ayrık (ölçüm, program, fiyat, yön); formül ve toplamlar değişmez
+            "kapsam": kapsam_sayimi(df, fiyat, bildirilen_mwh, pv)}
 
 
 DOKUM_KOLONLAR = ["zaman", "program_mwh", "program_kaynak", "pozisyon_mwh", "gerceklesen_mwh", "sapma_mwh", "ptf_tl_mwh", "smf_tl_mwh", "yon",
@@ -418,9 +610,28 @@ DOKUM_NOTU_YEKDEM = (" YEKDEM sütunları (lisanslı YEKDEM, tarife YEKDEM): yek
                      "tespit yorumu | hayir | kapsam_disi); m23_9_mwh program üstü MWh, m23_9_tl = MWh × (YEK fiyatı − PTF), yaklaşık.")
 
 
+DOKUM_NOTU_ON_HESAP = (" on_hesap: 2027 teslim saatleri «evet» işaretlidir. Bu saatlerin dengesizlik tutarları (edt_borc, edt_alacak, dengesizlik maliyeti, toplam) "
+                       "ÖN HESAPTIR — «Ön hesap — kurum teyidi bekliyor»: 1.1.2027 sonrası formül kurum teyidi beklediğinden 2026 formülüyle hesaplanmıştır; "
+                       "kesin hesaba, kapanışa, rapor toplamına ve faturaya girmez.")
+
+
 def dokum_notu(df: pd.DataFrame) -> str:
-    """v2.520: YEKDEM sütunları varsa not ekiyle."""
-    return DOKUM_NOTU + (DOKUM_NOTU_YEKDEM if "m23_6" in df.columns else "") + (DOKUM_NOTU_SAYAC if "uretim_kaynak" in df.columns else "") + (DOKUM_NOTU_TALIMAT if "talimat" in df.columns else "")
+    """v2.520: YEKDEM sütunları varsa not ekiyle. K-1 (M4b): «on_hesap» sütunu varsa ön hesap notuyla."""
+    return (DOKUM_NOTU + (DOKUM_NOTU_YEKDEM if "m23_6" in df.columns else "") + (DOKUM_NOTU_SAYAC if "uretim_kaynak" in df.columns else "")
+            + (DOKUM_NOTU_TALIMAT if "talimat" in df.columns else "") + (DOKUM_NOTU_ON_HESAP if "on_hesap" in df.columns else ""))
+
+
+def dokum_on_hesap_isaretle(df: pd.DataFrame, pv: pd.DataFrame | None) -> pd.DataFrame:
+    """K-1 (M4b): dökümde 2027 teslim saati varsa «on_hesap» sütunu eklenir (evet / boş); tutarlar DEĞİŞMEZ. 2027 saati yoksa çerçeve aynen döner
+    (sütun eklenmez → 2026 ve öncesi dışa aktarım bayt düzeyinde aynı)."""
+    if pv is None or pv.empty or df is None or df.empty or len(df) != len(pv):
+        return df
+    from pvquant.ext.turkiye import on_hesap as _oh
+    m = _oh.maske(pv)
+    if not bool(m.any()):
+        return df
+    df = df.copy(); df["on_hesap"] = np.where(m.values, "evet", "")
+    return df
 
 
 def dokum_csv(df: pd.DataFrame) -> str:
@@ -460,6 +671,8 @@ def dokum_xlsx(df: pd.DataFrame, baslik: str, aylar: list[dict] | None = None) -
         wa = wb.add_worksheet("Aylar")
         kol = ["ay", "uretim_mwh", "sapma_mwh", "edt_neg_tl", "edt_poz_tl", "edta_tl", "edtb_tl", "dengesizlik_tl", "kupst_tl", "pvquant_tl",
                "tolerans_disi_saat", "kupsm_mwh", "bildirilen_saat", "hesaplanamayan_saat", "kural_surumu"]
+        if any(a.get("on_hesap") for a in aylar):   # K-1 (M4b): yalnız ön hesaplı ay varken ek sütunlar
+            kol = kol + ["on_hesap_etiket", "on_hesap_saat"]
         for j, c in enumerate(kol):
             wa.write(0, j, c, kalin)
         for i, a in enumerate(aylar, start=1):
@@ -474,6 +687,26 @@ def dokum_xlsx(df: pd.DataFrame, baslik: str, aylar: list[dict] | None = None) -
     return buf.getvalue()
 
 
+from pvquant.services import istek_onbellegi as _io
+
+# Paket 8 (D10): aynı istekte yinelenen okumalar ve EŞDEĞER saatlik hesap bir kez çalışır (yalnız açık `kapsam()` içinde; kapsam dışında davranış eski).
+# Süsleme burada uygulanır çünkü fonksiyonlar bu içe aktarmadan önce tanımlıdır. Anahtarlar kiracı + santral + bütün seçenekleri içerir;
+# `saatlik_hesap` saf çekirdektir, anahtarı girdilerin İÇERİK özetidir (aynı içerik = eşdeğer hesap). Sonuçlar kopya olarak verilir.
+program_df = _io.tekille("ds.program_df", lambda tenant_id, plant_id, gun=90, uretim="scada": (str(tenant_id), str(plant_id), int(gun), uretim))(program_df)
+bildirilen_serisi = _io.tekille("ds.bildirilen_serisi", lambda tenant_id, plant_id, params_json=None, gun=90: (
+    str(tenant_id), str(plant_id), json.dumps(_pj(params_json), sort_keys=True, default=str), int(gun)))(bildirilen_serisi)
+
+
+def _saatlik_hesap_anahtari(df, fiyat, kat=None, segment=None, ariza_sayisi=0, luy_istisna=False, bildirilen_mwh=None, pozisyon=None) -> tuple:
+    """Eşdeğer saatlik hesabın kimliği: bütün girdilerin içerik özeti (çerçeveler sha1; katsayılar, segment, arıza sayısı, istisna, pozisyon)."""
+    return (_io.cerceve_ozeti(df), _io.cerceve_ozeti(fiyat), repr(kat or d.Katsayilar()), segment, int(ariza_sayisi or 0), bool(luy_istisna),
+            _io.cerceve_ozeti(bildirilen_mwh), json.dumps(pozisyon, sort_keys=True, default=str))
+
+
+saatlik_hesap = _io.tekille("ds.saatlik_hesap", _saatlik_hesap_anahtari)(saatlik_hesap)
+
+
+@_io.tekille("ds._girdiler", lambda tenant_id, plant, gun, uretim=None: (str(tenant_id), str(plant.get("id")), int(gun), uretim))   # 07.12 İ-6
 def _girdiler(tenant_id, plant: dict, gun: int, uretim: str | None = None) -> dict:
     """v2.520: simülasyon, döküm ve YEKDEM özeti aynı girdilerden (program, fiyat, katsayılar, segment, bildirilen seri, pozisyon).
     v2.526: uretim (scada | sayac) verilmezse santral ayarı (uzlastirma_girdi)."""
@@ -512,7 +745,7 @@ def dokum(tenant_id, plant: dict, gun: int = 90, uretim: str | None = None) -> t
     pv, _, _, _ = saatlik_hesap(g["df"], g["fiyat"], g["kat"], g["segment"], g["ariza_sayisi"], g["luy_istisna"], g["bildirilen_mwh"], g["pozisyon"])
     ozet = hesapla_df(g["df"], g["fiyat"], g["kat"], segment=g["segment"], ariza_sayisi=g["ariza_sayisi"], luy_istisna=g["luy_istisna"],
                       bildirilen_mwh=g["bildirilen_mwh"], pozisyon=g["pozisyon"])
-    df = dokum_df(pv, yekdem_eki(g["pj"], g["segment"], pv))
+    df = dokum_on_hesap_isaretle(dokum_df(pv, yekdem_eki(g["pj"], g["segment"], pv)), pv)   # K-1 (M4b): 2027 saatleri işaretli
     if pv is not None and not pv.empty and "kaynak" in g["fiyat"]:   # v2.522 (P2b): mutabakat için saat bazında fiyat kaynağı (epias / senaryo); dışa aktarıma girmez
         ozet["saat_fiyat_kaynak"] = [str(k) for k in g["fiyat"]["kaynak"].reindex(pv.index).fillna("yok").values]
     uk = {"secim": g["uretim"], "etiket": URETIM_SECENEKLERI[g["uretim"]], "sayac_olculmus_saat": 0, "sayac_tahmini_saat": 0, "scada_saat": 0}
@@ -693,7 +926,8 @@ def _kgup_takvim() -> dict:
 
 def simulasyon(tenant_id, plant: dict, gun: int = 90) -> dict:
     from pvquant.services import piyasa_service
-    df = program_df(tenant_id, plant["id"], gun)
+    uretim = uretim_secimi(plant.get("params_json"))   # T4.6 (B3): döküm ve _girdiler ile aynı kaynak — santral ayarı (uzlastirma_girdi); yoksa SCADA
+    df = program_df(tenant_id, plant["id"], gun, uretim)
     idx = pd.DatetimeIndex(df["ts_utc"]) if not df.empty else pd.DatetimeIndex([], tz="UTC")
     fiyat = piyasa_service.fiyatlar(idx)
     pj = _pj(plant.get("params_json"))
@@ -703,12 +937,17 @@ def simulasyon(tenant_id, plant: dict, gun: int = 90) -> dict:
     bil = bildirilen_serisi(tenant_id, plant["id"], pj, gun); poz = pozisyon_ayari(pj)   # v2.517 (P2a): fiilî bildirim ve pozisyon ayarı
     out = hesapla_df(df, fiyat, kat, segment=seg["segment"], ariza_sayisi=ariza, luy_istisna=luy, bildirilen_mwh=bil, pozisyon=poz,
                      risk_katsayisi=_risk_katsayisi(pj))   # v2.522 (P2b): teminat risk katsayısı Santral ayarlarından
+    pv_y = None
     if out.get("toplam"):   # v2.541 (EK-3 DK-804): yıl içi negatif dengesizlik miktarı ↔ YEÜM (Karar 14626); pencere kadar, alt sınır
         try:
             pv_y, _, _, _ = saatlik_hesap(df, fiyat, kat, seg["segment"], ariza, luy, bil, poz)
             out["toplam"]["yeum"] = {**yeum_izleme(pv_y, pj), "pencere_gun": gun}
         except Exception:   # noqa: BLE001 — gösterge; hesap sonucunu bozmaz
+            pv_y = None
             out["toplam"]["yeum"] = {**yeum_izleme(None, pj), "pencere_gun": gun}
+    # T4.6 (B3): hesaba giren saatlerin üretim kaynağı — dökümdeki künyeyle aynı biçim ve aynı sayım
+    out["uretim_kaynak"] = uretim_kunyesi(uretim, df.set_index("ts_utc")["uretim_kaynak"].reindex(pv_y.index).fillna("scada").values
+                                          if pv_y is not None and not pv_y.empty and "uretim_kaynak" in df.columns else None)
     out["oneri"] = oneri_kantili(fiyat, kat)   # v2.287
     out["pencere_gun"] = gun
     out["segment"] = seg; out["luy_istisna"] = luy
@@ -767,40 +1006,123 @@ def oneri_kantili(fiyat: pd.DataFrame, kat: d.Katsayilar | None = None) -> dict:
 def _para_payi(pay: pd.Series, edt_grup: pd.Series) -> float:
     """29.10 — üyenin grubun EDT'sindeki payı: saatlik payların |grup EDT|'siyle ağırlıklı ortalaması (para payı). Grup EDT'si
     her saatte 0 ise (netleşecek bir şey yok) düz ortalama."""
-    w = edt_grup.abs()
-    return float((pay * w).sum() / w.sum()) if float(w.sum()) > 0 else float(pay.mean())
+    m = pay.notna()                                   # PK-02: paydası 0 olan saat (pay NaN) para payına girmez
+    w = edt_grup.abs().where(m, 0.0)
+    if float(w.sum()) > 0:
+        return float((pay.fillna(0.0) * w).sum() / w.sum())
+    return float(pay[m].mean()) if m.any() else float("nan")
+
+
+class UevcbBilesenleri:
+    """`DataFrame.attrs["uevcb"]` taşıyıcısı: pandas, attrs'ı `==` ile karşılaştırır (concat/__finalize__); içinde DataFrame olan düz liste
+    «truth value ambiguous» hatası verir. Bu sarmalayıcı kimlik eşitliğiyle karşılaştırılır."""
+    __slots__ = ("liste",)
+
+    def __init__(self, liste: list[dict]):
+        self.liste = list(liste)
+
+    def __eq__(self, other):
+        return self is other
+
+    def __hash__(self):
+        return id(self)
+
+    def __iter__(self):
+        return iter(self.liste)
+
+    def __len__(self):
+        return len(self.liste)
+
+    def __bool__(self):
+        return bool(self.liste)
+
+
+def _uevcb_bileseni(b: dict) -> dict:
+    """katilimci_birlestir attrs kaydı ({ad, df, segment, ariza, luy}) → çekirdek bileşen sözlüğü (MWh serileri)."""
+    if "program" in b:
+        return b
+    df = b["df"]; x = df.dropna(subset=["gercek_kw", "kgup_kw"]).set_index("ts_utc"); x.attrs = {}
+    u = None
+    if "cekis_kw" in x.columns and pd.to_numeric(x["cekis_kw"], errors="coerce").notna().any():
+        u = pd.to_numeric(x["cekis_kw"], errors="coerce").astype(float).fillna(0.0) / 1000.0
+    return {"ad": b["ad"], "program": x["kgup_kw"].astype(float) / 1000.0, "gerceklesen": x["gercek_kw"].astype(float) / 1000.0,
+            "segment": b.get("segment"), "ariza_sayisi": int(b.get("ariza") or 0), "luy_istisna": bool(b.get("luy")), "uecm": u, "kat": b.get("kat")}
+
+
+def _santral_paylari(v: pd.DataFrame, bilesen_edm: dict | None) -> dict | None:
+    """PK-01 / ÖR-2b: birleşik (katılımcı) üyenin grupta netleşen |w_p|'si santrallere saatlik |e_i| / Σ|e| oranıyla bölünür (Σ|e| = 0 → 0; PK-02);
+    sapma_mwh santralin kendi Σ|e_i|. Bileşen yoksa None."""
+    if not bilesen_edm:
+        return None
+    idx = v.index
+    abs_e = {b: e.reindex(idx).abs().fillna(0.0) for b, e in bilesen_edm.items()}
+    top = sum(abs_e.values())
+    w = v["grup_payi"].abs()
+    out = {}
+    for b, e in abs_e.items():
+        oran = (e / top.where(top > 0)).fillna(0.0)
+        out[b] = {"sapma_mwh": round(float(e.sum()), 3), "grup_payi_mwh": round(float((w * oran).sum()), 3)}
+    return out
+
+
+def _dsg_on_hesap(sa: pd.DataFrame) -> dict | None:
+    """K-1 (M4b). DSG saatlik sonucunda dengesizlik formülü teyitsiz (2027) saat varsa durum sözlüğü: dönem, saat ve grup düzeyi EDT tutarlarının
+    AYRIK toplamları — `tutarlar` yalnız ön hesap saatleri, `kesin_tutarlar` yalnız teyitli saatler (hiç yoksa None; 0 yazılmaz). Sayısal yöntem değişmez:
+    dönem toplamı = kesin + ön hesap. Üye payları saat bazında ayrıştırılmaz → 2027 saati içeren dönemin üye dağılımı bütünüyle ön hesaptır (kesin pay yok)."""
+    from pvquant.ext.turkiye import on_hesap as _oh
+    m = _oh.maske(sa)
+    if not bool(m.any()):
+        return None
+    alanlar = (("edt_tek_tl", "edt_tek"), ("edt_dsg_tl", "edt_dsg"), ("edt_grup_tl", "edt_grup"), ("edt_bireysel_tl", "edt_bireysel"), ("netlesme_farki_tl", "netlesme_farki"))
+
+    def _top(mk):
+        return {a: round(float(sa.loc[mk.values, s].sum()), 0) for a, s in alanlar} if bool(mk.any()) else None
+    ilk, son = _oh._aralik(sa.index[m.values])
+    return _oh.durum(ilk, son, int(m.sum()), tutarlar=_top(m), kesin_tutarlar=_top(~m), kesin_saat=int((~m).sum()))
 
 
 def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat: d.Katsayilar | None = None,
                    segmentler: dict[str, str | None] | None = None, ariza_sayilari: dict[str, int] | None = None,
                    dagitim_anahtari: str = "sapma", luy_istisnalar: dict[str, bool] | None = None,
-                   pozisyonlar: dict[str, pd.Series] | None = None) -> dict:
-    """SAF (v2.502, F-08). programlar[santral] = program_df çıktısı (ts_utc, gercek_kw, kgup_kw). Yürürlükteki DSG kuralı:
-    üye eşiği (%10 / %5 — 2026+ payın %5 alınması yorum / 2027 varsayım) PH = max(A, F) ile; aşan kısım bireysel EDT olarak DST'ye yansıtılır; KÜPST üye bazında toplanır, netleşmez;
+                   pozisyonlar: dict[str, pd.Series] | None = None, uevcb: dict[str, list[dict]] | None = None,
+                   katsayilar: dict[str, d.Katsayilar | None] | None = None, uecm: dict[str, pd.Series] | None = None,
+                   esik_oran: float | None = None) -> dict:
+    """SAF (v2.502, F-08). programlar[santral] = program_df çıktısı (ts_utc, gercek_kw, kgup_kw[, cekis_kw]). Yürürlükteki DSG kuralı:
+    üye eşiği (%10 / %5 / 1.1.2027'den %4,9 — payın oran × PH alınması yorum) PH = max(A, F) ile; aşan kısım bireysel EDT olarak DST'ye yansıtılır; KÜPST üye bazında toplanır, netleşmez;
     dengesizlik taşımayan segment portföy dışı. Alan adları sözleşme: ayri_tl = tek başına kayıp, net_tl = DSG kaybı,
     kazanc_tl = fark (ayri − net; «netleşme farkı», vaat değil). Ek: edt_tek_tl, edt_dsg_tl, netlesme_farki_tl, kupst_uye_tl, esik.
-    29.10: `dagitim_anahtari` (sapma | esit | uretim; sözleşmesel) ile üye başına edt_dsg_tl / netlesme_farki_tl / pay_pct; Σ üye = grup."""
-    K: dict[str, pd.Series] = {}; G: dict[str, pd.Series] = {}
+    29.10: `dagitim_anahtari` (sapma | esit | uretim; sözleşmesel) ile üye başına edt_dsg_tl / netlesme_farki_tl / pay_pct; Σ üye + dağıtılamayan = grup.
+    Faz 3 tur 2 (B9/B10/PK-01..03): `uevcb[ad]` (ya da `programlar[ad].attrs["uevcb"]`, katilimci_birlestir yazar) = birleşik üyenin UEVÇB bileşenleri → KÜPST
+    bileşen bazında toplanır; `cekis_kw` sütunu (sayaç çekişi) varsa UEÇM olarak çekirdeğe geçer (net sapma, PH = max(NAM, NSM)); `katsayilar[ad]` santral
+    geçersiz kılması; `uecm[ad]` (MWh) doğrudan verilebilir. Çıktıya: dagitilamayan_tl, dagitim_hesaplanamayan_saat, uyarilar, ph_kaynak, üye başına
+    kupst_uevcb / santraller (ÖR-2b: katılımcı abs(w_p) santrallere abs(e_i)/Σabs(e) ile) / dagitim_durumu."""
+    K: dict[str, pd.Series] = {}; G: dict[str, pd.Series] = {}; U: dict[str, pd.Series] = dict(uecm or {}); UV: dict[str, list[dict]] = dict(uevcb or {})
     for ad, df in programlar.items():
         if df is None or df.empty:
             continue
-        x = df.dropna(subset=["gercek_kw", "kgup_kw"]).set_index("ts_utc")
+        x = df.dropna(subset=["gercek_kw", "kgup_kw"]).set_index("ts_utc"); x.attrs = {}   # attrs (uevcb) serilere taşınmaz
         if x.empty:
             continue
         K[ad] = x["kgup_kw"].astype(float) / 1000.0; G[ad] = x["gercek_kw"].astype(float) / 1000.0
+        if ad not in U and "cekis_kw" in x.columns and pd.to_numeric(x["cekis_kw"], errors="coerce").notna().any():
+            U[ad] = pd.to_numeric(x["cekis_kw"], errors="coerce").astype(float).fillna(0.0) / 1000.0
+        if ad not in UV and isinstance(getattr(df, "attrs", None), dict) and df.attrs.get("uevcb"):
+            UV[ad] = [_uevcb_bileseni(b) for b in list(df.attrs["uevcb"])]
     bos = {"santral": 0, "n_saat": 0, "ayri_tl": None, "net_tl": None, "kazanc_tl": None, "gosterge": False}
     if not K:
         return bos
     idx = None
     for ad in K:
         idx = K[ad].index if idx is None else idx.intersection(K[ad].index)
-    if idx is None or len(idx) < 24:
-        return {**bos, "santral": len(K), "n_saat": int(len(idx) if idx is not None else 0), "not": "ortak saat yetersiz"}
+    if idx is None or len(idx) < 1:   # Faz 3 tur 2 (NS-01, F-03): ortak saat kümesi H ne kadarsa o kadar hesaplanır; eski 24 saat eşiği kısmi günleri düşürüyordu
+        return {**bos, "santral": len(K), "n_saat": int(len(idx) if idx is not None else 0), "not": "ortak saat yok"}
     f = fiyat.reindex(idx); ptf = f["ptf"].astype(float); smf = f["smf"].astype(float)
     yon, fiyat_ozeti = _yon_ve_kaynak(f)
     poz = {a: v.reindex(idx) for a, v in (pozisyonlar or {}).items() if v is not None and a in K}   # v2.522: üye pozisyon ayarı (uretim/sabit)
     r = d.dsg_saatlik({a: K[a].loc[idx] for a in K}, {a: G[a].loc[idx] for a in G}, ptf, smf, yon=yon, segmentler=segmentler, ariza_sayilari=ariza_sayilari, luy_istisnalar=luy_istisnalar,
-                      dagitim_anahtari=dagitim_anahtari, pozisyonlar=poz or None)
+                      dagitim_anahtari=dagitim_anahtari, pozisyonlar=poz or None, uecm={a: v.reindex(idx) for a, v in U.items() if a in K} or None,
+                      katsayilar={a: v for a, v in (katsayilar or {}).items() if a in K} or None, uevcb={a: v for a, v in UV.items() if a in K} or None,
+                      esik_oran=esik_oran)   # toplayıcı: NaN → eşik yok, net sapma tek birimde (DUY m.110(6)); None → kural tablosu (DSG)
     sa = r["saatlik"]
     if sa.empty:
         return {**bos, "santral": len(K), "disi": r["disi"], "not": "portföyde dengesizlik taşıyan üye yok"}
@@ -810,18 +1132,29 @@ def dsg_hesapla_df(programlar: dict[str, pd.DataFrame], fiyat: pd.DataFrame, kat
                "edt_tek_tl": round(float(v["edt_tek"].sum()), 0), "edt_bireysel_tl": round(float(v["edt_bireysel"].sum()), 0),
                "kupst_tl": (round(float(v["kupst"].sum()), 0) if v["kupst"].notna().all() else None),
                "sapma_mwh": round(float(v["edm"].abs().sum()), 1), "grup_payi_mwh": round(float(v["grup_payi"].abs().sum()), 1),
-               "edt_dsg_tl": round(float(v["edt_dsg"].sum()), 0), "netlesme_farki_tl": round(float(v["netlesme_farki"].sum()), 0),
-               "pay_pct": round(100 * _para_payi(v["pay"], sa["edt_grup"]), 1)} for a, v in r["uyeler"].items()}
+               "edt_dsg_tl": round(float(v["edt_dsg"].sum()), 0), "netlesme_farki_tl": round(float(v["netlesme_farki"].sum()), 0),   # PK-02: dağıtılamayan saat NaN → toplama girmez (ayrı satır)
+               "pay_pct": (lambda pp: round(100 * pp, 1) if pd.notna(pp) else None)(_para_payi(v["pay"], sa["edt_grup"])),
+               "dagitim_durumu": ("hesaplanamadi" if (v["dagitilan"].isna() & (sa["edt_grup"] != 0)).any() else "ok"),
+               "ph_kaynak": r["ph_kaynak"].get(a),
+               "kupst_uevcb": ({b: (round(float(sv.sum()), 0) if sv.notna().all() else None) for b, sv in r["kupst_uevcb"][a].items()} if a in r["kupst_uevcb"] else None),
+               "santraller": _santral_paylari(v, r["bilesen_edm"].get(a))} for a, v in r["uyeler"].items()}
     return {"santral": len(r["uyeler"]), "n_saat": int(len(idx)), "ayri_tl": round(ayri, 0), "net_tl": round(net, 0),
+            "kismi_gun": bool(len(idx) < 24), "not": ("ortak saat 24'ten az; hesap yalnız ortak saatlerde (kısmi)" if len(idx) < 24 else None),
             "kazanc_tl": round(ayri - net, 0), "kazanc_pct": (round(100 * (ayri - net) / ayri, 1) if ayri > 0 else None),
             "edt_tek_tl": round(float(sa["edt_tek"].sum()), 0), "edt_dsg_tl": round(float(sa["edt_dsg"].sum()), 0),
             "edt_grup_tl": round(float(sa["edt_grup"].sum()), 0), "edt_bireysel_tl": round(float(sa["edt_bireysel"].sum()), 0),
             "netlesme_farki_tl": round(float(sa["netlesme_farki"].sum()), 0), "kupst_uye_tl": (round(kupst, 0) if kupst is not None else None),
             "esik": (float(sa["esik"].iloc[-1]) if pd.notna(sa["esik"].iloc[-1]) else None), "esik_kaynak": r["esik_kaynak"],   # None → eşik yok (1.1.2025 öncesi)
+            "esik_dilimleri": r.get("esik_dilimleri") or [],   # M2: dönemde birden çok eşik varsa (yıl sınırı) her dilim ayrı — {bas, bit, esik, kaynak, saat}; `esik`/`esik_kaynak` son saate ait kalır
             "kural_surumu": " | ".join(sorted(set(sa["kural_surumu"].astype(str)))),   # T-25 (AK-0205): anahtar yorum satırında kalmıştı
-            "gecici_m39": kr.gecici_m39_notu(pd.Timestamp(idx[-1]).tz_convert(IST).date()),   # v2.513: dağıtım/GTŞ DSG'lerinde %100 (1.1.2027'ye kadar)
+            # M4: TAM kimlik (EDT+KÜPST+AFL+uygulanan DSG eşiği) — hesaba giren saatlerin farklı değerleri, sıralı; `kural_surumu` aynen kalır
+            "kural_surumu_tam": (" | ".join(sorted(set(sa["kural_surumu_tam"].astype(str)))) if "kural_surumu_tam" in sa else None),
+            "on_hesap": _dsg_on_hesap(sa),   # K-1 (M4b): 2027 saati içeren hesapta makinece okunur ön hesap durumu + kesin / ön hesap grup tutarları (yoksa None)
+            "gecici_m39": kr.gecici_m39_notu(pd.Timestamp(idx[-1]).tz_convert(IST).date()),   # v2.513: dağıtım/GTŞ DSG'lerinde %100 (M3: 1.1.2029'a kadar; yalnız not, uygulanan eşik değişmez)
             "dagitim_anahtari": r["dagitim_anahtari"], "dagitim_etiket": d.DAGITIM_ETIKET[r["dagitim_anahtari"]],
             "hesaplanamayan_saat": int((sa["durum"] != "ok").sum()), "disi": r["disi"], "gosterge": False,
+            "dagitilamayan_tl": round(float(sa["dagitilamayan"].sum()), 0), "dagitim_hesaplanamayan_saat": int((sa["dagitim_durumu"] == "hesaplanamadi").sum()),
+            "uyarilar": r["uyarilar"], "ph_kaynak": r["ph_kaynak"],
             "santral_tl": {a: v["kayip_tl"] for a, v in uye.items()}, "uyeler": uye,
             "uretim_mwh": round(float(sum(G[a].loc[idx].sum() for a in r["uyeler"])), 1),
             "sapma_net_mwh": round(float(sa["grup_edm"].abs().sum()), 1),
@@ -848,7 +1181,9 @@ def portfoy_kupst_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma"
         return {**bos, "not": "portföyde dağıtıma bağlı lisanssız santral yok"}
     programlar = {}; program_kaynak = {}
     for p in uyeler:   # v2.522 (P2b): program = bildirilen KGÜP (varsa), kalan öneri
-        programlar[p["name"]], program_kaynak[p["name"]] = program_bildirilenle(tenant_id, str(p["id"]), _pj(p.get("params_json")), program_df(tenant_id, str(p["id"]), gun), gun)
+        pj_p = _pj(p.get("params_json")); uretim_p = uretim_secimi(pj_p)   # T4.6 (B3): her santral kendi üretim kaynağıyla (uzlastirma_girdi; yoksa SCADA)
+        programlar[p["name"]], program_kaynak[p["name"]] = program_bildirilenle(tenant_id, str(p["id"]), pj_p, program_df(tenant_id, str(p["id"]), gun, uretim_p), gun)
+        program_kaynak[p["name"]] = {**program_kaynak[p["name"]], **_uretim_izi(uretim_p, programlar[p["name"]])}
     K: dict[str, pd.Series] = {}; G: dict[str, pd.Series] = {}
     for ad, df in programlar.items():
         if df is None or df.empty:
@@ -907,11 +1242,28 @@ def portfoy_kupst_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma"
                     "farklı GTŞ'lerdeki santrallerin aynı birimde toplanması KÜPST'ü yanlış gösterir — kodu ya da adı girin. " + TOPLULUK_NOTU)}
 
 
-def _esik_cumlesi(esik) -> str:
-    """DSG kartı ilk cümlesi; eşik None → 1.1.2025 öncesi kural (üye eşiği yok, tam netleşme) — 03.11.2026 doğrulama DK-249."""
+def _gun_tr(iso: str) -> str:
+    y, a, g = iso.split("-"); return f"{g}.{a}.{y}"
+
+
+def esik_dilim_metni(dilimler) -> str | None:
+    """M2: birden çok eşik dilimi varsa «28.12.2026–31.12.2026: %5; 01.01.2027–03.01.2027: %4,9» — tek dilimde None (çağıran eski tek değeri yazar)."""
+    d = [x for x in (dilimler or [])]
+    if len(d) < 2:
+        return None
+    return "; ".join(f"{_gun_tr(x['bas'])}–{_gun_tr(x['bit'])}: {kr.esik_yuzde_metni(x['esik']) or 'eşik yok'}" for x in d)
+
+
+def _esik_cumlesi(esik, dilimler=None) -> str:
+    """DSG kartı ilk cümlesi; eşik None → 1.1.2025 öncesi kural (üye eşiği yok, tam netleşme) — 03.11.2026 doğrulama DK-249.
+    M2 (22.12.2026): oran yuvarlanmaz (%10, %5, %4,9); dönem birden çok eşik içeriyorsa dilimlerin hepsi yazılır."""
+    cok = esik_dilim_metni(dilimler)
+    if cok:
+        return (f"Her santralin sapmasının eşik oranı kadarı ({cok}) × PH, DSG içinde netleşir; aşan kısmın tutarı mevzuat gereği DST'ye ayrıca yansıtılır; "
+                "üyeye aktarımı sözleşmeye bağlıdır. ")
     if esik is None:
         return "Bu dönemde üye eşiği yoktur (1.1.2025 öncesi, DUY m.111(3)-(5) henüz yok): santrallerin sapmaları DSG içinde tamamen netleşir. "
-    return f"Her santralin sapmasının eşik oranı kadarı, %{esik * 100:.0f} × PH, DSG içinde netleşir; aşan kısmın tutarı mevzuat gereği DST'ye ayrıca yansıtılır; üyeye aktarımı sözleşmeye bağlıdır. "
+    return f"Her santralin sapmasının eşik oranı kadarı, {kr.esik_yuzde_metni(esik)} × PH, DSG içinde netleşir; aşan kısmın tutarı mevzuat gereği DST'ye ayrıca yansıtılır; üyeye aktarımı sözleşmeye bağlıdır. "
 
 
 GTS_AD_ONEKI = "GTŞ/toplayıcı: "   # v2.541 (DK-267): UEVÇB kodu yerine ada göre kurulan birim anahtarının öneki
@@ -967,10 +1319,12 @@ def yeum_izleme(pv: pd.DataFrame | None, pj: dict, bugun=None) -> dict:
 
 def katilimci_birlestir(programlar: dict, kodlar: dict, pozisyonlar: dict | None = None, segmentler: dict | None = None,
                         ariza: dict | None = None, luy: dict | None = None) -> dict:
-    """v2.541 (EK-3 DK-252) — SAF: aynı piyasa katılımcısı kodunu taşıyan santraller DSG hesabında tek üye olur — program ve gerçekleşen ortak
+    """v2.541 (EK-3 DK-252) — SAF: aynı piyasa katılımcısı kodunu taşıyan santraller DSG hesabında tek üye olur (dengesizlik oranı/EDM katılımcı bazında) — program ve gerçekleşen ortak
     saatlerde toplanır (ts_utc kesişimi), pozisyon ayarı olan üye varsa toplam pozisyon = Σ(pozisyon ya da program), segment ilk üyenin, arıza sayısı
     en yüksek üyenin (KÜPST n için ihtiyatlı), LÜY istisnası hepsinde varsa. Dönüş: {"programlar", "pozisyonlar", "segmentler", "ariza", "luy",
-    "gruplar": {kod: [ad…]}, "ad_haritasi": {birleşik ad: [ad…]}}. Kodu olmayan ya da tek santralli kod olduğu gibi kalır."""
+    "gruplar": {kod: [ad…]}, "ad_haritasi": {birleşik ad: [ad…]}, "uevcb": {birleşik ad: [bileşen…]}}. Kodu olmayan ya da tek santralli kod olduğu gibi kalır.
+    Faz 3 tur 2 (B9 / KB-03): KÜPST birleşik seriden DEĞİL, her UEVÇB (santral) için ayrı hesaplanıp toplanır — bileşenler `programlar[yeni].attrs["uevcb"]`
+    ve dönüşteki `uevcb` ile taşınır; `dsg_hesapla_df` bunu okur. Arıza adedi de UEVÇB bazında bileşende kalır (üye düzeyindeki max yalnız geriye uyum)."""
     pozisyonlar = pozisyonlar or {}; segmentler = segmentler or {}; ariza = ariza or {}; luy = luy or {}
     gruplar: dict[str, list[str]] = {}
     for ad in programlar:
@@ -989,7 +1343,7 @@ def katilimci_birlestir(programlar: dict, kodlar: dict, pozisyonlar: dict | None
         yeni = f"{kod} ({' + '.join(adlar)})"
         dfs = [programlar[a] for a in adlar if programlar.get(a) is not None and not programlar[a].empty]
         if not dfs:
-            P[yeni] = pd.DataFrame(columns=["ts_utc", "gercek_kw", "kgup_kw"])
+            P[yeni] = pd.DataFrame(columns=["ts_utc", "gercek_kw", "kgup_kw"]); P[yeni].attrs["uevcb"] = UevcbBilesenleri([])
         else:
             idx = None
             for df in dfs:
@@ -1000,6 +1354,7 @@ def katilimci_birlestir(programlar: dict, kodlar: dict, pozisyonlar: dict | None
                 x = df.set_index("ts_utc").reindex(idx)[["gercek_kw", "kgup_kw"]].astype(float)
                 top = x if top is None else top + x
             P[yeni] = top.reset_index().rename(columns={"index": "ts_utc"})
+            P[yeni].attrs["uevcb"] = UevcbBilesenleri([{"ad": a, "df": programlar[a], "segment": segmentler.get(a), "ariza": int(ariza.get(a) or 0), "luy": bool(luy.get(a))} for a in adlar])   # B9: KÜPST bileşen bazında
             if any(pozisyonlar.get(a) is not None for a in adlar):
                 poz = None
                 for a in adlar:
@@ -1013,7 +1368,8 @@ def katilimci_birlestir(programlar: dict, kodlar: dict, pozisyonlar: dict | None
         A[yeni] = max(int(ariza.get(a) or 0) for a in adlar)
         L[yeni] = all(bool(luy.get(a)) for a in adlar)
         harita[yeni] = list(adlar)
-    return {"programlar": P, "pozisyonlar": Z, "segmentler": S, "ariza": A, "luy": L, "gruplar": gruplar, "ad_haritasi": harita}
+    uevcb = {yeni: list(P[yeni].attrs.get("uevcb") or []) for yeni in harita}
+    return {"programlar": P, "pozisyonlar": Z, "segmentler": S, "ariza": A, "luy": L, "gruplar": gruplar, "ad_haritasi": harita, "uevcb": uevcb}
 
 
 def dsg_gruplari(santraller: list[dict], uyelikler: dict[str, dict] | None = None) -> dict:
@@ -1061,8 +1417,9 @@ def dsg_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma", grup: st
         santraller = [dict(r._mapping) for r in s.execute(text("SELECT id, name, params_json FROM plants WHERE NOT archived ORDER BY name"))]
     programlar = {}; program_kaynak = {}; pozisyonlar = {}
     for p in santraller:   # v2.522 (P2b; v2.517 sınırı): program = bildirilen KGÜP (varsa) + pozisyon ayarı
-        pj_p = _pj(p.get("params_json"))
-        programlar[p["name"]], program_kaynak[p["name"]] = program_bildirilenle(tenant_id, str(p["id"]), pj_p, program_df(tenant_id, str(p["id"]), gun), gun)
+        pj_p = _pj(p.get("params_json")); uretim_p = uretim_secimi(pj_p)   # T4.6 (B3): her santral kendi üretim kaynağıyla (uzlastirma_girdi; yoksa SCADA)
+        programlar[p["name"]], program_kaynak[p["name"]] = program_bildirilenle(tenant_id, str(p["id"]), pj_p, program_df(tenant_id, str(p["id"]), gun, uretim_p), gun)
+        program_kaynak[p["name"]] = {**program_kaynak[p["name"]], **_uretim_izi(uretim_p, programlar[p["name"]])}
         pozisyonlar[p["name"]] = _pozisyon_serisi(pj_p, programlar[p["name"]])
     segmentler = {p["name"]: segment_bilgisi(p.get("params_json"))["segment"] for p in santraller}
     ariza = {p["name"]: _ariza(tenant_id, p) for p in santraller}   # v2.521 (P1a): olay kaydındaki arıza sayısı ∨ elle giriş
@@ -1108,7 +1465,7 @@ def dsg_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma", grup: st
                  else (f" {len(sonuclar)} DSG grubu beyan edildi; gösterilen: «{secili}»." if gr["grup_kaynagi"] == "beyan" and len(sonuclar) > 1
                        else (" Gruplar portföy üyelik kayıtlarından (bugün geçerli üyelik); doğrulanmamış üyelikler beyan niteliğindedir." if gr["grup_kaynagi"] == "uyelik" else "")))
     out["not"] = ("Dengeden Sorumlu Grup içinde tek santral var; karşılıklı netleşecek sapma bulunmadığından fark sıfırdır. İkinci santral bağlandığında burada görünür." if out["santral"] <= 1
-                  else _esik_cumlesi(out.get("esik"))
+                  else _esik_cumlesi(out.get("esik"), out.get("esik_dilimleri"))
                        + "KÜPST santral başına ödenir ve DSG içinde netleşmez. Dayanak: DUY m.111. Bu rakamlar yürürlükteki kuralla yapılmış varsayımsal bir yeniden hesaptır; "
                        + ("program bildirilen KGÜP'tür (yüklü saatlerde), kalan saatlerde PVQuant önerisi; " if out["program"]["bildirilen_saat"] else "bildirilen KGÜP yüklü değil, program PVQuant önerisidir; ")
                        + ("satış Santral ayarlarındaki pozisyon ayarına göre alınmıştır. " if out["program"]["pozisyon_ayarli"] else "satış programa eşit varsayılmıştır. ")
@@ -1116,9 +1473,18 @@ def dsg_ozet(tenant_id, gun: int = 30, dagitim_anahtari: str = "sapma", grup: st
                        + (f" Senaryo fiyatlı {out['fiyat']['senaryo_saat']} saatte sistem yönü dengede varsayılmıştır (senaryo SMF ≠ PTF ile tutarsız; maliyet alt sınır niteliğinde)." if out["fiyat"].get("senaryo_saat") else "")
                        + (f" Üyelere dağıtım: {out['dagitim_etiket']}; anahtar DSG sözleşmesinde belirlenir." if out.get("dagitim_etiket") else "")
                        + grup_notu)
-    if out.get("gecici_m39") and out["santral"] > 1:   # v2.513 rötuş: dağıtım/GTŞ DSG'lerinde 1.1.2027'ye kadar %100 (DUY Geçici m.39) — dsg_ozet dipnotu
+    if out.get("gecici_m39") and out["santral"] > 1:   # v2.513 rötuş: dağıtım/GTŞ DSG'lerinde 1.1.2029'a kadar %100 (DUY Geçici m.39; M3) — dsg_ozet dipnotu
         out["not"] += " " + kr.GECICI_M39_DIPNOT
     return out
+
+
+def _csv_esik(ozet: dict) -> str:
+    """DSG üye CSV başlığındaki eşik parçası. Tek dilimli dönemde bayt düzeyinde eski biçim (ham değer ya da «yok (1.1.2025 öncesi)»); M2: birden
+    çok dilimde hepsi, tarih aralığıyla."""
+    d = ozet.get("esik_dilimleri") or []
+    if len(d) >= 2:
+        return ", ".join(f"{x['esik'] if x['esik'] is not None else 'yok'} ({x['bas']}–{x['bit']})" for x in d)
+    return str(ozet.get("esik")) if ozet.get("esik") is not None else "yok (1.1.2025 öncesi)"
 
 
 def dsg_uye_csv(ozet: dict) -> str:
@@ -1130,7 +1496,7 @@ def dsg_uye_csv(ozet: dict) -> str:
                  "netlesme_farki_tl": v.get("netlesme_farki_tl"), "kupst_tl": v.get("kupst_tl"), "pay_pct": v.get("pay_pct"), "sapma_mwh": v.get("sapma_mwh"),
                  "grup_payi_mwh": v.get("grup_payi_mwh")} for ad, v in (ozet.get("uyeler") or {}).items()]
     buf = _io.StringIO()
-    buf.write(f"# PVQuant DSG üye dağılımı; DSG grubu: {ozet.get('grup') or 'tek grup varsayımı'}; son {ozet.get('pencere_gun')} gün; dağıtım anahtarı: {ozet.get('dagitim_etiket')}; üye eşiği {ozet.get('esik') if ozet.get('esik') is not None else 'yok (1.1.2025 öncesi)'}; "
+    buf.write(f"# PVQuant DSG üye dağılımı; DSG grubu: {ozet.get('grup') or 'tek grup varsayımı'}; son {ozet.get('pencere_gun')} gün; dağıtım anahtarı: {ozet.get('dagitim_etiket')}; üye eşiği {_csv_esik(ozet)}; "
               f"kural {ozet.get('kural_surumu')}; yeniden hesap, EPİAŞ uzlaştırma sonucu değildir; eksi EDT = üye öder\n")
     pd.DataFrame(satirlar, columns=kol).to_csv(buf, sep=";", decimal=",", index=False, lineterminator="\n")
     return "\ufeff" + buf.getvalue()

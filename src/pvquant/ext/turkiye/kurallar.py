@@ -21,15 +21,17 @@ bulgular/08–14 — her kararı RG PDF'inden ikinci kez doğruladı, çelişkil
     bağlı tesislere karar uygulanmaz (santral ayarı `luy_istisna` → Ç3); Md.6: 14029 kalkar; Geçici 1: tüketim UEÇB bentleri 1.1.2027'den.
   - Karar 13025 (RG 17.12.2024-32755 s.1–3; 1.1.2025): güneş m 0,10 (Md.3(1)); YEK n: «Arıza =>40 ise 0,05, değil ise 0,03» (Md.2(1)(c)). Zincir
     7524 (RG 18.1.2018) → 9422 (1.8.2020) → 11589-2 (1.2.2023) → 13025 → 14029 (1.1.2026) → 14907 (1.11.2026); 1.8.2020 öncesi etiket 7524 (Ç5).
-  - Karar 13869 (RG 18.10.2025-33051): DSG üyesi dengesizlik oranı ≤ %5 → bireysel miktar grup içinde (1.1.2026'dan; bitiş yok); 2025: %10
+  - Karar 15046 (RG 05.12.2026-33451): DSG üye dengesizlik oranı ≤ %4,9 (1.1.2027'den) — 2027 oranı bu kararla kapandı (M2, 22.12.2026).
+  - Karar 13869 (RG 18.10.2025-33051): DSG üyesi dengesizlik oranı ≤ %5 → bireysel miktar grup içinde (1.1.2026–31.12.2026); 2025: %10
     (DUY m.111(5), RG 17.12.2024 Md.24). m.111(5): oran «her yılın 1 Aralık tarihine kadar» Kurul kararıyla düşürülür (son tarih, karar günü değil).
   - AFL zinciri `_AFL_ZINCIRI`: 1.7.2015'ten 4.4.2026'ya her halka RG karar PDF'iyle (Ç1: 1.9.2022 öncesi 600–4.000, formüllü aylar 563–1.745).
+  - RG 05.12.2026-33451: Geçici m.39 süresi 1/1/2029 (Md.4); Geçici m.40 — 15 dakikalık DGP 1/1/2028'den önce başlatılmaz (Md.5); m.111 (Md.2). (M3, 22.12.2026)
   - RG 21.1.2025-32789 Md.13 + Md.20(b): m.110(1)-(4) 1.1.2027'de değişir (tek EDT_f; V/B/AFL ve EDTA/EDTB yok; tek k/l; KÜPST 15 dk «ç»);
     30.10.2026'ya kadar ertelenmedi/değiştirilmedi, ama 33122/33405 aynı fıkraları sonradan yeniden yazdı ve tek k/l ile «ç» bazlı KÜPSM
     kararları yok → hukuken BELİRSİZ (`BELIRSIZ_2027_GEREKCE`). Varsayılan: 2026 rejimi sürer, her 2027 sonucu «belirsiz» bayrağı taşır.
-  - DUY son değişiklik RG 21.10.2026-33407 (m.132/E, teminat; uzlaştırmaya etkisiz).
+  - DUY son değişiklik RG 05.12.2026-33451 (m.111, Geçici m.39–40); önceki RG 21.10.2026-33407 (m.132/E, teminat; uzlaştırmaya etkisiz).
 Doğrulanamayanlar: 2025 k = l = 0,03'ü koyan kararın numarası (değer EPDK 4-16180 taslağı «Mevcut Metin» ile teyitli); 2025 iletime bağlı
-lisanssız m/n; GTŞ/toplayıcı UEVÇB'si 1.11.2026 öncesi; 2027 DSG oranı (karar en geç 1.12.2026); Karar 7524 0,015 penceresi; 2016 ve 2018–2019 AFL (2017: Karar 6851, v2.532).
+lisanssız m/n; GTŞ/toplayıcı UEVÇB'si 1.11.2026 öncesi; 2027 dengesizlik formülü (DSG oranı Karar 15046 ile kapandı); Karar 7524 0,015 penceresi; 2016 ve 2018–2019 AFL (2017: Karar 6851, v2.532).
 """
 from __future__ import annotations
 
@@ -43,10 +45,10 @@ from datetime import date, timedelta
 import pandas as pd
 
 from pvquant.ext.turkiye import kural_sicili as _sicil   # v2.600 (F4-F): değerler ve tarihler sicilden
-# v2.535 dayanak künyeleri [DUY, LUY, KARAR_14907, KARAR_14968, KARAR_14029, KARAR_14030, KARAR_14911, KARAR_13869, KARAR_13025, AFL_UE] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
+# v2.535 dayanak künyeleri [DUY, LUY, KARAR_14907, KARAR_14968, KARAR_14029, KARAR_14030, KARAR_14911, KARAR_13869, KARAR_15046, KARAR_13025, AFL_UE] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'LÜY: Elektrik Piyasasında Lisanssız Elektrik Üretim Yönetmeliği, RG 12.05.2019-30772; değişiklikler RG 09.05.2021-31479, 17.12.2024-32755, 02.04.2026-33212, 19.10.2026-33405; '
     'Karar 14907: EPDK Kurul Kararı 14907 (KÜPST, 1.11.2026 çıkarım), RG 19.10.2026-33405; '
     "Karar 14968: EPDK Kurul Kararı 14968 (15.10.2026; Şeffaflık Platformu veri listesi, 1.1.2027'den; Md.2 Karar 10711'i kaldırır), RG 20.10.2026-33406; öncesi Karar 10711 (06.01.2022, RG'de yayımlanmadı); "
@@ -54,6 +56,7 @@ DAYANAK_KUNYELERI = (
     'Karar 14030: EPDK Kurul Kararı 14030 (yöne bağlı k/l, 1.1.2026), RG 29.12.2025-33122; '
     'Karar 14911: EPDK Kurul Kararı 14911 (DUY m.110 V = 100 TL/MWh), RG 19.10.2026-33405; '
     'Karar 13869: EPDK Kurul Kararı 13869 (DSG üye dengesizlik oranı %5), RG 18.10.2025-33051; '
+    "Karar 15046: EPDK Kurul Kararı 15046 (19.11.2026; DSG üye dengesizlik oranı %4,9, 1.1.2027'den), RG 05.12.2026-33451; "
     'Karar 13025: EPDK Kurul Kararı 13025 (KÜPST 2025), RG 17.12.2024-32755; '
     "AFL U&E: GÖP ve DGP'de Asgari ve Azami Fiyat Limitlerinin Belirlenmesine İlişkin Usul ve Esaslar, Karar 5629-16, RG 21.06.2015-29393; Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213"
 )
@@ -102,6 +105,31 @@ class KupstKurali:
         return self.n
 
 
+def _yuzde_kayipsiz(oran: float) -> str:
+    """Oranın yüzde karşılığı, yuvarlamasız ve gereksiz sıfırsız ('5', '10', '4.9', '4.95', '100'). Kayan nokta artığı (0,049·100 = 4,9000000000000004)
+    ondalık gösterim üzerinden giderilir: sayı önce en kısa ondalık yazımına (repr) çevrilir, yüzde ondalık aritmetikle alınır."""
+    from decimal import Decimal
+    y = Decimal(repr(float(oran))) * 100
+    m = format(y.normalize(), "f")
+    return m.rstrip("0").rstrip(".") if "." in m else m
+
+
+def dsg_etiketi(esik: float | None) -> str:
+    """M1 (22.12.2026): `surum_tam` içindeki DSG parçası, KAYIPSIZ. Eşik yok/NaN → 'dsg-yok'; 0,10 → 'dsg10'; 0,05 → 'dsg5'; 0,049 → 'dsg4_9';
+    0,0495 → 'dsg4_95'; 1,00 → 'dsg100'. Ondalık ayırıcı alt çizgidir ('+', '.' ve boşluk kimlikte kullanılmaz). Eski biçim tam sayıya yuvarlıyordu:
+    0,05 ile 0,049 aynı 'dsg5' kimliğini alıyordu."""
+    if esik is None or esik != esik:   # None ya da NaN (toplayıcı: eşik uygulanmaz)
+        return "dsg-yok"
+    return "dsg" + _yuzde_kayipsiz(esik).replace(".", "_")
+
+
+def esik_yuzde_metni(esik: float | None) -> str | None:
+    """Görünür metin için tek biçim: 0,10 → '%10', 0,05 → '%5', 0,049 → '%4,9' ('%5,0' yazılmaz; yuvarlama yok). None/NaN → None."""
+    if esik is None or esik != esik:
+        return None
+    return "%" + _yuzde_kayipsiz(esik).replace(".", ",")
+
+
 @dataclass(frozen=True)
 class Kural:
     tarih: date
@@ -121,8 +149,7 @@ class Kural:
     def surum_tam(self) -> str:
         """v2.600 (F4-F, bulgu M5): AFL ve DSG eşiğini de kapsayan tam sürüm — bu ikisi değişince ayırt edilir; sonuç meta'larına yazılır."""
         afl_ = f"afl{int(afl(self.tarih))}"   # o gün yürürlükteki AFL (EDT formülü kullanmasa da sicilde tarihli)
-        dsg_ = f"dsg{int(round(self.dsg_esik * 100))}" if self.dsg_esik is not None else "dsg-yok"
-        return f"{self.surum}+{afl_}+{dsg_}"
+        return f"{self.surum}+{afl_}+{dsg_etiketi(self.dsg_esik)}"   # M1 (22.12.2026): oran kayıpsız — 0,05 → dsg5, 0,049 → dsg4_9
 
     @property
     def sicil_sha16(self) -> str:
@@ -235,17 +262,18 @@ def dsg_esigi(tarih: date) -> tuple[float | None, str]:
 
 
 # DUY Geçici m.39 (RG 17.12.2024-32755 Md.29; bulgular/10.md (e)): dağıtım lisansı sahipleri ile bölgelerindeki görevli tedarik şirketlerinin
-# kurduğu DSG'lerde m.111(5) oranı «1/1/2027 tarihine kadar yüzde yüz olarak uygulanır» — bu gruplarda üye eşiği %100 (bireysel kısım yok).
-# PVQuant müşterisinin DSG'si hangi türde bilinmiyor; motor genel oranı uygular, ekran notu olarak söylenir. 1.1.2027'de hüküm biter.
-GECICI_M39_NOT = ("DUY Geçici m.39: dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerde üye eşiği 1.1.2027'ye kadar %100 "
-                  "(RG 17.12.2024-32755 Md.29); DSG'niz bu türdeyse burada gösterilen genel oran yerine %100 uygulanır")
-GECICI_M39_BITIS = date(2027, 1, 1)
-GECICI_M39_DIPNOT = ("Dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerde üye eşiği 1.1.2027'ye kadar %100 (DUY Geçici m.39); "
+# kurduğu DSG'lerde m.111(5) oranı yüzde yüz olarak uygulanır — bu gruplarda üye eşiği %100 (bireysel kısım yok). Süre RG 05.12.2026-33451 Md.4 ile
+# 1/1/2027'den 1/1/2029'a uzatıldı (M3, 22.12.2026). PVQuant müşterisinin DSG'si hangi türde bilinmiyor (motor bu DSG türünü tanımaz): motor GENEL oranı
+# uygular, ekran notu olarak söylenir; oran bu nota bakılarak KENDİLİĞİNDEN %100 yapılmaz (tür alanı K-6 kararına bağlı). 1.1.2029'da hüküm biter.
+GECICI_M39_NOT = ("DUY Geçici m.39: dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerde üye eşiği 1.1.2029'a kadar %100 "
+                  "(RG 17.12.2024-32755 Md.29; süre RG 05.12.2026-33451 Md.4 ile uzatıldı); DSG'niz bu türdeyse burada gösterilen genel oran yerine %100 uygulanır")
+GECICI_M39_BITIS = date(2029, 1, 1)
+GECICI_M39_DIPNOT = ("Dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerde üye eşiği 1.1.2029'a kadar %100 (DUY Geçici m.39); "
                      "DSG'niz bu türdeyse netleşme farkı burada gösterilenden büyüktür.")
 
 
 def gecici_m39_notu(tarih: date) -> str | None:
-    """Geçici m.39 yürürlükteyken (1.1.2027 öncesi) ekran notu; sonrası None."""
+    """Geçici m.39 yürürlükteyken (1.1.2029 öncesi) ekran notu; sonrası None. Yalnız NOT döndürür: uygulanan eşik bu işleve bakmaz."""
     return GECICI_M39_NOT if tarih < GECICI_M39_BITIS else None
 
 

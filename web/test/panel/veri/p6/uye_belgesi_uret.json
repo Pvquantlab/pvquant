@@ -1,0 +1,14 @@
+{
+ "_http": 200,
+ "govde": {
+  "degismeyen": [],
+  "donem": "2026-11",
+  "durum": "taslak",
+  "not": "Belgeler taslak olarak üretildi. Yayım için ikinci bir yöneticinin onayı gerekir; üye kuruluş taslağı görmez.",
+  "uretilen": [
+   "4953abf2-9623-419f-81bc-b02a0dbc06f3",
+   "44c48dd7-6aef-4346-8910-56b40e320bdb",
+   "3839ece6-3c2c-4a68-9aff-8ccd755ffe1e"
+  ]
+ }
+}

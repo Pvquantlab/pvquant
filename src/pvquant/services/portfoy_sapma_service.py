@@ -71,12 +71,39 @@ def girdiler(tenant_id, plants: list[dict], dn: dict, uretim: str | None = None)
     return out, bilgi, fiyat
 
 
-def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = None, bugun: date | None = None, tarih: date | None = None) -> dict:
+def ara_kaydi(tenant_id, portfoy_id, donem_kodu: str, azami_yas_saat: float | None = None) -> dict | None:
+    """14.12.2026 P-A (portföy soğuk açılış): gece işinin (`_portfoy_isi`) aynı dönem için yazdığı `portfoy_sonuc(tur='sapma')` kaydı — aynı hesap yolu
+    (`donem(kayit_oku=False)`), yalnız önceden hesaplanmış. KESİN DEĞİL (`ara=True, kesin=False`, not); `azami_yas_saat`ten (varsayılan finans servisiyle
+    aynı: 30 sa) eski kayıt okunmaz → None, anında hesap sürer. Profil (Analitik, 3 santral): soğuk sapma hesabı 4,4 s'nin tamamıydı."""
+    from pvquant.services import portfoy_finans_service as _pfs
+    yas = _pfs.ARA_KAYIT_AZAMI_YAS_SAAT if azami_yas_saat is None else azami_yas_saat
+    r = pv.son_sonuc(tenant_id, portfoy_id, "sapma", donem_kodu, azami_yas_saat=yas)
+    if not r:
+        return None
+    out = dict(r["sonuc_json"] or {})
+    if out.get("durum") != "ok":
+        return None
+    out["kayitli"] = True; out["ara"] = True; out["kesin"] = False
+    out["ara_not"] = "Gece hesabı (ara kayıt): bugünün saatleri dâhil değildir; dönem kapanmadan kesinleşmez."
+    out["kayit"] = {"id": r["id"], "hesap_zamani": r["hesap_zamani"], "tur": "sapma", "revizyon_no": r.get("revizyon_no")}
+    return out
+
+
+def donem(tenant_id, portfoy_id, kod: str | None = None, uretim: str | None = None, bugun: date | None = None, tarih: date | None = None,
+          kayit_oku: bool = True) -> dict:
     """Dönem (gün / hafta / ay / çeyrek / yıl kodu; yoksa dün) için portföy sapma ve risk görünümü. Üyelik: dönemin son günü ya da bugün (hangisi önceyse);
-    `tarih` verilirse o."""
+    `tarih` verilirse o. 14.12 P-A: `kayit_oku` (varsayılan) ve üretim/üyelik girdisi varsayılansa önce TAZE gece kaydı (ara, kesin değil) okunur;
+    gece işi `kayit_oku=False` ile hesaplar ve yazar."""
     bugun = bugun or pd.Timestamp.now(tz=fn.IST_AD).date()
     dn = fn.donem_cozumle(kod, bugun, tz=fn.IST_AD)
     uyelik_tarihi = tarih or min(dn["bit"] - timedelta(days=1), bugun)
+    if kayit_oku and uretim is None and tarih is None:
+        try:
+            a = ara_kaydi(tenant_id, portfoy_id, dn["kod"])
+            if a is not None:
+                return a
+        except Exception:   # noqa: BLE001 — okunamazsa anında hesap sürer
+            pass
     plants = pt.santraller(tenant_id, portfoy_id, uyelik_tarihi)
     if not plants:
         return {"durum": "uye_yok", "santral": 0, "donem": _donem_sozluk(dn), "not": "Bu tarihte portföyün geçerli üyesi yok."}

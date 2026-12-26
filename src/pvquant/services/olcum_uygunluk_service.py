@@ -25,6 +25,11 @@ DURUM_OLCULDU = "olculdu"
 DURUM_DISLANDI = "dislandi"
 NEDEN_EKSIK = "eksik"
 NEDEN_KISMI = "kismi_saat"
+# Paket 6 (F-12/F-15): dönem takvimi ↔ tamamlanmış saat ayrımı. Saat damgası ARALIK BAŞIDIR (scada_hourly sözleşmesi: yükleme her kaynağı
+# aralık başına çevirir, kaynağın konvansiyonu kaynak_damga_tipi sütununda durur); H saati H+1 saat geçince tamamlanır.
+DURUM_BEKLENIYOR = "bekleniyor"                 # saat henüz tamamlanmadı ve ölçümü yok: EKSİK DEĞİL, henüz beklenmiyor
+NEDEN_BEKLENIYOR = "bekleniyor"
+NEDEN_GELECEK = "olcum_zamani_gelecekte"        # satır var ama saatin başı şimdiden ileride: ölçüm olamaz (tahmin/program karışmış olabilir)
 SINIR = {"scada": ("plant_gross_ac", "tesis brüt AC (SCADA)"), "sayac": ("pcc_net", "bağlantı noktası net (sayaç)"),
          # Faz 1 G1 (22.11.2026, bulgu C-3/D-8): EPİAŞ Şeffaflık gerçek zamanlı üretimi scada_hourly'ye kaynak='epias' ile yazılır; müşteri SCADA'sı
          # değildir ve «tesis brüt AC (SCADA)» etiketi yanıltıyordu. Etiket veri satırlarının kaynağından türetilir (hesap değişmez).
@@ -72,9 +77,17 @@ def olay_saatleri(olaylar: list[dict], bas: datetime, bit: datetime) -> dict:
     return out
 
 
-def siniflandir(izgara: pd.DatetimeIndex, olcum: pd.DataFrame | None, olaylar: dict | None = None, kaynak: str = "scada") -> pd.DataFrame:
-    """SAF. izgara: beklenen saatler (UTC). olcum: ts_utc indeksli; scada için power_kw/energy_kwh/flag/kirpma/kapsama_dk,
-    sayaç için veris_kwh/nitelik. Döner: ts_utc, kwh, durum, neden, kirpma, kapsama_dk."""
+def tamamlanan_saatler(izgara: pd.DatetimeIndex, simdi) -> pd.Series:
+    """SAF. Izgaradaki her saat (aralık başı, UTC) şimdi itibarıyla TAMAMLANDI mı: saatin sonu (başı + 1 saat) ≤ şimdi."""
+    t = pd.Timestamp(simdi); t = t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+    return pd.Series((izgara + pd.Timedelta(hours=1)) <= t, index=izgara)
+
+
+def siniflandir(izgara: pd.DatetimeIndex, olcum: pd.DataFrame | None, olaylar: dict | None = None, kaynak: str = "scada", simdi=None) -> pd.DataFrame:
+    """SAF. izgara: dönemin saatleri (UTC). olcum: ts_utc indeksli; scada için power_kw/energy_kwh/flag/kirpma/kapsama_dk,
+    sayaç için veris_kwh/nitelik. Döner: ts_utc, kwh, durum, neden, kirpma, kapsama_dk.
+    Paket 6 (F-12/F-15): `simdi` verilirse henüz tamamlanmamış ve ölçümü olmayan saat «eksik» değil «bekleniyor» olur; başı şimdiden ileride
+    olan saatteki satır ölçüm sayılmaz («olcum_zamani_gelecekte», dışlanır). `simdi=None` → ayrım yapılmaz (kapalı dönem hesabı, eski davranış)."""
     o = olcum if olcum is not None else pd.DataFrame()
     if not o.empty:
         o = o.copy()
@@ -113,40 +126,60 @@ def siniflandir(izgara: pd.DatetimeIndex, olcum: pd.DataFrame | None, olaylar: d
             t = pd.Timestamp(ts); t = t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
             if t in neden.index and neden[t] == DURUM_OLCULDU:
                 neden[t] = f"olay:{tur}"
+    bekleniyor = pd.Series(False, index=izgara)
+    if simdi is not None:
+        t = pd.Timestamp(simdi); t = t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+        ileride = pd.Series(izgara > t, index=izgara)
+        neden[ileride & (neden != NEDEN_EKSIK)] = NEDEN_GELECEK                      # satır var, saat henüz başlamadı: ölçüm değil
+        bekleniyor = (neden == NEDEN_EKSIK) & ~tamamlanan_saatler(izgara, t)          # satır yok, saat henüz bitmedi: eksik değil
+        neden[bekleniyor] = NEDEN_BEKLENIYOR
     df["neden"] = neden
     df["durum"] = (neden == DURUM_OLCULDU).map({True: DURUM_OLCULDU, False: DURUM_DISLANDI})
-    df.loc[df["durum"] == DURUM_DISLANDI, "kwh"] = df.loc[df["durum"] == DURUM_DISLANDI, "kwh"].where(df.loc[df["durum"] == DURUM_DISLANDI, "neden"] != NEDEN_EKSIK)
+    df.loc[bekleniyor, "durum"] = DURUM_BEKLENIYOR
+    df.loc[df["durum"] != DURUM_OLCULDU, "kwh"] = df.loc[df["durum"] != DURUM_OLCULDU, "kwh"].where(~df.loc[df["durum"] != DURUM_OLCULDU, "neden"].isin([NEDEN_EKSIK, NEDEN_BEKLENIYOR, NEDEN_GELECEK]))
     return df.reset_index()[["ts_utc", "kwh", "durum", "neden", "kirpma", "kapsama_dk"]]
 
 
 def dokum(df: pd.DataFrame, kaynak: str = "scada", veri_kaynagi_: str | None = None) -> dict:
     """Dışlama dökümü: beklenen saat, ölçülen saat, kapsama %, neden → saat sayısı, kırpma saati, ölçüm sınırı.
     G1: `veri_kaynagi_` (scada | sayac | epias) verilirse sınır etiketi ondan; yoksa seçilen kaynaktan."""
-    n = int(len(df)); olc = int((df["durum"] == DURUM_OLCULDU).sum()) if n else 0
-    dis = df.loc[df["durum"] == DURUM_DISLANDI, "neden"].value_counts().to_dict() if n else {}
+    donem_saat = int(len(df)); olc = int((df["durum"] == DURUM_OLCULDU).sum()) if donem_saat else 0
+    dis = df.loc[df["durum"] == DURUM_DISLANDI, "neden"].value_counts().to_dict() if donem_saat else {}
+    # Paket 6 (F-12): beklenen = dönemin TAMAMLANMIŞ saatleri. Henüz tamamlanmamış ölçümsüz saat ve ileri tarihli satırın saati beklenmez;
+    # kapsama bunlara bölünmez (gelecek eksik sayılmaz). Kapalı dönemde ikisi de 0'dır: beklenen = dönem saati (eski değer).
+    ileri = int(dis.get(NEDEN_GELECEK, 0))
+    bekleniyor = (int((df["durum"] == DURUM_BEKLENIYOR).sum()) if donem_saat else 0) + ileri
+    n = donem_saat - bekleniyor
     sinir_kod, sinir_etiket = SINIR.get(veri_kaynagi_ or kaynak, SINIR["scada"])
     return {"beklenen_saat": n, "olculdu_saat": olc, "kapsama_pct": (round(olc / n * 100, 1) if n else None),
+            "donem_saat": donem_saat, "bekleniyor_saat": bekleniyor, "ileri_tarihli_saat": ileri,
             "dislanan": {str(k): int(v) for k, v in sorted(dis.items(), key=lambda kv: (-kv[1], kv[0]))},
-            "kirpma_saat": int(df["kirpma"].fillna(False).astype(bool).sum()) if n else 0,
-            "kapsama_bilinmeyen_saat": int((df["kapsama_dk"].isna() & (df["durum"] == DURUM_OLCULDU)).sum()) if n else 0,
+            "kirpma_saat": int(df["kirpma"].fillna(False).astype(bool).sum()) if donem_saat else 0,
+            "kapsama_bilinmeyen_saat": int((df["kapsama_dk"].isna() & (df["durum"] == DURUM_OLCULDU)).sum()) if donem_saat else 0,
             "kaynak": kaynak, "veri_kaynagi": (veri_kaynagi_ or kaynak), "sinir": sinir_kod, "sinir_etiketi": sinir_etiket, "surum": SURUM}
 
 
-def saat_durumlari(tenant_id, plant: dict, bas: datetime, bit: datetime, kaynak: str = "scada") -> tuple[pd.DataFrame, dict]:
-    """DB: [bas, bit) için saat tablosu ve döküm. Yalnız okur."""
+def saat_durumlari(tenant_id, plant: dict, bas: datetime, bit: datetime, kaynak: str = "scada", simdi: datetime | None = None,
+                   ayir: bool = True) -> tuple[pd.DataFrame, dict]:
+    """DB: [bas, bit) için saat tablosu ve döküm. Yalnız okur. Paket 6 (F-12): süren dönemde henüz tamamlanmamış saatler şimdiki ana göre ayrılır
+    (`simdi` verilmezse şu an). `ayir=False` → ayrım yapılmaz (çağıran sabit bir «bugün» ile geçmiş tarihli hesap yapıyorsa)."""
     from sqlalchemy import text
     from pvquant.db import tenant_baglami
     from pvquant.services import olay_service
     izgara = saat_izgarasi(bas, bit)
     a, b = izgara[0].to_pydatetime() if len(izgara) else bas, (izgara[-1] + pd.Timedelta(hours=1)).to_pydatetime() if len(izgara) else bit
-    with tenant_baglami(tenant_id) as s:
-        if kaynak == "sayac":
-            from pvquant.services import sayac_service
-            olcum = sayac_service.sayac_oku(tenant_id, plant["id"], a, b)
-        else:
-            olcum = pd.read_sql(text("SELECT ts_utc, power_kw, energy_kwh, flag, kirpma, kapsama_dk, kaynak FROM scada_hourly "
-                                     "WHERE plant_id = CAST(:p AS uuid) AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc"),
-                                s.connection(), params={"p": plant["id"], "a": a, "b": b}, parse_dates=["ts_utc"], index_col="ts_utc")
+    if kaynak == "sayac":
+        from pvquant.services import sayac_service
+        olcum = sayac_service.sayac_oku(tenant_id, plant["id"], a, b)
+    else:
+        from pvquant.services import istek_onbellegi as _io
+        sql = ("SELECT ts_utc, power_kw, energy_kwh, flag, kirpma, kapsama_dk, kaynak FROM scada_hourly "
+               "WHERE plant_id = CAST(:p AS uuid) AND ts_utc >= :a AND ts_utc < :b ORDER BY ts_utc")
+        prm = {"p": plant["id"], "a": a, "b": b}
+        olcum = _io.toplu_cerceve("saat_durumlari.olcum", tenant_id, plant["id"], sql, prm, parse_dates=["ts_utc"], index_col="ts_utc")   # F2_01: portföy isteğinde tek ifade
+        if olcum is None:
+            with tenant_baglami(tenant_id) as s:
+                olcum = pd.read_sql(text(sql), s.connection(), params=prm, parse_dates=["ts_utc"], index_col="ts_utc")
     olaylar = olay_service.aralik(tenant_id, plant["id"], a, b, olay_turleri())
-    df = siniflandir(izgara, olcum, olay_saatleri(olaylar, a, b), kaynak)
+    df = siniflandir(izgara, olcum, olay_saatleri(olaylar, a, b), kaynak, simdi=((simdi or datetime.now(timezone.utc)) if ayir else None))
     return df, dokum(df, kaynak, veri_kaynagi(olcum, kaynak))   # G1: sınır etiketi satırların gerçek kaynağından (epias ≠ SCADA)

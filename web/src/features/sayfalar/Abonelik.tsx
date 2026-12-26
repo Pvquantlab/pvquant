@@ -3,6 +3,7 @@ import { api, ornekKip, rolum } from "../../api/client";
 import { useAbonelik } from "../../lib/abonelik";
 import type { AbonelikTalep } from "../../api/types";
 import { HizmetDurumu as Rozet, Kart, Katla, KotaRozet, YerTutucu, sayiTr } from "./parcalar";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.609 (Faz 6 F6-D) — MÜŞTERİ ABONELİĞİ: Ayarlar › «Aboneliğiniz» kartı (plan, durum, dâhil özellikler, sınırlar ve kullanım, yenileme) +
  *  «Teklif ya da yükseltme talebi» (doğrudan satın alma yok; talep platforma düşer) + kapalı özellik için sayfa notu (`ModulNotu`). Değerler tek uçtan
@@ -17,7 +18,7 @@ export function ModulNotu({ kod }: { kod: string }) {
   const m = a?.moduller?.[kod];
   if (!a || !m || m.dahil) return null;
   return (
-    <p className="form-not" style={{ margin: "0 0 12px" }}>
+    <p className="form-not modul-notu" style={{ margin: "0 0 8px" }}>   {/* 06.12 İ-7: tam işlevli sayfada tek satır, sessiz; hak bilgisi ve bağlantı korunur */}
       <b>{m.ad}</b> {a.plan.baslik} planına dâhil değil{a.zorlama === "zorla" ? "; bu sayfa kısıtlı" : "; sayfa bilgi amaçlı çalışmaya devam ediyor"}.{" "}
       {rolum() === "viewer" ? <span>Planınız Ayarlar › Aboneliğiniz'de; talebi kuruluşunuzun editör ya da yönetici yetkili kullanıcısı gönderir.</span>
         : <a href="#kurulus">Teklif ya da yükseltme talebi için Ayarlar › Aboneliğiniz.</a>}
@@ -72,14 +73,14 @@ export function AboneliginizKarti() {
         <Katla ozet="Teklif ya da yükseltme talebi" not="plan, özellik ya da Sanayi GES için; ekibimiz kayıtlı e-postanızdan döner">
           <div className="form-izgara">
             <label className="girdi-etiket">Talep türü
-              <select className="girdi" value={talep.tur} onChange={(e) => setTalep({ ...talep, tur: e.target.value as AbonelikTalep["tur"], hedef: "" })}>
+              <Secici className="girdi" value={talep.tur} onChange={(e) => setTalep({ ...talep, tur: e.target.value as AbonelikTalep["tur"], hedef: "" })}>
                 <option value="plan">Plan değişikliği</option><option value="modul">Ek özellik</option><option value="sanayi_ges">Sanayi GES (öz tüketim)</option><option value="diger">Diğer</option>
-              </select></label>
+              </Secici></label>
             <label className="girdi-etiket">{talep.tur === "plan" ? "İstenen plan" : talep.tur === "modul" ? "İstenen özellik" : "Konu"} (isteğe bağlı)
               {talep.tur === "plan"
-                ? <select className="girdi" value={talep.hedef ?? ""} onChange={(e) => setTalep({ ...talep, hedef: e.target.value })}><option value="">seçiniz</option>{["pilot", "standart", "kurumsal"].filter((p) => p !== a.plan.ad).map((p) => <option key={p} value={p}>{p === "pilot" ? "Pilot" : p === "standart" ? "Standart" : "Kurumsal"}</option>)}</select>
+                ? <Secici className="girdi" value={talep.hedef ?? ""} onChange={(e) => setTalep({ ...talep, hedef: e.target.value })}><option value="">seçiniz</option>{["pilot", "standart", "kurumsal"].filter((p) => p !== a.plan.ad).map((p) => <option key={p} value={p}>{p === "pilot" ? "Pilot" : p === "standart" ? "Standart" : "Kurumsal"}</option>)}</Secici>
                 : talep.tur === "modul"
-                  ? <select className="girdi" value={talep.hedef ?? ""} onChange={(e) => setTalep({ ...talep, hedef: e.target.value })}><option value="">seçiniz</option>{Object.entries(a.moduller).filter(([, m]) => !m.dahil).map(([kod, m]) => <option key={kod} value={kod}>{m.ad}</option>)}</select>
+                  ? <Secici className="girdi" value={talep.hedef ?? ""} onChange={(e) => setTalep({ ...talep, hedef: e.target.value })}><option value="">seçiniz</option>{Object.entries(a.moduller).filter(([, m]) => !m.dahil).map(([kod, m]) => <option key={kod} value={kod}>{m.ad}</option>)}</Secici>
                   : <input className="girdi" maxLength={64} value={talep.hedef ?? ""} onChange={(e) => setTalep({ ...talep, hedef: e.target.value })} />}</label>
             <label className="girdi-etiket form-tam">Mesaj (isteğe bağlı)<textarea className="girdi" rows={2} maxLength={500} value={talep.mesaj ?? ""} onChange={(e) => setTalep({ ...talep, mesaj: e.target.value })} /></label>
             <div className="form-tam dugme-sira">

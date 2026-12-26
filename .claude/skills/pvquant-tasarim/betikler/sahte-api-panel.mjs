@@ -20,7 +20,7 @@ const CARPAN = Number(process.env.YAVAS ?? 1);
 const GECIKME = {
   "/v1/plants": 60, "/v1/oturum/yenile": 60, "/v1/portfoy": 270, "/v1/portfoy/tahmin": 400, "/v1/portfoy/dsg": 1000, "/v1/portfoy/kupst": 700,
   summary: 250, forecast: 350, skill: 300, runs: 80, alarmlar: 80, "alarm-kurallari": 80, nowcast: 150, kgup: 300, konformal: 120,
-  dengesizlik: 500, backtest: 900, guvenilirlik: 700, "saat-profili": 150, "kayip-ayrisimi": 220, "p-degerleri": 180, "hata-dagilimi": 350, "dogrulama/bagimsiz": 420, "finansal-etki": 480, "finansal-etki/gecmis": 120, "finansal-etki/senaryo": 520, "/v1/portfoy/finansal-etki": 900, "/v1/portfoyler": 200, portfoyler: 500, kalibrasyon: 200, hijyen: 300,
+  dengesizlik: 500, backtest: 900, guvenilirlik: 700, "saat-profili": 150, "kayip-ayrisimi": 220, "p-degerleri": 180, "hata-dagilimi": 350, "dogrulama/bagimsiz": 420, "finansal-etki": 480, "finansal-etki/gecmis": 120, "finansal-etki/senaryo": 520, "/v1/portfoy/finansal-etki": 900, "/v1/portfoyler": 200, portfoyler: 500, genel: 600, program: 700, netlesme: 650, uyelik: 300, kalibrasyon: 200, hijyen: 300,
   kayma: 600, "kayip-agaci": 250, "guc-matrisi": 250, monthly: 300, bankable: 800, "saat-ay-matrisi": 400, "gunes-yolu": 300,
   pr: 200, saglik: 300, kullanilabilirlik: 200, "fizik-terimleri": 100, tarife: 80, "epias-uretim": 100, damga: 40, performans: 260, sensorler: 90, kirlenme: 240, "veri-yolu": 90, "bulut-kimlik": 60, "pilot": 60, "edge/toplayici": 60, "golge-saatlik": 120, "olay-adaylari": 90,
   "/v1/isler": 100, "/v1/hakkinda": 150, "genel-bakis": 260,   // v2.608 (F5-B): tek uç, dört kart
@@ -51,19 +51,41 @@ const PROFIL = [0, 0, 0, 0, 0, 0.012, 0.09, 0.26, 0.45, 0.63, 0.76, 0.84, 0.86, 
 const r = (i, k = 1) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;   // deterministik 0–1
 const ISO = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 const BAS = Date.UTC(2026, 9, 23, 21, 0, 0);   // 24 Eki 00:00 TR
-function forecast(hours) {
+// UI03 (24.12.2026): SAHTE_BUGUN=1 ile tahmin serisi BUGÜNÜN Türkiye gece yarısına çıpalanır ve tamamlanmış saatlere ölçüm (gercek_kw) eklenir: canlı önizlemede
+// «Bugün / Yarın» grafiği boş kalmasın. Varsayılan (değişken yok) sabit 24 Eki çıpasıdır: ölçüm ve tarama betikleri deterministik kalır.
+const BUGUNE_CIPALA = process.env.SAHTE_BUGUN === "1";
+const basMs = () => (BUGUNE_CIPALA ? Math.floor((Date.now() + 3 * 3600e3) / 86400e3) * 86400e3 - 3 * 3600e3 : BAS);
+/** UI03 veri tutarlılığı: günlük hedefler TEK kaynaktan — özetin «bugün» / «yarın» sayıları, 7 günlük tablo ve saatlik serinin gün toplamı aynı değeri söyler.
+ *  Eskiden özet 65,4 MWh derken 7 gün tablosu 65,8 MWh, saatlik seri ise günde yaklaşık 99 MWh topluyordu (yaz profili, beş saat AC sınırında). */
+const BUGUN_KWH = 65400, YARIN_KWH = 64200;
+const GUN_MWH = Array.from({ length: 7 }, (_, i) => (i === 0 ? BUGUN_KWH / 1000 : i === 1 ? YARIN_KWH / 1000 : +(65.4 - i * 1.3 + 2 * r(i)).toFixed(1)));
+/** 26.12.2026: seri SANTRALİN ölçeğinde. Eskiden kimlik yok sayılıp her santrale Edikli serisi (tepe ≈ 8 MW) dönüyor, özet ise güçle ölçekleniyordu
+ *  (summaryIcin: Karapınar AC sınırı 205 MW): Tahminler'de 8 MW'lık eğri 205 MW'lık sınırın altında tabana yapışıyordu. Günlük hedefler özetle aynı
+ *  kaynaktan (bugün / yarın santral satırından, sonraki günler aynı oranla); AC sınırı summaryIcin ile aynı (kurulu gücün %79'u). a1 (Edikli) birebir aynı. */
+function forecast(hours, id = "a1") {
+  const BAS = basMs(); const simdi = Date.now();
+  const st = PORTFOY.santraller.find((x) => x.id === id); const olcekli = !!st && id !== "a1";
+  const AC = olcekli ? Math.round(st.kapasite_kwp * 0.79) : 12000; const k = olcekli ? st.bugun_kwh / BUGUN_KWH : 1;
+  const yuv = (x) => (k >= 0.5 ? Math.round(x) : +x.toFixed(3));   // çok küçük santralde (kW altı) tam sayıya yuvarlama seriyi sıfırlamasın
+  const ham = (i) => PROFIL[i % 24] * (0.85 + 0.3 * r(i));
+  const gunToplami = (g) => { let t = 0; for (let h = 0; h < 24; h++) t += ham(g * 24 + h); return t; };   // günün tamamı (istenen saat sayısından bağımsız)
   const series = Array.from({ length: hours }, (_, i) => {
-    const saatTR = (i + 0) % 24; const p = PROFIL[saatTR] * KWP * (0.85 + 0.3 * r(i));
-    const p50 = Math.min(AC, Math.round(p));
-    return { ts_utc: ISO(BAS + i * 3600e3), p10_kw: Math.round(p50 * 0.78), p25_kw: Math.round(p50 * 0.9), p50_kw: p50, p75_kw: Math.min(AC, Math.round(p50 * 1.08)), p90_kw: Math.min(AC, Math.round(p50 * 1.18)) };
+    const g = Math.floor(i / 24); const tabanKwh = GUN_MWH[Math.min(g, GUN_MWH.length - 1)] * 1000;
+    const hedefKwh = !olcekli ? tabanKwh : g === 0 ? st.bugun_kwh : g === 1 ? st.yarin_kwh : tabanKwh * k;
+    const p50 = Math.min(AC, yuv(hedefKwh * ham(i) / gunToplami(g)));
+    const nokta = { ts_utc: ISO(BAS + i * 3600e3), p10_kw: yuv(p50 * 0.78), p25_kw: yuv(p50 * 0.9), p50_kw: p50, p75_kw: Math.min(AC, yuv(p50 * 1.08)), p90_kw: Math.min(AC, yuv(p50 * 1.18)) };
+    if (BUGUNE_CIPALA && BAS + (i + 1) * 3600e3 <= simdi) nokta.gercek_kw = Math.min(AC, yuv(p50 * (0.9 + 0.14 * r(i, 7))));   // tamamlanmış saat: ölçüm AC sınırını aşmaz
+    return nokta;
   });
   const gunes = Array.from({ length: Math.ceil(hours / 24) }, (_, g) => ({ gun: new Date(BAS + g * 86400e3 + 12 * 3600e3).toISOString().slice(0, 10), dogus_utc: ISO(BAS + g * 86400e3 + 7.3 * 3600e3), batis_utc: ISO(BAS + g * 86400e3 + 17.65 * 3600e3) }));
-  return { plant_id: "a1", run_at: "2026-10-24T03:12:00Z", mode: "C", hours, gunes, series,
+  if (BUGUNE_CIPALA) return { plant_id: id, run_at: ISO(BAS + 6.2 * 3600e3), mode: "C", hours, gunes, series, gercek_veri_turu: "canli",
+           etiket: "yayin", nwp_kosu_zamani: ISO(BAS + 3 * 3600e3), nwp_bilesenler: { "ECMWF IFS": ISO(BAS + 3 * 3600e3), "ICON-EU": ISO(BAS + 3 * 3600e3) } };
+  return { plant_id: id, run_at: "2026-10-24T03:12:00Z", mode: "C", hours, gunes, series,
            etiket: "yayin", nwp_kosu_zamani: "2026-10-24T00:00:00Z", nwp_bilesenler: { "ECMWF IFS": "2026-10-24T00:00:00Z", "ICON-EU": "2026-10-24T00:00:00Z" } };   // v2.605 (F4-K)
 }
 /** 15.11.2026: örnek API santral kimliğini yok sayıp her santrale Edikli özetini döndürüyordu (Santralim'de başlık/sayılar yanlış santral).
  *  Özet artık Portföy tablosundaki santralla eşleşir: ad, güç, konum, bugün/yarın, son ölçüm; öbür seriler güç oranıyla ölçeklenir. */
-const KONUM_ORNEK = { a1: [38.41, 34.61], a2: [39.93, 32.85], a3: [37.72, 33.55], a4: [37.05, 35.32], a5: [39.74, -105.18] };
+const KONUM_ORNEK = { a1: [38.41, 34.61], a2: [38.42, 27.14], a3: [37.72, 33.55], a4: [37.05, 35.32], a5: [39.74, -105.18] };   // 10.12 M5: a2 SİMÜLE Ege (İzmir) — literatür önerisi ekranı için; gerçek Format Lab konumu değil
 function summaryIcin(id) {
   const taban = summary(); const st = PORTFOY.santraller.find((x) => x.id === id);
   if (!st || id === "a1") return taban;
@@ -77,10 +99,12 @@ function summaryIcin(id) {
 function summary() {
   const aylar = Array.from({ length: 18 }, (_, i) => { const d = new Date(Date.UTC(2025, 4 + i, 1)); return { ay: d.toISOString().slice(0, 7), mwh: Math.round(1800 + 900 * Math.sin((d.getUTCMonth() - 3) / 12 * 2 * Math.PI) + 50 * r(i)), saglam_saat: 400 + Math.round(60 * r(i, 2)), kapsam_pct: 55 + Math.round(12 * r(i, 3)), beklenti_mwh: i < 17 ? Math.round(1750 + 900 * Math.sin((d.getUTCMonth() - 3) / 12 * 2 * Math.PI)) : null }; });
   return { plant: { id: "a1", name: "Edikli GES", capacity_kwp: KWP, ac_limit_kw: AC, lat: 38.41, lon: 34.61, tz: "Europe/Istanbul", tilt: 25, azimuth: 180, panel_tech: "bifacial" },
-    mode: "C", sapma_pct: -1.42, anlati: "Yarın beklenen üretim bugünle aynı seviyede.", bugun_kwh: 65400, yarin_kwh: 64200, yarin_hava: "açık", hafta_mwh: 441.2, model_alt: "Hibrit", kalibrasyon_tarihi: "2026-10-01",
+    mode: "C", sapma_pct: -1.42, anlati: "Yarın beklenen üretim bugünle aynı seviyede.", bugun_kwh: BUGUN_KWH, yarin_kwh: YARIN_KWH, yarin_hava: "açık", hafta_mwh: +GUN_MWH.reduce((a, b) => a + b, 0).toFixed(1), model_alt: "Hibrit", kalibrasyon_tarihi: "2026-10-01",
     hava: [{ gun: "Bugün", derece: 19.2, kwhm2: 4.9 }, { gun: "Yarın", derece: 18.4, kwhm2: 4.8 }, { gun: "Pzt", derece: 17.1, kwhm2: 4.1 }],
-    gunler: ["Bugün", "Yarın", "Pzt", "Sal", "Çar", "Per", "Cum"].map((e, i) => ({ etiket: e, mwh: 65.4 - i * 1.3 + 2 * r(i) })),
-    saglik: { son_scada: "2026-10-22T20:00:00Z", islenen_saat: 14812, anomali: 3210, veri_durumu: { kod: "gecikmis", nitelik: "gecikmis", etiket: "son ölçüm 20 gün önce", yas_saat: 494.0 } }, aylik: aylar };   // v2.605
+    gunler: ["Bugün", "Yarın", "Pzt", "Sal", "Çar", "Per", "Cum"].map((e, i) => ({ etiket: e, mwh: GUN_MWH[i] })),
+    saglik: BUGUNE_CIPALA   // UI03: bugüne çıpalı önizlemede son ölçüm = son tamamlanmış saat (serideki gercek_kw ile aynı an)
+      ? { son_scada: ISO(Math.floor(Date.now() / 3600e3) * 3600e3 - 3600e3), islenen_saat: 14812, anomali: 3210, veri_durumu: { kod: "taze", nitelik: "olculmus", etiket: "veri güncel", yas_saat: 1.0 } }
+      : { son_scada: "2026-10-22T20:00:00Z", islenen_saat: 14812, anomali: 3210, veri_durumu: { kod: "gecikmis", nitelik: "gecikmis", etiket: "son ölçüm 20 gün önce", yas_saat: 494.0 } }, aylik: aylar };   // v2.605
 }
 function karne(bucket, gun) {
   const g = Array.from({ length: gun }, (_, i) => { const d = new Date(Date.UTC(2026, 9, 23) - (gun - 1 - i) * 86400e3); const w = bucket === "0-24" ? 18 + 22 * r(i, 4) : 24 + 26 * r(i, 5); return { tarih: d.toISOString().slice(0, 10), kova: bucket, wmape: +w.toFixed(1), naif_wmape: +(w * 1.35 + 4).toFixed(1), nmae: +(w * 0.31).toFixed(2), nrmse: +(w * 0.46).toFixed(2), nmbe: +((r(i, 6) - 0.5) * 4).toFixed(2) }; });
@@ -119,7 +143,9 @@ const PF_UYELER = [
 const PF_SOZ = [{ id: "s1", tur: "dsg_uyelik", gecerli_bas: "2026-09-01", gecerli_bit: null, dagitim_yontemi: "sabit_pay", dengesizlik_sorumlusu: "dsg", dogrulama: "dogrulandi", dogrulama_ad: "Doğrulandı", belge_adi: "dsg-sozlesme-2026.pdf", dagilim_etiketi: "Sözleşmeye dayalı dağılım", taraf_a_ad: "Anadolu DSG Yönetim A.Ş.", taraf_b_ad: null }];
 const PF_LISTE = [
   { id: "pf-dsg", ad: "Anadolu DSG", tur: "dsg", kurulus_id: "k1", kurulus_ad: "Anadolu DSG Yönetim A.Ş.", gecerli_bas: "2026-01-01", gecerli_bit: null, notlar: null, dsg_kodu: "DSG-ANK-07", uye_sayisi: 3, gecerli: true },
-  { id: "pf-top", ad: "Toplayıcı portföyü", tur: "toplayici", kurulus_id: "k2", kurulus_ad: "Güneş Toplayıcı Ltd.", gecerli_bas: "2026-03-01", gecerli_bit: "2026-12-31", notlar: null, dsg_kodu: null, uye_sayisi: 2, gecerli: true }];
+  { id: "pf-top", ad: "Toplayıcı portföyü", tur: "toplayici", kurulus_id: "k2", kurulus_ad: "Güneş Toplayıcı Ltd.", gecerli_bas: "2026-03-01", gecerli_bit: "2026-12-31", notlar: null, dsg_kodu: null, uye_sayisi: 2, gecerli: true },
+  // Faz 3 tur 2 P7 (04.12.2026): üçüncü tür — analitik (isletme) portföy; netleşme ucu bakislar=null + açıklama döner
+  { id: "pf-ana", ad: "Tüm santraller (izleme)", tur: "isletme", kurulus_id: null, kurulus_ad: null, gecerli_bas: "2026-01-01", gecerli_bit: null, notlar: null, dsg_kodu: null, uye_sayisi: 3, gecerli: true }];
 const PF_GUNLUK = (gun0) => [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = new Date(gun0); d.setDate(d.getDate() + i); const g = d.toISOString().slice(0, 10); const p = 1180 + 60 * Math.sin(i); return { gun: g, p50_mwh: +p.toFixed(1), p10_mwh: +(p * 0.86).toFixed(1), p90_mwh: +(p * 1.11).toFixed(1), p10_naif_mwh: +(p * 0.78).toFixed(1), p90_naif_mwh: +(p * 1.19).toFixed(1), saat: 24 }; });
 function pfTahmin() { return { durum: "ok", santral: 3, kapasite_kwp: 327730, kural_ad: "En yeni tahmin", pencere: { n_saat: 168 }, tazelik: { en_yeni: "2026-11-11T02:05:00+00:00", en_eski: "2026-11-11T02:05:00+00:00", fark_saat: 0, en_eski_yas_saat: 5.2, farkli_yayin: false },
   katkilar: { "Edikli GES": { p50_mwh: 58.4, pay_pct: 5.1, kapasite_kwp: 15230, yayin: "2026-11-11T02:05:00+00:00" }, "Kıvanç 2 GES": { p50_mwh: 201.6, pay_pct: 17.4, kapasite_kwp: 52500, yayin: "2026-11-11T02:05:00+00:00" }, "Karapınar RT-2579": { p50_mwh: 898.2, pay_pct: 77.5, kapasite_kwp: 260000, yayin: "2026-11-11T02:05:00+00:00" } },
@@ -171,8 +197,111 @@ function pfFinans(kod) { const b = (kod_, ad, tutar, nitelik, toplanir, kaynak) 
     toplam_dsg: { tutar_tl: 68059900, alacak_tl: 68420000, borc_tl: 360100, nitelik: "senaryo", nitelik_ad: "senaryo", giren: ["satis_geliri", "kupst", "dengesizlik_dsg"], eksik: [], isaret: "artı = santral lehine", etiket: "enerji satışı + DSG içi dengesizlik tutarı + KGÜP sapma tutarı" },
     dsg: { etiket: "Sözleşmeye dayalı dağılım", nitelik: "senaryo", netlesme_farki_tl: 93400 }, siniflar: {}, mwh: { toplanan: { planlanan: 34210.5, gerceklesen: 33380.2, santral: 3 }, tum: { planlanan: 34210.5, gerceklesen: 33380.2, santral: 3 } },
     notlar: ["Portföy toplamı = enerji satışı + dengesizlik (bağımsız) + KGÜP sapma tutarı; resmî satırlar, DSG, göstergeler, düşüklük ve maruziyet toplama girmez.", "DSG içi dengesizlik tutarı bağımsız santral toplamının yerine geçer; iki tutar toplanmaz."] }; }
-function portfoyRotasi(yol, url, yanit) {
+/** Faz 3 tur 2 P7 (04.12.2026): dört ALAN ucu + senaryo santral programı + karar/kapat — portfoy_alan_service / portfoy_program_service dönüş alanlarıyla birebir; sayılar belirgin ÖRNEK.
+ *  Durum sınaması: web/.sahte-pf-durum dosyasında `kalibre_degil` (TL senaryoları kapalı), `kesim_gecti`, `belirsiz_2027`, `sozlesme_yok` yazılabilir (yoksa normal). */
+const PF_DURUM_DOSYASI = new URL("../../../../web/.sahte-pf-durum", import.meta.url);
+function pfDurum() { try { return readFileSync(PF_DURUM_DOSYASI, "utf8").trim(); } catch { return ""; } }
+const PF_AD = { a1: "Edikli GES", a4: "Kıvanç 2 GES", a3: "Karapınar RT-2579" };
+const PF_KAT = { a1: "SELCUKLU-ENJ", a4: "KIVANC-ENJ", a3: "KALYON-ENJ" };
+const pfDonem = (kod) => { const ay = /^\d{4}-\d{2}$/.test(kod); const y = kod.slice(0, 4), m = Number(kod.slice(5, 7) || 10); const bit = ay ? (m === 12 ? `${Number(y) + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`) : kod; return { kod, tur: ay ? "ay" : "gun", bas: ay ? `${kod}-01` : kod, bit, etiket: ay ? `${["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"][m - 1]} ${y}` : kod, kirpildi: false, saat: ay ? 744 : 24 }; };
+function pfGenel(pf, kod, gorunum) {
+  const tur = pf.tur; const d = pfDurum(); const belirsiz = d === "belirsiz_2027" || kod.startsWith("2027"); const uyeler = tur === "dsg" ? ["a3", "a4", "a1"] : tur === "toplayici" ? ["a1", "a4"] : ["a3", "a4", "a1"];
+  const mw = { a1: 15.23, a4: 52.5, a3: 260 }; const prog = { a1: 1450.5, a4: 6120.0, a3: 26640.0 }; const ger = { a1: 1394.0, a4: 6358.6, a3: 25627.6 }; const tek = { a1: -107400, a4: 61200, a3: -366100 };
+  const T = (o) => uyeler.reduce((t, k) => t + o[k], 0);
+  const kalemler = [{ kod: "satis_geliri", ad: "Enerji satışı", tutar_tl: Math.round(T(ger) * 2000), nitelik: "sozlesme_tahmini", taban: "pozisyon_tarife", toplanir: true },
+    { kod: "dengesizlik", ad: "Enerji dengesizlik tutarı (bağımsız santral toplamı)", tutar_tl: T(tek), nitelik: belirsiz ? "senaryo" : "hesaplanan", taban: "edt_brut", toplanir: true },
+    { kod: "kupst", ad: "KGÜP sapma tutarı", tutar_tl: -41200, nitelik: "hesaplanan", taban: "kupst", toplanir: true }];
+  if (tur !== "isletme") kalemler.push({ kod: "ucret", ad: tur === "dsg" ? "DSG yönetim ücreti" : "Toplayıcı hizmet bedeli", tutar_tl: -Math.round(T(ger) * 1.5), nitelik: d === "sozlesme_yok" ? "senaryo" : "sozlesme_tahmini", taban: "sozlesme", toplanir: true });
+  const bakislar = tur === "isletme" ? null : { tek_basina_H_tl: T(tek), kural_H_tl: tur === "dsg" ? -318900 : -352600, netlesme_farki_H_tl: tur === "dsg" ? 93400 : 59700, h_disi_tek_basina_tl: -4200, portfoy_dengesizlik_tl: tur === "dsg" ? -323100 : -356800, not: "Tek başına ve grup içi tutarlar aynı saat kümesinde (H)." };
+  const net = kalemler.reduce((t, k) => t + (k.kod === "dengesizlik" && bakislar ? bakislar.portfoy_dengesizlik_tl : k.tutar_tl), 0);
+  const gunluk = Array.from({ length: 30 }, (_, i) => { const g = `${kod.length === 7 ? kod : "2026-10"}-${String(i + 1).padStart(2, "0")}`; const p = T(prog) / 30 * (0.85 + 0.3 * Math.abs(Math.sin(i * 0.7))); const r = p * (i === 13 || i === 21 ? 0.72 : 0.96 + 0.08 * Math.cos(i)); return { gun: g, program_mwh: +p.toFixed(3), gerceklesen_mwh: +r.toFixed(3), sapma_mwh: +(r - p).toFixed(3), saat: 24, eksik: i === 13 }; });
+  return { durum: "ok", portfoy_id: pf.id, portfoy: { ad: pf.ad, tur, dsg_kodu: pf.dsg_kodu }, donem: pfDonem(kod),
+    kpi: { kurulu_mw: +T(mw).toFixed(3), santral: uyeler.length, tam_veri_pct: 99.2, yarin: { p50: 1180.4, p10: 1012.0, p90: 1308.9, dogrulama: d === "kalibre_degil" ? "dogrulanmadi" : "dogrulandi", dogrulama_ad: d === "kalibre_degil" ? "Doğrulanmadı" : "Doğrulandı", kural: "program", neden: null },
+      sapma: { mwh: +(T(ger) - T(prog)).toFixed(1), pct: +((T(ger) - T(prog)) / T(prog) * 100).toFixed(2), karsit_mwh: 477.2 }, dengesizlik: { tl: bakislar ? bakislar.portfoy_dengesizlik_tl : T(tek), tek_basina_tl: bakislar ? T(tek) : null, etiket: bakislar ? "DSG içinde" : "tek başına" } },
+    finans: { gorunum, kismi: { etiket: uyeler.includes("a3") ? "kismi" : "tam", santraller: uyeler.includes("a3") ? ["Karapınar RT-2579"] : [] }, kural_durumu: belirsiz ? "belirsiz_2027" : "gecerli", satis: kalemler[0], kalemler,
+      net: { tutar_tl: net, nitelik: belirsiz ? "senaryo" : "sozlesme_tahmini", etiket: "net" }, toplam: { tutar_tl: net, nitelik: "sozlesme_tahmini" }, nitelik: belirsiz ? "senaryo" : "sozlesme_tahmini",
+      rejimler: { ptf: { tutar_tl: net, santral: uyeler.length, nitelik: "sozlesme_tahmini" } }, kapsam: { santral_saat_kapsam: 744 * uyeler.length - 6, santral_saat_beklenen: 744 * uyeler.length, santral_saat_kapsama_pct: +((744 * uyeler.length - 6) / (744 * uyeler.length) * 100).toFixed(2), saat_tamlik: { tam_santral: uyeler.length - 1, kismi_santral: ["Karapınar RT-2579"], etiket: "kismi" } },
+      bakislar, toplama_girmeyen: [], hesap_durumu: "kismi", kaynak: "kapanis", isaret: "artı = santral lehine", not: gorunum === "performans" ? "İki görünümün toplamı yalnız PTF rejiminde eşittir; aksi durumda fark netleşme payıdır." : null },
+    finans_durumu: "ok", finans_notu: null, uretim: { program_mwh: +T(prog).toFixed(1), gerceklesen_mwh: +T(ger).toFixed(1), sapma_mwh: +(T(ger) - T(prog)).toFixed(1), saat: 744 }, sapma_durumu: "ok", gunluk,
+    santraller: uyeler.map((k) => ({ plant_id: k, ad: PF_AD[k], katilimci: PF_KAT[k], mw: mw[k], program_mwh: prog[k], gerceklesen_mwh: ger[k], sapma_mwh: +(ger[k] - prog[k]).toFixed(1), pay_pct: +(Math.abs(ger[k] - prog[k]) / 1307.5 * 100).toFixed(1), tek_basina_tl: tek[k], nitelik: "hesaplanan", rejim: "ptf", olculen_saat: k === "a3" ? 738 : 744, beklenen_saat: 744, hata: null,
+      uyelik_durumu: k === "a4" ? "bekliyor" : "onaylandi", dogrulama: k === "a4" ? "beyan" : k === "a3" ? "belgeli" : "dogrulandi", segment: "lisansli_serbest" })),
+    eylemler: [{ kod: "sapma_orta", tur: "eylem", tur_ad: "eylem", etiket: "tahmini", etiket_ad: "Tahmini risk", metin: "Yarının taslak programı tahminden %8,0 yüksek. Yeni tahmin 1.180 MWh, taslak 1.283 MWh; bildirim 15:30'da kapanır.", sayfa: "tahminler", dayanak: null },
+      { kod: "belge", tur: "oneri", tur_ad: "öneri", etiket: "bilgi", etiket_ad: "Bilgi", metin: "Kıvanç 2 GES üyeliği onay bekliyor. Üyelik beyanla kayıtlı; dağılım bu üye için sözleşmeye dayalı sayılmıyor.", sayfa: "portfoyler", dayanak: null },
+      { kod: "ofset", tur: "bilgi", tur_ad: "bilgi", etiket: "bilgi", etiket_ad: "Bilgi", metin: "Sapmanın %75'i tek santralde. Karapınar RT-2579'da 12–13 Ekim öğle saatlerinde üretim düşüklüğü var.", sayfa: "finans", dayanak: null }],
+    eylem_notu: null, kural_durumu: belirsiz ? "belirsiz_2027" : "gecerli", belirsiz_gerekce: belirsiz ? "Ocak 2027 için dengesizlik formülü kurum teyidi bekliyor; tutarlar 2026 formülüyle hesaplandı." : null, meta: { surum: "sahte-2026-12-04", gorunum } };
+}
+function pfProgram(pf, hedef) {
+  const d = pfDurum(); const acik = d !== "kalibre_degil"; const gecti = d === "kesim_gecti"; const uyeler = pf.tur === "toplayici" ? ["Edikli GES", "Kıvanç 2 GES"] : ["Karapınar RT-2579", "Kıvanç 2 GES", "Edikli GES"];
+  const yarin = new Date(); yarin.setDate(yarin.getDate() + (hedef === "yarin" ? 1 : 0)); const gun = yarin.toISOString().slice(0, 10);
+  const prof = (h) => Math.max(0, Math.sin(((h - 5.5) / 13.5) * Math.PI)); const kap = { "Karapınar RT-2579": 260, "Kıvanç 2 GES": 52.5, "Edikli GES": 15.23 };
+  const saatlik = Array.from({ length: 24 }, (_, h) => { const p50 = uyeler.reduce((t, a) => t + kap[a] * 0.62 * prof(h), 0); return { saat: `${gun}T${String(h).padStart(2, "0")}:00+03:00`, p50: +p50.toFixed(3), p10: +(p50 * 0.84).toFixed(3), p90: +(p50 * 1.12).toFixed(3), taslak: +(p50 * 1.087).toFixed(3), ptf: +(1900 + 900 * prof(h) - 300 * (h > 11 && h < 15 ? 1 : 0)).toFixed(2), ptf_tahmin: h >= 12 }; });
+  const S = (k) => +saatlik.reduce((t, s) => t + s[k], 0).toFixed(3);
+  const sec = { taslak: 1, sapanlar: 0.96, ortanca: 0.92, temkinli: 0.95 }; const ad = { taslak: "Mevcut taslak", sapanlar: "Yalnız sapan santraller", ortanca: "Tüm santrallerde ortanca", temkinli: "Kural tabanlı temkinli (P45)" };
+  const senaryolar = acik ? Object.keys(sec).map((kod) => { const b = -Math.round(186000 * sec[kod] + (kod === "temkinli" ? 2800 : 0)); return { kod, ad: ad[kod], beklenen_tl: b, p10_tl: Math.round(b * 0.55), p90_tl: Math.round(b * 1.6), p50_tl: Math.round(b * 0.98), kayip_tl: Math.round(b * 0.9), kupst_tl: Math.round(b * 0.1), netlesme_farki_tl: pf.tur === "dsg" ? 12400 : 0,
+    santral: uyeler.map((a) => { const t = +saatlik.reduce((x, s) => x + s.taslak * kap[a] / uyeler.reduce((q, z) => q + kap[z], 0), 0).toFixed(3); const sn = kod === "taslak" ? t : +(t / 1.087 * (kod === "temkinli" ? 0.97 : 1)).toFixed(3); return { ad: a, plant_id: { "Edikli GES": "a1", "Kıvanç 2 GES": "a4", "Karapınar RT-2579": "a3" }[a], taslak_mwh: t, senaryo_mwh: sn, degisen_saat: kod === "taslak" ? 0 : kod === "sapanlar" && a === "Edikli GES" ? 0 : 13, kupst_tl: -1200 }; }) }; }) : null;
+  const programlar = acik ? Object.fromEntries(Object.keys(sec).map((kod) => [kod, Object.fromEntries(uyeler.map((a) => [a, saatlik.map((s) => +(s.taslak * kap[a] / uyeler.reduce((q, z) => q + kap[z], 0) * (kod === "taslak" ? 1 : 1 / 1.087 * (kod === "temkinli" ? 0.97 : 1))).toFixed(3))]))])) : undefined;
+  const son = new Date(yarin); son.setDate(son.getDate() - 1); son.setHours(15, 30, 0, 0);
+  const kalan = gecti ? 0 : Math.max(5, Math.round((son.getTime() - Date.now()) / 60000));
+  return { durum: "ok", portfoy_id: pf.id, portfoy: { ad: pf.ad, tur: pf.tur }, hedef, gun, tz: "Europe/Istanbul", kural: "program", kural_ad: "Program kuralı (kesim öncesi son tahmin)", santral: uyeler.length, tahmin_yok: [],
+    kesim: { son: son.toISOString(), kalan_dk: kalan, gecti, dayanak: "DUY m.69 (15:30)", hedef_gun: gun, gun_ici: gecti ? { acik: true, teslimat: `${gun}T15:00+03:00`, dakika_kaldi: 40 } : null }, motor: pf.tur === "isletme" ? "analitik" : pf.tur, n_senaryo: 600, tohum: 0,
+    beklenti: { p50_mwh: S("p50"), taslak_mwh: S("taslak"), fark_mwh: +(S("p50") - S("taslak")).toFixed(3), araliklar_mwh: { bagimsiz: { p10: +(S("p50") * 0.9).toFixed(3), p90: +(S("p50") * 1.07).toFixed(3) }, bagimlilikli: { p10: S("p10"), p90: S("p90") }, naif: { p10: +(S("p50") * 0.78).toFixed(3), p90: +(S("p50") * 1.19).toFixed(3) } }, not: "Günlük aralıklar saatlik uçların toplamıdır (sınır)." },
+    guven: { kural: "program", kural_ad: "Program kuralı", ufuk_gun: 1, sinav_saatlik: acik ? { pct: 81.4, gun: 45 } : { pct: 92.0, gun: 45 }, sinav_gunluk: acik ? { pct: 84.4, gun: 45 } : { pct: 86.7, gun: 45 }, ort_rho: 0.47, rho_durum: "yeterli", rho_n_gun: 41,
+      kosul: { kural_ufuk: true, saatlik: acik, gunluk: true }, acik, neden: acik ? null : "saatlik aralık sınavı %92,0, kabul bandı dışında (%70–%90)", nominal_not: "Aralık nominal %80 kapsama hedefiyle kurulur.", sinav_zamani: "2026-12-04T00:52:00+03:00" },
+    saatlik, taslak_kaynak: Object.fromEntries(uyeler.map((a) => [a, { bildirilen_saat: 24, p50_saat: 0, kaynak: "bildirilen" }])), fiyat: { etiket: "karışık: 12 saat PTF tahmini", epias_saat: 12, ptf_tahmin_saat: 12 },
+    rho: { santraller: uyeler, matris: uyeler.map((a, i) => uyeler.map((b, j) => (i === j ? 1 : [[1, 0.47, 0.38], [0.47, 1, 0.62], [0.38, 0.62, 1]][i][j]))), yontem: "büzülmüş korelasyon" },
+    senaryolar, tercih: acik ? { en_dusuk: "ortanca", guclu: false, fark_tl: 7440, yayilim_tl: 180000, metin: "Seçenekler arasındaki fark senaryo yayılımına göre küçük; güçlü tercih yok. Fark senaryo farkıdır, kazanç vaadi değildir." } : null, duyarlilik: null,
+    secenek_programlari: programlar, senaryo_saatleri: acik ? saatlik.map((s) => s.saat) : undefined,
+    meta: { surum: "sahte-2026-12-04", taslak: "bildirilen KGÜP", karar: "Karar desteğidir; PVQuant KGÜP bildirmez, teklif vermez, EPİAŞ/TPYS'ye yazmaz.", fark: "Seçenekler arasındaki fark senaryo farkıdır, kazanç vaadi değildir.", tl_yok_nedeni: acik ? undefined : "saatlik aralık sınavı %92,0, kabul bandı dışında (%70–%90)" } };
+}
+function pfNetlesme(pf, kod, anahtar) {
+  const d = pfDurum(); const belirsiz = d === "belirsiz_2027" || kod.startsWith("2027"); const ortak = { durum: "ok", portfoy_id: pf.id, tur: pf.tur, donem: pfDonem(kod), kural_durumu: belirsiz ? "belirsiz_2027" : "gecerli", belirsiz_gerekce: belirsiz ? "Ocak 2027 için dengesizlik formülü kurum teyidi bekliyor." : null };
+  if (pf.tur !== "dsg" && pf.tur !== "toplayici") return { ...ortak, bakislar: null, saat_kumesi: null, kaynak: null, dagilim: null, kurallar: [], mutabakat: { durum: "uygulanmaz" }, aciklama: "Analitik portföyde mevzuat ilişkisi yoktur: dengesizlik üyelerde tek başına uzlaştırılır; netleşme yalnız DSG ya da toplayıcı portföyünde hesaplanır.", meta: { surum: "sahte" } };
+  const dsg = pf.tur === "dsg"; const sozAnahtar = d === "sozlesme_yok" ? null : dsg ? "sabit_pay" : "sapma"; const a = anahtar || sozAnahtar || "sapma";
+  const uy = dsg ? [["Karapınar RT-2579", "a3", -366100, 60], ["Kıvanç 2 GES", "a4", 61200, 25], ["Edikli GES", "a1", -107400, 15]] : [["Edikli GES", "a1", -107400, 70], ["Kıvanç 2 GES", "a4", 61200, 30]];
+  const grup = dsg ? -120400 : -352600; const pay = (i, p) => (a === "esit" ? 100 / uy.length : a === "uretim" ? [60, 25, 15][i] * 1.02 - 1.2 : a === "sapma" ? [68, 12, 20][i] : p);
+  const uyeler = uy.map(([ad, pid, tek, p], i) => { const py = +pay(i, p).toFixed(1); const dag = Math.round(grup * py / 100) + (dsg ? Math.round(tek * 0.52) : 0) - 2100; return { santral: ad, plant_id: pid, tek_basina_tl: tek, pay_pct: py, dagitilan_tl: dag, fark_tl: tek - dag, kupst_tl: [-38600, 0, -2600][i], ucret_tl: [-600, -250, -150][i], durum: "ok" }; });
+  return { ...ortak, bakislar: { tek_basina_H_tl: uy.reduce((t, u) => t + u[2], 0), kural_H_tl: dsg ? -318900 : -352600, netlesme_farki_H_tl: dsg ? 93400 : 59700, h_disi_tek_basina_tl: -4200, portfoy_dengesizlik_tl: dsg ? -323100 : -356800, not: "Aynı saat kümesinde (H)." },
+    saat_kumesi: { h_saat: 738, h_disi_saat: 6, beklenen_saat: 744, eksik_saat: { "Karapınar RT-2579": 6 }, h_disi_uye: { "Edikli GES": -2100, "Kıvanç 2 GES": -2100 } },
+    kaynak: { esik: dsg ? (belirsiz ? 0.049 : 0.05) : null, esik_kaynak: dsg ? (belirsiz ? "Karar 15046 (RG 05.12.2026-33451), 1.1.2027'den %4,9" : "Karar 13869 (2026, doğrulandı)") : null, esik_dilimleri: [], asim_tl: dsg ? -198500 : null, grup_tl: grup, kupst_tl: -41200, karsit_mwh: 477.2, dagitilamayan_tl: 0, uyarilar: [] },
+    dagilim: { anahtar: a, anahtar_ad: a, sozlesme_anahtari: sozAnahtar, nitelik: "senaryo", etiket: "Varsayımsal maliyet dağılımı", durum: "ok", dagitilamayan_tl: 0,   // Kıvanç 2 GES onay bekliyor → dağılım varsayımsal (sözleşme anahtarıyla bile)
+      nedenler: sozAnahtar && a === sozAnahtar ? ["Sözleşmedeki anahtar uygulanıyor; Kıvanç 2 GES üyeliği onay beklediği için (beyan) dağılım varsayımsal sayılır."] : ["Sözleşmede olmayan anahtarla karşılaştırma görünümü; kaydedilmez."], uyeler, kontrol: { pay_toplami: 1 } },
+    sozlesme: sozAnahtar ? { id: "s1", tur: dsg ? "dsg_uyelik" : "toplayici", gecerli_bas: "2026-01-01", gecerli_bit: "2026-12-31", dogrulama: "dogrulandi", dogrulama_ad: "Doğrulandı", dagilim_etiketi: "Sözleşmeye dayalı dağılım", onay_durumu: "onaylandi", dagitim_yontemi: sozAnahtar } : null,
+    kurallar: [...(dsg ? [{ kod: "dsg.esik", ad: "DSG üye eşiği", esik: belirsiz ? 0.049 : 0.05, esik_kaynak: belirsiz ? "Karar 15046; 1 Oca 2027'den" : "Karar 13869; 1 Oca 2026'dan", belirsiz_2027: false }] : []),
+               ...(belirsiz ? [{ kod: "edt.formul_2027", ad: "Dengesizlik formülü (1 Ocak 2027 sonrası)", etiket: "2026 formülüyle ön hesap", kaynak: "1.1.2027 dengesizlik formülü için kurum teyidi bekleniyor; tutarlar 2026 formülüyle hesaplanır", belirsiz_2027: true }] : [])], mutabakat: { durum: "yok", not: "EPİAŞ uzlaştırma bildirimiyle mutabakat ayrı adım (resmî belge yüklenince)." },
+    notlar: ["Tutarlar PVQuant'ın yürürlükteki kuralla yeniden hesabıdır; EPİAŞ uzlaştırma sonucu ya da DSG faturası değildir."], fiyat: { epias_saat: 744, senaryo_saat: 0 }, meta: { surum: "sahte", gorunurluk: rolOku() === "viewer" ? "s0:f1" : "s1:f1" } };
+}
+function pfUyelik(pf) {
+  const d = pfDurum(); const gorur = rolOku() !== "viewer"; const dsg = pf.tur === "dsg";
+  const parca = (id, bas, bit, durum, dogrulama, kaynak, ad = pf.ad, bu = true, tur = pf.tur) => ({ uyelik_id: id, bas, bit, durum, dogrulama, dogrulama_etkin: dogrulama, kaynak, portfoy_ad: ad, tur, bu_portfoy: bu });
+  const uyelikler = [
+    { plant_id: "a3", santral: "Karapınar RT-2579", katilimci: "KALYON-ENJ", uevcb: "40W0000000123457", segment: "lisansli_yekdem", kapasite_kwp: 260000, etkin: true, parcalar: [parca("u3", "2026-09-01", null, "onaylandi", "belgeli", "beyan")] },
+    { plant_id: "a4", santral: "Kıvanç 2 GES", katilimci: "KIVANC-ENJ", uevcb: null, segment: "lisansli_serbest", kapasite_kwp: 52500, etkin: true, parcalar: [parca("u2", "2026-02-01", null, "bekliyor", "beyan", "beyan")] },
+    { plant_id: "a1", santral: "Edikli GES", katilimci: "SELCUKLU-ENJ", uevcb: "40W0000000123456", segment: "lisansli_serbest", kapasite_kwp: 15230, etkin: true, parcalar: [parca("u0", "2026-01-01", "2026-07-01", "onaylandi", "dogrulandi", "belge", "Önceki DSG", false, "dsg"), parca("u1", "2026-07-01", null, "onaylandi", "dogrulandi", "belge")] }];
+  const soz = d === "sozlesme_yok" ? null : { id: "s1", tur: dsg ? "dsg_uyelik" : "toplayici", gecerli_bas: "2026-01-01", gecerli_bit: "2026-12-31", dogrulama: "dogrulandi", dogrulama_ad: "Doğrulandı", dagilim_etiketi: "Sözleşmeye dayalı dağılım", onay_durumu: "onaylandi", dagitim_yontemi: dsg ? "sabit_pay" : "sapma", dengesizlik_sorumlusu: dsg ? "dsg" : "toplayici", belge_adi: "sozlesme-2026.pdf", belge_sha256: "9c1e5a7b2d4f60813b8f6bc9000ebbd5", taraf_a_ad: pf.kurulus_ad, taraf_b_ad: null, parametreler_json: { paylar: dsg ? { a3: 0.6, a4: 0.25, a1: 0.15 } : { a1: 0.7, a4: 0.3 }, ucret_tl_mwh: 1.5 } };
+  const suz = (z) => (z == null ? null : gorur ? z : { id: z.id, tur: z.tur, gecerli_bas: z.gecerli_bas, gecerli_bit: z.gecerli_bit, dogrulama: z.dogrulama, dogrulama_ad: z.dogrulama_ad, dagilim_etiketi: z.dagilim_etiketi, onay_durumu: z.onay_durumu });
+  const haz = pf.tur === "isletme" ? ["uyelik_onayli", "sozlesme_dogrulandi", "sozlesme_onayli", "katilimci_kodu", "uevcb", "dagitim_anahtari", "sorumlu", "ay_basi"].map((k) => ({ kod: k, ad: k, durum: "uygulanmaz", aciklama: "analitik portföy" }))
+    : [{ kod: "uyelik_onayli", ad: "Bütün üyelikler onaylı", durum: "eksik", aciklama: "onay bekleyen: Kıvanç 2 GES" }, { kod: "sozlesme_dogrulandi", ad: "Sözleşme doğrulanmış ve belgeli", durum: soz ? "tamam" : "eksik", aciklama: soz ? null : "doğrulanmış ve belgeli sözleşme yok" },
+      { kod: "sozlesme_onayli", ad: "Sözleşme onaylı", durum: soz ? "tamam" : "eksik", aciklama: soz ? null : "sözleşme yok" }, { kod: "katilimci_kodu", ad: "Her üyede piyasa katılımcısı kodu", durum: "tamam", aciklama: null }, { kod: "uevcb", ad: "Her üyede UEVÇB kodu", durum: "eksik", aciklama: "UEVÇB kodu eksik: Kıvanç 2 GES" },
+      { kod: "dagitim_anahtari", ad: "Dağılım anahtarı sözleşmede", durum: soz ? "tamam" : "eksik", aciklama: soz ? null : "sözleşmede dağılım anahtarı yok (varsayımsal sapma anahtarı)" }, { kod: "sorumlu", ad: "Dengesizlik sorumlusu sözleşmede", durum: soz ? "tamam" : "eksik", aciklama: soz ? null : "sözleşmede dengesizlik sorumlusu yok (beyan yolu)" }, { kod: "ay_basi", ad: "Üyelikler ay başında başlıyor/bitiyor", durum: "tamam", aciklama: null }];
+  return { durum: "ok", portfoy_id: pf.id, portfoy: { ad: pf.ad, tur: pf.tur, gecerli_bas: pf.gecerli_bas, gecerli_bit: pf.gecerli_bit }, uyelikler: pf.tur === "toplayici" ? uyelikler.slice(1) : uyelikler, sozlesme: pf.tur === "isletme" ? null : suz(soz), sozlesmeler: gorur && soz ? [soz] : gorur ? [] : null, sozlesme_gorunur: gorur, hazirlik: haz,
+    gecmis: [{ id: 41, zaman: "2026-12-02T16:42:00+03:00", eylem: "sozlesme_karar", nesne_tur: "ticari_sozlesme", nesne_id: "s1", aktor_id: "k1", aktor_eposta: "a.yilmaz@example.com", ayrinti: { karar: "onaylandi" } },
+      { id: 37, zaman: "2026-11-28T10:05:00+03:00", eylem: "uyelik_ekle", nesne_tur: "portfoy_uyelik", nesne_id: "u2", aktor_id: "k2", aktor_eposta: "s.demir@example.com", ayrinti: { santral: "Kıvanç 2 GES", onay_durumu: "bekliyor" } },
+      { id: 29, zaman: "2026-11-06T11:18:00+03:00", eylem: "sozlesme_guncelle", nesne_tur: "ticari_sozlesme", nesne_id: "s1", aktor_id: "k1", aktor_eposta: "a.yilmaz@example.com", ayrinti: { alan: "paylar" } }],
+    meta: { surum: "sahte", gorunurluk: gorur ? "s1:f1" : "s0:f1", bugun: new Date().toISOString().slice(0, 10) } };
+}
+function pfSantralProgrami(pf, kod) {
+  const h = pfProgram(pf, "yarin"); if (!h.senaryolar) return { durum: "yok", neden: h.meta.tl_yok_nedeni, kod };
+  const progs = h.secenek_programlari[kod]; if (!progs) return null;
+  const sec = h.senaryolar.find((s) => s.kod === kod); const pid = Object.fromEntries(sec.santral.map((s) => [s.ad, s.plant_id]));
+  return { durum: "ok", kod, ad: sec.ad, gun: h.gun, tz: h.tz, yazma: "hayır — taslak; bildirim yalnız KGÜP sayfasında kullanıcı eliyle", santraller: Object.entries(progs).map(([a, v]) => ({ ad: a, plant_id: pid[a], toplam_mwh: +v.reduce((t, x) => t + (x ?? 0), 0).toFixed(3), saatlik: h.senaryo_saatleri.map((s, i) => ({ saat: s, mwh: v[i] })) })), meta: { surum: "sahte", karar: h.meta.karar } };
+}
+function portfoyRotasi(yol, url, yanit, req) {
   if (yol === "/v1/portfoyler") return yanit(200, { portfoyler: PF_LISTE });
+  // Faz 3 tur 2 P7: karar / kapat (POST) — yanıt güncellenen kaydın onay durumu; sahte: her zaman başarılı (viewer 403)
+  if (req && req.method === "POST") {
+    const k = /^\/v1\/(?:portfoyler\/[^/]+\/uyeler|sozlesmeler)\/([^/]+)\/(karar|kapat)$/.exec(yol);
+    if (k) { let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; } if (rolOku() === "viewer") return yanit(403, { detail: "yazma yetkisi gerekir" }); if (k[2] === "karar" && b.karar !== "geri_cekildi" && rolOku() !== "admin") return yanit(403, { detail: "onay ve ret için admin gerekli" }); yanit(200, { id: k[1], onay_durumu: k[2] === "karar" ? b.karar : "onaylandi", gecerli_bit: b.gecerli_bit ?? null, gecmis_duzeltme: null }); }); return true; }
+  }
   if (yol === "/v1/kuruluslar") return yanit(200, { kuruluslar: [{ id: "k1", ad: "Anadolu DSG Yönetim A.Ş.", tur: "dsg_yoneticisi", epias_kodu: null, aktif: true }, { id: "k2", ad: "Güneş Toplayıcı Ltd.", tur: "toplayici", epias_kodu: null, aktif: true }] });
   if (yol === "/v1/sozlesmeler") return yanit(200, { sozlesmeler: url.searchParams.get("portfoy_id") === "pf-dsg" ? PF_SOZ : [] });
   const m = /^\/v1\/portfoyler\/([^/]+)(?:\/(.*))?$/.exec(yol);
@@ -189,6 +318,12 @@ function portfoyRotasi(yol, url, yanit) {
   if (uc === "revizyon") return yanit(200, pfRevizyon(url.searchParams.get("hedef") ?? "yarin"));
   if (uc === "finansal-etki") return yanit(200, pfFinans(kod));
   if (uc === "gecmis") return yanit(200, { kayitlar: [] });
+  // Faz 3 tur 2 P6/P7: alan uçları
+  if (uc === "genel") return yanit(200, pfGenel(pf, kod, url.searchParams.get("gorunum") ?? "nakit"));
+  if (uc === "program") return yanit(200, pfProgram(pf, url.searchParams.get("hedef") ?? "yarin"));
+  if (uc === "netlesme") return yanit(200, pfNetlesme(pf, kod, url.searchParams.get("anahtar")));
+  if (uc === "uyelik") return yanit(200, pfUyelik(pf));
+  { const sm = /^senaryo\/([^/]+)\/santral-programi$/.exec(uc); if (sm) { const r = pfSantralProgrami(pf, decodeURIComponent(sm[1])); return r ? yanit(200, r) : yanit(422, { detail: "kod taslak|sapanlar|ortanca|temkinli" }); } }
   return yanit(404, { detail: "uç yok" });
 }
 
@@ -230,6 +365,16 @@ function finansal(kod, senaryo) {
       senaryo: senaryo ? { pozisyon: { kaynak: "uretim", sabit_mwh: null }, etiket: "üretildiği kadar satış", not: "Senaryo hesabı: santral ayarındaki pozisyon yerine seçilen pozisyonla; kaydedilmez, resmî değerlerin yerine geçmez." } : null, isaret: "artı = santral lehine (alacak), eksi = santral aleyhine (borç)" } };
 }
 const SAAT = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0") + ":00");
+/** UI03 (24.12.2026) veri tutarlılığı: saat × ay matrisi fiziksel sınırlara uyar. Eski üretici iki yerde tutarsızdı: (1) yaz öğlesinde hücre AC sınırını aşıyordu
+ *  (Edikli: Temmuz 12:00 = 13.098 kW, AC sınırı 12.000 kW; Haziran–Ağustos 11:00–13:00 arası dokuz hücre); (2) «toplam» satırı hücrelerden bağımsız 1.800.000 kWh/gün
+ *  tepe değeriyle üretiliyordu (12 MW santralin günlük üst sınırı 288.000 kWh). Sözleşme (ozet_service.saat_ay_matrisi): hücre = o ay ve saatin ortalama gücü (kW),
+ *  toplam = saat ortalamalarının sütun toplamı (tipik günün kWh'i). Hücre artık min(AC, …), toplam hücrelerin toplamı. */
+function saatAyMatrisi(kwp, ac) {
+  const mevsim = (m) => 0.55 + 0.45 * (1 + Math.sin((m - 3) / 12 * 2 * Math.PI)) / 2;
+  const hucreler = SAAT.map((_, s) => Array.from({ length: 12 }, (_, m) => PROFIL[s] === 0 ? null : Math.min(ac, Math.round(PROFIL[s] * kwp * mevsim(m)))));
+  const toplam = Array.from({ length: 12 }, (_, m) => hucreler.reduce((t, satir) => t + (satir[m] ?? 0), 0));
+  return { saatler: SAAT, hucreler, toplam, birim: "kW", tz: "Europe/Istanbul" };
+}
 const GUNLER30 = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 9, 23) - (29 - i) * 86400e3).toISOString().slice(0, 10));
 // v2.544: veri_yolu_service.VERI_YOLLARI ile birebir
 const YOLLAR = [{"tur": "scada_dosya", "etiket": "SCADA / izleme dosyası yükleme (CSV, XLSX)", "kisa": "SCADA dosyası", "durum": "mevcut", "yon": "dosya", "tur_etiketi": "dosya kaynağı", "gerekenler": ["Saatlik ya da daha sık dışa aktarım dosyası", "Veri yükleme sihirbazında kolon eşlemesi (bir kez)", "Düzenli yükleme ya da otomatik dışa aktarım klasörü"], "not": "Bugün tüm segmentlerde çalışan yol. Dosya tabanlıdır: veri yüklediğiniz güne kadar gelir, sürekli bağlantı değildir. Cihaz/invertör bazlı geniş tablolar toplanarak alınır.", "durum_etiketi": "uygulamada mevcut", "yetenekler": {"yapilandirma": "Veri yükleme sihirbazı (kolon eşlemesi)", "sinama": null, "veri_okuma": true, "duzenli_cekis": false, "dogrulama": "canli", "ozet": "Dosya yükleyince veri gelir; sürekli bağlantı değildir.", "sinama_etiketi": "sınama yok", "dogrulama_etiketi": "üretimde çalışıyor"}}, {"tur": "epias_seffaflik", "etiket": "EPİAŞ Şeffaflık gerçek zamanlı üretim (lisanslı tesis)", "kisa": "EPİAŞ Şeffaflık", "durum": "mevcut", "yon": "api", "tur_etiketi": "platform bağlantısı", "gerekenler": ["Şeffaflık Platformu santral kimliği (Santral ayarları › EPİAŞ)", "Platform düzeyinde EPİAŞ kimliği (PVQuant'ta tanımlı)"], "not": "Saatlik gerçekleşen üretim her gece çekilir; SCADA yüklemesi varsa o önceliklidir. Yalnız lisanslı tesislerde.", "durum_etiketi": "uygulamada mevcut", "yetenekler": {"yapilandirma": "Santral ayarları › EPİAŞ santral kimliği", "sinama": null, "veri_okuma": true, "duzenli_cekis": true, "dogrulama": "canli", "ozet": "Her gece bir önceki günlerin üretimi çekilir (lisanslı tesis).", "sinama_etiketi": "sınama yok", "dogrulama_etiketi": "üretimde çalışıyor"}}, {"tur": "sayac_dosya", "etiket": "Sayaç dosyası (OSOS / MASS / EPYS dışa aktarımı)", "kisa": "Sayaç dosyası", "durum": "mevcut", "yon": "dosya", "tur_etiketi": "dosya kaynağı", "gerekenler": ["Dağıtım şirketi OSOS portalı, MASS ya da EPYS'den dönem dosyası", "Sayaç türü beyanı (Sayaç sayfası)"], "not": "Uzlaştırma girdisi ve SCADA–sayaç kıyası için; Sayaç sayfasından yüklenir. Dosya tabanlıdır.", "durum_etiketi": "uygulamada mevcut", "yetenekler": {"yapilandirma": "Sayaç sayfası › dosya yükleme", "sinama": null, "veri_okuma": true, "duzenli_cekis": false, "dogrulama": "canli", "ozet": "Dönem dosyası yüklenince sayaç verisi gelir.", "sinama_etiketi": "sınama yok", "dogrulama_etiketi": "üretimde çalışıyor"}}, {"tur": "inverter_bulut_api", "etiket": "İnverter bulutu API (FusionSolar, SolarEdge, SolisCloud, iSolarCloud, Growatt)", "kisa": "İnverter bulutu API", "durum": "kurulmadi", "yon": "api", "tur_etiketi": "bulut bağlantısı", "gerekenler": ["Üretici portalında yalnızca okuma izinli API hesabı / Northbound anahtarı", "Sahip onayı ve varsa veri erişim bedeli", "Santral ve cihaz kimlikleri (inverter listesi)", "Örnek 48 saatlik çıktı (alan adları, zaman dilimi, birimler)", "Alarm/durum kodu sözlüğü (inverter alarmlarının ortak kategoriye eşlenmesi için)"], "not": "Beş bulut bağlantısı üreticilerin herkese açık belgelerine göre hazırlandı: Huawei FusionSolar (Northbound), SolarEdge V2 (filo anahtarı), SolisCloud, Sungrow iSolarCloud, Growatt OpenAPI v1. Anahtarla sınanabilir; sahibin iki onayıyla kimlik şifreli saklanır ve saatlik üretim düzenli çekilir; çekilen saatler birim doğrulanana kadar yalnız ham tabloda kalır. Hiçbiri gerçek hesapla doğrulanmadı. SolarEdge V1 API 3 Kasım 2026'da kapandı; devre dışı. GoodWe, Deye/Solarman ve Sofar anahtar ve örnek çıktı gelince.", "durum_etiketi": "bağlantı henüz kurulmadı", "yetenekler": {"yapilandirma": "Sağlayıcı seçimi; kimlik sınamada kullanılır, yalnız iki onayla şifreli saklanır", "sinama": "kimlik", "veri_okuma": true, "duzenli_cekis": true, "dogrulama": "sahte", "ozet": "Beş bulut için giriş ve santral listesi sınanır; kimlik kaydedilince saatlik üretim düzenli çekilir. Çekilen saatler önce ham kalır, birim doğrulanınca kaynak kıyasına yazılır. SolarEdge V1 kapandı (devre dışı).", "sinama_etiketi": "kimlikle sınama (giriş + santral listesi)", "dogrulama_etiketi": "gerçek cihaz/hesapla doğrulanmadı"}}, {"tur": "modbus_sunspec", "etiket": "Modbus TCP / SunSpec (inverter, enerji sayacı, kirlenme sensörü)", "kisa": "Modbus TCP / SunSpec", "durum": "kurulmadi", "yon": "protokol", "tur_etiketi": "saha protokolü", "gerekenler": ["Saha ağına yalnızca okuma erişimi (VPN ya da ağ geçidi), IP:port ve birim kimliği", "Kayıt haritası: SunSpec model numaraları ya da üretici Modbus tablosu", "Sahip onayı ve yazma kapalı siber güvenlik politikası", "Sorgu periyodu ve sayaç/sensör listesi"], "not": "SolarPower Europe O&M v6.0 kirlenme sensörü ve enerji sayacı için Modbus önerir (öneri, zorunluluk değil). Cihaz adresi girilip yalnızca okuma onayı verilince bağlantı sınanabilir; «düzenli veri çekişini başlat» ile saatlik veri alınır. Kayıt haritası: SunSpec (1xx ve 7xx modelleri otomatik keşif) ya da üretici haritası (Huawei SmartLogger santral toplamı, Sungrow dizi inverteri, Growatt). Üretici haritaları herkese açık belgeden yazıldı; gerçek cihazla doğrulanmadı.", "durum_etiketi": "bağlantı henüz kurulmadı", "yetenekler": {"yapilandirma": "Cihaz adresi, port, birim kimliği", "sinama": "okuma", "veri_okuma": true, "duzenli_cekis": true, "dogrulama": "sahte", "ozet": "Sınamada ölçüm okunur (SunSpec 1xx/7xx ya da Huawei/Sungrow/Growatt haritası); «düzenli veri çekişini başlat» ile tam saatler üretim serisine, kısmi saatler yalnız kaynak kıyasına yazılır; gerçek cihazla doğrulanmadı.", "sinama_etiketi": "yalnızca okuma sınaması (anlık ölçüm)", "dogrulama_etiketi": "gerçek cihaz/hesapla doğrulanmadı"}}, {"tur": "iec104", "etiket": "IEC 60870-5-104 (SCADA / PPC)", "kisa": "IEC 60870-5-104", "durum": "kurulmadi", "yon": "protokol", "tur_etiketi": "saha protokolü", "gerekenler": ["TEİAŞ/EDAŞ RTU hattından AYRI, yalnızca okuma istemci bağlantısı (sahibin SCADA ya da kayıt cihazı)", "İstasyonda PVQuant için tanımlanmış ayrı istemci yuvası (ikinci istemci birincil SCADA oturumunu düşürmesin)", "ASDU adresi ve bilgi nesnesi (IOA) listesi", "İşletmeci ve sahip yazılı onayı"], "not": "RTU → TEİAŞ/EDAŞ hattına dokunulmaz; PVQuant yalnız ayrı bir izleme istemcisi olabilir. Adres girilip onay verilince varsayılan sınama yalnız TCP bağlantısıdır; IEC 104 STARTDT yalnız sahibin «ayrı istemci yuvası tanımlandı» onayıyla gönderilir, çünkü ikinci bir istemcinin STARTDT'si bazı istasyonlarda mevcut SCADA oturumunu düşürebilir. Komut ve veri okuma yok; veri çekişi için ASDU adresi ve bilgi nesnesi listesi gerekir.", "durum_etiketi": "bağlantı henüz kurulmadı", "yetenekler": {"yapilandirma": "İstasyon adresi, port", "sinama": "ulasilabilirlik", "veri_okuma": false, "duzenli_cekis": false, "dogrulama": "sahte", "ozet": "Varsayılan sınama yalnız TCP bağlantısı; STARTDT yalnız sahibin ayrı istemci yuvası onayıyla. Komut gönderilmez, veri okunmaz.", "sinama_etiketi": "ulaşılabilirlik sınaması (TCP; STARTDT yalnız onayla; veri okunmaz)", "dogrulama_etiketi": "gerçek cihaz/hesapla doğrulanmadı"}}, {"tur": "opc_ua", "etiket": "OPC UA (SCADA sunucusu)", "kisa": "OPC UA", "durum": "kurulmadi", "yon": "protokol", "tur_etiketi": "saha protokolü", "gerekenler": ["OPC UA uç noktası ve yalnızca okuma kullanıcı/sertifika", "Düğüm (node) listesi: güç, enerji, ışınım, sıcaklık", "Sahip onayı"], "not": "Saha SCADA'sı destekliyorsa en temiz yol; yazma kapalı. OPC UA istemcisi için ayrı bir kitaplık kararı gerekir (bağımlılık eklenmedi); uç nokta ve sertifika gelince.", "durum_etiketi": "bağlantı henüz kurulmadı", "yetenekler": {"yapilandirma": null, "sinama": null, "veri_okuma": false, "duzenli_cekis": false, "dogrulama": "yok", "ozet": "İstemci kitaplığı kararı bekliyor; sınama ve veri okuma yok.", "sinama_etiketi": "sınama yok", "dogrulama_etiketi": "uygulanmadı"}}];   // motorla birebir (veri_yolu_service._yol)
@@ -340,7 +485,7 @@ const VERI = {
     katsayilar: { k: 0.03, l: 0.03, k_yon: { acik: 0.06, fazla: 0.03, dengede: 0.03 }, l_yon: { acik: 0.03, fazla: 0.06, dengede: 0.03 }, kupst_n: 0.05, kupst_tolerans: 0.08, kupst_gecersiz_kilma: false, kupst_kaynak: "kural tablosu" },
     fiyat: { epias_saat: 0, senaryo_saat: 2016, yon_varsayilan_saat: 2016, yon_eksik_saat: 0 }, hesaplanamayan_saat: 0, kural_surumu: "edt-2026-V150-edta_ayrik+kupst-14029 | edt-2026-V150-edta_net+kupst-14029",
     kural: { tarih: "2026-10-29", kural_surumu: "edt-2026-V150-edta_ayrik+kupst-14029", rejim: "2026", edt_dayanak: "DUY m.110(1)-(2) (RG 29.12.2025-33122); Karar 14030 (k/l); V = 150 başlangıç; toplama RG 19.10.2026-33405", k: { acik: 0.06, fazla: 0.03, dengede: 0.03 }, l: { acik: 0.03, fazla: 0.06, dengede: 0.03 }, V: 150, B: 100, AFL: 4500, aylik_toplama: "edta_ayrik", kupst_m: 0.08, kupst_n: 0.05, kupst_n_ariza: 0.08, kupst_ariza_esigi: 30, kupst_taban: 750, kupst_net_sapma: false, kupst_birim: "santral", kupst_dayanak: "Karar 14029 Md.2(1)(ç), Md.3(1)", dsg_esik: 0.05, dsg_dayanak: "Karar 13869 (RG 18.10.2025), 1.1.2026'dan %5", belirsiz_2027: false },
-    cozunurluk: { deger: "saatlik", kesinlik: "belirsiz", gecis_hukuki: "2027-01-01", etiket: "Uzlaştırma dönemi ve SMF saatlik. 15 dakikalık uzlaştırma hukuken 1.1.2027 varsayılan (DUY Geçici m.40 altyapı), fiilî başlangıç ilanı bulunamadı (31.10.2026); 15 dk gelince saatlik ortalamayla yaklaşık hesaplanır ve ayrıca etiketlenir." },   // v2.543 (P9)
+    cozunurluk: { deger: "saatlik", kesinlik: "belirsiz", gecis_hukuki: "2028-01-01", etiket: "Uzlaştırma dönemi ve SMF saatlik. 15 dakikalık DGP en erken 1.1.2028'de başlatılabilir (DUY Geçici m.40); bu tarih başlangıç ilanı değildir, fiilî başlangıç ilan edilmedi (22.12.2026). 15 dk gelince saatlik ortalamayla yaklaşık hesaplanır ve ayrıca etiketlenir." },   // v2.543 (P9)
     segment: { segment: "lisansli_serbest", kgup_yukumlu: true, dengesizlik_sahibi: "santral", santral_tasir: true, uevcb: "40X000000000123A",
       depolama: { var: true, guc_mw: 12, kapasite_mwh: 24, konfigurasyon: "ek1a", konfigurasyon_etiketi: "EK-1a — üretim barası; depolama ayrı kolda çift yönlü ölçüyle (Ölçü 2); yükseltici trafo",   // v2.543 (P9): 12 MW bütünleşik, kabul 01.06.2025
         konfigurasyonlar: { ek1a: "EK-1a — üretim barası; depolama ayrı kolda çift yönlü ölçüyle (Ölçü 2); yükseltici trafo", ek1b: "EK-1b — aynı barada birden çok depolama ünitesi, her biri ayrı ölçülü", ek1c: "EK-1c — iki üretim barası, her biri ayrı trafo ve ölçüyle (depolama gücü ≥ üretim ünitesi; bütünleşik tesiste aranmaz)", ek1c_dagitim: "EK-1ç — dağıtım şebekesine bağlantı; yükseltici trafo yok, Ölçü 1 bağlantı noktasında, Ölçü 2 depolama kolunda", ek2: "EK-2 — üretim santrali ve depolama ünitesi ayrı yükseltici trafo ve ayrı ölçülerle şebekeye" },
@@ -350,7 +495,7 @@ const VERI = {
           olcum_notu: "Emre amadelik oranının (%85/%80) hangi veriyle (depolama kolundaki Ölçü 2 sayacı, SCADA ya da bildirim) ve hangi paydayla hesaplandığı Depolama Yönetmeliği, EK'leri ve DUY'da yazmıyor — bulunamadı (31.10.2026). PVQuant oranı hesaplamaz; eşiği, geçerli dönemi ve sonucu (m.81/A(3): o dönemin tüm verişi uzlaştırma dışı) gösterir.",
           dayanak: "DUY m.81/A(2)(b), (3), (4) (ek RG 21.01.2025-32789; değişiklik RG 29.12.2025-33122)", sonuc: "Şart sağlanmayan uzlaştırma döneminde tesisten sisteme verilen enerjinin tamamı uzlaştırmada dikkate alınmaz (YEKDEM'e bedelsiz katkı); verişin sıfır olduğu dönemde uygulanmaz; tespit fatura dönemi bazında.", not: "Kabulden bu yana 2. yıl; %85 eşiği geçerli, %80'e geçiş 01.06.2030." },
         yekdem_notu: "7189 sayılı CK Ek-1 (e): rüzgâr ya da güneşle bütünleşik depolama tesisi 125,00 kr/kWh (taban 5,85 – tavan 7,15 cent), yerli katkı 38,45 kr/kWh 10 yıl — yalnız bütünleşik depolama ünitesinde depolandıktan sonra sisteme verilen enerjiye (dipnot ***). Depolanan ve doğrudan verilen enerjinin ayrımı sayaç akışıyla yapılır; hibrit akış ayrımı PVQuant'ta henüz yok (ilk depolamalı müşteriyle).",
-        smf_cozunurluk: { deger: "saatlik", kesinlik: "belirsiz", gecis_hukuki: "2027-01-01", etiket: "Uzlaştırma dönemi ve SMF saatlik. 15 dakikalık uzlaştırma hukuken 1.1.2027 varsayılan (DUY Geçici m.40 altyapı), fiilî başlangıç ilanı bulunamadı (31.10.2026); 15 dk gelince saatlik ortalamayla yaklaşık hesaplanır ve ayrıca etiketlenir." },
+        smf_cozunurluk: { deger: "saatlik", kesinlik: "belirsiz", gecis_hukuki: "2028-01-01", etiket: "Uzlaştırma dönemi ve SMF saatlik. 15 dakikalık DGP en erken 1.1.2028'de başlatılabilir (DUY Geçici m.40); bu tarih başlangıç ilanı değildir, fiilî başlangıç ilan edilmedi (22.12.2026). 15 dk gelince saatlik ortalamayla yaklaşık hesaplanır ve ayrıca etiketlenir." },
         not: "Hazırlık katmanı: depolama ünitesi beyanı ve kural eşikleri. Emre amadelik oranı, hibrit akış ayrımı ve uzlaştırma dışı veriş hesabı ilk depolamalı müşteriyle gelir. Eşikler ve sonuçlar mevzuat metninden; ölçüm yöntemi ve 15 dakikalık geçiş tarihi belirsiz etiketli." } } },   // p2 için lisanssiz_iletim (aşağıda)
   backtest: { pencere: 8, picp_ham_ort: 0.71, picp_kal_ort: 0.79, hedef: 0.8, hukum: "hedefe yakın", satirlar: Array.from({ length: 8 }, (_, i) => ({ baslangic: GUNLER30[i * 3], n_test: 60 + i, picp_ham: +(0.66 + 0.08 * r(i, 7)).toFixed(2), picp_kal: +(0.76 + 0.06 * r(i, 8)).toFixed(2), bant_ham_n: 0.19, bant_kal_n: 0.23, q_ort: -150 })), kova_sinav: { pencere: 8, hedef: 0.8, hukum: "ufka göre daha iyi", kovalar: [{ kova: "0-24", n: 420, picp_ham: 0.72, picp_tek: 0.78, picp_kova: 0.8 }, { kova: "24-72", n: 410, picp_ham: 0.69, picp_tek: 0.74, picp_kova: 0.79 }] } },
   guvenilirlik: { durum: "ok", n_saat: 1180, gun_sayisi: 58, min_saat: 72, pencere_gun: 60, guvenilirlik: { ham: [0.1, 0.25, 0.5, 0.75, 0.9].map((t) => ({ tau: t, gozlenen: +(t * 0.9 + 0.03).toFixed(3), sapma: 0.02, n: 1180 })), kalibre: [0.1, 0.25, 0.5, 0.75, 0.9].map((t) => ({ tau: t, gozlenen: +(t * 0.98 + 0.008).toFixed(3), sapma: 0.01, n: 1180 })) }, pit: Array.from({ length: 10 }, (_, i) => ({ kutu: `${i * 10}–${i * 10 + 10}`, oran: +(0.08 + 0.04 * r(i, 9)).toFixed(3) })), pit_max_sapma: 0.03, keskinlik: { ham: 0.21, kalibre: 0.23 }, aralik_skoru_n: { ham: 0.071, kalibre: 0.064 }, picp80: { ham: 0.71, kalibre: 0.79 } },
@@ -361,7 +506,12 @@ const VERI = {
     return { saatler, profil, gun_sayisi: 30, ilk_gun: GUNLER30[0], son_gun: GUNLER30[29], sistematik: profil.filter((x) => x.n >= 5 && Math.abs(x.ort_hata_kw) >= 600).map((x) => ({ saat: x.saat, yon: x.ort_hata_kw > 0 ? "fazla" : "eksik", ort_hata_kw: x.ort_hata_kw, n: x.n })),
              esik_kw: 600, metrik: "isaretli_hata", birim: "kW", tz: "Europe/Istanbul" }; })(),
   "hata-dagilimi": { kutular: Array.from({ length: 14 }, (_, i) => ({ lo: -14 + i * 2, hi: -12 + i * 2, adet: Math.round(14 * Math.exp(-((i - 6.5) ** 2) / 8)) })), mu: -0.42, sd: 5.1, ndays: 88, p10: -6.8, p50: -0.3, p90: 5.9, birim: "MWh/gun", kova: "0-24", tz: "Europe/Istanbul" },
-  kalibrasyon: { mode: "C", eta_bos: 0.912, bg: 0.071, fizik_terimleri: { iam: "physical", spektral: "none", kt_referans: "ineichen", kirlenme: "none", kar: "none" }, gecerli_saat: 4812, tarih: "2026-10-01T02:10:00Z", mape_once: 31.2, mape_sonra: 22.6, wmape_once: 24.1, wmape_sonra: 17.3, sapma_once: -8.4, sapma_sonra: -1.4, uyarilar: [] },
+  kalibrasyon: { mode: "C", eta_bos: 0.912, bg: 0.071, fizik_terimleri: { iam: "physical", spektral: "none", kt_referans: "ineichen", kirlenme: "none", kar: "none" }, gecerli_saat: 4812, tarih: "2026-10-01T02:10:00Z", mape_once: 31.2, mape_sonra: 22.6, wmape_once: 24.1, wmape_sonra: 17.3, sapma_once: -8.4, sapma_sonra: -1.4, uyarilar: [],
+    // 08.12 M2 (Adaptif Meteoroloji): meteo künyesi — istenen plan + gerçekleşen kaynaklar/kapsama/denenen/atıf; pencere sınıfı
+    pencere: { sinif: "tarihsel", meteo_kaynak: "cams", nwp_model: "CAMS Radiation (Copernicus) + sıcaklık/rüzgar: nasa-power (kapsama 1.0)" },
+    meteo: { plan: { ghi: "otomatik", temp: "otomatik", wind: "otomatik" }, uygulandi: true, kaynak: "cams", etiket: "CAMS Radiation (Copernicus) + sıcaklık/rüzgar: nasa-power (kapsama 1.0)",
+      kunye: { surum: "M1", plan: { ghi: "otomatik", temp: "otomatik", wind: "otomatik" }, atif: ["cams"],
+        bilesenler: { ghi: { kaynak: "cams", kapsama: 0.992, denenen: ["nwp_arsiv:yok", "cams:ok"] }, temp: { kaynak: "nasa-power", kapsama: 1, denenen: ["nasa-power:tamamlama"] }, wind: { kaynak: "nasa-power", kapsama: 1, denenen: ["nasa-power:tamamlama"] } } } } },
   hijyen: { pencere_gun: 30, son_olcum: "2026-10-22T20:00:00Z", saat: 720, kirpma_saat: 38, kirpma_gun: 9, kisinti_saat: 6, kisinti_gun: 2, kisinti_kayip_kwh: 41200, beklenen_kapsama: 0.97, kisinti_aranabildi: true },
   kayma: { n_saat: 1420, hukum: "uyumlu", gun: 30, baslangic: GUNLER30[0], bitis: GUNLER30[29], kaynak: { egitim: "uzun dönem arşiv", servis: "bölgesel hava tahmini", not: "Aynı saatler eşlendi" }, ozellikler: [["ghi", "Yatay ışınım"], ["temp", "Sıcaklık"], ["wind", "Rüzgâr"], ["cloud", "Bulutluluk"]].map(([ad, et], i) => ({ ad, etiket: et, n: 1420, psi: +(0.03 + 0.05 * r(i, 11)).toFixed(3), ks: +(0.04 + 0.04 * r(i, 12)).toFixed(3), sapma: +((r(i, 13) - 0.5) * 2).toFixed(2), sapma_pct: +((r(i, 14) - 0.5) * 6).toFixed(1), hukum: i === 3 ? "dikkat" : "uyumlu" })) },
   "kayip-agaci": (() => { /* 04.11 v2.531: zincir ardışık — her satırın gireni öncekinin çıkanı; şebeke/PR/özgül satırlardan türetilir (inceleme: not ile tablo çelişiyordu) */
@@ -384,7 +534,7 @@ const VERI = {
     return { durum: "ok", bugun: "2026-11-04", p50_kwh: P50, bankable_hesap_zamani: "2026-10-01T03:00:00Z", bankable_donem: "2006–2025", ilk_yil: 2022, ilk_yil_kaynak: "işletmeye giriş tarihi", n_yil: N, bozunma_yuzde_yil: 0.6, bozunma_kaynak: "ölçüm (yıldan yıla verim kaybı, ±0,50)", butce_kwh_yil: 24000000,
              sigma_1yil: S1, sigma_nyil: +sN.toFixed(4), satirlar, omur_ortalamasi: omur(1), omur_toplami: omur(N), kiyas,
              not: "P-değerleri bankable yıllık beklentinin (uydu türevli ışınım arşivi, fizik modeli) 1 yıllık belirsizliğiyle; n. yıl bozunmayla düşer. Gerçekleşen kıyası hava düzeltmesizdir: o yılın ışınımı uzun dönem ortalamasından sapmışsa oran bunu da içerir; cari yıl iklim ışınım payıyla yıl başından bugüne. Finans raporu için bağımsız doğrulama gerekir." }; })(),
-  "saat-ay-matrisi": { saatler: SAAT, hucreler: SAAT.map((_, s) => Array.from({ length: 12 }, (_, m) => PROFIL[s] === 0 ? null : Math.round(PROFIL[s] * KWP * (0.55 + 0.45 * (1 + Math.sin((m - 3) / 12 * 2 * Math.PI)) / 2)))), toplam: Array.from({ length: 12 }, (_, m) => Math.round(1800000 * (0.55 + 0.45 * (1 + Math.sin((m - 3) / 12 * 2 * Math.PI)) / 2))), birim: "kW", tz: "Europe/Istanbul" },
+  "saat-ay-matrisi": saatAyMatrisi(KWP, AC),
   "gunes-yolu": { lat: 38.41, lon: 34.61, tz: "Europe/Istanbul", yil: 2026, egriler: [["yaz", 75], ["ekinoks", 52], ["kis", 28]].map(([ad, tepe]) => ({ ad, nokta: Array.from({ length: 37 }, (_, i) => [60 + i * 6.7, Math.max(0, tepe * Math.sin((i / 36) * Math.PI))]), saat: [6, 9, 12, 15, 18].map((h) => [60 + (h - 6) * 20, Math.max(0, tepe * Math.sin(((h - 6) / 12) * Math.PI)), h]) })) },
   pr: { durum: "ok", gun: 30, saat: 318, poa_orani: 0.98, Y_r: 4.9, Y_f: 3.96, PR: 0.808, PR_sicaklik: 0.84, CF: 0.21, t_ref: 25, pencere_gun: 30, son_olcum: "2026-10-22", kirpma_saat: 38, PR_kirpma_disi: 0.831 },
   // 05.11 v2.542 (P8b-2, IH-092): sensör envanteri — piranometre POA A sınıfı (vade 20.12.2026, yaklaşıyor), modül sıcaklık (tarih yok); ışınım kaynağı POA → endeks düzlem uyumsuz
@@ -493,7 +643,7 @@ const VERI = {
 const DSG = { gosterge: false, santral: 4, dagitim_anahtari: "sapma", dagitim_etiket: "sapma payına göre", grup: null, grup_kaynagi: "varsayim",   // v2.539: tek grup varsayımı (kod girilmedi)
   disi_nedenleri: { "Kıvanç 2 GES": "dağıtıma bağlı lisanssız: dengesizlik GTŞ/toplayıcı UEVÇB'sinde, santral taşımaz" },
   katilimci_notu: "Üye eşiği piyasa katılımcısı düzeyinde uygulanır (DUY m.111); aynı katılımcının birden çok santrali varsa PH ve eşik katılımcı toplamında hesaplanır. Santral ayarlarında aynı «piyasa katılımcısı» kodunu taşıyan santraller DSG hesabında tek üye olarak toplanır; kod girilmemişse her santral ayrı üye sayılır ve çok santralli katılımcıda bireysel EDT fazla görünebilir (çıkarım).", katilimci_gruplari: {},
-  gruplar: [{ kod: null, santral: 4, uyeler: ["Karapınar RT-2579", "Edikli GES", "Format Lab", "PVDAQ Golden 33"], n_saat: 480, ayri_tl: 412300, net_tl: 371900, kazanc_tl: 40400, not: null, secili: true }], gecici_m39: "DUY Geçici m.39: dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerde üye eşiği 1.1.2027'ye kadar %100 (RG 17.12.2024-32755 Md.29); DSG'niz bu türdeyse burada gösterilen genel oran yerine %100 uygulanır",
+  gruplar: [{ kod: null, santral: 4, uyeler: ["Karapınar RT-2579", "Edikli GES", "Format Lab", "PVDAQ Golden 33"], n_saat: 480, ayri_tl: 412300, net_tl: 371900, kazanc_tl: 40400, not: null, secili: true }], gecici_m39: "DUY Geçici m.39: dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerde üye eşiği 1.1.2029'a kadar %100 (RG 17.12.2024-32755 Md.29; süre RG 05.12.2026-33451 Md.4 ile uzatıldı); DSG'niz bu türdeyse burada gösterilen genel oran yerine %100 uygulanır",
   /* 03.11: üyeler = portföydeki dengesizlik taşıyan santraller (Kıvanç 2 lisanssız dağıtım → dışı); satırlar toplamlara birebir; fiyat 30 günde EPİAŞ (KÜPST kartıyla aynı kaynak) */
   uyeler: { "Karapınar RT-2579": { kayip_tl: 306300, edt_tek_tl: -295900, edt_bireysel_tl: -256500, kupst_tl: 4300, sapma_mwh: 120.0, grup_payi_mwh: 87.8, edt_dsg_tl: -265900, netlesme_farki_tl: 30000, pay_pct: 74.3 },
             "Edikli GES": { kayip_tl: 76700, edt_tek_tl: -74100, edt_bireysel_tl: -64200, kupst_tl: 2600, sapma_mwh: 30.0, grup_payi_mwh: 22.0, edt_dsg_tl: -66500, netlesme_farki_tl: 7600, pay_pct: 18.6 },
@@ -647,6 +797,18 @@ const olayOzeti = () => { for (const o of OLAYLAR) o.evre = olayEvre(o); const a
     dahili_bilgi: [], dahili_yururluk: { tarih: "2027-01-01", etiket: "01.01.2027", basladi: false, not: "Yürürlük: Enerji Piyasalarında ve Çevresel Piyasalarda Şeffaflığa ve Piyasa Bozucu Davranışlara İlişkin Yönetmelik (RG 14.02.2026-33168) m.16 ile 1.1.2027 (RG 23.05.2026-33262 ile ertelendi); Karar 14967'de ayrı yürürlük fıkrası yok, 1 saat kuralının başlangıcı Yönetmelik yürürlüğünden çıkarımdır." }, segment: "lisansli_serbest", turler: Object.keys(OLAY_KURAL).map((k) => ({ kod: k, etiket: OLAY_ETIKET[k], ...OLAY_KURAL[k] })),
     gerekceler: [["kaynak_yetersizligi", "kaynak yetersizliği"], ["iklim_verim", "iklim / verim"], ["mucbir", "mücbir sebep"], ["dissal", "dışsal"], ["guvenlik", "güvenlik"]].map(([kod, etiket]) => ({ kod, etiket })),
     not: "Olay kaydı santralın kendi kaydıdır; TPYS Arıza ve Bakım bildirimi, Dâhilî Bilgi Platformu açıklaması ve TEİAŞ bildirimleri ayrıca yapılır." }; };
+// 08.12 M2: tarihsel meteo kaynak kaydı (apps/api/main.py /v1/meteo/kaynaklar ile aynı şekil); era5_land kimliksiz → pasif seçenek örneği
+const DENEYLER = {};   // 09.12 M3 sahte iş kaydı
+const KANITLAR = new Set();   // 09.12 M4 sahte kanıt tabanı (deney kimliği)
+const METEO_KAYNAKLAR = { bilesenler: ["ghi", "temp", "wind"], otomatik_sira: { ghi: ["nwp_arsiv", "cams", "pvgis", "nasa_power"], temp: ["nwp_arsiv", "era5", "nasa_power"], wind: ["nwp_arsiv", "era5", "nasa_power"] },
+  not: "Otomatik seçim bugünkü zincirdir; elle seçilen kaynak kapsamıyorsa başka kaynak konmaz, kalibrasyon yapılmaz. Kaynaklar arasında doğruluk üstünlüğü iddiası yoktur; karşılaştırma ayrı deney gerektirir.",
+  kaynaklar: [
+    { anahtar: "nwp_arsiv", ad: "Kendi NWP arşivi (servis meteosu)", bilesenler: ["ghi", "temp", "wind"], grid: "0,25° ECMWF / 0,0625° ICON", gecikme_gun: 0, hesap: "yok", kapsama: "2026-10-02 →", atif: null, not: "", kullanilabilir: true, eksik: null, lisans: null, kurum: "PVQuant (kendi arşivi)", ticari_kullanim: true },
+    { anahtar: "cams", ad: "CAMS Radiation (Copernicus)", bilesenler: ["ghi"], grid: "uydu ~5 km", gecikme_gun: 2, hesap: "kayıtlı e-posta", kapsama: "2004 →", atif: "cams", not: "yalnız ışınım", kullanilabilir: true, eksik: null, lisans: "CC BY 4.0", kurum: "Copernicus / ECMWF", ticari_kullanim: true },
+    { anahtar: "pvgis", ad: "PVGIS-SARAH3 (JRC)", bilesenler: ["ghi", "temp", "wind"], grid: "~5 km", gecikme_gun: null, hesap: "yok", kapsama: "2005–2023", atif: "pvgis", not: "", kullanilabilir: true, eksik: null, lisans: "CC BY 4.0", kurum: "Avrupa Komisyonu JRC", ticari_kullanim: true },
+    { anahtar: "nasa_power", ad: "NASA POWER (MERRA-2)", bilesenler: ["ghi", "temp", "wind"], grid: "0,5°×0,625°", gecikme_gun: 7, hesap: "yok", kapsama: "2001 →", atif: "nasa_power", not: "", kullanilabilir: true, eksik: null, lisans: "Açık (NASA veri politikası)", kurum: "NASA LaRC", ticari_kullanim: true },
+    { anahtar: "era5", ad: "ERA5 (Copernicus CDS, nokta serisi)", bilesenler: ["temp", "wind"], grid: "0,25°", gecikme_gun: 5, hesap: "CDS anahtarı", kapsama: "1940 →", atif: "era5", not: "", kullanilabilir: true, eksik: null, lisans: "CC BY 4.0 (Copernicus lisansı)", kurum: "Copernicus / ECMWF", ticari_kullanim: true },
+    { anahtar: "era5_land", ad: "ERA5-Land ARCO zaman serisi (Copernicus CDS)", bilesenler: ["temp", "wind"], grid: "0,1° kara", gecikme_gun: 5, hesap: "CDS anahtarı", kapsama: "1950 →", atif: "era5_land", not: "", kullanilabilir: false, eksik: "Copernicus CDS anahtarı tanımlı değil", lisans: "CC BY 4.0 (Copernicus lisansı)", kurum: "Copernicus / ECMWF", ticari_kullanim: true } ] };
 const EAK_DURUM = { eak_bugun: { eak_mw: 11.5, kaynak: "eak_alani" }, eak_kw: 11500, eak_gecici: null, kupst_n: null, kupst_tolerans: null, dengeleme_birimi: false, ariza_sayisi_ay: 0, luy_istisna: false,
   pozisyon: { kaynak: "program", sabit_mwh: null, etiket: "pozisyon = program" }, teminat_risk_katsayisi: 1.5, kullanilabilirlik_sozlesme: 0.98, butce_kwh_yil: 24000000, pr_referans: 0.82, temizlik_maliyeti_tl: 45000, son_temizlik_tarihi: "2026-09-15", dosya_yukleme_sikligi_gun: 7 };   // v2.640
 http.createServer((req, res) => {
@@ -702,6 +864,112 @@ http.createServer((req, res) => {
   if (/^\/v1\/plants\/[^/]+\/rapor-gonderim$/.test(yol) && req.method === "PUT") { req.on("data", () => {}); req.on("end", () => yanit(200, { aktif: true, gun: 3, alicilar: ["mali@edikli.com"], son_gonderim: "2026-10-03T08:10+03:00", son_durum: "gonderildi", son_donem: "2026-09", varsayilan_alicilar: ["ops@edikli.com"], posta_yapilandirildi: true })); return; }
   if (/^\/v1\/plants\/[^/]+\/rapor-gonderim\/dene$/.test(yol) && req.method === "POST") { req.on("data", () => {}); req.on("end", () => yanit(200, { durum: "gonderildi", donem: "2026-10", etiket: "Ekim 2026", alici: 1, zaman: "2026-11-02T04:55+03:00" })); return; }
   // v2.523 (P4a): sayaç izleme — GET özet, POST yükleme (yanıt sabit), PUT ayar (özet döner)
+  // 08.12 M2 (Adaptif Meteoroloji): kaynak kaydı + kalibrasyon çalıştırma (sahte: plan geçerliyse 'ok' yanıtı, CDS anahtarsız kaynak seçildiyse 'atlandi')
+  // 09.12 M3: rapor-only karşılaştırma işi — başlat (202) → 2 adım «calisiyor» → bitti; iptal → «iptal» (tamamlanan planlar)
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/deney$/.test(yol) && req.method === "POST") {
+    let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }
+      if (rolOku() === "viewer") return yanit(403, { detail: "editor/admin gerekli" });
+      if (!b.onay) return yanit(400, { detail: "onay gerekli" });
+      const planlar = (b.planlar && b.planlar.length ? b.planlar : [{}]).map((x) => ({ ghi: "otomatik", temp: "otomatik", wind: "otomatik", ...x }));
+      if (planlar.length > 4) return yanit(422, { detail: "en çok 4 plan" });
+      const id = "d" + Math.random().toString(36).slice(2, 8); DENEYLER[id] = { t0: Date.now(), planlar, iptal: false, plant: yol.split("/")[3] };
+      yanit(202, { deney_id: id, durum: "calisiyor" }); });
+    return;
+  }
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/deney\/[^/]+\/iptal$/.test(yol) && req.method === "POST") {
+    const id = yol.split("/")[6]; const d = DENEYLER[id]; req.on("data", () => {}); req.on("end", () => { if (!d) return yanit(404, { detail: "yok" }); d.iptal = true; yanit(200, { iptal: true, durum: "iptal" }); }); return;
+  }
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/deney\/[^/]+$/.test(yol) && req.method === "GET") {
+    const id = yol.split("/")[6]; const d = DENEYLER[id]; if (!d) return yanit(404, { detail: "karşılaştırma yok" });
+    const gecen = (Date.now() - d.t0) / 1000; const n = d.planlar.length; const adim = Math.min(n, Math.floor(gecen / 2) + 1); const bitti = d.iptal || gecen > 2 * n + 1;
+    const met = (w, m) => ({ n: 412, wmape_pct: w, mae_kw: m, rmse_kw: m * 1.4, mbe_kw: (w - 20) / 10 });
+    const planSon = (p, i) => { const temp = p.temp === "otomatik" ? "era5" : p.temp; const ghi = p.ghi === "otomatik" ? "cams" : p.ghi; const wind = p.wind === "otomatik" ? temp : p.wind;
+      const yok = temp === "pvgis" && i > 0; const w = 18 + i * 1.7; return { plan: p, uygulandi: !yok, neden: yok ? "meteo alınamadı: dönem 2023 sonrasını kapsamıyor" : null, meteo: null,
+        kaynaklar: yok ? null : { ghi, temp, wind }, kapsama: yok ? null : { ghi: 0.99, temp: 1, wind: 1 }, eta_bos: 0.9 - i * 0.01, bg: 0.3, egitim_saat: 2100, sapma_pct: 1.2 + i,
+        kabul: yok ? null : { gecti: w < 20.5, sebep: w < 20.5 ? "kabul şartları sağlandı" : `holdout WMAPE %${w.toFixed(1)} > önceki aktif + 3 pt` }, dogrulama: yok ? null : met(w - 0.8, 41 + i), holdout: yok ? null : met(w, 43 + i), kendi_holdout: yok ? null : met(w, 43 + i), sure_sn: 9 + i * 3 }; };
+    const tamam = d.iptal ? adim - 1 : n; const planlar = d.planlar.map((p, i) => (i < tamam ? planSon(p, i) : { plan: p, uygulandi: false, neden: "iptal edildi", meteo: null, kaynaklar: null, kapsama: null, eta_bos: null, bg: null, egitim_saat: null, sapma_pct: null, kabul: null, dogrulama: null, holdout: null, kendi_holdout: null, sure_sn: null }));
+    const sonuc = bitti ? { rapor: true, yazma: "hayır — kayıt yok, şampiyon değişmez, kaynak terfisi yok", pencere: { sinif: "tarihsel" }, planlar, ortak_saat: { dogrulama: 398, holdout: 412 },
+      dilimler: { egitim: { bas: "2025-01-01T00:00:00+00:00", bit: "2025-06-27T00:00:00+00:00", saat: 4200 }, dogrulama: { bas: "2025-06-27T00:00:00+00:00", bit: "2025-08-24T00:00:00+00:00", saat: 1400 }, holdout: { bas: "2025-08-24T00:00:00+00:00", bit: "2025-10-22T23:00:00+00:00", saat: 1400 } },
+      esik_kw: 1, sure_sn: 9 + (n - 1) * 3, not: "Metrikler ORTAK saatlerde; kabul = Mod B kapısı. Sayısal fark üstünlük iddiası değildir." } : null;
+    return yanit(200, { deney_id: id, plant_id: d.plant, durum: bitti ? (d.iptal ? "iptal" : "bitti") : "calisiyor", ilerleme: { adim, toplam: n, mesaj: bitti ? "bitti" : `plan ${adim}/${n}: ${adim % 2 ? "meteo alınıyor" : "uydurma ve tahmin"}` }, sonuc, hata: null, sure_sn: Math.round(gecen) });
+  }
+  // 09.12 M4: kanıt tabanı (sahte) — kanıt ekleme (201; tekrar → atlanan), bölgesel öneri (a1 yetersiz; a3 Karapınar öneri örneği), kendi kanıtları
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/deney\/[^/]+\/kanit$/.test(yol) && req.method === "POST") {
+    let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }
+      if (rolOku() === "viewer") return yanit(403, { detail: "editor/admin gerekli" });
+      if (!b.onay) return yanit(400, { detail: "onay gerekli" });
+      const id = yol.split("/")[6]; const d = DENEYLER[id]; if (!d) return yanit(404, { detail: "karşılaştırma yok" });
+      const ilk = !KANITLAR.has(id); KANITLAR.add(id); yanit(201, { eklenen: ilk ? d.planlar.length : 0, atlanan_duplike: ilk ? 0 : d.planlar.length, bolge: "İç Anadolu", deney_id: id }); });
+    return;
+  }
+  if (/^\/v1\/plants\/[^/]+\/meteo\/oneri$/.test(yol)) {
+    const plant = yol.split("/")[3]; const esik = { asgari_santral: 3, asgari_deney: 3, asgari_kapsama: 0.9, asgari_n_dogrulama: 72, asgari_fark_pt: 1, asgari_tutarlilik: 0.75, azami_pencere_fark_gun: 120 };
+    if (plant === "a3") return yanit(200, { durum: "oneri", aday: "era5_land", bolge: "İç Anadolu", bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", bilesen: "temp", n_deney: 4, n_santral: 4, esik,
+      adaylar: { era5_land: { n_santral: 4, n_deney: 4, medyan_fark_pt: 1.3, tutarlilik: 1, yeterli: true } },
+      mesaj: "Bu bölgede 4 santral / 4 deneyde temp kaynağı «era5_land», otomatik seçime göre kaynak-seçim doğrulamasında medyan 1.3 puan daha düşük WMAPE verdi (tutarlılık %100). Bu bir gözlemdir, üstünlük iddiası değildir; otomatik varsayılan değişmez." });
+    return yanit(200, { durum: "kanit_yetersiz", mesaj: "Kanıt yetersiz — varsayılan kaynak zinciri", bolge: "İç Anadolu", bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", kapsam: "yalnız bu hesabın kanıtları (kiracılar arası toplulaştırma, rıza geri çekme desteklenene kadar kapalı)", bilesen: "temp", n_deney: KANITLAR.size, n_santral: KANITLAR.size ? 1 : 0, adaylar: {}, esik });
+  }
+  if (/^\/v1\/plants\/[^/]+\/meteo\/kanit$/.test(yol)) return yanit(200, { kanitlar: [] });
+  // UI03 (24.12.2026): Santralim'in iki ucu örnek sunucuda yoktu (her yüklemede konsola iki 404 düşüyordu). Şekiller apps/api ile aynı; değerler SİMÜLE.
+  if (/^\/v1\/plants\/[^/]+\/meteo\/tercih$/.test(yol) && req.method === "GET") return yanit(200, { plan: null, pencere: "otomatik", guncelleme: null, guncelleyen: null });
+  if (/^\/v1\/plants\/[^/]+\/pilot-hazirlik$/.test(yol) && req.method === "GET") {
+    const alan = (etiket, deger, durum, kaynak, ek = {}) => ({ etiket, deger, durum, kaynak, not: null, onay: null, celiski: null, teknik_kaynak: null, ...ek });
+    const alanlar = { panel_tipi: alan("Panel tipi", "bifacial", "beyan", "santral kaydı", { deger_etiketi: "çift yüzlü" }), bifasiyal: alan("Bifasiyal", true, "beyan", "santral kaydı"),
+      izleyici: alan("İzleyici", "sabit", "varsayilan", null, { deger_etiketi: "sabit eğim", varsayilan_mi: true }), ac_siniri_kw: alan("AC sınırı", AC, "dogrulandi", "tarihli santral bilgisi", { deger_etiketi: "12.000 kW" }),
+      olcum_siniri: alan("Ölçüm sınırı", "plant_gross_ac", "beyan", "tarihli santral bilgisi", { deger_etiketi: "tesis brüt AC" }), devreye_alma_tarihi: alan("Devreye alma tarihi", "2024-03-18", "beyan", "tarihli santral bilgisi") };
+    return yanit(200, { surum: "ornek-1", kunye: { alanlar, sayim: { dogrulandi: 1, eski: 0, beyan: 4, varsayilan: 1, eksik: 0 }, kabul: false, kabul_satiri: "6 alanın 1'i doğrulandı", not: "örnek veri",
+        yazilabilir: { panel_tipi: ["monofacial", "bifacial"], izleyici: ["sabit", "tek_eksen"], devreye_alma_tarihi: "YYYY-AA-GG" } },
+      rampa: { durum: "temiz", guven: null, mesaj: null, onerilen_pencere_bas: null }, zaman: ISO(Date.now()) });
+  }
+  if (yol === "/v1/meteo/kaynaklar") return yanit(200, METEO_KAYNAKLAR);
+  // 10.12 M5: literatür danışma katmanı (apps/api/main.py /meteo/literatur ile aynı şekil; atlas v1.0.1 SİMÜLE özet — gerçek veri sunucuda paketli JSON)
+  if (/^\/v1\/plants\/[^/]+\/meteo\/literatur$/.test(yol)) {
+    const id = yol.split("/")[3]; const [lat, lon] = KONUM_ORNEK[id] ?? [null, null];
+    const bolge = lat == null ? null : (lat <= 40.6 && lon <= 29.3 ? "Ege" : lat >= 40.6 && lon <= 31.5 ? "Marmara" : lat <= 37.6 && lon > 29.3 && lon <= 36.6 ? "Akdeniz" : lon >= 42.0 ? "Doğu Anadolu" : lat <= 38.0 && lon >= 36.6 ? "Güneydoğu Anadolu" : lat >= 40.6 ? "Karadeniz" : "İç Anadolu");
+    const ege = bolge === "Ege"; const era5Hazir = METEO_KAYNAKLAR.kaynaklar.find((k) => k.anahtar === "era5").kullanilabilir;
+    const bil = (b, parametre, guven, n, onerilen, tur, sebep, kisitlar, atiflar, surum) => ({ bilesen: b, parametre, degerlendirme: `${(bolge ?? "x").toLowerCase().replace("ı", "i").replace(/ /g, "_")}.${parametre}`, onerilen, onerilen_ad: onerilen === "otomatik" ? "Otomatik seçim" : METEO_KAYNAKLAR.kaynaklar.find((k) => k.anahtar === onerilen).ad, oneri_turu: tur, kanit_kaynagi: "literatur", guven, guven_etiketi: { MEDIUM: "Orta", LOW: "Düşük", INSUFFICIENT: "Yetersiz" }[guven], n_bagimsiz_kanit: n, sinanan_urun_surumleri: surum ? [surum] : [], onerilen_urun_surum: onerilen === "otomatik" ? null : "ERA5 tek seviye (IFS Cy41r2), 0,25°, saatlik; CDS nokta zaman serisi", sebep, kullanilabilir: onerilen === "otomatik" ? null : era5Hazir, kaynak_eksik: null, kisitlar, celiskiler: [], ozet_bagimli: false, atiflar });
+    const tk = { kanit_id: "tulgerkara2024", baslik: "Evaluation of ERA5 and MERRA-2 Reanalysis Datasets over the Aegean Region, Türkiye", yazarlar: ["Tulger Kara, G.", "Elbir, T."], yil: 2024, doi: "10.21205/deufmd.2024267602", url: "https://doi.org/10.21205/deufmd.2024267602", erisim: "acik_tam_metin", atif_dogrulama: "DOGRULANDI" };
+    const yz = { kanit_id: "yilmaz2022", baslik: "ERA5 2 m sıcaklığının Türkiye'de 1773 MGM istasyonuyla saatlik doğrulaması", yazarlar: ["Yılmaz, M."], yil: 2022, doi: "10.1002/joc.7677", url: "https://doi.org/10.1002/joc.7677", erisim: "acik_tam_metin", atif_dogrulama: "DOGRULANDI" };
+    const otomatik = (b, parametre, guven, n, kis) => bil(b, parametre, guven, n, "otomatik", "yok", guven === "INSUFFICIENT" ? "Kanıt yetersiz — otomatik seçim önerilir" : "Düşük kanıt düzeyi — otomatik seçim önerilir", kis, [], null);
+    const bilesenler = ege ? {
+      ghi: otomatik("ghi", "ghi", "LOW", 1, ["Tek doğrudan kanıt aylık ve tek istasyonludur (Uşak); PVGIS-SARAH3 Ege'de sınanmamıştır (sürüm uyumsuz)."]),
+      temp: bil("temp", "t2m", "MEDIUM", 2, "era5", "en_iyi_dogrulanmis", "Bölgede yer ölçümüyle doğrudan doğrulanmış en güçlü kaynak; öteki kaynaklara üstünlüğü kanıtlanmadı.", ["Yanlılık yönü iki çalışmada çelişkili; MERRA-2 RMSE'de eşdeğer; ERA5-Land ve NASA POWER Ege'de aynı referansla sınanmadı."], [tk, yz], "ERA5 0,25° saatlik (tulgerkara2024; yilmaz2022)"),
+      wind: bil("wind", "ws10", "MEDIUM", 1, "era5", "karsilastirmali", "Bölge içinde aynı çalışmada, aynı referansla başka bir ürüne karşı daha iyi bulundu; PVQuant kaynakları arasında üstünlük kanıtı değildir.", ["Tek bölgesel çalışma (n = 1); mutlak beceri zayıf (RMSE ortalama rüzgârın ~%78'i); 10 m → modül yüksekliği dönüşümü yapılmamış."], [tk], "ERA5 0,25° saatlik u10/v10 (tulgerkara2024)"),
+    } : {
+      ghi: otomatik("ghi", "ghi", "INSUFFICIENT", 0, ["Bu bölgede PVQuant ışınım kaynaklarını yer ölçümüyle doğrulayan yayın bulunmadı."]),
+      temp: otomatik("temp", "t2m", "LOW", 1, ["Tek ulusal çalışma; bölgesel değerler yaklaşık okunmuştur; ERA5-Land/NASA POWER aynı referansla sınanmadı."]),
+      wind: otomatik("wind", "ws10", "INSUFFICIENT", 0, ["Bölge içinde ERA5 rüzgâr doğrulaması yok."]),
+    };
+    if (ege && !era5Hazir) for (const b of ["temp", "wind"]) bilesenler[b] = { ...bilesenler[b], onerilen: "otomatik", onerilen_ad: "Otomatik seçim", sebep: "Literatürün desteklediği kaynak (ERA5) bu ortamda kullanılamıyor — otomatik seçim önerilir", kullanilabilir: null, kaynak_eksik: "era5" };
+    return yanit(200, { katman: "literatur", otomatik_plan_degisti: false, yuklendi: true, atlas_surum: "1.0.1", atlas_tarih: "2026-12-10", atlas_sha256: "a10f19ee5114dcd44bae977e5cf46162aa323b170154e2e71c5bc9f5cc1a39a3", atlas_adi: "Türkiye Meteoroloji Atlası v1.0.1",
+      bolge, bolge_slug: bolge ? bolge.toLowerCase() : null, bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir; sınır illerinde yanılabilir", bolge_sinirlamasi: ege ? "Fethiye/Dalaman sınır istasyonları Ege kanıtı sayılmaz (coğrafi atama sınırlaması)." : null,
+      nitelik: "Literatür temelli danışma önerisi. PVQuant ampirik kanıtından (M3/M4) ayrıdır; aktif kaynak planını otomatik değiştirmez.",
+      aciklama: "Literatür temelli öneriler, mevcut akademik çalışmaların bölgesel bulgularına dayanır. Santrale özgü üretim performansında üstünlük garantisi vermez ve aktif kaynak planını kendiliğinden değiştirmez.", hata: null,
+      bilesenler, kaynak_plani: { ghi: bilesenler.ghi.onerilen, temp: bilesenler.temp.onerilen, wind: bilesenler.wind.onerilen } });
+  }
+  // 09.12 M4 (sahte): ampirik bölgesel öneri — kanıt yetersiz
+  if (/^\/v1\/plants\/[^/]+\/meteo\/oneri$/.test(yol)) {
+    const id = yol.split("/")[3]; const [lat, lon] = KONUM_ORNEK[id] ?? [null, null]; const bolge = lat == null ? null : (lat <= 40.6 && lon <= 29.3 ? "Ege" : lat <= 37.6 && lon > 29.3 && lon <= 36.6 ? "Akdeniz" : "İç Anadolu");
+    return yanit(200, { durum: "kanit_yetersiz", mesaj: "Kanıt yetersiz — varsayılan kaynak zinciri", bolge, bolge_notu: "bölge koordinat kutularıyla yaklaşık belirlenir", kapsam: "yalnız bu hesabın kanıtları (kiracılar arası toplulaştırma kapalı)", bilesen: url.searchParams.get("bilesen") ?? "temp", n_deney: 0, n_santral: 0, adaylar: {}, esik: { asgari_santral: 3, asgari_deney: 3, asgari_fark_pt: 1.0, asgari_tutarlilik: 0.75 } });
+  }
+  if (/^\/v1\/plants\/[^/]+\/kalibrasyon\/calistir$/.test(yol) && req.method === "POST") {
+    let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }
+      if (rolOku() === "viewer") return yanit(403, { detail: "editor/admin gerekli" });
+      if (!b.onay) return yanit(400, { detail: "onay gerekli: kalibrasyon ancak açık onayla çalıştırılır" });
+      const plan = { ghi: "otomatik", temp: "otomatik", wind: "otomatik", ...(b.meteo_plan || {}) };
+      const pasif = ["ghi", "temp", "wind"].find((k) => plan[k] !== "otomatik" && !METEO_KAYNAKLAR.kaynaklar.find((x) => x.anahtar === plan[k])?.kullanilabilir);
+      if (pasif) return yanit(200, { durum: "atlandi", mode: "atlandi", calibration_id: null, kabul: { gecti: false }, kabul_sebebi: `elle seçilen meteo kaynakları uygulanamadı: ${plan[pasif]} kimliği tanımlı değil; başka kaynak konmadı`,
+        pencere: { sinif: b.pencere === "operasyonel" ? "operasyonel" : "tarihsel" }, meteo: { plan, kunye: null, uygulandi: false, neden: "kimlik yok" }, challenger_notu: null, tarihsel_hata: null, hibrit: null, artefakt: null, eta_bos: null, bg: null, n_valid_hours: 0, uyarilar: [] });
+      const ad = (k, oto) => plan[k] === "otomatik" ? oto : plan[k];
+      const bil = { ghi: { kaynak: ad("ghi", "cams"), kapsama: 0.992, denenen: plan.ghi === "otomatik" ? ["nwp_arsiv:yok", "cams:ok"] : [`${plan.ghi}:ok`] },
+        temp: { kaynak: ad("temp", "nasa-power"), kapsama: 1, denenen: plan.temp === "otomatik" ? ["nasa-power:tamamlama"] : [`${plan.temp}:ok`] },
+        wind: { kaynak: ad("wind", "nasa-power"), kapsama: 1, denenen: plan.wind === "otomatik" ? ["nasa-power:tamamlama"] : [`${plan.wind}:ok`] } };
+      const atif = [...new Set(Object.values(bil).map((x) => METEO_KAYNAKLAR.kaynaklar.find((y) => y.anahtar === x.kaynak)?.atif).filter(Boolean))];
+      yanit(200, { durum: "ok", mode: "B", calibration_id: "c-sahte-2", kabul: { gecti: true, sebep: "kabul koşulları sağlandı" }, kabul_sebebi: "kabul koşulları sağlandı",
+        pencere: { sinif: b.pencere === "operasyonel" ? "operasyonel" : "tarihsel", meteo_kaynak: bil.ghi.kaynak }, meteo: { plan, uygulandi: true, kaynak: bil.ghi.kaynak, etiket: "sahte", kunye: { surum: "M1", plan, atif, bilesenler: bil } },
+        challenger_notu: null, tarihsel_hata: null, hibrit: null, artefakt: null, eta_bos: 0.905, bg: 0.068, n_valid_hours: 4900, uyarilar: [] }); });
+    return;
+  }
   if (/^\/v1\/plants\/[^/]+\/sayac$/.test(yol) && req.method === "GET") return yanit(200, SAYAC(Number(url.searchParams.get("gun") ?? 30), yol.split("/")[3]));
   if (/^\/v1\/plants\/[^/]+\/sayac$/.test(yol) && req.method === "POST") { req.on("data", () => {}); req.on("end", () => { res.writeHead(201, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ yukleme_id: "sy3", kaynak: "osos", kaynak_etiket: "OSOS (dağıtım şirketi portalı; bilgi amaçlı, uzlaştırmaya esas UEVM değil)", dosya_adi: "osos.csv", sha256: "0".repeat(64), bicim: "csv", bas: "2026-10-22T21:00:00+00:00", bit: "2026-10-31T20:00:00+00:00", n_saat: 216, n_satir: 864, cozunurluk_dk: 15, nitelik_sayim: { olculmus: 216 }, toplam_veris_kwh: 512400, kolonlar: { zaman: "Profil Tarihi", veris: "Aktif Üretim (kWh)", cekis: null, nitelik: "Durum" }, uyarilar: [] })); }); return; }
@@ -799,7 +1067,7 @@ http.createServer((req, res) => {
   if (yol === "/v1/portfoy/dsg") { const a = url.searchParams.get("anahtar") || "sapma"; const et = { sapma: "sapma payına göre", esit: "eşit", uretim: "üretime göre" }[a] || a;
     const pay = a === "esit" ? [25.0, 25.0, 25.0, 25.0] : a === "uretim" ? [85.0, 10.2, 4.6, 0.2] : [74.3, 18.6, 6.5, 0.6];   // 03.11: dört üye (Karapınar, Edikli, Format Lab, PVDAQ)
     const uyeler = Object.fromEntries(Object.entries(DSG.uyeler).map(([k, v], i) => [k, { ...v, pay_pct: pay[i], netlesme_farki_tl: Math.round(40400 * pay[i] / 100), edt_dsg_tl: Math.round(v.edt_tek_tl + 40400 * pay[i] / 100) }]));
-    return yanit(200, { ...DSG, dagitim_anahtari: a, dagitim_etiket: et, uyeler, not: DSG.not + ` Üyelere dağıtım: ${et}; anahtar DSG sözleşmesinde belirlenir. Dağıtım şirketi ya da görevli tedarik şirketinin kurduğu DSG'lerde üye eşiği 1.1.2027'ye kadar %100 (DUY Geçici m.39); DSG'niz bu türdeyse netleşme farkı burada gösterilenden büyüktür.` }); }
+    return yanit(200, { ...DSG, dagitim_anahtari: a, dagitim_etiket: et, uyeler, not: DSG.not + ` Üyelere dağıtım: ${et}; anahtar DSG sözleşmesinde belirlenir. Dağıtım şirketi ya da görevli tedarik şirketinin kurduğu DSG'lerde üye eşiği 1.1.2029'a kadar %100 (DUY Geçici m.39); DSG'niz bu türdeyse netleşme farkı burada gösterilenden büyüktür.` }); }
   // v2.519 (P7a): alarm kuralları PUT — seçim/eşik/alıcılar fixture'a işlenir (yalnız önizleme)
   if (/\/v1\/plants\/[^/]+\/alarm-kurallari$/.test(yol) && req.method === "PUT") { let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { /* yok */ }
     const ak = VERI["alarm-kurallari"]; if (Array.isArray(b.kurallar)) ak.secili = ak.secilebilir.filter((k) => b.kurallar.includes(k));
@@ -848,10 +1116,28 @@ http.createServer((req, res) => {
   if (yol === "/v1/abonelik/talep" && req.method === "POST") { req.on("data", () => {}); req.on("end", () => yanit(201, { tamam: true, id: "talep-1", kaynak: "yukseltme" })); return; }
   if (yol === "/v1/kurulus/ayarlar" && req.method === "GET") return yanit(200, { yonetici_2fa_zorunlu: false, iki_adimsiz_yonetici: 1 });   // 03.11: 404 görünmesin
   if (yol === "/v1/kurulus/ayarlar" && req.method === "PUT") { req.on("data", () => {}); req.on("end", () => yanit(200, { yonetici_2fa_zorunlu: true, iki_adimsiz_yonetici: 1 })); return; }
-  if (yol.startsWith("/v1/kurulus/denetim")) return yanit(200, { kayitlar: [
-    { id: 3, zaman: "2026-11-02T09:12:00+03:00", kapsam: "musteri", aktor_id: "u1", aktor_eposta: "deneme@example.com", tenant_id: "t1", eylem: "mutabakat_yukle", nesne_tur: "plant", nesne_id: "a1", ayrinti: { donem: "2026-10", surum: "nihai", kalem: 10 }, ip: "10.0.0.5" },
-    { id: 2, zaman: "2026-11-02T08:10:00+03:00", kapsam: "musteri", aktor_id: null, aktor_eposta: null, tenant_id: "t1", eylem: "rapor_gonderim", nesne_tur: "plant", nesne_id: "a1", ayrinti: { donem: "2026-10", durum: "gonderildi", alici: 1, kaynak: "zamanlanmis" }, ip: null },
-    { id: 1, zaman: "2026-11-01T18:40:00+03:00", kapsam: "musteri", aktor_id: "u1", aktor_eposta: "deneme@example.com", tenant_id: "t1", eylem: "giris", nesne_tur: null, nesne_id: null, ayrinti: {}, ip: "10.0.0.5" } ] });
+  if (yol.startsWith("/v1/kurulus/denetim")) {   // 26.12.2026: uzun liste (sabit başlık ve çok alanlı ayrıntı önizlemesi); once_id ile ikinci sayfa
+    const once = Number(url.searchParams.get("once_id") ?? 0);
+    const EYLEM = ["giris", "mutabakat_yukle", "rapor_gonderim", "santral_segment", "alarm_kural_ayar", "kgup_indir", "webhook_dene", "santral_kunye", "paylasim_ekle", "iki_adim_kur", "uretim_dosyasi_itme", "kurulus_ayar", "abonelik_uyari", "tarife_ayar"];
+    const AYRINTI = [
+      {}, { donem: "2026-10", surum: "nihai", kalem: 10 }, { donem: "2026-10", durum: "gonderildi", alici: 1, kaynak: "zamanlanmis" },
+      { eski: { segment: null, uevcb: null }, yeni: { segment: "yenilenebilir", uevcb: "40W0000000123456" }, kaynak: "panel" },
+      { esik_pr_esik: 0.7, esik_veri_gecikmesi_saat: 6, kod: "modul_kapali", yol: "/v1/plants/a1/alarm-kurallari", aktif: true },
+      { gun: "2026-11-03", dosya_adi: "kgup_a1_2026-11-03.xlsx", satir: 24, kaynak: "panel" }, { webhook_id: "wh-7", durum: 200, sure_ms: 412 },
+      { alanlar: ["devreye_alma_tarihi", "dc_kwp"], eski: { dc_kwp: 15000 }, yeni: { dc_kwp: 15230 }, not: "Santral bilgileri formundan onaylandı" },
+      { hedef_kurulus: "Anadolu DSG Yönetim A.Ş.", kapsamlar: ["tahmin:oku", "kgup:oku"], bitis: "2027-06-30" }, { yontem: "totp" },
+      { kaynak: "api", satir: 288, plant_id: "a1", ret: 0, uyari: 2 }, { yonetici_2fa_zorunlu: true }, { plan: "pilot", kota: "santral", kullanim: 5, sinir: 5 },
+      { tip: "luy", rejim: "lisansli", tesis_tipi: "gunes", baz_yil: 2026 },
+    ];
+    const kayitlar = []; const bas0 = once ? once - 1 : 140;
+    for (let i = bas0; i > Math.max(0, bas0 - 100); i--) {
+      const e = EYLEM[i % EYLEM.length]; const plat = i % 9 === 0;
+      kayitlar.push({ id: i, zaman: new Date(Date.UTC(2026, 10, 1, 6, 0) + i * 5_400_000).toISOString(), kapsam: plat ? "platform" : "musteri",
+        aktor_id: plat ? null : "u" + (i % 3 + 1), aktor_eposta: plat ? null : ["deneme@example.com", "operator@example.com", "muhasebe@example.com"][i % 3],
+        tenant_id: "t1", eylem: e, nesne_tur: e === "giris" ? null : "plant", nesne_id: e === "giris" ? null : "a1", ayrinti: AYRINTI[i % AYRINTI.length], ip: plat ? null : "10.0.0." + (i % 40 + 2) });
+    }
+    return yanit(200, { kayitlar });
+  }
   if (yol === "/v1/api-anahtarlari") return yanit(200, { anahtarlar: [], kapsamlar: ["tahmin:oku", "kgup:oku", "gerceklesen:oku", "alarm:oku", "rapor:indir", "santral:yaz"],
     kapsam_aciklama: { "tahmin:oku": "Son tahmin koşusu (saatlik P10/P50/P90) ve santral listesi", "kgup:oku": "KGÜP programı (TPYS CSV) ve sürüm geçmişi; toplayıcı özeti", "gerceklesen:oku": "Gerçekleşen üretim: saatlik SCADA ölçümü ya da yüklü sayaç verisi (en çok 92 gün)", "alarm:oku": "Alarm listesi (kural, şiddet, mesaj, okunma/atama)", "rapor:indir": "Dönem raporu (ay / çeyrek / yıl) HTML ya da JSON", "santral:yaz": "Santral ayarı yazma: sayaç türü, SCADA durumu, uzlaştırma girdisi, sistem kullanım bedeli (sayaç ayarı alanları)" } });   // v2.528 (P10)
   if (yol === "/v1/kurallar") return yanit(200, JSON.parse(readFileSync(new URL("./sahte-kurallar.json", import.meta.url), "utf-8")));   // v2.528 (P10, ENV-F04): gerçek motordan üretilmiş tablo
@@ -862,7 +1148,7 @@ http.createServer((req, res) => {
   if (yol === "/v1/iki-adim") return yanit(200, { aktif: false, kalan_kurtarma: 0 });
   if (yol === "/v1/vitrin/basvurular") return yanit(200, { basvurular: [] });
   if (yol === "/v1/kullanicilar") return yanit(200, []);
-  { const pr = portfoyRotasi(yol, url, yanit); if (pr) return pr; }   // v2.595 (Faz 3 F3-H)
+  { const pr = portfoyRotasi(yol, url, yanit, req); if (pr) return pr; }   // v2.595 (Faz 3 F3-H); Faz 3 tur 2 P7: alan uçları + POST karar/kapat (req ile)
   if (yol === "/v1/portfoy/finansal-etki") { const f = finansal(url.searchParams.get("donem") ?? "2026-10", false); return yanit(200, { donem_kodu: f.donem.kod, santraller: [
     { plant_id: "a1", ad: "Edikli GES", segment: "lisansli_serbest", santral_tasir: true, planlanan_mwh: 1240.5, gerceklesen_mwh: 1198.2, sapma_mwh: -42.3, sapma_pct: -3.41, kapsama_pct: 96.8, gelir: { tutar_tl: 2396400, nitelik: "sozlesme_tahmini" }, dengesizlik: { tutar_tl: -61300, nitelik: "hesaplanan", toplanir: true }, kupst: { tutar_tl: -8900, nitelik: "hesaplanan", toplanir: true }, toplam: { tutar_tl: 2326200, nitelik: "sozlesme_tahmini", giren: ["satis_geliri", "dengesizlik", "kupst"], eksik: [] }, donem: f.donem },
     { plant_id: "a4", ad: "Kıvanç 2 GES", segment: "lisanssiz_dagitim", santral_tasir: false, planlanan_mwh: 212.0, gerceklesen_mwh: 219.4, sapma_mwh: 7.4, sapma_pct: 3.49, kapsama_pct: 99.1, gelir: { tutar_tl: 438800, nitelik: "sozlesme_tahmini" }, dengesizlik: { tutar_tl: -4100, nitelik: "hesaplanan", toplanir: false }, kupst: { tutar_tl: -600, nitelik: "hesaplanan", toplanir: true }, toplam: { tutar_tl: 438200, nitelik: "sozlesme_tahmini", giren: ["satis_geliri", "kupst"], eksik: [] }, donem: f.donem },
@@ -877,7 +1163,7 @@ http.createServer((req, res) => {
       const k = url.searchParams.get("kantil") ?? "p50"; const f = { p10: 0.62, p25: 0.8, p50: 1, p75: 1.18, p90: 1.38 }[k] ?? 1; const g = VERI.kgup;
       return yanit(200, { ...g, kantil: k, toplam_mwh: +(g.toplam_mwh * f).toFixed(1), satirlar: g.satirlar.map((r) => ({ ...r, kgup_mwh: +(r.kgup_mwh * f).toFixed(2) })), dosya_adi: g.dosya_adi.replace("p50", k), sha256: k === "p50" ? g.sha256 : (k.repeat(16) + g.sha256).slice(0, 64) });
     }
-    if (uc === "forecast") return yanit(200, forecast(Math.min(384, Number(url.searchParams.get("hours") ?? 384))));
+    if (uc === "forecast") return yanit(200, forecast(Math.min(384, Number(url.searchParams.get("hours") ?? 384)), yol.split("/")[3]));
     if (uc === "skill") return yanit(200, karne(url.searchParams.get("bucket") ?? "0-24", Number(url.searchParams.get("gun") ?? 60)));
     if (uc === "dogrulama/bagimsiz") return yanit(200, bagimsiz(Number(url.searchParams.get("gun") ?? 30), url.searchParams.get("kural") ?? "program"));   // v2.575 (Faz 1 F1-D)
     if (uc === "finansal-etki") return yanit(200, finansal(url.searchParams.get("donem") ?? "2026-10", false));   // v2.584 (Faz 2 F2-F)
@@ -1041,6 +1327,7 @@ http.createServer((req, res) => {
       return;
     }
     if (uc === "summary" && req.method === "GET") { const pid = yol.match(/^\/v1\/plants\/([^/]+)\//)?.[1]; return yanit(200, summaryIcin(pid)); }   // 15.11: santrale göre özet
+    if (uc === "saat-ay-matrisi") { const st = PORTFOY.santraller.find((x) => x.id === yol.split("/")[3]); return yanit(200, !st || st.id === "a1" ? VERI[uc] : saatAyMatrisi(st.kapasite_kwp, Math.round(st.kapasite_kwp * 0.79))); }   // UI03: matris santral gücüyle (özetle aynı AC oranı)
     if (uc in VERI) return yanit(200, VERI[uc]);
   }
   return yanit(404, { detail: "yok" });

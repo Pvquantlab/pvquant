@@ -169,7 +169,7 @@ export function Takvim({ plantId }: { plantId: string }) {
           <div className="grafik-kaydir" style={{ marginTop: 10 }}><table className="veri takvim">
             <thead><tr><th>Planlı bakım</th><th>Süre</th><th className="esnek">Bildirim kuralı</th><th>Bildirim son anı</th></tr></thead>
             <tbody>{t.bakim.map((b: TakvimBakim) => (
-              <tr key={b.olay_id} style={b.gecti ? { opacity: 0.7 } : undefined}>
+              <tr key={b.olay_id} style={b.gecti ? { opacity: 0.9 } : undefined}>{/* Faz 2 (25.12.2026): geçmiş olay satırı .7 → .9 — soluk metin .7 ile 4,5:1 altına iniyordu (açık 3,0 · koyu 3,9); .9 ile açık 4,7 · koyu 5,8 */}
                 <td><span className="kunye-sayi">{saatTr(b.baslangic)}</span>{b.etkilenen_kw != null ? <span className="soluk"> · {sayiTr(b.etkilenen_kw)} kW</span> : null}</td>
                 <td className="mono">{b.sure_saat != null ? `${sayiTr(b.sure_saat, 1)} sa` : "—"}</td>
                 <td className="esnek" title={b.kaynak}>{b.kural}</td>

@@ -26,12 +26,13 @@ import pandas as pd
 from sqlalchemy import text
 
 from pvquant.db import tenant_baglami
+from pvquant.services import istek_onbellegi as _io   # Paket 8 (D10): istek kapsamlı tekilleme
 from pvquant.zaman import PIYASA_TZ
 
 # v2.535 dayanak künyeleri [DUY, KARAR_14967, KARAR_14968, SEFFAFLIK] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'Karar 14967: EPDK Kurul Kararı 14967 (dâhilî bilgi bildirimi), RG 20.10.2026-33406; '
     "Karar 14968: EPDK Kurul Kararı 14968 (15.10.2026; Şeffaflık Platformu veri listesi, 1.1.2027'den; Md.2 Karar 10711'i kaldırır), RG 20.10.2026-33406; öncesi Karar 10711 (06.01.2022, RG'de yayımlanmadı); "
     'Şeffaflık Yön.: Enerji Piyasalarında ve Çevresel Piyasalarda Şeffaflığa ve Piyasa Bozucu Davranışlara İlişkin Yönetmelik, RG 14.02.2026-33168; değişiklik RG 23.05.2026-33262'
@@ -268,12 +269,18 @@ def listele(tenant_id, plant_id, gun: int = 90, iptal_dahil: bool = False) -> li
     return [_satir(r) for r in rows]
 
 
+@_io.tekille("olay.aralik", lambda tenant_id, plant_id, bas, bit, turler=None: (str(tenant_id), str(plant_id), str(bas), str(bit), tuple(turler) if turler else None))   # Paket 8 (D10)
 def aralik(tenant_id, plant_id, bas: datetime, bit: datetime, turler=None) -> list[dict]:
     """[bas, bit) ile kesişen iptal edilmemiş olaylar (açık olay = bitiş yok)."""
-    with tenant_baglami(tenant_id) as s:
-        rows = s.execute(text("SELECT * FROM olay WHERE plant_id = :p AND durum <> 'iptal' AND baslangic < :bit AND (bitis IS NULL OR bitis > :bas) "
-                              + ("AND tur = ANY(:t) " if turler else "") + "ORDER BY baslangic"),
-                         {"p": plant_id, "bas": bas, "bit": bit, **({"t": list(turler)} if turler else {})}).fetchall()
+    if _io.tabloda_yok("olay", tenant_id, plant_id):   # Paket 8 (D10): portföy isteğinin toplu ön okuması — santralın hiç olay satırı yok → sonuç aynı (boş)
+        return []
+    sql = ("SELECT * FROM olay WHERE plant_id = :p AND durum <> 'iptal' AND baslangic < :bit AND (bitis IS NULL OR bitis > :bas) "
+           + ("AND tur = ANY(:t) " if turler else "") + "ORDER BY baslangic")
+    prm = {"p": plant_id, "bas": bas, "bit": bit, **({"t": list(turler)} if turler else {})}
+    rows = _io.toplu_satirlar("olay.aralik", tenant_id, plant_id, sql, prm)   # F2_01: portföy isteğinde tek ifade
+    if rows is None:
+        with tenant_baglami(tenant_id) as s:
+            rows = s.execute(text(sql), prm).fetchall()
     return [dict(r._mapping) for r in rows]
 
 
@@ -333,14 +340,22 @@ def istisna_saatleri(tenant_id, plant_id, bas: datetime, bit: datetime) -> set:
     return out
 
 
+@_io.tekille("olay.ariza_sayisi", lambda tenant_id, plant_id, ay=None: (str(tenant_id), str(plant_id), str((ay or datetime.now(IST).date()).replace(day=1))))   # Paket 8 (D10)
 def ariza_sayisi(tenant_id, plant_id, ay: date | None = None) -> int:
     """Ayda başlayan, iptal edilmemiş arıza olayları (Karar 14907: UEVÇB'de ayda 30 ve üzeri → n 0,08)."""
     a0 = (ay or datetime.now(IST).date()).replace(day=1)
     a1 = (a0 + timedelta(days=32)).replace(day=1)
+    if _io.tabloda_yok("olay", tenant_id, plant_id):   # Paket 8 (D10): hiç olay satırı yok → sayım 0
+        return 0
     try:
-        with tenant_baglami(tenant_id) as s:
-            n = s.execute(text("SELECT count(*) FROM olay WHERE plant_id = :p AND tur = 'ariza' AND durum <> 'iptal' AND baslangic >= :a AND baslangic < :b"),
-                          {"p": plant_id, "a": datetime.combine(a0, datetime.min.time(), IST), "b": datetime.combine(a1, datetime.min.time(), IST)}).scalar()
+        sql = "SELECT count(*) FROM olay WHERE plant_id = :p AND tur = 'ariza' AND durum <> 'iptal' AND baslangic >= :a AND baslangic < :b"
+        prm = {"p": plant_id, "a": datetime.combine(a0, datetime.min.time(), IST), "b": datetime.combine(a1, datetime.min.time(), IST)}
+        rows = _io.toplu_satirlar("olay.ariza_sayisi", tenant_id, plant_id, sql, prm)   # F2_01: portföy isteğinde tek ifade
+        if rows is not None:
+            n = rows[0][0] if rows else None
+        else:
+            with tenant_baglami(tenant_id) as s:
+                n = s.execute(text(sql), prm).scalar()
         return int(n or 0)
     except Exception:   # noqa: BLE001
         return 0

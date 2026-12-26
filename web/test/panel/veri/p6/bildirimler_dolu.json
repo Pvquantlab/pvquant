@@ -1,0 +1,121 @@
+{
+ "_http": 200,
+ "govde": {
+  "ayarlar": {
+   "bitis_uyari_gun": {
+    "ad": "bitis_uyari_gun",
+    "deger": "30",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı",
+    "varsayilan": true
+   },
+   "fark_esigi_pct": {
+    "ad": "fark_esigi_pct",
+    "deger": "5",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı",
+    "varsayilan": true
+   }
+  },
+  "bildirimler": [
+   {
+    "baslik": "15.12.2026 programında fark %10,02 (eşik %5,0); son bildirim 15:30",
+    "durum": "acik",
+    "duzelme_kaniti": null,
+    "duzelme_zamani": null,
+    "eylem": "Bildirilen programı ve çalışma kaydını karşılaştırın; gerekiyorsa güncel programı kendi piyasa sisteminizden bildirin.",
+    "gorulme_sayisi": 1,
+    "hedef_rol": "editor",
+    "id": "a43dad62-5033-4bf9-934c-8eda786935b7",
+    "ileti_sayisi": 0,
+    "ilk_gorulme": "2026-12-14T11:00:00+00:00",
+    "kamuya_aciklandi": null,
+    "kanit": {
+     "bildirilen": {
+      "kayit_id": "8c8df68c-84a8-4f84-b111-af26ee47a9e8",
+      "surum": 1
+     },
+     "calisma": {
+      "durum": "tamam",
+      "kayit_id": "8892b56e-77f5-4d34-9b9b-73862fd7a1c5",
+      "surum": 2
+     },
+     "durum": "asim",
+     "esik_kaynagi": "ürün varsayılanı",
+     "esik_pct": 5.0,
+     "mutlak_fark_mwh": 1.165,
+     "neden": null,
+     "oran_pct": 10.02,
+     "payda_adi": "hesaplanan günlük toplam (MWh)",
+     "payda_mwh": 11.622,
+     "pencere": {
+      "bas_tsi": "2026-12-14T13:30+03:00",
+      "kaynak": "kural sicili",
+      "profil": "tpys",
+      "son_an_tsi": "2026-12-14T15:30+03:00",
+      "son_saat": "15:30"
+     },
+     "teslim_gunu": "2026-12-15"
+    },
+    "kaynak": "PVQuant portföy taraması (aday kural)",
+    "kural": "program_farki",
+    "kural_adi": "Program farkı",
+    "onem": "uyari",
+    "son_gorulme": "2026-12-14T11:00:00+00:00"
+   }
+  ],
+  "etkin": true,
+  "hatirlaticilar": {
+   "gop": {
+    "islem_gunu": "2026-12-14",
+    "kaynak": "öteleme duyurusu girilmedi",
+    "not": "GÖP ötelemesi girilmedi; hatırlatmalar duyurulan olağan saatlerde.",
+    "oteleme_dk": 0
+   },
+   "kgup_eak": {
+    "iki_saat_kala_tsi": "2026-12-14T13:30+03:00",
+    "kaynak": "kural sicili",
+    "son_an_tsi": "2026-12-14T15:30+03:00",
+    "son_saat": "15:30"
+   }
+  },
+  "kararlar": [
+   {
+    "ad": "Kamuya açıklandı",
+    "kod": "aciklandi"
+   },
+   {
+    "ad": "Değerlendirildi: dâhilî bilgi sayılmadı",
+    "kod": "dahili_bilgi_degil"
+   },
+   {
+    "ad": "Değerlendirme sürüyor",
+    "kod": "degerlendiriliyor"
+   }
+  ],
+  "kurallar": [
+   {
+    "ad": "Program farkı",
+    "hedef_rol": "editor",
+    "kod": "program_farki"
+   },
+   {
+    "ad": "Üyelik ya da izin bitişi",
+    "hedef_rol": "admin",
+    "kod": "uyelik_bitisi"
+   },
+   {
+    "ad": "Tahmin aralığı doğrulama durumu",
+    "hedef_rol": "editor",
+    "kod": "bant_statusu"
+   },
+   {
+    "ad": "Dâhilî bilgi değerlendirmesi",
+    "hedef_rol": "admin",
+    "kod": "dahili_bilgi"
+   }
+  ],
+  "not": "Aday kural: yalnız sentetik test profilinde etkindir; eşik ve zamanlama ürün kararı bekler. Tarama istek üzerine çalışır; zamanlanmış iş eklenmedi. E-posta taşıyıcısı bağlı değil: bildirimler yalnız bu panelde görünür.",
+  "payda_adi": "hesaplanan günlük toplam (MWh)"
+ }
+}

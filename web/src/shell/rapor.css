@@ -1,0 +1,195 @@
+/* Solargis PDF standardı (26.12.2026) — PANEL KABUĞUNUN RAPOR KATMANI (müşteri paneli ve platform). Kaynak ölçüm: .claude/skills/pvquant-tasarim/referans/solargis-pdf.md
+   NE: index.css'teki ortak sınıfların (kabuk, kart, özet, tablo, etiket, düğme, girdi, sekme, tanım listesi, not) Solargis Evaluate rapor diline
+   çevrilmiş görünüşü. On sekiz müşteri sayfası ve on platform sayfası bu sınıfları kullandığı için tek katman hepsini birden taşır.
+   KAPSAM: her kural «:where(.kabuk)» altındadır: müşteri kabuğu (shell/Kabuk.tsx) ve platform kabuğu (features/yonetim/PlatformKabugu.tsx) aynı
+   kuralları okur (26.12.2026 ürün sahibi kararı: platform da Solargis standardında). Giriş ekranları (.giris) ve vitrin (.vt) kabuğun DIŞINDADIR ve
+   bu katmanı okumaz. :where() ek özgüllük vermez: kural, index.css'teki eşinin özgüllüğündedir ve ondan SONRA yüklendiği için kazanır; ekrana özgü
+   daha özgül kurallar (yerleşim; platformda features/yonetim/platform.css) eskisi gibi üstüne yazar.
+   YÜKLEME: shell/panelStil.ts tembel parçasında, panel kabuğuyla iner (vitrin ve giriş demeti yüklemez); platformda features/yonetim/platformStil.ts
+   aynı parçayı oturum açıldıktan SONRA ister.
+   JETON TANIMLANMAZ; ham renk, gradyan, cam ve jeton dışı gölge yok; 12 px altı punto yok. Bekçi: test/panel/faz2-tasarim-sistemi.test.ts (RAPOR_STILLERI)
+   ve test/panel/solargis-pdf-standardi.test.ts */
+
+/* ---------------------------------------------------------------- 1) kabuk: yan menü, üst çubuk, durum satırı */
+:where(.kabuk) { grid-template-columns: 232px minmax(0, 1fr); }
+:where(.kabuk) .yan { padding: 16px 12px; border-right: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .logo { font-size: 17px; font-weight: 700; letter-spacing: 0; padding: 2px 6px 16px; }
+:where(.kabuk) .yan-etiket { font-size: var(--tr-mikro); letter-spacing: .08em; font-weight: 600; color: var(--ikincil); }
+:where(.kabuk) .yan-secim { padding: 6px 9px; min-height: 32px; font-size: 13.5px; font-weight: 600; }
+:where(.kabuk) .yan-ozet { gap: 0; border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-guclu); padding-bottom: 0; }
+:where(.kabuk) .yan-ozet > div { border: 0; background: none; padding: 8px 6px; }
+:where(.kabuk) .yan-ozet > div + div { border-left: 1px solid var(--kenar-hafif); padding-left: 10px; }
+:where(.kabuk) .yan-ozet .et { letter-spacing: .06em; font-weight: 400; }
+:where(.kabuk) .yan-ozet .dg { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+:where(.kabuk) .yan-grup { margin-top: 12px; }
+:where(.kabuk) .nav-btn { gap: 9px; padding: 7px 10px; margin-bottom: 0; font-weight: 400; line-height: 1.35; color: var(--metin); }
+:where(.kabuk) .nav-btn svg { color: var(--ikincil); }
+:where(.kabuk) .nav-btn:hover { background: var(--dolgu-hafif); }
+:where(.kabuk) .nav-btn[aria-current="page"] { background: var(--dolgu); color: var(--metin); font-weight: 700; box-shadow: inset 2px 0 0 var(--vurgu); }
+:where(.kabuk) .nav-btn[aria-current="page"] svg { color: var(--metin); }
+:where(.kabuk) .yan-alt { border-top: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .ust { height: 52px; border-bottom: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .telemetri { border-bottom: 1px solid var(--kenar); }
+:where(.kabuk) .icerik { padding: 22px 32px 64px; }
+
+/* ---------------------------------------------------------------- 2) başlıklar: PDF bölüm ölçeği (Bold 14 pt / 11 pt / gövde 9 pt) */
+:where(.kabuk) :is(h1, h2, h3) { letter-spacing: 0; font-weight: 700; }
+:where(.kabuk) h1 { line-height: 1.2; }
+:where(.kabuk) .sayfa-bas { margin-bottom: 16px; }
+:where(.kabuk) .sayfa-bas p, :where(.kabuk) .sayfa-alt { margin-top: 3px; max-width: 96ch; }
+:where(.kabuk) .etiket-ust, :where(.kabuk) .ozet-bas { font-size: var(--tr-mikro); font-weight: 600; letter-spacing: .08em; color: var(--ikincil); }
+
+/* ---------------------------------------------------------------- 3) rapor yaprağı: kart = beyaz yaprak, köşesiz; başlığın altında güçlü kural */
+:where(.kabuk) .kart { padding: 14px 18px 16px; }
+:where(.kabuk) .kart-bas { align-items: baseline; margin-bottom: 12px; padding-bottom: 9px; border-bottom: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .kart-bas h3 { letter-spacing: 0; line-height: 1.25; }
+:where(.kabuk) .kart-alt { color: var(--ikincil); line-height: 1.45; }
+:where(.kabuk) .kart-no { color: var(--metin); margin-right: 12px; }                 /* «7.2  Başlık»: numara başlıkla aynı mürekkep, ayraç çizgisi yok */
+:where(.kabuk) .kart-no::after { content: none; }
+
+/* ---------------------------------------------------------------- 4) özet bandı ve ölçüt hücresi: kutusuz veri sayfası hücresi, üstte güçlü kural */
+:where(.kabuk) .kpi { border: 0; border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-guclu); background: var(--kart); padding: 12px 16px 13px; }
+:where(.kabuk) .kpi-et { font-size: var(--tr-kunye); font-weight: 400; color: var(--ikincil); margin-bottom: 6px; }
+:where(.kabuk) .kpi-dg { font-weight: 600; letter-spacing: 0; line-height: 1.15; }
+:where(.kabuk) .kpi-birim, :where(.kabuk) .kpi-dg small { font-size: var(--tr-ikincil); color: var(--ikincil); }
+:where(.kabuk) .kpi-br { font-size: var(--tr-kunye); color: var(--ikincil); margin-top: 5px; }
+:where(.kabuk) .kpi-ikinci { border-top: 1px solid var(--kenar-hafif); }
+/* kartın içindeki ölçüt hücresi: gri kutu değil; üstte güçlü kural, altta kıl çizgi (veri sayfası hücresi). Sayı bir kademe küçük */
+:where(.kabuk) .kart .kpi { background: none; border-top-color: var(--kenar-guclu); border-bottom-color: var(--kenar-hafif); padding: 10px 14px 12px 0; }
+:where(.kabuk) .kart .kpi .kpi-dg { font-size: var(--tr-baslik); }
+:where(.kabuk) .kpi-ikinci b { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+:where(.kabuk) .ozet { border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .ozet > div { border-right: 1px solid var(--kenar-hafif); }
+
+/* ---------------------------------------------------------------- 5) tablo: gri başlık satırı, yalnız yatay 1 px kural, sayılar sağa (PDF Tablo 1.1 … 7.6) */
+:where(.kabuk) table.veri { line-height: 1.4; }
+:where(.kabuk) table.veri th { background: var(--tablo-bas); color: var(--metin); font-weight: 600; font-size: var(--tr-tablo); padding: 6px 0; border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-guclu); }
+:where(.kabuk) table.veri td { padding: 7px 0; border-bottom: 1px solid var(--kenar-guclu); }
+:where(.kabuk) table.veri tbody tr:last-child td { border-bottom: 1px solid var(--kenar-guclu); }
+:where(.kabuk) table.veri :is(th, td):first-child { padding-left: 10px; }
+:where(.kabuk) table.veri :is(th, td):last-child { padding-right: 10px; }
+:where(.kabuk) table.veri tfoot td, :where(.kabuk) table.veri tr.toplam td { background: var(--dolgu); font-weight: 600; }
+
+/* ---------------------------------------------------------------- 6) durum etiketi ve çip: sakin dikdörtgen (hap değil); kritik de sakin tonda */
+:where(.kabuk) .rozet { gap: 5px; padding: 1px 7px; font-size: 12px; font-weight: 600; letter-spacing: 0; line-height: 1.55; border-radius: var(--r-etiket); }
+:where(.kabuk) .rozet-kucuk { padding: 1px 7px; }
+:where(.kabuk) .rozet-kritik { background: var(--uyari-zemin); color: var(--uyari-metin); box-shadow: inset 0 0 0 1px var(--uyari-metin); }
+:where(.kabuk) .rozet-notr { background: var(--dolgu); color: var(--metin); border: 0; }
+:where(.kabuk) .cip { padding: 1px 7px; font-size: 12px; font-weight: 400; line-height: 1.55; background: var(--kart); border-radius: var(--r-etiket); }
+
+/* ---------------------------------------------------------------- 7) kontroller: keskin düğme, girdi ve parçalı seçim */
+:where(.kabuk) .dugme { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; letter-spacing: 0; line-height: 1.2; border-color: var(--kenar-guclu); border-radius: var(--r); }
+:where(.kabuk) .dugme:hover { background: var(--dolgu-hafif); border-color: var(--kenar-kontrol); }
+:where(.kabuk) .dugme-ana { background: var(--vurgu); border-color: var(--vurgu); color: var(--vurgu-ustu); }
+:where(.kabuk) .dugme-ana:hover { background: var(--vurgu-2); border-color: var(--vurgu-2); color: var(--vurgu-ustu); }
+:where(.kabuk) .dugme:disabled { opacity: 1; color: var(--pasif-metin); background: var(--pasif-zemin); border-color: var(--pasif-kenar); }
+:where(.kabuk) .girdi { min-height: 32px; padding: 5px 9px; font-size: 13.5px; }
+:where(.kabuk) .sekme { background: var(--kart); padding: 0; gap: 0; border: 1px solid var(--kenar-guclu); border-radius: var(--r); }
+:where(.kabuk) .sekme button { padding: 5px 13px; min-height: 30px; font-size: 13px; font-weight: 400; color: var(--metin); border-radius: 0; }
+:where(.kabuk) .sekme button + button { border-left: 1px solid var(--kenar-hafif); }
+:where(.kabuk) .sekme button:hover { background: var(--dolgu-hafif); }
+:where(.kabuk) .sekme button[aria-pressed="true"] { background: var(--vurgu); color: var(--vurgu-ustu); font-weight: 600; box-shadow: none; }
+
+/* ---------------------------------------------------------------- 8) parametre tablosu (Ek I): ad · değer, her satırın altında 1 px kural */
+:where(.kabuk) .kunye > div { padding: 6px 0; border-bottom: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .kunye > div:first-child { border-top: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .kunye dt { color: var(--metin); letter-spacing: 0; }
+:where(.kabuk) .kunye dd { font-size: var(--tr-ikincil); font-weight: 400; }
+
+/* ---------------------------------------------------------------- 9) notlar: kutusuz «Not:» satırı, gövde puntosunda ikincil mürekkep */
+:where(.kabuk) .lejant { gap: 16px; font-size: var(--tr-kunye); color: var(--metin); justify-content: center; }
+:where(.kabuk) .lejant .nokta { border-radius: 0; }
+
+/* ---------------------------------------------------------------- dar ekran */
+@media (max-width: 900px) {
+  :where(.kabuk) { grid-template-columns: minmax(0, 1fr); }
+  :where(.kabuk) .icerik { padding: 16px 16px 56px; }
+}
+
+/* ---------------------------------------------------------------- 10) ortak sınıflarda kalan ham değerler: köşe ≤ 2 px, gölge yok, 12 px tabanı
+   (bu sınıfları giriş ekranları da kullandığı için index.css'teki kural değişmez; panel kabuğundaki görünüş burada verilir) */
+:where(.kabuk) .kod { border-radius: var(--r-etiket); }
+:where(.kabuk) .onay-kapsam .onay-metin .kod, :where(.kabuk) .ch-t, :where(.kabuk) .md-dizi-model .e small { font-size: 12px; }
+:where(.kabuk) :is(.iskelet-alan, .iskelet-h1, .iskelet-alt, .iskelet-cubuk, .iskelet-kart) { border-radius: 0; }
+:where(.kabuk) .iskelet-satirlar .iskelet-alan, :where(.kabuk) .pf-iskelet-kpi .iskelet-alan { border-radius: 0; }
+:where(.kabuk) .iskelet-cubuk.rozet-bicimi { border-radius: var(--r-etiket); }
+:where(.kabuk) .aciklama summary:focus-visible, :where(.kabuk) .katla > summary:focus-visible { border-radius: var(--r); }
+:where(.kabuk) .bilgi { font-size: 12px; }
+:where(.kabuk) .avatar { font-size: 12px; }
+:where(.kabuk) .arama kbd { font-size: 12px; border-radius: var(--r-etiket); }
+:where(.kabuk) .palet-not, :where(.kabuk) .yan-yeni .yakinda { font-size: 12px; }
+:where(.kabuk) .zil-ust .mono, :where(.kabuk) .zil-eylem .mono { font-size: 12px; }
+:where(.kabuk) .palet { box-shadow: none; border: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .zil-panel { box-shadow: none; border: 1px solid var(--kenar-guclu); }
+:where(.kabuk) .yan { box-shadow: none; }   /* dar ekranda açılan yan menü: gölge yerine sağ kenar çizgisi */
+
+/* ---------------------------------------------------------------- 11) hava şeridi: gri kutu değil; üstte güçlü kural, hücreler arasında kıl çizgi (veri sayfası hücresi) */
+:where(.kabuk) .hava { gap: 0; border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-hafif); }
+:where(.kabuk) .hava-kart { background: none; border-radius: 0; padding: 10px 14px 12px; }
+:where(.kabuk) .hava-kart + .hava-kart { border-left: 1px solid var(--kenar-hafif); }
+:where(.kabuk) .hava-kart:first-child { padding-left: 0; }
+:where(.kabuk) .hava-gun { color: var(--ikincil); }
+:where(.kabuk) .hava-sic { font-size: var(--tr-baslik); font-weight: 600; }
+:where(.kabuk) .hava-isin { color: var(--ikincil); }
+
+/* ---------------------------------------------------------------- 7) 26.12.2026 (ürün sahibi canlı denetimi): başlık hiyerarşisi, tablo başlığı, sabit başlık, menü dili
+   Tek tipografik hiyerarşi (PDF): sayfa 22 / bölüm ve kart başlığı 17 / alt bölüm 14 / alan etiketi ve mikro 12,5–12. Her sayfa aynı kuralı okur. */
+:where(.kabuk) h1 { font-size: var(--tr-baslik); }
+:where(.kabuk) h2, :where(.kabuk) .kart-bas h3, :where(.kabuk) .pf-bolum-bas h2, :where(.kabuk) .pf-cekmece-bas h2, :where(.kabuk) .zil-bas { font-size: var(--tr-bolum); font-weight: 700; line-height: 1.25; letter-spacing: 0; }
+:where(.kabuk) h3, :where(.kabuk) .pf-ic-bas h3, :where(.kabuk) .pf-ayar-menu h3 { font-size: var(--tr-etiket); font-weight: 600; line-height: 1.3; letter-spacing: 0; }
+:where(.kabuk) h4 { font-size: var(--tr-tablo); font-weight: 600; letter-spacing: 0; margin: 0; }
+:where(.kabuk) .alt-bolum { border-top: 1px solid var(--kenar-guclu); }   /* bölümler arası güçlü kural */
+/* alan etiketi: kontrolün üstünde, 12,5 px, 600; etiket ile kontrol arası 6 px (yüzen / sıkışık etiket yok) */
+:where(.kabuk) .girdi-etiket { gap: 6px; font-size: var(--tr-tablo); font-weight: 600; color: var(--ikincil); line-height: 1.3; }
+:where(.kabuk) .girdi-etiket > .girdi, :where(.kabuk) .girdi-etiket > .ui-acilir { font-weight: 400; color: var(--metin); }
+/* seçici: yerel select kalmadı; düğme girdi kutusunu taşır (yükseklik 32, 2 px köşe, 1 px kontrol kenarı), ok ikincil mürekkepte */
+:where(.kabuk) .girdi.ui-acilir { padding: 0 8px 0 12px; min-height: 34px; line-height: 1.3; border-radius: var(--r); }
+:where(.kabuk) .girdi.kucuk.ui-acilir { min-height: 28px; font-size: var(--tr-tablo); }
+:where(.kabuk) .yan-secim.ui-acilir { margin-bottom: 10px; }
+:where(.kabuk) .mono.ui-acilir { font-family: var(--font); font-size: var(--tr-tablo); min-height: 26px; padding: 0 6px 0 8px; border: 1px solid var(--kenar-kontrol); border-radius: var(--r); background: var(--kart); color: var(--metin); }
+/* veri tablosu: Solargis tablo dili — başlık satırı #EEEEEE / arduvaz dolgu, üst ve alt kural #AAAAAA, dikey çizgi yok, sayı başlıkları sağa, ilk sütun sola */
+:where(.kabuk) table.veri th { font-size: var(--tr-tablo); font-weight: 600; color: var(--metin); background: var(--tablo-bas); padding: 6px 0 6px; border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-guclu); vertical-align: bottom; }
+:where(.kabuk) table.veri th:first-child { padding-left: 8px; }
+:where(.kabuk) table.veri th:last-child { padding-right: 8px; }
+:where(.kabuk) table.veri td:first-child { padding-left: 8px; }
+:where(.kabuk) table.veri td:last-child { padding-right: 8px; }
+:where(.kabuk) table.veri td { border-bottom: 1px solid var(--kenar-guclu); padding-top: 8px; padding-bottom: 8px; }
+:where(.kabuk) table.veri tbody tr:last-child td { border-bottom: 1px solid var(--kenar-guclu); }
+/* uzun tablolar: kendi kaydırma kabında, başlık satırı sabit (sayfa kaydırmasında kaybolmaz) */
+:where(.kabuk) .tablo-sabit { max-height: min(62vh, 640px); overflow: auto; overscroll-behavior: contain; }
+:where(.kabuk) .tablo-sabit table.veri { border-collapse: separate; border-spacing: 0; }   /* birleşik kenarlıkta sabit hücrenin çizgisi kaymaz; ayrık modelde üst/alt kural hücreyle birlikte sabit kalır */
+:where(.kabuk) .tablo-sabit table.veri thead th { position: sticky; top: 0; z-index: 2; background-clip: padding-box; }
+/* açılır paneller (bildirimler, sayfa arama, mobil yan menü): menüyle aynı dil — düz, 1 px güçlü kenar, 2 px köşe, gölge yok */
+:where(.kabuk) .zil-panel, :where(.kabuk) .palet { border: 1px solid var(--kenar-guclu); border-radius: var(--r); box-shadow: none; }
+:where(.kabuk) .zil-bas, :where(.kabuk) .zil-satir { border-bottom-color: var(--kenar); }
+:where(.kabuk) .ikon-dugme { border-radius: var(--r); border-color: var(--kenar-guclu); }
+:where(.kabuk) .yan.is-acik { box-shadow: none; border-right: 1px solid var(--kenar-guclu); }
+/* Denetim kaydı (Kuruluş › Denetim izi): dört sütun, insan dilinde işlem adı + ikincil kod, tek özet satırı, çok alanlı kayıtta Ek I biçimi anahtar–değer listesi */
+:where(.kabuk) .dk-islem { display: block; font-weight: 600; }
+:where(.kabuk) .dk-kod { display: block; margin-top: 2px; font-size: var(--tr-kunye); font-weight: 400; color: var(--ikincil); }
+:where(.kabuk) .dk-ozet { display: block; font-size: var(--tr-tablo); line-height: 1.45; overflow-wrap: anywhere; white-space: normal; }
+:where(.kabuk) .dk-ozet b { font-weight: 600; color: var(--ikincil); }
+:where(.kabuk) .dk-ozet i { font-style: normal; color: var(--ikincil); }
+:where(.kabuk) .dk-ayrinti { margin-top: 6px; }
+:where(.kabuk) .dk-ayrinti summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; min-height: 26px; padding: 0 9px; border: 1px solid var(--kenar-guclu); border-radius: var(--r); background: var(--kart); font-size: var(--tr-kunye); font-weight: 600; color: var(--metin); }
+:where(.kabuk) .dk-ayrinti summary::-webkit-details-marker { display: none; }
+:where(.kabuk) .dk-ayrinti summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); margin-left: 2px; }
+:where(.kabuk) .dk-ayrinti[open] summary::after { transform: rotate(45deg); }
+:where(.kabuk) .dk-ayrinti summary:hover { background: var(--dolgu-hafif); }
+:where(.kabuk) .dk-liste { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 0 14px; margin: 8px 0 0; font-size: var(--tr-tablo); line-height: 1.4; }
+:where(.kabuk) .dk-liste dt, :where(.kabuk) .dk-liste dd { margin: 0; padding: 4px 0; border-bottom: 1px solid var(--kenar-hafif); overflow-wrap: anywhere; }
+:where(.kabuk) .dk-liste dt { color: var(--ikincil); font-weight: 400; }
+:where(.kabuk) .dk-liste dd { font-variant-numeric: tabular-nums; }
+:where(.kabuk) .dk-tablo td { vertical-align: top; }
+:where(.kabuk) .dk-tablo td.dk-zaman { white-space: nowrap; font-variant-numeric: tabular-nums; }
+:where(.kabuk) .dk-tablo td.dk-ayrinti-hucre { white-space: normal; min-width: 260px; max-width: 560px; }
+/* Denetim kaydı: tablo kabın genişliğinde kalır (yatay kaydırma yok) — sabit sütun planı, uzun kod ve özet satırı sarar */
+:where(.kabuk) .dk-tablo > table.veri { table-layout: fixed; width: 100%; min-width: 0; }
+:where(.kabuk) .dk-tablo th:nth-child(1), :where(.kabuk) .dk-tablo td:nth-child(1) { width: 118px; }
+:where(.kabuk) .dk-tablo th:nth-child(2) { width: 24%; }
+:where(.kabuk) .dk-tablo th:nth-child(3) { width: 19%; }
+:where(.kabuk) .dk-tablo td { overflow-wrap: anywhere; }
+:where(.kabuk) .dk-tablo td.dk-ayrinti-hucre { min-width: 0; max-width: none; }
+:where(.kabuk) .dk-kod { overflow-wrap: anywhere; }
+:where(.kabuk) .dk-tablo td.dk-zaman { white-space: normal; }
+@media (max-width: 760px) { :where(.kabuk) .dk-tablo > table.veri { min-width: 560px; } }

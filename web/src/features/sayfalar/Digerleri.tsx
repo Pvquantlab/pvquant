@@ -1,21 +1,26 @@
 import { Fragment, startTransition, useEffect, useMemo, useRef, useState } from "react";
-import { AYLAR, donemEtiket } from "../../lib/donem";
+import { donemEtiket, raporDonemSecenekleri, raporOncekiAy } from "../../lib/donem";
 import { isDurumu } from "../../lib/sozluk";
 import { gunlereGrupla, grupOzeti } from "../../lib/isler";   // P-1 (24.11): gün bloğu gruplama
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
+import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { api, bellekten, ayniysaEskisi, rolum, RaporDenetimHata, type DenetimBulgusu, EslemeHatasi, type EslemeVerisi,
          type ScadaOnizleme, type ScadaKayit,
          type KosuSatiri , CihazBazliHatasi} from "../../api/client";
 import type { KalibrasyonOzeti, Kayma, Hijyen, EpiasUretim, KayipAgaci, GucMatrisi, Isler, SaatProfili, KayipAyrisimi } from "../../api/types";
 import { Cipler, GrafikIskeleti, Kart, Sayfa, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, sayiTr, YerTutucu, Katla } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
+import { PIYASA_TZ, yerelParca } from "../../lib/takvim";   // T4.5-C (F-16)
+import { kararAyrintilari, kararSatirlari } from "../../lib/yuklemeKarari";   // T4.5-B (D06-03): yeniden yükleme kararı dökümü
+import { ModCYonetim } from "./ModCYonetim";   // T5-I: Mod C yönetimi (salt okunur)
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { JsonOnizleme } from "./JsonOnizleme";   // v2.351: JSON panel içi önizleme
 import type { RaporJson, RaporDonemVeri, RaporGonderim } from "../../api/types";
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 function SablonDugmeleri({ plantId }: { plantId: string }) {
   const [hata, setHata] = useState<string | null>(null);
@@ -281,6 +286,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
     night_production: "Gece üretimi", over_capacity: "Kapasite üstü",
     frozen_value: "Donmuş değer", duplicate_time: "Tekrarlanan zaman",
     dst_ambiguous: "Yaz saati belirsizliği", unparseable: "Okunamayan",
+    eksik: "Boş saat",   // T4.5-B (D06-04): boş güç hücresi artık «okunamayan» değil
   };
 
   const eslemeler = on
@@ -292,27 +298,24 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
     : [];
 
   const yol = (ad: string, bant: string, alt: string, maddeler: string[], onerilen = false) => (
-    <Kart baslik={ad} sag={onerilen ? <span className="rozet rozet-ok">Önerilen</span> : undefined}>
-      <div className="sayi-buyuk" style={{ fontSize: 30,
-        color: onerilen ? "var(--marka)" : "var(--metin)" }}>{bant}</div>
-      <div className="t-ikincil" style={{ color: "var(--soluk)", marginBottom: 16 }}>{alt}</div>
-      <ul className="t-ikincil" style={{ color: "var(--ikincil)", paddingLeft: 17, margin: 0, lineHeight: 2 }}>
+    <Kart baslik={ad} className="yol-kart" sag={onerilen ? <span className="rozet rozet-ok">Önerilen</span> : undefined}>   {/* T2: satır içi stiller → .yol-* sınıfları; eylem alta sabit */}
+      <div className={"yol-bant" + (onerilen ? " onerilen" : "")}>{bant}</div>
+      <div className="yol-alt">{alt}</div>
+      <ul className="yol-maddeler">
         {maddeler.map((m) => <li key={m}>{m}</li>)}
       </ul>
-      {onerilen ? (
-        <button className="dugme dugme-ana" disabled={yukleniyor}
-          onClick={() => dosyaRef.current?.click()}
-          style={{ width: "100%", marginTop: 18 }}>
-          {yukleniyor ? "Dosya okunuyor…" : "Kalibre tahmine geç"}
-        </button>
-      ) : (
-        /* v2.93: hizli yol canlandi — uret_ve_kaydet HTTP'den. */
-        <button className="dugme" disabled={kosuyor || yukleniyor}
-          onClick={hizliKos}
-          style={{ width: "100%", marginTop: 18 }}>
-          {kosuyor ? "Tahmin hazırlanıyor… 10–20 sn" : "Hızlı tahminle devam et"}
-        </button>
-      )}
+      <div className="yol-eylem">
+        {onerilen ? (
+          <button className="dugme dugme-ana" disabled={yukleniyor} onClick={() => dosyaRef.current?.click()}>
+            {yukleniyor ? "Dosya okunuyor…" : "Kalibre tahmine geç"}
+          </button>
+        ) : (
+          /* v2.93: hizli yol canlandi — uret_ve_kaydet HTTP'den. */
+          <button className="dugme" disabled={kosuyor || yukleniyor} onClick={hizliKos}>
+            {kosuyor ? "Tahmin hazırlanıyor… 10–20 sn" : "Hızlı tahminle devam et"}
+          </button>
+        )}
+      </div>
     </Kart>
   );
 
@@ -327,17 +330,25 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
         onChange={(e) => { const d = e.target.files?.[0];
                            if (d) sec(d); e.target.value = ""; }} />
       {/* 23.10: karar/form kartları 1240 px'e kadar (okunur satır), veri tabloları tam genişlik — tek yerleşim kuralı */}
-      <div className="ızgara" style={{ gridTemplateColumns: "repeat(2, minmax(0,1fr))",
-                                       maxWidth: 1240 }}>
-        {yol("Hızlı tahmin", "%5–10", "beklenen yıllık enerji sapması",
-          ["Veri yüklemeden, saniyeler içinde sonuç",
-           "Profesyonel meteoroloji verisiyle",
+      <div className="yol-izgara">
+        {/* K4 (18.12.2026, §70 F5): eski yıllık sapma bantları (yüzde aralıkları) kanıtsızdı (arşivde yıllık holdout ölçümü yok) → kaldırıldı; test/panel/iddia-metni pini.
+            Her cümle uygulamayla doğrulandı: hızlı tahmin veri istemez (uret_ve_kaydet), 02:00 UTC gece yayını + gün içi (kılavuz §6), kalibreyse kalibre
+            model yoksa fizik (forecast_service); kalibrasyon kapısı calib_service.mod_b_kapisi: ≥100 temizlenmiş gündüz saati + örneklem dışı holdout
+            ≥72 sa / ≥10 gün + tavanlar; kapıdan geçmezse kayıt yazılmaz, mevcut model korunur; aylık otomatik yenileme (aylik_kalibrasyon);
+            ilerleme Santralim › Hava verisi kaynakları › Kalibrasyon penceresi (n/100). */}
+        {yol("Hızlı tahmin", "Hemen başlayın", "üretim verisi yüklemeden",
+          ["Santral özellikleri ve profesyonel meteoroloji verisiyle saatlik üretim tahmini, saniyeler içinde",
+           "Her gece yeniden yayımlanır; gün içinde güncellenir",
            "Kalibre edilmiş santralde kalibre model, yoksa fiziksel model kullanılır"])}
-        {yol("Kalibre tahmin", "%1–3", "beklenen yıllık enerji sapması",
-          ["Model geçmiş üretiminize uyarlanır",
-           "Panel yönü bilinmiyorsa varsayılan kullanılır",
-           "En az 3 ay SCADA verisi; önerilen 12 ay"], true)}
+        {yol("Kalibre tahmin", "Santralinize uyarlayın", "geçmiş üretim verinizle kalibrasyon",
+          ["Model santralinizin geçmiş üretimine uyarlanır; ölçümleriniz güncel kaldıkça (son 60 gün) her ay otomatik yenilenir",
+           "Kalibrasyon kapısı: en az 100 temizlenmiş gündüz saati ve örneklem dışı doğrulama (en az 72 saat, 10 gün); geçilmezse mevcut model korunur",
+           "Daha uzun geçmiş (farklı mevsimler) kalibrasyonu güçlendirir; panel yönü bilinmiyorsa varsayılan kullanılır"], true)}
       </div>
+      <p className="t-ikincil" style={{ color: "var(--ikincil)", maxWidth: 900, margin: "12px 0 0", lineHeight: 1.65 }}>
+        Tahminlerimizin başarısını kendi santralinizin gerçekleşen üretimiyle ölçün: Doğruluk sayfası her gece günün tahminini ölçümle karşılaştırır,
+        sonuç gizlenmez ve düzeltilmez. Kalibrasyon ilerlemesi Santralim › Hava verisi kaynakları kartında görünür.
+      </p>
 
       {kosuHata && (
         <p className="t-ikincil" style={{ color: "var(--ikincil)", maxWidth: 900, margin: "14px 0 0", lineHeight: 1.65 }}>{kosuHata}</p>
@@ -371,7 +382,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
                   <tr key={k}>
                     <td>{ad}</td>
                     <td>
-                      <select value={secimler[k] ?? ""}
+                      <Secici value={secimler[k] ?? ""}
                         style={{ width: "100%", padding: "6px 8px",
                                  font: "inherit" }}
                         onChange={(e) => setSecimler((s) => {
@@ -384,7 +395,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
                         {sihirbaz.columns.map((c) => (
                           <option key={c} value={c}>{c}</option>
                         ))}
-                      </select>
+                      </Secici>
                     </td>
                   </tr>
                 ))}
@@ -483,6 +494,26 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
               </ul>
             )}
           </Kart>
+
+          {/* T4.5-B (D06-03): onaydan ÖNCE kayıtlı veriyle karşılaştırma — sunucu yazmadan hesaplar; boş/okunamayan/eksik alan kayıtlı değeri silmez */}
+          {(on.karar || on.karar_notu) && (
+            <Kart baslik="Kayıtlı veriyle karşılaştırma">
+              {on.karar ? (
+                <>
+                  <table className="veri"><tbody>
+                    {kararSatirlari(on.karar, false).map(([a, b]) => sr(a, sayiTr(b)))}
+                  </tbody></table>
+                  {kararAyrintilari(on.karar).length > 0 && (
+                    <ul className="not-listesi" style={{ color: "var(--soluk)", marginTop: 12 }}>
+                      {kararAyrintilari(on.karar).map((n) => <li key={n}>{n}</li>)}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <p className="t-ikincil" style={{ color: "var(--ikincil)", margin: 0, lineHeight: 1.65 }}>{on.karar_notu}</p>
+              )}
+            </Kart>
+          )}
 
           <Kart baslik="Kolon eşlemesi">
             <table className="veri">
@@ -587,6 +618,19 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
               </ul>
             )}
           </Kart>
+          {/* T4.5-B (D06-03): uygulanan karar — kaç saat eklendi, değişti, aynı kaldı, korundu, alınmadı */}
+          {karne.karar && (
+            <Kart baslik="Kayıtlı veriyle karşılaştırma">
+              <table className="veri"><tbody>
+                {kararSatirlari(karne.karar, true).map(([a, b]) => sr(a, sayiTr(b)))}
+              </tbody></table>
+              {kararAyrintilari(karne.karar).length > 0 && (
+                <ul className="not-listesi" style={{ color: "var(--soluk)", marginTop: 12 }}>
+                  {kararAyrintilari(karne.karar).map((n) => <li key={n}>{n}</li>)}
+                </ul>
+              )}
+            </Kart>
+          )}
           <Kart baslik="Sırada ne var">
             <p className="t-ikincil" style={{ color: "var(--ikincil)", margin: 0, lineHeight: 1.65 }}>
               Model bu veriyle gece yeniden değerlendirilir; doğruluk karneniz
@@ -608,8 +652,8 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
       )}
 
       <p className="t-ikincil" style={{ color: "var(--soluk)", marginTop: 16, maxWidth: 900 }}>
-        Veriniz azsa endişelenmeyin: 3 aydan kısa veriyle de başlayabilirsiniz;
-        hızlı tahminle başlayıp sonra kalibre tahmine geçmenizi öneririz.
+        Veriniz azsa endişelenmeyin: hızlı tahminle hemen başlayın; ölçüm biriktikçe kalibre tahmine geçin.
+        Veri henüz kalibrasyon kapısını geçmiyorsa tahmin fiziksel modelle sürer, kalibrasyon kapı geçilince otomatik devreye girer.
       </p>
       <EpiasUretimKarti plantId={plantId} />
       <GeceIsleriKarti />
@@ -687,7 +731,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
   // ürünü: tahmin mavisi); yön rakamla ve ipucuyla söylenir, renk tek başına konuşmaz.
   const profilOption = useMemo<EChartsOption | null>(() => {
     if (!sp || !sp.profil.length) return null;
-    const kenar = oku("--kenar"), soluk = oku("--soluk"), veri = oku("--font");
+    // Solargis PDF standardı (26.12.2026): eksen, ızgara ve ipucu ortak rapor kurucusundan (grafik/rapor.ts); sapma çubuğu tahmin mavisi, sıfır çizgisi koyu taban
     const saatler = sp.profil.map((x) => x.saat);
     const degerler = sp.profil.map((x) => x.ort_hata_kw);
     // G3-B (UAT video U-6, 21.11): ±100 tabanı küçük santralde (sapma ±1 kW) çubukları görünmez ediyordu → eksen ucu veriden: |en büyük|×1,2'nin
@@ -697,15 +741,14 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
     const tepe = (kat <= 1 ? 1 : kat <= 2 ? 2 : kat <= 5 ? 5 : 10) * us;
     return {
       animation: false, grid: { left: 64, right: 24, top: 8, bottom: 30 },
-      tooltip: { backgroundColor: oku("--kart"), borderColor: kenar, borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { ...raporIpucu(oku),
         formatter: (p0: unknown) => { const q = p0 as { dataIndex: number }; const x = sp.profil[q.dataIndex];
           return x.ort_hata_kw == null ? `${x.saat}: veri yok` : `${x.saat}: ${x.ort_hata_kw >= 0 ? "+" : ""}${sayiTr(x.ort_hata_kw, tepe < 10 ? 1 : 0)} kW (${x.ort_hata_kw >= 0 ? "fazla" : "eksik"} tahmin), ${sayiTr(x.n)} gün`; } },
-      xAxis: { type: "value", min: -tepe, max: tepe, interval: tepe / 2, axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, formatter: (v: number) => `${v > 0 ? "+" : ""}${sayiTr(v, tepe < 10 ? 1 : 0)}` },
-        splitLine: { lineStyle: { color: kenar } }, name: "ort. sapma (kW) · sağ fazla, sol eksik tahmin", nameLocation: "middle", nameGap: 22,
-        nameTextStyle: { color: soluk, fontSize: 12 } },
-      yAxis: { type: "category", data: saatler, inverse: true, axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: soluk, fontFamily: veri, fontSize: 12 } },
-      series: [{ type: "bar", data: degerler, barWidth: "58%", itemStyle: { color: oku("--chart-p50-future") },
-        markLine: { silent: true, symbol: "none", lineStyle: { color: soluk, width: 1 }, label: { show: false }, data: [{ xAxis: 0 }] } }],
+      xAxis: { type: "value", min: -tepe, max: tepe, interval: tepe / 2, ...raporDegerEkseni(oku, true), axisLabel: { ...raporEksenYazisi(oku, true), formatter: (v: number) => `${v > 0 ? "+" : ""}${sayiTr(v, tepe < 10 ? 1 : 0)}` },
+        name: "ort. sapma (kW) · sağ fazla, sol eksik tahmin", nameLocation: "middle", nameGap: 22 },
+      yAxis: { type: "category", data: saatler, inverse: true, axisTick: { show: false }, axisLine: { show: false }, axisLabel: raporEksenYazisi(oku, true) },
+      series: [{ type: "bar", data: degerler, barWidth: "58%", itemStyle: { color: seriRengi(oku, "tahmin") },
+        markLine: { silent: true, symbol: "none", lineStyle: { color: oku("--chart-baseline"), width: 1, type: "solid" }, label: { show: false }, data: [{ xAxis: 0 }] } }],
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sp, n]);
@@ -715,19 +758,17 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
       const o = Math.abs(once), so = Math.abs(sonra);
       const d = so - o;
       const iyi = d < 0;
-      const soluk = oku("--soluk"), veri = oku("--font"), izgara = oku("--izgara");
-      const marka = oku("--marka");
+      // Solargis PDF standardı (26.12.2026): toplam sütunlar arduvaz (PDF kayıp diyagramının nötr sütunu), değişim iyileşmede tahmin mavisi, kayıpta kritik kırmızı (kart çipi ve açıklama «mavi: iyileşme, kızıl: kayıp» der)
+      const veri = oku("--font");
+      const toplamRengi = seriRengi(oku, "sinir");
       const et = (v: number) => yuzdeTr(v, 1);
       return {
         grid: { left: 44, right: 10, top: 30, bottom: 26 }, animation: false,
-        xAxis: { type: "category", data: ["Fiziksel", "Kalibrasyon", "Kalibre"],
-          axisTick: { show: false }, axisLine: { show: false },
-          axisLabel: { color: oku("--ikincil"), fontFamily: veri, fontSize: 13.5 } },
-        yAxis: { type: "value", splitLine: { lineStyle: { color: izgara } },
-          axisLine: { show: false },
+        xAxis: { type: "category", data: ["Fiziksel", "Kalibrasyon", "Kalibre"], ...raporTabanEkseni(oku) },
+        yAxis: { type: "value", ...raporDegerEkseni(oku),
           min: +(Math.min(o, so) * 0.9).toFixed(1),
           max: +(Math.max(o, so) * 1.12).toFixed(1),
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 13,
+          axisLabel: { ...raporEksenYazisi(oku),
                        formatter: (v: number) => yuzdeTr(v, 1) } },
         series: [
           { type: "bar", stack: "s", barMaxWidth: 44, silent: true,
@@ -735,14 +776,13 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
             data: [0, Math.min(o, so), 0] },
           { type: "bar", stack: "s", barMaxWidth: 44,
             label: { show: true, position: "top", fontFamily: veri,
-              fontSize: 14, fontWeight: 600, color: oku("--metin"),
+              fontSize: 13, fontWeight: 600, color: oku("--metin"),
               formatter: (pr: { dataIndex: number }) =>
                 [et(o), `${d >= 0 ? "+" : ""}${sayiTr(d, 1)} puan`, et(so)][pr.dataIndex] },
-            itemStyle: { borderRadius: [2, 2, 0, 0] },
             data: [
-              { value: o, itemStyle: { color: marka } },
-              { value: Math.abs(d), itemStyle: { color: iyi ? oku("--chart-p50-future") : oku("--uyari") } },
-              { value: so, itemStyle: { color: marka } },
+              { value: o, itemStyle: { color: toplamRengi } },
+              { value: Math.abs(d), itemStyle: { color: iyi ? seriRengi(oku, "tahmin") : seriRengi(oku, "kritik") } },
+              { value: so, itemStyle: { color: toplamRengi } },
             ] },
         ],
       };
@@ -767,8 +807,8 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
         {/* 23.10 altıncı tur: pasif düğmenin nedeni yalnız title'da (üzerine gelince) kalmıyor — altında açık yazı;
             davranış aynı (disabled). Satır içi opacity/cursor .dugme:disabled kuralıyla zaten sağlanıyor. */}
         <button className="dugme" disabled
-          title="Kalibrasyon her ay otomatik yenilenir; elle yeniden kalibrasyon henüz panelde değil">Yeniden kalibre et</button>
-        <span className="soluk t-etiket" style={{ textAlign: "right" }}>her ay otomatik yenilenir; elle yenileme henüz panelde değil</span>
+          title="Kalibrasyon, ölçüm güncel kaldıkça (son 60 gün) her ay otomatik yenilenir ve kapıyı geçerse devreye girer; elle yeniden kalibrasyon henüz panelde değil">Yeniden kalibre et</button>
+        <span className="soluk t-etiket" style={{ textAlign: "right" }}>ölçüm güncel kaldıkça her ay otomatik yenilenir; elle yenileme henüz panelde değil</span>
       </span>}>
       <div className="akis">
       <section className="bolum">
@@ -777,7 +817,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
         <Kart baslik="Aktif kalibrasyon yok">
           <div className="bos-durum">
             <div className="bos-bas">Bu santral için aktif bir kalibrasyon kaydı yok.</div>
-            <p>SCADA verisi yükleyip kalibre tahmine geçtiğinizde bu sayfa kendiliğinden dolar; kalibrasyon her ay otomatik yenilenir.</p>
+            <p>SCADA verisi yükleyip kalibre tahmine geçtiğinizde bu sayfa kendiliğinden dolar; kalibrasyon, ölçümleriniz güncel kaldıkça her ay otomatik yenilenir (kabul kapısını geçmezse mevcut model korunur).</p>
           </div>
         </Kart>
       )}
@@ -988,6 +1028,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
       <KayipAgaciKarti plantId={plantId} ilkVeri={ka} />
       <GucMatrisiKarti plantId={plantId} ilkVeri={gm} />
       </section>
+      <ModCYonetim plantId={plantId} />   {/* T5-I: yalnız yönetici; yalnız görüntüleme (yönetici olmayan oturumda çizilmez, istek atılmaz) */}
       </div>
     </Sayfa>
   );
@@ -1053,25 +1094,17 @@ function kalibrasyonCercevesi(kayipAgaci: React.ReactNode, gucMatrisi: React.Rea
 
 /** v2.525 (raporlama; IH-096/105/107, B14/B17) — Dönem raporu: ay / çeyrek / yıl seçici, geçmiş dönem yeniden üretilebilir; önizleme (özet)
  *  ve HTML indirme. Zamanlanmış gönderim: ayın gününde önceki ayın raporu alıcılara e-posta (SMTP yoksa dürüstçe söylenir). */
-function donemSecenekleri(): { kod: string; etiket: string }[] {
-  const d = new Date(); const y = d.getFullYear(), m = d.getMonth() + 1; const out: { kod: string; etiket: string }[] = [];
-  for (let i = 1; i <= 12; i++) { let yy = y, mm = m - i; while (mm <= 0) { mm += 12; yy -= 1; } out.push({ kod: `${yy}-${String(mm).padStart(2, "0")}`, etiket: `${AYLAR[mm - 1]} ${yy}` }); }
-  const qBu = Math.ceil(m / 12 * 4);
-  for (let i = 0; i < 4; i++) { let q = qBu - i, yy = y; while (q <= 0) { q += 4; yy -= 1; } if (i > 0 || m % 3 !== 1) out.push({ kod: `${yy}-Q${q}`, etiket: `${yy} ${q}. çeyrek` }); }
-  out.push({ kod: String(y), etiket: `${y} yılı (bugüne kadar)` }, { kod: String(y - 1), etiket: `${y - 1} yılı` });
-  return out;
-}
-const donemOncekiAy = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const GONDERIM_DURUM: Record<string, string> = { gonderildi: "gönderildi", gonderim_hatasi: "gönderilemedi (e-posta)", rapor_hatasi: "rapor üretilemedi", posta_yapilandirilmadi: "e-posta sunucusu yapılandırılmadı", alici_yok: "alıcı yok" };
 const VERI_DURUMU: Record<string, { etiket: string; sinif: string }> = { tam: { etiket: "tam veri", sinif: "rozet-ok" }, kismi: { etiket: "kısmi veri", sinif: "rozet-dikkat" }, yok: { etiket: "veri yok", sinif: "rozet-notr" } };
-const zamanTr = (iso: string) => { const d = new Date(iso); const iki = (x: number) => String(x).padStart(2, "0"); return `${iki(d.getDate())}.${iki(d.getMonth() + 1)}.${d.getFullYear()} ${iki(d.getHours())}:${iki(d.getMinutes())}`; };   // panelin diğer tarihleriyle aynı biçim (gg.aa.yyyy ss:dd)
+const zamanTr = (iso: string) => { const p = yerelParca(new Date(iso), PIYASA_TZ); const iki = (x: number) => String(x).padStart(2, "0"); return `${iki(p.d)}.${iki(p.m)}.${p.y} ${iki(p.saat)}:${iki(p.dakika)}`; };   // panelin diğer tarihleriyle aynı biçim (gg.aa.yyyy ss:dd)
 
 function DonemRaporuKarti({ plantId }: { plantId: string }) {
-  const [donem, setDonem] = useState(donemOncekiAy());
+  const santralTz = bellekten.santralTz(plantId);
+  const [donem, setDonem] = useState(() => raporOncekiAy(new Date(), santralTz));
   const [v, setV] = useState<RaporDonemVeri | null>(null);
   const [mesgul, setMesgul] = useState<"onizle" | "indir" | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const secenekler = useMemo(donemSecenekleri, []);
+  const secenekler = useMemo(() => raporDonemSecenekleri(new Date(), santralTz), [santralTz]);
   const dene = async (ne: "onizle" | "indir") => {
     setHata(null); setMesgul(ne);
     try { if (ne === "onizle") setV(await api.raporDonem(plantId, donem)); else await api.raporDonemIndir(plantId, donem); }
@@ -1081,8 +1114,8 @@ function DonemRaporuKarti({ plantId }: { plantId: string }) {
   return (
     <Kart baslik="Dönem raporu" alt="Ay, çeyrek ya da yıl seçin; geçmiş her dönem yeniden üretilebilir. İçerik: üretim ve gün başı beklentisi, olay kaydı, olay kaydına göre kullanılabilirlik, ölçülen ışınım varsa performans oranı ile ölçülen havayla beklenen üretim ve EPI, ay döneminde uzlaştırma kalemleri (yeniden hesap) ve yüklü EPİAŞ bildirimi."
       sag={<span className="dugme-sira kart-arac">
-        <select className="girdi" value={donem} onChange={(e) => { setDonem(e.target.value); setV(null); }} aria-label="Dönem">
-          {secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select>
+        <Secici className="girdi" value={donem} onChange={(e) => { setDonem(e.target.value); setV(null); }} aria-label="Dönem">
+          {secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici>
         <button className="dugme" disabled={mesgul !== null} onClick={() => dene("onizle")}>{mesgul === "onizle" ? "Hazırlanıyor…" : "Önizle"}</button>
         <button className="dugme" disabled={mesgul !== null} onClick={() => dene("indir")}>{mesgul === "indir" ? "Hazırlanıyor…" : "HTML indir"}</button></span>}>
       {hata && <p className="ayar-durum hata" style={{ margin: "0 0 8px" }}>{hata}</p>}
@@ -1093,8 +1126,11 @@ function DonemRaporuKarti({ plantId }: { plantId: string }) {
             <span className="soluk">{oz.veri_durumu_metni} Üretim zamanı {zamanTr(v.uretim_zamani)}; «HTML indir» aynı veriden o anda yeniden üretilir.</span>
           </p>
           <div className="ızgara satir-4" style={{ marginBottom: 12 }}>
-            <Kpi etiket={`Üretim (${v.donem.etiket})`} deger={oz.uretim_kwh != null ? sayiTr(oz.uretim_kwh / 1000, 1) : "—"} birim={oz.uretim_kwh != null ? "MWh" : undefined} alt={oz.uretim_kwh != null ? `${sayiTr(oz.saat)} / ${sayiTr(oz.beklenen_saat)} saat veri (${yuzdeTr(oz.kapsam_pct ?? 0, 0)})` : "dönemde SCADA ölçümü yok"} />
-            <Kpi etiket="Beklenti (gün başı P50)" deger={oz.beklenen_kwh != null ? sayiTr(oz.beklenen_kwh / 1000, 1) : "—"} birim={oz.beklenen_kwh != null ? "MWh" : undefined} alt={oz.beklenen_kwh == null ? "arşivde gün başı tahmini yok" : oz.sapma_pct != null ? `sapma ${yuzde(oz.sapma_pct)} (${sayiTr(oz.ortak_gun)} ortak gün)` : "ortak gün yok"} />
+            {/* T4.5-Ek (21.12.2026): karşılaştırılan üretim/beklenen yalnız ortak ve TAM günlerden; bütün dönem toplamı altta ayrı; kısmi günler sayılır */}
+            <Kpi etiket={`Üretim, karşılaştırılan günler (${v.donem.etiket})`} deger={oz.karsilastirma?.uretim_kwh != null ? sayiTr(oz.karsilastirma.uretim_kwh / 1000, 1) : "—"} birim={oz.karsilastirma?.uretim_kwh != null ? "MWh" : undefined}
+              alt={oz.uretim_kwh != null ? `bütün dönem ${sayiTr(oz.uretim_kwh / 1000, 1)} MWh; ${sayiTr(oz.saat)} / ${sayiTr(oz.beklenen_saat)} saat veri (${yuzdeTr(oz.kapsam_pct ?? 0, 0)})` : "dönemde SCADA ölçümü yok"} />
+            <Kpi etiket="Beklenti, karşılaştırılan günler (gün başı P50)" deger={oz.karsilastirma?.beklenen_kwh != null ? sayiTr(oz.karsilastirma.beklenen_kwh / 1000, 1) : "—"} birim={oz.karsilastirma?.beklenen_kwh != null ? "MWh" : undefined}
+              alt={oz.beklenen_kwh == null ? "arşivde gün başı tahmini yok" : oz.sapma_pct != null ? `sapma ${yuzde(oz.sapma_pct)}; ${sayiTr(oz.ortak_gun)} karşılaştırılan gün${(oz.kismi_gun ?? 0) > 0 ? `, ${sayiTr(oz.kismi_gun ?? 0)} kısmi gün karşılaştırma dışı` : ""}; bütün dönem ${sayiTr(oz.beklenen_kwh / 1000, 1)} MWh` : `karşılaştırılabilir tam gün yok${(oz.kismi_gun ?? 0) > 0 ? ` (${sayiTr(oz.kismi_gun ?? 0)} kısmi gün)` : ""}; bütün dönem ${sayiTr(oz.beklenen_kwh / 1000, 1)} MWh`} />
             <Kpi etiket="Kullanılabilirlik (olay kaydı)" deger={v.kullanilabilirlik ? yuzdeTr(v.kullanilabilirlik.oran * 100, 1) : "—"} alt={v.kullanilabilirlik ? `${sayiTr(oz.olay)} olay, ${sayiTr(oz.ariza)} arıza/hasar; ${sayiTr(v.kullanilabilirlik.ariza_esdeger_saat, 1)} eşdeğer saat` : "olay kaydı yok"} />
             <Kpi etiket="Performans oranı (temel)" deger={v.pr ? sayiTr(v.pr.pr, 3) : "—"} alt={v.pr ? `${sayiTr(v.pr.gun)} gün ölçülen ışınımla; sıcaklık düzeltmesiz` : "ölçülen düzlem ışınımı yok"} />
             {/* v2.542 (P8b-2): dönemin ölçülen havayla beklenen üretimi — raporda ayrı bölüm; burada yalnız EPI */}
@@ -1142,7 +1178,7 @@ function GonderimKarti({ plantId }: { plantId: string }) {
         <label className="girdi-etiket form-tam">Alıcılar (virgülle; boşsa alarm alıcıları{g.varsayilan_alicilar.length ? `: ${g.varsayilan_alicilar.join(", ")}` : ""})
           <input className="girdi" value={alicilar} onChange={(e) => setAlicilar(e.target.value)} placeholder="ornek@sirket.com, mali@sirket.com" /></label>
         <div className="form-tam dugme-sira"><button className="dugme" disabled={mesgul} onClick={kaydet}>Kaydet</button>
-          <button className="dugme" disabled={mesgul} onClick={simdi} title="Son tam ayın raporunu alıcılara şimdi gönderir">Şimdi gönder ({donemEtiket(donemOncekiAy())})</button>
+          <button className="dugme" disabled={mesgul} onClick={simdi} title="Son tam ayın raporunu alıcılara şimdi gönderir">Şimdi gönder ({donemEtiket(raporOncekiAy(new Date(), bellekten.santralTz(plantId)))})</button>
           {durum && <span className={`ayar-durum ${durum.ton}`}>{durum.metin}</span>}</div>
       </div>
       <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>
@@ -1283,13 +1319,15 @@ export function Raporlar({ plantId }: { plantId: string }) {
           </p>
         ) : (
           <table className="veri">
-            <thead><tr><th>Tahmin tarihi</th><th>Tahmin modu</th><th>Model</th></tr></thead>
+            <thead><tr><th>Tahmin tarihi</th><th>Tahmin modu</th><th>Model</th><th>Bant yöntemi</th></tr></thead>
             <tbody>
               {kosular.map((r) => (
                 <tr key={r.run_at}>
                   <td className="mono">{tarihTr(r.run_at)}</td>
                   <td title={`Mod ${r.mode}`}>{MOD_AD[r.mode] ?? `Mod ${r.mode}`}</td>
                   <td>{MODEL_AD[r.model] ?? "Model"}</td>
+                  {/* G2-04 (16.12): yalnız gerçekten uygulanan katman yazılır; eski koşularda alan yoksa tire */}
+                  <td className="t-ikincil" title={r.bant_yontemi ?? undefined}>{r.bant_yontemi ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

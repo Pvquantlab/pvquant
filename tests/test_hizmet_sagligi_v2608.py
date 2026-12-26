@@ -167,6 +167,7 @@ def iki_kiraci():
                       {"t": t, "p": p, "z": SIMDI - dt.timedelta(hours=5)})
         # portföy: kiracı A'da S2+S3 DSG portföyü
         pid = s.execute(text("INSERT INTO portfoy(tenant_id, ad, tur, gecerli_bas) VALUES(CAST(:t AS uuid), 'HS DSG', 'dsg', '2026-01-01') RETURNING id"), {"t": ta}).scalar()
+        s.execute(text("SELECT set_config('app.user_id', '00000000-0000-4000-8000-0000000000c9', true)"))   # Faz 3 tur 2 (D-8): üyelik INSERT tetikleyicisi oturum kimliği ister
         for p in (s2, s3):
             s.execute(text("INSERT INTO portfoy_uyelik(tenant_id, portfoy_id, plant_id, gecerli_bas) VALUES(CAST(:t AS uuid), :po, :p, '2026-01-01')"), {"t": ta, "po": pid, "p": p})
     yield {"ta": ta, "tb": tb, "s1": s1, "s2": s2, "s3": s3, "s4": s4}

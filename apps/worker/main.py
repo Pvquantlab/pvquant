@@ -17,6 +17,7 @@ from pvquant.services import (
     forecast_service,
     golge_service,  # Faz 1 gölge motoru (28.11.2026; varsayılan kapalı)
     hizmet_uyari_service,  # v2.670 adayı: servis hatası uyarısı
+    mod_c_izleme_service,  # C4: Mod C / gölge izleme
     plant_service,
 )
 from pvquant.services import kalite_sozlugu as _ks  # v2.598 (F4-C): flag süzgeci tek sözlükten
@@ -48,6 +49,16 @@ def _tum_santraller():
 
 ATLANDI_IMZALARI = ("atlandı", "atlandi", "kimlik_yok", "kimlik tanımlı değil", "yazılan 0", "yazilan 0")
 ATLANDI_DURUMLARI = frozenset({"atlandi", "atlandı", "kimlik_yok"})
+SONUC_YOK_NEDEN = "sonuc_yok"
+
+
+def _sonuc_yok():
+    """Faz 9 P9 (F9-F02, 13.12.2026): iş hiç sonuç bildirmediyse (None/boş) boş «ok» YAZILMAZ — jobs_log'a yapılı 'atlandi'
+    (neden=sonuc_yok) düşer. Sözleşme: _logla/_logla_tek ile sarılan her iş sonuç sözlüğü (durum ok|atlandi + kanıt) ya da
+    metin döner; tests/test_faz9_p3p4p9.py bunu statik olarak (AST) zorlar. 'atlandi' tazeliği bozmaz, hata sayılmaz, hizmet
+    sağlığında DİKKAT görünür — iş yapıp da None dönen eski bir yol kalmışsa görünür olur, yeşil maskelenmez."""
+    r = {"durum": "atlandi", "neden": SONUC_YOK_NEDEN, "mesaj": "iş sonuç bildirmedi — sonuç sözlüğü dönmeli (Faz 9 P9)"}
+    return "atlandi", r["mesaj"], _json.dumps(r)
 
 
 def _is_durumu(sonuc, det: str) -> str:
@@ -83,6 +94,8 @@ def _logla(job, fn):
                     durum = _is_durumu(sonuc, det)   # G1 (Ü-1): atlanan iş 'atlandi'
                     if isinstance(sonuc, dict):   # v2.598 (F4-C): yapılı sonuç — veri yolu durumu regex yerine bunu okur
                         sonuc_json = _json.dumps(sonuc, default=str)
+                else:
+                    durum, det, sonuc_json = _sonuc_yok()   # Faz 9 P9: boş «ok» yok
             except Exception as e:
                 durum, det = "error", f"{type(e).__name__}: {e}"
                 traceback.print_exc()
@@ -100,11 +113,60 @@ def sabah_tahmin(plant):
     # v2.264: koşu kaydedildikten SONRA webhook (tahmin.yeni); alıcı hatası koşuyu düşürmez
     from pvquant.services import webhook_service
     webhook_service.sabah_sonrasi(plant, str(kosu_id) if kosu_id else None)
+    # Faz 9 P9: koşu kaydı kanıtı (önceden None → jobs_log boş «ok», 150/150 canlı satır)
+    return {"durum": "ok" if kosu_id else "atlandi", "kosu_id": str(kosu_id) if kosu_id else None, "etiket": "sabah"}
 
 
 def golge_tahmin(plant):
     """Faz 1 gölge motoru: santral başına gölge turu (bkz. golge_service.golge_motoru_calistir); sonuç sözlüğü jobs_log'a."""
     return golge_service.golge_motoru_calistir(plant)
+
+
+def sabah_tahmin_ve_golge():
+    """08.12.2026 (gölge zamanlama düzeltmesi, D5 bulgusu): yayın koşusu (sabah_tahmin) → aynı tetikte HEMEN ARDINDAN gölge turu,
+    yalnız golge_etkin=acik iken (bayrak koşu anında okunur; kapalıyken jobs_log'a satır düşmez). Daha önce yalnız tam_tur() içindeydi,
+    zamanlayıcıda yoktu → gölge pilotu hiç koşmadı. TEK cron işi: ayrı tetik/çift koşu yok. _logla santral başına hatayı yutar (bir
+    santralin yayın hatası gölgeyi durdurmaz); gölge motoru yayın koşusu yoksa 'atlandi', aynı NWP yayını için ikinci satır yazmaz
+    (golge_tekrar_var). Müşteri koşusu (etiket 'yayin') hiçbir biçimde değişmez."""
+    _logla("sabah_tahmin", sabah_tahmin)()
+    if golge_service.golge_ayarlari()["etkin"]:
+        _logla("golge_tahmin", golge_tahmin)()
+    _logla_tek("portfoy_yayin_ara", portfoy_yayin_ara)()   # 14.12 P-B: yayın damgasıyla portföy yarın/eylem ara kayıtları (Genel bakış ek parçası)
+
+
+def gun_ici_tahmin_ve_portfoy():
+    """14.12 P-B: gün içi koşusu (09:30/15:30 UTC) → portföy yarın/eylem ara kayıtları yeni yayın damgasıyla yenilenir (aynı cron slotu, tek iş)."""
+    _logla("gun_ici_tahmin", gun_ici_tahmin)()
+    _logla_tek("portfoy_yayin_ara", portfoy_yayin_ara)()
+
+
+def portfoy_yayin_ara(bugun=None):
+    """14.12 P-B: kiracı × portföy için `portfoy_alan_service.yayin_sonrasi_ara_yaz` — yarın beklentisi (kural=program) ve eylemler, yayın damgasıyla.
+    Okuyucu yalnız damga eşleşirse kullanır; hesaplanamayan yazılmaz. Sonuç sözlüğü (P9)."""
+    from zoneinfo import ZoneInfo
+
+    from pvquant.services import portfoy_alan_service as pa
+    from pvquant.services import portfoy_varlik_service as pv
+    bugun = bugun or dt.datetime.now(ZoneInfo(PIYASA_TZ)).date()
+    with sistem_baglami() as s:
+        kiracilar = [str(r[0]) for r in s.execute(text("SELECT id FROM tenants WHERE status = 'active'"))]
+    yazilan, atlanan, hatali = 0, 0, []
+    for tid in kiracilar:
+        try:
+            portfoyler = pv.portfoyler(tid, tarih=bugun)
+        except Exception as e:   # noqa: BLE001
+            hatali.append(f"{tid[:8]} liste {type(e).__name__}"); continue
+        for pf in portfoyler:
+            try:
+                r = pa.yayin_sonrasi_ara_yaz(tid, str(pf["id"]), bugun)
+                if r.get("tahmin") == "yazıldı" or r.get("revizyon") == "yazıldı":
+                    yazilan += 1
+                else:
+                    atlanan += 1
+            except Exception as e:   # noqa: BLE001 — bir portföy diğerlerini düşürmez
+                hatali.append(f"{pf.get('ad', '?')[:20]} {type(e).__name__}")
+    durum = "ok" if yazilan else "atlandi"
+    return {"durum": durum, "yazilan": yazilan, "atlanan": atlanan, "hatali": hatali[:5], "gun": bugun.isoformat()}
 
 
 def kova_etiketle(ufuk_s: "pd.Series") -> "pd.Series":
@@ -117,6 +179,27 @@ def kova_etiketle(ufuk_s: "pd.Series") -> "pd.Series":
         kova_etiketle as _ke,  # v2.568: tek kural (metin etiket; yeni kovalar eklenebilir)
     )
     return _ke(ufuk_s)
+
+
+def referans_becerisi(g: "pd.DataFrame", kolon: str) -> tuple[float | None, float | None]:
+    """T-03 (SAF). Bir gün+kova grubunda `kolon` referansı (naif | cliper) için (referans WMAPE %, beceri %).
+    Ortak saat = ölçüm (power_kw), model (p50_kw) ve referansın üçü de dolu olan saat. İkisi de YALNIZ ortak saatlerde hesaplanır:
+      referans WMAPE = Σ|referans − ölçüm| / Σ ölçüm × 100;  model WMAPE(ortak) = Σ|p50 − ölçüm| / Σ ölçüm × 100;
+      beceri = 100 × (1 − model WMAPE(ortak) / referans WMAPE).
+    Ortak saat < 3 ya da ortak ölçüm toplamı ≤ 0 → (None, None). Referans hatasız (WMAPE 0) → (0.0, None): oran tanımsızdır."""
+    if kolon not in g:
+        return None, None
+    o = g.dropna(subset=[kolon, "power_kw", "p50_kw"])
+    if len(o) < 3:
+        return None, None
+    payda = float(o.power_kw.sum())
+    if payda <= 0:
+        return None, None
+    ref_w = float(abs(o[kolon] - o.power_kw).sum() / payda * 100)
+    if ref_w <= 0:
+        return ref_w, None
+    model_w = float(abs(o.p50_kw - o.power_kw).sum() / payda * 100)
+    return ref_w, float(100 * (1 - model_w / ref_w))
 
 
 def kova_skorlari(df: "pd.DataFrame", capacity_kwp: float, tid, pid) -> list[dict]:
@@ -136,21 +219,14 @@ def kova_skorlari(df: "pd.DataFrame", capacity_kwp: float, tid, pid) -> list[dic
             continue
         mape = float(abs(g.p50_kw - g.power_kw).sum() / toplam * 100)  # WMAPE
         rmse = float(((g.p50_kw - g.power_kw) ** 2).mean() ** 0.5)
-        gn = g.dropna(subset=["naif"])
-        skill, nm = None, None
-        if len(gn) >= 3 and float(gn.power_kw.sum()) > 0:
-            nm = float(abs(gn.naif - gn.power_kw).sum()
-                       / float(gn.power_kw.sum()) * 100)               # WMAPE
-            if nm > 0:
-                skill = float(100 * (1 - mape / nm))
+        # T-03: beceri puanı model ile referansı AYNI saatlerde karşılaştırır — ölçüm, model ve ilgili referansın üçünün de geçerli olduğu
+        # ortak saatler (naif ve CLIPER için ayrı ayrı). Eskiden pay modelin TÜM saatlerdeki WMAPE'si, payda referansın yalnız kendi dolu
+        # saatlerindeki WMAPE'siydi; referansı eksik saatlerdeki model hatası beceriyi haksız düşürüyor ya da yükseltiyordu.
+        # Genel WMAPE (mape) tüm geçerli saatlerde KALIR. Ortak saat < 3, ortak ölçüm toplamı 0 ya da referans hatasız (WMAPE 0) ise beceri
+        # tanımsızdır → None (sayı uydurulmaz).
+        nm, skill = referans_becerisi(g, "naif")
         # v2.279 (Tablo 3.2 satır 6): Yang 2019 referansı — iklimsel + akıllı persistans optimal konveks birleşimi
-        cliper_w, skill_c = None, None
-        if "cliper" in g:
-            gc = g.dropna(subset=["cliper"])
-            if len(gc) >= 3 and float(gc.power_kw.sum()) > 0:
-                cliper_w = float(abs(gc.cliper - gc.power_kw).sum() / float(gc.power_kw.sum()) * 100)
-                if cliper_w > 0:
-                    skill_c = float(100 * (1 - mape / cliper_w))
+        cliper_w, skill_c = referans_becerisi(g, "cliper") if "cliper" in g else (None, None)
         nmae = nrmse = nmbe = None
         if capacity_kwp and capacity_kwp > 0:
             obs, fx = g.power_kw, g.p50_kw
@@ -167,7 +243,35 @@ def kova_skorlari(df: "pd.DataFrame", capacity_kwp: float, tid, pid) -> list[dic
     return satirlar
 
 
-_OL_BOS = {"q10": None, "q50": None, "q90": None, "cr": None, "pc": None, "k10": None, "k90": None, "bn": None}
+_OL_BOS = {"q10": None, "q50": None, "q90": None, "cr": None, "pc": None, "k10": None, "k90": None, "bn": None, "pc50": None, "icn": None}
+
+
+def ic_bant_skoru(g: "pd.DataFrame") -> dict:
+    """B5 (SAF): PICP50 = P(y ∈ [p25, p75]) ve giren saat sayısı; p25/p75 kolonu yok ya da <3 dolu saat → None (iç bant yok; Mod A/B model
+    bandında NULL'dur, uydurulmaz)."""
+    if "p25_kw" not in g or "p75_kw" not in g:
+        return {"pc50": None, "icn": None}
+    d = g.dropna(subset=["p25_kw", "p75_kw", "power_kw"])
+    if len(d) < 3:
+        return {"pc50": None, "icn": int(len(d))}
+    from pvquant.ext.tahmin import dogrulama as _dg
+    return {"pc50": _dg.picp(d.power_kw.astype(float), d.p25_kw.astype(float), d.p75_kw.astype(float)), "icn": int(len(d))}
+
+
+def mod_kunyesi_ekle(satirlar: list[dict], df: "pd.DataFrame") -> list[dict]:
+    """B1 (v2674, 01.12): her gün×kova skoruna o saatleri üreten koşuların servis modu ve kalibrasyon kaydı eklenir (SAF, DB'siz).
+    Tek mod → `md` o harf, `kid` tek kalibrasyon kaydı (yoksa None); birden çok mod/kalibrasyon → `mk=True`, `md`/`kid` None
+    (karışım gizlenmez, baskın mod uydurulmaz). df'te `mode` kolonu yoksa hepsi None (eski kayıt anlamı: bilinmiyor)."""
+    if "mode" not in df.columns:
+        return [{**r, "md": None, "kid": None, "mk": False} for r in satirlar]
+    g = df.groupby(["gun", "kova"], observed=True)
+    harita = {}
+    for (gun, kova), x in g:
+        modlar = sorted({str(m) for m in x["mode"].dropna().unique()})
+        kids = sorted({str(k) for k in x["kalibrasyon_id"].dropna().unique()}) if "kalibrasyon_id" in x.columns else []
+        karisik = len(modlar) > 1 or len(kids) > 1
+        harita[(gun, str(kova))] = {"md": (modlar[0] if len(modlar) == 1 else None), "kid": (kids[0] if (len(kids) == 1 and not karisik) else None), "mk": bool(karisik)}
+    return [{**r, **harita.get((r["g"], r["k"]), {"md": None, "kid": None, "mk": False})} for r in satirlar]
 
 
 def olasiliksal_skorlar(g: "pd.DataFrame", capacity_kwp: float) -> dict:
@@ -175,18 +279,19 @@ def olasiliksal_skorlar(g: "pd.DataFrame", capacity_kwp: float) -> dict:
     pinball P10/P50/P90 (kW), CRPS (kW, kantillerden), PICP80 (P10<=y<=P90 orani),
     kapsama_p10/p90 (P(y<=q) — reliability uclari), bant_n (ort. genislik/kapasite).
     p10/p90 kolonu yok ya da <3 dolu saat ise hepsi None."""
+    ic = ic_bant_skoru(g)   # B5: iç bant bağımsız (dış bant yokken de hesaplanabilir; pratikte ikisi birlikte)
     if "p10_kw" not in g or "p90_kw" not in g:
-        return dict(_OL_BOS)
+        return dict(_OL_BOS, **ic)
     d = g.dropna(subset=["p10_kw", "p90_kw"])
     if len(d) < 3:
-        return dict(_OL_BOS)
+        return dict(_OL_BOS, **ic)
     from pvquant.ext.tahmin import dogrulama as _dg
     y = d.power_kw.astype(float); q = pd.DataFrame({"p10": d.p10_kw, "p50": d.p50_kw, "p90": d.p90_kw}, index=d.index).astype(float)
     kaps = _dg.reliability(y, q).set_index("tau")["gozlenen"]
     return {"q10": _dg.pinball(y, q.p10, 0.1), "q50": _dg.pinball(y, q.p50, 0.5), "q90": _dg.pinball(y, q.p90, 0.9),
             "cr": _dg.crps_kantillerden(y, q), "pc": _dg.picp(y, q.p10, q.p90),
             "k10": float(kaps.loc[0.1]), "k90": float(kaps.loc[0.9]),
-            "bn": (_dg.bant_genisligi(q.p10, q.p90, capacity_kwp) if capacity_kwp and capacity_kwp > 0 else None)}
+            "bn": (_dg.bant_genisligi(q.p10, q.p90, capacity_kwp) if capacity_kwp and capacity_kwp > 0 else None), **ic}
 
 
 PERSISTANS_AZAMI_GUN = 16   # G2-B3: naif kaynagi en cok 15 gun geriden (ufuk 15 gun) + 1 gun pay
@@ -262,8 +367,8 @@ def gece_skill(plant, pencere_gun: int = 10):
     tid, pid = plant["tenant_id"], plant["id"]
     with tenant_baglami(tid) as s:
         df = pd.read_sql(text(
-            "SELECT f.ts_utc, f.p50_kw, f.p10_kw, f.p90_kw, r.run_at, s.power_kw, "
-            " r.model, r.meteo_source, COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket "
+            "SELECT f.ts_utc, f.p50_kw, f.p10_kw, f.p90_kw, f.p25_kw, f.p75_kw, r.run_at, s.power_kw, "   # B5 (v2675): iç bant → PICP50
+            " r.model, r.meteo_source, COALESCE(r.etiket, r.meteo_ozet_json->>'etiket') AS etiket, r.mode, r.kalibrasyon_id "   # B1 (v2674): mod kırılımı
             "FROM forecast_values f "
             "JOIN forecast_runs r ON r.id=f.run_id "
             "JOIN scada_hourly s ON s.plant_id=f.plant_id AND s.ts_utc=f.ts_utc"
@@ -272,18 +377,18 @@ def gece_skill(plant, pencere_gun: int = 10):
             s.connection(), params={"p": pid, "g": pencere_gun},
             parse_dates=["ts_utc", "run_at"])
     if df.empty:
-        return
+        return {"durum": "atlandi", "neden": "eşleşen tahmin/gerçekleşen yok", "pencere_gun": pencere_gun}   # Faz 9 P9
     # v2.568 (Faz 0 TK-05/06/09): karne kuralı tek yerde — geriye bakışlı koşular dışarıda, gün içi revizyon ayrı kovada,
     # ana kovalarda saat başına en erken koşu, «program» kovası D-1 KGÜP kesimi öncesi son koşu (karne_kurali.py)
     from pvquant.services import karne_kurali as _kk
     df = _kk.karne_satirlari(df)
     if df.empty:
-        return
+        return {"durum": "atlandi", "neden": "karne kuralı satır bırakmadı", "pencere_gun": pencere_gun}   # Faz 9 P9
     df["gun"] = df.ts_utc.dt.date
     gunduz = _kk.gunduz_maskesi(df.power_kw, _guc_dc(plant))   # v2.599: payda tek kaynaktan (DC)
     df = df[gunduz]
     if df.empty:
-        return
+        return {"durum": "atlandi", "neden": "gündüz satırı yok", "pencere_gun": pencere_gun}   # Faz 9 P9
     # v2.55: AKILLI persistans (Kutu 14) — iki duzeltme birden:
     # (1) zaman-bazli dun-ayni-saat: eski shift(24) POZISYONELdi ve gunduz
     #     filtresinden sonra ~2 gun kayiyordu (hizalama hatasi).
@@ -328,13 +433,15 @@ def gece_skill(plant, pencere_gun: int = 10):
         print("cliper atlandı:", type(_e).__name__, _e)
     satirlar = kova_skorlari(df, float(plant["capacity_kwp"]), tid, pid)  # v2.247
     if not satirlar:
-        return
+        return {"durum": "atlandi", "neden": "kova skoru üretilmedi", "pencere_gun": pencere_gun}   # Faz 9 P9
+    satirlar = mod_kunyesi_ekle(satirlar, df)   # B1 (v2674): skor satırına servis modu / kalibrasyon kaydı (karışıksa işaretli)
     with tenant_baglami(tid) as s:
         s.execute(text(
             "INSERT INTO skill_daily(tenant_id,plant_id,date,horizon_bucket,"
             " mape,rmse,skill_vs_naive,naive_wmape,nmae,nrmse,nmbe,"
-            " pinball_p10,pinball_p50,pinball_p90,crps,picp80,kapsama_p10,kapsama_p90,bant_n,cliper_wmape,skill_vs_cliper,hesap_zamani)"
-            " VALUES(:t,:p,:g,:k,:m,:r,:s,:n,:na,:nr,:nb,:q10,:q50,:q90,:cr,:pc,:k10,:k90,:bn,:cw,:sc,now()) "
+            " pinball_p10,pinball_p50,pinball_p90,crps,picp80,kapsama_p10,kapsama_p90,bant_n,cliper_wmape,skill_vs_cliper,hesap_zamani,"
+            " mode,kalibrasyon_id,mod_karisik,picp50,ic_bant_n)"
+            " VALUES(:t,:p,:g,:k,:m,:r,:s,:n,:na,:nr,:nb,:q10,:q50,:q90,:cr,:pc,:k10,:k90,:bn,:cw,:sc,now(),:md,CAST(:kid AS uuid),:mk,:pc50,:icn) "
             "ON CONFLICT (plant_id,date,horizon_bucket) DO UPDATE SET "
             " hesap_zamani=now(), yeniden_hesap_sayisi=skill_daily.yeniden_hesap_sayisi+1,"   # v2.597 (F4-B): «yeniden hesaplandı» bayrağı
             " mape=EXCLUDED.mape, rmse=EXCLUDED.rmse,"
@@ -344,7 +451,11 @@ def gece_skill(plant, pencere_gun: int = 10):
             " pinball_p10=EXCLUDED.pinball_p10, pinball_p50=EXCLUDED.pinball_p50,"
             " pinball_p90=EXCLUDED.pinball_p90, crps=EXCLUDED.crps, picp80=EXCLUDED.picp80,"
             " kapsama_p10=EXCLUDED.kapsama_p10, kapsama_p90=EXCLUDED.kapsama_p90,"
-            " bant_n=EXCLUDED.bant_n, cliper_wmape=EXCLUDED.cliper_wmape, skill_vs_cliper=EXCLUDED.skill_vs_cliper"), satirlar)
+            " bant_n=EXCLUDED.bant_n, cliper_wmape=EXCLUDED.cliper_wmape, skill_vs_cliper=EXCLUDED.skill_vs_cliper,"
+            " mode=EXCLUDED.mode, kalibrasyon_id=EXCLUDED.kalibrasyon_id, mod_karisik=EXCLUDED.mod_karisik,"   # B1 (v2674)
+            " picp50=EXCLUDED.picp50, ic_bant_n=EXCLUDED.ic_bant_n"), satirlar)   # B5 (v2675)
+    # Faz 9 P9: yazılan skor satırı kanıtı
+    return {"durum": "ok", "satir": len(satirlar), "gun": sorted({str(r.get("g")) for r in satirlar if r.get("g") is not None}), "pencere_gun": pencere_gun}
 
 
 def gece_ufuk_sigma(plant, pencere_gun: int = 60):
@@ -353,6 +464,8 @@ def gece_ufuk_sigma(plant, pencere_gun: int = 60):
     r = ufuk_service.gece_ufuk_sigma(plant["tenant_id"], plant, gun=pencere_gun)
     if r:
         print("gece_ufuk_sigma:", plant.get("name"), {k: r["sigma_kw"][k] for k in list(r["sigma_kw"])[:3]}, "…", r["n"], "saat")
+        return {"durum": "ok", "n_saat": int(r["n"]), "kova": len(r["sigma_kw"]), "pencere_gun": pencere_gun}   # Faz 9 P9
+    return {"durum": "atlandi", "neden": "yetersiz artık geçmişi — σ(h) değişmedi", "pencere_gun": pencere_gun}
 def gece_kural_sicili(_plant=None):
     """v2.600 (F4-F): mevzuat kural sicilinin anlık görüntüsü — sha16 yeni ise kural_sicili_anlik'e satır; sonuç jobs_log.sonuc_json'da."""
     from pvquant.services import kural_sicili_service
@@ -374,18 +487,22 @@ def gece_meteo(_plant=None):
     meteo_arsiv'e yazar; günde bir kez (gece_piyasa kalıbı). sabah_tahmin arşivden okur — API'ye çıkmaz."""
     from pvquant.config import get_settings as _gs
     if _gs().meteo_kaynak != "acik":
-        return
+        return {"durum": "atlandi", "neden": "meteo kaynağı açık NWP değil"}   # Faz 9 P9: boş «ok» yok (canlı 63/63 boş ok idi)
     import datetime as _dt
     bugun = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
     if getattr(gece_meteo, "_son", None) == bugun:
-        return
+        return {"durum": "atlandi", "neden": "bugün zaten çekildi", "gun": bugun}
     from pvquant.io import acik_nwp
     noktalar = [(float(p["lat"]), float(p["lon"])) for p in _tum_santraller()]
     if not noktalar:
-        return
+        return {"durum": "atlandi", "neden": "etkin santral yok"}
     rapor = acik_nwp.kosu_cek_ve_arsivle(noktalar, gefs=True)   # v2.273: üyeler de
     print("gece_meteo:", rapor)
     gece_meteo._son = bugun
+    # 10.12.2026: eksik kaynak jobs_log'a düşsün (ICON v1 geçişi 7 gün fark edilmedi: iş «ok», ICON sessizce yoktu)
+    # Faz 9 P9 (13.12): metin yerine sonuç sözlüğü — `icon_eksik` ve `hata` alanları sorgulanabilir (sonuc_json)
+    return {"durum": "ok", "kosu": rapor.get("kosu"), "satir": rapor.get("satir"), "modeller": rapor.get("modeller"),
+            "icon": rapor.get("icon") or None, "icon_eksik": not rapor.get("icon"), "hata": list(rapor.get("hata") or [])}
 
 
 def gun_ici_tahmin(plant):
@@ -394,16 +511,21 @@ def gun_ici_tahmin(plant):
     (kgup_service.kaynak_kosu_df: kesim öncesi son koşu); 15:30 UTC koşusu ise gün içi revizyon içindir."""
     from pvquant.config import get_settings as _gs
     if _gs().meteo_kaynak != "acik" or not _gs().gun_ici_guncelleme:
-        return
+        return {"durum": "atlandi", "neden": "gün içi güncelleme kapalı ya da meteo kaynağı açık NWP değil"}   # Faz 9 P9
     import datetime as _dt
 
     from pvquant.io import acik_nwp
     damga = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H")
+    tazeleme = None
     if getattr(gun_ici_tahmin, "_son", None) != damga:   # ICON tazeleme saatte bir, santral döngüsünde tek sefer
         noktalar = [(float(p["lat"]), float(p["lon"])) for p in _tum_santraller()]
-        print("gun_ici_tazele:", acik_nwp.gun_ici_tazele(noktalar))
+        rp = acik_nwp.gun_ici_tazele(noktalar)
+        print(("gun_ici_tazele:" if rp.get("durum") == "ok" else "gun_ici_tazele UYARI (arşiv tazelenmedi):"), rp)   # 10.12: boş tazeleme «başarı» değil
         gun_ici_tahmin._son = damga
-    forecast_service.uret_ve_kaydet(plant["tenant_id"], plant, etiket="gun_ici")
+        tazeleme = rp.get("durum")
+    kosu_id = forecast_service.uret_ve_kaydet(plant["tenant_id"], plant, etiket="gun_ici")
+    # Faz 9 P9: koşu kaydı kanıtı; tazeleme yalnız bu santralde yapıldıysa dolu (saatte bir)
+    return {"durum": "ok" if kosu_id else "atlandi", "kosu_id": str(kosu_id) if kosu_id else None, "etiket": "gun_ici", "icon_tazeleme": tazeleme}
 
 
 def gece_epias_uretim(plant):
@@ -437,9 +559,10 @@ def gece_piyasa(_plant=None):
     from pvquant.services import piyasa_service
     bugun = _dt.date.today().isoformat()
     if getattr(gece_piyasa, "_son", None) == bugun:
-        return
-    piyasa_service.gece_piyasa(gun=3)
+        return {"durum": "atlandi", "neden": "bugün zaten çekildi", "gun": bugun}   # Faz 9 P9
+    r = piyasa_service.gece_piyasa(gun=3)
     gece_piyasa._son = bugun
+    return {**r, "durum": "atlandi" if r.get("durum") in ATLANDI_DURUMLARI else "ok", "piyasa_durum": r.get("durum")}   # {durum, yazilan}
 
 
 def gece_bagimsiz_dogrulama(plant, gun: int = 30):
@@ -468,77 +591,145 @@ def gece_finansal_etki(plant):
     bugun = dt.datetime.now(ZoneInfo(tz)).date()
     out = []
     for kod in ((bugun - dt.timedelta(days=1)).isoformat(), fn.donem_kodu(bugun, "ay")):
-        o = fe.ozet(plant["tenant_id"], plant, kod, bugun=bugun)
+        gc: dict = {}   # F3 (02.12.2026): hesabın girdi paketi (yeniden üretim için kayıtla birlikte saklanır)
+        o = fe.ozet(plant["tenant_id"], plant, kod, bugun=bugun, girdi_cikisi=gc)
         if not o["uretim"]["gerceklesen"]["saat"]:
             out.append(f"{kod}: ölçüm yok, atlandı"); continue
         ayni = fe.ayni_girdili_kayit(plant["tenant_id"], plant, o)   # v2.601 (F4-G): aynı girdi → aynı sonuç; yeni satır yazılmaz
         if ayni:
             out.append(f"{kod}: girdi değişmedi, kayıt {ayni[:8]} geçerli"); continue
-        fe.kaydet(plant["tenant_id"], o, plant["id"])
+        fe.kaydet(plant["tenant_id"], o, plant["id"], girdi=gc.get("g"))
         out.append(f"{kod}: toplam={o['toplam']['tutar_tl']} ({o['toplam']['nitelik']}; {o['meta']['hesap_durumu']})")
     return "; ".join(out)
 
 
-def gece_portfoy(bugun=None):
-    """v2.593 (Faz 3 F3-F): portföy gece hesabı — KÜRESEL iş (kiracı × bugün geçerli portföy): portföy tahmin bandı kapsama sınavı (dogrulama_sonuc, plant_id NULL),
-    dünün ve ayın sapma görünümü, DSG portföylerinde üç perspektif, bugün+yarın portföy tahmini → portfoy_sonuc (YALNIZ EKLEME; üyelik/sözleşme anlık görüntüsü meta'da).
-    Veri olmayan dönem atlanır (uydurulmaz). Santral tahmini, uzlaştırma ve FEM servisleri DOKUNULMAZ."""
-    from zoneinfo import ZoneInfo
-
+def _portfoy_isi(tid: str, pf: dict, bugun) -> list[str]:
+    """Faz 3 tur 2 P1/P3 (ZR-10, F-05, Y-13): BİR portföyün gece hesabı. İstisna yukarı fırlatılır (gece_portfoy portföy başına jobs_log satırını `error` yazar)."""
     from pvquant.ext.platform import finans as fn
     from pvquant.services import portfoy_dsg_service as sd
     from pvquant.services import portfoy_finans_service as pfs
+    from pvquant.services import portfoy_revizyon_service as rv
     from pvquant.services import portfoy_sapma_service as sp
     from pvquant.services import portfoy_tahmin_service as pt
+    from pvquant.services import portfoy_varlik_service as pv
+    pid = pf["id"]; parca = []
+    k = pt.kapsama(tid, pid, gun=pt.KAPSAMA_GUN, bugun=bugun)
+    if k.get("durum") == "ok" and k["metrik"]["n_saat"]:
+        pt.kapsama_kaydet(tid, pid, k); parca.append(f"kapsama {k['metrik']['durum']} picp={k['metrik']['picp80']}")
+    else:
+        parca.append("kapsama: veri yok, atlandı")
+    try:   # P4 (T-02): program kuralının kendi sınavı (etiket sınanan banda ait)
+        kp = pt.kapsama(tid, pid, gun=pt.KAPSAMA_GUN, bugun=bugun, kural="program")
+        if kp.get("durum") == "ok" and kp["metrik"]["n_saat"]:
+            pt.kapsama_kaydet(tid, pid, kp); parca.append(f"kapsama(program) {kp['metrik']['durum']}")
+    except TypeError:   # eski imza (kural parametresi yok) — P4 öncesi
+        pass
+    donemler = [(bugun - dt.timedelta(days=1)).isoformat(), fn.donem_kodu(bugun, "ay")]
+    # 14.12 P-A (portföy soğuk açılış): önceki ayın KAPANIŞ kaydı henüz yoksa (hesap durumu eksik) o ay için de her gece `finans` (ARA) kaydı yazılır —
+    # Genel bakış kapanış yerine TAZE ara kaydı okur (kesin değil, etiketli); formül/eşik aynı (`pfs.donem(kapanis_oku=False)`). Kapanış oluşunca durur.
+    onceki = fn.donem_kodu((bugun.replace(day=1) - dt.timedelta(days=1)), "ay")
+    kapanis_var = pv.son_sonuc(tid, pid, "kapanis", onceki, azami_yas_saat=None) is not None
+    donemler.append(onceki)   # sapma (ara) kaydı her gece; finans (ara) yalnız kapanış yokken (aşağıda)
+    hesaplar: dict[str, tuple[dict, dict | None]] = {}
+    for kod in donemler:
+        o = sp.donem(tid, pid, kod, bugun=bugun, kayit_oku=False)   # P-A: gece işi daima hesaplar (ara kaydı okumaz)
+        if o.get("durum") == "ok" and o["ozet"]["gerceklesen"]["saat"]:
+            pv.sonuc_kaydet(tid, pid, "sapma", {"kod": kod, "bas": o["donem"]["bas"], "bit": o["donem"]["bit"]}, o, {**o["meta"], "kapsama": o["kapsama"]})
+            parca.append(f"sapma {kod}: {o['ozet']['program_sapma']['mwh']} MWh")
+        else:
+            parca.append(f"sapma {kod}: ölçüm yok, atlandı")
+        if kod == onceki and kapanis_var:   # P-A: kapanış varsa önceki ayın finansı kapanıştan servis edilir — yeniden hesaplanmaz
+            continue
+        d = None
+        if pf["tur"] == "dsg":   # v2.601 (F4-G): DSG dönemi BİR kez hesaplanır; finans satırı aynı sonucu kullanır
+            d = sd.donem(tid, pid, kod, bugun=bugun)
+            if d.get("durum") == "ok" and d["dsg"].get("n_saat"):
+                pv.sonuc_kaydet(tid, pid, "dsg", {"kod": kod, "bas": d["donem"]["bas"], "bit": d["donem"]["bit"]}, d, d["meta"])
+                parca.append(f"dsg {kod}: {d['perspektifler']['ozet']['etiket']}")
+            else:
+                parca.append(f"dsg {kod}: {d.get('durum') or 'veri yok'}, atlandı")
+        f = pfs.donem(tid, pid, kod, bugun=bugun, dsg_sonuc=d, kapanis_oku=False)
+        hesaplar[kod] = (f, d)   # P-A: kapanış denemesi aynı hesabı yeniden yapmaz
+        if f.get("durum") == "ok" and f["toplam"]["tutar_tl"] is not None:
+            pv.sonuc_kaydet(tid, pid, "finans", {"kod": kod, "bas": f["donem"]["bas"], "bit": f["donem"]["bit"]}, f, f["meta"])
+            parca.append(f"finans {kod}: {f['toplam']['tutar_tl']} TL ({f['toplam']['nitelik']}; {f['meta']['hesap_durumu']})")
+        else:
+            parca.append(f"finans {kod}: hesaplanamadı, atlandı")
+    # P1 (F-05, E-07): önceki ayın KAPANIŞ kaydı — FEM gece kaydı bitince (hesap durumu tam/kismi), bir kez (revizyon ayrı yol).
+    # 08.12.2026 (T3): «yalnız ayın ilk 3 günü» kısıtı KALDIRILDI — ilk 3 gün kaçırılırsa (iş hatası, portföy ayın 4'ünde kuruldu, dağıtım) kapanmış ay
+    # için kayıt HİÇ oluşmuyor ve Genel bakış o ayın FEM'ini her soğuk açılışta anında hesaplıyordu (yerel ölçüm 5–12 s). Kayıt yoksa her gece denenir;
+    # varsa dokunulmaz (idempotent). Hesap yolu, eşikler ve sonuç aynı (`pfs.donem(kapanis_oku=False)`).
+    if True:
+        if not kapanis_var:
+            if onceki in hesaplar:   # P-A: döngüde hesaplandı (ara kaydı yazıldı) — aynı sonuç kapanış adayı
+                fk, d_on = hesaplar[onceki]
+            else:
+                d_on = sd.donem(tid, pid, onceki, bugun=bugun) if pf["tur"] == "dsg" else None
+                fk = pfs.donem(tid, pid, onceki, bugun=bugun, dsg_sonuc=d_on, kapanis_oku=False)
+            from pvquant.ext.turkiye import on_hesap as _oh
+            if fk.get("durum") == "ok" and _oh.kesin_engeli(fk):   # K-1 (M4b): 2027 saati içeren ayın sonucu ön hesaptır — kapanış (kesin kayıt) yazılmaz; ara kayıt etiketiyle servis edilir
+                parca.append(f"kapanis {onceki}: yazılmadı ({_oh.ETIKET})")
+            elif fk.get("durum") == "ok" and fk["toplam"]["tutar_tl"] is not None and fk["meta"].get("hesap_durumu") in ("tam", "kismi"):
+                pv.sonuc_kaydet(tid, pid, "kapanis", {"kod": onceki, "bas": fk["donem"]["bas"], "bit": fk["donem"]["bit"]}, fk, {**fk["meta"], "kapanis": True})
+                parca.append(f"kapanis {onceki}: {fk['toplam']['tutar_tl']} TL ({fk['meta']['hesap_durumu']})")
+            else:
+                parca.append(f"kapanis {onceki}: hazır değil ({(fk.get('meta') or {}).get('hesap_durumu') or fk.get('durum')}), atlandı")
+    t = pt.saatlik(tid, pid, kural="son", bugun=bugun)
+    if t.get("durum") == "ok" and t["pencere"]["n_saat"]:
+        pv.sonuc_kaydet(tid, pid, "tahmin", {"kod": bugun.isoformat(), "bas": bugun.isoformat(), "bit": (bugun + dt.timedelta(days=2)).isoformat()}, t,
+                        {"uyelik_anlik": pv.uyelik_anlik(tid, pid, bugun), "kural": t["kural"], "belirsizlik": t["belirsizlik"]["durum"], "yontem": t["yontem"]})
+        parca.append(f"tahmin {t['pencere']['n_saat']} sa ({t['belirsizlik']['durum']})")
+    else:
+        parca.append("tahmin: koşu yok, atlandı")
+    # P3 (Y-13, ZR-16): karar anında gösterilen revizyon önerileri ve ileri risk arşivlenir (yalnız ekleme)
+    try:
+        hz = rv.hazirla(tid, pid, "yarin", None)
+        if hz.get("durum") == "ok":
+            on = rv.oneriler_hazirdan(hz, None)
+            pv.sonuc_kaydet(tid, pid, "revizyon", {"kod": on.get("gun") or bugun.isoformat(), "bas": on.get("gun") or bugun.isoformat(), "bit": on.get("gun") or bugun.isoformat()},
+                            on, {"uyelik_anlik": pv.uyelik_anlik(tid, pid, bugun), "hedef": "yarin"})
+            parca.append(f"revizyon {len(on.get('oneriler') or [])} öneri")
+            if hz.get("risk"):
+                pv.sonuc_kaydet(tid, pid, "risk", {"kod": on.get("gun") or bugun.isoformat(), "bas": on.get("gun") or bugun.isoformat(), "bit": on.get("gun") or bugun.isoformat()},
+                                hz["risk"], {"uyelik_anlik": pv.uyelik_anlik(tid, pid, bugun), "kural": hz.get("kural")})
+    except Exception as e:   # noqa: BLE001 — arşiv kaydı hesabı düşürmez; günlüğe
+        parca.append(f"revizyon arşivi: {type(e).__name__}")
+    return parca
+
+
+def gece_portfoy(bugun=None):
+    """v2.593 (Faz 3 F3-F) → Faz 3 tur 2 P1/P3: portföy gece hesabı — KÜRESEL iş (kiracı × bugün geçerli portföy). Portföy başına ayrı `jobs_log` satırı
+    (job `gece_portfoy_portfoy`, plant_id NULL, detail portföy kimliği); bir portföyün istisnası o satırı `error` yapar ve iş sonunda RuntimeError ile
+    toplam satırı da `error` olur (hizmet uyarısı tetiklenir; ZR-10). Veri olmayan dönem atlanır (uydurulmaz). Santral tahmini, uzlaştırma ve FEM DOKUNULMAZ."""
+    from zoneinfo import ZoneInfo
+
     from pvquant.services import portfoy_varlik_service as pv
     bugun = bugun or dt.datetime.now(ZoneInfo(PIYASA_TZ)).date()
     with sistem_baglami() as s:
         kiracilar = [str(r[0]) for r in s.execute(text("SELECT id FROM tenants WHERE status = 'active'"))]
-    out = []
+    out = []; hatali = []
     for tid in kiracilar:
         try:
             portfoyler = pv.portfoyler(tid, tarih=bugun)
         except Exception as e:   # noqa: BLE001 — bir kiracının listesi okunamazsa diğerleri sürer
-            out.append(f"{tid[:8]}: liste hatası {type(e).__name__}"); continue
+            out.append(f"{tid[:8]}: liste hatası {type(e).__name__}"); hatali.append(f"{tid[:8]} liste"); continue
         for pf in portfoyler:
-            pid = pf["id"]; parca = []
+            bas = dt.datetime.now(dt.timezone.utc); durum = "ok"
             try:
-                k = pt.kapsama(tid, pid, gun=30, bugun=bugun)
-                if k.get("durum") == "ok" and k["metrik"]["n_saat"]:
-                    pt.kapsama_kaydet(tid, pid, k); parca.append(f"kapsama {k['metrik']['durum']} picp={k['metrik']['picp80']}")
-                else:
-                    parca.append("kapsama: veri yok, atlandı")
-                for kod in ((bugun - dt.timedelta(days=1)).isoformat(), fn.donem_kodu(bugun, "ay")):
-                    o = sp.donem(tid, pid, kod, bugun=bugun)
-                    if o.get("durum") == "ok" and o["ozet"]["gerceklesen"]["saat"]:
-                        pv.sonuc_kaydet(tid, pid, "sapma", {"kod": kod, "bas": o["donem"]["bas"], "bit": o["donem"]["bit"]}, o, {**o["meta"], "kapsama": o["kapsama"]})
-                        parca.append(f"sapma {kod}: {o['ozet']['program_sapma']['mwh']} MWh")
-                    else:
-                        parca.append(f"sapma {kod}: ölçüm yok, atlandı")
-                    d = None
-                    if pf["tur"] == "dsg":   # v2.601 (F4-G): DSG dönemi BİR kez hesaplanır; finans satırı aynı sonucu kullanır (Faz 3 inceleme 5–6)
-                        d = sd.donem(tid, pid, kod, bugun=bugun)
-                        if d.get("durum") == "ok" and d["dsg"].get("n_saat"):
-                            pv.sonuc_kaydet(tid, pid, "dsg", {"kod": kod, "bas": d["donem"]["bas"], "bit": d["donem"]["bit"]}, d, d["meta"])
-                            parca.append(f"dsg {kod}: {d['perspektifler']['ozet']['etiket']}")
-                        else:
-                            parca.append(f"dsg {kod}: {d.get('durum') or 'veri yok'}, atlandı")
-                    f = pfs.donem(tid, pid, kod, bugun=bugun, dsg_sonuc=d)   # v2.594 (F3-G): santral FEM kayıtları (03:55) + DSG perspektifi → portföy finansal satırı
-                    if f.get("durum") == "ok" and f["toplam"]["tutar_tl"] is not None:
-                        pv.sonuc_kaydet(tid, pid, "finans", {"kod": kod, "bas": f["donem"]["bas"], "bit": f["donem"]["bit"]}, f, f["meta"])
-                        parca.append(f"finans {kod}: {f['toplam']['tutar_tl']} TL ({f['toplam']['nitelik']}; {f['meta']['hesap_durumu']})")
-                    else:
-                        parca.append(f"finans {kod}: hesaplanamadı, atlandı")
-                t = pt.saatlik(tid, pid, kural="son", bugun=bugun)
-                if t.get("durum") == "ok" and t["pencere"]["n_saat"]:
-                    pv.sonuc_kaydet(tid, pid, "tahmin", {"kod": bugun.isoformat(), "bas": bugun.isoformat(), "bit": (bugun + dt.timedelta(days=2)).isoformat()}, t,
-                                    {"uyelik_anlik": pv.uyelik_anlik(tid, pid, bugun), "kural": t["kural"], "belirsizlik": t["belirsizlik"]["durum"], "yontem": t["yontem"]})
-                    parca.append(f"tahmin {t['pencere']['n_saat']} sa ({t['belirsizlik']['durum']})")
-                else:
-                    parca.append("tahmin: koşu yok, atlandı")
-            except Exception as e:   # noqa: BLE001 — bir portföyün hatası diğerlerini düşürmez; günlüğe yazılır
-                parca.append(f"HATA {type(e).__name__}: {e}")
-            out.append(f"{pf['ad']}: " + "; ".join(parca))
+                parca = _portfoy_isi(tid, pf, bugun)
+                det = f"{pf['ad']} ({str(pf['id'])[:8]}): " + "; ".join(parca)
+                if all(("atlandı" in p or "atlandi" in p) for p in parca):
+                    durum = "atlandi"
+            except Exception as e:   # noqa: BLE001 — bir portföyün hatası diğerlerini düşürmez; satırı error, günlüğe tam iz
+                traceback.print_exc()
+                durum = "error"; det = f"{pf['ad']} ({str(pf['id'])[:8]}): HATA {type(e).__name__}: {e}"; hatali.append(pf["ad"])
+            with sistem_baglami() as s:
+                s.execute(text("INSERT INTO jobs_log(job, tenant_id, plant_id, started, finished, status, detail, sonuc_json) "
+                               "VALUES('gece_portfoy_portfoy', CAST(:t AS uuid), NULL, :b, now(), :s, :d, CAST(:sj AS jsonb))"),
+                          {"t": tid, "b": bas, "s": durum, "d": det[:500], "sj": _json.dumps({"portfoy_id": str(pf["id"]), "ad": pf["ad"], "durum": durum})})
+            out.append(det)
+    if hatali:
+        raise RuntimeError(f"{len(hatali)} portföy hatalı: {', '.join(hatali[:5])} | " + " | ".join(out)[:400])
     return " | ".join(out) if out else "portföy yok"
 
 
@@ -546,7 +737,8 @@ def gece_hijyen(plant, pencere_gun: int = 10):
     """v2.254 — gece skill'den ÖNCE: son 10 günün kırpma/kısıntı bayrakları yeniden değerlendirilir
     (kısıntı flag='kisinti' → karne ve kalibrasyon dışı; kırpma yalnız kalibrasyon dışı)."""
     from pvquant.services import hijyen_service
-    hijyen_service.gece_hijyen(plant["tenant_id"], plant, gun=pencere_gun)
+    r = hijyen_service.gece_hijyen(plant["tenant_id"], plant, gun=pencere_gun)
+    return {"durum": "ok", "pencere_gun": pencere_gun, **r}   # Faz 9 P9: {saat, kirpma, kisinti, geri_alinan}
 
 
 def gece_konformal(plant, pencere_gun: int = 60):
@@ -560,6 +752,7 @@ def gece_konformal(plant, pencere_gun: int = 60):
         # (24 Eyl canlı: yeni santralin ilk gecesi kart kırmızı düştü). Docstring
         # zaten "yetersiz veri → eski ayar kalır" diyordu; kod artık uyuyor.
         return "yetersiz gündüz/bant verisi — ayar değişmedi (taze santralda beklenen)"
+    return {"durum": "ok", "pencere_gun": pencere_gun, "ayar": ayar}   # Faz 9 P9: yazılan q̂ kanıtı
 
 
 def gunluk_toplam(df, tz, gun):
@@ -593,6 +786,7 @@ def gunluk_beklenti(plant, geriye_gun: int = 120):
     tid, pid = plant["tenant_id"], plant["id"]
     tz = plant.get("tz") or "UTC"
     bugun = pd.Timestamp.now(tz).date()   # santral yerel bugunu
+    yazilan = 0   # Faz 9 P9
     with tenant_baglami(tid) as s:
         var = {r.gun for r in s.execute(text(
             "SELECT gun FROM forecast_daily WHERE plant_id=:p "
@@ -631,6 +825,9 @@ def gunluk_beklenti(plant, geriye_gun: int = 120):
                 {"t": tid, "p": pid, "g": gun, "p50": t["p50_kwh"],
                  "p10": t["p10_kwh"], "p90": t["p90_kwh"],
                  "r": run.id, "n": t["saat_sayisi"]})
+            yazilan += 1
+    # Faz 9 P9: arşiv güncelse yazılan 0 olabilir — mevcut satır varsa iş «ok» (koşu yoksa 'atlandi')
+    return {"durum": "ok" if (yazilan or var) else "atlandi", "yazilan": yazilan, "mevcut": len(var), "geriye_gun": geriye_gun}
 
 
 def error_matrix_hesapla(d24, gun_sayisi=30, saatler=range(6, 20)):
@@ -781,6 +978,9 @@ def rapor_alanlari(plant, pencere_gun: int = 120):
                 "ON CONFLICT (plant_id,key) DO UPDATE SET "
                 " value_json=EXCLUDED.value_json, updated_at=now()"),
                 {"t": tid, "p": pid, "k": k, "v": _json.dumps(v)})
+    # Faz 9 P9: yazılan alan kanıtı
+    return {"durum": "ok", "alanlar": ["uninterrupted_days", "karne_kapsama"] + (["error_dist"] if foto is not None else []),
+            "kesintisiz_gun": int(kesintisiz), "error_dist": foto is not None}
 
 
 def rapor_gonderimi(plant):
@@ -805,11 +1005,83 @@ def aylik_kalibrasyon(plant):
     bayat, neden = calib_service.kalibrasyon_bayat_mi(oz.get("son_ts"))
     if bayat:
         print(f"aylik_kalibrasyon atlandı: {plant.get('name')} — {neden}; mevcut ayar korunur")
-        return
-    r = calib_service.kalibre_et(plant["tenant_id"], plant, hibrit=True)
-    if isinstance(r, dict) and r.get("mode") == "atlandi":   # G2-C1 (C2-8): kör B yazılmadı — jobs_log 'atlandi' (G1 sınıflaması)
-        return f"kalibrasyon atlandı (Mod B kapısı): {r.get('kapi')}; mevcut ayar korunur"
-    return f"kalibrasyon {r.get('mode')} yazıldı" if isinstance(r, dict) else None
+        # 26.11: None dönüş jobs_log'a boş 'ok' yazıyordu (01.11: Golden/Edikli iki boş ok) → yapılı 'atlandi' + neden (G1 sınıflaması)
+        return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı: {neden}; mevcut ayar korunur", "mode": None, "neden": neden,
+                "hibrit_hata": None, "hibrit_gecti": False}
+    r = calib_service.tercihli_kalibre_et(plant["tenant_id"], plant, hibrit=True)   # M6 (16.12): kayıtlı müşteri tercihi varsa onunla
+    if not isinstance(r, dict):
+        return None
+    # 26.11: yapılı sonuç → jobs_log.sonuc_json (Sistem sağlığı / veri yolu regex yerine bunu okur); hibrit altyapı hatası
+    # (gate.hata) metinde ve JSON'da AÇIKÇA görünür — Mod B'ye düşüş sessiz kalmaz. İş durumu semantiği aynı: 'atlandi' yalnız
+    # Mod B kapısı düştüğünde; hibrit hatası tek başına 'error' yapılmaz (mevcut ayar korunur, model davranışı değişmez).
+    g = r.get("gate") or {}
+    hib = (f"hibrit DENENEMEDİ: {r.get('hibrit_hata')}" if r.get("hibrit_hata")
+           else ("hibrit kapıyı geçti" if g.get("gecti") else (f"hibrit kapıyı geçmedi: {g.get('sebep')}" if g.get("denendi") else "hibrit denenmedi")))
+    art = r.get("artefakt") or {}   # 07.12 ayrışma: aday artefakt (active=false) Mod B kapısı düşse de şampiyona bağlı yazılabilir
+    art_txt = (f"; artefakt {art.get('onay_durumu')} s{art.get('surum')} sha {art.get('artefakt_sha16')} (bağ {str(art.get('kalibrasyon_id'))[:8]}, {art.get('kalibrasyon_kaynak')})"
+               if art.get("ml_model_id") else (f"; artefakt yazılamadı: {art.get('hata')}" if art.get("durum") == "error" else ""))
+    if r.get("mode") == "atlandi":   # G2-C1 (C2-8): kör B yazılmadı — jobs_log 'atlandi' (G1 sınıflaması)
+        return {"durum": "atlandi", "mesaj": f"kalibrasyon atlandı (Mod B kapısı): {r.get('kapi')}; mevcut ayar korunur; {hib}{art_txt}",
+                "mode": "atlandi", "kapi": r.get("kapi"), "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti")), "artefakt": art or None}
+    return {"durum": "ok", "mesaj": f"kalibrasyon {r.get('mode')} yazıldı; {hib}{art_txt}", "mode": r.get("mode"), "calibration_id": r.get("calibration_id"),
+            "hibrit_hata": r.get("hibrit_hata"), "hibrit_gecti": bool(g.get("gecti")), "eta_bos": r.get("eta_bos"), "artefakt": art or None}
+
+
+YENIDEN_DENEME_PENCERE_SAAT = 48   # B3: yalnız son 48 saatteki başarısız aylık kalibrasyon yeniden denenir (tek sefer)
+
+
+def yeniden_deneme_karari(son_aylik, son_deneme, simdi, pencere_saat: int = YENIDEN_DENEME_PENCERE_SAAT) -> tuple[bool, str]:
+    """B3 (SAF). Sınırlı yeniden deneme kararı: son aylık kalibrasyon işi 'error' ∧ son `pencere_saat` içinde ∧ o hatadan sonra yeniden
+    deneme yapılmamış → (True, neden). Hata yoksa, hata eskiyse ya da bir kez denenmişse → (False, neden). Sınır: başarısız koşu başına
+    EN FAZLA 1 deneme (iş ayda bir, kalibrasyon gününün ertesi günü koşar; ikinci başarısızlık jobs_log'da 'error' kalır → hizmet_uyari).
+    son_aylik: (status, started) ya da None; son_deneme: started ya da None."""
+    if not son_aylik or son_aylik[0] != "error":
+        return False, "son aylık kalibrasyon başarısız değil"
+    bas = son_aylik[1]
+    if bas is None:
+        return False, "son aylık kalibrasyonun zamanı yok"
+    bas = bas if getattr(bas, "tzinfo", None) else bas.replace(tzinfo=dt.timezone.utc)
+    if simdi - bas > dt.timedelta(hours=pencere_saat):
+        return False, f"son başarısız aylık kalibrasyon {pencere_saat} saatten eski"
+    if son_deneme is not None:
+        d = son_deneme if getattr(son_deneme, "tzinfo", None) else son_deneme.replace(tzinfo=dt.timezone.utc)
+        if d >= bas:
+            return False, "bu başarısızlık için yeniden deneme zaten yapıldı (sınır 1)"
+    return True, f"son aylık kalibrasyon başarısız ({bas.isoformat()}); tek yeniden deneme"
+
+
+def kalibrasyon_yeniden_deneme(plant, simdi=None):
+    """B3: aylık kalibrasyonun ertesi günü koşar; yalnız başarısız (status='error', ör. OpenMeteoError/NWP arşivi) santralda aylik_kalibrasyon'u
+    BİR kez daha dener. Başarı → yeni kalibrasyon kaydı (kalibrasyon yaşı sinyali HEALTHY'ye döner); yine hata → bu iş 'error' (hizmet_uyari
+    e-postası, Sistem sağlığı FAILED). Gerek yoksa yapılı 'atlandi' (boş ok yok)."""
+    simdi = simdi or dt.datetime.now(dt.timezone.utc)
+    with sistem_baglami() as s:
+        son = s.execute(text("SELECT status, started FROM jobs_log WHERE job = 'aylik_kalibrasyon' AND plant_id = :p ORDER BY started DESC LIMIT 1"),
+                        {"p": plant["id"]}).first()
+        den = s.execute(text("SELECT started FROM jobs_log WHERE job = 'kalibrasyon_yeniden_deneme' AND plant_id = :p AND status <> 'atlandi' "
+                             "ORDER BY started DESC LIMIT 1"), {"p": plant["id"]}).scalar()
+    gerekli, neden = yeniden_deneme_karari((son.status, son.started) if son else None, den, simdi)
+    if not gerekli:
+        return {"durum": "atlandi", "mesaj": f"yeniden deneme gerekmedi: {neden}", "neden": neden, "mode": None}
+    r = aylik_kalibrasyon(plant)   # istisna → 'error' (sınır: bu iş ayda bir koşar, ikinci deneme yok)
+    if isinstance(r, dict):
+        r = dict(r, yeniden_deneme=True, mesaj=f"yeniden deneme: {r.get('mesaj')}")
+    return r
+
+
+def haftalik_golge_raporu(plant):
+    """C3: haftada bir santral başına gölge kanıt özeti — son 7 günde gölge koşusu yoksa yapılı 'atlandi' (boş ok yok); varsa
+    golge_degerlendir (aynı gerçekleşen, aynı maske) → haftalik_golge_ozeti → jobs_log.sonuc_json. Kabul kararı vermez; müşteri yüzeyine çıkmaz."""
+    bit = dt.datetime.now(dt.timezone.utc)
+    bas = bit - dt.timedelta(days=7)
+    with tenant_baglami(plant["tenant_id"]) as s:
+        n = s.execute(text("SELECT count(*) FROM forecast_runs WHERE plant_id = :p AND etiket = 'golge' AND run_at >= :a"), {"p": plant["id"], "a": bas}).scalar()
+    if not n:
+        return {"durum": "atlandi", "mesaj": "gölge koşusu yok (pilot kapalı ya da santral listede değil)", "bas": bas.isoformat(), "bit": bit.isoformat()}
+    satirlar = golge_service.golge_degerlendir(plant["tenant_id"], plant, bas, bit)
+    r = golge_service.haftalik_golge_ozeti(satirlar, bas.isoformat(), bit.isoformat())
+    r["mesaj"] = f"gölge haftalık kanıt: {len(satirlar)} satır, kova {r.get('kova')}"
+    return r
 
 
 def aylik_bankable(plant):
@@ -818,11 +1090,14 @@ def aylik_bankable(plant):
     from pvquant.services import bankable_service, guc_matrisi_service
     r = bankable_service.hesapla(plant["tenant_id"], plant)
     print("aylik_bankable:", plant.get("name"), r.get("durum"), r.get("p50_kwh"))
+    g = {}
     try:
         g = guc_matrisi_service.hesapla(plant["tenant_id"], plant)
         print("aylik_guc_matrisi:", plant.get("name"), g.get("durum"), g.get("cser"))
     except Exception as e:   # noqa: BLE001 — matris hesabı bankable'ı düşürmez
         print("aylik_guc_matrisi atlandı:", type(e).__name__, e)
+        g = {"durum": "hata", "hata": f"{type(e).__name__}: {e}"[:200]}
+    return {"durum": "ok", "bankable": r.get("durum"), "p50_kwh": r.get("p50_kwh"), "guc_matrisi": g.get("durum")}   # Faz 9 P9
 
 
 def iklim_yakalama(plant):
@@ -833,7 +1108,7 @@ def iklim_yakalama(plant):
     from pvquant.services import iklim_service
     if not iklim_service.iklim_oku(plant["tenant_id"], plant["id"]).empty:
         return "beklenti zaten var — atlandı"
-    aylik_iklim(plant)
+    return aylik_iklim(plant)   # Faz 9 P9
 
 
 def aylik_iklim(plant):
@@ -842,8 +1117,9 @@ def aylik_iklim(plant):
     from pvquant.services import iklim_service
     t, b = iklim_service.iklim_hesapla(plant["lat"], plant["lon"],
                                        tz=plant.get("tz"), egim=plant.get("tilt"), azimut=plant.get("azimuth"))   # v2.542: düzlem-içi beklenti
-    iklim_service.iklim_kaydet(plant["tenant_id"], plant["id"], b)
-    iklim_service.iklim_yil_kaydet(plant["tenant_id"], plant["id"], t)  # v2.78-A
+    n_ay = iklim_service.iklim_kaydet(plant["tenant_id"], plant["id"], b)
+    n_yil = iklim_service.iklim_yil_kaydet(plant["tenant_id"], plant["id"], t)  # v2.78-A
+    return {"durum": "ok" if (n_ay or n_yil) else "atlandi", "beklenti_satir": int(n_ay or 0), "yil_satir": int(n_yil or 0)}   # Faz 9 P9
 
 
 def tam_tur():
@@ -861,11 +1137,9 @@ def tam_tur():
     _logla("gunluk_beklenti", gunluk_beklenti)()        # v2.205
     _logla("iklim_yakalama", iklim_yakalama)()          # v2.359 (yalnız beklentisi olmayan santral)
     _logla("rapor_alanlari", rapor_alanlari)()          # v2.103 (B1+B5)
-    _logla("sabah_tahmin", sabah_tahmin)()
     # Faz 1 gölge motoru (28.11.2026): varsayılan KAPALI — golge_etkin=acik değilse ne koşar ne jobs_log satırı düşer.
     # Açıkken yayın koşusundan SONRA, aynı NWP yayınıyla A/B/C gölge koşuları etiket='golge' (müşteri yüzeyleri dışlar).
-    if golge_service.golge_ayarlari()["etkin"]:
-        _logla("golge_tahmin", golge_tahmin)()
+    sabah_tahmin_ve_golge()   # 08.12: zamanlayıcıyla aynı sarmal (yayın → gölge)
     _logla("alarm", alarm_tara)()
 
 
@@ -879,12 +1153,15 @@ def _logla_tek(job, fn):
         sonuc_json = None
         try:
             r = fn()
-            if isinstance(r, str):   # 29.10: temizlik işleri sonucunu (silinen sayısı) döner — detail'e yazılsın
+            if isinstance(r, str) and r.strip():   # 29.10: temizlik işleri sonucunu (silinen sayısı) döner — detail'e yazılsın
                 det = r
-            elif isinstance(r, dict):   # v2.600 (F4-F): yapılı sonuç (gece_kural_sicili) — _logla ile aynı sözleşme
+                durum = _is_durumu(r, det)   # G1 (Ü-1): atlanan iş 'atlandi' (gun_oncesi_ptf «kimlik_yok; yazılan 0» gibi)
+            elif isinstance(r, dict) and r:   # v2.600 (F4-F): yapılı sonuç (gece_kural_sicili) — _logla ile aynı sözleşme
                 det = str(r)
                 sonuc_json = _json.dumps(r, default=str)
-            durum = _is_durumu(r, det)   # G1 (Ü-1): atlanan iş 'atlandi' (gun_oncesi_ptf «kimlik_yok; yazılan 0» gibi)
+                durum = _is_durumu(r, det)
+            else:
+                durum, det, sonuc_json = _sonuc_yok()   # Faz 9 P9: None/boş → yapılı 'atlandi', boş «ok» yok
         except Exception as e:
             durum, det = "error", f"{type(e).__name__}: {e}"
             traceback.print_exc()
@@ -959,9 +1236,10 @@ def acilis_yakalama():
     bayat = bayat_isler(30); kacan = [k for k in kacan_isler_db(slotlar) if k not in bayat]
     if not bayat and not kacan:
         print("[yakalama] üretici gece işleri taze — tur gerekmiyor")
-        return
+        return {"durum": "atlandi", "neden": "üretici gece işleri taze — tur gerekmiyor", "bayat": [], "kacan": []}   # Faz 9 P9
     print(f"[yakalama] bayat iş(ler): {', '.join(bayat) or '—'}; slotu kaçan: {', '.join(kacan) or '—'} — tam tur başlıyor")
     tam_tur()
+    return {"durum": "ok", "tur": "tam", "bayat": list(bayat), "kacan": list(kacan)}   # Faz 9 P9: tur koşuldu kanıtı
 
 
 def acilis_yedek():
@@ -975,7 +1253,7 @@ def acilis_yedek():
                              "WHERE job = 'gece_yedek' AND status = 'ok'")).scalar()
     if son is not None and (dt.datetime.now(dt.timezone.utc) - son) < dt.timedelta(hours=24):
         print(f"[yedek] son yedek taze ({son:%d.%m %H:%M} UTC) — gerekmiyor")
-        return
+        return {"durum": "atlandi", "neden": "son yedek taze (<24 sa)", "son_yedek": son.isoformat()}   # Faz 9 P9
     print("[yedek] son 24 saatte yedek yok — açılışta alınıyor")
     return gece_yedek()   # P-2a: doğrulama sözlüğü acilis_yedek satırına da yazılsın
 
@@ -1020,7 +1298,7 @@ def gece_yedek():
     cfg = get_settings()
     if _os.environ.get("PVQ_YEDEK_KAPALI"):
         print("[yedek] kapalı (PVQ_YEDEK_KAPALI)")
-        return
+        return {"durum": "atlandi", "neden": "PVQ_YEDEK_KAPALI"}   # Faz 9 P9: kapalı yedek «ok» değil
     _os.makedirs(cfg.yedek_dizin, exist_ok=True)
     # 25.10 v2.488: pg_dump yönetici rolüyle (pvquant) — uygulama rolü pvq_api timescale kataloglarını dökemez
     url = make_url(_os.environ.get("PVQ_DB_ADMIN_URL") or _os.environ["PVQ_DB_URL"])
@@ -1069,9 +1347,9 @@ if __name__ == "__main__":
     sch = BlockingScheduler(timezone="UTC", job_defaults=dict(coalesce=True, misfire_grace_time=3600, max_instances=1))
     sch.add_job(_logla_tek("gece_meteo", gece_meteo), "cron",   # v2.268: tahminden 1 saat önce; 25.10 O5: küresel iş TEK satır
                 hour=(cfg.worker_hour_forecast - 1) % 24, minute=0)
-    sch.add_job(_logla("sabah_tahmin", sabah_tahmin), "cron", hour=cfg.worker_hour_forecast, minute=0)
+    sch.add_job(sabah_tahmin_ve_golge, "cron", hour=cfg.worker_hour_forecast, minute=0, id="sabah_tahmin")   # 08.12: yayın → gölge (bayrak açıksa) tek işte
     if cfg.gun_ici_guncelleme:                                              # v2.276: gün içi koşular (ICON taze)
-        sch.add_job(_logla("gun_ici_tahmin", gun_ici_tahmin), "cron", hour=cfg.gun_ici_saatler, minute=30)
+        sch.add_job(gun_ici_tahmin_ve_portfoy, "cron", hour=cfg.gun_ici_saatler, minute=30, id="gun_ici_tahmin")   # P-B: gün içi → portföy ara kaydı aynı işte
     sch.add_job(_logla_tek("gece_piyasa", gece_piyasa), "cron", hour=cfg.worker_hour_skill, minute=15)   # v2.258; 25.10 O5: tek satır
     sch.add_job(_logla_tek("gece_abonelik", gece_abonelik), "cron", hour=cfg.worker_hour_skill, minute=12)   # v2.609 (F6-C): abonelik durumları (03:12 TSİ)
     sch.add_job(_logla_tek("gece_kural_sicili", gece_kural_sicili), "cron", hour=cfg.worker_hour_skill, minute=8)   # v2.600 (F4-F): sicil anlık görüntüsü (sha yeni ise), FEM'den önce
@@ -1101,13 +1379,18 @@ if __name__ == "__main__":
     # iş günü hatırlatmaları, PTF düşük saat 11:40 UTC (gün öncesi PTF işinden 5 dk sonra); takvim son tarihleri gece alarm taramasında
     sch.add_job(_logla("iletisim_kontrol", alarm_iletisim), "cron", minute=50)
     # v2.670 adayı (28.11.2026): servis hatası uyarısı — jobs_log error → PVQ_ALARM_TO e-posta (mevcut kanal; tekilleme 6 sa; düzelme mektubu)
-    sch.add_job(_logla_tek("hizmet_uyari", hizmet_uyari_service.calistir), "cron", minute=55)
+    # D13-D adayı (20.12.2026): PVQ_UYARI_KILIT açıkken tur danışma kilidi altında koşar (iki çalışan aynı mektubu göndermesin); kapalıyken sarmal etkisizdir
+    sch.add_job(hizmet_uyari_service.tekil(_logla_tek("hizmet_uyari", hizmet_uyari_service.calistir)), "cron", minute=55)
     sch.add_job(_logla("teminat_hatirlatma", alarm_teminat), "cron", hour=7, minute=15)
     sch.add_job(_logla("ptf_kontrol", alarm_ptf), "cron", hour=11, minute=40)
     sch.add_job(_logla("avans_hatirlatma", alarm_avans), "cron", hour=11, minute=45)
     sch.add_job(_logla("rapor_gonderimi", rapor_gonderimi), "cron", hour=5, minute=10)   # v2.525: 08:10 TSİ; ayın gönderim gününde önceki ayın raporu
     sch.add_job(_logla("aylik_kalibrasyon", aylik_kalibrasyon),
                 "cron", day=cfg.worker_day_calibration, hour=cfg.worker_hour_calibration, minute=0)
+    sch.add_job(_logla("kalibrasyon_yeniden_deneme", kalibrasyon_yeniden_deneme),   # B3: ertesi gün tek yeniden deneme (yalnız 'error' olan santral)
+                "cron", day=cfg.worker_day_calibration + 1, hour=cfg.worker_hour_calibration, minute=15)
+    sch.add_job(_logla_tek("mod_c_izleme", mod_c_izleme_service.calistir), "cron", hour=6, minute=45)   # C4: günlük Mod C/gölge izleme (uyarılar → hizmet_uyari)
+    sch.add_job(_logla("haftalik_golge_raporu", haftalik_golge_raporu), "cron", day_of_week="mon", hour=6, minute=20)   # C3: haftalık gölge kanıt özeti
     sch.add_job(_logla("aylik_iklim", aylik_iklim),                      # v2.77-C
                 "cron", day=cfg.worker_day_calibration, hour=cfg.worker_hour_calibration, minute=30)
     sch.add_job(_logla("aylik_bankable", aylik_bankable),                # v2.278
@@ -1135,5 +1418,6 @@ if __name__ == "__main__":
     _nabiz()                                                             # açılışta ilk nabız: tablo boş kalmaz
     print(f"PVQuant worker basladi (UTC cron: {cfg.worker_hour_skill:02d}:30 skill /"
           f" {cfg.worker_hour_forecast:02d}:00 tahmin / {cfg.worker_hour_alarm:02d}:00 alarm /"
-          f" ay-{cfg.worker_day_calibration} {cfg.worker_hour_calibration:02d}:00 kal.)")
+          f" ay-{cfg.worker_day_calibration} {cfg.worker_hour_calibration:02d}:00 kal. /"
+          f" gölge: {'acik' if golge_service.golge_ayarlari()['etkin'] else 'kapali'} (yayın ardından))")
     sch.start()

@@ -21,7 +21,7 @@ test("sayiOku: Türkçe binlik/ondalık", () => {
 
 test("depolama ve alarm eşikleri sayiOku ile; YEK-G yalnız başarıda", () => {
   const s = oku("../../src/features/santralim/Santralim.tsx");
-  assert.match(s, /import \{ sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr \} from "\.\.\/\.\.\/lib\/bicim";/);   // dosyadaki yerel tarife sayiOku ile çakışmasın
+  assert.match(s, /import \{ sayiOku as sayiOkuTr, tarihBicimi, yuzdeTr(?:, [A-Za-z, ]+)? \} from "\.\.\/\.\.\/lib\/bicim";/);   // dosyadaki yerel tarife sayiOku ile çakışmasın
   assert.match(s, /depolama_gucu_mw: sayiOkuTr\(df\.guc\), depolama_kapasite_mwh: sayiOkuTr\(df\.kap\)/);
   assert.doesNotMatch(s, /Number\(df\.guc\.replace/);
   assert.match(s, /const v = sayiOkuTr\(ham\); if \(v === null\) \{ setAkMesaj\(`Geçersiz eşik: «\$\{a\.etiket\}» sayı olmalı/);
@@ -37,8 +37,12 @@ test("fizik terimleri çoklu seçim, pilot hata kartı, metinler", () => {
   assert.doesNotMatch(s, /Object\.entries\(ftSon\)\[0\]/);
   assert.match(s, /onClick=\{\(\) => \{ if \(Object\.keys\(ftSon\)\.length > 0\) ftUygula\(ftSon\); \}\}>Uygula/);
   assert.match(s, /const \[pilotHata, setPilotHata\] = useState<string \| null>\(null\)/);
-  assert.match(s, /\) : pilotHata \? \(\n\s+<Kart baslik="Sahaya bağlantı ön şartları ve saha toplayıcısı"/);   // G3-C (21.11): başlık müşteri dilinde
+  const veri = oku("../../src/features/santralim/VeriSaha.tsx");   // Faz 1 (25.12.2026): sekmenin sunumu VeriSaha.tsx'te
+  assert.match(veri, /if \(!pilot\) return pilotHata \? \(\n\s+<Kart id=\{KART\.saha\}[^\n]*baslik=\{baslik\}>/);   // okunamadıysa kart gizlenmez
+  assert.match(veri, /const baslik = "Sahaya bağlantı ön şartları ve saha toplayıcısı";/);   // G3-C (21.11): başlık müşteri dilinde
+  assert.match(veri, /Ön şartlar ya da saha toplayıcısı okunamadı: \{pilotHata\}\. Sayfayı yenileyin; sürerse destek\./);
+  assert.match(veri, /\{\(p\.pilot \|\| p\.pilotHata\) && <SahaKarti /);
   assert.match(s, /hiç ölçüm gelmemiş santralda ve sanal test santralında bu alarm üretilmez/);
-  assert.match(s, /Sağlayıcı adı \(yalnız santral ayarına ve denetim izine yazılır\)/);
-  assert.doesNotMatch(s, /talep olarak not edilir/);
+  assert.match(veri, /Sağlayıcı adı \(yalnız santral ayarına ve denetim izine yazılır\)/);
+  assert.doesNotMatch(s + veri, /talep olarak not edilir/);
 });

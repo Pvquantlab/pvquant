@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { KotaDurum } from "../../api/types";   // v2.609 (F6-D)
-import { HESAP_DURUMU, hizmetDurumu } from "../../lib/durum";
+import { HESAP_DURUMU, hizmetDurumu, VERI_DURUMU_ROZET, veriDurumuMetni } from "../../lib/durum";
 import { sayiBicimi } from "../../lib/bicim";
 
 /** v2.85: Intl, sayinin kisa ondalik yazimindan yuvarlar (212.95 -> "213,0");
@@ -43,8 +43,10 @@ export function BilgiliEtiket({ metin, bilgi }: { metin: string; bilgi: string }
   return <>{bas}<span style={{ whiteSpace: "nowrap" }}>{son}<Bilgi metin={bilgi} /></span></>;
 }
 
-export function Kpi({ etiket, deger, birim, alt, ton, ikinci, bilgi }:
+export function Kpi({ etiket, deger, birim, alt, ton, ikinci, bilgi, birincil }:
   { etiket: string; deger: string; birim?: string; alt?: ReactNode;
+    /** F2/F1 kabul (02.12.2026): sayfanın karar KPI'sı — ızgarada iki sütun, değer --t-kpi-birincil */
+    birincil?: boolean;
     /** 29.10: etiketin yanında bilgi simgesi (kısa açıklama) */
     bilgi?: string;
     ton?: "amber" | "uyari";
@@ -55,15 +57,15 @@ export function Kpi({ etiket, deger, birim, alt, ton, ikinci, bilgi }:
   // icin; verilmezse davranis birebir eski hali (geriye uyumlu).
   // v2.264: "uyari" tonu — amber gerçekleşen mürekkebi olduğundan, açık alarm/gecikme gibi
   // dikkat KPI'ları kırmızı --uyari ailesini kullanır.
+  // Solargis PDF standardı (26.12.2026): ton, müşteri panelinde 3 px üst durum çizgisidir (dolgu geçişi yok). Değerler jetondan: platform yüzü
+  // --kpi-ton-* jetonlarının önceki değerini (yumuşak geçişli dolgu, 1 px çizgi) sabit bloktan okur ve değişmez.
   const st = ton === "amber"
-    ? { borderColor: "var(--amber)",
-        background: "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)" }
+    ? { borderColor: "var(--amber)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-amber)" }
     : ton === "uyari"
-    ? { borderColor: "var(--uyari)",
-        background: "linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%)" }
+    ? { borderColor: "var(--uyari)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-uyari)" }
     : undefined;
   return (
-    <div className="kpi" style={st}>
+    <div className={birincil ? "kpi birincil" : "kpi"} style={st}>
       <div className="kpi-et">{bilgi ? <BilgiliEtiket metin={etiket} bilgi={bilgi} /> : etiket}</div>
       {/* 22.10 tek tasarım sistemi: KPI değeri .kpi-dg (Inter Tight 500, tabular) — mono sınıfı kalktı */}
       <div className="kpi-dg"
@@ -108,15 +110,15 @@ export function Katla({ ozet, not, acik, className, children }: { ozet: string; 
       <div className="katla-govde">{children}</div>
     </details>);
 }
-export function Kart({ baslik, alt, no, sag, children, ...rest }:
-  { baslik?: string; alt?: string; no?: string; sag?: ReactNode; children: ReactNode } & { style?: React.CSSProperties; id?: string }) {
+export function Kart({ baslik, alt, bilgi, no, sag, children, className, ...rest }:
+  { baslik?: string; alt?: string; /** UI03 (24.12): uzun açıklama başlığın yanındaki bilgi simgesinde (ipucu + ekran okuyucu etiketi); kart gövdesinde paragraf yer kaplamaz */ bilgi?: string; no?: string; sag?: ReactNode; children: ReactNode; /** T2: ek sınıf (yol-kart gibi); «kart» korunur */ className?: string } & { style?: React.CSSProperties; id?: string }) {
   const [bas, ...kuyruk] = (baslik ?? "").split(" — ");
   const altMetin = alt ?? (kuyruk.length > 0 ? buyukHarf(kuyruk.join(" — ")) : undefined);
   return (
-    <section className="kart" {...rest}>
+    <section className={className ? `kart ${className}` : "kart"} {...rest}>
       {(baslik || sag) && <div className="kart-bas">
         <div className="kart-baslik">
-          <h3>{no && <span className="kart-no" aria-hidden="true">{no}</span>}{bas}</h3>
+          <h3>{no && <span className="kart-no" aria-hidden="true">{no}</span>}{bas}{bilgi && <Bilgi metin={bilgi} />}</h3>
           {altMetin && <p className="kart-alt">{altMetin}</p>}
         </div>{sag}</div>}
       {children}
@@ -160,7 +162,7 @@ export function KunyeIskeleti({ etiketler, notSatir = 1 }: { etiketler: readonly
  *  ikinci değer ve alt satır(lar) çubuk. Etiket veriye bağlıysa verilmez → çubuk. */
 export function KpiIskeleti({ etiket, bilgi, ton, ikinci, alt = 2 }: { etiket?: string; bilgi?: string; ton?: "amber"; ikinci?: boolean; alt?: 0 | 1 | 2 }) {
   return (
-    <div className="kpi" style={ton === "amber" ? { borderColor: "var(--amber)", background: "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)" } : undefined}>
+    <div className="kpi" style={ton === "amber" ? { borderColor: "var(--amber)", borderTopWidth: "var(--kpi-ton-cizgi)", background: "var(--kpi-ton-amber)" } : undefined}>
       <div className="kpi-et">{etiket ? (bilgi ? <BilgiliEtiket metin={etiket} bilgi={bilgi} /> : etiket) : <span className="iskelet-alan iskelet-cubuk" style={{ width: "62%" }} aria-hidden="true" />}</div>
       <div className="kpi-dg" aria-hidden="true"><span className="iskelet-alan iskelet-cubuk" style={{ width: "58%", height: 30 }} /></div>
       {ikinci && <div className="kpi-ikinci" aria-hidden="true"><span className="iskelet-alan iskelet-cubuk" style={{ width: "44%", height: 18 }} /></div>}
@@ -204,12 +206,11 @@ export function Sayfa({ baslik, alt, sag, children }:
   { baslik: string; alt?: string; sag?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="sayfa-bas" style={{ display: "flex", justifyContent: "space-between",
-                    alignItems: "flex-start", gap: 20, marginBottom: 24 }}>   {/* 26.10 denetim-2: ≤560'ta sarar (Tahminler ufuk sekmesi 375'te taşıyordu) */}
+      <div className="sayfa-bas">   {/* 26.10 denetim-2: ≤560'ta sarar; 07.12 Paket 3: yerleşim kuralları index.css .sayfa-bas (aynı değerler) */}
         <div>
           {/* 22.10: boyut CSS'ten (h1 = --t-baslik 26 px); açıklama 14 px gövde */}
           <h1>{baslik}</h1>
-          {alt && <p className="t-govde" style={{ color: "var(--ikincil)", margin: "6px 0 0", lineHeight: 1.5, maxWidth: "80ch" }}>{alt}</p>}
+          {alt && <p className="sayfa-alt">{alt}</p>}   {/* 07.12 Paket 3: renk/boşluk/satır yüksekliği (1,45) index.css .sayfa-alt */}
         </div>
         {sag}
       </div>
@@ -247,9 +248,10 @@ export function isiTonu(t: number, koyu: boolean): string {
   // karartiyordu (25 Eyl canli, Format Lab tek hucreli matris). Renk
   // fonksiyonu hicbir girdiyle patlamaz: sonlu degilse orta ton.
   if (!Number.isFinite(t)) t = 0.5;
-  const durak: [number, number, number][] = koyu
-    ? [[16, 27, 44], [27, 58, 49], [76, 83, 27], [169, 119, 10], [232, 148, 10]]
-    : [[237, 243, 250], [212, 231, 227], [232, 227, 194], [232, 148, 10], [178, 106, 8]];
+  // Solargis PDF standardı (26.12.2026): rampa PDF'in ısı tablosundan ölçüldü (Tablo 7.3 / 7.5): gri-yeşil → sarı → turuncu → mercan
+  // (index.css --isi-1 … --isi-5 ile aynı değerler). İki temada aynı opak rampa; hücre metni her basamakta siyah (en düşük kontrast 6,6 : 1).
+  void koyu;
+  const durak: [number, number, number][] = [[188, 206, 193], [253, 225, 156], [255, 190, 140], [242, 144, 109], [231, 105, 93]];
   const k = Math.min(0.999, Math.max(0, t)) * (durak.length - 1);
   const i = Math.floor(k), f = k - i;
   return "rgb(" + durak[i].map((a, c) =>
@@ -262,19 +264,17 @@ export function isiTonu(t: number, koyu: boolean): string {
  *  uc murekkep + esik 0,698 ile min 4,61. Acik yuzde koyu murekkep #000000'a
  *  cekilince min 4,47 -> 4,96 (esik 0,62 degismedi). */
 export function isiMetni(t: number, koyu: boolean): string {
-  if (!Number.isFinite(t)) t = 0.5;   // v2.365: isiTonu ile ayni zirh
-  return koyu ? (t > 0.698 ? "#000000" : "#FFFFFF")
-              : (t > 0.62 ? "#000000" : "var(--pi-metin)");
+  void t; void koyu;   // Solargis PDF standardı: rampanın her basamağında siyah metin okunur (≥ 6,6 : 1); eşik gerekmez
+  return "var(--isi-metin)";
 }
 
 /** v2.605 (F4-K): veri tazeliği rozeti — ortak kalite sözlüğü (API `tazelik_durumu`: {kod, nitelik, etiket, yas_saat}); sayı uydurulmaz,
  *  sözlük yoksa «—». Ton: taze → marka, gecikmiş → uyarı, eksik → nötr (amber yalnız gerçekleşen üretim). */
-export type VeriDurumuBilgi = { kod: "taze" | "gecikmis" | "eksik" | string; nitelik?: string; etiket: string; yas_saat?: number | null };
-export function VeriDurumu({ d, kucuk = true }: { d?: VeriDurumuBilgi | null; kucuk?: boolean }) {
+export type VeriDurumuBilgi = { kod: "taze" | "gecikmis" | "gelecek" | "eksik" | string; nitelik?: string; etiket: string; yas_saat?: number | null };
+export function VeriDurumu({ d, kucuk = true, sonIso }: { d?: VeriDurumuBilgi | null; kucuk?: boolean; sonIso?: string | null }) {
   if (!d) return <span className="bos">—</span>;
-  const sinif = d.kod === "taze" ? "rozet-ok" : d.kod === "gecikmis" ? "rozet-uyari" : "rozet-notr";
-  const yas = d.yas_saat != null ? (d.yas_saat >= 48 ? `${sayiTr(Math.round(d.yas_saat / 24))} gün` : `${sayiTr(Math.round(d.yas_saat))} saat`) : null;
-  return <span className={`rozet ${sinif}${kucuk ? " rozet-kucuk" : ""}`} title={yas ? `son geçerli ölçüm ${yas} önce` : d.etiket}>{d.etiket}</span>;
+  const m = veriDurumuMetni(d, sonIso);   // Paket 6 (F-14/F-15): sınıf, metin ve açıklama tek sözlükten (lib/durum); gelecek tarihli ölçüm olumlu görünmez
+  return <span className={`rozet ${VERI_DURUMU_ROZET[m.tur]}${kucuk ? " rozet-kucuk" : ""}`} title={m.aciklama}>{m.etiket}</span>;
 }
 
 /** v2.605 (F4-K): hesap durumu rozeti — sözlük `lib/durum.ts` (tam | kismi | senaryo | hesaplanamadi). */

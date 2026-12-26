@@ -26,7 +26,7 @@ from pvquant.db import tenant_baglami
 # v2.535 dayanak künyeleri [DUY, KARAR_14907] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'Karar 14907: EPDK Kurul Kararı 14907 (KÜPST, 1.11.2026 çıkarım), RG 19.10.2026-33405'
 )
 
@@ -239,25 +239,50 @@ def yuklemeler(tenant_id, plant_id, n: int = 20) -> list[dict]:
 def oku(tenant_id, plant_id, donem: date) -> tuple[pd.DataFrame, list[dict]]:
     """Dönemin saatlik detayı: her kaynak ekranın (detay / dengesizlik / kupst) EN SON yüklemesi; saat bazında dış birleşim, aynı alan için «detay» > öbürleri.
     Dönüş (df[ts_utc indeks, alanlar], kullanılan yüklemeler)."""
-    with tenant_baglami(tenant_id) as s:
-        son = s.execute(text("SELECT kaynak_ekran, yukleme_id, max(olusturma) AS z FROM uzlastirma_saatlik WHERE plant_id = CAST(:p AS uuid) AND donem = :d "
-                             "GROUP BY kaynak_ekran, yukleme_id ORDER BY z DESC"), {"p": plant_id, "d": donem}).fetchall()
-        secili: dict[str, str] = {}
-        for r in son:
-            secili.setdefault(r.kaynak_ekran, str(r.yukleme_id))
-        if not secili:
-            return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
-        parcalar = []; kullanilan = []
-        for ke in ("detay", "dengesizlik", "kupst"):
-            if ke not in secili:
-                continue
-            df = pd.read_sql(text(f"SELECT ts_utc, versiyon, {', '.join(ALANLAR)}, dosya_adi, olusturma FROM uzlastirma_saatlik WHERE yukleme_id = CAST(:y AS uuid) ORDER BY ts_utc"),
-                             s.connection(), params={"y": secili[ke]}, parse_dates=["ts_utc"])
-            if df.empty:
-                continue
-            kullanilan.append({"kaynak_ekran": ke, "yukleme_id": secili[ke], "saat": int(len(df)), "dosya_adi": df["dosya_adi"].iloc[0],
-                               "zaman": pd.Timestamp(df["olusturma"].iloc[0]).tz_convert(IST).isoformat(timespec="minutes"), "versiyon": (df["versiyon"].dropna().iloc[0] if df["versiyon"].notna().any() else None)})
-            parcalar.append(df.drop(columns=["dosya_adi", "olusturma", "versiyon"]).set_index("ts_utc"))
+    from pvquant.services import istek_onbellegi as _io
+    if _io.tabloda_yok("uzl_saatlik", tenant_id, plant_id):   # Paket 8 (D10): toplu ön okuma — santralın hiç saatlik detay satırı yok → «yükleme yok» sonucu (aşağıdaki boş dalla aynı)
+        return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
+    sql_son = ("SELECT kaynak_ekran, yukleme_id, max(olusturma) AS z FROM uzlastirma_saatlik WHERE plant_id = CAST(:p AS uuid) AND donem = :d "
+               "GROUP BY kaynak_ekran, yukleme_id ORDER BY z DESC")
+    sql_detay = f"SELECT ts_utc, versiyon, {', '.join(ALANLAR)}, dosya_adi, olusturma FROM uzlastirma_saatlik WHERE yukleme_id = CAST(:y AS uuid) ORDER BY ts_utc"
+
+    def _sec(satirlar) -> dict[str, str]:
+        d: dict[str, str] = {}
+        for r in satirlar:
+            d.setdefault(r.kaynak_ekran, str(r.yukleme_id))
+        return d
+    # F2_01: portföy isteğinde iki aşama da tek ifadede — önce bütün santrallerin son yüklemeleri, sonra seçilen yüklemelerin saatlik satırları
+    t_son = _io.toplu_satirlar("saatlik_detay.son", tenant_id, plant_id, sql_son, {"p": plant_id, "d": donem})
+    t_idler = None
+    if t_son is not None:
+        tum = _io.toplu_tum("saatlik_detay.son", tenant_id, sql_son, {"p": plant_id, "d": donem}) or {}
+        t_idler = list(dict.fromkeys(y for v in tum.values() for y in _sec(v).values()))
+    if t_son is not None:
+        son = t_son
+    else:
+        with tenant_baglami(tenant_id) as s:
+            son = s.execute(text(sql_son), {"p": plant_id, "d": donem}).fetchall()
+    secili = _sec(son)
+    if not secili:
+        return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
+
+    def _satirlar(yid: str) -> pd.DataFrame:
+        df = (_io.toplu_cerceve("saatlik_detay.satir", tenant_id, yid, sql_detay, {"y": yid}, parse_dates=["ts_utc"], sutun="y", idler=t_idler)
+              if t_idler is not None else None)
+        if df is None:
+            with tenant_baglami(tenant_id) as s:
+                df = pd.read_sql(text(sql_detay), s.connection(), params={"y": yid}, parse_dates=["ts_utc"])
+        return df
+    parcalar = []; kullanilan = []
+    for ke in ("detay", "dengesizlik", "kupst"):
+        if ke not in secili:
+            continue
+        df = _satirlar(secili[ke])
+        if df.empty:
+            continue
+        kullanilan.append({"kaynak_ekran": ke, "yukleme_id": secili[ke], "saat": int(len(df)), "dosya_adi": df["dosya_adi"].iloc[0],
+                           "zaman": pd.Timestamp(df["olusturma"].iloc[0]).tz_convert(IST).isoformat(timespec="minutes"), "versiyon": (df["versiyon"].dropna().iloc[0] if df["versiyon"].notna().any() else None)})
+        parcalar.append(df.drop(columns=["dosya_adi", "olusturma", "versiyon"]).set_index("ts_utc"))
     if not parcalar:
         return pd.DataFrame(columns=ALANLAR, index=pd.DatetimeIndex([], tz="UTC", name="ts_utc")), []
     out = parcalar[0]
@@ -359,6 +384,10 @@ def kiyas(tenant_id, plant: dict, donem: date, uretim: str | None = None, bugun:
                          "nedenler": [ad for ad, m in (("fiyat", fiyat_f), ("uretim", uretim_f), ("program", program_f), ("pozisyon", pozisyon_f), ("yuvarlama", yuvarlama_f), ("kural", kural_f)) if bool(m.iloc[i])]})
     en = sorted((s for s in satirlar if s["edt_fark_tl"] is not None), key=lambda s: -abs(s["edt_fark_tl"]))[:en_buyuk]
     sonuc.update({"toplam": toplam, "ayristirma": ayr, "en_buyuk": en, "satirlar": satirlar, "neden_aciklama": NEDEN_ACIKLAMA})
+    from pvquant.ext.turkiye import on_hesap as _oh
+    if _oh.gun_on_hesap_mi(donem):   # K-1 (M4b): 2027 ayında PVQuant tarafındaki dengesizlik tutarları ön hesaptır
+        sonuc["on_hesap"] = _oh.donem_durumu(donem.replace(day=1), (donem.replace(day=28) + timedelta(days=4)).replace(day=1), int(len(j)))
+        sonuc["not"] = f"{sonuc.get('not') or ''} {_oh.NOT_GOSTERIM}".strip()
     return sonuc
 
 

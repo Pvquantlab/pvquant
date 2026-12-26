@@ -37,7 +37,7 @@ from pvquant.zaman import PIYASA_TZ
 # v2.535 dayanak künyeleri [DUY, KARAR_14907, TPYS, GIP_KAPI] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'Karar 14907: EPDK Kurul Kararı 14907 (KÜPST, 1.11.2026 çıkarım), RG 19.10.2026-33405; '
     'TPYS Bildirim Dokümanı: EPİAŞ TPYS Bildirim Dokümanı (EAK ve KGÜP), duyuru 19.02.2025 (ek 648549); KGUP.csv / EAK.csv şablonları 28.02.2018; dayanak DUY RG 17.12.2024-32755; '
     "GİP kapı kapanışı: DUY m.66/A(1)(f) yetkisiyle EPİAŞ duyurusu 28.08.2018 (01.10.2018'den teslimattan 60 dk önce); KGÜP revizyonu kapanış + 30 dk DUY m.69(1)"
@@ -88,6 +88,13 @@ class KgupSonucu:
     sicrama_saatleri: list[int]
     uyarilar: list[str] = field(default_factory=list)
     eksik_saatler: list[int] = field(default_factory=list)   # tahmini olmayan saatler (dosya üretilmez)
+    # P6 V2 T1: program_uret'in değeri değiştirdiği her saat — {saat, ham_mw, sinir_mw, neden}; neden KIRPMA_NEDENLERI anahtarı. Tablo ve CSV bundan etkilenmez.
+    kirpmalar: list[dict] = field(default_factory=list)
+
+
+# P6 V2 T1: kırpma izi nedenleri (sıra = uygulanma sırası). «ham_mw» her kayıtta tahminin ilk değeridir; aynı saat iki sınıra da takılırsa iki kayıt olur.
+KIRPMA_NEDENLERI = {"negatif": "sıfırın altındaki tahmin", "kurulu_guc": "kurulu güç", "bakim": "bakım saati", "eak": "EAK"}
+_KIRPMA_PAYI = 1e-9
 
 
 def piyasa_gunu(gun: str | pd.Timestamp) -> pd.DatetimeIndex:
@@ -106,6 +113,14 @@ def program_uret(tahmin_mw: pd.Series, gun: str, uevcb: str, kurulu_guc_mw: floa
     eksik = [int(h) for h in np.where(k.isna().values)[0]]
     if eksik:
         uyar.append(f"{len(eksik)} saat tahmin yok (saat {', '.join(map(str, eksik))}) → dosya üretilmez; 0 yazılmaz"); k = k.fillna(0.0)
+    ham = k.copy(); kirp: list[dict] = []   # T1: kırpma izi (değerleri değiştirmez)
+
+    def _iz(h: int, sinir: float, neden: str) -> None:
+        kirp.append({"saat": int(idx.hour[h]), "ham_mw": round(float(ham.iloc[h]), 6), "sinir_mw": round(float(sinir), 6), "neden": neden})
+    for h in np.where(ham.values < -_KIRPMA_PAYI)[0]:
+        _iz(int(h), 0.0, "negatif")
+    for h in np.where(ham.values > float(kurulu_guc_mw) + _KIRPMA_PAYI)[0]:
+        _iz(int(h), float(kurulu_guc_mw), "kurulu_guc")
     k = k.clip(lower=0.0, upper=kurulu_guc_mw)
     if eak_mw is None:
         eak = pd.Series(kurulu_guc_mw, index=idx)
@@ -115,12 +130,18 @@ def program_uret(tahmin_mw: pd.Series, gun: str, uevcb: str, kurulu_guc_mw: floa
         e = eak_mw.copy(); e.index = e.index.tz_convert(IST) if e.index.tz is not None else e.index.tz_localize("UTC").tz_convert(IST)
         eak = e.reindex(idx).fillna(kurulu_guc_mw)
     if bakim_saatleri:
+        for h in bakim_saatleri:
+            if float(k.iloc[h]) > _KIRPMA_PAYI:
+                _iz(int(h), 0.0, "bakim")
         eak.iloc[bakim_saatleri] = 0.0; k.iloc[bakim_saatleri] = 0.0; uyar.append(f"bakım saatleri {bakim_saatleri}: KGÜP ve EAK 0")
+    for h in np.where(k.values > eak.values + _KIRPMA_PAYI)[0]:
+        _iz(int(h), float(eak.iloc[h]), "eak")
+    kirp.sort(key=lambda x: x["saat"])   # kararlı sıralama: aynı saatte uygulanma sırası korunur
     k = pd.concat([k, eak], axis=1).min(axis=1)   # KGÜP ≤ EAK
     fark = k.diff().abs().fillna(0.0)
     sicrama = [int(h) for h in np.where(fark.values >= SICRAMA_ESIK_MWH)[0]]
     tablo = pd.DataFrame({"tarih": idx.date, "saat": idx.hour, "uevcb": uevcb, "kgup_mwh": np.round(k.values, 3), "eak_mw": np.round(eak.values, 3)})
-    return KgupSonucu(tablo, sicrama, uyar, eksik)
+    return KgupSonucu(tablo, sicrama, uyar, eksik, kirp)
 
 
 def ceyrek_dilimle(sonuc: KgupSonucu, tahmin_15dk_mw: pd.Series | None = None) -> pd.DataFrame:
@@ -176,7 +197,9 @@ def eak_csv_metni(tablo: pd.DataFrame, kurulu_guc_mw: float, ic_tuketim_mw: floa
                   gerekce_saat: dict | None = None) -> str:
     """v2.512 — TPYS EAK.csv (146796) biçiminde EAK dosyası: saat 0–23 tam sayı, Miktar = EAK (MW); kurulu güç − EAK − iç tüketim farkı
     `gerekce` sütununa (TPYS Bildirim Dokümanı, iletime bağlı lisanssız için: başka bir neden yoksa «kaynak yetersizliği»; gece kurulu gücün tamamı — ürün varsayılanı, TEİAŞ teyidi yok),
-    öbür gerekçe hücreleri boş (şablondaki gibi). Arıza/bakım TPYS «Arıza ve Bakım bildirimleri» sayfasından ayrıca bildirilir. CRLF, BOM yok."""
+    öbür gerekçe hücreleri boş (şablondaki gibi). Arıza/bakım TPYS «Arıza ve Bakım bildirimleri» sayfasından ayrıca bildirilir. CRLF, BOM yok.
+    P6 V2 T3: `kurulu_guc_mw` eksik kapasitenin ESAS aldığı güçtür; çağıran seçer — bugün DC kurulu güç, karar K-5 açılırsa AC/MWe
+    (kgup_service.uret; varsayılan kapalı). Bu işlevin hesabı ve çıktısı değişmedi."""
     if gerekce not in EAK_GEREKCE:
         raise ValueError(f"gerekçe {sorted(EAK_GEREKCE)} içinden olmalı")
     t = tablo.drop_duplicates("saat").sort_values("saat")   # çeyrek satırlarında EAK saatlik ve aynı (bölünmez)
