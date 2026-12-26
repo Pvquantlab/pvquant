@@ -26,8 +26,8 @@ export function KopruCubugu({ bilesenler, toplam, id }: { bilesenler: FinansBile
         <line x1={sifir} x2={sifir} y1={6} y2={H - 14} className="fem-eksen" />
         {adimlar.map((a, i) => { const x1 = Math.min(x(a.bas), x(a.bit)); const w = Math.max(2, Math.abs(x(a.bit) - x(a.bas))); const y = 10;
           return (<g key={a.kod} className={`fem-kopru-adim ${a.deger > 0 ? "artis" : a.deger < 0 ? "azalis" : "sifir"}`}>
-            <rect x={x1} y={y} width={w} height={20} rx={2} />
-            {a.deger < 0 && <rect x={x1} y={y} width={w} height={20} rx={2} fill={`url(#${id}-tarama)`} />}
+            <rect x={x1} y={y} width={w} height={20} />
+            {a.deger < 0 && <rect x={x1} y={y} width={w} height={20} fill={`url(#${id}-tarama)`} />}
             {i > 0 && <line x1={x(a.bas)} x2={x(a.bas)} y1={y - 3} y2={y + 23} className="fem-kopru-bag" />}
           </g>); })}
         {net != null && <g className="fem-kopru-net"><line x1={x(net)} x2={x(net)} y1={4} y2={H - 10} /><text x={x(net) + (x(net) > W / 2 ? -5 : 5)} y={H - 4} textAnchor={x(net) > W / 2 ? "end" : "start"} className="fem-svg-etiket">net {tlTam(net)} TL</text></g>}

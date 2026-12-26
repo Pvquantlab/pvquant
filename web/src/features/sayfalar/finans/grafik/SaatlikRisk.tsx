@@ -36,7 +36,7 @@ export function SaatlikRisk({ saatlik, id }: { saatlik: FinansRiskSaat[]; id: st
             onMouseEnter={() => setSecili(i)} onFocus={() => setSecili(i)} onBlur={() => setSecili(null)} onClick={() => setSecili(i)}>
             <rect x={x} y={8} width={bw} height={H - 30} className="fem-saat-hedef" />
             {p > 0 && <line x1={x + bw / 2} x2={x + bw / 2} y1={yA(p)} y2={yA(b)} className="fem-maliyet-biyik" />}
-            {b > 0 && <rect x={x + bw * 0.2} y={yA(b)} width={bw * 0.6} height={202 - yA(b)} rx={1.5} className="fem-maliyet-cubuk" />}
+            {b > 0 && <rect x={x + bw * 0.2} y={yA(b)} width={bw * 0.6} height={202 - yA(b)} className="fem-maliyet-cubuk" />}
             {i % 3 === 0 && <text x={x + bw / 2} y={H - 10} textAnchor="middle" className="fem-svg-etiket">{saat(s.zaman)}</text>}
           </g>); })}</g>
       </svg>

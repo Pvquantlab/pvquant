@@ -23,7 +23,7 @@ export function AralikCizgisi({ p10, p50, p90, beklenen, id }: { p10: number | n
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${id}-bas`} aria-describedby={`${id}-tablo`} className="fem-svg">
         <title id={`${id}-bas`}>Yarın beklenen maliyet: senaryo aralığı ve beklenen değer</title>
         <line x1={SOL} x2={W - 12} y1={18} y2={18} className="fem-eksen" />
-        {p10 != null && p90 != null && <rect x={Math.min(x(p10), x(p90))} y={10} width={Math.max(2, Math.abs(x(p90) - x(p10)))} height={16} rx={3} className="fem-aralik-bant" />}
+        {p10 != null && p90 != null && <rect x={Math.min(x(p10), x(p90))} y={10} width={Math.max(2, Math.abs(x(p90) - x(p10)))} height={16} className="fem-aralik-bant" />}
         {p50 != null && <line x1={x(p50)} x2={x(p50)} y1={6} y2={30} className="fem-aralik-ortanca" />}
         {beklenen != null && <circle cx={x(beklenen)} cy={18} r={5} className="fem-aralik-nokta" />}
         <line x1={x(0)} x2={x(0)} y1={8} y2={28} className="fem-eksen sifir" />

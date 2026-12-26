@@ -26,8 +26,8 @@ export function UretimKiyas({ planlanan, gerceklesen, olculenSaat, beklenenSaat,
           <g key={s.ad} className={`fem-uretim-satir ${s.sinif}`}>
             <text x={SOL - 10} y={y + 14} textAnchor="end" className="fem-svg-etiket">{s.ad}</text>
             {s.v == null ? <text x={SOL} y={y + 14} className="fem-svg-etiket soluk">Hesaplanmadı</text> : <>
-              <rect x={SOL} y={y + 4} width={gw} height={12} rx={2} className="fem-uretim-cubuk" />
-              {s.tarali && <rect x={SOL + gw} y={y + 4} width={Math.max(0, Math.min(GEN - gw, GEN * eksikPay))} height={12} rx={2} fill={`url(#${id}-tarama)`} className="fem-uretim-eksik" />}
+              <rect x={SOL} y={y + 4} width={gw} height={12} className="fem-uretim-cubuk" />
+              {s.tarali && <rect x={SOL + gw} y={y + 4} width={Math.max(0, Math.min(GEN - gw, GEN * eksikPay))} height={12} fill={`url(#${id}-tarama)`} className="fem-uretim-eksik" />}
               <text x={SOL + gw + (s.tarali ? Math.min(GEN - gw, GEN * eksikPay) : 0) + 8} y={y + 14} className="fem-svg-deger">{mwh1(s.v)} MWh</text></>}
           </g>); })}
       </svg>

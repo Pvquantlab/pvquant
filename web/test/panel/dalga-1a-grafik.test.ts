@@ -78,6 +78,7 @@ test("beş SVG grafiği kap genişliğinden kurulur; sabit çizim genişliği ve
     assert.match(s, /<figure ref=\{kap\} /, `${ad}: ölçülen öğe figürün kendisi (boş durumda da yerinde)`);
     assert.match(s, /<svg width=\{W\} height=\{H\} viewBox=\{`0 0 \$\{W\} \$\{H\}`\}/, `${ad}: 1 birim = 1 px`);
     assert.doesNotMatch(s, /\bW = (600|720)\b/, `${ad}: sabit çizim genişliği kalmadı`);
+    assert.doesNotMatch(s, /\brx=/, `${ad}: köşesiz çubuk (rapor dili: düz köşe)`);
   }
   assert.doesNotMatch(oku(`${G}NedenCubuklari.tsx`), /useKapGenisligi|<svg/, "neden çubukları HTML'dir; bu işte dokunulmadı");
   const css = oku("index.css");
