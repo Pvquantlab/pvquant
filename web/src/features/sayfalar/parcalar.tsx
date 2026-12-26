@@ -248,9 +248,10 @@ export function isiTonu(t: number, koyu: boolean): string {
   // karartiyordu (25 Eyl canli, Format Lab tek hucreli matris). Renk
   // fonksiyonu hicbir girdiyle patlamaz: sonlu degilse orta ton.
   if (!Number.isFinite(t)) t = 0.5;
-  const durak: [number, number, number][] = koyu
-    ? [[16, 27, 44], [27, 58, 49], [76, 83, 27], [169, 119, 10], [232, 148, 10]]
-    : [[237, 243, 250], [212, 231, 227], [232, 227, 194], [232, 148, 10], [178, 106, 8]];
+  // Solargis PDF standardı (26.12.2026): rampa PDF'in ısı tablosundan ölçüldü (Tablo 7.3 / 7.5): gri-yeşil → sarı → turuncu → mercan
+  // (index.css --isi-1 … --isi-5 ile aynı değerler). İki temada aynı opak rampa; hücre metni her basamakta siyah (en düşük kontrast 6,6 : 1).
+  void koyu;
+  const durak: [number, number, number][] = [[188, 206, 193], [253, 225, 156], [255, 190, 140], [242, 144, 109], [231, 105, 93]];
   const k = Math.min(0.999, Math.max(0, t)) * (durak.length - 1);
   const i = Math.floor(k), f = k - i;
   return "rgb(" + durak[i].map((a, c) =>
@@ -263,9 +264,8 @@ export function isiTonu(t: number, koyu: boolean): string {
  *  uc murekkep + esik 0,698 ile min 4,61. Acik yuzde koyu murekkep #000000'a
  *  cekilince min 4,47 -> 4,96 (esik 0,62 degismedi). */
 export function isiMetni(t: number, koyu: boolean): string {
-  if (!Number.isFinite(t)) t = 0.5;   // v2.365: isiTonu ile ayni zirh
-  return koyu ? (t > 0.698 ? "#000000" : "#FFFFFF")
-              : (t > 0.62 ? "#000000" : "var(--pi-metin)");
+  void t; void koyu;   // Solargis PDF standardı: rampanın her basamağında siyah metin okunur (≥ 6,6 : 1); eşik gerekmez
+  return "var(--isi-metin)";
 }
 
 /** v2.605 (F4-K): veri tazeliği rozeti — ortak kalite sözlüğü (API `tazelik_durumu`: {kod, nitelik, etiket, yas_saat}); sayı uydurulmaz,

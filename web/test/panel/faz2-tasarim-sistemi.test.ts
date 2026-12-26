@@ -86,13 +86,13 @@ test("müşteri paneli dışındaki yüzler (platform, giriş, vitrin) Faz 2 ön
     "--chart-gece": "rgba(11,14,21,.07)", "--chart-gun-cift": "rgba(11,14,21,.035)", "--chart-gece-raf": "rgba(11,14,21,.55)", "--ch-cubuk": "#4C9A6E", "--ch-dusuk": "#7F8B9A",
     "--ch-eksik": "rgba(100,116,139,.18)", "--ch-gy-yaz": "#16A34A", "--ch-gy-eki": "#5C6880", "--ch-gy-kis": "#66738A", "--vurgu-2": "#364863", "--chart-actual": "#C27803",
     // KPI tonu (parcalar.tsx Kpi): platformda önceki yumuşak geçişli dolgu ve 1 px çizgi; müşteri panelinde düz yüzey + 3 px üst durum çizgisi
-    "--kpi-ton-amber": "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)", "--kpi-ton-uyari": "linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%)", "--kpi-ton-cizgi": "1px",
+    "--kpi-ton-amber": "linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%)", "--kpi-ton-uyari": "linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%)", "--kpi-ton-cizgi": "1px", "--cubuk-vurgu": "#166534",
   };
   const ESKI_KOYU: Record<string, string> = {
     "--vurgu": "#7FA6FF", "--vurgu-metin": "#9DBBFF", "--vurgu-zemin": "rgba(127,166,255,.12)", "--vurgu-r": "127,166,255", "--basari-zemin": "rgba(123,217,163,.12)", "--kritik-metin": "#090D16",
     "--uyari-amber-zemin": "#2A2416", "--amber-zemin": "#2A2014", "--uyari-zemin": "#2E1A16", "--zemin": "#090D16", "--kart": "#1A1F2E", "--yuzey": "rgba(255,255,255,.07)", "--yuzey2": "rgba(255,255,255,.11)",
     "--metin": "#F2F4F8", "--ikincil": "#B7BFCF", "--soluk": "#9AA3B5", "--kenar": "#2F3749", "--izgara": "rgba(255,255,255,.11)", "--kenar-kontrol": "rgba(255,255,255,.38)",
-    "--yan": "#0F1420", "--yan-metin": "#B7BFCF", "--yan-cizgi": "rgba(255,255,255,.10)", "--kbd-metin": "#9AA3B5", "--chart-surface": "#181B23",
+    "--yan": "#0F1420", "--yan-metin": "#B7BFCF", "--yan-cizgi": "rgba(255,255,255,.10)", "--kbd-metin": "#9AA3B5", "--chart-surface": "#181B23", "--cubuk-vurgu": "#86EFAC",
     // Solargis PDF standardı (26.12.2026)
     "--kenar-hafif": "#2A3A54", "--pasif-kenar": "#2F4160", "--iz": "#4B5B75", "--bant-kenar": "#4B5B75", "--golge-menu": "0 6px 18px rgba(0,0,0,.45)", "--golge-kutu": "none",
     "--notr": "#7C8BA1", "--notr-acik": "#94A3B8", "--notr-r": "124,139,161", "--kritik": "#E9846A", "--uyari-metin": "#E9846A", "--chart-p50-future": "#7CB1E8", "--chart-p50-past": "#5E8DBF",

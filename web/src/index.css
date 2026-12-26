@@ -33,7 +33,7 @@
      kart/zemin ayrımı 1,20 ile v2.305 hedefinin (≥1,15) üstünde kalır. Kenar #D9DBE1 (zeminde 1,24 görünür). */
   --zemin: #F4F5F7; --kart: #FFFFFF; --yuzey: rgba(22,37,59,.05); --yuzey2: rgba(22,37,59,.08);   /* Faz 2 (25.12.2026): nötr rapor zemini; kart ayrımını ince çizgi taşır (kenar/kart 1,46); tint tabanı lacivert */
   --metin: #000000; --ikincil: #555555; --soluk: #656565;   /* Faz 2: rapor mürekkebi. Soluk her yüzeyde ≥4,5: zemin 5,5 · kart 6,0 · dolgu 5,2 · zemin + yüzey2 4,7 (#767676 zeminde 4,17 kalır; o ton --silik, yalnız kart üstü) */
-  --cubuk-vurgu: #166534;
+  --cubuk-vurgu: #16253B;
   --kenar: #D0D5DB; --izgara: #E6E6E6;   /* Faz 2: nötr ince çizgi (kartta 1,46) */
   /* 15.11.2026 açık tema denetimi (K-004, WCAG 1.4.11): etkileşimli kontrol SINIRI ≥3:1 — kart/tablo ayırıcıları --kenar'da kalır,
      yalnız girdi/seçim/dosya kontrolleri bu jetonu alır. #7A808C: beyaz 3,97 · zemin #E8EAEE 3,29 · yan #F2F3F5 3,57 */
@@ -124,7 +124,7 @@
   --t-kpi-grafik: 22px;
   --t-kpi-birincil: 34px;   /* F1/F2 kabul (02.12.2026): sayfanın karar KPI'sı (Finansal Etki Merkezi) */
   /* ECharts (Cubuklar, gunes yolu) murekkepleri */
-  --ch-cubuk: #E44848; --ch-dusuk: #4B5B75;   /* 22.10: «en düşük ay» çubuğu beyazda 2,47 → 3,46 (grafik nesnesi ≥3) */
+  --ch-cubuk: #E44848; --ch-dusuk: #909090;   /* 22.10: «en düşük ay» çubuğu beyazda 2,47 → 3,46 (grafik nesnesi ≥3) */
   --ch-eksik: rgba(165,173,186,.28);  /* v2.315: eksik-kapsam dolgusu — gri iki anlama gelmesin */
   --ch-gy-yaz: #16253B; --ch-gy-eki: #4B5B75; --ch-gy-kis: #909090;
   /* parmak izi hucre metni */
@@ -164,7 +164,7 @@
   --zemin: #0E1826; --kart: #16253B; --yuzey: rgba(190,210,250,.06); --yuzey2: rgba(190,210,250,.11);   /* Faz 2 (25.12.2026): rapor laciverti — zemin / kart (1,16); iç yüzey buz mavisi tint */
   --marka-zemin: rgba(63,180,137,.14); --amber-zemin: #333534; --uyari-zemin: #3A2A3A;   /* Faz 2: lacivert kart üstünde %14 karışımın opak karşılığı */
   --metin: #F4F5F7; --ikincil: #D0D5DB; --soluk: #A5ADBA;   /* Faz 2: kartta 14,1 · 10,6 · 6,8; kart + yüzey2 üstünde soluk 5,2 */
-  --cubuk-vurgu: #86EFAC;
+  --cubuk-vurgu: #F4F5F7;
   --kenar: #364863; --izgara: #2A3A54;   /* Faz 2: kartta 1,66 */
   --kenar-kontrol: #7C8BA4;   /* Faz 2: kart 4,47 · zemin 5,17 */
   --yan: #16253B; --yan-metin: #D0D5DB; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: #364863;   /* Faz 2: kart yüzeyi */
@@ -200,7 +200,7 @@
   --chart-gun-cift: rgba(244,245,247,.045);
   --chart-gece-raf: rgba(244,245,247,.55);
   --chart-actual: #FFB32D;   /* koyu kart #181B23 üstünde amber (anlam aynı: YALNIZ gerçekleşen) */
-  --ch-cubuk: #E44848; --ch-dusuk: #A5ADBA;
+  --ch-cubuk: #E44848; --ch-dusuk: #7C8BA4;
   --ch-eksik: rgba(165,173,186,.22);
   --ch-gy-yaz: #F4F5F7; --ch-gy-eki: #A5ADBA; --ch-gy-kis: #7C8BA4;
   --pi-metin: #FFFFFF;
@@ -233,6 +233,8 @@
   --chart-muted: #5B6270; --chart-gece: rgba(11,14,21,.07); --chart-gun-cift: rgba(11,14,21,.035); --chart-gece-raf: rgba(11,14,21,.55); --ch-cubuk: #4C9A6E;
   --ch-dusuk: #7F8B9A; --ch-eksik: rgba(100,116,139,.18); --ch-gy-yaz: #16A34A; --ch-gy-eki: #5C6880; --ch-gy-kis: #66738A; --vurgu-2: #364863; --chart-actual: #C27803;
   --kpi-ton-amber: linear-gradient(180deg, var(--amber-zemin) 0%, var(--kart) 72%); --kpi-ton-uyari: linear-gradient(180deg, var(--uyari-zemin) 0%, var(--kart) 72%); --kpi-ton-cizgi: 1px;
+  /* Solargis PDF standardı (26.12.2026): «son ay» vurgu çubuğunun önceki değeri */
+  --cubuk-vurgu: #166534;
 }
 [data-tema="koyu"]:where([data-yuz="platform"], :has(.giris), :has(.vt)) {
   --vurgu: #7FA6FF; --vurgu-metin: #9DBBFF; --vurgu-zemin: rgba(127,166,255,.12); --vurgu-r: 127,166,255; --basari-zemin: rgba(123,217,163,.12);
@@ -249,6 +251,8 @@
   --chart-baseline: rgba(255,255,255,.34); --chart-axis-text: #A3A9B4; --chart-unit: #A3A9B4; --chart-muted: #A3A9B4; --chart-gece: rgba(255,255,255,.09);
   --chart-gun-cift: rgba(255,255,255,.045); --chart-gece-raf: rgba(255,255,255,.55); --ch-cubuk: #34A06A; --ch-dusuk: #5E6C7E; --ch-eksik: rgba(124,139,161,.18);
   --ch-gy-yaz: #22C55E; --ch-gy-eki: #A3A9B4; --ch-gy-kis: #8290A3; --vurgu-2: #D2D6DC; --chart-actual: #E8940A;
+  /* Solargis PDF standardı (26.12.2026): «son ay» vurgu çubuğunun önceki değeri */
+  --cubuk-vurgu: #86EFAC;
 }
 
 * { box-sizing: border-box; }
@@ -1769,9 +1773,8 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .pf-durum-hap.resmi { border-style: solid; border-color: var(--fem-resmi); background: var(--fem-resmi-zemin); color: var(--fem-resmi); }
 .pf-sorumluluk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: var(--t-ikincil); color: var(--ikincil); }
 .pf-sorumluluk b { color: var(--metin); font-weight: 600; }
-.pf-tur-hap { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: var(--r-hap); font-size: var(--t-kucuk); font-weight: 600; background: var(--fem-plan-bant); color: var(--fem-plan); }
-.pf-tur-hap.analitik { background: var(--yuzey2); color: var(--ikincil); }
-[data-tema="koyu"] .pf-tur-hap:not(.analitik) { color: var(--vurgu-metin); }   /* Faz 2 (25.12.2026): koyuda plan mavisi kendi bant zemininde 3,5:1 kalıyordu; bağlantı mürekkebiyle 7,2:1 */
+.pf-tur-hap { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: var(--r-etiket); font-size: var(--t-kucuk); font-weight: 600; background: var(--fem-plan-bant); color: var(--vurgu-metin); }   /* Solargis PDF standardı (26.12.2026): metin bağlantı mürekkebi (plan bandı üstünde açıkta 6,1 : 1, koyuda 8,4); plan mavisi bu zeminde 3,7 kalıyordu */
+.pf-tur-hap.analitik { background: var(--dolgu); color: var(--metin); }
 .pf-sekmeler { display: flex; gap: 24px; border-bottom: 1px solid var(--kenar); overflow-x: auto; scrollbar-width: none; }
 .pf-sekmeler::-webkit-scrollbar { display: none; }
 .pf-sekmeler button { position: relative; flex: 0 0 auto; display: grid; gap: 1px; border: 0; background: none; padding: 10px 0 12px; font-family: var(--font); color: var(--soluk); cursor: pointer; white-space: nowrap; text-align: left; }

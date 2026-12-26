@@ -264,6 +264,6 @@ test("G4-C2 web: histogram ondalığı kutu genişliğinden, kutu genişliği ek
   assert.match(d, /const kutuGen = hd\?\.kutu_mwh \?\? \(kutular\.length \? kutular\[0\]\.hi - kutular\[0\]\.lo : 1\);/);
   assert.match(d, /const ond = kutuGen >= 1 \? 0 : kutuGen >= 0\.1 \? 1 : 2;/, "0,01 MWh kutu → 2 hane");
   assert.match(d, /kutu \$\{sayiTr\(kutuGen, ond\)\} MWh`/, "kutu genişliği eksen adında (birim MWh)");
-  assert.match(d, /axisLabel: \{ color: soluk, fontFamily: veri, fontSize: 13, hideOverlap: true \} \},   \/\/ G4-C2/);
+  assert.match(d, /axisLabel: \{ \.\.\.raporEksenYazisi\(oku\), hideOverlap: true \} \},   \/\/ G4-C2/);   // 26.12.2026: eksen yazısı ortak rapor kurucusundan; çakışma gizleme aynen
   assert.match(oku("../../src/api/types.ts"), /kutu_mwh\?: number \| null; kutu_kaynak\?: string \| null;/);
 });

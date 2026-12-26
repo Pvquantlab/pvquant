@@ -9,6 +9,7 @@ import { api, bellekten, ayniysaEskisi } from "../../api/client";
 import type { Karne, HataDagilimi, KonformalAyar, Backtest, Dengesizlik, DengesizlikGeriTest, DengesizlikSaatlik, Guvenilirlik, Yekdem, BagimsizDogrulama } from "../../api/types";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
+import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporLejant, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { BilgiliEtiket, GrafikIskeleti, Kpi, KpiIskeleti, Kart, MetinIskeleti, SatirlarIskeleti, Sayfa, sayiTr, TabloIskeleti, type IskeletSutun } from "./parcalar";
 import { useGorunur } from "../../lib/gorunur";   // 18.11 Doğruluk (Grup 1): sayfa altı istekleri görünürlük kapısıyla
 import { Meta } from "../../lib/Meta";
@@ -374,37 +375,38 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   // v2.271: güvenilirlik diyagramı — x nominal τ, y gözlenen P(y ≤ q_τ); köşegen ideal. Ham ince/soluk, kalibre kalın mavi.
   const gvOption = useMemo<EChartsOption | null>(() => {
     if (!gv || gv.durum !== "ok" || !gv.guvenilirlik) return null;
-    const kenar = oku("--kenar"), soluk = oku("--soluk"), veri = oku("--font"), mavi = oku("--chart-p50-future");
+    // Solargis PDF standardı (26.12.2026): eksen, ızgara, ipucu, lejant ortak rapor kurucusundan (grafik/rapor.ts); lejant altta ortalı
+    const soluk = oku("--chart-muted"), mavi = seriRengi(oku, "tahmin");
     const seri = (ad: string, rows: { tau: number; gozlenen: number }[], renk: string, kalin: number) => ({
       name: ad, type: "line" as const, data: rows.map((r) => [r.tau, r.gozlenen]), symbol: "circle", symbolSize: 8,
       lineStyle: { color: renk, width: kalin }, itemStyle: { color: renk } });
     return {
-      animation: false, grid: { left: 44, right: 12, top: 26, bottom: 34 },
-      legend: { top: 0, right: 0, textStyle: { color: soluk, fontSize: 13 }, itemWidth: 14 },
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: kenar, borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      animation: false, grid: { left: 44, right: 12, top: 26, bottom: 58 },
+      legend: { ...raporLejant(oku), data: ["ham aralık", "ayarlı aralık", "ideal"] },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         valueFormatter: (v: unknown) => yuzdeTr(Number(v) * 100, 0) },
-      xAxis: { type: "value", min: 0, max: 1, name: "nominal", nameTextStyle: { color: soluk, fontSize: 12 },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, formatter: (v: number) => `P${Math.round(v * 100)}` }, splitLine: { lineStyle: { color: oku("--izgara") } } },
-      yAxis: { type: "value", min: 0, max: 1, name: "gözlenen", nameTextStyle: { color: soluk, fontSize: 12 },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, formatter: (v: number) => `%${Math.round(v * 100)}` }, splitLine: { lineStyle: { color: oku("--izgara") } } },
+      xAxis: { type: "value", min: 0, max: 1, name: "nominal", ...raporTabanEkseni(oku, true),
+        axisLabel: { ...raporEksenYazisi(oku, true), formatter: (v: number) => `P${Math.round(v * 100)}` } },
+      yAxis: { type: "value", min: 0, max: 1, name: "gözlenen", ...raporDegerEkseni(oku, true),
+        axisLabel: { ...raporEksenYazisi(oku, true), formatter: (v: number) => `%${Math.round(v * 100)}` } },
       series: [
         { name: "ideal", type: "line", data: [[0, 0], [1, 1]], symbol: "none", showSymbol: false, itemStyle: { color: soluk },
           lineStyle: { color: soluk, type: "dashed", width: 1 }, silent: true },
-        seri("ham aralık", gv.guvenilirlik.ham, oku("--ch-dusuk"), 1.5),
-        seri("ayarlı aralık", gv.guvenilirlik.kalibre, mavi, 2.5),
+        seri("ham aralık", gv.guvenilirlik.ham, seriRengi(oku, "enDusuk"), 1),
+        seri("ayarlı aralık", gv.guvenilirlik.kalibre, mavi, 2),
       ],
     };
   }, [gv, n, oku]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pitOption = useMemo<EChartsOption | null>(() => {
     if (!gv || gv.durum !== "ok" || !gv.pit) return null;
-    const soluk = oku("--soluk"), veri = oku("--font");
+    const soluk = oku("--chart-muted");
     return {
       animation: false, grid: { left: 40, right: 12, top: 18, bottom: 30 },
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: oku("--kenar"), borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         valueFormatter: (v: unknown) => yuzdeTr(Number(v) * 100, 0) },
-      xAxis: { type: "category", data: gv.pit.map((p) => p.kutu), axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, interval: 1 }, axisTick: { show: false } },
-      yAxis: { type: "value", min: 0, axisLabel: { color: soluk, fontFamily: veri, fontSize: 12, formatter: (v: number) => `%${Math.round(v * 100)}` }, splitLine: { lineStyle: { color: oku("--izgara") } } },
-      series: [{ type: "bar", data: gv.pit.map((p) => p.oran), itemStyle: { color: oku("--ch-cubuk") }, barMaxWidth: 26,
+      xAxis: { type: "category", data: gv.pit.map((p) => p.kutu), ...raporTabanEkseni(oku, true), axisLabel: { ...raporEksenYazisi(oku, true), interval: 1 } },
+      yAxis: { type: "value", min: 0, ...raporDegerEkseni(oku, true), axisLabel: { ...raporEksenYazisi(oku, true), formatter: (v: number) => `%${Math.round(v * 100)}` } },
+      series: [{ type: "bar", data: gv.pit.map((p) => p.oran), itemStyle: { color: seriRengi(oku, "tahmin") }, barMaxWidth: 26,
         markLine: { silent: true, symbol: "none", lineStyle: { color: soluk, type: "dashed" }, data: [{ yAxis: 0.1 }], label: { show: false } } }],
     };
   }, [gv, n, oku]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -414,10 +416,10 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   // 7 gun egilimi TEK kalin cizgi, naif INCE gri cizgi (alan degil).
   // Hiyerarsi: nokta < gri cizgi < egilim; ic ice cizgi karmasasi biter.
   const wmapePanel = useMemo(() => {
-    const izgara = oku("--izgara"), soluk = oku("--soluk");
-    const kenar = oku("--kenar"), veri = oku("--font");
-    const marka = oku("--marka"), dusuk = oku("--ch-dusuk");
-    const markaKoyu = oku("--marka-koyu");
+    // Solargis PDF standardı (26.12.2026; PDF Şekil 4.3 / 7.3 sağ panel dili): günlük değerler seri renginde nokta, eğilim (ortalama) koyu arduvaz kalın
+    // çizgi, referans ince nötr gri çizgi. Eksen, ızgara, ipucu ortak rapor kurucusundan.
+    const veri = oku("--font");
+    const nokta = seriRengi(oku, "tahmin"), egilimRengi = seriRengi(oku, "ortalama"), dusuk = seriRengi(oku, "enDusuk");
     const g = k?.gunluk ?? [];
     const tarihler = [...new Set(g.map((r) => r.tarih))].sort();
     const bul = (t: string, kova: string) =>
@@ -440,34 +442,31 @@ export function Dogruluk({ plantId }: { plantId: string }) {
       egilim.forEach((v, i) => { if (v !== null) si = i; });
       return {
         grid: { left: 40, right: 14, top: 18, bottom: 26 }, animation: false,
-        tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: kenar,
-          borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+        tooltip: { trigger: "axis", ...raporIpucu(oku),
           valueFormatter: (v: unknown) => (v == null ? "—" : yuzdeTr(Number(v), 1)) },
-        xAxis: { type: "category", data: tarihler, axisTick: { show: false },
-          axisLine: { lineStyle: { color: kenar } },
+        xAxis: { type: "category", data: tarihler, ...raporTabanEkseni(oku, true),
           // v2.231: sabit 13 araligi 30g penceresinde tek etiket birakiyordu —
           // hedef ~4 etiket, pencereye gore olceklenir
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 12,
+          axisLabel: { ...raporEksenYazisi(oku, true),
             interval: Math.max(1, Math.ceil(tarihler.length / 4) - 1) } },
-        yAxis: { type: "value", max: ymax, splitLine: { lineStyle: { color: izgara } },
-          axisLine: { show: false },
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 12,
+        yAxis: { type: "value", max: ymax, ...raporDegerEkseni(oku, true),
+          axisLabel: { ...raporEksenYazisi(oku, true),
                        formatter: (v: number) => `%${v}` } },
         series: [
           { name: "Referans tahmin", type: "line", symbol: "none", z: 1,
-            lineStyle: { color: dusuk, width: 1.4 },
+            lineStyle: { color: dusuk, width: 1 },
             data: naif, connectNulls: true },
-          { name: "Günlük", type: "scatter", z: 2, symbolSize: 4.5,
-            itemStyle: { color: marka, opacity: 0.42 }, data: gunluk },
+          { name: "Günlük", type: "scatter", z: 2, symbolSize: 4,
+            itemStyle: { color: nokta, opacity: 0.6 }, data: gunluk },
           {
             name: "7 gün eğilimi", type: "line", symbol: "none", z: 3,
-            lineStyle: { color: marka, width: 2.6, cap: "round", join: "round" },
+            lineStyle: { color: egilimRengi, width: 2 },
             data: egilim, connectNulls: true,
             ...(si >= 0 ? { markPoint: {
               silent: true, symbol: "circle", symbolSize: 7,
-              itemStyle: { color: marka, borderColor: oku("--kart"), borderWidth: 1.5 },
-              label: { show: true, position: "top", distance: 6, color: markaKoyu,
-                fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif", fontSize: 12, fontWeight: 600,   /* 16.11 inceleme: merdiven 400/500/600, 700 yok */
+              itemStyle: { color: egilimRengi, borderColor: oku("--kart"), borderWidth: 1.5 },
+              label: { show: true, position: "top", distance: 6, color: oku("--metin"),
+                fontFamily: veri, fontSize: 12, fontWeight: 600,
                 formatter: () => yuzdeTr(egilim[si] as number, 1) },
               data: [{ coord: [tarihler[si], egilim[si]] }],
             } } : {}),
@@ -488,9 +487,10 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   // P10-P90 acik bant + duz medyan cizgisi (Solargis Fig 7.5 dili).
   // API p25/p75 vermez \u2014 ic bant cizilmez (tire ilkesinin alan hali).
   const dagOption = useMemo<EChartsOption>(() => {
-    const kenar = oku("--kenar"), soluk = oku("--soluk"), veri = oku("--font");
-    const marka = oku("--marka"), markaKoyu = oku("--marka-koyu");
-    const mavi = oku("--chart-p50-future");
+    // Solargis PDF standardı (26.12.2026): histogram tahmin mavisi düz çubuk; birikimli pay koyu arduvaz eğri; eksen, ızgara, ipucu ortak kurucudan
+    const soluk = oku("--chart-muted"), veri = oku("--font");
+    const egri = seriRengi(oku, "ortalama");
+    const mavi = seriRengi(oku, "tahmin");
     const kutular = hd?.kutular ?? [];
     const kutuGen = hd?.kutu_mwh ?? (kutular.length ? kutular[0].hi - kutular[0].lo : 1);
     // v2.232: TR sayi bicimi + bosluklu ayrac — "-1.5-–1" yigilmasi biter; G4-C2: ondalık kutu genişliğinden (0,01 MWh kutu → 2 hane)
@@ -505,34 +505,27 @@ export function Dogruluk({ plantId }: { plantId: string }) {
     });
     return {
       grid: { left: 46, right: 46, top: 24, bottom: 44 }, animation: false,
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"), borderColor: kenar,
-        borderWidth: 0.5, textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         valueFormatter: (v: unknown) => `${v}` },
       xAxis: [
         { type: "category", data: etiket, name: `MWh/g\u00fcn (tahmin \u2212 ger\u00e7ekle\u015fen) \u00b7 kutu ${sayiTr(kutuGen, ond)} MWh`,   // G4-C2: kutu genişliği görünür
+          ...raporTabanEkseni(oku),
           nameLocation: "middle", nameGap: 26,
-          nameTextStyle: { color: soluk, fontSize: 13 },
-          axisTick: { show: false },
-          axisLine: { lineStyle: { color: oku("--chart-baseline") || kenar } },
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 13, hideOverlap: true } },   // G4-C2: 20 kutuya kadar etiket çakışması gizlenir
+          axisLabel: { ...raporEksenYazisi(oku), hideOverlap: true } },   // G4-C2: 20 kutuya kadar etiket çakışması gizlenir   // G4-C2: 20 kutuya kadar etiket çakışması gizlenir
         // v2.232: KDF icin gizli deger ekseni — kutu KENARLARI (kumulatif pay
         // kutunun SONUNDA birikir; Solargis Fig 7.5 egriyi kenardan gecirir)
         { type: "value", min: -0.5, max: Math.max(0.5, kutular.length - 0.5),
           show: false },
       ],
       yAxis: [
-        { type: "value", splitLine: { lineStyle: { color: oku("--izgara") } },
-          axisLine: { show: false }, axisTick: { show: false },
-          axisLabel: { color: soluk, fontFamily: veri, fontSize: 13 } },
-        { type: "value", min: 0, max: 100, splitLine: { show: false },
-          axisLine: { show: false }, axisTick: { show: false },
-          axisLabel: { color: markaKoyu, fontFamily: veri, fontSize: 13,
-                       formatter: (v: number) => `%${v}` } },
+        { type: "value", ...raporDegerEkseni(oku) },
+        { type: "value", min: 0, max: 100, ...raporDegerEkseni(oku), splitLine: { show: false },
+          axisLabel: { ...raporEksenYazisi(oku), formatter: (v: number) => `%${v}` } },
       ],
       series: [
         { name: "G\u00fcn say\u0131s\u0131", type: "bar", barWidth: "58%",
           data: kutular.map((b) => b.adet),
-          itemStyle: { color: mavi, opacity: 0.88 },
+          itemStyle: { color: mavi },
           z: 2,
           markLine: hd?.p50 != null
             // v2.232: medyan etiketi dikeyken cubugun icinde kayboluyordu —
@@ -566,14 +559,14 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                xAxisIndex: 1, yAxisIndex: 1, z: 1,
                silent: true, symbol: "none",
                data: [[xi(0), 0], [xi(0), 100]],
-               lineStyle: { color: oku("--chart-baseline") || kenar,
-                            type: "solid" as const, width: 1.6 },
+               lineStyle: { color: oku("--chart-baseline"),
+                            type: "solid" as const, width: 1 },
                tooltip: { show: false } }]
           : []),
         { name: "Birikimli pay", type: "line", xAxisIndex: 1, yAxisIndex: 1, z: 3,
           symbol: "none",
           data: [[-0.5, 0], ...kdf.map((v, i) => [i + 0.5, v])],
-          lineStyle: { color: marka, width: 2.2 } },
+          lineStyle: { color: egri, width: 2 } },
       ],
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -773,9 +766,9 @@ export function Dogruluk({ plantId }: { plantId: string }) {
         )}
         <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "12px 0 0" }}>
           <b style={{ color: "var(--ikincil)" }}>Ne gösterir:</b>{" "}
-          her nokta bir günün tahmin hatasıdır (WMAPE); kalın yeşil çizgi 7 günlük eğilim,
+          her nokta bir günün tahmin hatasıdır (WMAPE); kalın koyu çizgi 7 günlük eğilim,
           ince gri çizgi referans tahmindir (dün aynı saat).{" "}
-          <b style={{ color: "var(--ikincil)" }}>Neye bakmalı:</b> yeşil çizgi grinin
+          <b style={{ color: "var(--ikincil)" }}>Neye bakmalı:</b> koyu çizgi grinin
           altında kaldıkça PVQuant'ın katkısı o kadar büyüktür. 24–72 saat ufkunda hatanın
           biraz daha yüksek olması normaldir; önemli olan farkın kontrollü kalmasıdır.
         </p>
@@ -1091,7 +1084,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
               her mavi çubuk, günlük toplam sapması (tahmin − gerçekleşen, MWh) o aralığa
               düşen gün sayısını verir; sıfırın solu eksik, sağı fazla tahmindir. Kesikli
               çizgiler günlerin %80'inin arasında kaldığı P10 ve P90 sınırları, düz
-              çizgi medyan, yeşil eğri birikimli paydır (sağ eksen).{" "}
+              çizgi medyan, koyu eğri birikimli paydır (sağ eksen).{" "}
               <b style={{ color: "var(--ikincil)" }}>Neye bakmalı:</b> gövde sıfır
               çevresinde ne kadar dar toplanırsa tahmin o kadar güvenilirdir; sola ya da
               sağa kayma sistematik eksik ya da fazla tahminin işaretidir.

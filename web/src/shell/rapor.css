@@ -52,6 +52,9 @@
 :where(:root:not([data-yuz="platform"]) .kabuk) .kpi-birim, :where(:root:not([data-yuz="platform"]) .kabuk) .kpi-dg small { font-size: var(--tr-ikincil); color: var(--ikincil); }
 :where(:root:not([data-yuz="platform"]) .kabuk) .kpi-br { font-size: var(--tr-kunye); color: var(--ikincil); margin-top: 5px; }
 :where(:root:not([data-yuz="platform"]) .kabuk) .kpi-ikinci { border-top: 1px solid var(--kenar-hafif); }
+/* kartın içindeki ölçüt hücresi: gri kutu değil; üstte güçlü kural, altta kıl çizgi (veri sayfası hücresi). Sayı bir kademe küçük */
+:where(:root:not([data-yuz="platform"]) .kabuk) .kart .kpi { background: none; border-top-color: var(--kenar-guclu); border-bottom-color: var(--kenar-hafif); padding: 10px 14px 12px 0; }
+:where(:root:not([data-yuz="platform"]) .kabuk) .kart .kpi .kpi-dg { font-size: var(--tr-baslik); }
 :where(:root:not([data-yuz="platform"]) .kabuk) .kpi-ikinci b { font-size: 15px; font-weight: 600; letter-spacing: 0; }
 :where(:root:not([data-yuz="platform"]) .kabuk) .ozet { border-top: 1px solid var(--kenar-guclu); border-bottom: 1px solid var(--kenar-guclu); }
 :where(:root:not([data-yuz="platform"]) .kabuk) .ozet > div { border-right: 1px solid var(--kenar-hafif); }

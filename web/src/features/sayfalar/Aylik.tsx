@@ -7,6 +7,7 @@ import type { AylikBeklenti, SantralOzeti, Bankable, PDegerleri, Performans } fr
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { Cubuklar } from "../santralim/Cubuklar";
+import { raporBiyik, raporDegerEkseni, raporDegerEtiketi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { GrafikIskeleti, Kart, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, Sayfa, sayiTr, isiTonu, isiMetni, TabloIskeleti, type IskeletSutun } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { Meta } from "../../lib/Meta";
@@ -87,16 +88,13 @@ export function Aylik({ plantId }: { plantId: string }) {
   const tonMetni = (t: number) => isiMetni(t, koyuTema);
 
   const option = useMemo(() => {
-    const izgara = oku("--izgara"), soluk = oku("--soluk");
-    const kenar = oku("--kenar"), veri = oku("--font");
+    // Solargis PDF standardı (26.12.2026): eksen, ızgara, ipucu ortak rapor kurucusundan; ışınım sütunu PDF'in GHI mavisi (Şekil 4.1), bıyık arduvaz
     const bek = b?.beklenti ?? [];
     // Solargis Fig 4.1 dili: aylik toplam duz-renk sutun; ustune P10-P90
     // hata araligi (bankable "deger + belirsizlik" gelenegi).
     return {
       grid: { left: 52, right: 12, top: 28, bottom: 28 }, animation: false,
-      tooltip: { trigger: "axis", backgroundColor: oku("--kart"),
-        borderColor: kenar, borderWidth: 0.5,
-        textStyle: { color: oku("--metin"), fontSize: 13 },
+      tooltip: { trigger: "axis", ...raporIpucu(oku),
         formatter: (ps: unknown) => {
           const arr = ps as { dataIndex: number }[];
           const r = bek[arr[0]?.dataIndex];
@@ -105,20 +103,12 @@ export function Aylik({ plantId }: { plantId: string }) {
           return `${AYLAR[r.ay - 1]}<br/>P50: ${f(r.p50)} kWh/m²<br/>` +
                  `P10–P90: ${f(r.p10)} – ${f(r.p90)}`;
         } },
-      xAxis: { type: "category", data: AYLAR,
-        axisTick: { show: true, length: 4,
-          lineStyle: { color: oku("--chart-baseline") || kenar } },
-        axisLine: { lineStyle: { color: oku("--chart-baseline") || kenar } },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 13 } },
-      yAxis: { type: "value", name: "kWh/m²",
-        nameTextStyle: { color: soluk, fontFamily: veri, fontSize: 12 },
-        splitLine: { lineStyle: { color: izgara } }, axisLine: { show: false },
-        axisLabel: { color: soluk, fontFamily: veri, fontSize: 13 } },
+      xAxis: { type: "category", data: AYLAR, ...raporTabanEkseni(oku) },
+      yAxis: { type: "value", name: "[kWh/m²]", ...raporDegerEkseni(oku) },
       series: [
         { name: "P50", type: "bar", barMaxWidth: 34, z: 1,
-          itemStyle: { color: oku("--ch-cubuk") },
-          label: { show: true, position: "top", distance: 16,
-            color: oku("--metin"), fontFamily: veri, fontSize: 12.5,
+          itemStyle: { color: seriRengi(oku, "isinim") },
+          label: { show: true, position: "top", distance: 16, ...raporDegerEtiketi(oku),
             formatter: (pr: { value: number }) => `${Math.round(pr.value)}` },
           data: bek.map((r) => r.p50) },
         { name: "P10–P90", type: "custom", z: 2,
@@ -132,7 +122,7 @@ export function Aylik({ plantId }: { plantId: string }) {
             const [x, yLo] = api.coord([xi, lo]);
             const yHi = api.coord([xi, hi])[1];
             const w = 7;
-            const cizgi = { stroke: oku("--metin"), lineWidth: 1.4 };
+            const cizgi = raporBiyik(oku);
             return { type: "group", children: [
               { type: "line", shape: { x1: x, y1: yLo, x2: x, y2: yHi }, style: cizgi },
               { type: "line", shape: { x1: x - w, y1: yLo, x2: x + w, y2: yLo }, style: cizgi },
@@ -308,7 +298,7 @@ export function Aylik({ plantId }: { plantId: string }) {
           ariaLabel="12 ay için uzun dönem GHI serpilisi, P10-P90 bandı ve P50 çizgisi" />
         <p className="t-ikincil" style={{ color: "var(--soluk)", margin: "12px 0 0" }}>
           <b style={{ color: "var(--ikincil)" }}>Ne gösterir:</b>{" "}
-          yeşil sütun arşivin beklenen (P50) ışınımı, çentikli çizgi
+          mavi sütun arşivin beklenen (P50) ışınımı, çentikli çizgi
           P10–P90 aralığıdır; yılların %80'i bu aralıkta kalır.{" "}
           <b style={{ color: "var(--ikincil)" }}>Neye bakmalı:</b> bu bir günlük
           tahmin değildir; "bu ay normalde ne getirir" sorusunun cevabıdır.
