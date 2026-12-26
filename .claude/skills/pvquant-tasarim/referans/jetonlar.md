@@ -3,8 +3,9 @@
 Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
 - Panel: `web/src/index.css` (`:root` + koyu yüz blokları) — **Faz 2'den (25.12.2026) beri müşteri paneli RAPOR DİLİNDE** (aşağıda
   «Rapor dili»): `--font` = `--display` = IBM Plex Sans, `--mono` (IBM Plex Mono — YALNIZ kod/anahtar/kimlik), `--chart-*` uzayı.
-  Gövde düzeyinde `tabular-nums`. Platform (`/yonetim`), giriş ekranları ve vitrin gövdesi aynı dosyadaki iki `:where()` bloğuyla
-  Faz 2 öncesi değerleri okur (Inter Variable, 8 / 12 / 999 köşe, eski palet).
+  Gövde düzeyinde `tabular-nums`. Giriş ekranları (platform giriş kapısı dâhil) ve vitrin gövdesi aynı dosyadaki iki `:where()` bloğuyla
+  Faz 2 öncesi değerleri okur (Inter Variable, 8 / 12 / 999 köşe, eski palet). **26.12.2026: platform kabuğu (`/yonetim`, oturum açıldıktan
+  sonra) müşteri paneliyle AYNI jetonları okur** (rapor dili; platforma özgü jeton yoktur, kimlik işareti `--mercan` + `--vurgu` / `--vurgu-ustu`).
 - Vitrin: `web/src/features/vitrin/vitrin.css` — `--vt-*` uzayı. Kök blok (satır 1–60) tarihsel;
   13.10.2026 «JUA KATMANI» tipografi ve zemin sistemini verir (mürekkep #0B0E15, gövde #404551, koyu zemin #0B0E15,
   tek aile Inter Tight; kaynak envanter: Desktop/jua/jua-tasarim-envanteri.md).
@@ -44,13 +45,15 @@ bölümler platform ve giriş yüzünün değerlerini ve rol ayrımının gerek�
 - **Köşe (26.12.2026, PDF'in keskin geometrisi):** kap `--rk` 0 px (kart, rapor yaprağı, tablo, menü, pencere, çekmece); kontrol `--r` = `--r-hap` 2 px
   (düğme, girdi, parçalı seçim); `--r-etiket` 2 px (durum etiketi dikdörtgendir, hap değil). Çubuk ve ilerleme izi köşesizdir. Gerçek daireler (nokta,
   avatar, radyo imi) jeton kullanmaz.
-- **Sabit yüzler:** platform, giriş (`.giris`) ve vitrin (`.vt`) için `:root:where([data-yuz="platform"], :has(.giris), :has(.vt))` ve
-  koyu eşi, Faz 2'de değeri değişen HER jetonun eski değerini taşır; `:where()` ek özgüllük vermez, platformun kendi blokları eskisi
-  gibi üstüne yazar. Müşteri jetonunun değeri değişirse eski değer bu bloğa ve testteki `ESKI_ACIK` / `ESKI_KOYU` tablosuna eklenir.
+- **Sabit yüzler:** giriş ekranları (`.giris`: müşteri girişi, parola yenileme, platform giriş kapısı ve zorunlu iki adım kurulumu) ve vitrin
+  (`.vt`) için `:root:where(:has(.giris), :has(.vt))` ve koyu eşi, Faz 2'de değeri değişen HER jetonun eski değerini taşır; `:where()` ek
+  özgüllük vermez, platform giriş kapısının kendi blokları (`:root[data-yuz="platform"]:has(.giris)`) eskisi gibi üstüne yazar. Panel jetonunun
+  değeri değişirse eski değer bu bloğa ve testteki `ESKI_ACIK` / `ESKI_KOYU` tablosuna eklenir. Platform kabuğu 26.12.2026'da bu bloktan çıktı.
 - **Stil dosyası kuralı:** `web/src/ui/ui.css` ve yeniden tasarlanan ekran CSS'leri jeton TANIMLAMAZ; ham renk, gradyan, cam ve jeton dışı
   gölge içermez; kullandığı her jeton `index.css`'te tanımlıdır. Yeni ekranın CSS'i testteki `RAPOR_STILLERI` listesine eklenir.
-- **Bilinen kalanlar (26.12.2026):** platform (`/yonetim`), giriş ekranları ve vitrin bu standardın DIŞINDA, Faz 2 öncesi değerlerde sabittir.
-  Müşteri panelinde eski kobalt plan rengi, hap köşe, gölge ve 12 px altı punto kalmadı (bekçi: `solargis-pdf-standardi.test.ts`).
+- **Bilinen kalanlar (26.12.2026):** giriş ekranları (platform giriş kapısı dâhil) ve vitrin bu standardın DIŞINDA, Faz 2 öncesi değerlerde sabittir.
+  Müşteri panelinde ve platform kabuğunda eski kobalt / lacivert vurgu, hap köşe, gölge ve 12 px altı punto kalmadı (bekçiler:
+  `solargis-pdf-standardi.test.ts`, `platform-solargis.test.ts`).
 
 ## Solargis PDF standardı (26.12.2026; ürün sahibi kararı) — ölçülen değerler ve yeni jetonlar
 
@@ -74,7 +77,8 @@ Kaynak ölçüm ve gerekçeler: [solargis-pdf.md](solargis-pdf.md). Bu bölüm �
 | Kritik | `--kritik` = `--uyari` = `--uyari-metin` · `--uyari-zemin` | #CC0000 · #FBEAEA | #FF9A9A · #3A2A3A | PDF hata kırmızısı; kritik etiket sakin tonda (zemin + mürekkep + 1 px çerçeve) |
 
 - **Eski ortak sınıflar:** `web/src/shell/rapor.css` `.kart`, `.kpi`, `.ozet`, `table.veri`, `.rozet`, `.cip`, `.dugme`, `.girdi`, `.sekme`, `.kunye` ve kabuk
-  sınıflarını müşteri panelinde rapor diline çevirir. Kapsam `:where(:root:not([data-yuz="platform"]) .kabuk)`: platform aynı sınıfları kullanır ve değişmez.
+  sınıflarını panel kabuğunda (müşteri ve platform) rapor diline çevirir. Kapsam `:where(.kabuk)`: iki kabuk aynı kuralları okur; giriş ve vitrin
+  kabuğun dışındadır. Platforma özgü yerleşim `features/yonetim/platform.css` (`:root[data-yuz="platform"] .kabuk` kapsamı, yükleme sırasından bağımsız).
 - **PDF'ten bilinçli sapmalar** (12 px tabanı, açık yüzde gerçekleşen amberi, mercan metin tonu, kontrol sınırı ve 2 px kontrol köşesi):
   [solargis-pdf.md](solargis-pdf.md) «6. PDF'ten bilinçli sapmalar».
 

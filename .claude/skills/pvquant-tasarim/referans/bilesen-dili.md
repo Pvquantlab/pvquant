@@ -174,17 +174,32 @@ reduced-motion her şeyi keser.
 - **Görünüm:** IBM Plex Sans, ≥ 12 px; 2 px köşe; 1 px kenar (`--kenar-kontrol` düğme, `--menu-kenar` menü); düz yüzey (`--kart` / `--menu-zemin`);
   gölge jetondan (`--golge-menu: none`); etkin satır `--menu-etkin` + 2 px `--odak` iç çizgi (sakin arduvaz, parlak mavi yok); seçili satırda ✓.
 - **Kapsam kuralı (istisna):** `.ui-acilir` ve `.ui-menu` kuralları `.ui` kabının DIŞINDA da geçerlidir — kabuk (santral seçimi) ve henüz
-  rapor yüzeyine taşınmamış ekranlar aynı seçiciyi kullanır. **Müşteri panelinde yerel `select` kalmadı**; bekçi `test/panel/secici.test.ts`
-  (features/ ve shell/ taraması; vitrin, giriş ve platform dışarıda).
-- **Ne zaman KULLANMA:** çok seçimli liste (ayrı bileşen gerekir), 200+ seçenek (arama kutusu gerekir), vitrin / giriş / platform yüzleri.
+  rapor yüzeyine taşınmamış ekranlar aynı seçiciyi kullanır. **Müşteri panelinde ve platformda yerel `select` kalmadı**; bekçi
+  `test/panel/secici.test.ts` (features/ ve shell/ taraması; vitrin ve giriş dışarıda) ve `platform-solargis.test.ts` (platformda 14 seçici).
+- **Ne zaman KULLANMA:** çok seçimli liste (ayrı bileşen gerekir), 200+ seçenek (arama kutusu gerekir), vitrin / giriş yüzleri.
 
 ### Denetim kaydı — teknik tablo (26.12.2026)
 - `Kuruluş › Denetim izi`: dört sütun (Zaman · İşlem · Kullanıcı · Ayrıntı), başlık satırı sabit (`.tablo-sabit` kaydırma kabı), işlem adı
   sözlükten (`eylemAdi`) ve kod ikincil satırda (`.dk-kod`); ayrıntı `lib/denetimOzet.ts` ile tek özet satırı (öncelikli ≤ 3 alan, kısaltma yok)
   + çok alanlı kayıtta `Ayrıntı (n alan)` açılır listesi (Ek I iki sütun, her satırın altında 1 px kıl çizgi). Hiçbir alan atılmaz.
-- Platform (/yonetim) kendi `AyrintiCipleri` çiplerini kullanmaya devam eder (bu fazın dışında).
+- Platform (`/yonetim` › Denetim izi ve Genel bakış › Son işlemler) aynı dili konuşur: beş sütun (Zaman · İşlem · Aktör · Müşteri · Ayrıntı); kapsam ve
+  eylem kodu işlem adının, IP aktörün, nesne türü ve kimliği müşterinin altında ikincil satırda; aynı özetleyici, aynı açılır Ek I listesi.
+  Sütun planı sabit (`platform.css .plat-dk`): 1440 px'te kesilme ve yatay kaydırma yok. Eski `AyrintiCipleri` çip bileşeni kaldırıldı.
 
 ### Uzun tablolar — sabit başlık (26.12.2026)
 - Sayfa akışında uzayan tablolar (`Denetim izi`, `Olay kaydı`, `Mutabakat kalemleri`, portföy santral / risk / netleşme tabloları) `grafik-kaydir
   tablo-sabit` kabında: en çok `min(62vh, 640px)`, kendi kaydırması, `thead th` `position: sticky; top: 0`. Üst ve alt kural iç gölgeyle
-  (`inset 0 1px / -1px`) çizilir ki kaydırırken kaybolmasın. Platform tabloları değişmez (kurallar `.kabuk` + `:not([data-yuz="platform"])`).
+  (`inset 0 1px / -1px`) çizilir ki kaydırırken kaybolmasın. Platform liste tabloları da aynı kabı kullanır (kurallar `:where(.kabuk)`).
+
+### Platform rapor parçaları — `web/src/features/yonetim/` (26.12.2026)
+- **`DurumBandi` + `BantHucre`** (`bant.tsx`): tek satırda hizalı durum hücreleri (sağlık şeritleri, hüküm satırı). Hücrenin solunda 2 px anlam
+  çizgisi (`ok` / `dikkat` / `kritik` / `notr`), üstte küçük ad, altta durum sözcüğü; bantlar kıl çizgiyle ayrılır. Hap etiketi KULLANILMAZ.
+  `onClick` verilirse bandın tamamı düğmedir ve sağında oklu hedef metni durur.
+- **`DurumHucre`**: bileşen / boyut hükmü ızgarası (`plat-hucreler s3 | s5`): ad (mikro etiket), durum sözcüğü (sözlükten), gerekçe.
+- **`Olcut`** (`ortak.tsx`): eski ölçüt kartının girdileriyle `OzetOlcut` çizer; `ton="uyari"` 3 px dikkat çizgisidir (dolgu ve renkli sayı yok).
+- **`Hata` / `Bildirim`**: kutusuz not satırı, solda 2 px çizgi, `role="alert"` / `role="status"`. **`GeriBag`**: detaydan listeye dönüş.
+- **`TekSeferlik`**: bir kez gösterilen sır (davet bağlantısı, geçici parola, kurtarma kodları): köşesiz kutu, 1 px güçlü çerçeve, solda 3 px uyarı çizgisi.
+- **Ton** uçtan gelen hizmet durumu kodundan sözlük yoluyla türetilir (`yardimci.ts durumTonu`); arayüz hüküm üretmez, bilinmeyen kod nötrdür.
+- **Kimlik işareti** kabuğun parçasıdır (`PlatformKabugu.tsx`): mercan üst kural + dolu bant + üst çubuk etiketi; sayfalar ayrıca rozet basmaz.
+- **Ne zaman KULLANMA:** müşteri panelinde (oradaki eşleri `Durum`, `OzetBandi`, `AdimHatti`); platformda kipli pencere ya da çekmece açmak için
+  (onay ve yeniden doğrulama satır içi paneldir: `Kart className="plat-onay"`).
