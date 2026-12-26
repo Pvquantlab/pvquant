@@ -45,11 +45,17 @@ async function istek<T>(yol: string, method: "GET" | "POST" | "PUT" = "GET", gov
 
 export interface Ben { id: string; email: string; rol: "sahip" | "operator"; totp_aktif: boolean; son_giris: string | null; olusturma: string; kalan_kurtarma?: number | null }
 export interface Kiraci { id: string; ad: string; plan: string; durum: string; olusturma: string; guncelleme: string | null; notlar: string | null;
-  santral: number; kurulu_guc_kwp: number; kullanici: number; son_giris: string | null }
+  santral: number; kurulu_guc_kwp: number; kullanici: number; son_giris: string | null;
+  /** P0 (26.12.2026, denetim 49 B2): abonelik durumu (yetki_service.durum_turet; Kullanım ekranıyla aynı kaynak) — `durum` kiracı hesabıdır */
+  abonelik_durum?: string; abonelik_etiketi?: string; abonelik_bitis?: string | null }
 export interface KiraciKullanici { id: string; email: string; rol: string; aktif: boolean; totp_aktif: boolean; son_giris: string | null; olusturma: string }
 export interface KiraciSantral { id: string; ad: string; kapasite_kwp: number; tz: string; arsivli: boolean; olusturma: string; son_scada: string | null; son_kosu: string | null;
   /** v2.515: piyasa segmenti ve UEVÇB (params_json); segment yoksa KÜPST/DSG hesaplanamaz */
-  segment?: string | null; uevcb?: string | null; kgup_yukumlu?: boolean | null }
+  segment?: string | null; uevcb?: string | null; kgup_yukumlu?: boolean | null;
+  /** P0 (26.12.2026, denetim 49 B1/B3): salt okunur santral/veri türü (beyan yoksa varsayılan + beyan_edildi=false), künye özeti, AC sınırı */
+  ac_limit_kw?: number | null; sinif?: SantralSinifOzeti; kunye?: KunyeOzeti | null }
+export interface SantralSinifOzeti { santral_turu: string; veri_turu: string; santral_turu_etiketi: string; veri_turu_etiketi: string; tazelik_izlenir: boolean; beyan_edildi: boolean }
+export interface KunyeOzeti { ac_kw: number | null; dc_kwp: number | null; lisans_durumu: string | null; devreye_alma_tarihi: string | null; dogrulama: string | null; kaynak: string | null; gecerli_bas: string }
 export interface KiraciDetay { id: string; ad: string; plan: string; durum: string; notlar: string | null; olusturma: string; guncelleme: string | null; yonetici_2fa_zorunlu?: boolean;
   kullanicilar: KiraciKullanici[]; santraller: KiraciSantral[] }
 export interface Kullanici extends KiraciKullanici { tenant_id: string; firma: string }
