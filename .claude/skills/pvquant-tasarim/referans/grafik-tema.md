@@ -51,4 +51,9 @@ Kaynak ölçüm: [solargis-pdf.md](solargis-pdf.md) «4. Geometri». Değerler `
 6. **Çizgi:** seri 2 px, ikincil 1 px; veri imi 4 px daire; gölge ve ışıma yok.
 7. **Lejant:** grafiğin ALTINDA, ortalı, yatay; örnek 8 px kare (çubuk), kısa çizgi (çizgi) ya da daire.
 8. **İpucu kutusu:** yüzey jetonu, 1 px güçlü çerçeve, köşesiz, gölgesiz (`tooltipKutusu`).
-
+9. **Çubuk ekseni (26.12.2026 görsel inceleme):** değer ekseni HER ZAMAN 0'dan başlar; tavan veriden hesaplanır ve en yüksek çubuğun, bıyık ucunun ve değer
+   etiketinin üstünde pay bırakır (`raporCubukEkseni(tepe)`: 4–7 tam aralık, sabit sınır yok). Bıyıklı çubukta değer etiketi bıyığın ÜSTÜNDE çizilir; dar
+   ekranda binen etiketler gizlenir (`labelLayout.hideOverlap`).
+10. **AC sınırı ve eksen (tahmin grafiği):** sınır, seri tepesi ona yaklaştığında (≥ %50) eksene alınır (`saf/olcek.ts` `eksenTepesi`). Düşük üretimli günde
+    eksen seriye göre ölçeklenir; sınır çizgisi çizilmez, değeri grafiğin ALTINDA not olarak yazılır. Seri tepesi (`seriTepesiKw`) AC sınırını içermez.
+11. **Koyu zeminde nötr çubuk:** mürekkep beyazı (`--metin`) dolgu olarak kullanılmaz; nötr ve vurgu çubukları `--cubuk-notr` / `--cubuk-vurgu` / `--ch-dusuk`.

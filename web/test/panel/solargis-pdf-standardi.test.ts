@@ -68,7 +68,7 @@ test("veri renk sözleşmesi korunur: tahmin mavi, gerçekleşen amber, belirsiz
     assert.ok(mercan[0] > mercan[1] + 80 && mercan[0] > mercan[2] + 80, `${ad}: beklenen üretim mercan ailede`);
     assert.notEqual(j.get("--chart-p50-future"), j.get("--chart-actual"));
     for (const b of ["--chart-band-future", "--chart-band2-future", "--chart-band-past", "--chart-band2-past"]) { const c = al(b); assert.ok(Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) <= 24, `${ad}: ${b} nötr gri (renk taşımaz)`); assert.ok(c[3] < 1, `${b} saydam katman`); }
-    for (const s of ["--chart-p50-future", "--chart-p50-past", "--chart-actual", "--ch-cubuk", "--ch-dusuk", "--chart-limit", "--chart-now", "--chart-baseline", "--seri-pvout", "--seri-ghi"]) {
+    for (const s of ["--chart-p50-future", "--chart-p50-past", "--chart-actual", "--ch-cubuk", "--ch-dusuk", "--cubuk-vurgu", "--cubuk-notr", "--chart-limit", "--chart-now", "--chart-baseline", "--seri-pvout", "--seri-ghi"]) {
       const k = kontrast(ustune(al(s), yuzey), yuzey); assert.ok(k >= 3, `${ad}: ${s} grafik yüzeyinde ${k.toFixed(2)} < 3`);
     }
     for (const s of ["--chart-axis-text", "--chart-unit", "--chart-muted", "--chart-p50-strong"]) { const k = kontrast(al(s), yuzey); assert.ok(k >= 4.5, `${ad}: ${s} metin ${k.toFixed(2)} < 4,5`); }
@@ -140,3 +140,73 @@ test("müşteri stilleri taraması: Finans / Portföy kuralları, tahmin grafiğ
   assert.doesNotMatch(yorumsuz(css), /\.gb-[a-z]/, "index.css: eski .gb-* kuralı yok (yerleşim features/genel/genelBakis.css)");
   assert.doesNotMatch(blok(":root { --fem-plan"), /#1E40AF/i, "kobalt plan rengi kalktı");
 });
+
+// ---------------------------------------------------------------- 26.12.2026 görsel inceleme düzeltmeleri (dört grafik / tema hatası)
+test("çubuk ekseni: taban her zaman 0; tavan en yüksek çubuk, bıyık ucu ve değer etiketini içine alır; veri değişince yeniden hesaplanır", async () => {
+  const { register } = await import("node:module"); register("./ts-cozucu.mjs", import.meta.url);
+  const { raporCubukEkseni } = await import("../../src/grafik/rapor.ts");
+  for (const tepe of [0.037, 0.4, 3, 61, 100, 150, 180, 198, 2742, 9452, 17874, 46810, 12_345_678]) {
+    const e = raporCubukEkseni(tepe); const n = e.max / e.interval;
+    assert.equal(e.min, 0, `${tepe}: taban 0`);
+    assert.ok(e.max >= tepe * 1.12 - 1e-9, `${tepe}: tavan ${e.max} etiket payını (%12) içermiyor`);
+    assert.ok(e.max <= tepe * 1.45, `${tepe}: tavan ${e.max} gereksiz yüksek (çubuklar basık kalır)`);
+    assert.ok(Math.abs(n - Math.round(n)) < 1e-9 && n >= 4 && n <= 7, `${tepe}: ${n} aralık (4–7 tam aralık)`);
+  }
+  assert.deepEqual(raporCubukEkseni(180), { min: 0, max: 210, interval: 30 }, "180 kWh/m² tepe → 0–210 (eskiden etiket ve bıyık tavana taşıyordu)");
+  assert.deepEqual(raporCubukEkseni(0), { min: 0, max: 1, interval: 0.25 }, "veri yokken düzgün boş eksen");
+  assert.notDeepEqual(raporCubukEkseni(150), raporCubukEkseni(198), "tavan sabit değil: veriye göre değişir");
+  // iki grafik de kurucuyu kullanır; ışınım grafiğinde tavan P90 ucundan hesaplanır ve değer etiketi bıyığın üstünde çizilir
+  const aylik = oku("../../src/features/sayfalar/Aylik.tsx"), cubuk = oku("../../src/features/santralim/Cubuklar.tsx");
+  assert.match(aylik, /const tepe = Math\.max\(0, \.\.\.bek\.map\(\(r\) => Math\.max\(r\.p50 \?\? 0, r\.p90 \?\? 0\)\)\);/);
+  assert.match(aylik, /yAxis: \{ type: "value", name: "\[kWh\/m²\]", \.\.\.raporDegerEkseni\(oku\), \.\.\.raporCubukEkseni\(tepe\) \}/);
+  assert.match(aylik, /y: Math\.min\(yHi, api\.coord\(\[xi, p50\]\)\[1\]\) - 5,/, "değer etiketi bıyığın üst ucunun üstünde");
+  assert.match(cubuk, /const tepe = Math\.max\(0, \.\.\.degerler\.map\(\(v\) => v \?\? 0\), \.\.\.\(beklenti \?\? \[\]\)\.map\(\(v\) => v \?\? 0\)\);/);
+  assert.match(cubuk, /yAxis: \{ type: "value", \.\.\.raporDegerEkseni\(oku\), \.\.\.raporCubukEkseni\(tepe\),/, "gerçekleşen üretim çubukları 0'dan başlar");
+  assert.match(cubuk, /labelLayout: \{ hideOverlap: true \}/, "dar ekranda binen değer etiketi gizlenir");
+});
+
+test("tahmin grafiği: AC sınırı yalnız seri ona yaklaştığında eksene alınır; düşük üretimde eksen seriye göre, sınır not olarak", async () => {
+  const { register } = await import("node:module"); register("./ts-cozucu.mjs", import.meta.url);
+  const { acEksende, eksenTepesi, eksenAdimlari, AC_EKSEN_ESIGI } = await import("../../src/grafik/k2/saf/olcek.ts");
+  assert.equal(AC_EKSEN_ESIGI, 0.5);
+  // Karapınar örneği (inceleme bulgusu): AC 205 MW, seri tepesi 8,4 MW → eksen seriye göre; eskiden tavan 250 MW idi (eğri eksenin %3'ü)
+  assert.equal(acEksende(205_400, 8_400), false); assert.equal(eksenTepesi(205_400, 8_400), 8_400);
+  const dusuk = eksenAdimlari(eksenTepesi(205_400, 8_400) * 1.06, 6, true); assert.ok(dusuk.tavan <= 8_400 * 1.3, `düşük üretimde tavan ${dusuk.tavan} kW`);
+  // kış günü: tepe sınırın %30'u → sınır ekseni büyütmez; %50 ve üstü → sınır eksende; sınır ekseni en çok 2 kat büyütür
+  assert.equal(eksenTepesi(12_000, 3_600), 3_600); assert.equal(acEksende(12_000, 6_000), true); assert.equal(eksenTepesi(12_000, 6_000), 12_000);
+  for (const tepe of [100, 3_000, 5_999, 6_000, 9_000, 12_000]) assert.ok(eksenTepesi(12_000, tepe) <= Math.max(tepe, 1) * 2 + 1e-9, `tepe ${tepe}: eksen en çok 2 kat`);
+  // seri sınırı aşıyorsa (P90 > AC) ikisi de eksende; sınır yoksa ya da seri boşsa güvenli taban
+  assert.equal(eksenTepesi(12_000, 13_500), 13_500); assert.equal(eksenTepesi(null, 7_000), 7_000); assert.equal(eksenTepesi(12_000, 0), 1); assert.equal(acEksende(0, 5), false);
+  // çizim: sınır eksen dışındayken çizgi yok, değer üst köşede yazılı (bilgi kaybolmaz); «Nasıl okunur» metni aynı durumu söyler
+  const cizim = oku("../../src/grafik/k2/SurekliCizim.tsx"), grafik = oku("../../src/grafik/k2/SurekliGrafik.tsx"), panel = oku("../../src/grafik/k2/GunPaneli.tsx");
+  assert.match(grafik, /eksenAdimlari\(eksenTepesi\(plant\.acCapacityKw, v\.seriTepesiKw\) \* 1\.06, 6, true\)/);
+  // seri tepesi AC sınırını İÇERMEZ (içerirse kural hiç işlemez: ilk denemede yakalanan hata); enBuyukKw birim seçimi için sınır dahil kalır
+  const hazirla = oku("../../src/grafik/k2/saf/veriHazirla.ts");
+  assert.match(hazirla, /const seriTepesiKw = Math\.max\(0, \.\.\.satir\.map\(\(s\) => Math\.max\(s\.p90 \?\? 0, s\.olculen \?\? 0, s\.p50 \?\? 0\)\)\);/);
+  assert.match(hazirla, /const enBuyukKw = Math\.max\(g\.acKw \?\? 0, seriTepesiKw\);/);
+  assert.match(cizim, /const acCizilir = acKw != null && acKw <= olcek\.tavan \+ 1e-9;/); assert.match(cizim, /const yAc = acKw != null && acCizilir \? Y\(acKw\) : null;/);
+  assert.doesNotMatch(cizim, /eksenin üstünde<\/text>/, "not çizim alanında değil («Şimdi» etiketiyle çakışıyordu): grafiğin altında");
+  assert.match(grafik, /plant\.acCapacityKw != null && plant\.acCapacityKw > olcek\.tavan \+ 1e-9 &&\s+<p className="k2-dipnot k2-ac-not" data-ac-not="1">AC sınırı \{guc\(plant\.acCapacityKw, b, 0\)\} bu görünümde eksenin üstünde kalır:/);
+  assert.match(panel, /\{acKw != null && acCizilir && <line className="g-ac"/); assert.match(panel, /\{acCizilir \? "" : " · eksenin üstünde"\}/);
+  assert.match(oku("../../src/grafik/k2/NasilOkunur.tsx"), /acEksende\(v\.acKw, v\.seriTepesiKw\) \? "kesik çizgi" : "bu pencerede eksenin üstünde kalır/);
+  // örnek API: tahmin serisi santralin ölçeğinde (Karapınar'a Edikli serisi dönmez)
+  const sahte = oku("../../../.claude/skills/pvquant-tasarim/betikler/sahte-api-panel.mjs");
+  assert.match(sahte, /function forecast\(hours, id = "a1"\) \{/); assert.match(sahte, /forecast\(Math\.min\(384, Number\(url\.searchParams\.get\("hours"\) \?\? 384\)\), yol\.split\("\/"\)\[3\]\)/);
+  assert.match(sahte, /const AC = olcekli \? Math\.round\(st\.kapasite_kwp \* 0\.79\) : 12000; const k = olcekli \? st\.bugun_kwh \/ BUGUN_KWH : 1;/);
+});
+
+test("koyu tema: parlak beyaz çubuk yok: nötr çubuk, «son ay» ve «en düşük ay» orta / koyu kayrak, kartta ≥ 3 : 1", () => {
+  const kart = renk(KOYU.get("--kart")!), beyaz = renk("#F4F5F7");
+  for (const j of ["--cubuk-notr", "--cubuk-vurgu", "--ch-dusuk"]) {
+    const c = renk(KOYU.get(j)!); const k = kontrast(c, kart);
+    assert.ok(k >= 3, `${j} koyu kartta ${k.toFixed(2)} < 3`);
+    assert.ok(parlaklik(c) <= parlaklik(beyaz) * 0.45, `${j} ${KOYU.get(j)} koyu zeminde parlak (mürekkep beyazının %45'inden açık)`);
+  }
+  assert.notEqual(KOYU.get("--cubuk-vurgu"), KOYU.get("--ch-dusuk"), "son ay ile en düşük ay ayırt edilir");
+  assert.ok(kontrast(renk(KOYU.get("--cubuk-vurgu")!), renk(KOYU.get("--ch-dusuk")!)) >= 1.5, "iki ton arasında görünür fark");
+  // nakit köprüsünün satış çubuğu %86 opak çizilir: karışmış hâli de ≥ 3 : 1
+  const notr = renk(KOYU.get("--cubuk-notr")!); assert.ok(kontrast(ustune([notr[0], notr[1], notr[2], 0.86], kart), kart) >= 3);
+  assert.match(css, /\.fem-kopru-adim rect \{ fill: var\(--cubuk-notr\); opacity: \.86; \}/); assert.match(css, /\.fem-kopru-ornek \{[^}]*background: var\(--cubuk-notr\); opacity: \.86;/);
+  assert.equal(ACIK.get("--cubuk-notr"), "#000000", "açık temada görünüş değişmedi (mürekkep)");
+});
+

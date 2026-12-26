@@ -135,6 +135,8 @@
   --seri-pvout: #E44848; --seri-pvout-bant: rgba(230,148,148,.8); --seri-ghi: #517FDB; --seri-dni: #F9824A; --seri-dif: #66D4CC; --seri-gti: #71BF39; --seri-gti-bant: rgba(184,223,156,.8);
   --seri-optimum: #58AC27; --seri-kirpma: #FFB32D; --seri-gece: #A5ADBA; --seri-ref: #16253B; --seri-ref-2: #364863; --seri-p99: rgba(223,226,231,.8); --seri-p90: rgba(208,213,219,.8);
   --isi-1: #BCCEC1; --isi-2: #FDE19C; --isi-3: #FFBE8C; --isi-4: #F2906D; --isi-5: #E7695D; --isi-metin: #000000;
+  /* 26.12.2026 (görsel inceleme): nötr dolu çubuk (Finansal etki nakit köprüsünün satış çubuğu). Açıkta mürekkep; koyuda parlak beyaz yerine orta kayrak */
+  --cubuk-notr: #000000;
 }
 [data-tema="koyu"] {
   /* v2.340: gece yüzünde vitrinin FİLİZ tonu — koyu yeşil (#0E7C5A) burada
@@ -164,7 +166,7 @@
   --zemin: #0E1826; --kart: #16253B; --yuzey: rgba(190,210,250,.06); --yuzey2: rgba(190,210,250,.11);   /* Faz 2 (25.12.2026): rapor laciverti — zemin / kart (1,16); iç yüzey buz mavisi tint */
   --marka-zemin: rgba(63,180,137,.14); --amber-zemin: #333534; --uyari-zemin: #3A2A3A;   /* Faz 2: lacivert kart üstünde %14 karışımın opak karşılığı */
   --metin: #F4F5F7; --ikincil: #D0D5DB; --soluk: #A5ADBA;   /* Faz 2: kartta 14,1 · 10,6 · 6,8; kart + yüzey2 üstünde soluk 5,2 */
-  --cubuk-vurgu: #F4F5F7;
+  --cubuk-vurgu: #8D9AB1;
   --kenar: #364863; --izgara: #2A3A54;   /* Faz 2: kartta 1,66 */
   --kenar-kontrol: #7C8BA4;   /* Faz 2: kart 4,47 · zemin 5,17 */
   --yan: #16253B; --yan-metin: #D0D5DB; --yan-aktif: var(--vurgu-zemin); --yan-cizgi: #364863;   /* Faz 2: kart yüzeyi */
@@ -200,7 +202,7 @@
   --chart-gun-cift: rgba(244,245,247,.045);
   --chart-gece-raf: rgba(244,245,247,.55);
   --chart-actual: #FFB32D;   /* koyu kart #181B23 üstünde amber (anlam aynı: YALNIZ gerçekleşen) */
-  --ch-cubuk: #E44848; --ch-dusuk: #7C8BA4;
+  --ch-cubuk: #E44848; --ch-dusuk: #62718C;
   --ch-eksik: rgba(165,173,186,.22);
   --ch-gy-yaz: #F4F5F7; --ch-gy-eki: #A5ADBA; --ch-gy-kis: #7C8BA4;
   --pi-metin: #FFFFFF;
@@ -209,6 +211,8 @@
   --seri-pvout: #E44848; --seri-pvout-bant: rgba(230,148,148,.30); --seri-ghi: #517FDB; --seri-dni: #F9824A; --seri-dif: #66D4CC; --seri-gti: #71BF39; --seri-gti-bant: rgba(184,223,156,.26);
   --seri-optimum: #58AC27; --seri-kirpma: #FFB32D; --seri-gece: #A5ADBA; --seri-ref: #F4F5F7; --seri-ref-2: #D0D5DB; --seri-p99: rgba(165,173,186,.20); --seri-p90: rgba(165,173,186,.36);
   --isi-1: #BCCEC1; --isi-2: #FDE19C; --isi-3: #FFBE8C; --isi-4: #F2906D; --isi-5: #E7695D; --isi-metin: #000000;
+  /* 26.12.2026 (görsel inceleme): koyu zeminde parlak beyaz çubuk yok: nötr çubuk ve «son ay» orta kayrak (kartta 5,4 : 1), «en düşük ay» koyu kayrak (3,1 : 1) */
+  --cubuk-notr: #8D9AB1;
 }
 /* Faz 2 (25.12.2026) — MÜŞTERİ PANELİ DIŞINDAKİ YÜZLER SABİT. Platform (data-yuz="platform"), giriş ekranları (.giris: müşteri girişi, platform girişi,
    parola yenileme) ve vitrin (.vt) yukarıdaki iki bloğun Faz 2'den ÖNCEKİ değerlerini okur. Seçiciler :where() ile ek özgüllük taşımaz: bu iki blok
@@ -1615,7 +1619,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-svg-izgara { stroke: var(--kenar); stroke-width: 1; stroke-dasharray: 2 4; }
 .fem-tarama { stroke: var(--soluk); stroke-width: 1.5; }
 .fem-kopru { margin: 0; }
-.fem-kopru-adim rect { fill: var(--metin); opacity: .86; }
+.fem-kopru-adim rect { fill: var(--cubuk-notr); opacity: .86; }   /* 26.12.2026: koyu temada parlak beyaz dolgu yerine orta kayrak (kartta ≥ 3 : 1) */
 .fem-kopru-adim.azalis rect { fill: var(--uyari-metin); fill-opacity: .55; stroke: var(--uyari-metin); stroke-width: 1; }   /* Faz 2 UX K6: sınır çizgisi ≥ 3:1 */
 .fem-kopru-adim.sifir rect { fill: var(--ikincil); opacity: .5; }
 .fem-kopru-bag { stroke: var(--kenar-kontrol); stroke-width: 1; }
@@ -1623,7 +1627,7 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-kopru-lejant { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--t-ikincil); color: var(--ikincil); }
 .fem-kopru-lejant b { color: var(--metin); font-weight: 600; font-variant-numeric: tabular-nums; }
 .fem-kopru-lejant .eksik b { color: var(--soluk); font-weight: 500; }
-.fem-kopru-ornek { display: inline-block; width: 10px; height: 10px; border-radius: 0; margin-right: 6px; background: var(--metin); opacity: .86; vertical-align: -1px; }
+.fem-kopru-ornek { display: inline-block; width: 10px; height: 10px; border-radius: 0; margin-right: 6px; background: var(--cubuk-notr); opacity: .86; vertical-align: -1px; }
 .fem-kopru-ornek.azalis { background: var(--uyari-metin); opacity: .55; } .fem-kopru-ornek.sifir { background: var(--ikincil); opacity: .5; }
 .fem-uretim { margin: 0; }
 .fem-uretim-satir.plan .fem-uretim-cubuk { fill: var(--fem-plan); }

@@ -7,7 +7,7 @@ import type { AylikBeklenti, SantralOzeti, Bankable, PDegerleri, Performans } fr
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { Cubuklar } from "../santralim/Cubuklar";
-import { raporBiyik, raporDegerEkseni, raporDegerEtiketi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
+import { raporBiyik, raporCubukEkseni, raporDegerEkseni, raporDegerEtiketi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { GrafikIskeleti, Kart, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, Sayfa, sayiTr, isiTonu, isiMetni, TabloIskeleti, type IskeletSutun } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { Meta } from "../../lib/Meta";
@@ -92,6 +92,10 @@ export function Aylik({ plantId }: { plantId: string }) {
     const bek = b?.beklenti ?? [];
     // Solargis Fig 4.1 dili: aylik toplam duz-renk sutun; ustune P10-P90
     // hata araligi (bankable "deger + belirsizlik" gelenegi).
+    // 26.12.2026: eksen tavanı veriden (en yüksek P90 ucu + değer etiketi payı); değer etiketi bıyığın ÜSTÜNDE çizilir (eskiden çubuğun 16 px üstünde
+    // sabit duruyor, uzun bıyıkta üstü çiziliyor ve tavana taşıyordu). Taban 0.
+    const tepe = Math.max(0, ...bek.map((r) => Math.max(r.p50 ?? 0, r.p90 ?? 0)));
+    const etiketYazisi = raporDegerEtiketi(oku);
     return {
       grid: { left: 52, right: 12, top: 28, bottom: 28 }, animation: false,
       tooltip: { trigger: "axis", ...raporIpucu(oku),
@@ -104,12 +108,10 @@ export function Aylik({ plantId }: { plantId: string }) {
                  `P10–P90: ${f(r.p10)} – ${f(r.p90)}`;
         } },
       xAxis: { type: "category", data: AYLAR, ...raporTabanEkseni(oku) },
-      yAxis: { type: "value", name: "[kWh/m²]", ...raporDegerEkseni(oku) },
+      yAxis: { type: "value", name: "[kWh/m²]", ...raporDegerEkseni(oku), ...raporCubukEkseni(tepe) },
       series: [
         { name: "P50", type: "bar", barMaxWidth: 34, z: 1,
           itemStyle: { color: seriRengi(oku, "isinim") },
-          label: { show: true, position: "top", distance: 16, ...raporDegerEtiketi(oku),
-            formatter: (pr: { value: number }) => `${Math.round(pr.value)}` },
           data: bek.map((r) => r.p50) },
         { name: "P10–P90", type: "custom", z: 2,
           renderItem: (_params: unknown, api0: unknown) => {
@@ -117,19 +119,25 @@ export function Aylik({ plantId }: { plantId: string }) {
               value: (i: number) => number;
               coord: (v: [number, number]) => [number, number];
               style: (o: object) => object };
-            const xi = api.value(0), lo = api.value(1), hi = api.value(2);
-            if (!isFinite(lo) || !isFinite(hi)) return undefined as never;
-            const [x, yLo] = api.coord([xi, lo]);
-            const yHi = api.coord([xi, hi])[1];
+            const xi = api.value(0), lo = api.value(1), hi = api.value(2), p50 = api.value(3);
+            const araliklı = isFinite(lo) && isFinite(hi);
+            if (!araliklı && !isFinite(p50)) return undefined as never;
+            const [x, yLo] = api.coord([xi, araliklı ? lo : p50]);
+            const yHi = api.coord([xi, araliklı ? hi : p50])[1];
             const w = 7;
             const cizgi = raporBiyik(oku);
             return { type: "group", children: [
-              { type: "line", shape: { x1: x, y1: yLo, x2: x, y2: yHi }, style: cizgi },
-              { type: "line", shape: { x1: x - w, y1: yLo, x2: x + w, y2: yLo }, style: cizgi },
-              { type: "line", shape: { x1: x - w, y1: yHi, x2: x + w, y2: yHi }, style: cizgi },
+              ...(araliklı ? [
+                { type: "line", shape: { x1: x, y1: yLo, x2: x, y2: yHi }, style: cizgi },
+                { type: "line", shape: { x1: x - w, y1: yLo, x2: x + w, y2: yLo }, style: cizgi },
+                { type: "line", shape: { x1: x - w, y1: yHi, x2: x + w, y2: yHi }, style: cizgi },
+              ] : []),
+              // değer etiketi: bıyığın üst ucunun (yoksa çubuğun) 5 px üstünde, ortalı
+              ...(isFinite(p50) ? [{ type: "text", silent: true, style: { text: `${Math.round(p50)}`, x, y: Math.min(yHi, api.coord([xi, p50])[1]) - 5,
+                textAlign: "center", textVerticalAlign: "bottom", fill: etiketYazisi.color, font: `${etiketYazisi.fontSize}px ${etiketYazisi.fontFamily}` } }] : []),
             ] } as never;
           },
-          data: bek.map((r, i) => [i, r.p10 ?? NaN, r.p90 ?? NaN]),
+          data: bek.map((r, i) => [i, r.p10 ?? NaN, r.p90 ?? NaN, r.p50 ?? NaN]),
           tooltip: { show: false } },
       ],
     } as EChartsOption;

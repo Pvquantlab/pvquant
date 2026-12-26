@@ -33,6 +33,7 @@ import { sayiBicimi, tarihBicimi } from "../../lib/bicim";
 import type * as echarts from "../../lib/echarts";
 import { echartsHazir, echartsYukle } from "../../lib/echartsYukle";   // 18.11 gezinme (Parti A #2): kütüphane tembel; Tahminler sayfası onu beklemez
 import type { EChartsOption, SeriesOption } from "echarts";
+import { eksenTepesi } from "../../grafik/k2/saf/olcek";
 
 // ---------------------------------------------------------------- types
 
@@ -371,10 +372,8 @@ export function buildChartOption(input: BuildInput): EChartsOption {
   const tz = plant.timezone;
   const daily = mode === "daily";
 
-  const rawMax = Math.max(
-    plant.acCapacityKw ?? 0,
-    ...forecast.map((p) => Math.max(p.p50, p.p90 ?? p.p50)),
-  );
+  // 26.12.2026: AC sınırı yalnız seri ona yaklaştığında eksene alınır (grafik/k2/saf/olcek.ts eksenTepesi; düşük üretimli günde eğri tabana yapışmasın)
+  const rawMax = eksenTepesi(plant.acCapacityKw, Math.max(0, ...forecast.map((p) => Math.max(p.p50, p.p90 ?? p.p50))));
   // v2.360: eksen tavanı SANTRALIN ölçeğinden türer (1/2/5 merdiveni) — sabit
   // 1.000 kW tabanı 2,4 kWp santralın çizgisini dipte okunmaz bırakıyordu
   // (24 Eyl canlı bulgusu). Büyük santralde davranış eskiyle aynı sınıfta.
@@ -786,7 +785,7 @@ export function buildChartOption(input: BuildInput): EChartsOption {
           lineStyle: { type: [2, 4], color: T.dayBreak, width: 1 },
           label: { show: false },
         })),
-        ...(acVal !== null
+        ...(acVal !== null && acVal <= yMax
           ? [
               {
                 yAxis: acVal,
@@ -887,11 +886,11 @@ export function buildChartOption(input: BuildInput): EChartsOption {
               // (AC = tavanın yarısı). Etiket artık çizim alanının SAĞ kenarında, kesikli çizginin hemen ÜSTÜNDE:
               // AC üstünde hiçbir seri bulunmaz (kırpık) ve «şimdi» çizgisi sağ uca nadiren gelir; eksen sütunu başlığa kalır.
               right: (narrow ? 12 : 16) + 6,
-              top: 34 + input.plotHeightPx * (1 - acVal / yMax) - (narrow ? 14 : 16),
+              top: acVal > yMax ? 34 + 2 : 34 + input.plotHeightPx * (1 - acVal / yMax) - (narrow ? 14 : 16),   // eksen dışındaysa çizgi yok; not üst köşede
               style: {
-                text: `AC ${nfKw.format(acVal)}`,
+                text: acVal > yMax ? `AC ${nfKw.format(acVal)} · eksenin üstünde` : `AC ${nfKw.format(acVal)}`,
                 fill: T.acLimit,
-                font: `${narrow ? 11 : 12}px 'Inter Variable', 'Inter', system-ui, sans-serif`,
+                font: `12px 'IBM Plex Sans', 'Inter Variable', 'Inter', system-ui, sans-serif`,
               },
               silent: true,
               z: 50,

@@ -59,6 +59,23 @@ export function raporLejant(oku: Oku) {
     textStyle: { color: oku("--metin"), fontFamily: aile(oku), fontSize: RAPOR_PUNTO.lejant },
   };
 }
+/** Çubuk grafiğinin değer ekseni sınırları (26.12.2026): taban HER ZAMAN 0 (PDF çubuk kuralı: boy değerle orantılı okunur); tavan, en büyük değerin
+ *  (çubuk, bıyık ucu ya da beklenti imi) üstünde değer etiketi için pay bırakır ve 1 · 2 · 2,5 · 3 · 4 · 5 × 10ⁿ merdiveninde bir adıma yuvarlanır.
+ *  Böylece en uzun çubuğun bıyığı ve etiketi çizim alanının içinde kalır; eksen, veri değişince yeniden hesaplanır (sabit sınır yok). */
+export function raporCubukEkseni(enBuyuk: number, etiketPayi = 0.12): { min: 0; max: number; interval: number } {
+  if (!(enBuyuk > 0)) return { min: 0, max: 1, interval: 0.25 };   // veri yok ya da hepsi sıfır: boş ama düzgün eksen
+  const hedef = enBuyuk * (1 + etiketPayi);
+  const us = Math.pow(10, Math.floor(Math.log10(hedef)));
+  // aday adımlar: 4–7 aralık veren ve tavanda en az boşluk bırakan adım seçilir (eşitlikte daha az çizgi)
+  let secim: { max: number; adim: number; bosluk: number; n: number } | null = null;
+  for (const u of [us / 100, us / 10, us]) for (const k of [1, 2, 2.5, 3, 4, 5]) {
+    const adim = k * u, n = Math.ceil(hedef / adim - 1e-9), max = n * adim, bosluk = max - hedef;
+    if (n < 4 || n > 7) continue;
+    if (!secim || bosluk < secim.bosluk - 1e-12 || (Math.abs(bosluk - secim.bosluk) <= 1e-12 && n < secim.n)) secim = { max, adim, bosluk, n };
+  }
+  const { max, adim } = secim ?? { max: us * 10, adim: us * 2 };
+  return { min: 0, max: +max.toPrecision(12), interval: +adim.toPrecision(12) };
+}
 /** Çubuk üstü değer etiketi. */
 export function raporDegerEtiketi(oku: Oku) {
   return { color: oku("--metin"), fontFamily: aile(oku), fontSize: RAPOR_PUNTO.etiket };

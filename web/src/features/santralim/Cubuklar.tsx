@@ -6,7 +6,7 @@ import type { EChartsOption } from "echarts";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { Lejant, sayiTr } from "../sayfalar/parcalar";
-import { raporDegerEkseni, raporDegerEtiketi, raporEksenYazisi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
+import { raporCubukEkseni, raporDegerEkseni, raporDegerEtiketi, raporEksenYazisi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 
 export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260, ondalik = 1, kapsamPct, beklenti }:
@@ -29,6 +29,9 @@ export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260
     const tam = (i: number) => !kapsamPct || (kapsamPct[i] ?? 100) >= 50;
     const adaylar = degerler.map((v, i) => (tam(i) && v != null ? v : Infinity));
     const enDusuk = adaylar.indexOf(Math.min(...adaylar));
+    // 26.12.2026: değer ekseni HER ZAMAN 0'dan başlar (çubuk boyu değerle orantılı okunur) ve tavan veriden hesaplanır: en yüksek çubuk ya da beklenti
+    // iminin üstünde değer etiketi için pay kalır. Dar ekranda birbirine binen değer etiketleri gizlenir (ipucunda değer yine okunur).
+    const tepe = Math.max(0, ...degerler.map((v) => v ?? 0), ...(beklenti ?? []).map((v) => v ?? 0));
     return {
       grid: { left: 46, right: 10, top: 26, bottom: 26 }, animation: false,
       tooltip: { trigger: "axis", ...raporIpucu(oku),
@@ -44,10 +47,10 @@ export function Cubuklar({ etiketler, degerler, birim, vurguIdx, yukseklik = 260
             : `${satir}<br/><span style="opacity:.75">kapsam ${yuzdeTr(kapsamPct![i], 1)} (eksik veri)</span>`;
         } },
       xAxis: { type: "category", data: etiketler, ...raporTabanEkseni(oku) },
-      yAxis: { type: "value", ...raporDegerEkseni(oku),
+      yAxis: { type: "value", ...raporDegerEkseni(oku), ...raporCubukEkseni(tepe),
         axisLabel: { ...raporEksenYazisi(oku), formatter: (v: number) => sayiTr(v) } },
       series: [{
-        type: "bar", barMaxWidth: 34,
+        type: "bar", barMaxWidth: 34, labelLayout: { hideOverlap: true },
         data: degerler.map((v, i) => ({ value: v, itemStyle: {
           color: !tam(i) ? seriRengi(oku, "eksik")
                : i === enDusuk ? seriRengi(oku, "enDusuk")

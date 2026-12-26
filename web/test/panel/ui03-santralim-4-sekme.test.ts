@@ -365,7 +365,8 @@ test("örnek veri üreticisi: saat × ay hücresi AC sınırını aşmaz, toplam
   assert.doesNotMatch(api, /Math\.round\(1800000 \*/, "hücrelerden bağımsız 1.800.000 kWh'lik toplam kalktı");
   assert.match(api, /"saat-ay-matrisi": saatAyMatrisi\(KWP, AC\),/);
   assert.match(api, /bugun_kwh: BUGUN_KWH, yarin_kwh: YARIN_KWH,/); assert.match(api, /mwh: GUN_MWH\[i\] \}\)\),/, "7 gün tablosu özetle aynı hedeften");
-  assert.match(api, /const p50 = Math\.min\(AC, Math\.round\(hedefKwh \* ham\(i\) \/ gunToplami\(g\)\)\);/, "saatlik seri gün hedefine ölçeklenir ve AC sınırında kalır");
+  assert.match(api, /const p50 = Math\.min\(AC, yuv\(hedefKwh \* ham\(i\) \/ gunToplami\(g\)\)\);/, "saatlik seri gün hedefine ölçeklenir ve AC sınırında kalır");   // 26.12.2026: seri santralin ölçeğinde; yuvarlama küçük santralde seriyi sıfırlamaz
+  assert.match(api, /const hedefKwh = !olcekli \? tabanKwh : g === 0 \? st\.bugun_kwh : g === 1 \? st\.yarin_kwh : tabanKwh \* k;/, "öbür santrallerde gün hedefi özetteki bugün / yarın değeridir (tek kaynak)");
   assert.match(api, /const BUGUNE_CIPALA = process\.env\.SAHTE_BUGUN === "1";/, "bugüne çıpalama isteğe bağlı; varsayılan sabit tarih");
   // aynı formül burada koşturulur: Edikli için sınır ve toplam
   const hucreler = SAAT.map((_, s) => Array.from({ length: 12 }, (_, m) => (PROFIL[s] === 0 ? null : Math.min(AC, Math.round(PROFIL[s] * KWP * mevsim(m))))));
