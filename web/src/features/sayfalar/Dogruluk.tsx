@@ -993,7 +993,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                     fazla üretimde min(PTF, SMF)×(1−l), fiyat V'nin altındaysa −B×(1+l) (fazla üretim borç doğurur); k ve l sistem yönüne göre
                     (açık {sayiTr(dz.kural?.k?.acik ?? 0, 2)}/{sayiTr(dz.kural?.l?.acik ?? 0, 2)}; fazla {sayiTr(dz.kural?.k?.fazla ?? 0, 2)}/{sayiTr(dz.kural?.l?.fazla ?? 0, 2)}; dengede {sayiTr(dz.kural?.k?.dengede ?? 0, 2)}). KÜPST: tolerans üstü sapma × max({sayiTr(dz.kural?.kupst_taban ?? 0, 0)}; PTF; SMF) × n{dz.kural.kupst_net_sapma ? ", net sapma (1.11.2026'dan: |(üretim − UEÇM) − program|; UEÇM sayaç çekişinden, yoksa 0)" : ""}.</>
                 : <>2025 formülüyle TL karşılığı: fazla üretim min(PTF, SMF)×{sayiTr(1 - (dz.kural?.l?.fazla ?? 0), 2)}; eksik üretim max(PTF, SMF)×{sayiTr(1 + (dz.kural?.k?.acik ?? 0), 2)}; KÜPST tolerans üstü sapma × max({sayiTr(dz.kural?.kupst_taban ?? 0, 0)}; PTF; SMF) × n.</>}
-              {dz.fiyat.senaryo_saat > 0 && ` Senaryo fiyatında k = l = ${sayiTr(dz.kural?.k?.dengede ?? 0, 2)} varsayıldı.`} Kısaltmalar: PTF piyasa takas fiyatı, SMF sistem marjinal fiyatı, V ve B DUY m.110 taban/borç parametreleri, AFL aylık fiyat limiti, k ve l sistem yönüne bağlı katsayılar, n KÜPST katsayısı.
+              {dz.fiyat.senaryo_saat > 0 && ` Senaryo fiyatında k = l = ${sayiTr(dz.kural?.k?.dengede ?? 0, 2)} varsayıldı.`} Kısaltmalar: PTF piyasa takas fiyatı, SMF sistem marjinal fiyatı, V ve B DUY m.110 taban/borç parametreleri, AFL azami fiyat limiti, k ve l sistem yönüne bağlı katsayılar, n KÜPST katsayısı.
               </p>
             </details>
           </>
@@ -1056,7 +1056,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
               {gt.mekanizma && (
                 <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>
                   Saat dağılımı: {sayiTr(gt.mekanizma.saat)} saat; sistem enerji açığında {sayiTr(gt.mekanizma.acik_saat)}, fazlasında {sayiTr(gt.mekanizma.fazla_saat)}, dengede {sayiTr(gt.mekanizma.dengede_saat)}.
-                  Fazla üretimin borç yazdığı saat, B dalı: {sayiTr(gt.mekanizma.b_dali_saat)}{gt.mekanizma.b_dali_tl != null ? `, ${sayiTr(gt.mekanizma.b_dali_tl)} TL` : ""}. Aylık fiyat limiti AFL'nin uygulandığı saat: {sayiTr(gt.mekanizma.afl_dali_saat)}.
+                  Fazla üretimin borç yazdığı saat, B dalı: {sayiTr(gt.mekanizma.b_dali_saat)}{gt.mekanizma.b_dali_tl != null ? `, ${sayiTr(gt.mekanizma.b_dali_tl)} TL` : ""}. Azami fiyat limiti AFL'nin uygulandığı saat: {sayiTr(gt.mekanizma.afl_dali_saat)}.
                   Taban fiyat V'nin uygulandığı saat: {sayiTr(gt.mekanizma.v_tabani_saat)}.{gt.mekanizma.yon_varsayilan_saat > 0 ? ` Senaryo fiyatlı ${sayiTr(gt.mekanizma.yon_varsayilan_saat)} saatte sistem yönü dengede varsayıldı.` : ""}{gt.mekanizma.yon_eksik_saat > 0 ? ` ${sayiTr(gt.mekanizma.yon_eksik_saat)} saatte sistem yönü verisi yok, hesaplanmadı.` : ""}
                 </p>
               )}

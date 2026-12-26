@@ -1,9 +1,10 @@
 /** Dalga 1a (26.12.2026) — kapsamlı ürün denetiminin (26.12.2026) yanıltıcı etiket bulguları. Hesap değişmez; yalnız ad, cümle ve bir tablo sütunu.
  *  YH-004 (G5-B03): «Dengesizlik maliyeti · EDT» resmî kalem adını (enerji dengesizlik tutarı) başka bir büyüklüğe veriyordu. Değer programa göre
- *  kayıptır (PTF'ye göre); EDT adı yalnız borç, alacak ve ikisinin farkı için geçer. Aylık tabloda «Net EDT (borç − alacak)» ayrı sütundur. */
+ *  kayıptır (PTF'ye göre); EDT adı yalnız borç, alacak ve ikisinin farkı için geçer. Aylık tabloda «Net EDT (borç − alacak)» ayrı sütundur.
+ *  YH-005, YH-008 ve G3-B01 aşağıda kendi başlıklarıyla. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { NET_EDT_AD, NET_EDT_BILGI, SAPMA_MALIYETI_AD, SAPMA_MALIYETI_BILGI, SAPMA_MALIYETI_KISA, netEdt } from "../../src/lib/uzlastirmaKalem.ts";
 
@@ -35,4 +36,19 @@ test("YH-004: Doğruluk › Uzlaştırma kalemleri — KPI, yükleme iskeleti ve
   assert.match(s, /<th>EDT borç \(TL\)<\/th><th>EDT alacak \(TL\)<\/th><th title=\{NET_EDT_BILGI\}>\{NET_EDT_AD\} \(TL\)<\/th><th title=\{SAPMA_MALIYETI_KISA\}>\{SAPMA_MALIYETI_AD\} \(TL\)<\/th><th>KÜPST \(TL\)<\/th>/, "başlık sırası");
   assert.match(s, /<td>\{a\.edta_tl != null \? sayiTr\(a\.edta_tl\) : "—"\}<\/td><td>\{tlHucre\(netEdt\(a\.edtb_tl, a\.edta_tl\)\)\}<\/td>/, "hücre aynı satırın borç ve alacağından");
   assert.match(s, /\{ ad: "EDT alacak \(TL\)" \}, \{ ad: `\$\{NET_EDT_AD\} \(TL\)` \}, \{ ad: `\$\{SAPMA_MALIYETI_AD\} \(TL\)` \}/, "iskelet sütunları gerçek tabloyla aynı sırada");
+});
+
+/** YH-005 (pazar bulgusu K-TRM-B05): AFL = azami fiyat limiti (EPDK kurul kararıyla belirlenen üst fiyat sınırı); «aylık fiyat limiti» yanlış açılımdı. */
+function kaynakDosyalari(dizin: string): string[] {
+  return readdirSync(dizin, { withFileTypes: true }).flatMap((g) => g.isDirectory() ? kaynakDosyalari(dizin + g.name + "/") : /\.(ts|tsx)$/.test(g.name) ? [dizin + g.name] : []);
+}
+
+test("YH-005: «aylık fiyat limiti» web/src içinde hiçbir dosyada geçmez; Doğruluk AFL'yi «azami fiyat limiti» diye açar", () => {
+  const ihlal = kaynakDosyalari(kok).filter((d) => /aylık fiyat limiti/i.test(readFileSync(d, "utf8"))).map((d) => d.slice(kok.length));
+  assert.deepEqual(ihlal, []);
+  const s = oku("features/sayfalar/Dogruluk.tsx");
+  assert.match(s, /AFL azami fiyat limiti,/, "kısaltmalar satırı");
+  assert.match(s, /Azami fiyat limiti AFL'nin uygulandığı saat: /, "geri test cümlesi");
+  // dil bekçisi kalıbı tanır: aynı hata bir daha yazılırsa dil.test kırmızı
+  assert.match(readFileSync(fileURLToPath(new URL("./dil.test.ts", import.meta.url)), "utf8"), /\[\/aylık fiyat limiti\/i, "azami fiyat limiti \(AFL\)"\]/);
 });

@@ -66,6 +66,8 @@ const YASAK: [RegExp, string][] = [
   [/katılımcı öder/i, "santral öder"],
   [/bireysel kalan/i, "santralde kalan"],
   [/dengeleme grubu/i, "Dengeden Sorumlu Grup (DSG)"],   // DSG'nin resmî açılımı
+  // YH-005 (26.12.2026, kapsamlı ürün denetimi): AFL'nin resmî açılımı azami fiyat limitidir
+  [/aylık fiyat limiti/i, "azami fiyat limiti (AFL)"],
 ];
 
 /** Yorumları (// … ve /* … *\/) ayıkla — kod notlarındaki tarihçe dili testin konusu değil. */
