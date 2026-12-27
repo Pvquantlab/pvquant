@@ -94,7 +94,7 @@ def yonetici_yetkisi():
         if claims.get("temsil"):
             raise HTTPException(403, "görüntüleme oturumu salt okunur")   # 26.10 denetim-2: rol viewer olsa da açıkça
         if claims["role"] != "admin":
-            raise HTTPException(403, "admin gerekli")
+            raise HTTPException(403, "bu işlem için Yönetici rolü gerekir")   # YH-012: rol kodu yerine rolün ekrandaki adı
         return claims
     return _ic
 
@@ -177,6 +177,6 @@ def yazma_yetkisi():
         if claims.get("temsil"):
             raise HTTPException(403, "görüntüleme oturumu salt okunur")   # 26.10 Faz 5
         if claims["role"] not in ("editor", "admin"):
-            raise HTTPException(403, "editor/admin gerekli")
+            raise HTTPException(403, "bu işlem için Editör ya da Yönetici rolü gerekir")   # YH-012: rol kodu yerine rolün ekrandaki adı
         return claims
     return _ic

@@ -67,7 +67,7 @@ test("hesap değişimi: eski hesabın uçuştaki yanıtı yeni oturuma teslim ed
 
 test("yetkisiz yanıt durum koduyla gelir; rol görünürlük kararıdır; örnek kipte ağa çıkılmaz", async () => {
   sifirla(jeton("admin", "A"));
-  const p = izle(cl.api.modCYonetim(PA)); await tik(); kuyruk[0].coz({ detail: "admin gerekli" }, 403); await tik();
+  const p = izle(cl.api.modCYonetim(PA)); await tik(); kuyruk[0].coz({ detail: "bu işlem için Yönetici rolü gerekir" }, 403); await tik();
   assert.equal(p.durum, "hata"); assert.equal(cl.hataDurumu(p.hata), 403);
   for (const rol of ["viewer", "editor"]) { sifirla(jeton(rol, "A")); assert.equal(cl.rolum(), rol); }
   sifirla(null); assert.equal(cl.rolum(), "");

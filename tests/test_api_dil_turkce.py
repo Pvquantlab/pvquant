@@ -31,6 +31,8 @@ def _ascii_turkce(metin: str):
 PARAMETRE_BASI = re.compile(r"^(?:gun|uretim|donem|kayit|olcum|esik)\b")   # iletinin ilk sözcüğü; büyük harfle başlayan düz yazıdır
 # Seçenek kodlarını sayan iletiler (kodlar sözleşmedir, düz yazı değildir): birebir metinle serbest
 KOD_LISTESI = {"pozisyon_kaynagi program, uretim ya da sabit olmalı"}
+# Yasaklı iç terim: rol KODLARIYLA kurulmuş eski iletiler (müşteri «Editör», «Yönetici» adlarını görür)
+ROL_KODU = re.compile(r"^(?:editor/admin|admin) gerekli$")
 
 
 def _metin(dugum: ast.AST) -> str | None:
@@ -68,6 +70,11 @@ def test_http_iletilerinde_ascii_ye_indirgenmis_turkce_yok():
     assert ihlal == [], "ASCII'ye indirgenmiş Türkçe:\n" + "\n".join(ihlal)
 
 
+def test_rol_kodlariyla_kurulmus_ileti_yok():
+    ihlal = [f"{yer}: «{metin}»" for yer, metin in _http_iletileri() if ROL_KODU.match(metin)]
+    assert ihlal == [], "rol kodu müşteri iletisinde:\n" + "\n".join(ihlal)
+
+
 def test_bekci_bilinen_ornekleri_yakalar():
     """Denetimde ve taramada görülen eski iletiler: bekçi her birini yakalamalı; düzeltilmiş hâlleri ve parametre kodları serbest."""
     for eski in ("hours 1-384 araliginda olmali", "en fazla 400 gun", "iklim beklentisi henuz hesaplanmadi", "Gecersiz/suresi dolmus token",
@@ -76,6 +83,9 @@ def test_bekci_bilinen_ornekleri_yakalar():
     for serbest in ("gun 1-365 aralığında olmalı", "gun 1-15", "uretim scada|sayac", "en fazla 400 gün", "santral yok", "alarm yok",
                     "iklim beklentisi henüz hesaplanmadı", "Geçersiz ya da süresi dolmuş token", "oran sınırı: dakikalık istek hakkı doldu"):
         assert not _ascii_turkce(PARAMETRE_BASI.sub("", serbest, count=1)), serbest
+    assert ROL_KODU.match("editor/admin gerekli") and ROL_KODU.match("admin gerekli")
+    assert not ROL_KODU.match("bu işlem için Yönetici rolü gerekir") and not ROL_KODU.match("bu işlem için Editör ya da Yönetici rolü gerekir")
+    assert not ROL_KODU.match("onay ve ret için admin gerekli"), "web'in kendi diline çevirdiği ileti (lib/portfoyMetin kararHataMetni) kapsam dışı"
 
 
 def test_kalibrasyon_uyarilarinda_ascii_ye_indirgenmis_turkce_yok():
