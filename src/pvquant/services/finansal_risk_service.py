@@ -241,8 +241,8 @@ def _risk_hesap(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None =
     # YH-006 (27.12.2026): yöntem aynı, ama aralık ufuktan bağımsız ORTAK işlevden gelir (her gün kendi saatlerinden, sabit tohum): Tahminler ve
     # Paylaşım aynı gün için aynı sayıyı gösterir. Eskiden TL kümesinin gün dilimi kullanılıyordu; küme bütün ufuk için tek seferde çekildiğinden
     # aynı günün aralığı ufkun kaç gün olduğuna göre değişiyordu (gun_ileri 3 ile 7 farklı sayı veriyordu).
-    from pvquant.services.degerlendirme import belirsizlik as _bz
-    aralik = _bz.gunluk_olasi_araliklar(bant, tz, plant.get("capacity_kwp"))
+    from pvquant.services import gunluk_aralik as _ga
+    aralik = _ga.gunluk_olasi_araliklar(bant, tz, plant.get("capacity_kwp"))
     for g in gun_sec:
         a = aralik.get(g)
         if a is None:

@@ -4,7 +4,7 @@ Sorun: aynı gün için üç yüzey üç ayrı sayı veriyordu. Tahminler (web) 
 Yarının riski senaryo gün toplamının kantilini alıyordu (269,3–802,3 MWh) — üstelik bütün ufuk için tek seferde çekilen kümeden, yani aynı
 günün aralığı ufkun kaç gün olduğuna göre değişiyordu.
 
-Kural: `degerlendirme.belirsizlik.gunluk_olasi_araliklar` — her gün kendi saatlerinden, sabit tohumla. Tahmin ucu (`gun_kapsami[].aralik_*`),
+Kural: `services.gunluk_aralik.gunluk_olasi_araliklar` (ürün zinciri modülü) — her gün kendi saatlerinden, sabit tohumla. Tahmin ucu (`gun_kapsami[].aralik_*`),
 Paylaşım (`gunler[].aralik_*`) ve Yarının riski (`gunler[].bant_mwh`) bu işlevi kullanır. Maliyet senaryoları ve TL tutarları değişmez.
 Ortam ve yardımcılar tests/test_t46_a_yarinin_riski.py'den."""
 from __future__ import annotations
@@ -27,8 +27,8 @@ from test_t46_a_yarinin_riski import (  # noqa: F401 — `ortam` fikstürdür
 
 from pvquant.ext.platform import risk_motoru as rm
 from pvquant.services import finansal_risk_service as fr
+from pvquant.services import gunluk_aralik as bz
 from pvquant.services import portfoy_service
-from pvquant.services.degerlendirme import belirsizlik as bz
 
 KAP = float(SANTRAL["capacity_kwp"])   # 2000 kWp
 GUNLER = [date(2026, 12, 22), date(2026, 12, 23), date(2026, 12, 24)]
@@ -160,3 +160,23 @@ def test_gunluk_toplamlar_varsayilan_cagrida_alan_eklemez_dis_sozlesme_degismez(
     eksik = df.copy(); eksik.iloc[12, eksik.columns.get_loc("p10_kw")] = np.nan
     e = portfoy_service.gunluk_toplamlar(eksik, TZ, lat=37.72, lon=33.55, aralik=True, tavan_kw=KAP)["2026-12-22"]
     assert e["aralik_p10_kwh"] is None and e["aralik_p90_kwh"] is None and e["p10_kwh"] is None and e["p50_kwh"] is not None
+
+
+def test_ortak_islev_urun_zincirinde_deney_yolundaki_esiyle_ayni_sayi():
+    """Sınır (tests/test_t5_deney_yolu_siniri.py): ürün zinciri `services/degerlendirme` paketini içe aktaramaz. Ortak işlev bu yüzden ürün
+    tarafındadır (`services/gunluk_aralik.py`); deney tarafındaki `belirsizlik.gunluk_enerji_araligi` aynı formüldür — iki işlev aynı sayıyı verir."""
+    import ast
+    from pathlib import Path
+
+    from pvquant.services.degerlendirme import belirsizlik as deney
+
+    _g, p, _t, _df = _cerceve(1)
+    for tavan in (KAP, None, 900.0):
+        assert bz.gunluk_enerji_araligi(p * 0.5, p, p * 1.5, tavan_kw=tavan) == deney.gunluk_enerji_araligi(p * 0.5, p, p * 1.5, tavan_kw=tavan)
+    assert bz.N_SENARYO == deney.N_SENARYO == fr.N_SENARYO == 400 and bz.TOHUM == 0
+    kok = Path(__file__).resolve().parents[1]
+    for yol in ("src/pvquant/services/gunluk_aralik.py", "src/pvquant/services/finansal_risk_service.py", "src/pvquant/services/portfoy_service.py",
+                "src/pvquant/services/paylasim_service.py", "apps/api/main.py"):
+        agac = ast.parse((kok / yol).read_text(encoding="utf-8"))
+        moduller = {d.module for d in ast.walk(agac) if isinstance(d, ast.ImportFrom) and d.module} | {a.name for d in ast.walk(agac) if isinstance(d, ast.Import) for a in d.names}
+        assert not any(m.startswith("pvquant.services.degerlendirme") for m in moduller), f"{yol}: deney yolu içe aktarılmış"

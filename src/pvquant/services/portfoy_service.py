@@ -52,7 +52,7 @@ def gunluk_toplamlar(df: pd.DataFrame, tz: str, min_saat: int = 20, lat=None, lo
 
     YH-006 (27.12.2026): `p10_kwh` / `p90_kwh` saatlik kantillerin TOPLAMIDIR, günlük aralık değildir; geriye dönük uyumluluk için aynen kalır.
     `aralik=True` ise yazılan her güne `aralik_p10_kwh` / `aralik_p90_kwh` (günlük olası aralık; Tahminler ve Yarının riski ile AYNI işlev:
-    `degerlendirme.belirsizlik.gunluk_olasi_araliklar`, `tavan_kw` = kurulu güç) eklenir; aralık hesaplanamayan günde ikisi de None.
+    `gunluk_aralik.gunluk_olasi_araliklar`, `tavan_kw` = kurulu güç) eklenir; aralık hesaplanamayan günde ikisi de None.
     Varsayılan çağrıda (dış bildirim, portföy özeti) bu iki alan YOKTUR: o sözleşmeler değişmez."""
     if df is None or df.empty:
         return {}
@@ -75,8 +75,8 @@ def gunluk_toplamlar(df: pd.DataFrame, tz: str, min_saat: int = 20, lat=None, lo
             r[f"{q}_kwh"] = round(float(col.sum()), 1) if col is not None and col.notna().all() else None
         out[gun.isoformat()] = r
     if aralik and out:
-        from pvquant.services.degerlendirme import belirsizlik as _bz
-        ar = {g.isoformat(): a for g, a in _bz.gunluk_olasi_araliklar(df, tz, tavan_kw).items()}
+        from pvquant.services import gunluk_aralik as _ga
+        ar = {g.isoformat(): a for g, a in _ga.gunluk_olasi_araliklar(df, tz, tavan_kw).items()}
         for g, r in out.items():
             a = ar.get(g)
             r["aralik_p10_kwh"] = a["p10_kwh"] if a else None; r["aralik_p90_kwh"] = a["p90_kwh"] if a else None

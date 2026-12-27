@@ -3,7 +3,7 @@
 A1 (T-09): saat başına en yeni koşu, yayımlanma kuralından (karne_kurali.geriye_bakisli) SONRA seçilir — gölge, geriye bakışlı etiket,
             eski backtest modeli, arşiv/sentetik meteo dışarıda; NULL/yayin/elle/gun_ici içeride. Bant ve künye aynı seçimden.
 A2 (T-08): günlük bant_mwh = senaryolarda GÜN TOPLAMLARININ kantili (saatlik kantillerin toplamı değil).
-            YH-006 (27.12.2026): aralık ufuktan bağımsız ortak işlevden gelir (`belirsizlik.gunluk_olasi_araliklar`: her gün kendi saatlerinden,
+            YH-006 (27.12.2026): aralık ufuktan bağımsız ortak işlevden gelir (`gunluk_aralik.gunluk_olasi_araliklar`: her gün kendi saatlerinden,
             400 senaryo, tohum 0) — Tahminler ve Paylaşım ile aynı sayı. TL tutarları yine bütün ufuk için BİR kez üretilen kümeden.
             Senaryo üreticisi çağrı sayısı = 1 (TL kümesi) + aralığı hesaplanan gün sayısı.
 A3:        okuma hatası ham istisna/tuple hatası/sahte sıfır üretmez; geçerli sıfır ≠ eksik saat; ucu eksik dağılımdan bant ya da TL türetilmez;

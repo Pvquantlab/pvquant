@@ -586,8 +586,8 @@ def _forecast_gun_kapsami(tenant_id, plant_id, df_kosu, df_pencere) -> list[dict
         # YH-006 (27.12.2026): günlük olası aralık Yarının riski ve Paylaşım ile AYNI işlevden (koşunun tamamından, gün kendi saatlerinden).
         # İstemci saatlik P10 / P90'ları toplamaz. Hesap düşerse kapsam listesi ölmez: aralık alanları boş kalır.
         try:
-            from pvquant.services.degerlendirme import belirsizlik as _bz
-            ar = _bz.gunluk_olasi_araliklar(df_kosu, tz, row.get("capacity_kwp"))
+            from pvquant.services import gunluk_aralik as _ga
+            ar = _ga.gunluk_olasi_araliklar(df_kosu, tz, row.get("capacity_kwp"))
         except Exception:
             import logging as _logging
             _logging.getLogger("pvquant.api").warning("forecast günlük aralık hesaplanamadı: plant=%s", plant_id, exc_info=True)
