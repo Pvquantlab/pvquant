@@ -132,7 +132,9 @@ export function ornekFinansRisk(plantId: string): FinansRisk {
     beklenen_tl: v ? -Math.round(v * 118) : 0, p90_tl: v ? -Math.round(v * 310) : 0, kupst_tl: v ? -Math.round(v * 31) : 0, kayip_tl: v ? -Math.round(v * 87) : 0, ptf: 2651.81, fiyat_kaynak: h < 24 ? "epias_gop" : "senaryo" }));
   const gun = (t: string, e: number) => ({ tarih: t, program_mwh: 20.8, program_kaynak: "son_tahmin" as const, bant_mwh: { p10: 14.6, p50: 20.8, p90: 27.0 }, saat: 24, bant_saat: 24,
     beklenen_tl: e, kantil_tl: { p10: Math.round(e * 2.6), p50: Math.round(e * 0.9), p90: Math.round(e * 0.2) }, edt_kayip_tl: Math.round(e * 0.74), kupst_tl: Math.round(e * 0.26) });
-  return { plant_id: plantId, surum: "f2-risk-1.0", nitelik: "senaryo", ufuk: { bas, bit: "2026-12-06", gun: 3 },
+  // YH-009: program seçenekleri yarının (ilk günün) saatlerinden; ortanca programın tutarı ilk günün beklenen maliyetine eşit (sunucu f2-risk-1.1)
+  const g0 = gun(bas, -2460); const oran = (k: number) => Math.round(g0.beklenen_tl * k);
+  return { plant_id: plantId, surum: "f2-risk-1.1", nitelik: "senaryo", ufuk: { bas, bit: "2026-12-06", gun: 3 },
     kapi: { durum: "dogrulandi", durum_ad: "doğrulandı", picp80: 81.4, n_gun: 30, n_saat: 318, kabul_araligi: [75, 85], gecti: true, neden: null, pencere_gun: 30 }, kalibre: true,
     kosu: { run_id: "ornek-kosu", run_at: "2026-12-02T06:05:00+03:00", model: "fizik", mode: "B" }, bant_hata: null,
     fiyat: { kaynak_saat: { epias_gop: 24, senaryo: 48 }, spread: { acik: 0.12, fazla: 0.09 }, spread_kaynak: "gecmis" }, yon: { kaynak: "gecmis", gun: 30 },
@@ -142,12 +144,12 @@ export function ornekFinansRisk(plantId: string): FinansRisk {
       { kod: "bant", metin: "Gerçekleşen üretim senaryoları tahmin bandının kantil fonksiyonundan, gün içi ρ=0,5 korelasyonlu kopulayla; saatlik kantiller toplanmaz" },
       { kod: "kupst", metin: "KÜPST: yürürlükteki m/n ve taban (kural sicili); BUDÜP = program, UEÇM = 0 (SCADA varsayımı)" }],
     n_senaryo: 400, seed: 0, kural_surumu: "edt-2026-V100-edta_ayrik+kupst-14907",
-    gunler: [gun(bas, -2460), gun("2026-12-04", -2910), gun("2026-12-05", -1980)], saatlik,
+    gunler: [g0, gun("2026-12-04", -2910), gun("2026-12-05", -1980)], saatlik,
     donem: { beklenen_tl: -7350, kantil_tl: { p10: -19100, p50: -6600, p90: -1500 } },
-    kgup_senaryolari: { durum: "ok", p50: { etiket: "P50 programı", beklenen_tl: -7350, kantil_tl: { p10: -19100, p50: -6600, p90: -1500 } },
-      tau_kural: { etiket: "kural τ* (KÜPST'siz, yöne ve teslim gününe bağlı)", tau_ort: 0.43, beklenen_tl: -7120 }, tau_senaryo: { etiket: "KÜPST'lü kantil (senaryo taraması)", tau: 0.45, beklenen_tl: -7040 },
-      bildirilen: { etiket: "bildirilen KGÜP", beklenen_tl: -7410, saat: 24 },
-      fark: { p50_eksi_tau_senaryo_tl: 310, p50_eksi_tau_kural_tl: 230, etiket: "senaryo farkı", not: "Aynı senaryo kümesinde iki programın beklenen maliyet farkı; kazanç vaadi değildir. Artı = kantil programı daha düşük maliyetli." } },
+    kgup_senaryolari: { durum: "ok", kapsam: { tarih: bas, saat: 24 }, p50: { etiket: "P50 programı", beklenen_tl: g0.beklenen_tl, kantil_tl: g0.kantil_tl },
+      tau_kural: { etiket: "kural τ* (KÜPST'siz, yöne ve teslim gününe bağlı)", tau_ort: 0.43, beklenen_tl: oran(0.969) }, tau_senaryo: { etiket: "KÜPST'lü kantil (senaryo taraması)", tau: 0.45, beklenen_tl: oran(0.958) },
+      bildirilen: { etiket: "bildirilen KGÜP", beklenen_tl: oran(1.008), saat: 24 },
+      fark: { p50_eksi_tau_senaryo_tl: oran(0.958) - g0.beklenen_tl, p50_eksi_tau_kural_tl: oran(0.969) - g0.beklenen_tl, etiket: "senaryo farkı", not: "Aynı senaryo kümesinde iki programın beklenen maliyet farkı; kazanç vaadi değildir. Artı = kantil programı daha düşük maliyetli." } },
     notlar: ["Senaryo hesabıdır; EPİAŞ uzlaştırma sonucu ya da vaat değildir. Eksi tutar santralin ödeyeceği beklenen maliyettir (artı = lehte).", "Bildirim yalnız KGÜP sayfasında yapılır; bu sekme program önermez, maliyet dağılımını gösterir."] };
 }
 

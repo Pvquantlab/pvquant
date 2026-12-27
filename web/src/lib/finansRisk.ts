@@ -54,6 +54,20 @@ export function gunEnerjisi(g: FinansRiskGun): { programMwh: number | null; basl
   return { programMwh, baslik, kaynak, aralik, kapsam, kapsamNot };
 }
 
+/** YH-009 (27.12.2026; kapsamlı ürün denetimi G7-B28): «Program seçenekleri» kartının kapsamı. Kart tek günün 24 saatini vaat ederken üç günün toplamını
+ *  gösteriyordu. Sunucu artık seçenekleri yarının saatlerinden hesaplar ve `kgup_senaryolari.kapsam` ile söyler: başlığa tarih ve saat yazılır.
+ *  Alan yoksa (eski sunucu) tutarlar ufkun toplamıdır: alt başlık bunu açıkça söyler. Seçenek gösterilmiyorsa kapsam yazılmaz.
+ *  Bu modül çalışma zamanında başka modül içe aktarmaz (saf); tarih ve sayı biçimleyicileri çağırandan gelir (`sonGun`: dışlayıcı bitişin kapsadığı son gün). */
+export type SecenekBicimi = { say: (n: number) => string; gun: (iso: string) => string; sonGun: (iso: string) => string };
+export const SECENEK_ALT = "Aynı senaryo kümesi; bildirim KGÜP sayfasında yapılır.";
+export function secenekKapsami(r: Pick<FinansRisk, "ufuk" | "kapsam" | "kgup_senaryolari">, b: SecenekBicimi): { ek: string | null; alt: string } {
+  const ks = r.kgup_senaryolari;
+  if (!ks || ks.durum !== "ok") return { ek: null, alt: SECENEK_ALT };
+  const k = ks.kapsam;
+  if (k && k.tarih && k.saat > 0) return { ek: `${b.gun(k.tarih)}, ${b.say(k.saat)} saat`, alt: SECENEK_ALT };
+  return { ek: null, alt: `${donemGunMetni(r, b.say)} (${b.gun(r.ufuk.bas)} – ${b.sonGun(r.ufuk.bit)}); aynı senaryo kümesi; bildirim KGÜP sayfasında yapılır.` };
+}
+
 /** T4.6 A: dönem toplamı kaç günü kapsıyor — ufuktaki her gün hesaba girmediyse başlık bunu söyler. */
 export function donemGunMetni(r: Pick<FinansRisk, "ufuk" | "kapsam">, say: (n: number) => string = String): string {
   const hesap = r.kapsam?.hesap_gun;
