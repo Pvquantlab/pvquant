@@ -44,6 +44,31 @@ export function donemEtiket(kod: string): string {
   return /^\d{4}$/.test(kod) ? `${kod} yılı` : kod;
 }
 
+/** YH-010 (kapsamlı ürün denetimi G7-B18): dönem kodundan dönem türü — 2026-12 ay · 2026-Q4 çeyrek · 2026 yıl · 2026-W52 hafta · 2026-12-26 gün.
+ *  Tanınmayan biçim null (uydurma yok). */
+export function donemTuru(kod: string): FinansDonemTur | null {
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(kod)) return "ay";
+  if (/^\d{4}-Q[1-4]$/.test(kod)) return "ceyrek";
+  if (/^\d{4}-W\d{2}$/.test(kod)) return "hafta";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(kod)) return "gun";
+  return /^\d{4}$/.test(kod) ? "yil" : null;
+}
+
+const DONEM_ANAHTARI = "donem";
+/** YH-010: adres sorgusundaki dönem (`?donem=2026-12`) — Genel bakış bağlantısı Finansal etki'yi bandın dönemiyle açar. Yalnız seçicide BUGÜN
+ *  sunulan bir dönem kabul edilir; geçersiz biçim, gelecek ya da seçicide olmayan dönem yok sayılır (sayfa varsayılan dönemiyle açılır). */
+export function donemSorgusu(search: string, bugun: Date = new Date(), tz: string = PIYASA_TZ): { tur: FinansDonemTur; kod: string } | null {
+  const kod = new URLSearchParams(search).get(DONEM_ANAHTARI) ?? ""; const tur = donemTuru(kod);
+  return tur && donemSecenekleri(tur, bugun, tz).some((s) => s.kod === kod) ? { tur, kod } : null;
+}
+/** Dönemi taşıyan göreli adres: `kod` null ise anahtar silinir; öbür sorgu anahtarları ve `#sayfa/santral` korunur (Santralim `?sekme=` kalıbı). */
+export function donemAdresi(pathname: string, search: string, hash: string, kod: string | null): string {
+  const q = new URLSearchParams(search);
+  if (kod === null) q.delete(DONEM_ANAHTARI); else q.set(DONEM_ANAHTARI, kod);
+  const s = q.toString();
+  return `${pathname}${s ? `?${s}` : ""}${hash}`;
+}
+
 /** T4.5-C (F-02): dönem aralığının yanındaki not. Sunucu `suruyor` (örnek kip `suren`) verir: dönemin SON GÜNÜNDE pencere kırpılmamıştır
  *  (kirpildi=false) ama dönem sürmektedir → «(süren)». Kırpılmış ama sürmeyen (kapandı, gece hesabı henüz yok) → «(gece hesabı bekleniyor)».
  *  Alan yoksa (eski kayıt) eski kural: kirpildi → «(süren)». Saf; test edilir. */

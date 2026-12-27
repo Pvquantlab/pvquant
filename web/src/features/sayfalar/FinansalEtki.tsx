@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, bellekten } from "../../api/client";
 import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansDonemTur, FinansMercekAd, SantralKisa } from "../../api/types";
-import { donemEtiket, donemSurenNotu, varsayilanDonem } from "../../lib/donem";
+import { donemAdresi, donemEtiket, donemSorgusu, donemSurenNotu, varsayilanDonem } from "../../lib/donem";
 import { PIYASA_TZ } from "../../lib/takvim";
 import { gunYaz, sonGunYaz } from "../../lib/bicim";
 import { SEKMELER, durumHapi, tlIsaretli, type FemSekme } from "../../lib/finansMetin";
@@ -28,6 +28,9 @@ const SEKME_ANAHTAR = "pvq_fem_sekme";
 const sekmeOku = (): Sekme => { try { const v = localStorage.getItem(SEKME_ANAHTAR); return (SEKMELER.some((s) => s.kod === v) ? v : "ozet") as Sekme; } catch { return "ozet"; } };
 const sekmeYaz = (v: Sekme) => { try { localStorage.setItem(SEKME_ANAHTAR, v); } catch { /* özel pencere */ } };
 
+/** YH-010: adresteki dönem anahtarını (`?donem=`) siler — sayfadan çıkarken ve dönem elle değişince; adres seçimle çelişmez, geçmişe kayıt eklenmez. */
+const donemParametresiSil = () => { const l = window.location; const hedef = donemAdresi(l.pathname, l.search, l.hash, null); if (hedef !== l.pathname + l.search + l.hash) history.replaceState(history.state, "", hedef); };
+
 /** 18.11: bellekteki sonuç — pozisyon «program» ise finansal etki, değilse senaryo yolu (api.* ile aynı yol kurucular); bileşen dışında, efekt bağımlılığı olmasın diye saf. */
 const bellektekiSonuc = (plantId: string, kod: string, uretim: string | null, pozisyon: "program" | "uretim") =>
   pozisyon === "program" ? bellekten.finansalEtki(plantId, kod, uretim) : bellekten.finansalEtkiSenaryo(plantId, kod, pozisyon, null, uretim);
@@ -38,13 +41,17 @@ const bagAnahtar = (p: string, k: string, u: string | null, poz: "program" | "ur
 
 export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId: string; santraller?: SantralKisa[]; onSantral?: (id: string) => void }) {
   const ds = useDamgaSurumu();
-  const [tur, setTur] = useState<FinansDonemTur>("ay");
   // T4.5-C (F-16): dönem «bugün»ü cihazın değil SANTRALİN dilimindedir (sunucu: finansal_etki_service.donem → plants.tz); liste henüz yoksa piyasa dilimi
   const santralTz = santraller.find((x) => x.id === plantId)?.tz || PIYASA_TZ;
-  const [kod, setKod] = useState<string>(() => varsayilanDonem("ay", new Date(), santralTz));   // varsayılan son tam ay
+  // YH-010 (kapsamlı ürün denetimi G7-B18): Genel bakış bağlantısı bandın dönemini adreste taşır (`?donem=2026-12`); geçerli ve seçicide olan dönemse sayfa
+  // o dönemle ve «Dönem sonucu» sekmesiyle açılır (banttaki tutarın sayfası). Bir kez, açılışta okunur; kayıtlı sekme tercihi ezilmez.
+  const [gelen] = useState(() => donemSorgusu(window.location.search, new Date(), santralTz));
+  const [tur, setTur] = useState<FinansDonemTur>(gelen?.tur ?? "ay");
+  const [kod, setKod] = useState<string>(() => gelen?.kod ?? varsayilanDonem("ay", new Date(), santralTz));   // varsayılan son tam ay
+  useEffect(() => donemParametresiSil, []);   // sayfadan çıkınca adreste dönem anahtarı kalmaz
   const [uretim, setUretim] = useState<string | null>(null);
   const [pozisyon, setPozisyon] = useState<"program" | "uretim">("program");
-  const [sekme, setSekme] = useState<Sekme>(sekmeOku);
+  const [sekme, setSekme] = useState<Sekme>(() => (gelen ? "ozet" : sekmeOku()));
   const [mercek, setMercek] = useState<FinansMercekAd>("nakit");           // F0 K1: varsayılan nakit (C1)
   const [kapsam, setKapsam] = useState<"santral" | "portfoy">("santral");  // F1: santral / portföy görünümü (aynı dönem)
   // 18.11 Finansal etki (Grup 1): sonuç BAYAT-ÖNCE (santral/dönem/üretim/pozisyon geçişinde bellekte olan anında, ağdan tazelenir; tazeleme düşerse bellekteki kalır).
@@ -72,7 +79,7 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
     }, (h: unknown) => { if (acik) { setO((e) => e ?? null); setHataKodu(hataKoduOku(h)); } });
     return () => { acik = false; };
   }, [plantId, kod, uretim, pozisyon, ds, yenile]);
-  const turDegis = (t: FinansDonemTur) => { setTur(t); setKod(varsayilanDonem(t, new Date(), santralTz)); };
+  const turDegis = (t: FinansDonemTur) => { donemParametresiSil(); setTur(t); setKod(varsayilanDonem(t, new Date(), santralTz)); };
   const gecmisAc = () => { if (gecmis !== undefined) return; const k = anahtar; api.finansalEtkiGecmis(plantId, kod).then((v) => { if (anahtarRef.current === k) setGecmis(v); }, () => { if (anahtarRef.current === k) setGecmis(null); }); };   // T4.3 (F-04): geç gelen eski geçmiş yanıtı yeni bağlamı ezmez
   const ayar: FemAyar = { uretim, pozisyon, kapsam };
   const ayarDegis = (a: Partial<FemAyar>) => { if (a.uretim !== undefined) setUretim(a.uretim); if (a.pozisyon) setPozisyon(a.pozisyon); if (a.kapsam) setKapsam(a.kapsam); };
@@ -97,7 +104,7 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
   const donemAraligi = o ? (o.donem.saat === 0 ? `${gunYaz(o.donem.bas)} – gece hesabı henüz yok, 0 saat` : `${gunYaz(o.donem.bas)} – ${sonGunYaz(o.donem.bit)}${donemSurenNotu(o.donem)}, ${sayiTr(o.donem.saat)} saat`) : null;
   return (
     <div className="fem">
-      <FemUst plantId={plantId} santraller={santraller} onSantral={onSantral} tur={tur} kod={kod} onTur={turDegis} onKod={setKod} donemAraligi={donemAraligi}
+      <FemUst plantId={plantId} santraller={santraller} onSantral={onSantral} tur={tur} kod={kod} onTur={turDegis} onKod={(k) => { donemParametresiSil(); setKod(k); }} donemAraligi={donemAraligi}
         ayar={ayar} onAyar={ayarDegis} sekme={sekme} onSekme={sekmeDegis} hap={hap} onHap={() => sekmeDegis("mutabakat")} panelId={panelId} />
       {abonelik === undefined ? <p className="form-not" style={{ margin: "0 0 12px", minHeight: 20 }} aria-hidden="true" /> : <ModulNotu kod="finansal_etki" />}{/* Faz 2 UX K8: not asenkron gelir; yüklenirken yer ayrılır (CLS 0,018 → 0) */}
       {senaryo ? <p className="fem-serit dikkat fem-senaryo-serit"><span className="fem-serit-ad">Senaryo</span><span>{senaryo.etiket}. {senaryo.not}</span></p> : null}
