@@ -85,11 +85,13 @@ def test_db_a1_servis_yalniz_yayimlanan_kosuyu_secer_golge_arsivi_degismez(santr
     r = fr.risk(tid, _plant(tid, pid), gun_ileri=2, bugun=BUGUN, simdi=SIMDI)
     json.dumps(r, allow_nan=False)
     assert r["kosu"]["run_id"] == santral["kosular"]["yayin"] and r["kosu"]["model"] == "barhdadi_bennis" and r["bant_hata"] is None
-    p_mw = santral["p_mw"]; gi = np.repeat([0, 1], 24)
-    sen = rm.senaryo_uret(p_mw * 0.5, p_mw, np.minimum(p_mw * 1.5, KAP_KWP / 1000.0), gi, n=400, seed=0, ust_sinir=KAP_KWP / 1000.0)
+    p_mw = santral["p_mw"]
     for i, gun in enumerate(r["gunler"]):
         assert gun["nokta_mwh"] == pytest.approx(5.0) and gun["kapsam"] == "tam" and gun["bant_saat"] == 24   # gölge (9,5), arşiv (8,5), backtest (7,5) değil
-        np.testing.assert_allclose([gun["bant_mwh"][k] for k in ("p10", "p50", "p90")], np.quantile(sen[:, gi == i].sum(axis=1), [0.1, 0.5, 0.9]), atol=1e-9)
+        # YH-006 (27.12.2026): günlük aralık ufuktan bağımsız ortak işlevden — her gün kendi saatleriyle, tek günlük ufukla aynı sayı
+        s = slice(i * 24, (i + 1) * 24)
+        sen = rm.senaryo_uret(p_mw[s] * 0.5, p_mw[s], np.minimum(p_mw[s] * 1.5, KAP_KWP / 1000.0), np.zeros(24, dtype=int), n=400, seed=0, ust_sinir=KAP_KWP / 1000.0)
+        np.testing.assert_allclose([gun["bant_mwh"][k] for k in ("p10", "p50", "p90")], np.quantile(sen.sum(axis=1), [0.1, 0.5, 0.9]), atol=1e-9)
     assert _arsiv_ozeti(tid, pid) == once   # okuma yolu arşive yazmaz
 
 

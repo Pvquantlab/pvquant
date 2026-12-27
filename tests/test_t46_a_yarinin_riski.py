@@ -2,7 +2,10 @@
 
 A1 (T-09): saat başına en yeni koşu, yayımlanma kuralından (karne_kurali.geriye_bakisli) SONRA seçilir — gölge, geriye bakışlı etiket,
             eski backtest modeli, arşiv/sentetik meteo dışarıda; NULL/yayin/elle/gun_ici içeride. Bant ve künye aynı seçimden.
-A2 (T-08): günlük bant_mwh = aynı senaryo kümesinde GÜN TOPLAMLARININ kantili (saatlik kantillerin toplamı değil); senaryo bir kez üretilir.
+A2 (T-08): günlük bant_mwh = senaryolarda GÜN TOPLAMLARININ kantili (saatlik kantillerin toplamı değil).
+            YH-006 (27.12.2026): aralık ufuktan bağımsız ortak işlevden gelir (`belirsizlik.gunluk_olasi_araliklar`: her gün kendi saatlerinden,
+            400 senaryo, tohum 0) — Tahminler ve Paylaşım ile aynı sayı. TL tutarları yine bütün ufuk için BİR kez üretilen kümeden.
+            Senaryo üreticisi çağrı sayısı = 1 (TL kümesi) + aralığı hesaplanan gün sayısı.
 A3:        okuma hatası ham istisna/tuple hatası/sahte sıfır üretmez; geçerli sıfır ≠ eksik saat; ucu eksik dağılımdan bant ya da TL türetilmez;
             JSON içinde NaN/Infinity yok.
 A4:        program kaynağı yalnız o günün saatlerinden; orta gün eksikse sonraki gün kaymaz; yerel gün sınırı; 23/25 saatlik gün.
@@ -164,10 +167,11 @@ def test_a1_risk_ciktisi_golgeyi_ve_arsivi_gormez(ortam):
 # ---------------------------------------------------------------- A2 · T-08 günlük enerji bandı
 def test_a2_elle_ornek_gunluk_toplamlarin_kantili(ortam):
     """Dört senaryo, iki saat: (0,4), (1,3), (3,1), (4,0) MWh → her günlük toplam 4 → P10 = P50 = P90 = 4.
-    Saatlik kantilleri toplamak 0,6 / 4 / 7,4 verir (yanlış)."""
+    Saatlik kantilleri toplamak 0,6 / 4 / 7,4 verir (yanlış).
+    YH-006: günlük aralık ortak işlevden, kW biriminde hesaplanır (ikame üretici kW döndürür: 4 MWh = 4.000 kWh)."""
     g = izgara()
     sabit = np.array([[0.0, 4.0], [1.0, 3.0], [3.0, 1.0], [4.0, 0.0]])
-    ortam["senaryo"] = lambda *a, **k: sabit.copy()
+    ortam["senaryo"] = lambda *a, **k: sabit.copy() * 1000.0
     ortam["tahmin"] = kosu(g[10:12], 2000.0, p10_kw=300.0, p90_kw=3700.0)
     r = hesapla(n_senaryo=4)
     g0 = r["gunler"][0]
@@ -175,7 +179,7 @@ def test_a2_elle_ornek_gunluk_toplamlarin_kantili(ortam):
     yanlis = [float(np.quantile(sabit, q, axis=0).sum()) for q in (0.1, 0.5, 0.9)]
     assert yanlis == pytest.approx([0.6, 4.0, 7.4]) and g0["bant_mwh"]["p10"] != pytest.approx(yanlis[0])
     assert g0["saat"] == 24 and g0["bant_saat"] == 2 and g0["kapsam"] == "kismi"   # iki saatlik örnek: eksik kapsam görünür
-    assert ortam["senaryo_cagri"] == 1
+    assert ortam["senaryo_cagri"] == 2   # YH-006: TL kümesi bir kez + günlük aralık (tek gün) bir kez
 
 
 def test_a2_yirmi_dort_saatlik_senaryo_varsayilan_400_tohum_0_rho_05(ortam):
@@ -184,7 +188,7 @@ def test_a2_yirmi_dort_saatlik_senaryo_varsayilan_400_tohum_0_rho_05(ortam):
     p_mw = ucgen_kw(g) / 1000.0
     ortam["tahmin"] = kosu(g, p_mw * 1000.0)
     r = hesapla()
-    assert r["n_senaryo"] == 400 and r["seed"] == 0 and ortam["senaryo_cagri"] == 1
+    assert r["n_senaryo"] == 400 and r["seed"] == 0 and ortam["senaryo_cagri"] == 2   # YH-006: TL kümesi + günlük aralık (tek gün)
     sen = rm.senaryo_uret(p_mw * 0.5, p_mw, p_mw * 1.5, np.zeros(24, dtype=int), n=400, seed=0, ust_sinir=2.0)   # bağımsız: aynı üretici, ayrı NumPy toplamı
     beklenen = np.quantile(sen.sum(axis=1), [0.1, 0.5, 0.9])
     bulunan = [r["gunler"][0]["bant_mwh"][k] for k in ("p10", "p50", "p90")]
@@ -200,11 +204,11 @@ def test_a2_cok_gunlu_ufukta_her_gun_kendi_saatlerinden(ortam):
     p_mw = ucgen_kw(g) / 1000.0 * np.repeat([1.0, 0.5, 1.5], 24)
     ortam["tahmin"] = kosu(g, p_mw * 1000.0)
     r = hesapla(gun=3)
-    assert ortam["senaryo_cagri"] == 1
-    gi = np.repeat([0, 1, 2], 24)
-    sen = rm.senaryo_uret(p_mw * 0.5, p_mw, p_mw * 1.5, gi, n=400, seed=0, ust_sinir=2.0)
+    assert ortam["senaryo_cagri"] == 1 + 3   # YH-006: TL kümesi bütün ufuk için bir kez; günlük aralık her gün kendi saatlerinden (ortak işlev)
     for i, gun in enumerate(r["gunler"]):
-        np.testing.assert_allclose([gun["bant_mwh"][k] for k in ("p10", "p50", "p90")], np.quantile(sen[:, gi == i].sum(axis=1), [0.1, 0.5, 0.9]), atol=1e-9)
+        s = slice(i * 24, (i + 1) * 24)   # bağımsız: o günün saatleriyle motorun kendi çağrısı (ufuktan bağımsız; tek günlük ufukla aynı sayı)
+        sen = rm.senaryo_uret(p_mw[s] * 0.5, p_mw[s], p_mw[s] * 1.5, np.zeros(24, dtype=int), n=400, seed=0, ust_sinir=2.0)
+        np.testing.assert_allclose([gun["bant_mwh"][k] for k in ("p10", "p50", "p90")], np.quantile(sen.sum(axis=1), [0.1, 0.5, 0.9]), atol=1e-9)
         assert gun["bant_mwh"]["p10"] <= gun["bant_mwh"]["p50"] <= gun["bant_mwh"]["p90"]
 
 

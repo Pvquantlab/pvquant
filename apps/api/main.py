@@ -568,7 +568,8 @@ def _santral_veri_turu(tenant_id, plant_id) -> str | None:
 
 def _forecast_gun_kapsami(tenant_id, plant_id, df_kosu, df_pencere) -> list[dict]:
     """Paket 7 (T-02): penceredeki yerel günlerin tahmin kapsamı — özet, portföy ve raporla AYNI yardımcıdan (`gun_kapsami`).
-    Gün başına {gun, kapsam: tam|kismi|veri_yok, gecerli_gunduz_saat, beklenen_gunduz_saat, saat, takvim_saat, neden, aciklama, p50_kwh}.
+    Gün başına {gun, kapsam: tam|kismi|veri_yok, gecerli_gunduz_saat, beklenen_gunduz_saat, saat, takvim_saat, neden, aciklama, p50_kwh,
+    aralik_p10_kwh, aralik_p90_kwh}.
     Hiç satırı olmayan ara gün de listede yer alır (istemci günü satırlardan kurar; satırsız gün orada kaybolur).
     Okuma düşerse seri ÖLMEZ — liste boş döner."""
     try:
@@ -582,7 +583,18 @@ def _forecast_gun_kapsami(tenant_id, plant_id, df_kosu, df_pencere) -> list[dict
         ix = ix.tz_localize("UTC") if ix.tz is None else ix
         ilk, son = ix.min().tz_convert(tz).date(), ix.max().tz_convert(tz).date()
         kap = _gk.gun_kapsami(df_kosu, tz, row.get("lat"), row.get("lon"))
-        return [{**k.sozluk(), "p50_kwh": (None if k.toplam_kwh is None else round(k.toplam_kwh, 1))} for g, k in sorted(kap.items()) if ilk <= g <= son]
+        # YH-006 (27.12.2026): günlük olası aralık Yarının riski ve Paylaşım ile AYNI işlevden (koşunun tamamından, gün kendi saatlerinden).
+        # İstemci saatlik P10 / P90'ları toplamaz. Hesap düşerse kapsam listesi ölmez: aralık alanları boş kalır.
+        try:
+            from pvquant.services.degerlendirme import belirsizlik as _bz
+            ar = _bz.gunluk_olasi_araliklar(df_kosu, tz, row.get("capacity_kwp"))
+        except Exception:
+            import logging as _logging
+            _logging.getLogger("pvquant.api").warning("forecast günlük aralık hesaplanamadı: plant=%s", plant_id, exc_info=True)
+            ar = {}
+        return [{**k.sozluk(), "p50_kwh": (None if k.toplam_kwh is None else round(k.toplam_kwh, 1)),
+                 "aralik_p10_kwh": (ar[g]["p10_kwh"] if g in ar else None), "aralik_p90_kwh": (ar[g]["p90_kwh"] if g in ar else None)}
+                for g, k in sorted(kap.items()) if ilk <= g <= son]
     except Exception:
         import logging as _logging
         _logging.getLogger("pvquant.api").warning("forecast gün kapsamı hesaplanamadı: plant=%s", plant_id, exc_info=True)

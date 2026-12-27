@@ -191,6 +191,38 @@ def gunluk_enerji_araligi(p10, p50, p90, tavan_kw: float | None = None, n: int =
     return {"p10_kwh": alt, "p50_kwh": orta, "p90_kwh": ust, "yontem": "senaryo_toplami", "n_senaryo": n}
 
 
+def gunluk_olasi_araliklar(df: pd.DataFrame | None, tz: str, tavan_kw: float | None = None) -> dict:
+    """YH-006 (27.12.2026; kapsamlı ürün denetimi G2-B28, V2-Y01): bir koşunun saatlik bandından YEREL GÜN başına günlük olası aralık (kWh) —
+    Tahminler, Yarının riski ve Paylaşım için TEK hesap yolu. {gun (date): {p10_kwh, p50_kwh, p90_kwh, saat}}.
+
+    Eskiden üç yüzey üç ayrı yoldan gidiyordu: Tahminler (web) ve Paylaşım saatlik P10 / P90'ları TOPLUYOR (günlük aralık değildir: saatlerin
+    tam bağımlı olduğunu varsayar, aralığı şişirir), Yarının riski senaryo gün toplamının kantilini alıyordu — ama ufkun TAMAMI için tek seferde
+    çekilen senaryo kümesinden, yani aynı günün aralığı ufkun kaç gün olduğuna göre değişiyordu.
+    Burada her gün KENDİ saatlerinden, sabit tohumla (`gunluk_enerji_araligi`: 400 senaryo, tohum 0) hesaplanır: sonuç ufuktan, çağıran yüzeyden
+    ve öteki günlerden bağımsızdır; aynı girdi her yerde aynı sayıyı verir.
+
+    Kural (Yarının riski'nin T4.6 A3 kuralı): günün P50'si olan HER saatinde P10 ve P90 da sonluysa aralık verilir; bir saatte uç eksikse o gün
+    için aralık YOKTUR (eksik uç 0 sayılmaz, saatlik toplam günlük aralık diye sunulmaz). P50'si olmayan saat güne katılmaz (kısmi gün: var
+    olan saatlerden; `saat` kaç saatin girdiğini söyler). `tavan_kw`: kurulu güç (kWp); senaryo değeri bunu aşamaz. Değerler yuvarlanmaz."""
+    if df is None or len(df) == 0 or "p50_kw" not in df:
+        return {}
+    ix = pd.DatetimeIndex(df.index)
+    ix = ix.tz_localize("UTC") if ix.tz is None else ix.tz_convert("UTC")
+    sira = np.argsort(ix.asi8, kind="stable"); ix = ix[sira]
+    kol = lambda ad: (pd.to_numeric(df[ad], errors="coerce").to_numpy(float)[sira] if ad in df else np.full(len(ix), np.nan))   # noqa: E731
+    p10, p50, p90 = kol("p10_kw"), kol("p50_kw"), kol("p90_kw")
+    gun = np.asarray(ix.tz_convert(tz).date)
+    tavan = float(tavan_kw) if (tavan_kw is not None and np.isfinite(float(tavan_kw)) and float(tavan_kw) > 0) else None
+    out: dict = {}
+    for g in sorted(set(gun)):
+        m = (gun == g) & np.isfinite(p50)
+        if not m.any() or not (np.isfinite(p10[m]).all() and np.isfinite(p90[m]).all()):
+            continue
+        a = gunluk_enerji_araligi(p10[m], p50[m], p90[m], tavan_kw=tavan)
+        out[g] = {"p10_kwh": a["p10_kwh"], "p50_kwh": a["p50_kwh"], "p90_kwh": a["p90_kwh"], "saat": int(m.sum())}
+    return out
+
+
 def _kirilim(d: pd.DataFrame, yontemler: dict[str, tuple[pd.Series, pd.Series]], anahtar: pd.Series, min_grup: int) -> dict:
     out = {}
     for g in sorted(set(anahtar.dropna())):
