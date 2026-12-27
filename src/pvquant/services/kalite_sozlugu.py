@@ -12,6 +12,8 @@ from enum import Enum
 
 import pandas as pd
 
+from pvquant.zaman import PIYASA_TZ
+
 SOZLUK_SURUMU = "2026-11-12"
 
 
@@ -187,7 +189,7 @@ def ileri_tarihli_sql(alias: str = "") -> str:
     return f"count(*) FILTER (WHERE {a}ts_utc > now())"
 
 
-GUN_TZ = "Europe/Istanbul"   # `bugun_olcum` için gün sınırı: piyasa günü (TSİ; pvquant.zaman.PIYASA_TZ ile aynı)
+GUN_TZ = PIYASA_TZ   # `bugun_olcum` için gün sınırı: piyasa günü (TSİ). Saat dilimi adı tek tanımdan (pvquant.zaman; bekçi: tests/test_zaman_v2599.py)
 
 
 def tazelik_durumu(son_olcum, simdi=None, esik_saat: float = TAZELIK_ESIK_SAAT, ileri_tarihli: int | None = None) -> dict:

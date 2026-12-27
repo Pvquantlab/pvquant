@@ -31,6 +31,8 @@ def test_bugun_olcum_piyasa_gunune_gore(son, kod, bugun):
 
 
 def test_esik_kodlar_ve_eski_alanlar_ayni():
+    from pvquant import zaman
+    assert ks.GUN_TZ is zaman.PIYASA_TZ, "gün sınırının saat dilimi tek tanımdan (ayrı yazım yok)"
     assert ks.TAZELIK_ESIK_SAAT == 48.0 and set(ks.TAZELIK_KODLARI) == {"taze", "gecikmis", "gelecek", "eksik"}
     d = ks.tazelik_durumu("2026-12-26T20:00:00Z", SIMDI)
     assert d == {"kod": "taze", "nitelik": "olculmus", "etiket": "veri güncel", "yas_saat": 18.5, "bugun_olcum": False}
