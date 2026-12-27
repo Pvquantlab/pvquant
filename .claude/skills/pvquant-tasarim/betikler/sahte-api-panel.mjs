@@ -46,6 +46,20 @@ const PORTFOY = { gun: GUN, santraller: [
       : { yukumlu: null, hazir: null, run_at: null, not: "segment seçilmedi", teslim: { hedef_gun: "2026-10-25", durum: "erken", dakika_kaldi: 310, teyit_saati: "17:00:00" } } })),
   toplam: { santral: 5, kapasite_kwp: 328732, bugun_kwh: 1798486, yarin_kwh: 1830238, /* 03.11: satır toplamlarıyla birebir */ wmape_agirlikli: 30.3, program_yukumlu: 2, program_hazir: 1, program_bildirilen: 0, program_segment_yok: 2, wmape_kapsanan_kwp: 327730, acik_alarm: 6, veri_gecikmis: 2 } };
 const PLANTS = PORTFOY.santraller.map((s) => ({ id: s.id, name: s.ad, capacity_kwp: s.kapasite_kwp, tz: s.tz }));
+/** YH-013 (27.12.2026): santral sınıfı işareti — sunucu sözlüğünün (durum_sozlugu.santral_sinifi) önizleme eşi; metinler oradakiyle aynı.
+ *  Dört durum: a1 beyanlı operasyonel (işaretsiz) · a2 sanal test · a3 ve a5 kamu referans · a4 BEYANSIZ («SINIF GİRİLMEDİ»). PUT /santral-sinifi beyanı değiştirir. */
+const SINIF_ETIKET = { operasyonel: "operasyonel santral", sanal_test: "sanal test santralı (geliştirme)", kamu_referans: "kamu referans kaydı (kamuya açık gerçek santral verisi; müşteri santrali değil)" };
+const VERI_TURU_ETIKET = { canli: "canlı ölçüm", tarihsel_arsiv: "tarihsel arşiv verisi", sentetik: "sentetik veri", yok: "ölçüm verisi yok" };
+const SINIF_ROZET = { sanal_test: "SANAL TEST", kamu_referans: "KAMU REFERANS" };
+const SINIF_ISARET = { sanal_test: "Sanal test santralı: tutarlar ve uyarılar gerçek yükümlülük değildir", kamu_referans: "Kamu referans verisi: tutarlar ve uyarılar gerçek yükümlülük değildir" };
+const SINIF_BEYAN = { a1: ["operasyonel", "canli"], a2: ["sanal_test", "tarihsel_arsiv"], a3: ["kamu_referans", "canli"], a5: ["kamu_referans", "tarihsel_arsiv"] };
+function sinifIcin(id) {
+  const b = SINIF_BEYAN[id]; const st = b ? b[0] : "operasyonel", vt = b ? b[1] : "canli"; const ek = b ? "" : " (tür beyan edilmedi — varsayılan)";
+  return { santral_turu: st, veri_turu: vt, santral_turu_etiketi: SINIF_ETIKET[st] + ek, veri_turu_etiketi: VERI_TURU_ETIKET[vt] + ek, tazelik_izlenir: st !== "sanal_test",
+    rozet: b ? (SINIF_ROZET[st] ?? null) : "SINIF GİRİLMEDİ",
+    isaret: b ? (SINIF_ISARET[st] ?? null) : "Santral sınıfı girilmedi: Santralim › Ayarlar ve Alarmlar bölümünden seçin; seçilene dek operasyonel santral gibi izlenir", beyan_edildi: !!b };
+}
+const sinifOzeti = (id) => { const c = sinifIcin(id); return { santral_turu: c.santral_turu, santral_turu_etiketi: c.santral_turu_etiketi, rozet: c.rozet, isaret: c.isaret, beyan_edildi: c.beyan_edildi }; };
 const KWP = 15230, AC = 12000;
 const PROFIL = [0, 0, 0, 0, 0, 0.012, 0.09, 0.26, 0.45, 0.63, 0.76, 0.84, 0.86, 0.84, 0.76, 0.63, 0.45, 0.26, 0.09, 0.012, 0, 0, 0, 0];
 const r = (i, k = 1) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;   // deterministik 0–1
@@ -503,7 +517,7 @@ function genelBakis(id) {
   const p = PLANTS.find((x) => x.id === id) ?? PLANTS[0];
   const genelD = kritik ? "kritik" : "dikkat";
   return { zaman: "2026-10-24T09:00:00+00:00", bugun_gun: "2026-10-24", yarin_gun: "2026-10-25",
-    santral: { id: p.id, ad: p.name, tz: "Europe/Istanbul", kapasite_kwp: p.capacity_kwp, segment: kritik ? null : "lisansli_serbest", kgup_yukumlu: kritik ? null : id !== "a4" },
+    santral: { id: p.id, ad: p.name, tz: "Europe/Istanbul", kapasite_kwp: p.capacity_kwp, segment: kritik ? null : "lisansli_serbest", kgup_yukumlu: kritik ? null : id !== "a4", ...sinifIcin(id) },   // YH-013: santral sınıfı işareti
     bugun: { ...bugun, donem: "2026-10-24", kapsam: "seçili santral", eylem: "bugünün ölçümünü yükleyin ya da bağlantıyı kontrol edin", baglanti: "santralim" },
     yarin: { ...yarin, donem: "2026-10-25", kapsam: "seçili santral", baglanti: "kgup", not_: "Program dosyası PVQuant'ta üretilir; TPYS'ye gönderim ve kabul müşterinin sisteminden yapılır ve burada doğrulanamaz." },
     riskler, finans: { ...finans, ...ortak },
@@ -1116,7 +1130,7 @@ http.createServer((req, res) => {
     duyarlilik: { yontem: "santralin kendi hata deseni hedef WMAPE'ye ölçeklendi; 0 ile kurulu güç arasına kırpıldı; rastgele üretim yok", wmape_gercek: 11.8, uretim_mwh: 20340, not: "Varsayımsal duyarlılık.",
       seviyeler: [[5, 5.0, 282000, 231000, 31000, 544000], [8, 8.0, 391000, 334000, 62000, 787000], [11.8, 11.8, 490800, 423000, 98400, 1012200], [12, 12.0, 497000, 430000, 101000, 1028000], [15, 14.9, 585000, 520000, 139000, 1244000], [20, 19.6, 742000, 681000, 203000, 1626000]].map(([h, e, ek, fz, k, t]) => ({ wmape_hedef: h, wmape_elde: e, gercek: h === 11.8, eksik_tl: ek, fazla_tl: fz, kupst_tl: k, toplam_tl: t, tl_per_mwh: +(t / 20340).toFixed(1) })) },
     mekanizma: { saat: 7488, acik_saat: 0, fazla_saat: 0, dengede_saat: 7488, b_dali_saat: 0, afl_dali_saat: 0, v_tabani_saat: 0, b_dali_tl: 0, afl_dali_tl: 0, senaryo_saat: 7488, yon_varsayilan_saat: 7488, yon_eksik_saat: 0, hesaplanamayan_saat: 0 } });
-  if (yol === "/v1/portfoy") return yanit(200, PORTFOY);
+  if (yol === "/v1/portfoy") return yanit(200, { ...PORTFOY, santraller: PORTFOY.santraller.map((s) => ({ ...s, sinif: sinifOzeti(s.id) })) });   // YH-013
   if (yol === "/v1/portfoy/tahmin") return yanit(200, PT);
   if (yol === "/v1/portfoy/kupst") {   // v2.511 (04 #14): UEVÇB bazlı KÜPST, anahtar sözleşmesel
     const a = url.searchParams.get("anahtar") || "sapma"; const et = { sapma: "sapma payına göre", uretim: "üretim payına göre", kurulu: "kurulu güç payına göre", esit: "eşit" };
@@ -1156,7 +1170,10 @@ http.createServer((req, res) => {
     if (v.beyan) { v.beyan.saglayici = sg; v.beyan.son_sinama = { zaman, durum: "ok", ozet: { santral_sayisi: santraller.length, uc: "oauth" }, aciklama: null, saglayici: sg }; v.beyan.bulut_kimlik = { kayitli: true, saglayici: sg, etiket: d.kayitlar[0].etiket, cekis_acik: false, birim_dogrulandi: false, zaman }; v.asamalar = asamalar(v); v.baglanti_durumu = baglantiDurumu(v); }
     res.writeHead(303, { location: `http://localhost:4273/?bulut_oauth=${sg}:${durum}#santralim/${plant}`, "cache-control": "no-store" }); return res.end();
   }
-  if (yol === "/v1/plants") return yanit(200, PLANTS);
+  if (yol === "/v1/plants") return yanit(200, PLANTS.map((p) => ({ ...p, sinif: sinifOzeti(p.id) })));   // YH-013
+  if (/^\/v1\/plants\/[^/]+\/santral-sinifi$/.test(yol) && req.method === "PUT") {   // YH-013: beyan kaydı (kısmi istek; yalnız verilen alan)
+    let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { let b = {}; try { b = JSON.parse(g || "{}"); } catch { b = {}; }
+      const pid = yol.split("/")[3]; const eski = sinifIcin(pid); SINIF_BEYAN[pid] = [b.santral_turu ?? eski.santral_turu, b.veri_turu ?? eski.veri_turu]; yanit(200, sinifIcin(pid)); }); return; }
   if (yol === "/v1/oturum/yenile") { const rol = rolOku(); return yanit(200, { token: "x." + Buffer.from(JSON.stringify({ role: rol })).toString("base64url") + ".y", role: rol, firma: "Deneme Lab", email: "deneme@example.com" }); }
   // ---- v2.609 (Faz 6 F6-D): müşteri aboneliği (yetki_service.musteri_gorunumu biçimi) + teklif/yükseltme talebi
   if (yol === "/v1/abonelik" && req.method === "GET") {
@@ -1394,7 +1411,8 @@ http.createServer((req, res) => {
         yanit(200, VERI.sensorler); });
       return;
     }
-    if (uc === "summary" && req.method === "GET") { const pid = yol.match(/^\/v1\/plants\/([^/]+)\//)?.[1]; return yanit(200, summaryIcin(pid)); }   // 15.11: santrale göre özet
+    if (uc === "summary" && req.method === "GET") { const pid = yol.match(/^\/v1\/plants\/([^/]+)\//)?.[1]; return yanit(200, { ...summaryIcin(pid), sinif: sinifIcin(pid) }); }   // YH-013: + sınıf
+    if (uc === "dengesizlik" && req.method === "GET" && VERI.dengesizlik?.segment) { const pid = yol.split("/")[3]; return yanit(200, { ...VERI.dengesizlik, segment: { ...VERI.dengesizlik.segment, ...sinifIcin(pid) } }); }   // YH-013   // 15.11: santrale göre özet
     if (uc === "saat-ay-matrisi") { const st = PORTFOY.santraller.find((x) => x.id === yol.split("/")[3]); return yanit(200, !st || st.id === "a1" ? VERI[uc] : saatAyMatrisi(st.kapasite_kwp, Math.round(st.kapasite_kwp * 0.79))); }   // UI03: matris santral gücüyle (özetle aynı AC oranı)
     if (uc in VERI) return yanit(200, VERI[uc]);
   }

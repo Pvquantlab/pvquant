@@ -7,6 +7,7 @@ import { SEKMELER, TUR_ACIKLAMA, TUR_AD, durumHapi, turSinifi, type PortfoySekme
 import { ModulNotu } from "./Abonelik";
 import { AlanUst } from "./portfoy/AlanUst";
 import { GenelBakis } from "./portfoy/GenelBakis";
+import { useSantralSiniflari } from "../../lib/useSantralSiniflari";   // YH-013: santral satırı rozeti için sınıf eşlemesi
 import { RiskProgram } from "./portfoy/RiskProgram";
 import { NetlesmeMaliyet } from "./portfoy/NetlesmeMaliyet";
 import { UyelikSozlesme, type CekmeceTuru } from "./portfoy/UyelikSozlesme";
@@ -33,6 +34,7 @@ const yukle = <T,>(p: Promise<T | null>, set: (f: (e: Yuk<T>) => Yuk<T>) => void
   p.then((v) => { if (acik()) set((e) => (v ? ayniysaEskisi(e ?? undefined, v) : v)); }, () => { if (acik()) set((e) => e ?? null); });   // tazeleme düşerse bellekteki kalır
 
 export function Portfoyler() {
+  const siniflar = useSantralSiniflari();   // YH-013
   const yazabilir = rolum() === "admin" || rolum() === "editor"; const yonetici = rolum() === "admin";
   const [liste, setListe] = useState<Yuk<PortfoyKisa[]>>(() => bellekten.portfoyler());   // bayat-önce
   const [secili, setSecili] = useState<string>(() => localStorage.getItem("pvq_portfoy") ?? "");
@@ -125,7 +127,7 @@ export function Portfoyler() {
       <ModulNotu kod="portfoy_dsg" />
       <div id={PANEL_ID} className="sekme-panel" role="tabpanel" aria-labelledby={`${PANEL_ID}-h2`}>
         <h2 id={`${PANEL_ID}-h2`} className="gorsel-gizli">{SEKMELER.find((t) => t.kod === sekme)?.ad}</h2>
-        {sekme === "genel" && <GenelBakis g={genel} tur={ts} donemAd={donemAd} santralSayisi={santralSayisi} git={sekmeDegis} />}
+        {sekme === "genel" && <GenelBakis g={genel} tur={ts} donemAd={donemAd} santralSayisi={santralSayisi} git={sekmeDegis} siniflar={siniflar} />}
         {sekme === "risk" && <RiskProgram p={program} tur={ts} portfoyId={p.id} senaryo={senaryo} onSenaryo={setSenaryo} santralSayisi={santralSayisi} />}
         {sekme === "maliyet" && <NetlesmeMaliyet n={netlesme} tur={ts} donemAd={donemAd} anahtar={anahtar} onAnahtar={setAnahtar} santralSayisi={santralSayisi} />}
         {sekme === "uyelik" && <UyelikSozlesme u={uyelik} tur={ts} yazabilir={yazabilir} yonetici={yonetici} santralSayisi={santralSayisi} bugun={bugunIso()} portfoyId={p.id} onCekmece={(t, id) => setCekmece({ tur: t, acanId: id })} onYenile={yenileVeKapat} />}

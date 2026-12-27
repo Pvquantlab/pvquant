@@ -5,6 +5,7 @@ import { EYLEM_TUR_AD, KALEM_AD, KURAL_BELIRSIZ_AD, SAYFA_AD, aralikEtiketi, isa
 import { yuzdeTr } from "../../../lib/bicim";
 import { ON_HESAP_ETIKETI, onHesapSeridi } from "../../../lib/onHesap";
 import { sayiTr } from "../parcalar";
+import { sinifIsareti, type SinifBilgi } from "../../../lib/santralSinifi";   // YH-013
 import { AlanIskeleti, Bolum, Bos, Etiket, FinansHapi, Hap, Hata, Hucre, Notlar, OnayHapi, Yuzey, sol, type Yuk } from "./ortak";
 import { GunlukSeyir } from "./grafik/GunlukSeyir";
 import { IraksakCubuk } from "./grafik/IraksakCubuk";
@@ -12,7 +13,8 @@ import { IraksakCubuk } from "./grafik/IraksakCubuk";
 const ISKELET = [{ baslik: "Durum", satir: 4 }, { baslik: "Finansal sonuç", satir: 5 }, { baslik: "Sıradaki adımlar" }, { baslik: "Günlük seyir", satir: 6 }, { baslik: "Santraller", satir: 4 }];
 const EYLEM_SAYFA: Partial<Record<string, PortfoySekme>> = { tahminler: "risk", finans: "maliyet" };   // 06.12 İ-8: kgup/kurulus gibi sayfalar sekmeye değil sayfaya gider (aynı düğme iki kez çıkmaz)
 
-export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<PortfoyGenelT>; tur: TurSinifi; donemAd: string; santralSayisi: number | null; git: (s: PortfoySekme) => void }) {
+export function GenelBakis({ g, tur, donemAd, santralSayisi, git, siniflar = {} }: { g: Yuk<PortfoyGenelT>; tur: TurSinifi; donemAd: string; santralSayisi: number | null; git: (s: PortfoySekme) => void;
+  /** YH-013: santral kimliği → sınıf işareti (üst bileşen santral listesinden verir; bileşen saf kalır, veri çekmez) */ siniflar?: Record<string, SinifBilgi | null | undefined> }) {
   if (g === undefined) return <AlanIskeleti santral={santralSayisi} bolumler={ISKELET} />;
   if (g === null) return <Hata baslik="Portföy genel bakışı alınamadı" metin="Bağlantı kurulamadı ya da yanıt gelmedi; sayfayı yenileyin, sorun sürerse Hakkında sayfasındaki hizmet sağlığına bakın." />;
   if (g.durum !== "ok" || !g.kpi) return <Hata baslik="Portföy hesabı üretilemedi" metin={g.not ?? "Bu dönem için portföy sonucu hesaplanamadı."} />;
@@ -89,7 +91,10 @@ export function GenelBakis({ g, tur, donemAd, santralSayisi, git }: { g: Yuk<Por
             <thead><tr><th style={sol}>Santral</th><th>Kurulu güç</th><th>Program</th><th>Gerçekleşen</th><th>Sapma</th><th className="pf-mobil-gizle" aria-hidden="true" /><th>Sapmaya katkı</th><th>{tur === "analitik" ? "Dengesizlik" : "Tek başına dengesizlik"}{belirsiz && <span className="hucre-alt">2027, kural belirsiz</span>}</th><th>Ölçülen saat</th>{tur !== "analitik" && <th>Üyelik</th>}</tr></thead>
             <tbody>{santraller.map((s) => (
               <tr key={s.plant_id} className="satir-tikla" tabIndex={0} onClick={() => { location.hash = `#finans/${s.plant_id}`; }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); location.hash = `#finans/${s.plant_id}`; } }}>
-                <td style={sol}><b style={{ fontWeight: 600 }}>{s.ad ?? s.plant_id.slice(0, 8)}</b>{s.katilimci && <span className="hucre-alt">{s.katilimci}</span>}</td>
+                <td style={sol}><b style={{ fontWeight: 600 }}>{s.ad ?? s.plant_id.slice(0, 8)}</b>
+                  {/* YH-013: santral sınıfı rozeti (sunucu sözlüğü); toplamlar ve sıralama değişmez */}
+                  {sinifIsareti(siniflar[s.plant_id]) && <>{" "}<span className="rozet rozet-kucuk rozet-notr" title={sinifIsareti(siniflar[s.plant_id])!.aciklama}>{sinifIsareti(siniflar[s.plant_id])!.rozet}</span></>}
+                  {s.katilimci && <span className="hucre-alt">{s.katilimci}</span>}</td>
                 <td data-gizle data-etiket="Kurulu güç">{s.mw == null ? "—" : `${sayiTr(s.mw, 1)} MW`}</td><td data-gizle data-etiket="Program">{mwh0(s.program_mwh)}</td><td data-gizle data-etiket="Gerçekleşen">{mwh0(s.gerceklesen_mwh)}</td>
                 <td data-etiket="Sapma" className={(s.sapma_mwh ?? 0) < 0 ? "eksi" : undefined}>{isaretliMwh(s.sapma_mwh, 1)} MWh</td><td className="pf-bar pf-mobil-gizle" data-gizle><IraksakCubuk v={s.sapma_mwh} maks={maksSapma} /></td>
                 <td data-etiket="Sapmaya katkı">{s.pay_pct == null ? "—" : `${s.pay_pct < 0 ? "−" : ""}${yuzdeTr(Math.abs(s.pay_pct), 0)}`}</td><td data-etiket="Tek başına">{s.tek_basina_tl == null ? (s.hata ? "hesaplanamadı" : "—") : `${tlTam(s.tek_basina_tl)} TL`}</td>

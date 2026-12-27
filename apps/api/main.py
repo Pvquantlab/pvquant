@@ -442,7 +442,7 @@ def login(request: Request, g: GirisIstek):
 
 @app.get("/v1/plants")
 def plants(claims=Depends(gecerli_kullanici)):
-    return plant_service.listele(claims["tenant_id"])
+    return plant_service.listele_sinifli(claims["tenant_id"])   # YH-013: + `sinif` (rozet, işaret cümlesi, beyan durumu); öteki alanlar aynı
 
 
 class PlantIstek(BaseModel):

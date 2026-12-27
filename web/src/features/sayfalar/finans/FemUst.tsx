@@ -5,6 +5,7 @@ import type { FinansDonemTur, SantralKisa } from "../../../api/types";
 import { TUR_AD, donemSecenekleri } from "../../../lib/donem";
 import { PIYASA_TZ } from "../../../lib/takvim";
 import { SEKMELER, type DurumHapi, type FemSekme } from "../../../lib/finansMetin";
+import { SinifIsaretSatiri } from "../parcalar";   // YH-013
 import { Secici } from "../../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 export type FemAyar = { uretim: string | null; pozisyon: "program" | "uretim"; kapsam: "santral" | "portfoy" };
@@ -66,6 +67,8 @@ export function FemUst(p: Props) {
         </div>
       </div>
       <p className={`fem-bas-alt${donemsiz ? "" : " donemli"}`}>{donemsiz ? "Yarın ve sonraki günler; seçili dönemden bağımsız." : <>{etiket}{p.donemAraligi ? <span className="soluk">, {p.donemAraligi}</span> : null}</>}</p>
+      {/* YH-013: santral sınıfı işareti — tutarlar gerçek yükümlülük gibi okunmasın (yalnız santral kapsamında; portföy birden çok santrali toplar) */}
+      {p.ayar.kapsam === "santral" && <SinifIsaretSatiri sinif={p.santraller.find((x) => x.id === p.plantId)?.sinif} />}
       <div className="fem-sekmeler" role="tablist" aria-label="Finansal etki alanları">
         {SEKMELER.map((t, idx) => <button key={t.kod} ref={(el) => { tabRefs.current[idx] = el; }} type="button" role="tab" id={`${uid}-tab-${t.kod}`} aria-selected={p.sekme === t.kod} aria-controls={p.panelId} tabIndex={p.sekme === t.kod ? 0 : -1} onClick={() => p.onSekme(t.kod)} onKeyDown={(e) => sekmeTus(e, idx)}>
           <span className="fem-sekme-ad">{t.ad}</span><span className="fem-sekme-soru">{t.soru}</span></button>)}

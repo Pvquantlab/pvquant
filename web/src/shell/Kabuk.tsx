@@ -1,4 +1,5 @@
 import { tazelikDurumu } from "../lib/durum";
+import { seritKalemi, sinifEki, sinifIsareti, type SinifBilgi } from "../lib/santralSinifi";   // YH-013
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SOZLUK } from "../lib/sozluk";
 import { ALARM_KURALI } from "../lib/alarmSozluk";
@@ -86,7 +87,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
   { sayfa: SayfaId; /** 24.10: tıklanan sayfa — vurgu geçişi beklemez (yoksa sayfa) */ tiklanan?: SayfaId; setSayfa: (s: SayfaId) => void; santral: string;
     plantId?: string; onCikis?: () => void; children: ReactNode;
     /** v2.263: gerçek santral seçici — liste ve seçim geri çağrısı (yoksa tek santral). */
-    santraller?: { id: string; name: string; /** UI01: portföy kurulu güç toplamı için (/v1/plants zaten taşır) */ capacity_kwp?: number }[]; onSantral?: (id: string) => void;
+    santraller?: { id: string; name: string; /** UI01: portföy kurulu güç toplamı için (/v1/plants zaten taşır) */ capacity_kwp?: number; /** YH-013 */ sinif?: SinifBilgi | null }[]; onSantral?: (id: string) => void;
     /** v2.302: yeni santral eklenince liste tazelensin */ santralYenile?: () => void }) {
   // v2.290: tema kipi — Açık/Koyu kalıcı seçimdir. 17.11: "oto" (varsayılan) artık SİSTEM tercihini izler (prefers-color-scheme);
   // eskiden sayfanın yüzünü izliyordu ve Genel bakış → Portföy geçişi temayı açıktan koyuya çeviriyordu (kullanıcı bulgusu).
@@ -241,8 +242,8 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
         {/* v2.263: seçici artık gerçek — liste /v1/plants'ten, seçim App'e döner */}
         <Secici className="yan-secim" value={plantId ?? ""} aria-label="Santral seç"
                 onChange={(e) => onSantral?.(e.target.value)}>
-          {(santraller && santraller.length ? santraller : [{ id: plantId ?? "", name: santral }]).map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>))}
+          {(santraller && santraller.length ? santraller : [{ id: plantId ?? "", name: santral }] as NonNullable<typeof santraller>).map((s) => (
+            <option key={s.id} value={s.id}>{s.name}{sinifEki(s.sinif)}</option>))}   {/* YH-013: adın yanında kısa sınıf eki (sunucu rozetinden) */}
         </Secici>
         {/* v2.302: "Yakında" çipi gerçek oldu — form yazma yetkisine açık */}
         {yazabilir ? (
@@ -426,9 +427,10 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                     ]} />}
               </span>
               {/* Faz 1 G1 (Ü-2): kamu referans / sanal test kaydı her sayfada rozetle söylenir — müşteri santrali izlenimi vermesin */}
-              {ozet.sinif?.rozet && (
-                <span className="meta-uyari" title={ozet.sinif.santral_turu_etiketi} aria-label={`Santral türü: ${ozet.sinif.santral_turu_etiketi}`}>
-                  {ozet.sinif.rozet} · {ozet.sinif.santral_turu_etiketi}
+              {/* YH-013: üç durum — sanal test, kamu referans, sınıf girilmedi; metin ve açıklama sunucu sözlüğünden (lib/santralSinifi) */}
+              {sinifIsareti(ozet.sinif) && (
+                <span className="meta-uyari" title={sinifIsareti(ozet.sinif)!.aciklama} aria-label={`Santral sınıfı: ${sinifIsareti(ozet.sinif)!.aciklama}`}>
+                  {seritKalemi(ozet.sinif)}
                 </span>
               )}
               {sonKosu !== undefined && (

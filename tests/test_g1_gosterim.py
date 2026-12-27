@@ -72,5 +72,7 @@ def test_santral_turu_kamu_referans_rozet_ve_tazelik():
     assert kr["rozet"] == "KAMU REFERANS" and kr["tazelik_izlenir"] is True
     st = ds.santral_sinifi({"santral_turu": "sanal_test"})
     assert st["rozet"] == "SANAL TEST" and st["tazelik_izlenir"] is False
-    op = ds.santral_sinifi({})
+    op = ds.santral_sinifi({"santral_turu": "operasyonel"})   # YH-013: rozetsiz olan BEYANLI operasyoneldir
     assert op["santral_turu"] == "operasyonel" and op["rozet"] is None and op["tazelik_izlenir"] is True
+    bos = ds.santral_sinifi({})                                # beyansız: davranış aynı (operasyonel gibi izlenir), rozet «SINIF GİRİLMEDİ»
+    assert bos["santral_turu"] == "operasyonel" and bos["rozet"] == "SINIF GİRİLMEDİ" and bos["tazelik_izlenir"] is True

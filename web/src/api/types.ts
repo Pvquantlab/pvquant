@@ -32,7 +32,7 @@ export interface SantralOzeti {
            /** v2.205 — ay tam kapsanmadan null (kismi toplam yaniltir). */
            beklenti_mwh: number | null }[];
   /** G1 (Ü-2): santral türü ve rozeti — kamu referans / sanal test kayıtları müşteri santrali gibi görünmesin (her sayfa, üst şerit). */
-  sinif?: (SantralSinifi & { rozet?: string | null }) | null;
+  sinif?: (SantralSinifi & { rozet?: string | null; /** YH-013 */ isaret?: string | null; beyan_edildi?: boolean | null }) | null;
   saglik: { son_scada: string | null; son_scada_iso?: string | null;   /* G2 Y-2 (21.11): ham ISO — gün kıyası için (son_scada Türkçe metindir) */
             kesinti_gun: number | null;
             islenen_saat: number; anomali: number;
@@ -67,7 +67,9 @@ export interface KonformalAyar {
 }
 
 /** /v1/plants — v2.263 (kabuk santral seçici). */
-export interface SantralKisa { id: string; name: string; capacity_kwp: number; tz: string }
+/** YH-013: santral sınıfı işaretinin kısa özeti (sunucu sözlüğü `durum_sozlugu.sinif_ozeti`); rozet beyanlı operasyonelde null. */
+export interface SinifOzeti { santral_turu?: string | null; santral_turu_etiketi?: string | null; rozet?: string | null; isaret?: string | null; beyan_edildi?: boolean | null }
+export interface SantralKisa { id: string; name: string; capacity_kwp: number; tz: string; /** YH-013: sınıf işareti; eski sunucuda yok */ sinif?: SinifOzeti | null }
 /** /v1/portfoy — v2.263. */
 /** Paket 7 (T-02, T-10): yerel günün tahmin kapsamı — sunucunun ortak yardımcısı (`gun_kapsami`). tam: beklenen gündüz saatlerinin hepsi var;
  *  kismi: bir bölümü var (toplam yalnız var olan saatlerin toplamı); veri_yok: hiçbir gündüz saati yok (toplam null). neden: «eksik» = koşunun
@@ -80,7 +82,7 @@ export interface GunKapsami { gun: string; kapsam: "tam" | "kismi" | "veri_yok";
 
 export interface Portfoy {
   gun: string;
-  santraller: { id: string; ad: string; kapasite_kwp: number; tz: string; segment: string | null; son_olcum: string | null; kesinti_gun: number | null; veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null } | null; baglanti?: { tur: string; tur_kisa: string; kod: string; etiket: string; saglayici: string | null; cekis_acik: boolean; n_cihaz: number } | null;
+  santraller: { id: string; ad: string; kapasite_kwp: number; tz: string; segment: string | null; /** YH-013 */ sinif?: SinifOzeti | null; son_olcum: string | null; kesinti_gun: number | null; veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null } | null; baglanti?: { tur: string; tur_kisa: string; kod: string; etiket: string; saglayici: string | null; cekis_acik: boolean; n_cihaz: number } | null;
                 wmape_30g: number | null; bugun_kwh: number | null; yarin_kwh: number | null; acik_alarm: number; son_kosu: string | null;
                 /** 29.10: yarının programı — yükümlü mü, 15:30 kesimi öncesi tahmin var mı */
                 program?: { yukumlu: boolean | null; hazir: boolean | null; run_at: string | null; not: string | null;
@@ -349,7 +351,7 @@ export interface Dengesizlik { on_hesap?: OnHesap | null; luy_istisna?: boolean;
   fiyat: { epias_saat: number; senaryo_saat: number; yon_varsayilan_saat?: number; yon_eksik_saat?: number };
   hesaplanamayan_saat?: number; kural_surumu?: string | null; kural?: DengesizlikKural;
   /** v2.543 (P9, IH-109): uzlaştırma dönemi / SMF çözünürlüğü — saatlik; 15 dk geçişi belirsiz etiketli */ cozunurluk?: { deger: string; kesinlik: string; gecis_hukuki: string; etiket: string };
-  segment: { segment: string | null; kgup_yukumlu: boolean | null; dengesizlik_sahibi: string | null; santral_tasir: boolean | null; uevcb?: string | null; santral_turu?: string; veri_turu?: string;
+  segment: { segment: string | null; kgup_yukumlu: boolean | null; dengesizlik_sahibi: string | null; santral_tasir: boolean | null; uevcb?: string | null; santral_turu?: string; veri_turu?: string; /** YH-013: tür beyan edildi mi (beyansızda seçici «seçin» gösterir) */ beyan_edildi?: boolean;
     /** v2.543 (P9): depolama ünitesi beyanı ve kural eşikleri (hazırlık) */ depolama?: Depolama;
     /** v2.539 (EK-3 DK-258/261): DSG adı/kodu (beyan) ve toplayıcı portföyü işareti; v2.540 (DK-612): YEK-G kaydı */ dsg_kodu?: string | null; toplayici_portfoyu?: boolean; yek_g_kayitli?: boolean;
     /** v2.541: aynı kodlu santraller DSG'de tek üye (DK-252); lisanstaki yıllık üretim (LDYEÜM, Karar 14626; DK-804) */ piyasa_katilimcisi?: string | null; lisans_yillik_uretim_mwh?: number | null;
@@ -1123,13 +1125,15 @@ export interface PortfoyFinansT { durum: string; not?: string; meta?: { surum?: 
 export interface GbDurum { durum: string; etiket: string; neden: string }
 export interface GbAdim extends GbDurum { surum?: number | null; en_yeni_kayit?: string | null }
 /** Faz 0 P0-01 (21.11, C1): santral türü / veri türü beyanı (PUT /santral-sinifi yanıtı). */
-export interface SantralSinifi { santral_turu: string; veri_turu: string; santral_turu_etiketi: string; veri_turu_etiketi: string; tazelik_izlenir: boolean }
+export interface SantralSinifi { santral_turu: string; veri_turu: string; santral_turu_etiketi: string; veri_turu_etiketi: string; tazelik_izlenir: boolean;
+  /** YH-013 */ rozet?: string | null; isaret?: string | null; beyan_edildi?: boolean | null }
 export interface GbRisk { kod: string; durum: string; baslik: string; ayrinti?: string | null; zaman?: string | null; baglanti: string }
 export interface GenelBakis {
   zaman: string; bugun_gun: string; yarin_gun: string;
   santral: { id: string; ad: string; tz: string; kapasite_kwp: number; segment: string | null; kgup_yukumlu: boolean | null;
     /** Faz 0 (21.11, C1): santral türü / veri türü beyanı ve koordinat–dilim uyarısı */
-    santral_turu?: string; veri_turu?: string; santral_turu_etiketi?: string; veri_turu_etiketi?: string; tazelik_izlenir?: boolean; tz_uyari?: { tz: string; tz_ofset_saat: number; boylam_ofset_saat: number; fark_saat: number; metin: string } | null };
+    santral_turu?: string; veri_turu?: string; santral_turu_etiketi?: string; veri_turu_etiketi?: string; tazelik_izlenir?: boolean;
+    /** YH-013: sınıf işareti (rozet, tek işaret cümlesi, beyan durumu) */ rozet?: string | null; isaret?: string | null; beyan_edildi?: boolean | null; tz_uyari?: { tz: string; tz_ofset_saat: number; boylam_ofset_saat: number; fark_saat: number; metin: string } | null };
   bugun: GbDurum & { beklenen_kwh: number | null; beklenen_saat: number; /** Paket 7: gün tam değilse kapsam; tam günde null */ beklenen_kapsam?: GunKapsami | null; gerceklesen_kwh: number | null; gerceklesen_saat: number; ortak_saat: number;
     sapma_pct: number | null; sapma_not: string | null; tahmin: { yayin: string | null; etiket: string | null; yas_saat: number | null; durum: string };
     olcum: { son: string | null; son_alim: string | null; yas_saat: number | null; durum: string; etiket: string }; donem: string; kapsam: string; eylem: string | null; baglanti: string };

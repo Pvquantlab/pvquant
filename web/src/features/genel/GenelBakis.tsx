@@ -3,7 +3,8 @@ import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, ayniysaEskisi, bellekten } from "../../api/client";
 import type { GbAdim, GbRisk, GenelBakis as GenelBakisT } from "../../api/types";
 import type { SayfaId } from "../../shell/Kabuk";
-import { HizmetDurumu, Sayfa, enerjiTr, sayiTr } from "../sayfalar/parcalar";
+import { HizmetDurumu, Sayfa, SinifIsaretSatiri, enerjiTr, sayiTr } from "../sayfalar/parcalar";
+import { sinifIsareti } from "../../lib/santralSinifi";   // YH-013
 import { AdimHatti } from "../../ui/AdimHatti";
 import { Dugme } from "../../ui/Dugme";
 import { Durum as DurumNoktasi, OzetBandi, OzetOlcut, type DurumTonu } from "../../ui/Ozet";
@@ -154,7 +155,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
   const cokSantral = !!r.kiraci && r.kiraci.santral > 1;
   return (
     <Sayfa baslik="Genel bakış" alt={`${o.santral.ad}: bugünkü üretim, yarının programı, açık riskler ve finansal durum.`}
-      sag={<span className="dugme-sira">{o.santral.santral_turu === "sanal_test" && <span className="rozet rozet-notr" title="Sanal test santralı: ölçüm tazeliği izlenmez; tahmin ve karne hesapları değişmez">{o.santral.santral_turu_etiketi}</span>}{o.santral.veri_turu && o.santral.veri_turu !== "canli" && <span className="rozet rozet-kucuk rozet-notr" title="Veri türü beyanı (yalnız etiket)">{o.santral.veri_turu_etiketi}</span>}<HizmetDurumu durum={o.genel.durum} etiket={o.genel.etiket} />
+      sag={<span className="dugme-sira">{sinifIsareti(o.santral) && <span className="rozet rozet-notr" title={sinifIsareti(o.santral)!.aciklama}>{sinifIsareti(o.santral)!.rozet}</span>}{/* YH-013: sanal test, kamu referans, sınıf girilmedi — sunucu sözlüğünden */}{o.santral.veri_turu && o.santral.veri_turu !== "canli" && <span className="rozet rozet-kucuk rozet-notr" title="Veri türü beyanı (yalnız etiket)">{o.santral.veri_turu_etiketi}</span>}<HizmetDurumu durum={o.genel.durum} etiket={o.genel.etiket} />
         {/* UI01: «son kontrol» görünür yüzeyde bir kez (üst durum şeridi); bu sayfanın hesap anı ipucunda kalır. Çip seçili santral bağlamını söyler */}
         <span className="cip" title={`son kontrol ${saatTr(o.zaman)}`}>Seçili santral · {guc[0]} {guc[1]}</span></span>}>
       {/* kök: rapor yüzeyi (.ui) + bu ekranın yerleşimi (.gbr). `gb` yalnız kabuk hizasının kancasıdır (index.css: içerik, üst çubuk ve durum şeridi 1440 px'te aynı kenarda) */}
@@ -237,6 +238,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
         ayak={<><Dipnot>{r.not_}</Dipnot>
           {/* Kuruluş geneli bağlantısı veriden gelen kimlikle gider (App'te çözülür); düğme biçimi F2_02 bekçisinin sabitlediği biçimdir */}
           {cokSantral && <div className="ui-baglar"><button type="button" className="ui-okbag" onClick={() => git_(r.kiraci!.baglanti)}>Portföy</button></div>}</>}>
+        <SinifIsaretSatiri sinif={o.santral} />{/* YH-013: riskler gerçek yükümlülük gibi okunmasın — bölümün içinde, başlığın altında */}
         {r.liste.length === 0 ? <>
             {/* T4 (19.12, dış inceleme F2): «Ölçüm güncel» sabit yazılıyordu; ölçüm yokken de görünüyordu. Cümle «Bugün» bölümünün ölçüm durumundan kurulur; alarm/olay cümlesi ayrı. */}
             <p className="gbr-bos"><b>Açık risk yok.</b>{b.olcum.durum === "saglikli" ? `Ölçüm güncel (son ölçüm ${saatTr(b.olcum.son, o.santral.tz)})` : b.olcum.son ? `Ölçüm ${b.olcum.etiket} (son ölçüm ${saatTr(b.olcum.son, o.santral.tz)})` : "Bugün için geçerli ölçüm alınmadı"}; okunmamış alarm ve süren olay yok{MUTABAKAT_OZET[r.mutabakat_durum ?? ""] ?? (r.mutabakat_durum === "saglikli" ? ", uzlaştırma belgeleri yüklü" : "")}.</p>
@@ -257,6 +259,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
           nitelik ve hesap anı başlığın yanındaki açıklamada. Hesaplanamıyorsa durum sütunu bölümde kalır. EPİAŞ sütunu: net tutar, altında belge satırı, kırılım ve durum. */}
       <Bolum id={BOLUM_KIMLIK[3]} baslik={KART_BASLIKLARI[3]} alt={finansAlt} sag={<Rozet durum={f.durum} etiket={f.etiket} />}
         ayak={<><Dipnot>{f.not_}</Dipnot><div className="ui-baglar"><OkBag sayfa={f.baglanti} donem={fs?.donem_kodu} ad="Finansal etkiyi aç" git={git} /><OkBag sayfa="mutabakat" ad="Mutabakat" git={git} /></div></>}>
+        <SinifIsaretSatiri sinif={o.santral} />{/* YH-013: tutarlar gerçek yükümlülük gibi okunmasın — bölümün içinde, başlığın altında */}
         <div className="gbr-bant">
           <dl className="gbr-sutunlar">
             {f.hesaplanamiyor && <Satir ad="Tahmini finansal etki" not={f.hesaplanamiyor} sakin><Durum durum={f.durum} etiket="Hesaplanamıyor" /></Satir>}
