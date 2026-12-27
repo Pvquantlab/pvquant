@@ -77,6 +77,10 @@ export function ornekTahmin(ufuk: "24h" | "72h" | "7d" | "16d"): TahminSerisi {
            ufuk_saat: saat, ac_tavani_kw: 3560,
            simdi_idx: ufuk === "24h" ? 18 : null,
            gunes: [],  // v2.203: ornek kip astronomi uydurmaz
+           // YH-006: sunucunun gün kapsamı ve günlük olası aralığı. Örnek kipte senaryo motoru yok; aralık, saatlik uçların toplamının
+           // gün içi bağımlılık (ρ = 0,5) kadar daraltılmış hâlidir (temsilî). Gerçek sunucuda `gunluk_olasi_araliklar` üretir.
+           gun_kapsami: gunluk.map((g) => ({ gun: g.tarih, kapsam: "tam" as const, gecerli_gunduz_saat: 14, beklenen_gunduz_saat: 14, neden: null, aciklama: "", p50_kwh: g.p50_kwh,
+             aralik_p10_kwh: Math.round((g.p50_kwh - 0.74 * (g.p50_kwh - g.p10_kwh)) * 10) / 10, aralik_p90_kwh: Math.round((g.p50_kwh + 0.74 * (g.p90_kwh - g.p50_kwh)) * 10) / 10 })),
            saatlik, gunluk };
 }
 

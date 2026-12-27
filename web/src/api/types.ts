@@ -71,7 +71,10 @@ export interface SantralKisa { id: string; name: string; capacity_kwp: number; t
  *  kismi: bir bölümü var (toplam yalnız var olan saatlerin toplamı); veri_yok: hiçbir gündüz saati yok (toplam null). neden: «eksik» = koşunun
  *  kapsadığı aralıkta boşluk, «ufuk» = koşu o saatleri hiç kapsamıyor. aciklama müşteri diliyle tek satırdır (tam günde boş). */
 export interface GunKapsami { gun: string; kapsam: "tam" | "kismi" | "veri_yok"; gecerli_gunduz_saat: number; beklenen_gunduz_saat: number;
-  saat?: number; takvim_saat?: number; neden: "eksik" | "ufuk" | null; aciklama: string; p50_kwh?: number | null }
+  saat?: number; takvim_saat?: number; neden: "eksik" | "ufuk" | null; aciklama: string; p50_kwh?: number | null;
+  /** YH-006 (27.12.2026): günlük olası aralık (kWh) — sunucunun tek işlevinden (senaryolarda gün toplamının %10–%90'ı; Yarının riski ve Paylaşım
+   *  ile aynı sayı). İstemci saatlik P10 / P90'ları TOPLAMAZ. Eski sunucuda ya da aralık hesaplanamayan günde yok / null. */
+  aralik_p10_kwh?: number | null; aralik_p90_kwh?: number | null }
 
 export interface Portfoy {
   gun: string;
@@ -592,7 +595,8 @@ export interface Paylasim { id: string; santral: string; takma_ad: string | null
 export interface PaylasimListesi { verilenler: Paylasim[]; alinanlar: Paylasim[];
   izin_secenekleri: { deger: string; etiket: string }[]; }
 export interface PaylasilanVeri { santral: string; kapasite_kwp?: number | null; not?: string;
-  gunler?: { gun: string; p50_kwh?: number | null; p10_kwh?: number | null; p90_kwh?: number | null; kwh?: number }[];
+  gunler?: { gun: string; p50_kwh?: number | null; p10_kwh?: number | null; p90_kwh?: number | null; kwh?: number;
+    /** YH-006: günlük olası aralık (kWh); `p10_kwh` / `p90_kwh` saatlik kantil toplamıdır ve artık gösterilmez */ aralik_p10_kwh?: number | null; aralik_p90_kwh?: number | null }[];
   gun?: number; wmape_pct?: number | null; nmae_pct?: number | null; picp80?: number | null; }
 
 /** v2.294: kamuya açık doğrulama karnesi. */
