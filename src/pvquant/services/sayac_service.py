@@ -456,14 +456,21 @@ def fark(tenant_id, plant: dict, gun: int = 30, bugun: date | None = None) -> di
     kaynak["sayac_yok_saat"] = max(0, toplam_saat - (0 if sy.empty else len(sy)))
     sayac_kaynak = _sayim(sy["kaynak"].value_counts()) if not sy.empty else {}
     tahmini_dahil = _kiyas(toplam["ortak_scada_kwh"], toplam["ortak_sayac_kwh"], toplam["saat_ortak"])
-    return {"pencere_gun": gun, "bas": bas.astimezone(IST).date().isoformat(), "bit": b.isoformat(), "gunler": gunler, "toplam": toplam, "en_buyuk_fark": en_buyuk,
+    # YH-003 (27.12.2026): kıyasın ölçüm tarafının FİİLÎ kaynağı — pencere satırlarının tamamı Şeffaflık akışından geldiyse seri «SCADA» diye
+    # adlandırılmaz. Alan adları (scada_kwh, saat_scada …) dışa aktarım sözleşmesidir, değişmez; ekran adı bu alandan okur.
+    from pvquant.services import olcum_uygunluk_service as _ou
+    n_olcum = 0 if sc.empty else len(sc)
+    olcum_kaynagi = _ou.kaynak_bilgisi(_ou.sayimdan_veri_kaynagi(n_olcum, n_olcum, kaynak["epias_seffaflik"]), 0, n_olcum, n_olcum > 0)
+    olcum_ad = olcum_kaynagi["kaynak_ad"] if olcum_kaynagi["kaynak_kod"] in ("scada", "epias") else "ölçüm"
+    return {"pencere_gun": gun, "olcum_kaynagi": olcum_kaynagi, "bas": bas.astimezone(IST).date().isoformat(), "bit": b.isoformat(), "gunler": gunler, "toplam": toplam, "en_buyuk_fark": en_buyuk,
             "olculmus": olculmus, "tahmini_dahil": tahmini_dahil,
             "kapsam": {"pencere_saat": toplam_saat, "ortak_saat": toplam["saat_ortak"], "ortak_pct": round(toplam["saat_ortak"] / toplam_saat * 100, 1) if toplam_saat else None,
                        "yalniz_scada_saat": toplam["saat_scada"] - toplam["saat_ortak"], "yalniz_sayac_saat": toplam["saat_sayac"] - toplam["saat_ortak"],
                        "ikisi_de_yok_saat": max(0, toplam_saat - (0 if j.empty else len(j)))},
             "kaynak_sayim": kaynak, "sayac_kaynak_sayim": sayac_kaynak, "pencere_saat": toplam_saat,
-            "aciklama": ("Fark = sayaç − SCADA, yalnız iki serinin de bulunduğu saatlerde; yüzde SCADA toplamına oranla. SCADA/inverter brüt AC üretimdir, sayaç "
-                         "şebekeye verilen net enerjidir: öz tüketim, trafo ve hat kayıpları, ölçüm noktası (AG/OG) ve saat dilimi farkı iki seriyi ayırır. "
+            "aciklama": (f"Fark = sayaç − {olcum_ad}, yalnız iki serinin de bulunduğu saatlerde; yüzde {olcum_ad} toplamına oranla. "
+                         + ("SCADA/inverter brüt AC üretimdir, sayaç " if olcum_kaynagi["kaynak_kod"] == "scada" else "Sayaç ")
+                         + "şebekeye verilen net enerjidir: öz tüketim, trafo ve hat kayıpları, ölçüm noktası (AG/OG) ve saat dilimi farkı iki seriyi ayırır. "
                          "Oran santrale özgüdür; PVQuant eşik koymaz. Tahmini ya da doldurulmuş sayaç saatleri ayrıca sayılır; düzeltme talebi dağıtım şirketine/TEİAŞ'a başvuruyla yapılır (DUY m.82(3)); 12. gün 17:30 sonrası o aya girmez (m.82(4)).")}
 
 
@@ -694,7 +701,7 @@ def ozet(tenant_id, plant: dict, gun: int = 30, simdi: datetime | None = None) -
                      "uzaktan_acma_var": pj.get("uzaktan_acma_var") if isinstance(pj.get("uzaktan_acma_var"), bool) else None,
                      "sistem_kullanim_bedeli_tl_ay": pj.get("sistem_kullanim_bedeli_tl_ay"),
                      "uzlastirma_girdi": dengesizlik_service.uretim_secimi(pj)},   # v2.526 (P4a-2)
-            "uretim_secenekleri": [{"kod": k, "etiket": v} for k, v in dengesizlik_service.URETIM_SECENEKLERI.items()],
+            "uretim_secenekleri": [{"kod": k, "etiket": v, "ad": dengesizlik_service.AYAR_ADI[k]} for k, v in dengesizlik_service.URETIM_SECENEKLERI.items()],   # YH-003: "ad" ekrandaki ad
             "gelis": gelis(tenant_id, plant, pj, now), "fark": fark(tenant_id, plant, gun, bugun), "scada": scada_durumu(plant, pj, seg["segment"], bugun, uz, uz_gunler),
             "scada_notu": (None if seg["segment"] in LISANSSIZ else
                            "Segment seçilmedi (Santralim › Santral ayarları); SCADA yükümlülüğü belirlenemedi." if not seg["segment"] else

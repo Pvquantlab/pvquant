@@ -690,7 +690,8 @@ interface OzetYanit {
   bugun_kapsam?: import("./types").GunKapsami | null; yarin_kapsam?: import("./types").GunKapsami | null;   // Paket 7 (T-02)
   hafta_kapsam?: { gun: number; tam: number; kismi: number; veri_yok: number } | null;
   saglik: { son_scada: string | null; islenen_saat: number; anomali: number;
-            veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null } | null }   // v2.605 (F4-K);
+            veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null } | null;   // v2.605 (F4-K)
+            olcum_kaynagi?: { kaynak_kod?: string | null; kaynak_ad?: string | null; kaynak_etiket?: string | null } | null };   // YH-003: fiilî ölçüm kaynağı (eski sunucuda yok)
   aylik: { ay: string; mwh: number | null; saglam_saat: number | null;
            kapsam_pct: number | null;
            /* v2.205: ay TAM kapsanmadan API null gonderir */
@@ -747,7 +748,8 @@ function uyarlaOzet(g: OzetYanit): SantralOzeti {
       beklenti_mwh: a.beklenti_mwh ?? null })),
     saglik: { son_scada: trTarih(sonScada), son_scada_iso: sonScada ?? null, kesinti_gun: kesintiGun,   // G2 Y-2: ham ISO da taşınır
               islenen_saat: g.saglik.islenen_saat, anomali: g.saglik.anomali,
-              veri_durumu: g.saglik.veri_durumu ?? null },   // v2.605 (F4-K): tazelik rozeti API sözlüğünden (uydurulmaz)
+              veri_durumu: g.saglik.veri_durumu ?? null,   // v2.605 (F4-K): tazelik rozeti API sözlüğünden (uydurulmaz)
+              olcum_kaynagi: g.saglik.olcum_kaynagi ?? null },   // YH-003: serinin fiilî kaynağı sunucudan (uydurulmaz; yoksa ekran «ölçüm» yazar)
     sinif: g.sinif ?? null,   // E QA İ-K12-2 (23.11): /summary.sinif aktarılmıyordu → Kabuk «KAMU REFERANS / SANAL TEST» rozeti hiç çizilmiyordu
   };
 }

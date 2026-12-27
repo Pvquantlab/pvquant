@@ -12,6 +12,7 @@ import type { UevcbArama } from "../../api/types";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi } from "../../api/client";
 import { yerelGun } from "../../lib/takvim";   // T4.5-C (F-16)
+import { olcumAdiBas, olcumVerisi } from "../../lib/olcumKaynagi";   // YH-003: serinin adı fiilî kaynaktan
 import { golgeMetni, modelDurumu, SAPMA_ETIKETI, SAPMA_NOTU } from "../../lib/modEtiketi";   // K2 (§70 F2): servis edilen mod kalibrasyon kaydından çıkarılmaz
 import type { SantralOzeti, TahminSerisi, GunesYolu, SaatAyMatrisi } from "../../api/types";
 import { EChart } from "../../lib/EChart";
@@ -104,8 +105,9 @@ import { rolum } from "../../api/client";   // v2.641: izleyici rolünde yazma k
 import { yillikArtisNotu } from "../../lib/tarifeMetin";   // T4.6 (B6): yıllık artış ve baz yılı varsayımı ekranda açık yazılır
 import { simdiDegeri, simdiGercekSon } from "../sayfalar/tahminPencere";
 import { useT0 } from "../../lib/useT0";   // G4-C1: kadran son tamamlanmış saatin ölçümü
-/** G4-C1 (QA İ-2): kadran ve not — veri türüne göre ad; sentetik/arşiv «SCADA ölçümü» denmez. */
-const OLCUM_ADI: Record<string, string> = { canli: "SCADA ölçümü", sentetik: "sentetik veri", tarihsel_arsiv: "arşiv verisi", yok: "ölçüm" };
+/** G4-C1 (QA İ-2): kadran ve not — veri türüne göre ad; sentetik/arşiv canlı ölçüm diye sunulmaz.
+ *  YH-003: canlı serinin adı sabit «SCADA ölçümü» değildir; fiilî kaynaktan okunur (lib/olcumKaynagi: «SCADA verisi», «EPİAŞ Şeffaflık verisi», bilinmiyorsa «ölçüm»). */
+const OLCUM_ADI: Record<string, string> = { sentetik: "sentetik veri", tarihsel_arsiv: "arşiv verisi", yok: "ölçüm" };
 /** D-9 (UAT 22.11): santral değişince ayar yanıtı gelene dek yazma yok — önceki santralın segmenti/UEVÇB'si yeni santrala gitmesin. */
 const AYAR_OKUNMADI = "Santral ayarları henüz okunmadı; birkaç saniye sonra yeniden deneyin.";
 const OLCUM_NOTU: Record<string, string> = { sentetik: "Gerçekleşen seri sentetik veridir; canlı ölçüm olarak okunmamalı.", tarihsel_arsiv: "Gerçekleşen seri tarihsel arşiv verisidir; canlı ölçüm olarak okunmamalı." };
@@ -774,7 +776,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const gosterilen = nowGercek?.kw ?? nowVal;
   const olcumMu = nowGercek !== null;
   const olcumSaati = nowGercek ? `${new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: o.tz }).format(new Date(nowGercek.ts))} ${saatDilimiEtiketi(o.tz)}` : null;   // T4.5-Ek: santralin yerel saati + dilim etiketi (yabancı santralde yerel saat korunur)
-  const olcumAdi = OLCUM_ADI[veriTuru ?? ""] ?? "ölçüm";
+  const olcumAdi = veriTuru === "canli" ? olcumVerisi(s.olcum_kaynagi) : (OLCUM_ADI[veriTuru ?? ""] ?? "ölçüm");
   const anlikPay = gosterilen !== null && tavan ? Math.max(0, Math.min(1, gosterilen / tavan)) : null;
   // UI03: gösterge şeridi — dört hücre; değer yoksa tire (birim yazılmaz), alt satır yalnız değerin kapsamını ya da kaynağını söyler
   const enerjiParca = (kwh: number | null | undefined): [string | null, string | undefined] => { if (kwh == null) return [null, undefined]; const [d, b] = enerjiTr(kwh).split(" "); return [d, b]; };
@@ -836,7 +838,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
           {/* durum satırı: canlı ölçüm ve EPİAŞ eşitlemesi + üretim programına geçiş. G4-C1 (UAT G4-3): sentetik/arşiv seri «ölçüm» diye sunulmaz;
               G2 Y-2 (UAT video, 21.11): yükleme çağrısı yalnız bugünün ölçümü yokken. */}
           <div className="snt-durum" role="group" aria-label="Veri eşitleme durumu">
-            <span className="snt-durum-o"><b>SCADA</b>
+            <span className="snt-durum-o"><b>{olcumAdiBas(s.olcum_kaynagi)}</b>   {/* YH-003: «SCADA» yalnız fiilî kaynak SCADA iken */}
               {s.son_scada == null ? <span className="rozet rozet-kucuk rozet-notr">yüklenmedi</span>
                 : <>{s.veri_durumu ? <VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} /> : null}<span className="snt-durum-zaman">{s.son_scada_iso ? zamanTr(s.son_scada_iso, o.tz) : s.son_scada}</span></>}
               {grafikGercek.length > 0 && veriTuru && veriTuru !== "canli" && <span className="rozet rozet-kucuk rozet-uyari" title={OLCUM_NOTU[veriTuru] ?? "Gerçekleşen seri canlı ölçüm değildir."}>{OLCUM_ADI[veriTuru] ?? "canlı ölçüm değil"}</span>}
@@ -1073,7 +1075,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
             <div><dt>Saat dilimi</dt><dd><span className="kunye-sayi">{o.tz}</span></dd></div>
             <div><dt>Son veri</dt>
               <dd>{s.son_scada == null
-                ? <><span className="kunye-durum eksik">Yüklenmedi</span><span className="kunye-not">SCADA verisi henüz yüklenmedi</span></>
+                ? <><span className="kunye-durum eksik">Yüklenmedi</span><span className="kunye-not">Ölçüm verisi henüz yüklenmedi</span></>
                 : s.veri_durumu
                   ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}<VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} />   {/* v2.605 (F4-K): tazelik ortak sözlükten; etiket süreyi söyler, ikinci not yok */}</>
                 : (s.kesinti_gun ?? 0) > 2

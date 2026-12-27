@@ -14,7 +14,8 @@ type Props = {
   ayar: FemAyar; onAyar: (a: Partial<FemAyar>) => void;
   sekme: FemSekme; onSekme: (s: FemSekme) => void; hap: DurumHapi; onHap: () => void; panelId: string;
 };
-const URETIM_AD: Record<string, string> = { "": "Santral ayarı", scada: "SCADA (geçici)", sayac: "Sayaç, yüklü saatlerde (geçici)" };
+// YH-003: ayar seçeneğinin adı kaynaktan bağımsızdır («tesis ölçümü»); fiilî kaynak hesabın veri kaynağı satırında yazar
+const URETIM_AD: Record<string, string> = { "": "Santral ayarı", scada: "Tesis ölçümü (geçici)", sayac: "Sayaç, yüklü saatlerde (geçici)" };
 const POZISYON_AD = { program: "Satış programa eşit (santral ayarı)", uretim: "Üretildiği kadar satış (senaryo)" } as const;
 
 export function FemUst(p: Props) {

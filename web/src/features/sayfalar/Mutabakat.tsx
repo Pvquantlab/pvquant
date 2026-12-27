@@ -7,6 +7,7 @@ import { donemEtiket, varsayilanDonem } from "../../lib/donem";   // 18.11: dön
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { tarihBicimi, yuzdeTr, zamanTr } from "../../lib/bicim";
+import { ayarAdi, olcumBeyani, scadaMi } from "../../lib/olcumKaynagi";   // YH-003: girdi satırı fiilî kaynağı gösterir; ayarın adı kaynaktan bağımsız
 import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.522 (P2b-1) — Mutabakat: müşterinin EPYS'den indirdiği «Uzlaştırma Bildirimi» dosyası (CSV/XLSX) yüklenir; kalemler tanınır ve PVQuant'ın
@@ -47,7 +48,7 @@ function SaatlikDetayKarti({ plantId, donem, uretim, ds }: { plantId: string; do
   const fark = (v: number | null | undefined) => v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${sayiTr(Math.abs(v), 2)}`;
   return (
     <Kart baslik="Saatlik detay kıyası (EPYS)" alt="EPYS › Uzlaştırma › Uzlaştırma Dönemi Detay / Dengesizlik Uzlaştırma / KÜPST Detay ekranından indirdiğiniz saatlik dosya ile PVQuant dökümü yalnız iki tarafta da bulunan saatlerde karşılaştırılır (eş kapsamlı). EPİAŞ tutarı esastır."
-      sag={k?.yuklu ? <span className="cip"><Meta items={[`${sayiTr(k.epias_saat)} EPİAŞ saati`, `${sayiTr(k.ortak_saat)} ortak`, k.uretim === "sayac" ? "üretim: sayaç" : "üretim: SCADA"]} /></span> : undefined}>
+      sag={k?.yuklu ? <span className="cip"><Meta items={[`${sayiTr(k.epias_saat)} EPİAŞ saati`, `${sayiTr(k.ortak_saat)} ortak`, `üretim: ${ayarAdi(k.uretim)}`]} /></span> : undefined}>
       <div className="form-izgara">
         <label className="girdi-etiket form-tam">Saatlik detay dosyası ({ayAd(donem)})<input key={anahtar} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
         <div className="form-tam dugme-sira"><button className="dugme" onClick={gonder} disabled={mesgul}>{mesgul ? "Yükleniyor…" : "Yükle"}</button>
@@ -70,7 +71,7 @@ function SaatlikDetayKarti({ plantId, donem, uretim, ds }: { plantId: string; do
           </div>
           {a && (
             <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}><b>Fark ayrıştırması ({sayiTr(a.edt_farki_saat ?? 0)} saatte dengesizlik tutarı farklı, {sayiTr(a.uyumlu_saat ?? 0)} uyumlu):</b>{" "}
-              {a.fiyat_karsilastirildi ? `${sayiTr(a.fiyat_farki_saat)} saatte fiyat (PTF/SMF)` : "fiyat karşılaştırılmadı"}; {a.uretim_karsilastirildi ? `${sayiTr(a.uretim_farki_saat)} saatte üretim (UEVM ↔ PVQuant ${k.uretim === "sayac" ? "sayaç" : "SCADA"})` : "üretim karşılaştırılmadı (UEVM sütunu yok)"};{" "}
+              {a.fiyat_karsilastirildi ? `${sayiTr(a.fiyat_farki_saat)} saatte fiyat (PTF/SMF)` : "fiyat karşılaştırılmadı"}; {a.uretim_karsilastirildi ? `${sayiTr(a.uretim_farki_saat)} saatte üretim (UEVM ↔ PVQuant ${ayarAdi(k.uretim)})` : "üretim karşılaştırılmadı (UEVM sütunu yok)"};{" "}
               {a.program_karsilastirildi ? `${sayiTr(a.program_farki_saat)} saatte program (BUDÜP ↔ PVQuant programı)` : "program karşılaştırılmadı (BUDÜP sütunu yok)"};{" "}
               {a.pozisyon_karsilastirildi ? `${sayiTr(a.pozisyon_farki_saat ?? 0)} saatte dengesizlik miktarı (EDM ↔ PVQuant sapması: pozisyon / ikili anlaşma / DSG payı)` : "dengesizlik miktarı karşılaştırılmadı (EDM sütunu yok)"};{" "}
               {sayiTr(a.yuvarlama_saat ?? 0)} saatte yuvarlama; {sayiTr(a.kural_farki_saat)} saatte girdiler eşitken tutar farklı (kural / sistem yönü / hesap). <span className="soluk">{a.not}</span></p>)}
@@ -190,8 +191,8 @@ export function Mutabakat({ plantId }: { plantId: string }) {
             return (<>
           <ul className="not-listesi t-ikincil">
             <li><b>Kapsam:</b> {sayiTr(m.pvquant.saat)}{m.pvquant.beklenen_saat ? ` / ${sayiTr(m.pvquant.beklenen_saat)} saat` : " saat"}{m.pvquant.son_saat ? `; son üretim verisi ${m.pvquant.son_saat}` : ""}{m.pvquant.hesaplanamayan_saat ? `; ${sayiTr(m.pvquant.hesaplanamayan_saat)} saat hesaplanamadı` : ""}</li>
-            <li><b>Üretim:</b> {sayacla && uk ? <>{sayiTr(uk.sayac_olculmus_saat + uk.sayac_tahmini_saat)} saat sayaç ({sayiTr(uk.sayac_olculmus_saat)} ölçülmüş{uk.sayac_tahmini_saat ? `, ${sayiTr(uk.sayac_tahmini_saat)} tahmini` : ""}){uk.scada_saat ? `, ${sayiTr(uk.scada_saat)} saat SCADA (sayaç satırı olmayan saatler)` : ""}{uk.sayac_kullanilmayan_saat ? `; ${sayiTr(uk.sayac_kullanilmayan_saat)} sayaç saati SCADA satırı olmadığından hesaba girmedi` : ""}</>
-              : <>SCADA ölçümü, {sayiTr(m.pvquant.saat)} saat{uk?.secim === "sayac" ? " (sayaç seçili ama dönemde sayaç verisi yok)" : ""}{sy?.yuklu ? `; Sayaç sayfasında ${sayiTr(sy.yuklu)} / ${sayiTr(sy.toplam_saat)} saat sayaç verisi var, hesaba girmedi` : ""}</>}</li>
+            <li><b>Üretim:</b> {sayacla && uk ? <>{sayiTr(uk.sayac_olculmus_saat + uk.sayac_tahmini_saat)} saat sayaç ({sayiTr(uk.sayac_olculmus_saat)} ölçülmüş{uk.sayac_tahmini_saat ? `, ${sayiTr(uk.sayac_tahmini_saat)} tahmini` : ""}){uk.scada_saat ? `, ${sayiTr(uk.scada_saat)} saat tesis ölçümü (sayaç satırı olmayan saatler)` : ""}{uk.sayac_kullanilmayan_saat ? `; ${sayiTr(uk.sayac_kullanilmayan_saat)} sayaç saati ölçüm satırı olmadığından hesaba girmedi` : ""}{uk.kaynak_etiket ? `; kaynak: ${uk.kaynak_etiket}` : ""}</>
+              : <>{olcumBeyani(uk)}, {sayiTr(m.pvquant.saat)} saat{uk?.secim === "sayac" ? " (sayaç seçili ama dönemde sayaç verisi yok)" : ""}{sy?.yuklu ? `; Sayaç sayfasında ${sayiTr(sy.yuklu)} / ${sayiTr(sy.toplam_saat)} saat sayaç verisi var, hesaba girmedi` : ""}</>}</li>
             <li><b>Program:</b> {m.pvquant.bildirilen_saat ? `${sayiTr(m.pvquant.bildirilen_saat)} saat bildirilen KGÜP${m.pvquant.bildirilen_saat < m.pvquant.saat ? `, ${sayiTr(m.pvquant.saat - m.pvquant.bildirilen_saat)} saat PVQuant önerisi` : ""}` : "PVQuant önerisi (bildirilen KGÜP yüklü değil)"}</li>
             <li><b>Fiyat:</b> {m.pvquant.senaryo_saat ? `${sayiTr(m.pvquant.senaryo_saat)} saatte senaryo fiyatı (EPİAŞ verisi yok)` : "EPİAŞ saatlik PTF, SMF ve sistem yönü"}</li>
             {bil && <li><b>Bildirim sürümü:</b> {surumDurumu(bil)}{sd?.durum === "takvimden_once" ? ` (resmî yayın en erken ${sd.beklenen_tarih.split("-").reverse().join(".")})` : ""}</li>}
@@ -200,12 +201,12 @@ export function Mutabakat({ plantId }: { plantId: string }) {
           {m.program_notu && <p className="form-not t-ikincil" style={{ marginTop: 8, color: "var(--uyari-metin)" }}>{m.program_notu}</p>}
           {m.eylem && <p className="form-not t-ikincil" style={{ marginTop: 8 }}><b>Ne yapmalı:</b> {m.eylem}</p>}
           <details className="aciklama" style={{ marginTop: 10 }}>
-            <summary>Ayrıntılar: kural sürümü, güvenilirlik nedenleri, sayaç ile SCADA, sürüm takvimi</summary>
+            <summary>Ayrıntılar: kural sürümü, güvenilirlik nedenleri, sayaç ile tesis ölçümü, sürüm takvimi</summary>
             {m.pvquant.kural_surumu && <p style={{ margin: "6px 0 0" }}><b>Kural sürümü:</b> {m.pvquant.kural_surumu}{m.pvquant.kupst_kaynak ? <>; KÜPST katsayıları: {m.pvquant.kupst_kaynak}{m.pvquant.kupst_gecersiz_kilma ? <span style={{ color: "var(--uyari-metin)" }}> — resmî tablo yerine santral ayarındaki değer kullanıldı, EPİAŞ ile fark buradan doğabilir</span> : null}</> : null}</p>}   {/* v2.541: kupst_kaynak */}
             {g.nedenler.length > 0 && <p style={{ margin: "6px 0 0" }}><b>{g.etiket}:</b> {g.nedenler.join("; ")}</p>}
-            <p style={{ margin: "6px 0 0" }}><b>Üretim kaynağı:</b> {sayacla ? "Sayaç dosyasının uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz; sayaç satırı olmayan saatlerde SCADA kullanılır (Doğruluk sayfasındaki 90 günlük hesap SCADA ile kalır)." : "SCADA brüt üretimdir, EPİAŞ uzlaştırmaya esas sayaç verisi (UEVM) değildir; sayaç net veriştir. Hesabı sayaçla görmek için yukarıdan «üretim: sayaç» seçin ya da Sayaç sayfasında kalıcı ayarlayın."}
-              {uk?.kiyas && uk.kiyas.edt_net_fark_tl != null ? <> Aynı dönem SCADA ile hesaba göre: dengesizlik neti {uk.kiyas.edt_net_fark_tl >= 0 ? "+" : "−"}{sayiTr(Math.abs(uk.kiyas.edt_net_fark_tl), 2)} TL ({uk.kiyas.edt_net_fark_tl >= 0 ? "sayaçla daha lehte" : "sayaçla daha aleyhte"}){uk.kiyas.kupst_fark_tl ? <>, KÜPST borcu {uk.kiyas.kupst_fark_tl >= 0 ? "+" : "−"}{sayiTr(Math.abs(uk.kiyas.kupst_fark_tl), 2)} TL ({uk.kiyas.kupst_fark_tl >= 0 ? "daha aleyhte" : "daha lehte"})</> : null}.</> : null}
-              {sy?.yuklu && sy.olc_fark_pct != null ? <> Ölçülmüş saatlerde sayaç − SCADA {sy.olc_fark_pct < 0 ? "−" : "+"}{yuzdeTr(Math.abs(sy.olc_fark_pct), 1)}.</> : null}</p>
+            <p style={{ margin: "6px 0 0" }}><b>Üretim kaynağı:</b> {sayacla ? "Sayaç dosyasının uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz; sayaç satırı olmayan saatlerde tesis ölçümü kullanılır (Doğruluk sayfasındaki 90 günlük hesap tesis ölçümüyle kalır)." : `${scadaMi(uk) ? "SCADA brüt üretimdir, EPİAŞ uzlaştırmaya esas sayaç verisi (UEVM) değildir; sayaç net veriştir. " : ""}Hesabı sayaçla görmek için yukarıdan «üretim: sayaç» seçin ya da Sayaç sayfasında kalıcı ayarlayın.`}
+              {uk?.kiyas && uk.kiyas.edt_net_fark_tl != null ? <> Aynı dönem tesis ölçümüyle hesaba göre: dengesizlik neti {uk.kiyas.edt_net_fark_tl >= 0 ? "+" : "−"}{sayiTr(Math.abs(uk.kiyas.edt_net_fark_tl), 2)} TL ({uk.kiyas.edt_net_fark_tl >= 0 ? "sayaçla daha lehte" : "sayaçla daha aleyhte"}){uk.kiyas.kupst_fark_tl ? <>, KÜPST borcu {uk.kiyas.kupst_fark_tl >= 0 ? "+" : "−"}{sayiTr(Math.abs(uk.kiyas.kupst_fark_tl), 2)} TL ({uk.kiyas.kupst_fark_tl >= 0 ? "daha aleyhte" : "daha lehte"})</> : null}.</> : null}
+              {sy?.yuklu && sy.olc_fark_pct != null ? <> Ölçülmüş saatlerde sayaç − tesis ölçümü {sy.olc_fark_pct < 0 ? "−" : "+"}{yuzdeTr(Math.abs(sy.olc_fark_pct), 1)}.</> : null}</p>
             {sd && <p style={{ margin: "6px 0 0", color: sd.durum === "takvimden_once" ? "var(--uyari-metin)" : undefined }}><b>Sürüm:</b> {sd.aciklama}</p>}
           </details>
           {m.itiraz && <details className="aciklama" style={{ marginTop: 6 }}>   {/* v2.538 (EK-3 DK-557/DK-395): itiraz süreleri ve geriye dönük düzeltme penceresi */}
@@ -256,7 +257,7 @@ export function Mutabakat({ plantId }: { plantId: string }) {
         <Secici className="girdi" value={surum ?? ""} onChange={(e) => setSurum(e.target.value || null)} aria-label="Bildirim sürümü">
           <option value="">son yüklenen sürüm</option>{o.surumler.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici>
         <Secici className="girdi" style={{ maxWidth: "calc(100vw - 48px)" }} value={uretim ?? ""} onChange={(e) => setUretim(e.target.value || null)} aria-label="Üretim girdisi" title="Yeniden hesapta gerçekleşen üretimin kaynağı. «Santral ayarı» Sayaç sayfasındaki kalıcı seçimdir; öbür ikisi bu sayfada geçici görünümdür (ayarla aynı olan seçenek aynı sonucu verir).">
-          <option value="">üretim: santral ayarı — {o.uretim_ayari === "sayac" ? "sayaç" : "SCADA"}</option>{o.uretim_secenekleri.map((s) => <option key={s.kod} value={s.kod}>üretim: {s.kod === "sayac" ? "sayaç, yüklü saatlerde" : "SCADA"} (geçici)</option>)}</Secici></span>}>
+          <option value="">üretim: santral ayarı — {ayarAdi(o.uretim_ayari)}</option>{o.uretim_secenekleri.map((s) => <option key={s.kod} value={s.kod}>üretim: {s.kod === "sayac" ? "sayaç, yüklü saatlerde" : ayarAdi(s.kod, o.uretim_secenekleri)} (geçici)</option>)}</Secici></span>}>
       <div className="akis">
       <section className="bolum">
       <div className="ozet-bas">Dönem özeti<span className="sag">{donemEtiket(m.donem)}</span></div>   {/* ortak biçim «Ekim 2026»; ayAd («10.2026») seçicide kalır */}

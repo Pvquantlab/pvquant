@@ -80,11 +80,11 @@ export function veriDurumuMetni(d: { kod: string; etiket: string; yas_saat?: num
 }
 
 /** T4.3 (19.12.2026, F-03): üst şerit tazelik durumu — TEK kural; renk tek başına bilgi taşımaz, metin aynı durumu söyler.
- *  Öncelik: SCADA yok → günlük kesinti (> 2 gün) → saatlik tazelik (API sözlüğü veri_durumu; Paket 6: sözlük veriDurumuTuru) → tazelik bilgisi yok (eski API) → güncel.
+ *  Öncelik: ölçüm yok → günlük kesinti (> 2 gün) → saatlik tazelik (API sözlüğü veri_durumu; Paket 6: sözlük veriDurumuTuru) → tazelik bilgisi yok (eski API) → güncel.
  *  Açık alarmlar ayrı göstergedir (zil); burada karışmaz. */
 export type TazelikDurumu = { kod: "yok" | "kesinti" | "gecikmis" | "gelecek" | "bilgi_eksik" | "guncel"; sinif: "nokta-isik--yok" | "nokta-isik--gecikti" | "nokta-isik--saglikli"; metin: string };
 export function tazelikDurumu(sg: { son_scada: string | null; son_scada_iso?: string | null; kesinti_gun: number | null; veri_durumu?: { kod: string; etiket: string; yas_saat: number | null } | null }, simdiMs: number = Date.now()): TazelikDurumu {
-  if (sg.son_scada === null) return { kod: "yok", sinif: "nokta-isik--yok", metin: "SCADA verisi henüz yüklenmedi" };
+  if (sg.son_scada === null) return { kod: "yok", sinif: "nokta-isik--yok", metin: "Ölçüm verisi henüz yüklenmedi" };   // YH-003: ölçüm yokken kaynak adı yazılmaz
   if (sg.kesinti_gun !== null && sg.kesinti_gun > 2) return { kod: "kesinti", sinif: "nokta-isik--gecikti", metin: `${sg.kesinti_gun} gündür yeni veri yok` };
   const v = sg.veri_durumu;
   // F-15: ham zaman şimdiden ilerideyse sözlük ne derse desin (ya da hiç gelmese de) sağlıklı gösterilmez

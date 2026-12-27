@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, ornekKip } from "../../../api/client";
 import type { FinansalEtki as FinansalEtkiT, KuralSicil, SayacRevizyonlar, YenidenUretim } from "../../../api/types";
 import { dayanakMetni, sicilDegerYaz, tlIsaretli, yururlukte } from "../../../lib/finansMetin";
+import { ayarAdi } from "../../../lib/olcumKaynagi";   // YH-003: santral ayarının ekrandaki adı; fiilî kaynak kaynak_etiket'te
 import { donemEtiket } from "../../../lib/donem";
 import { gunYaz, sonGunYaz } from "../../../lib/bicim";
 import { HesapDurumu, Kart, Katla, SatirlarIskeleti, sayiTr } from "../parcalar";
@@ -51,7 +52,7 @@ export function MutabakatSekmesi({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) 
           </Kart>
           <Kart baslik={KART.koken.baslik} alt={KART.koken.alt}>
             <dl className="kunye fem-kunye">
-              <div><dt>Ölçüm</dt><dd>{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.sinir_etiket}<span className="kunye-not">santral ayarı: {u.gerceklesen.ayar_etiketi ?? u.gerceklesen.secim_etiket}{m.girdi?.olcum ? `; ${sayiTr(m.girdi.olcum.saat)} saat` : ""}{m.girdi?.olcum?.son_alinma ? `, son geliş ${saatYaz(m.girdi.olcum.son_alinma)}` : ""}</span></dd></div>
+              <div><dt>Ölçüm</dt><dd>{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.sinir_etiket}<span className="kunye-not">santral ayarı: {u.gerceklesen.ayar_ad ?? ayarAdi(u.gerceklesen.secim)}{m.girdi?.olcum ? `; ${sayiTr(m.girdi.olcum.saat)} saat` : ""}{m.girdi?.olcum?.son_alinma ? `, son geliş ${saatYaz(m.girdi.olcum.son_alinma)}` : ""}</span></dd></div>
               <div><dt>Program</dt><dd>{u.planlanan.kaynak_etiket}<span className="kunye-not">{sayiTr(u.planlanan.bildirilen_saat)} saat bildirilen, {sayiTr(u.planlanan.oneri_saat)} saat öneri</span></dd></div>
               <div><dt>Fiyat</dt><dd>{m.girdi?.fiyat?.itibariyle ? `${saatYaz(m.girdi.fiyat.itibariyle)} itibarıyla geçerli sürüm` : "hesap anındaki fiyatlar"}<span className="kunye-not">{sayiTr(uz.fiyat.epias_saat)} saat EPİAŞ{uz.fiyat.senaryo_saat ? `, ${sayiTr(uz.fiyat.senaryo_saat)} saat senaryo` : ""}{uz.fiyat.yon_eksik_saat ? `, ${sayiTr(uz.fiyat.yon_eksik_saat)} saat yön verisi yok` : ""}</span></dd></div>
               <div><dt>Kayıt</dt><dd>{hesapZamani} <HesapDurumu d={m.hesap_durumu} /></dd></div>
@@ -82,7 +83,7 @@ export function MutabakatSekmesi({ o, ctx }: { o: FinansalEtkiT; ctx: Baglam }) 
             <dl className="kunye fem-kunye">
               <div><dt>Dönem</dt><dd>{donemEtiket(o.donem.kod)}<span className="kunye-not">{gunYaz(o.donem.bas)} – {sonGunYaz(o.donem.bit)}{(o.donem.suruyor ?? o.donem.kirpildi) && "; süren dönem, bugüne kadar"}</span></dd></div>
               <div><dt>Hesap durumu</dt><dd>{hesapZamani}<span className="kunye-not">{o.kayitli ? "kayıtlı sonuç; yeni hesap yeni kayıt olur, eski kayıt silinmez" : "kaydedilmedi"}</span></dd></div>
-              <div><dt>Üretim girdisi</dt><dd>{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.secim_etiket}<span className="kunye-not">santral ayarı: {u.gerceklesen.ayar_etiketi ?? u.gerceklesen.secim_etiket}</span></dd></div>
+              <div><dt>Üretim girdisi</dt><dd>{u.gerceklesen.kaynak_etiket ?? u.gerceklesen.sinir_etiket}<span className="kunye-not">santral ayarı: {u.gerceklesen.ayar_ad ?? ayarAdi(u.gerceklesen.secim)}</span></dd></div>
               <div><dt>Program</dt><dd>{u.planlanan.kaynak_etiket}</dd></div>
               <div><dt>Fiyat</dt><dd>{uz.fiyat.senaryo_saat > 0 ? `${sayiTr(uz.fiyat.epias_saat)} saat EPİAŞ, ${sayiTr(uz.fiyat.senaryo_saat)} saat senaryo` : "EPİAŞ saatlik PTF, SMF ve sistem yönü"}</dd></div>
               <div><dt>Uzlaştırma kuralı</dt><dd><span className="kimlik">{m.kural_surumu_tam ?? uz.kural_surumu ?? "—"}</span></dd></div>

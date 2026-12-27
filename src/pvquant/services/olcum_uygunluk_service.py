@@ -45,6 +45,77 @@ def veri_kaynagi(olcum: pd.DataFrame | None, kaynak: str = "scada") -> str:
 SAYAC_OLCULMUS = "olculmus"
 SURUM = "2026-11-10"
 
+# YH-003 (27.12.2026; kapsamlı ürün denetimi G7-B03, G8-B02, X1-Y08, V2-Y02) — gerçekleşen üretim serisinin FİİLÎ kaynağı TEK sözlükten.
+# kod → (kısa ad, beyan). Kısa ad ekranda serinin adıdır (sütun, kart başlığı, girdi satırı); beyan veri kaynağı satırıdır.
+# Santral ayarı (params_json.uzlastirma_girdi; dengesizlik_service.AYAR_ADI) AYRI bir şeydir: ayar «scada» iken satırlar EPİAŞ Şeffaflık'tan
+# gelebilir. «… SCADA değil» beyanı dürüstlük beyanıdır; metni değiştirilmez (tests/test_olcum_kaynagi.py).
+OLCUM_KAYNAGI = {
+    "epias": ("EPİAŞ Şeffaflık", "EPİAŞ Şeffaflık gerçekleşen üretim (kamuya açık; uzlaştırmaya esas; SCADA değil)"),
+    "scada": ("SCADA", "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)"),
+    "sayac": ("sayaç dosyası", "sayaç dosyası (yüklenen; uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz)"),
+    "yok": ("ölçüm yok", "ölçüm yok"),
+}
+
+
+def kaynak_kodu(veri: str | None, sayac_saat: int = 0, olcum_saat: int = 0, olcum_var: bool = False) -> str:
+    """SAF. Fiilî kaynak kodu: karisik | sayac | epias | scada | yok. `veri`: ölçüm satırlarının kaynağı (`veri_kaynagi` / `fiili_kaynak`:
+    epias | scada | yok | None); `sayac_saat`: hesaba sayaçtan giren saat; `olcum_saat`: ölçüm tablosundan giren saat; `olcum_var`: seride ölçüm var mı.
+    Sıra Finansal etki'nin 02.12.2026 kuralıdır (F3): sayaç + ölçüm → karışık; yalnız sayaç → sayaç; satırlar epias → epias; ölçüm varsa scada."""
+    if sayac_saat and olcum_saat:
+        return "karisik"
+    if sayac_saat:
+        return "sayac"
+    if veri == "epias":
+        return "epias"
+    return "scada" if (olcum_var and veri != "yok") else "yok"
+
+
+def kaynak_bilgisi(veri: str | None, sayac_saat: int = 0, olcum_saat: int = 0, olcum_var: bool = False) -> dict:
+    """SAF. Yanıtlara eklenen üçlü: kaynak_kod, kaynak_ad (kısa ad), kaynak_etiket (beyan). Karışıkta saat sayıları etikete yazılır."""
+    kod = kaynak_kodu(veri, sayac_saat, olcum_saat, olcum_var)
+    if kod == "karisik":
+        olcum_ad = OLCUM_KAYNAGI["epias" if veri == "epias" else "scada"][0]
+        sayac_ad = OLCUM_KAYNAGI["sayac"][0]
+        return {"kaynak_kod": kod, "kaynak_ad": f"{sayac_ad} + {olcum_ad}",
+                "kaynak_etiket": f"{sayac_ad} ({int(sayac_saat)} saat) + {olcum_ad} ({int(olcum_saat)} saat)"}
+    ad, etiket = OLCUM_KAYNAGI[kod]
+    return {"kaynak_kod": kod, "kaynak_ad": ad, "kaynak_etiket": etiket}
+
+
+def sayimdan_veri_kaynagi(n: int, n_kaynakli: int, n_epias: int) -> str:
+    """SAF. Satır sayımından ölçüm satırlarının kaynağı — `veri_kaynagi` ile aynı kural: kaynağı yazılı satırların TAMAMI 'epias' ise 'epias';
+    hiç satır yoksa 'yok'; aksi hâlde 'scada' (tesis ölçümü: dosya ya da canlı bağlantı)."""
+    if not n:
+        return "yok"
+    return "epias" if (n_kaynakli and n_epias == n_kaynakli) else "scada"
+
+
+def fiili_kaynak(tenant_id, plant_id, bas: datetime | None = None, bit: datetime | None = None) -> str:
+    """DB (yalnız okur, tek sayım): [bas, bit) aralığındaki ölçüm satırlarının kaynağı — epias | scada | yok. Aralık verilmezse santralin bütün satırları.
+    Hesap yolunda ÇAĞRILMAZ (portföy sorgu sayısı değişmez); yalnız ekran yanıtının sınırında kullanılır."""
+    from sqlalchemy import text
+
+    from pvquant.db import tenant_baglami
+    sql = "SELECT count(*), count(kaynak), count(*) FILTER (WHERE kaynak = 'epias') FROM scada_hourly WHERE plant_id = CAST(:p AS uuid)"
+    prm: dict = {"p": str(plant_id)}
+    if bas is not None:
+        sql += " AND ts_utc >= :a"; prm["a"] = bas
+    if bit is not None:
+        sql += " AND ts_utc < :b"; prm["b"] = bit
+    with tenant_baglami(tenant_id) as s:
+        n, nk, ne = s.execute(text(sql), prm).one()
+    return sayimdan_veri_kaynagi(int(n or 0), int(nk or 0), int(ne or 0))
+
+
+def fiili_kaynak_guvenli(tenant_id, plant_id, bas: datetime | None = None, bit: datetime | None = None) -> str | None:
+    """`fiili_kaynak`; sorgu düşerse None (kaynak UYDURULMAZ: yanıtta alan yer almaz, ekran «ölçüm» yazar). Yanıtı asla düşürmez."""
+    import logging
+    try:
+        return fiili_kaynak(tenant_id, plant_id, bas, bit)
+    except Exception as e:   # noqa: BLE001 — gösterge; yanıt sözleşmesi korunur
+        logging.getLogger("pvquant.api").warning("fiili kaynak okunamadı: %s", e)
+        return None
+
 
 def olay_turleri() -> list[str]:
     """Üretimi etkileyen olay türleri: EAK'yi düşüren ya da kullanılabilirlik istisnası olanlar (uzaktan açma hariç)."""

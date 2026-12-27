@@ -25,6 +25,7 @@ const DOSYALAR = [
   "features/sayfalar/finans/grafik/yerlesim.ts",   // YH-002: grafik yerleşim hesabı
   "lib/finansMetin.ts", "lib/finansMercek.ts", "lib/finansRisk.ts",
   "lib/uzlastirmaKalem.ts",   // YH-004 (26.12.2026): Doğruluk › Uzlaştırma kalemleri adları
+  "lib/olcumKaynagi.ts",   // YH-003 (27.12.2026): gerçekleşen üretim serisinin ekrandaki adı
   // Faz 3 tur 2 P7 (04.12.2026): Portföy dört alan (Portfoy.tsx kaldırıldı)
   "features/sayfalar/portfoy/AlanUst.tsx", "features/sayfalar/portfoy/GenelBakis.tsx", "features/sayfalar/portfoy/RiskProgram.tsx", "features/sayfalar/portfoy/NetlesmeMaliyet.tsx",
   "features/sayfalar/portfoy/UyelikSozlesme.tsx", "features/sayfalar/portfoy/UyelikCekmecesi.tsx", "features/sayfalar/portfoy/KgupHazirlik.tsx", "features/sayfalar/portfoy/ortak.tsx",

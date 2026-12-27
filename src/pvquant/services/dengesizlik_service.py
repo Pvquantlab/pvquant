@@ -77,6 +77,10 @@ def _pj(v) -> dict:
 
 
 URETIM_SECENEKLERI = {"scada": "SCADA ölçümü", "sayac": "sayaç verisi (yüklü saatlerde; kalan saatler SCADA)"}   # v2.526 (P4a-2)
+# YH-003 (27.12.2026): santral ayarının EKRANDAKİ adı kaynaktan bağımsızdır (ürün sahibi kararı: «tesis ölçümü»); ayar «scada» iken satırlar
+# EPİAŞ Şeffaflık'tan gelebilir. Fiilî kaynak ayrı alanlardadır (olcum_uygunluk_service.OLCUM_KAYNAGI). URETIM_SECENEKLERI aylık PDF ve
+# şablon raporun bastığı etikettir; bu işte değişmez (rapor özeti kalkanı).
+AYAR_ADI = {"scada": "tesis ölçümü", "sayac": "sayaç verisi (yüklü saatlerde; kalan saatlerde tesis ölçümü)"}
 
 
 def uretim_secimi(pj) -> str:
@@ -85,12 +89,31 @@ def uretim_secimi(pj) -> str:
     return v if v in URETIM_SECENEKLERI else "scada"
 
 
-def uretim_kunyesi(secim: str, kaynak=None) -> dict:
+def uretim_kunyesi(secim: str, kaynak=None, veri_kaynagi: str | None = None) -> dict:
     """T4.6 (B3): hesabın üretim kaynağı künyesi — seçim (scada | sayac), etiketi ve saat sayımı (sayaç ölçülmüş / sayaç tahmini / SCADA).
-    `kaynak`: hesaba giren saatlerin uretim_kaynak değerleri (boş/None → sayım 0). Döküm ve simülasyon aynı künyeyi taşır."""
+    `kaynak`: hesaba giren saatlerin uretim_kaynak değerleri (boş/None → sayım 0). Döküm ve simülasyon aynı künyeyi taşır.
+    YH-003: `veri_kaynagi` verilmezse künye ESKİ biçimiyle döner (hesap yolu ve kayıtlı sonuçlar değişmez); verilirse (epias | scada | yok)
+    `fiili_kaynak_ekle` ile ayarın ekrandaki adı ve fiilî kaynak üçlüsü eklenir."""
     k = pd.Series(list(kaynak) if kaynak is not None else [], dtype=object)
-    return {"secim": secim, "etiket": URETIM_SECENEKLERI[secim], "sayac_olculmus_saat": int((k == "sayac_olculmus").sum()),
-            "sayac_tahmini_saat": int((k == "sayac_tahmini").sum()), "scada_saat": int((k == "scada").sum())}
+    uk = {"secim": secim, "etiket": URETIM_SECENEKLERI[secim], "sayac_olculmus_saat": int((k == "sayac_olculmus").sum()),
+          "sayac_tahmini_saat": int((k == "sayac_tahmini").sum()), "scada_saat": int((k == "scada").sum())}
+    return uk if veri_kaynagi is None else fiili_kaynak_ekle(uk, veri_kaynagi)
+
+
+def fiili_kaynak_ekle(uk: dict, veri_kaynagi: str | None) -> dict:
+    """YH-003. SAF: üretim künyesine ayarın ekrandaki adını (`ayar_ad`), ölçüm tablosundan giren saati (`olcum_saat` = scada_saat) ve — ölçüm
+    satırlarının kaynağı biliniyorsa — fiilî kaynak üçlüsünü ekler. Alan silmez; kaynak bilinmiyorsa uydurmaz (ekran «ölçüm» yazar).
+    Yalnız ekran yanıtının sınırında çağrılır (mutabakat_service.ozet)."""
+    from pvquant.services import olcum_uygunluk_service as _ou
+    if uk.get("secim") in AYAR_ADI:
+        uk["ayar_ad"] = AYAR_ADI[uk["secim"]]
+    if "scada_saat" not in uk:
+        return uk
+    olcum = int(uk.get("scada_saat") or 0); sayac = int(uk.get("sayac_olculmus_saat") or 0) + int(uk.get("sayac_tahmini_saat") or 0)
+    uk["olcum_saat"] = olcum
+    if veri_kaynagi is not None:
+        uk.update(_ou.kaynak_bilgisi(veri_kaynagi, sayac, olcum, bool(sayac or olcum)))
+    return uk
 
 
 def _uretim_izi(secim: str, df) -> dict:

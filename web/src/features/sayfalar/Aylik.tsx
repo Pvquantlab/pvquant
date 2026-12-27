@@ -11,6 +11,7 @@ import { raporBiyik, raporCubukEkseni, raporDegerEkseni, raporDegerEtiketi, rapo
 import { GrafikIskeleti, Kart, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, Sayfa, sayiTr, isiTonu, isiMetni, TabloIskeleti, type IskeletSutun } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { Meta } from "../../lib/Meta";
+import { olcumAdi } from "../../lib/olcumKaynagi";   // YH-003
 
 const AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz",
                "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
@@ -392,9 +393,9 @@ export function Aylik({ plantId }: { plantId: string }) {
       </section>
       <section className="bolum">
       <div className="ozet-bas">Gerçekleşen<span className="sag">ölçümden, ay ay</span></div>
-      {o === undefined && <Kart baslik="Gerçekleşen üretim — son 12 ay (SCADA)"><GrafikIskeleti yukseklik={220} /></Kart>}
+      {o === undefined && <Kart baslik="Gerçekleşen üretim — son 12 ay"><GrafikIskeleti yukseklik={220} /></Kart>}
       {o && o.aylik.length > 0 && (
-        <Kart baslik="Gerçekleşen üretim — son 12 ay (SCADA)">
+        <Kart baslik={`Gerçekleşen üretim — son 12 ay (${olcumAdi(o.saglik.olcum_kaynagi)})`}>   {/* YH-003: serinin adı fiilî kaynaktan; «SCADA» yalnız kaynak SCADA iken */}
           {/* v2.316: iç boşluk ayı artık API'den null-mwh satırı olarak gelir (eksen
               atlamaz, çubuk çizilmez) — v2.314'ün "verisi olan" başlığı geri döndü. */}
           {/* v2.311: kapsamPct GEÇİLMİYORDU — Cubuklar'daki `!kapsamPct` kısa devresi
@@ -461,7 +462,7 @@ function aylikCerceve() {
         </section>
         <section className="bolum">
           <div className="ozet-bas">Gerçekleşen<span className="sag">ölçümden, ay ay</span></div>
-          <Kart baslik="Gerçekleşen üretim — son 12 ay (SCADA)"><GrafikIskeleti yukseklik={220} /></Kart>
+          <Kart baslik="Gerçekleşen üretim — son 12 ay"><GrafikIskeleti yukseklik={220} /></Kart>
         </section>
         <span className="gorsel-gizli" role="status" aria-live="polite">Aylık beklenti yükleniyor…</span>
       </div>

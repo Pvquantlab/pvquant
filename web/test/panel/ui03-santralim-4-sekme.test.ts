@@ -273,7 +273,7 @@ test("sayfa: dört panel yalnız etkin sekmede bağlanır; her panelin içeriği
   const [uretim, profil, veri, ayar] = [0, 1, 2, 3].map(panel);
   // 1) Üretim ve İzleme
   for (const p of ["<KpiSeridi hucreler={kpiler} />", '<Kart baslik="Saatlik üretim"', '<Parcali etiket="Gün" deger={gunSecim} onDeger={setGunSecim} secenekler={[{ kod: "bugun", ad: "Bugün" }, { kod: "yarin", ad: "Yarın" }]} />',
-    "<TahminGrafigiSecici", "forecast={grafikTahmin}", "actual={grafikGercek}", "plant={grafikSantral}", "gunes={seri.gunes}", 'className="snt-durum"', "<b>SCADA</b>", "<b>EPİAŞ</b>",
+    "<TahminGrafigiSecici", "forecast={grafikTahmin}", "actual={grafikGercek}", "plant={grafikSantral}", "gunes={seri.gunes}", 'className="snt-durum"', "<b>{olcumAdiBas(s.olcum_kaynagi)}</b>", "<b>EPİAŞ</b>",   // YH-003: seri adı fiilî kaynaktan (eskiden sabit «SCADA»)
     "href={`#kgup/${plantId}`}>Üretim programı (KGÜP) →</a>", '<Kart baslik="7 günlük görünüm"', '<Kart baslik="Hava"']) assert.ok(uretim.includes(p), `üretim: ${p}`);
   assert.match(s, /\{ etiket: "Bugün beklenen",[\s\S]{0,700}\{ etiket: "Yarın KGÜP",[\s\S]{0,500}\{ etiket: "PR · 30 gün",[\s\S]{0,700}\{ etiket: "Anlık \/ Son ölçüm",/, "dört gösterge bu sırada");
   assert.match(s, /acCapacityKw: seri\.ac_tavani_kw \?\? o\.ac_tavani_kw/, "grafiğin AC sınırı çizgisi santralin sınırından");
