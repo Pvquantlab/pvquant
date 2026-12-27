@@ -14,7 +14,9 @@ export function ornekSaglik(simdi = new Date()): SantralOzeti["saglik"] {
   // Eski örnek «guncel» kodu ve 6 saat eşiği kullanıyordu; arayüz yalnız onu sağlıklı sayınca gerçek sunucunun «taze» kodu sarı ışık yakıyordu.
   const son = ornekSonOlcum(simdi); const ham = (simdi.getTime() - son.getTime()) / 36e5; const yas = Math.round(ham * 10) / 10; const gecikmis = ham > 48;
   return { son_scada: son.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric", timeZone: PIYASA_TZ }), son_scada_iso: son.toISOString(), kesinti_gun: Math.floor(ham / 24), islenen_saat: 5781, anomali: 11737,
-    veri_durumu: { kod: gecikmis ? "gecikmis" : "taze", nitelik: gecikmis ? "gecikmis" : "olculmus", etiket: gecikmis ? `son ölçüm ${Math.floor(ham / 24)} gün önce` : "veri güncel", yas_saat: yas } };
+    veri_durumu: { kod: gecikmis ? "gecikmis" : "taze", nitelik: gecikmis ? "gecikmis" : "olculmus", etiket: gecikmis ? `son ölçüm ${Math.floor(ham / 24)} gün önce` : "veri güncel", yas_saat: yas },
+    // YH-003: örnek kip sunucu sözlüğünü üretir — örnek santralin ölçümü SCADA dosyasıdır (olcum_uygunluk_service.OLCUM_KAYNAGI["scada"])
+    olcum_kaynagi: { kaynak_kod: "scada", kaynak_ad: "SCADA", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)" } };
 }
 export const ornekOzet: SantralOzeti = {
   ad: "Konya GES", kapasite_kwp: 4514, ac_tavani_kw: 3560,
@@ -241,7 +243,7 @@ const _ornekFinansOlustur = (D: ReturnType<typeof ornekDonem>, simdi: Date, sonO
   return {
     donem: D, kayitli: !D.kirpildi, hesap_zamani: hesapZamani,
     uretim: { planlanan: { mwh: planMwh, saat: S, kaynak: "karisik", kaynak_etiket: "bildirilen KGÜP ve PVQuant önerisi", bildirilen_saat: bildirilen, oneri_saat: oneri, yok_saat: 0, tamamlanan_saat: eksik },
-      gerceklesen: { mwh: olcVar ? olcMwh : null, saat: olculen, beklenen_saat: S, secim: "scada", secim_etiket: "SCADA ölçümü", sinir: "plant_gross_ac", sinir_etiket: "tesis brüt AC (SCADA)", kaynak_saat: { scada: olculen }, kaynak_kod: "scada", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)", ayar_etiketi: "SCADA ölçümü",
+      gerceklesen: { mwh: olcVar ? olcMwh : null, saat: olculen, beklenen_saat: S, secim: "scada", secim_etiket: "SCADA ölçümü", sinir: "plant_gross_ac", sinir_etiket: "tesis brüt AC (SCADA)", kaynak_saat: { scada: olculen }, kaynak_kod: "scada", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)", ayar_etiketi: "SCADA ölçümü", kaynak_ad: "SCADA", ayar_ad: "tesis ölçümü",   // YH-003: sunucu sözlüğünün yeni alanları
         kapsama: { beklenen_saat: S, olculdu_saat: olculen, kapsama_pct: S ? _r1(100 * olculen / S) : null, dislanan } },
       tahmin: { mwh: tahMwh, saat: S, etiket: "gün öncesi tahmin (P50)" },
       sapma: { mwh: olcVar ? sapma : null, pct: olcVar ? pct : null, yon: !olcVar ? null : sapma < 0 ? "eksik" : sapma > 0 ? "fazla" : "dengede", ortak_saat: ortak, etiket: "gerçekleşen − program (artı = fazla üretim)", tahmine_gore_mwh: tahmineGore, tahmin_ortak_saat: ortak,

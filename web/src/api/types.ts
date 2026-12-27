@@ -36,8 +36,13 @@ export interface SantralOzeti {
   saglik: { son_scada: string | null; son_scada_iso?: string | null;   /* G2 Y-2 (21.11): ham ISO — gün kıyası için (son_scada Türkçe metindir) */
             kesinti_gun: number | null;
             islenen_saat: number; anomali: number;
-            veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null } | null };   // v2.605 (F4-K): tazelik rozeti, ortak sözlük
+            veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null } | null;   // v2.605 (F4-K): tazelik rozeti, ortak sözlük
+            /** YH-003: gerçekleşen üretim serisinin fiilî kaynağı (eski sunucuda yok → ekran «ölçüm» yazar). Alan adı `son_scada` sözleşmedir; seri SCADA olmayabilir. */
+            olcum_kaynagi?: OlcumKaynagi | null };
 }
+/** YH-003 (27.12.2026): gerçekleşen üretim serisinin FİİLÎ kaynağı — sunucunun tek sözlüğünden (epias | scada | sayac | karisik | yok).
+ *  Ekran adı `lib/olcumKaynagi` ile okunur; web kaynak adı gömmez. */
+export interface OlcumKaynagi { kaynak_kod?: string | null; kaynak_ad?: string | null; kaynak_etiket?: string | null }
 
 /** /pr yaniti — v2.249 (IEC 61724-1, olcumden; POA yoksa 'poa_yok'). */
 /** v2.641: PR kartı (isinim_uyari: yalnız GHI beyanında — PR düzlem-içi sütuna dayanır). */
@@ -699,6 +704,7 @@ export interface SayacGun { gun: string; scada_kwh: number | null; sayac_kwh: nu
 /** toplam çifti: fark = sayaç − SCADA; yüzde SCADA toplamına oranla */
 export interface SayacKiyas { saat: number; scada_kwh: number | null; sayac_kwh: number | null; fark_kwh: number | null; fark_pct: number | null }
 export interface SayacFark { pencere_gun: number; bas: string; bit: string; gunler: SayacGun[];
+  /** YH-003: kıyasın ölçüm tarafının fiilî kaynağı; `scada_kwh`, `saat_scada` … alan adları sözleşmedir, seri SCADA olmayabilir */ olcum_kaynagi?: OlcumKaynagi | null;
   /** yalnız ölçülmüş sayaç saatleri ↔ tahmini/doldurulmuş dâhil bütün ortak saatler; kapsam = ortak saat / pencere */
   olculmus: SayacKiyas; tahmini_dahil: SayacKiyas; kapsam: { pencere_saat: number; ortak_saat: number; ortak_pct: number | null; yalniz_scada_saat: number; yalniz_sayac_saat: number; ikisi_de_yok_saat: number };
   toplam: { scada_kwh: number; sayac_kwh: number; ortak_scada_kwh: number | null; ortak_sayac_kwh: number | null; saat_scada: number; saat_sayac: number; saat_ortak: number; saat_tahmini: number; fark_kwh: number | null; fark_pct: number | null };
@@ -726,9 +732,10 @@ export interface SayacAyar { sayac_turu?: string | null; scada_durum?: string | 
   /** v2.526 (P4a-2): uzlaştırma yeniden hesabında gerçekleşen üretim kaynağı */ uzlastirma_girdi?: "scada" | "sayac" | null }
 export interface SayacOzet { bugun: string; pencere_gun: number; segment: string | null; ayar: Required<SayacAyar>; gelis: SayacGelis; fark: SayacFark; scada: SayacScada | null; scada_notu: string | null; yuklemeler: SayacYukleme[];
   kaynaklar: { kod: SayacKaynak; etiket: string }[]; nitelikler: { kod: SayacNitelik; etiket: string }[]; sayac_turleri: { kod: string; etiket: string }[]; scada_durumlari: { kod: string; etiket: string }[];
-  uretim_secenekleri: { kod: "scada" | "sayac"; etiket: string }[]; not: string }
+  uretim_secenekleri: { kod: "scada" | "sayac"; etiket: string; /** YH-003: ayarın ekrandaki adı */ ad?: string }[]; not: string }
 /** v2.526 (P4a-2): yeniden hesapta üretim kaynağı sayımı ve sayaç ↔ SCADA kıyası */
-export interface UretimKaynak { secim: "scada" | "sayac"; etiket?: string; sayac_olculmus_saat: number; sayac_tahmini_saat: number; scada_saat: number; sayac_kullanilmayan_saat?: number;
+export interface UretimKaynak extends OlcumKaynagi { secim: "scada" | "sayac"; etiket?: string; sayac_olculmus_saat: number; sayac_tahmini_saat: number; scada_saat: number; sayac_kullanilmayan_saat?: number;
+  /** YH-003: ayarın ekrandaki adı ve ölçüm tablosundan giren saat (= scada_saat); fiilî kaynak OlcumKaynagi alanlarında */ ayar_ad?: string; olcum_saat?: number;
   kiyas?: { edt_net_fark_tl?: number; kupst_fark_tl?: number; scada_saat?: number; not?: string; hata?: string } | null }
 /** v2.525 (raporlama): dönem raporu (ay / çeyrek / yıl) önizlemesi ve zamanlanmış gönderim ayarı */
 export interface RaporDonem { tur: "ay" | "ceyrek" | "yil"; kod: string; bas: string; bit: string; etiket: string; kirpildi: boolean; saat: number }
@@ -778,7 +785,7 @@ export interface MutabakatItiraz { donem: string; on_bildirim_itiraz_son: string
 export interface MutabakatOzet { bugun: string;
   donemler: { donem: string; surum: string; surum_etiket: string; yukleme_id: string; zaman: string; dosya_adi: string | null; sha256?: string | null; kalem_sayisi: number; surum_kaynagi?: string | null; dosya_surum?: string | null; gecerli: boolean; surum_dogrulama: SurumDogrulama }[];
   secili: Mutabakat; surumler: { kod: string; etiket: string }[]; kalemler: { kod: string; etiket: string; hesaplanir: boolean; epys: string }[]; guvenilirlik_etiketleri: Record<string, string>;
-  uretim_ayari: "scada" | "sayac"; uretim_secenekleri: { kod: "scada" | "sayac"; etiket: string }[] }
+  uretim_ayari: "scada" | "sayac"; uretim_secenekleri: { kod: "scada" | "sayac"; etiket: string; /** YH-003: ayarın ekrandaki adı */ ad?: string }[] }
 /** v2.527 (P2b-2): EPYS saatlik detayı ↔ PVQuant dökümü eş kapsamlı kıyas */
 export interface SaatlikKiyasToplam { edt_net_epias_tl: number | null; edt_net_pvquant_tl: number; edt_net_fark_tl: number | null; edt_poz_epias_tl: number | null; edt_neg_epias_tl: number | null;
   edt_poz_pvquant_tl: number; edt_neg_pvquant_tl: number; kupst_epias_tl: number | null; kupst_pvquant_tl: number; kupst_fark_tl: number | null; uevm_mwh: number | null; gerceklesen_pvquant_mwh: number; fark_isareti: string }
@@ -1005,6 +1012,7 @@ export interface FinansUretim {
   planlanan: { mwh: number | null; saat: number; kaynak: "bildirilen" | "oneri" | "karisik" | "yok"; kaynak_etiket: string; bildirilen_saat: number; oneri_saat: number; yok_saat: number; tamamlanan_saat: number };
   gerceklesen: { mwh: number | null; saat: number; beklenen_saat: number; /** Paket 6 (F-12): dönem takvimi, henüz tamamlanmayan ve ileri tarihli saat (eski kayıtta yok) */ donem_saat?: number; bekleniyor_saat?: number; ileri_tarihli_saat?: number; secim: string; secim_etiket: string; sinir: string; sinir_etiket: string; kaynak_saat: Record<string, number>;
     /** F3 (02.12.2026): fiilî ölçüm kaynağı (epias | scada | sayac | karisik | yok) ↔ santral ayarı etiketi; eski kayıtta yok */ kaynak_kod?: string; kaynak_etiket?: string; ayar_etiketi?: string;
+    /** YH-003: fiilî kaynağın kısa adı ve ayarın ekrandaki adı («tesis ölçümü»); eski kayıtta yok */ kaynak_ad?: string; ayar_ad?: string;
     kapsama: { beklenen_saat: number; olculdu_saat: number; kapsama_pct: number | null; dislanan: Record<string, number>; donem_saat?: number; bekleniyor_saat?: number; ileri_tarihli_saat?: number } | null };
   tahmin: { mwh: number | null; saat: number; etiket: string };
   sapma: { mwh: number | null; pct: number | null; yon: "fazla" | "eksik" | "dengede" | null; ortak_saat: number; etiket: string; tahmine_gore_mwh: number | null; tahmin_ortak_saat: number;

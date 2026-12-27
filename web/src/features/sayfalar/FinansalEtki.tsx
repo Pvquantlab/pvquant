@@ -4,6 +4,7 @@ import { api, bellekten } from "../../api/client";
 import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansDonemTur, FinansMercekAd, SantralKisa } from "../../api/types";
 import { donemAdresi, donemEtiket, donemSorgusu, donemSurenNotu, varsayilanDonem } from "../../lib/donem";
 import { PIYASA_TZ } from "../../lib/takvim";
+import { ayarAdi } from "../../lib/olcumKaynagi";   // YH-003: üretim girdisi ayarının ekrandaki adı («tesis ölçümü»)
 import { gunYaz, sonGunYaz } from "../../lib/bicim";
 import { SEKMELER, durumHapi, tlIsaretli, type FemSekme } from "../../lib/finansMetin";
 import { YerTutucu, sayiTr } from "./parcalar";
@@ -90,7 +91,7 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
       {!gecmisAcik ? null : gecmis === undefined ? <YerTutucu yukseklik={48} /> : gecmis === null ? <p className="fem-not">Sürüm listesi alınamadı.</p> : gecmis.surumler.length === 0 ? <p className="fem-not">Bu dönem için kayıtlı sürüm yok; gece hesabı ilk kaydı oluşturur.</p> : (
         <div className="grafik-kaydir"><table className="veri sayisal dar">
           <thead><tr><th style={sol}>Hesap zamanı</th><th>Toplam (TL)</th><th style={sol}>Nitelik</th><th style={sol}>Üretim girdisi</th><th style={sol}>Kural</th></tr></thead>
-          <tbody>{gecmis.surumler.map((s) => <tr key={s.id}><td style={sol}>{saatYaz(s.hesap_zamani)}</td><td className="mono">{tlIsaretli(s.toplam?.tutar_tl)}</td><td style={sol}><Nitelik n={s.toplam?.nitelik ?? "eksik"} kucuk /></td><td style={sol}>{s.uretim_girdisi === "sayac" ? "sayaç" : "SCADA"}</td><td style={sol} className="kimlik">{String((s.varsayimlar as { kural_surumu?: string | null }).kural_surumu ?? "—")}</td></tr>)}</tbody>
+          <tbody>{gecmis.surumler.map((s) => <tr key={s.id}><td style={sol}>{saatYaz(s.hesap_zamani)}</td><td className="mono">{tlIsaretli(s.toplam?.tutar_tl)}</td><td style={sol}><Nitelik n={s.toplam?.nitelik ?? "eksik"} kucuk /></td><td style={sol}>{ayarAdi(s.uretim_girdisi)}</td><td style={sol} className="kimlik">{String((s.varsayimlar as { kural_surumu?: string | null }).kural_surumu ?? "—")}</td></tr>)}</tbody>
         </table></div>)}
       </div>
     </details>);

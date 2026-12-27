@@ -417,7 +417,7 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                 {/* 23.10 yedinci tur: «son yükleme» → «son veri» (alan = son ÖLÇÜM zaman damgası); tarih ve
                     gecikme uyarısı ayrı dilimler, orta nokta yok */}
                 {sg.son_scada === null
-                  ? "SCADA verisi henüz yüklenmedi"
+                  ? "Ölçüm verisi henüz yüklenmedi"   /* YH-003: ölçüm yokken kaynak adı yazılmaz */
                   : <Meta items={[
                       <span key="son-veri"><span className="meta-et">{SOZLUK.sonVeri}</span>{sg.son_scada}</span>,
                       // T4.2/T4.3: günlük kesinti, saatlik tazelik ve bilgi eksikliği tek kuraldan (lib/durum tazelikDurumu); metin rengi tekrarlar

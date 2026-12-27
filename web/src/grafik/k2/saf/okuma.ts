@@ -54,9 +54,9 @@ export function bugunVaryantlari(c: Baglam): Parca[][] {
   const taze: Parca[] = c.tazelik ? [ay, { t: c.tazelik.t, f: "eksen", cls: c.tazelik.bayat ? "bayat" : undefined }] : [];
   if (!B || !d) return [[{ t: "Bugün:", f: "eksen" }, { t: "bugün için saatlik veri yok", f: "eksen" }, ...taze]];
   const ek = B.eksik ? "≥" : "";
-  const olcYok = B.olcSaat === 0;   // v2.672: SCADA ölçümü hiç yoksa 0 kWh yazılmaz
+  const olcYok = B.olcSaat === 0;   // v2.672: ölçüm hiç yoksa 0 kWh yazılmaz. YH-003: seri kaynağıyla adlandırılmaz (ölçüm yokken kaynak da yoktur)
   const olcUzun: Parca[] = [{ t: "Ölçülen", cls: "olc", f: "eksen" }, { t: olcYok ? "ölçüm yok" : ek + enerji(B.olculenKwh, c.b), cls: "olc", f: "etiket", b: true },
-    { t: olcYok ? "SCADA verisi yok" : `${saat(B.olcBas, c.tz)}–${saat(B.olcBit, c.tz)} (${B.olcSaat} sa${B.eksik ? `, ${B.eksik} sa ölçüm yok` : ""})`, cls: "olc", f: "eksen" }];
+    { t: olcYok ? "bugün veri gelmedi" : `${saat(B.olcBas, c.tz)}–${saat(B.olcBit, c.tz)} (${B.olcSaat} sa${B.eksik ? `, ${B.eksik} sa ölçüm yok` : ""})`, cls: "olc", f: "eksen" }];
   const olcOrta: Parca[] = olcUzun.slice(0, 2).concat(olcYok ? [] : [{ t: `${saat(B.olcBas, c.tz)}–${saat(B.olcBit, c.tz)}`, cls: "olc", f: "eksen" }]);
   const olcKisa: Parca[] = olcUzun.slice(0, 2);
   const kal: Parca[] = [{ t: "Kalan tahmin Σ P50", cls: "p50", f: "eksen" }, { t: enerji(B.kalanKwh, c.b), cls: "p50", f: "etiket", b: true }, { t: `${saat(B.kalanBas, c.tz)}–${bitSaat(B.kalanBit, d.takvimBit, c.tz)}`, cls: "p50", f: "eksen" }];

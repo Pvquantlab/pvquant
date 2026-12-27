@@ -253,7 +253,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
           ) : (
             <dl className="k2-metrik">
               <div><dt>Şimdi{simdiSatir ? ` · ${saat(simdiSatir.t, tz)}–${saat(simdiSatir.bit, tz)}` : ""}</dt><dd className="p50">{simdiSatir ? guc(nowValue ?? simdiSatir.p50, b) : "—"}<small>P50{simdiSatir && simdiSatir.p10 != null && simdiSatir.p90 != null ? ` · P10–P90 ${gucSayi(simdiSatir.p10, b)}–${guc(simdiSatir.p90, b)}` : ""}</small></dd></div>
-              {B && (B.olcSaat === 0 ? <div><dt>Bugün ölçülen</dt><dd className="olc">ölçüm yok<small>SCADA verisi yok</small></dd></div>   /* v2.672: ölçümsüz santralde 0 kWh yazılmaz */
+              {B && (B.olcSaat === 0 ? <div><dt>Bugün ölçülen</dt><dd className="olc">ölçüm yok<small>bugün veri gelmedi</small></dd></div>   /* v2.672: ölçümsüz santralde 0 kWh yazılmaz */
                 : <div><dt>Bugün ölçülen · {saat(B.olcBas, tz)}–{saat(B.olcBit, tz)}</dt><dd className="olc">{(B.eksik ? "≥" : "") + enerji(B.olculenKwh, b)}{B.eksik ? <small>{B.eksik} sa ölçüm yok</small> : null}</dd></div>)}
               {B && bugunGun && <div><dt>Kalan tahmin Σ P50 · {saat(B.kalanBas, tz)}–{bitSaat(B.kalanBit, bugunGun.takvimBit, tz)}</dt><dd className="p50">{enerji(B.kalanKwh, b)}</dd></div>}
               {B && (() => { const bo = birlesikOzeti(B, b);   /* K1 (§70 F1): ölçüm yokken «0,0 MWh» yerine «hesaplanamadı» + gün tahmini; kısmi ölçümde «≥» */
