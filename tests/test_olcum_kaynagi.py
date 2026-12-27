@@ -163,3 +163,61 @@ def test_sayac_fark_aciklamasi_kaynaga_gore():
     assert 'f"Fark = sayaç − {olcum_ad}, yalnız iki serinin de bulunduğu saatlerde; yüzde {olcum_ad} toplamına oranla. "' in k
     assert '("SCADA/inverter brüt AC üretimdir, sayaç " if olcum_kaynagi["kaynak_kod"] == "scada" else "Sayaç ")' in k
     assert "Fark = sayaç − SCADA" not in k
+
+
+def test_mutabakat_genel_cumleleri_seriyi_scada_diye_anmaz():
+    """Mutabakat ekranının her santralde basılan genel cümleleri (not, «ne yapmalı», saatlik detay açıklaması) kaynaktan bağımsızdır.
+    Sayaç dosyası yüklü santralde üretilen güvenilirlik nedenleri aylık rapor metnine de girdiği için bu işte değişmedi (ayrı takip)."""
+    from pvquant.services import mutabakat_service as ms
+    from pvquant.services import saatlik_detay_service as sd
+
+    assert "SCADA" not in ms.NOT and "tesis ölçümü ≠ UEVM" in ms.NOT
+    assert "SCADA" not in sd.NEDEN_ACIKLAMA["uretim"] and "SCADA" not in sd.NOT
+    eylem = inspect.getsource(ms.mutabakat)
+    assert "eksik saatleri (ölçüm/sayaç)" in eylem and "sayaç (UEVM ≠ tesis ölçümü)" in eylem
+    assert "SCADA/sayaç" not in eylem and "UEVM ≠ SCADA" not in eylem
+
+
+def test_guvenilirlik_nedenleri_rapor_yolunda_aynen_ekranda_kaynaktan_bagimsiz(monkeypatch):
+    """Sayaç dosyası yüklü santralde üretilen güvenilirlik nedenleri: varsayılan çağrı (aylık rapor «Uzlaştırma notu», kayıtlı sonuçlar)
+    metni AYNEN verir; müşteri ekranı (`ozet`) sayaç dışındaki seriyi «tesis ölçümü» diye anar. Hesap ve sayımlar aynıdır."""
+    from datetime import date
+
+    import pandas as pd
+
+    from pvquant.services import mutabakat_service as ms
+
+    z = pd.date_range("2026-10-10 00:00", periods=48, freq="h")
+    df = pd.DataFrame({"zaman": [t.strftime("%Y-%m-%d %H:%M") for t in z], "program_kaynak": ["bildirilen"] * 48, "gerceklesen_mwh": 2.0,
+                       "edt_borc_tl": 5460.0, "edt_alacak_tl": 3150.0, "kupst_tl": 300.0, "durum": "ok", "kural_surumu": "edt-2026"})
+    suk = ["sayac_olculmus"] * 40 + ["sayac_tahmini"] * 4 + ["scada"] * 4
+
+    def dokum(t, p, gun, uretim=None):
+        return df.copy(), {"fiyat": {"senaryo_saat": 0}, "saat_uretim_kaynak": suk if uretim == "sayac" else ["scada"] * 48}
+
+    monkeypatch.setattr(ds, "dokum", dokum)
+    monkeypatch.setattr(ms, "_sayac_kapsami", lambda t, p, d: {"toplam_saat": 744, "yuklu": 60, "olculmus": 55, "tahmini": 5, "olc_fark_pct": -3.0})
+    plant = {"id": "p1", "params_json": {}}
+    kalem = lambda **k: ms.pvquant_kalemleri("k", plant, date(2026, 10, 1), bugun=date(2026, 11, 2), **k)   # noqa: E731
+
+    rapor = kalem(); ekran = kalem(olcum_ad=ds.AYAR_ADI["scada"])
+    assert any(n == "sayaç verisi 60/744 saat (55 ölçülmüş); ölçülmüş saatlerde sayaç − SCADA -3.0 %; hesap SCADA ile yapıldı "
+               "(Sayaç › uzlaştırma girdisi ayarıyla sayaç seçilebilir), uzlaştırmaya esas sayaç (UEVM) değildir" for n in rapor["guvenilirlik"]["nedenler"]), "rapor metni aynen"
+    assert any("sayaç − tesis ölçümü -3.0 %; hesap tesis ölçümü ile yapıldı (Sayaç › uzlaştırma girdisi" in n for n in ekran["guvenilirlik"]["nedenler"])
+    assert all("SCADA" not in n for n in ekran["guvenilirlik"]["nedenler"])
+
+    rapor_s = kalem(uretim="sayac"); ekran_s = kalem(uretim="sayac", olcum_ad=ds.AYAR_ADI["scada"])
+    r, e = rapor_s["guvenilirlik"]["nedenler"], ekran_s["guvenilirlik"]["nedenler"]
+    assert "yüklü 60 sayaç saatinden 16 saat hesaba girmedi (o saatte SCADA satırı yok; program ve fiyat satırı SCADA'dan kurulur)" in r
+    assert "yüklü 60 sayaç saatinden 16 saat hesaba girmedi (o saatte tesis ölçümü satırı yok; program ve fiyat satırı tesis ölçümü satırından kurulur)" in e
+    assert any(n.startswith("hesap 44 saatte sayaç verisiyle (40 ölçülmüş, 4 tahmini nitelikli), 4 saatte SCADA;") for n in r)
+    assert any(n.startswith("hesap 44 saatte sayaç verisiyle (40 ölçülmüş, 4 tahmini nitelikli), 4 saatte tesis ölçümü;") for n in e)
+    assert rapor_s["uretim_kaynak"]["kiyas"]["not"].startswith("sayaçla hesap − SCADA ile hesap (")
+    assert ekran_s["uretim_kaynak"]["kiyas"]["not"].startswith("sayaçla hesap − tesis ölçümü ile hesap (")
+    assert all("SCADA" not in n for n in e)
+    for a in ("kalemler", "saat", "beklenen_saat"):
+        assert rapor_s[a] == ekran_s[a] and rapor[a] == ekran[a], "ad dışında hiçbir şey değişmez"
+
+    for f in (ms.pvquant_kalemleri, ms.mutabakat):
+        assert inspect.signature(f).parameters["olcum_ad"].default == "SCADA", "rapor ve kayıt yolu varsayılanla aynen"
+    assert 'olcum_ad=dengesizlik_service.AYAR_ADI["scada"]' in inspect.getsource(ms.ozet)

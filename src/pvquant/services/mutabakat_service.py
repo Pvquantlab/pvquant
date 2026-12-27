@@ -65,7 +65,7 @@ SURUM_KAYNAGI = ("dosya", "kullanici", "varsayilan")
 NOT = ("Mutabakat PVQuant'ın yeniden hesabı ile EPİAŞ bildirimini kalem kalem yan yana koyar; EPİAŞ sonucu esastır. Yalnız santral verisinden "
        "hesaplanabilen kalemler (DUY m.132/A(4) sınıflaması; pozisyonsuz tek santral varsayımı) (enerji dengesizlik tutarı, KGÜP sapma tutarı, lisanslı YEKDEM'de YEK alacağı) yeniden hesaplanır; GÖP, GİP, DGP, "
        "GDDK, fark tutarı, SBDT, PİÜ, faiz ve zam kalemleri yalnız bildirimden gösterilir. Fark kaynakları: program sürümü (bildirilen KGÜP yüklü "
-       "değilse PVQuant önerisi), sayaç verisi (SCADA ≠ UEVM), fiyat kaynağı (senaryo saatleri), geçmişe dönük düzeltme kalemi (DUY m.134(1); «GDDK» kısaltması mevzuatta yok).")
+       "değilse PVQuant önerisi), sayaç verisi (tesis ölçümü ≠ UEVM), fiyat kaynağı (senaryo saatleri), geçmişe dönük düzeltme kalemi (DUY m.134(1); «GDDK» kısaltması mevzuatta yok).")
 
 
 def _sade(s) -> str:
@@ -372,9 +372,11 @@ def edta_edtb_kalemi(ozet, ay: str, saatlik_alacak: float, saatlik_borc: float) 
     return float(saatlik_alacak), float(saatlik_borc), "saatlik EDT toplamı (alacak: fazla üretim; borç: eksik üretim) — aylık karne satırı yok, m.110(1) brüt dağılımı uygulanmadı"
 
 
-def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = None, uretim: str | None = None) -> dict:
+def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = None, uretim: str | None = None, olcum_ad: str = "SCADA") -> dict:
     """Dönem için PVQuant yeniden hesabı (dengesizlik_service.dokum ile aynı girdiler): EDT alacak/borç, KÜPST, YEK alacağı (lisanslı YEKDEM, kaba).
-    v2.526 (P4a-2): uretim scada | sayac (verilmezse santral ayarı uzlastirma_girdi); sayaçla hesapta SCADA'lı hesapla fark da verilir (kiyas)."""
+    v2.526 (P4a-2): uretim scada | sayac (verilmezse santral ayarı uzlastirma_girdi); sayaçla hesapta SCADA'lı hesapla fark da verilir (kiyas).
+    YH-003: `olcum_ad` güvenilirlik nedenlerinde sayaç dışındaki serinin adıdır. Varsayılan «SCADA» rapor ve kayıt yolunun metnini AYNEN korur
+    (aylık rapor «Uzlaştırma notu»); müşteri ekranı (`ozet`) kaynaktan bağımsız adı («tesis ölçümü») geçirir. Hesap değişmez."""
     from pvquant.services import dengesizlik_service
     b = bugun or datetime.now(IST).date()
     gun = max(14, min(365, (b - donem).days + 1))
@@ -429,6 +431,7 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
                           "not": "kaba: gerçekleşen MWh × günün YEK fiyatı − m.23(6) dışı tutar; EPİAŞ YEKBED kalemleri (ÖYO/ÖYT, KB) hesaplanmaz", "kaba": True}
     sayac = _sayac_kapsami(tenant_id, plant, donem)   # v2.523 (P4a): dönemin sayaç kapsamı ve SCADA ile farkı
     # v2.526 (P4a-2): üretim kaynağı — dönem saatlerinde kaç saat sayaç (ölçülmüş / tahmini), kaç saat SCADA; sayaçla hesapta SCADA'lı hesapla fark
+    olcum_dan = "SCADA'dan" if olcum_ad == "SCADA" else f"{olcum_ad} satırından"   # YH-003: varsayılanda metin aynen
     uk = {"secim": uretim, "etiket": dengesizlik_service.URETIM_SECENEKLERI[uretim], "sayac_olculmus_saat": 0, "sayac_tahmini_saat": 0, "scada_saat": saat, "kiyas": None}
     suk = ozet.get("saat_uretim_kaynak") if isinstance(ozet, dict) else None
     if suk is not None and len(suk) == len(df):
@@ -440,13 +443,13 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
         # 02.11 inceleme: yüklü sayaç saatlerinin hesaba giremeyeni (SCADA satırı yok ya da hesap penceresi dışı) sessizce kaybolmaz, sayılır
         uk["sayac_kullanilmayan_saat"] = max(0, int(sayac["yuklu"]) - sy_saat) if (sayac and sayac.get("yuklu")) else 0
         if uk["sayac_kullanilmayan_saat"]:
-            nedenler.append(f"yüklü {sayac['yuklu']} sayaç saatinden {uk['sayac_kullanilmayan_saat']} saat hesaba girmedi (o saatte SCADA satırı yok; program ve fiyat satırı SCADA'dan kurulur)")
+            nedenler.append(f"yüklü {sayac['yuklu']} sayaç saatinden {uk['sayac_kullanilmayan_saat']} saat hesaba girmedi (o saatte {olcum_ad} satırı yok; program ve fiyat satırı {olcum_dan} kurulur)")
         if sy_saat == 0:
-            nedenler.append("üretim girdisi «sayaç» seçili ama dönem saatlerinde sayaç verisi yok; hesap SCADA ile yapıldı")
+            nedenler.append(f"üretim girdisi «sayaç» seçili ama dönem saatlerinde sayaç verisi yok; hesap {olcum_ad} ile yapıldı")
         else:
             durum = durum if durum == "senaryo" else ("kismi" if (uk["sayac_tahmini_saat"] or uk["scada_saat"]) else durum)
             nedenler.append(f"hesap {sy_saat} saatte sayaç verisiyle ({uk['sayac_olculmus_saat']} ölçülmüş, {uk['sayac_tahmini_saat']} tahmini nitelikli)"
-                            + (f", {uk['scada_saat']} saatte SCADA" if uk["scada_saat"] else "") + "; sayaç dosyasının uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz")
+                            + (f", {uk['scada_saat']} saatte {olcum_ad}" if uk["scada_saat"] else "") + "; sayaç dosyasının uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz")
             try:   # aynı dönem SCADA ile: EDT net ve KÜPST farkı (sayaç − SCADA) — sayaç farkının uzlaştırmaya yansıması
                 dfs, _ = dengesizlik_service.dokum(tenant_id, plant, gun=gun)
                 xs = dfs[dfs["zaman"].str.startswith(ay)] if dfs is not None and not dfs.empty else None
@@ -454,12 +457,12 @@ def pvquant_kalemleri(tenant_id, plant: dict, donem: date, bugun: date | None = 
                     en = lambda f: float(pd.to_numeric(f["edt_alacak_tl"], errors="coerce").fillna(0).sum() - pd.to_numeric(f["edt_borc_tl"], errors="coerce").fillna(0).sum())
                     ku = lambda f: float(pd.to_numeric(f["kupst_tl"], errors="coerce").fillna(0).sum())
                     uk["kiyas"] = {"edt_net_fark_tl": round(en(x) - en(xs), 2), "kupst_fark_tl": round(ku(x) - ku(xs), 2), "scada_saat": len(xs),
-                                   "not": "sayaçla hesap − SCADA ile hesap (aynı dönem, aynı program ve fiyat); dengesizlik netinde artı sayaçla daha lehte, KÜPST borcunda artı daha aleyhte"}
+                                   "not": f"sayaçla hesap − {olcum_ad} ile hesap (aynı dönem, aynı program ve fiyat); dengesizlik netinde artı sayaçla daha lehte, KÜPST borcunda artı daha aleyhte"}
             except Exception as e:
                 uk["kiyas"] = {"hata": str(e)[:120]}
     elif sayac and sayac.get("yuklu"):
-        nedenler.append(f"sayaç verisi {sayac['yuklu']}/{sayac['toplam_saat']} saat ({sayac['olculmus']} ölçülmüş)" + (f"; ölçülmüş saatlerde sayaç − SCADA {sayac['olc_fark_pct']:+.1f} %" if sayac.get("olc_fark_pct") is not None else "")
-                        + "; hesap SCADA ile yapıldı (Sayaç › uzlaştırma girdisi ayarıyla sayaç seçilebilir), uzlaştırmaya esas sayaç (UEVM) değildir")
+        nedenler.append(f"sayaç verisi {sayac['yuklu']}/{sayac['toplam_saat']} saat ({sayac['olculmus']} ölçülmüş)" + (f"; ölçülmüş saatlerde sayaç − {olcum_ad} {sayac['olc_fark_pct']:+.1f} %" if sayac.get("olc_fark_pct") is not None else "")
+                        + f"; hesap {olcum_ad} ile yapıldı (Sayaç › uzlaştırma girdisi ayarıyla sayaç seçilebilir), uzlaştırmaya esas sayaç (UEVM) değildir")
     return {"kalemler": out, "saat": saat, "beklenen_saat": beklenen, "son_saat": x["zaman"].max(), "hesaplanamayan_saat": hes_yok, "bildirilen_saat": bildirilen,
             "senaryo_saat": senaryo_saat, "senaryo_kapsam": senaryo_kapsam, "kural_surumu": " | ".join(sorted(set(x["kural_surumu"].astype(str)))),
             "kupst_kaynak": (ozet.get("katsayilar") or {}).get("kupst_kaynak"), "kupst_gecersiz_kilma": bool((ozet.get("katsayilar") or {}).get("kupst_gecersiz_kilma")),   # v2.541
@@ -523,11 +526,11 @@ def _ay_ekle(d: date) -> date:
     return date(d.year + 1, 1, 1) if d.month == 12 else date(d.year, d.month + 1, 1)
 
 
-def mutabakat(tenant_id, plant: dict, donem, surum: str | None = None, bugun: date | None = None, uretim: str | None = None) -> dict:
+def mutabakat(tenant_id, plant: dict, donem, surum: str | None = None, bugun: date | None = None, uretim: str | None = None, olcum_ad: str = "SCADA") -> dict:
     """Kalem tablosu: bildirim (alacak/borç) ↔ PVQuant; fark ve durum (uyumlu / fark / hesaplanamaz / bildirimde_yok / hesap_yok). v2.526: uretim scada | sayac."""
     d = _donem(donem)
     bil = bildirim(tenant_id, plant["id"], d, surum)
-    pv = pvquant_kalemleri(tenant_id, plant, d, bugun, uretim)
+    pv = pvquant_kalemleri(tenant_id, plant, d, bugun, uretim, olcum_ad)   # YH-003: varsayılan «SCADA» (rapor ve kayıt yolu aynen); ekran yolu ozet'ten
     guven = pv.get("guvenilirlik") or {"durum": "veri_yok", "etiket": GUVENILIRLIK_ETIKET["veri_yok"], "nedenler": []}
     bil_k: dict[str, dict] = {}
     for k in (bil or {}).get("kalemler", []):
@@ -585,7 +588,7 @@ def mutabakat(tenant_id, plant: dict, donem, surum: str | None = None, bugun: da
             "dogrulama": DOGRULAMA.get(guven["durum"]), "kapsam_saat": int(pv.get("saat") or 0), "beklenen_saat": pv.get("beklenen_saat")}   # 02.11 inceleme
     sd = (bil or {}).get("surum_dogrulama")
     kismi_on = (f"Kapsam kısmi ({ozet['kapsam_saat']}/{ozet['beklenen_saat']} saat; {'; '.join(guven['nedenler'])}): EPİAŞ tutarı bütün ayı, PVQuant tutarı yalnız hesaplanan "
-                "saatleri kapsar; fark doğrulanmış sayılmaz — eksik saatleri (SCADA/sayaç) ve bildirilen KGÜP'ü tamamlayıp yeniden bakın. " if guven["durum"] == "kismi" else "")
+                "saatleri kapsar; fark doğrulanmış sayılmaz — eksik saatleri (ölçüm/sayaç) ve bildirilen KGÜP'ü tamamlayıp yeniden bakın. " if guven["durum"] == "kismi" else "")
     from pvquant.services import saatlik_detay_service
     saatlik = saatlik_detay_service.ozet_kisa(tenant_id, plant, d, uretim, bugun)   # v2.527 (P2b-2): yüklüyse eş kapsamlı kıyas özeti
     from pvquant.services import dengesizlik_service as _dz
@@ -595,7 +598,7 @@ def mutabakat(tenant_id, plant: dict, donem, surum: str | None = None, bugun: da
         t = saatlik["toplam"]; es = (f"Eş kapsamlı kıyas (EPYS saatlik detayı, ortak {saatlik['ortak_saat']} saat): dengesizlik neti EPİAŞ {t['edt_net_epias_tl']:,.2f} TL, "
                                       f"PVQuant {t['edt_net_pvquant_tl']:,.2f} TL, fark {t['edt_net_fark_tl']:+,.2f} TL — ayrıntı «Saatlik detay kıyası» kartında. ").replace(",", "X").replace(".", ",").replace("X", ".")
     if ozet["farkli"]:
-        eylem = kismi_on + ("Fark var: EPYS'deki saatlik detaylarla (dengesizlik uzlaştırma, KÜPST detay) ve PVQuant dökümüyle saat bazında karşılaştırın; program sürümü, sayaç (UEVM ≠ SCADA) "
+        eylem = kismi_on + ("Fark var: EPYS'deki saatlik detaylarla (dengesizlik uzlaştırma, KÜPST detay) ve PVQuant dökümüyle saat bazında karşılaştırın; program sürümü, sayaç (UEVM ≠ tesis ölçümü) "
                  "ve fiyat kaynağı en sık nedenlerdir. İtiraz: ön bildirime " + (_gun_tr(sd["itiraz_son"][:10]) + " " + sd["itiraz_son"][11:] if sd else "izleyen ayın 12'si 17:30") + "'a kadar (DUY m.132/B(1)), "
                  "faturaya tebliğden itibaren 60 gün yazılı (m.133(1); " + (_gun_tr(sd["itiraz_60"]) if sd else "takvim") + "); süreler «İtiraz süreleri» alanında.")   # v2.538: gün.ay.yıl
     elif ozet["senaryo"]:
@@ -660,7 +663,7 @@ def ozet(tenant_id, plant: dict, donem=None, surum: str | None = None, bugun: da
     liste = donemler(tenant_id, plant["id"])
     if donem is None:
         donem = liste[0]["donem"] if liste else (b.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
-    m = mutabakat(tenant_id, plant, donem, surum, b, uretim)
+    m = mutabakat(tenant_id, plant, donem, surum, b, uretim, olcum_ad=dengesizlik_service.AYAR_ADI["scada"])   # YH-003: ekranda sayaç dışı seri «tesis ölçümü»
     _fiili_kaynak_ekle(tenant_id, plant, m)   # YH-003: girdi satırı fiilî kaynağı gösterir (santral ayarının adını değil)
     m["iz"] = fem_izi(tenant_id, plant, donem)   # F3 (02.12.2026): hesabın hangi kayıtlı FEM anlık görüntüsüne / girdi damgasına bağlandığı
     return {"bugun": b.isoformat(), "donemler": liste, "secili": m, "surumler": [{"kod": s, "etiket": SURUM_ETIKET[s]} for s in SURUMLER],
