@@ -10,7 +10,7 @@ import { SAAT_MS, birimSec, bitSaat, enerji, guc, gucSayi, gunKisa, saat, tarihK
 import { veriHazirla } from "./saf/veriHazirla";
 import { pencereKur } from "./saf/pencere";
 import { gunleriKur } from "./saf/gunModeli";
-import { bugunAyrimi, birlesikOzeti } from "./saf/bugunAyrimi";
+import { BIRLESIK_ETIKET, birlesikNotu, bugunAyrimi, birlesikOzeti } from "./saf/bugunAyrimi";
 import { kapsamaHesapla } from "./saf/kapsama";
 import { eksenAdimlari, eksenTepesi } from "./saf/olcek";
 import { gunIcerik, saatIcerik, type Baglam, type Icerik } from "./saf/okuma";
@@ -257,7 +257,7 @@ export function K2SGrafik(props: TahminGrafigiProps) {
                 : <div><dt>Bugün ölçülen · {saat(B.olcBas, tz)}–{saat(B.olcBit, tz)}</dt><dd className="olc">{(B.eksik ? "≥" : "") + enerji(B.olculenKwh, b)}{B.eksik ? <small>{B.eksik} sa ölçüm yok</small> : null}</dd></div>)}
               {B && bugunGun && <div><dt>Kalan tahmin Σ P50 · {saat(B.kalanBas, tz)}–{bitSaat(B.kalanBit, bugunGun.takvimBit, tz)}</dt><dd className="p50">{enerji(B.kalanKwh, b)}</dd></div>}
               {B && (() => { const bo = birlesikOzeti(B, b);   /* K1 (§70 F1): ölçüm yokken «0,0 MWh» yerine «hesaplanamadı» + gün tahmini; kısmi ölçümde «≥» */
-                return <div className="ikincil"><dt>Tahmini gün toplamı</dt><dd>{bo.deger}<small>{bo.not}</small></dd></div>; })()}
+                return <div className="ikincil"><dt>{BIRLESIK_ETIKET}</dt><dd>{bo.deger}<small>{birlesikNotu(bo)}</small></dd></div>; })()}
             </dl>
           )}
         </div>

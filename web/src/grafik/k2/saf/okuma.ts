@@ -1,7 +1,7 @@
 /** K2 Teal — okuma rayı / yüzer okuma içerikleri (direktif §2.2–2.3, §5.1–5.2, §7). Saf: parçalar döner, DOM yok.
  *  Kantiller dikey sırayla (P90 → P10); eşit kantiller birleştirilir («P50 = P25 121,3»); okuma başlığı HER ZAMAN aralıktır. */
 import { EKSI, NBSP, aralik, bitSaat, enerji, fark, guc, gucSayi, gunKisa, saat, tarihKisa, yerel, type Birim } from "./bicim";
-import { birlesikOzeti, type BugunAyrimi } from "./bugunAyrimi";
+import { BIRLESIK_ETIKET, BIRLESIK_ETIKET_CUMLE, birlesikNotu, birlesikOzeti, type BugunAyrimi } from "./bugunAyrimi";
 import type { Gun } from "./gunModeli";
 import type { GunlukGun } from "./gunluk";
 import { geceMi, type Satir, type Veri } from "./veriHazirla";
@@ -62,8 +62,8 @@ export function bugunVaryantlari(c: Baglam): Parca[][] {
   const kal: Parca[] = [{ t: "Kalan tahmin Σ P50", cls: "p50", f: "eksen" }, { t: enerji(B.kalanKwh, c.b), cls: "p50", f: "etiket", b: true }, { t: `${saat(B.kalanBas, c.tz)}–${bitSaat(B.kalanBit, d.takvimBit, c.tz)}`, cls: "p50", f: "eksen" }];
   const kalKisa: Parca[] = [{ t: "Kalan Σ P50", cls: "p50", f: "eksen" }, kal[1]];
   const bo = birlesikOzeti(B, c.b);   // K1 (§70 F1): ölçüm yokken «hesaplanamadı» + gün tahmini; kısmi ölçümde «≥»; tam/gün başı eskisi gibi
-  const birUzun: Parca = { t: `tahmini gün toplamı ${bo.deger} — ${bo.not}`, f: "eksen" };
-  const birOrta: Parca = { t: `tahmini gün toplamı ${bo.deger} — ${bo.not}`, f: "eksen" };
+  const birUzun: Parca = { t: `${BIRLESIK_ETIKET_CUMLE} ${bo.deger} — ${birlesikNotu(bo)}`, f: "eksen" };
+  const birOrta: Parca = { t: `${BIRLESIK_ETIKET_CUMLE} ${bo.deger} — ${birlesikNotu(bo)}`, f: "eksen" };
   const birKisa: Parca = { t: `tahmini toplam ${bo.deger}, ${bo.notKisa}`, f: "eksen" };
   const bas: Parca = { t: "Bugün:", f: "eksen" };
   return [[bas, ...olcUzun, ay, ...kal, ay, birUzun, ...taze], [bas, ...olcOrta, ay, ...kal, ay, birOrta, ...taze], [bas, ...olcKisa, ay, ...kalKisa, ay, birKisa, ...taze], [bas, ...olcKisa, ay, ...kalKisa, ...taze]];
@@ -108,7 +108,7 @@ export function gunIcerik(c: Baglam, g: GunlukGun): Icerik {
     const bo = birlesikOzeti(c.B, c.b);
     not.push({ t: bo.guvenilir
       ? `${c.B.olcSaat === 0 ? "Henüz ölçüm yok" : `Ölçülen ${c.B.eksik ? "≥" : ""}${enerji(c.B.olculenKwh, c.b)} (${saat(c.B.olcBas, c.tz)}–${saat(c.B.olcBit, c.tz)}${c.B.eksik ? `, ${c.B.eksik} sa ölçüm yok` : ""})`} + kalan Σ P50 ${enerji(c.B.kalanKwh, c.b)} = tahmini ${bo.deger}, gerçekleşen değil`
-      : `Tahmini gün toplamı ${bo.deger}: ${bo.not}` });
+      : `${BIRLESIK_ETIKET} ${bo.deger}: ${bo.not}` });
   }
   if (g.bantVar) not.push({ t: "Σ saatlik bant (üst sınır yaklaşımı), günlük P10–P90 değildir" });
   else if (g.p50 != null) not.push({ t: "Bu gün için P10–P90 saklanmamış, yalnız P50" });

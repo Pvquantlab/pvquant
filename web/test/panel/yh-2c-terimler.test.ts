@@ -71,3 +71,23 @@ test("2-C YH-046: saha bileşeni «saha veri toplayıcısı»; «toplayıcı» t
   assert.match(hesap, /"Saha veri toplayıcısı veri gönderiyor" : "Saha veri toplayıcısı tanımlı"/, "özet şeridi çipi de aynı adla");
   assert.ok(oku("./dil.test.ts").includes('"lib/terimler.ts"'));
 });
+
+test("2-C YH-015: grafikteki «Tahmini gün toplamı» adı ayrıştı — «Gün sonu tahmini (ölçülen + kalan)»; hesap aynı, bilgi iki kez yazılmaz", async () => {
+  const { BIRLESIK_ETIKET, birlesikNotu } = await import("../../src/grafik/k2/saf/bugunAyrimi.ts");
+  assert.equal(BIRLESIK_ETIKET, "Gün sonu tahmini (ölçülen + kalan)");
+  // «ölçülen + kalan» etikette; nottan düşer, kalan bilgi aynen
+  assert.equal(birlesikNotu({ not: "ölçülen + kalan; gerçekleşen değil" }), "gerçekleşen değil");
+  assert.equal(birlesikNotu({ not: "ölçülen + kalan; 3 sa ölçüm yok; gerçekleşen değil" }), "3 sa ölçüm yok; gerçekleşen değil");
+  assert.equal(birlesikNotu({ not: "bugün ölçüm yok; gün tahmini Σ P50 490,9 MWh" }), "bugün ölçüm yok; gün tahmini Σ P50 490,9 MWh");
+  assert.equal(birlesikNotu({ not: "gün başı; tamamı tahmin, gerçekleşen değil" }), "gün başı; tamamı tahmin, gerçekleşen değil");
+  const grafik = oku("../../src/grafik/k2/SurekliGrafik.tsx"), okuma = oku("../../src/grafik/k2/saf/okuma.ts"), ayrim = oku("../../src/grafik/k2/saf/bugunAyrimi.ts");
+  assert.match(grafik, /<dt>\{BIRLESIK_ETIKET\}<\/dt><dd>\{bo\.deger\}<small>\{birlesikNotu\(bo\)\}<\/small><\/dd>/);
+  assert.match(okuma, /`\$\{BIRLESIK_ETIKET\} \$\{bo\.deger\}: \$\{bo\.not\}`/);
+  assert.equal((okuma.match(/`\$\{BIRLESIK_ETIKET_CUMLE\} \$\{bo\.deger\} — \$\{birlesikNotu\(bo\)\}`/g) ?? []).length, 2, "özet cümlesinin iki uzunluğu aynı adla");
+  const yardim = oku("../../src/grafik/k2/NasilOkunur.tsx");
+  assert.match(yardim, /yalnız <b>gün sonu tahminidir \(ölçülen \+ kalan\), gerçekleşen değildir<\/b>/, "«Nasıl okunur» yardımı da aynı adla");
+  for (const d of [grafik, okuma, yardim]) assert.doesNotMatch(yorumsuz(d), /[Tt]ahmini gün toplamı/);
+  // hesap değişmedi: birleşik değer ve notun kaynağı aynı işlev
+  assert.match(ayrim, /default:\n\s+return \{ deger: enerji\(B\.birlesikKwh, b\), not: "ölçülen \+ kalan; gerçekleşen değil"/);
+  assert.match(yorumsuz(santralim), /etiket: "Bugün beklenen"/, "Santralim göstergesi günün P50 tahmini olarak aynı adla kaldı");
+});

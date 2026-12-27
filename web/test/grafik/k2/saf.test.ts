@@ -189,13 +189,13 @@ test("K1-1 ölçüm yok, gündüz 13:00: toplam hesaplanamadı (0,0 değil); gü
   assert.equal(B.gecmisSaat, 13); assert.equal(B.olcSaat, 0); assert.equal(B.birlesikDurum, "olcum_yok");
   assert.equal(B.birlesikKwh, null); assert.ok((B.kalanKwh as number) > 0); assert.ok((B.gunTahminiKwh as number) > (B.kalanKwh as number));
   const bo = birlesikOzeti(B, MW); assert.equal(bo.deger, "hesaplanamadı"); assert.match(bo.not, /bugün ölçüm yok; gün tahmini Σ P50 \d/);
-  assert.match(metin, /tahmini gün toplamı hesaplanamadı/); assert.doesNotMatch(metin, /tahmini gün toplamı \d/);
+  assert.match(metin, /gün sonu tahmini \(ölçülen \+ kalan\) hesaplanamadı/i); assert.doesNotMatch(metin, /gün sonu tahmini \(ölçülen \+ kalan\) \d/i);   // 2-C (YH-015): ad ayrıştı
 });
 test("K1-2 ölçüm yok, gece 19:00 (kayıttaki durum): kalan Σ P50 0 (gerçek sıfır tahmin) ama toplam hesaplanamadı", () => {
   const { B, metin } = varyant([], Date.parse("2026-11-08T16:00:00Z"));
   assert.equal(B.gecmisSaat, 19); assert.equal(B.olcSaat, 0); assert.equal(B.kalanKwh, 0);   // gece kalan tahmini gerçekten 0
   assert.equal(B.birlesikDurum, "olcum_yok"); assert.equal(B.birlesikKwh, null);              // eksik gözlem ≠ 0 üretim
-  assert.doesNotMatch(metin, /tahmini gün toplamı 0,0/); assert.match(metin, /hesaplanamadı/);
+  assert.doesNotMatch(metin, /gün sonu tahmini \(ölçülen \+ kalan\) 0,0/i); assert.match(metin, /hesaplanamadı/);
 });
 test("K1-3 kısmi ölçüm (09–10 TSİ boşluk): toplam alt sınır «≥», eksik saat yazılır", () => {
   const yok = new Set(["2026-11-08T06:00:00Z", "2026-11-08T07:00:00Z"]);
