@@ -93,6 +93,17 @@ const OLCUM_KAYNAGI = { a1: { kaynak_kod: "scada", kaynak_ad: "SCADA", kaynak_et
   a3: { kaynak_kod: "epias", kaynak_ad: "EPİAŞ Şeffaflık", kaynak_etiket: "EPİAŞ Şeffaflık gerçekleşen üretim (kamuya açık; uzlaştırmaya esas; SCADA değil)" } };
 const AYAR_ADI = { scada: "tesis ölçümü", sayac: "sayaç verisi (yüklü saatlerde; kalan saatlerde tesis ölçümü)" };
 const URETIM_SECENEKLERI = [{ kod: "scada", etiket: "SCADA ölçümü", ad: AYAR_ADI.scada }, { kod: "sayac", etiket: "sayaç verisi (yüklü saatlerde; kalan saatler SCADA)", ad: AYAR_ADI.sayac }];
+/** YH-003: ölçüm sınırı etiketi (G1, 22.11.2026) ve Finansal etki'nin fiilî kaynak alanları satırların kaynağından — a3'te EPİAŞ Şeffaflık.
+ *  Sunucuda olcum_uygunluk_service.SINIR ve kaynak_bilgisi üretir; burada aynı metinler santrale göre yazılır. */
+const SINIR_EPIAS = { kod: "settlement_gross", etiket: "EPİAŞ Şeffaflık gerçekleşen üretim (kamuya açık; uzlaştırmaya esas, SCADA değil)" };
+function kaynagaGore(v, id) {
+  const k = OLCUM_KAYNAGI[id]; const o = v?.butunluk?.olcum; const g = v?.uretim?.gerceklesen;
+  if (o && k?.kaynak_kod === "epias") Object.assign(o, { sinir: SINIR_EPIAS.kod, sinir_etiketi: SINIR_EPIAS.etiket });
+  if (g) { g.ayar_ad = AYAR_ADI[g.secim] ?? AYAR_ADI.scada;
+    if (k) Object.assign(g, k); else { delete g.kaynak_kod; delete g.kaynak_etiket; }
+    if (k?.kaynak_kod === "epias") Object.assign(g, { sinir: SINIR_EPIAS.kod, sinir_etiket: SINIR_EPIAS.etiket }); }
+  return v;
+}
 const olcumKaynagiEkle = (sg, id) => (OLCUM_KAYNAGI[id] ? { ...sg, olcum_kaynagi: OLCUM_KAYNAGI[id] } : sg);
 function summaryIcin(id) {
   const taban = summary(); const st = PORTFOY.santraller.find((x) => x.id === id);
@@ -693,7 +704,7 @@ const MUT_KALEMLER = [["dam", "GÖP", false, "DAM"], ["idm", "GİP", false, "IDM
 const MUT_SD = { durum: "takvimden_once", resmi_durum: "dogrulanmadi", beklenen_tarih: "2026-11-16", on_bildirim: "2026-11-11", nihai_bildirim: "2026-11-16", itiraz_son: "2026-11-12 17:30", itiraz_60: "2027-01-15",
   aciklama: "Nihai bildirim resmî takvime göre en erken 16.11.2026 tarihinde yayımlanır; yükleme 02.11.2026. Sürüm etiketi takvimle çelişiyor; EPİAŞ'ın uzlaştırma durumu doğrulanmadı.", kaynak: "DUY m.132/A(1), m.132/B(1), m.133 (Takvim sayfasıyla aynı hesap); 02-01/02-02 EPİAŞ duyuru düzeni" };
 const MUT_GUVEN = (sayacla) => ({ durum: "kismi", etiket: "Kısmi karşılaştırma", nedenler: ["dönemin 744 saatinden 528 saati için üretim ve program verisi var (son veri 2026-10-22 23:00)", "216 saatte bildirilen KGÜP yok, PVQuant önerisi kullanıldı",
-  (sayacla ? "hesap 459 saatte sayaç verisiyle (450 ölçülmüş, 9 tahmini nitelikli), 69 saatte SCADA; sayaç dosyasının uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz" : "sayaç verisi 528/744 saat (519 ölçülmüş); ölçülmüş saatlerde sayaç − tesis ölçümü -3.2 %; hesap tesis ölçümü ile yapıldı, uzlaştırmaya esas sayaç (UEVM) değildir")] });   // v2.523 (P4a)
+  (sayacla ? "hesap 459 saatte sayaç verisiyle (450 ölçülmüş, 9 tahmini nitelikli), 69 saatte tesis ölçümü; sayaç dosyasının uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz" : "sayaç verisi 528/744 saat (519 ölçülmüş); ölçülmüş saatlerde sayaç − tesis ölçümü -3.2 %; hesap tesis ölçümü ile yapıldı, uzlaştırmaya esas sayaç (UEVM) değildir")] });   // v2.523 (P4a)
 const SAATLIK_NOT = "Saatlik detay kıyası EPYS'den indirilen saatlik detay dosyasıyla PVQuant dökümünü yalnız iki tarafta da bulunan saatlerde karşılaştırır (eş kapsamlı); aylık bildirim toplamıyla karşılaştırma değildir. EPİAŞ tutarı esastır. Fark ayrıştırması saat bazında girdilere bakar: fiyat (PTF/SMF), üretim (UEVM ↔ PVQuant gerçekleşen — tesis ölçümü ya da yüklü sayaç), program (BUDÜP ↔ PVQuant programı); girdiler eşitken dengesizlik tutarı farklıysa kural/hesap farkıdır.";
 /** YH-003: müşteri ucunun sınırındaki zenginleştirme (mutabakat_service._fiili_kaynak_ekle örneği) — künyeye ayar adı, ölçüm saati ve
  *  santralin fiilî kaynağı. a3'te santral ayarı «scada» (tesis ölçümü), satırlar EPİAŞ Şeffaflık'tan; kaynağı tanımsız santralde üçlü yazılmaz. */
@@ -1186,9 +1197,9 @@ http.createServer((req, res) => {
     }
     if (uc === "forecast") return yanit(200, forecast(Math.min(384, Number(url.searchParams.get("hours") ?? 384)), yol.split("/")[3]));
     if (uc === "skill") return yanit(200, karne(url.searchParams.get("bucket") ?? "0-24", Number(url.searchParams.get("gun") ?? 60)));
-    if (uc === "dogrulama/bagimsiz") return yanit(200, bagimsiz(Number(url.searchParams.get("gun") ?? 30), url.searchParams.get("kural") ?? "program"));   // v2.575 (Faz 1 F1-D)
-    if (uc === "finansal-etki") return yanit(200, finansal(url.searchParams.get("donem") ?? "2026-10", false));   // v2.584 (Faz 2 F2-F)
-    if (uc === "finansal-etki/senaryo") return yanit(200, finansal(url.searchParams.get("donem") ?? "2026-10", true));
+    if (uc === "dogrulama/bagimsiz") return yanit(200, kaynagaGore(bagimsiz(Number(url.searchParams.get("gun") ?? 30), url.searchParams.get("kural") ?? "program"), yol.split("/")[3]));   // v2.575 (Faz 1 F1-D)
+    if (uc === "finansal-etki") return yanit(200, kaynagaGore(finansal(url.searchParams.get("donem") ?? "2026-10", false), yol.split("/")[3]));   // v2.584 (Faz 2 F2-F)
+    if (uc === "finansal-etki/senaryo") return yanit(200, kaynagaGore(finansal(url.searchParams.get("donem") ?? "2026-10", true), yol.split("/")[3]));
     if (uc === "finansal-etki/gecmis") return yanit(200, { donem_kodu: url.searchParams.get("donem") ?? "2026-10", surumler: [{ id: "fe-2", hesap_zamani: "2026-11-01T00:55:00+00:00", donem_kodu: "2026-10", donem_bit: "2026-11-01", uretim_girdisi: "scada", sozluk_surumu: "2026-11-11", toplam: { tutar_tl: 2326200, nitelik: "sozlesme_tahmini", nitelik_ad: "sözleşme tahmini", giren: ["satis_geliri", "dengesizlik", "kupst"], eksik: [] }, varsayimlar: { kural_surumu: "edt-2026-V100-edta_ayrik", pencere_gun: 44 } }, { id: "fe-1", hesap_zamani: "2026-10-31T00:55:00+00:00", donem_kodu: "2026-10", donem_bit: "2026-10-31", uretim_girdisi: "scada", sozluk_surumu: "2026-11-11", toplam: { tutar_tl: 2251400, nitelik: "sozlesme_tahmini", nitelik_ad: "sözleşme tahmini", giren: ["satis_geliri", "dengesizlik", "kupst"], eksik: [] }, varsayimlar: { kural_surumu: "edt-2026-V100-edta_ayrik", pencere_gun: 43 } }] });
     if (uc === "damga") { if (req.headers["if-none-match"] === '"d1"') return yanit(304, undefined); return yanit(200, { son_scada: "2026-10-22T20:00:00Z", son_kosu: "2026-10-24T03:12:00Z", son_alarm: null, acik_alarm: 0, son_skill: GUN, son_kalibrasyon: "2026-10-01" }, { etag: '"d1"' }); }
     if (uc === "veri-yolu/iec104-nokta-tablosu" && req.method === "POST") {   // v2.554: örnek tablo — gövde okunmaz, üç IOA yüklenmiş sayılır
