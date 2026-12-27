@@ -34,6 +34,7 @@ const DOSYALAR = [
   "features/sayfalar/portfoy/grafik/GunlukSeyir.tsx", "features/sayfalar/portfoy/grafik/AralikKarsilastirma.tsx", "features/sayfalar/portfoy/grafik/SaatlikProgram.tsx", "features/sayfalar/portfoy/grafik/SenaryoNoktalari.tsx",
   "features/sayfalar/portfoy/grafik/BagimlilikHaritasi.tsx", "features/sayfalar/portfoy/grafik/UyelikZamani.tsx", "features/sayfalar/portfoy/grafik/IraksakCubuk.tsx", "features/sayfalar/portfoy/grafik/ortak.tsx",
   "lib/portfoyMetin.ts",
+  "lib/kunyeEtiket.ts",     // Platform mini (27.12.2026): platform künye hücresinin Türkçe etiketleri
   "lib/santralSinifi.ts",   // YH-013 (27.12.2026): santral sınıfı işareti yardımcısı (metinler sunucu sözlüğünden)
   // T5-I (21.12.2026): Mod C yönetim ekranı
   "features/sayfalar/ModCYonetim.tsx", "features/sayfalar/modc/Gorunum.tsx", "lib/modCYonetim.ts",

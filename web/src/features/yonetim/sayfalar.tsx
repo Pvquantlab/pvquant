@@ -2,6 +2,7 @@ import { SEGMENTLER } from "../../api/types";
 import { Fragment, useEffect, useState } from "react";
 import { hesapDurumu, tazelik, eylemAdi, SOZLUK, segmentKisa, santralTuruKisa, veriTuruKisa, abonelikRozet } from "../../lib/sozluk";   // P0 26.12: sınıf/abonelik etiketleri
 import { alanAdi, denetimOzet } from "../../lib/denetimOzet";   // 26.12.2026: müşteri «Denetim kaydı» ile aynı özetleyici (özet satırı + Ek I listesi)
+import { gunTr, kunyeParcalari } from "../../lib/kunyeEtiket";
 import { yonetim, oturumYontemi, zamanTr, yasTr, type Plan, type SistemOzet, type HizmetSagligi, type Kiraci, type KiraciDetay, type SantralSinifOzeti, type KunyeOzeti, type Kullanici, type Operator, type Basvuru, type DenetimKaydi, type Ben, type AlarmOzet } from "../../api/yonetim";
 import { HizmetDurumu, Kart, Sayfa, SayfaIskeleti, sayiTr, gucTr } from "../sayfalar/parcalar";
 import { Meta } from "../../lib/Meta";
@@ -211,10 +212,10 @@ function SinifHucresi({ sinif }: { sinif: SantralSinifOzeti }) {
   );
 }
 /** P0 (26.12.2026, denetim 49 B3): bugün geçerli künye sürümünün özeti — lisans, devreye alma, doğrulama kaynağı.
- *  Solargis uyarlaması: metin ve sıra aynı; her parça tek parça kalır (tarih tirede kırılmaz), satır yalnız «·» ayracından sonra kırılır. */
+ *  Solargis uyarlaması: sıra aynı; her parça tek parça kalır, satır yalnız «·» ayracından sonra kırılır. */
 function KunyeHucresi({ k }: { k: KunyeOzeti }) {
-  const parca = [k.lisans_durumu ?? null, k.devreye_alma_tarihi ? `devreye ${k.devreye_alma_tarihi}` : null, k.dogrulama ? `${k.dogrulama}${k.kaynak && k.kaynak !== k.dogrulama ? ` (${k.kaynak})` : ""}` : null].filter(Boolean);
-  return <span title={`künye geçerlilik başlangıcı ${k.gecerli_bas}; DC ${k.dc_kwp ?? "—"} kWp, AC ${k.ac_kw ?? "—"} kW`}>{parca.length ? parca.map((p, i) => <Fragment key={i}><span className="plat-kunye-parca">{p}{i < parca.length - 1 && " ·"}</span>{" "}</Fragment>) : <span className="bos">beyan</span>}</span>;
+  const parca = kunyeParcalari(k);   // Platform mini (27.12.2026): ham kod ve ISO tarih yerine Türkçe etiket ve gg.aa.yyyy (lib/kunyeEtiket)
+  return <span title={`künye geçerlilik başlangıcı ${gunTr(k.gecerli_bas)}; DC ${k.dc_kwp ?? "—"} kWp, AC ${k.ac_kw ?? "—"} kW`}>{parca.length ? parca.map((p, i) => <Fragment key={i}><span className="plat-kunye-parca">{p}{i < parca.length - 1 && " ·"}</span>{" "}</Fragment>) : <span className="bos">beyan</span>}</span>;
 }
 
 function MusteriDetay({ id, geri, sahip }: { id: string; geri: () => void; sahip: boolean }) {
