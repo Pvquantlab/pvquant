@@ -988,7 +988,8 @@ export interface FinansRisk { on_hesap?: OnHesap | null; plant_id: string; surum
   fiyat: { kaynak_saat: Record<string, number>; spread: { acik: number; fazla: number }; spread_kaynak: string }; yon: { kaynak: string; gun: number };
   kesim: { teslim_gunu: string; zaman: string; gecti: boolean; sonraki_zaman: string; dayanak: string }; varsayimlar: { kod: string; metin: string }[]; n_senaryo: number; seed: number; kural_surumu: string | null;
   gunler: FinansRiskGun[]; saatlik: FinansRiskSaat[]; donem?: { beklenen_tl: number | null; kantil_tl: { p10: number | null; p50: number | null; p90: number | null } };
-  kgup_senaryolari: { durum: "ok" | "kalibre_degil" | "hesaplanamadi"; neden?: string | null; p50?: FinansRiskSenaryo; tau_kural?: FinansRiskSenaryo; tau_senaryo?: FinansRiskSenaryo; bildirilen?: FinansRiskSenaryo | null;
+  kgup_senaryolari: { durum: "ok" | "kalibre_degil" | "hesaplanamadi"; neden?: string | null;
+    /** YH-009: seçeneklerin kapsadığı gün (yarın) ve hesaba giren saat sayısı; eski sunucuda yok (o zaman tutarlar ufkun toplamıdır) */ kapsam?: { tarih: string; saat: number } | null; p50?: FinansRiskSenaryo; tau_kural?: FinansRiskSenaryo; tau_senaryo?: FinansRiskSenaryo; bildirilen?: FinansRiskSenaryo | null;
     fark?: { p50_eksi_tau_senaryo_tl: number; p50_eksi_tau_kural_tl: number; etiket: string; not: string } } | null; notlar: string[] }
 /** F3: sayaç revizyon günlüğü özeti ve kayıtlı sonucun yeniden üretimi */
 export interface SayacRevizyonlar { durum: "ok" | "tablo_yok"; hata?: string; satir: number; saat: number; yuklemeler: { yukleme_id: string; kaynak: string; kaynak_etiket: string; n: number; bas: string; bit: string; zaman: string }[];

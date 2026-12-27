@@ -19,7 +19,7 @@ from pvquant.ext.turkiye import kurallar as kr
 from pvquant.services import dengesizlik_service as ds
 from pvquant.zaman import PIYASA_TZ
 
-SURUM = "f2-risk-1.0"
+SURUM = "f2-risk-1.1"   # YH-009 (27.12.2026): `kgup_senaryolari` ufuk toplamından değil yarının saatlerinden; `kapsam` alanı eklendi
 N_SENARYO = 400
 GECMIS_GUN = 30
 YON_ASGARI_GUN = 14
@@ -253,24 +253,10 @@ def _risk_hesap(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None =
     out["kural_surumu"] = " | ".join(fc.kural_surumu)
     yon = rm.yon_senaryolari(_yon_tablosu(gy["yon_olasilik"], izg), gi, n_senaryo, seed=seed + 1)
     r50 = rm.degerlendir(q50, sen, yon, fc, gi)
-    tarihler = list(izg.tz_convert(tz).date)
-    kt = rm.kural_tau(fc, kat, tarihler); prog_kt = rm.kantil_programi(kt, q10, q50, q90, kap); rkt = rm.degerlendir(prog_kt, sen, yon, fc, gi)
-    ts, rts = rm.tau_senaryo(q10, q50, q90, sen, yon, fc, gi, kap)
     bil_sec = bil.reindex(izg)
-    rbil = rm.degerlendir(np.where(bil_sec.notna(), bil_sec.values, q50), sen, yon, fc, gi) if bil_sec.notna().any() else None
+
     def _tl(v):   # FEM işareti: maliyet → eksi (santral öder)
         return None if v is None else round(-float(v), 2)
-    sen_ozeti = {"p50": {"etiket": "P50 programı", "beklenen_tl": _tl(r50["donem"]["ortalama"]), "kantil_tl": {k: _tl(v) for k, v in r50["donem"].items() if k != "ortalama"},
-                         "edt_kayip_tl": _tl(r50["kayip_tl"]), "kupst_tl": _tl(r50["kupst_tl"])},
-                 "tau_kural": {"etiket": "kural τ* (KÜPST'siz, yöne ve teslim gününe bağlı)", "tau_ort": round(float(kt.mean()), 3), "beklenen_tl": _tl(rkt["donem"]["ortalama"]),
-                               "kantil_tl": {k: _tl(v) for k, v in rkt["donem"].items() if k != "ortalama"}},
-                 "tau_senaryo": {"etiket": "KÜPST'lü kantil (senaryo taraması)", "tau": ts, "beklenen_tl": _tl(rts["donem"]["ortalama"]),
-                                 "kantil_tl": {k: _tl(v) for k, v in rts["donem"].items() if k != "ortalama"}},
-                 "bildirilen": ({"etiket": "bildirilen KGÜP", "beklenen_tl": _tl(rbil["donem"]["ortalama"]), "kantil_tl": {k: _tl(v) for k, v in rbil["donem"].items() if k != "ortalama"},
-                                 "saat": int(bil_sec.notna().sum())} if rbil else None),
-                 "fark": {"p50_eksi_tau_senaryo_tl": round(float(r50["donem"]["ortalama"] - rts["donem"]["ortalama"]), 2),
-                          "p50_eksi_tau_kural_tl": round(float(r50["donem"]["ortalama"] - rkt["donem"]["ortalama"]), 2),
-                          "etiket": "senaryo farkı", "not": "Aynı senaryo kümesinde iki programın beklenen maliyet farkı; kazanç vaadi değildir. Artı = kantil programı daha düşük maliyetli."}}
     if not out["kalibre"]:
         out["notlar"].append(f"Bant kalibrasyon kapısı geçilmedi ({kapi.get('neden') or kapi.get('durum')}); beklenen maliyet ve kantiller gösterilmez, program ve bant bilgi amaçlıdır.")
         out["kgup_senaryolari"] = {"durum": "kalibre_degil", "neden": kapi.get("neden")}
@@ -284,9 +270,44 @@ def _risk_hesap(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None =
                        "bildirilen_mwh": (None if pd.isna(bil_sec.iloc[k]) else round(float(bil_sec.iloc[k]), 3)),
                        "beklenen_tl": _tl(r50["saatlik_beklenen_tl"][k]), "p90_tl": _tl(r50["saatlik_p90_tl"][k]), "kupst_tl": _tl(r50["saatlik_kupst_tl"][k]), "kayip_tl": _tl(r50["saatlik_kayip_tl"][k]),
                        "ptf": round(float(fc.ptf[k]), 2), "fiyat_kaynak": str(fiyat["kaynak"].reindex(izg).iloc[k] or "senaryo")} for k in range(len(izg)) if ilk[k]]
-    out["kgup_senaryolari"] = {"durum": "ok", **sen_ozeti}
+    # YH-009: program seçenekleri de yalnız yarının saatlerinden (aynı senaryo kümesi); yarın hesap dışıysa başka günün sayısı gösterilmez
+    out["kgup_senaryolari"] = (_yarin_secenekleri(ilk, gun_listesi[0], izg, tz, q10, q50, q90, sen, yon, fc, kat, kap, bil_sec, r50["gunler"][0], _tl) if ilk.any()
+                               else {"durum": "hesaplanamadi", "neden": "Yarın için tahmin aralığı eksik; program seçenekleri hesaplanmadı."})
     out["donem"] = {"beklenen_tl": _tl(r50["donem"]["ortalama"]), "kantil_tl": {"p10": _tl(r50["donem"]["p90"]), "p50": _tl(r50["donem"]["p50"]), "p90": _tl(r50["donem"]["p10"])}}
     return _json_temiz(out)
+
+
+def _fc_dilim(fc, maske: np.ndarray):
+    """Fiyat çerçevesinin saat dilimi (aynı sayılar, yeniden hesap yok). Risk motoru değişmez; dilim burada alınır."""
+    from dataclasses import replace
+    return replace(fc, idx=fc.idx[maske], ptf=fc.ptf[maske], smf_yon=fc.smf_yon[maske], p_neg=fc.p_neg[maske], p_poz=fc.p_poz[maske], m=fc.m[maske], n=fc.n[maske],
+                   taban=fc.taban[maske], yon_eksik=(None if fc.yon_eksik is None else fc.yon_eksik[maske]))
+
+
+def _yarin_secenekleri(ilk: np.ndarray, gun: date, izg: pd.DatetimeIndex, tz: str, q10, q50, q90, sen, yon, fc, kat, kap, bil_sec: pd.Series, g50: dict, _tl) -> dict:
+    """YH-009 (27.12.2026; kapsamlı ürün denetimi G7-B28): «Program seçenekleri» ufkun İLK gününün (yarın) saatlerinden — KGÜP yarın için verilir.
+    Eskiden dört seçenek ve fark `degerlendir(...)["donem"]`den, yani bütün ufkun (3 gün) toplamından okunuyordu: kart «Aynı 24 saat» derken üç günün
+    tutarını gösteriyor, en düşük maliyetli kantil ufuk toplamına göre seçiliyor, bildirilen seçenek bildirim olmayan günlerde P50 ile dolduruluyordu.
+    Senaryo kümesi AYNIDIR (yeni küme üretilmez): senaryo, yön ve fiyat çerçevesi yarının sütunlarına dilimlenir.
+    Ortanca programın sayıları gün satırıyla aynı kaynaktandır (`g50` = bütün ufuk değerlendirmesinin yarın satırı) → «Yarın beklenen maliyet»e eşit.
+    Kantil adları maliyet kantilidir (çevrilmez; eski biçim). `kapsam` hangi günün kaç saatinin hesaba girdiğini söyler."""
+    fc1 = _fc_dilim(fc, ilk); gi1 = np.zeros(int(ilk.sum()), dtype=int)
+    a10, a50, a90 = q10[ilk], q50[ilk], q90[ilk]; sen1 = sen[:, ilk]; yon1 = yon[:, ilk]
+    kt = rm.kural_tau(fc1, kat, list(izg[ilk].tz_convert(tz).date))
+    rkt = rm.degerlendir(rm.kantil_programi(kt, a10, a50, a90, kap), sen1, yon1, fc1, gi1)
+    ts, rts = rm.tau_senaryo(a10, a50, a90, sen1, yon1, fc1, gi1, kap)   # τ yarının beklenen maliyetini en küçükler
+    bil1 = bil_sec.to_numpy(float)[ilk]; bil_var = np.isfinite(bil1)
+    rbil = rm.degerlendir(np.where(bil_var, bil1, a50), sen1, yon1, fc1, gi1) if bil_var.any() else None
+    kantil = lambda d_: {k: _tl(d_[k]) for k in ("p10", "p50", "p90")}   # noqa: E731
+    return {"durum": "ok", "kapsam": {"tarih": gun.isoformat(), "saat": int(ilk.sum())},
+            "p50": {"etiket": "P50 programı", "beklenen_tl": _tl(g50["ortalama"]), "kantil_tl": kantil(g50), "edt_kayip_tl": _tl(g50["edt_kayip_tl"]), "kupst_tl": _tl(g50["kupst_tl"])},
+            "tau_kural": {"etiket": "kural τ* (KÜPST'siz, yöne ve teslim gününe bağlı)", "tau_ort": round(float(kt.mean()), 3), "beklenen_tl": _tl(rkt["donem"]["ortalama"]),
+                          "kantil_tl": kantil(rkt["donem"])},
+            "tau_senaryo": {"etiket": "KÜPST'lü kantil (senaryo taraması)", "tau": ts, "beklenen_tl": _tl(rts["donem"]["ortalama"]), "kantil_tl": kantil(rts["donem"])},
+            "bildirilen": ({"etiket": "bildirilen KGÜP", "beklenen_tl": _tl(rbil["donem"]["ortalama"]), "kantil_tl": kantil(rbil["donem"]), "saat": int(bil_var.sum())} if rbil else None),
+            "fark": {"p50_eksi_tau_senaryo_tl": round(float(g50["ortalama"] - rts["donem"]["ortalama"]), 2),
+                     "p50_eksi_tau_kural_tl": round(float(g50["ortalama"] - rkt["donem"]["ortalama"]), 2),
+                     "etiket": "senaryo farkı", "not": "Aynı senaryo kümesinde iki programın beklenen maliyet farkı; kazanç vaadi değildir. Artı = kantil programı daha düşük maliyetli."}}
 
 
 def _json_temiz(x):

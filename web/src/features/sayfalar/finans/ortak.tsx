@@ -3,6 +3,7 @@ import type { FinansMercekAd, FinansNitelik, FinansUyari } from "../../../api/ty
 import { FINANS_NITELIK } from "../../../lib/durum";
 import { NITELIK_ACIKLAMA, NITELIK_AD, SAYFA_AD, UYARI_METNI } from "../../../lib/finansMetin";
 import { tarihBicimi } from "../../../lib/bicim";
+import { SECENEK_ALT } from "../../../lib/finansRisk";
 import type { IskeletSutun } from "../parcalar";
 
 export const sol = { textAlign: "left" as const };
@@ -50,7 +51,7 @@ export const KART = {
   surum: { baslik: "Ölçüm sürümleri ve yeniden üretim", alt: "Sayaç yüklemeleri yalnız eklenerek günlüklenir; kayıtlı sonuç kaydedildiği girdi paketinden yeniden kurulur." },
   risk: { baslik: "Yarın beklenen maliyet", alt: "Yarının programı için beklenen dengesizlik ve KGÜP sapma maliyeti; senaryo dağılımı, vaat değildir." },
   saatlik: { baslik: "Yarının saatleri", alt: "Üstte program ve tahmin aralığı (MWh), altta beklenen ve temkinli maliyet (TL); iki ölçek ayrı." },
-  secenek: { baslik: "Program seçenekleri", alt: "Aynı 24 saat, aynı senaryo kümesi; bildirim KGÜP sayfasında yapılır." },
+  secenek: { baslik: "Program seçenekleri", alt: SECENEK_ALT },   // YH-009: gün ve saat sayısı başlığa sunucunun kapsam alanından yazılır (lib/finansRisk secenekKapsami)
   ufuk: { baslik: "Önümüzdeki günler", alt: "Gün gün program, tahmin aralığı ve beklenen maliyet." },
   durum: { baslik: "Model durumu", alt: "Kayıtlardan okunur; finansal katkı için kıyas sonucu bekleniyor." },
   basabas: { baslik: "Başabaş (senaryo)", alt: "Aboneliğin kendini karşılaması için dönemde azalması gereken kayıp; girdiler sizin, senaryodur, vaat değildir." },

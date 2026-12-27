@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, ornekKip } from "../../../api/client";
 import type { FinansRisk, FinansalEtki as FinansalEtkiT } from "../../../api/types";
-import { KAPI_AD, donemGunMetni, gunEnerjisi, kesimDurumu, senaryoFarkMetni } from "../../../lib/finansRisk";
+import { KAPI_AD, donemGunMetni, gunEnerjisi, kesimDurumu, secenekKapsami, senaryoFarkMetni } from "../../../lib/finansRisk";
 import { tlIsaretli, tlTam } from "../../../lib/finansMetin";
 import { gunYaz, sonGunYaz, yuzdeTr } from "../../../lib/bicim";
 import { Kart, Katla, SatirlarIskeleti, sayiTr } from "../parcalar";
@@ -24,7 +24,9 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
   const e0 = g0 ? gunEnerjisi(g0) : null;   // T4.6 A: program (nokta), enerji aralığı ve kapsam ayrı okunur
   const kapiAd = KAPI_AD[r.kapi.durum] ?? r.kapi.durum_ad ?? r.kapi.durum;
   const fiyatCip = Object.entries(r.fiyat.kaynak_saat).map(([k, v]) => `${sayiTr(v)} saat ${k === "epias_gop" ? "gün öncesi PTF" : k === "epias" ? "EPİAŞ" : "senaryo fiyatı"}`).join(", ");
-  // Kıyaslanabilir seçenekler: aynı 24 saat, aynı senaryo kümesi, KGÜP sapma tutarı DÂHİL → p50, KÜPST'lü kantil, bildirilen. Kural tabanlı kantil KÜPST içermez → ayrı.
+  // Kıyaslanabilir seçenekler: aynı gün (yarın), aynı senaryo kümesi, KGÜP sapma tutarı DÂHİL → p50, KÜPST'lü kantil, bildirilen. Kural tabanlı kantil KÜPST içermez → ayrı.
+  // YH-009: sunucu seçenekleri yarının saatlerinden hesaplar; gün ve saat sayısı başlıkta. Eski sunucuda tutarlar ufkun toplamıdır: alt başlık bunu söyler.
+  const sk = secenekKapsami(r, { say: (n) => sayiTr(n), gun: gunYaz, sonGun: sonGunYaz });
   const secenekler: Secenek[] = ks?.durum === "ok" ? ([
     ks.p50 ? { kod: "p50", etiket: "Ortanca (P50) programı", beklenen_tl: ks.p50.beklenen_tl, p10: ks.p50.kantil_tl?.p10 ?? null, p90: ks.p50.kantil_tl?.p90 ?? null, not: "referans program (tahmin ortancası)", referans: true } : null,
     ks.tau_senaryo ? { kod: "tau_senaryo", etiket: `En düşük maliyetli kantil${ks.tau_senaryo.tau != null ? ` (P${Math.round(ks.tau_senaryo.tau * 100)})` : ""}`, beklenen_tl: ks.tau_senaryo.beklenen_tl, p10: ks.tau_senaryo.kantil_tl?.p10 ?? null, p90: ks.tau_senaryo.kantil_tl?.p90 ?? null, not: "aynı senaryo kümesinde beklenen maliyeti en küçükleyen kantil" } : null,
@@ -79,7 +81,7 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
         </Kart></section>)}
       <section className="bolum">
         <div className="fem-sira">
-          <Kart baslik={KART.secenek.baslik} alt={KART.secenek.alt}>
+          <Kart baslik={sk.ek ? `${KART.secenek.baslik} (${sk.ek})` : KART.secenek.baslik} alt={sk.alt}>
             {!ks || ks.durum !== "ok" ? <div className="bos-durum"><div className="bos-bas">Program seçenekleri gösterilmez</div><p>{ks?.neden ?? r.kapi.neden ?? "Tahmin aralığı doğrulanmadı ya da tahmin aralığı yok."}</p></div> : <>
               <ProgramSecenekleri secenekler={secenekler} id="fem-secenek" />
               <p className="fem-not"><b>Fark (ortanca − en düşük maliyetli kantil):</b> {fark == null ? "hesaplanmadı" : `${tlIsaretli(fark)} TL`}; {senaryoFarkMetni(fark)}. {ks.fark?.not ?? ""}</p>
