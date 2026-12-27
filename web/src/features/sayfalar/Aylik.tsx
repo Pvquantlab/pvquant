@@ -12,6 +12,7 @@ import { GrafikIskeleti, Kart, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { Meta } from "../../lib/Meta";
 import { olcumAdi } from "../../lib/olcumKaynagi";   // YH-003
+import { ORTALAMA_BILGI, gelirCumlesi, ortalamaAlt, p90Gelir, p90Ortalama, p90TekYil } from "../../lib/pdegerKart";   // YH-007
 
 const AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz",
                "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
@@ -36,7 +37,9 @@ export function Aylik({ plantId }: { plantId: string }) {
   const [bkMesaj, setBkMesaj] = useState<string | null>(null);
   const [pd, setPd] = useState<PDegerleri | null | undefined>(() => bellekten.pDegerleri(plantId));   // 04.11 v2.534 (P8b-1): yıl yıl P-değerleri ve gerçekleşen kıyası
   const [pf, setPf] = useState<Performans | null | undefined>(() => bellekten.performans(plantId));   // 05.11 v2.542 (P8b-2): ölçülen havayla beklenen üretim ve EPI
-  const bkYenile = () => { setBkMesaj("Hesaplanıyor: 19 yıllık fiziksel model hesabı, 1–2 dakika…"); api.bankableHesapla(plantId).then((r) => { setBk(r); setBkMesaj(null); }).catch((e) => setBkMesaj(String((e as Error).message ?? e))); };
+  // YH-007: P90 kartları ve gelir cümlesi tek yerden (lib/pdegerKart) — tablonun satırlarıyla aynı sayı
+  const tekYil = p90TekYil(bk, pd), ortalama = p90Ortalama(bk, pd), gelir = p90Gelir(bk, pd);
+  const bkYenile = () => { setBkMesaj("Hesaplanıyor: 19 yıllık fiziksel model hesabı, 1–2 dakika…"); api.bankableHesapla(plantId).then((r) => { setBk(r); setBkMesaj(null); api.pDegerleri(plantId).then(setPd, () => {});   /* YH-007: kartlar P-değeri yanıtını okur — yeni kayıtla birlikte tazelenir */ }).catch((e) => setBkMesaj(String((e as Error).message ?? e))); };
   const { n, oku } = useTema();
 
   useEffect(() => {
@@ -206,8 +209,11 @@ export function Aylik({ plantId }: { plantId: string }) {
           <>
             <div className="ızgara satir-4" style={{ marginBottom: 10 }}>
               <Kpi etiket="Yıllık beklenen (P50)" deger={sayiTr((bk.p50_kwh ?? 0) / 1000, 0)} birim="MWh" alt={`${sayiTr(bk.ozgul_verim_kwh_kwp ?? 0, 0)} kWh/kWp özgül verim`} />
-              <Kpi etiket="Güvenli (P90), tek yıl" deger={sayiTr((bk.bir_yil?.p90 ?? 0) / 1000, 0)} birim="MWh" alt={`P99 ${sayiTr((bk.bir_yil?.p99 ?? 0) / 1000, 0)} MWh`} />
-              <Kpi etiket={`Güvenli (P90), ${sayiTr(bk.N_yil ?? 10)} yıl ortalaması`} deger={sayiTr((bk.n_yil?.p90 ?? 0) / 1000, 0)} birim="MWh" alt="finansman dönemi (yıllar arası oynaklık ortalamada küçülür)" />
+              {/* YH-007 (27.12.2026): P90 kartları yıl yıl tablonun satırlarını okur — tek yıl = 1. yıl, N yıl ortalaması = «Ömür ortalaması» (bozunma dâhil) */}
+              <Kpi etiket="Güvenli (P90), tek yıl" deger={mwhYaz(tekYil.p90)} birim="MWh" alt={`P99 ${mwhYaz(tekYil.p99)} MWh`} />
+              {ortalama
+                ? <Kpi etiket={`Güvenli (P90), ${sayiTr(ortalama.nYil)} yıl ortalaması`} bilgi={ORTALAMA_BILGI} deger={mwhYaz(ortalama.p90)} birim="MWh" alt={ortalamaAlt(ortalama, BICIM)} />
+                : <KpiIskeleti alt={1} />}
               <Kpi etiket="Toplam belirsizlik" deger={yuzdeTr((bk.sigma_toplam ?? 0) * 100, 1)}
                    alt={bk.katki_pct
                      ? (bk.olcumle_kalibre ? "ölçümle kalibre; " : "") + "katkı: " + Object.entries(bk.katki_pct).sort((x, y) => y[1] - x[1]).slice(0, 3)   /* jsonb anahtar sırası korumaz — değere göre */.map(([k, v]) => `${({ yillar_arasi: "yıllar arası", kaynak: "kaynak", transpozisyon: "düzleme aktarma", model_zinciri: "model", olcum: "ölçüm", degradasyon: "bozunma", kullanilabilirlik: "kullanılabilirlik" } as Record<string, string>)[k] ?? k} ${yuzdeTr(v, 0)}`).join(", ")
@@ -226,7 +232,7 @@ export function Aylik({ plantId }: { plantId: string }) {
               {bk.mod}. Işınım P50 {sayiTr(bk.ghi?.p50_kwh_m2 ?? 0, 0)} kWh/m² (tek yıl P90 {sayiTr(bk.ghi?.p90_kwh_m2_1yil ?? 0, 0)}).
               {bk.tmy?.p90_yili ? ` P90 senaryo yılı: ${bk.tmy.p90_yili} (${sayiTr(bk.tmy.p90_yili_ghi ?? 0, 0)} kWh/m²); tipik meteorolojik yıl ${sayiTr(bk.tmy.tmy_ghi_kwh_m2 ?? 0, 0)} kWh/m².` : ""}
               {bk.monte_carlo ? ` Çarpımsal sınama (asimetri korunur): P90 ${sayiTr(bk.monte_carlo.p90_1yil / 1000, 0)} MWh, P99 ${sayiTr(bk.monte_carlo.p99_1yil / 1000, 0)} MWh — normal varsayımla ${Math.abs((bk.monte_carlo.p90_1yil - (bk.bir_yil?.p90 ?? 0)) / (bk.bir_yil?.p90 || 1) * 100) < 1 ? "uyumlu" : "farklı"}.` : ""}
-              {bk.gelir ? ` Gelir (tarife: ${bk.gelir.tip}, ${sayiTr(bk.gelir.fiyat_tl_mwh, 0)} TL/MWh): P50 ${sayiTr(bk.gelir.p50_tl / 1e6, 2)} milyon TL/yıl, P90 tek yıl ${sayiTr(bk.gelir.p90_1yil_tl / 1e6, 2)} milyon TL, P90 10 yıl ${sayiTr(bk.gelir.p90_nyil_tl / 1e6, 2)} milyon TL.${bk.gelir.not ? " " + bk.gelir.not + "." : ""}` : ""}
+              {gelir ? " " + gelirCumlesi(gelir, BICIM) : ""}
               {" "}{bk.not}
             </p>
             {bkMesaj && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{bkMesaj}</p>}
@@ -421,6 +427,9 @@ export function Aylik({ plantId }: { plantId: string }) {
  *  kalıbın iskeleti (ÖLÇÜLDÜ 1440: KPI 128/143, yıllık kart 451, P-değerleri 771, EPI 962, GHI 494, yıl × ay 737, gerçekleşen 369 px). Önceden
  *  yalnız ilk bölüm (3 gri kutu + 1 gri kart, 773 px) ve ayrı bileşen kökü vardı: veri gelince sayfa 4.401 px'e büyüyordu. Düz işlev: içerikle
  *  aynı <Sayfa> kökü ve aynı bölüm/kart konumları. Kart içi yer tutucular (yıllık, P-değerleri, EPI, gerçekleşen) sayfa ile aynı iskeleti kullanır. */
+/** YH-007: kart ve gelir cümlesi biçimleri (sayı Türkçe; MWh tam sayı, milyon TL iki ondalık). */
+const BICIM = { mwh: (kwh: number) => sayiTr(kwh / 1000, 0), yuzde: (v: number) => yuzdeTr(v, 2), tl: (v: number) => sayiTr(v, 0), milyonTl: (v: number) => sayiTr(v / 1e6, 2) };
+const mwhYaz = (kwh: number | null) => (kwh == null ? "—" : BICIM.mwh(kwh));
 const PD_ALT = "n. yıl P50 / P75 / P90 / P99 (bozunma dâhil); tamamlanmış yıllar ve cari yıl gerçekleşenle kıyas, hava düzeltmesiz";
 const PF_ALT = "Ay ay gerçekleşen; ölçülen düzlem-içi ışınım ve hücre sıcaklığıyla beklenen; tahminle beklenen; P50. EPI = gerçekleşen / beklenen.";
 const PD_SUTUN: readonly IskeletSutun[] = [{ ad: "Yıl", tur: "metin" }, { ad: "Takvim yılı" }, { ad: "P50 (MWh)" }, { ad: "P75 (MWh)" }, { ad: "P90 (MWh)" }, { ad: "P99 (MWh)" }, { ad: "Gerçekleşen (MWh)" }, { ad: "Gerçekleşen / P50" }, { ad: "Konum", tur: "rozet" }];

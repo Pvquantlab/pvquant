@@ -43,16 +43,21 @@ def butce_uygula(yillik_kwh: pd.Series, capacity_kwp: float, N_yil: int = 10, ol
                  degradasyon_sigma_yil: float = 0.0) -> dict:
     """SAF. Yıllık kWh → 7 bileşenli bütçe (yıllar arası + kaynak + transpozisyon + model zinciri + ölçüm + degradasyon +
     kullanılabilirlik; RSS) → P-değerleri (1/N yıl), bileşen katkıları ve Monte Carlo (lognormal) çapraz sınaması."""
+    from pvquant.services import pdeger_service as _pd
     y = yillik_kwh.dropna()
     b = bb.butce_kur(float(y.mean()), y, N_yil, olcumle_kalibre, degradasyon_sigma_yil)
-    Z = sorted(bb.Z)
     mc = bb.monte_carlo(b.p50, b.bilesenler, N_yil=1)
-    return {"p50_kwh": round(b.p50, 0), "ozgul_verim_kwh_kwp": round(b.p50 / capacity_kwp, 1),
-            "sigma_toplam": round(b._s1, 4), "olcumle_kalibre": olcumle_kalibre,
-            "bilesenler": {k: round(v, 4) for k, v in b.bilesenler.items() if v > 0},
+    # YH-007 (27.12.2026): P-değerleri kaydın KENDİ alanlarından (tam sayıya yuvarlı P50, 4 ondalıklı σ) ve P-değeri servisiyle AYNI saf işlevden;
+    # bozunma yok (0). Eskiden yuvarlanmamış σ ile ayrı formül işliyordu: kayıt, sakladığı σ'dan yeniden üretilemiyor (fark en çok %0,006),
+    # Aylık beklenti ekranında kart ile tablo ayrışıyordu. Alan adları ve biçim aynı.
+    p50, s1 = round(b.p50, 0), round(b._s1, 4)
+    bilesenler = {k: round(v, 4) for k, v in b.bilesenler.items() if v > 0}
+    return {"p50_kwh": p50, "ozgul_verim_kwh_kwp": round(b.p50 / capacity_kwp, 1),
+            "sigma_toplam": s1, "olcumle_kalibre": olcumle_kalibre,
+            "bilesenler": bilesenler,
             "katki_pct": {k: round(v * 100, 1) for k, v in b.katki().items() if v >= 0.005},
-            "bir_yil": {f"p{q}": round(b.p(q), 0) for q in Z},
-            "n_yil": {f"p{q}": round(b.p(q, True), 0) for q in Z},
+            "bir_yil": _pd.p_degerleri(p50, s1),
+            "n_yil": _pd.p_degerleri(p50, _pd.sigma_n(s1, bilesenler.get("yillar_arasi", 0.0), N_yil)),
             "monte_carlo": {"p90_1yil": round(float(mc["P90"]), 0), "p99_1yil": round(float(mc["P99"]), 0),
                             "not": "çarpımsal (lognormal) sınama — normal varsayımın P90/P99'u ile kıyas"},
             "N_yil": N_yil, "yil_sayisi": int(len(y))}

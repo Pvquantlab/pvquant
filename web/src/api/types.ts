@@ -179,9 +179,16 @@ export interface PDegerleri { durum: "ok" | "bankable_yok"; not?: string; bugun?
   sigma_1yil?: number; sigma_nyil?: number; satirlar?: PDegerSatiri[];
   omur_ortalamasi?: { bicim: string; n_yil: number; p50: number; p75: number; p90: number; p95: number; p99: number };
   omur_toplami?: { bicim: string; n_yil: number; p50: number; p75: number; p90: number; p95: number; p99: number };
+  /** YH-007 (27.12.2026): «Güvenli (P90)» kartlarının okuduğu alanlar — tek yıl (bozunma hariç; 1. yıl satırıyla aynı sayı), aynı N için
+   *  bozunmasız ömür ortalaması ve (tarife tanımlıysa) aynı P-değerlerinden gelir. Kart `omur_ortalamasi`nı okur: tablonun aynı satırı. */
+  tek_yil?: { bicim: string; p50: number; p75: number; p90: number; p95: number; p99: number };
+  omur_ortalamasi_bozunmasiz?: { bicim: string; n_yil: number; p50: number; p75: number; p90: number; p95: number; p99: number };
+  gelir?: { tip?: string | null; fiyat_tl_mwh: number; n_yil: number; p50_tl: number; p90_1yil_tl: number; p90_omur_ortalamasi_tl: number; not?: string | null };
   kiyas?: { yil: number; n: number; durum: "tam_yil" | "kapsam_yetersiz" | "cari_yil" | "cari_pay_yok"; kapsam_pct?: number; ytd_pay?: number | null; gerceklesen_kwh: number;
     p50_kwh: number; p90_kwh: number; oran_p50: number | null; oran_p90: number | null; konum: "ustu" | "arasi" | "alti" | null; butce_orani: number | null }[] }
-/** /bankable — v2.278: yıllık P50/P90 (1 ve 10 yıl), belirsizlik bütçesi, TMY. */
+/** /bankable — v2.278: yıllık P50/P90 (1 ve 10 yıl), belirsizlik bütçesi, TMY.
+ *  YH-007 (27.12.2026): `bir_yil` ve `n_yil` BOZUNMA HARİÇ değerlerdir (P-değeri servisiyle aynı işlevden); ekranda «N yıl ortalaması» kartı
+ *  bunları değil `/p-degerleri` yanıtının `omur_ortalamasi` satırını okur (`lib/pdegerKart.ts`). */
 export interface Bankable {
   durum: string; hesap_zamani?: string; kaynak?: string; donem?: string; mod?: string; not?: string;
   p50_kwh?: number; ozgul_verim_kwh_kwp?: number; sigma_toplam?: number; yil_sayisi?: number; N_yil?: number;
