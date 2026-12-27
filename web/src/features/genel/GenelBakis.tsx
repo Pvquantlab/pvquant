@@ -12,7 +12,7 @@ import { Rozet as DurumEtiketi } from "../../ui/Rozet";
 import { Tablo } from "../../ui/Tablo";
 import { HESAP_DURUMU, TAHMIN_ETIKETI, gunKapsamiNotu, hizmetDurumu } from "../../lib/durum";
 import { gucOlcekli, zamanTr, yuzdeTr } from "../../lib/bicim";
-import { donemEtiket } from "../../lib/donem";
+import { donemAdresi, donemEtiket } from "../../lib/donem";
 import { KgupHazirlik } from "../sayfalar/portfoy/KgupHazirlik";   // Faz 3 tur 2 P7: kiracı geneli KGÜP durumu (eski Portföy sayfasından); raporun son bölümü
 
 /** v2.608 (Faz 5 F5-B) — GENEL BAKIŞ: müşterinin ilk ekranı, dört iş sorusu. Her değer tek uçtan (/genel-bakis), durum sözcükleri uçtan (durum sözlüğü);
@@ -55,8 +55,12 @@ function Ayrinti({ sayfa, ad, git }: { sayfa: string; ad: string; git: (s: Sayfa
   return <Dugme kucuk onClick={() => git(sayfa as SayfaId)}>{ad}</Dugme>;
 }
 /** UI01: bölüm notunun sağındaki oklu bağlantı. Ok içerik değil süstür: stil tarafından eklenir (ui.css .ui-okbag::after), düğme metni yalnız addır. */
-function OkBag({ sayfa, ad, git }: { sayfa: string; ad: string; git: (s: SayfaId) => void }) {
-  return <OkBaglanti onClick={() => git(sayfa as SayfaId)}>{ad}</OkBaglanti>;
+function OkBag({ sayfa, ad, git, donem }: { sayfa: string; ad: string; git: (s: SayfaId) => void;
+  /** YH-010: hedef sayfa bu dönemle açılır (Finansal etki `?donem=` okur); verilmezse sayfa kendi varsayılan dönemiyle açılır */ donem?: string | null }) {
+  return <OkBaglanti onClick={() => {
+    if (donem) { const l = window.location; history.replaceState(history.state, "", donemAdresi(l.pathname, l.search, l.hash, donem)); }
+    git(sayfa as SayfaId);
+  }}>{ad}</OkBaglanti>;
 }
 /** Durum sözlüğü (lib/durum) → ortak bileşen tonu. Sözcük ve ton uçtaki durum kodundan gelir; burada eşik ya da hesap yoktur. */
 const durumTonu = (durum: string): DurumTonu => { const s = hizmetDurumu(durum).sinif; return s.includes("rozet-kritik") ? "kritik" : s.includes("rozet-uyari") ? "dikkat" : s.includes("rozet-ok") ? "ok" : "notr"; };
@@ -234,7 +238,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
       {/* 4 — finans: çok sütunlu bant; sütunlar yalnız verisi olan kalemlerdir (boş sütun açılmaz). Tahmini tutar özet bandındadır («tahmini, net» niteliğiyle); hesap durumu,
           nitelik ve hesap anı başlığın yanındaki açıklamada. Hesaplanamıyorsa durum sütunu bölümde kalır. EPİAŞ sütunu: net tutar, altında belge satırı, kırılım ve durum. */}
       <Bolum id={BOLUM_KIMLIK[3]} baslik={KART_BASLIKLARI[3]} alt={finansAlt} sag={<Rozet durum={f.durum} etiket={f.etiket} />}
-        ayak={<><Dipnot>{f.not_}</Dipnot><div className="ui-baglar"><OkBag sayfa={f.baglanti} ad="Finansal etkiyi aç" git={git} /><OkBag sayfa="mutabakat" ad="Mutabakat" git={git} /></div></>}>
+        ayak={<><Dipnot>{f.not_}</Dipnot><div className="ui-baglar"><OkBag sayfa={f.baglanti} donem={fs?.donem_kodu} ad="Finansal etkiyi aç" git={git} /><OkBag sayfa="mutabakat" ad="Mutabakat" git={git} /></div></>}>
         <div className="gbr-bant">
           <dl className="gbr-sutunlar">
             {f.hesaplanamiyor && <Satir ad="Tahmini finansal etki" not={f.hesaplanamiyor} sakin><Durum durum={f.durum} etiket="Hesaplanamıyor" /></Satir>}
