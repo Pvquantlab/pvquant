@@ -108,6 +108,14 @@ SANTRAL_TURLERI = {"operasyonel": "operasyonel santral", "sanal_test": "sanal te
                    # ölçüm tazeliği izlenir (EPİAŞ akışı kesilince uyarı), tahmin/karne hesapları değişmez.
                    "kamu_referans": "kamu referans kaydı (kamuya açık gerçek santral verisi; müşteri santrali değil)"}
 ROZET = {"operasyonel": None, "sanal_test": "SANAL TEST", "kamu_referans": "KAMU REFERANS"}   # G1: panel üst şeridi / sayfa bandı
+# YH-013 (27.12.2026; kapsamlı ürün denetimi G1-B18, karar K5): santral sınıfı İŞARETİ — rozet ve tek işaret cümlesi yalnız bu sözlükten; panel
+# (üst şerit, santral seçici, Genel bakış, Finansal etki, Portföy) sınıfı kendisi yorumlamaz. Beyansız santral «SINIF GİRİLMEDİ» rozeti taşır;
+# alarm ve tazelik davranışı DEĞİŞMEZ (varsayılan yine operasyonel — sahip seçimi: beyan girilmeyen gerçek santralde kesinti sessiz kalmasın).
+# İşaret cümlesi yalnız bir nottur: «Kritik», «alacak / borç» sözcükleri, tutarlar, toplamlar ve filtreler değişmez.
+ROZET_BEYANSIZ = "SINIF GİRİLMEDİ"
+ISARET = {"sanal_test": "Sanal test santralı: tutarlar ve uyarılar gerçek yükümlülük değildir",
+          "kamu_referans": "Kamu referans verisi: tutarlar ve uyarılar gerçek yükümlülük değildir"}
+ISARET_BEYANSIZ = "Santral sınıfı girilmedi: Santralim › Ayarlar ve Alarmlar bölümünden seçin; seçilene dek operasyonel santral gibi izlenir"
 VERI_TURLERI = {"canli": "canlı ölçüm", "tarihsel_arsiv": "tarihsel arşiv verisi", "sentetik": "sentetik veri", "yok": "ölçüm verisi yok"}
 _ESKI_VERI_SINIFI = {"operasyonel": ("operasyonel", "canli"), "tarihsel": ("operasyonel", "tarihsel_arsiv"), "demo": ("sanal_test", "yok")}
 
@@ -124,7 +132,8 @@ def _pj_sozluk(params_json) -> dict:
 
 
 def santral_sinifi(params_json) -> dict:
-    """SAF. {santral_turu, veri_turu, santral_turu_etiketi, veri_turu_etiketi, tazelik_izlenir}; bilinmeyen/boş değer varsayılana düşer."""
+    """SAF. {santral_turu, veri_turu, santral_turu_etiketi, veri_turu_etiketi, tazelik_izlenir, rozet, isaret, beyan_edildi}; bilinmeyen/boş değer
+    varsayılana düşer. YH-013: beyansızda rozet «SINIF GİRİLMEDİ» ve `isaret` cümlesi; beyanlı operasyonelde ikisi de None."""
     pj = _pj_sozluk(params_json)
     st, vt = pj.get("santral_turu"), pj.get("veri_turu")
     eski = _ESKI_VERI_SINIFI.get(pj.get("veri_sinifi"))
@@ -137,7 +146,14 @@ def santral_sinifi(params_json) -> dict:
         vt = eski[1] if eski else "canli"
     ek = "" if beyan else " (tür beyan edilmedi — varsayılan)"
     return {"santral_turu": st, "veri_turu": vt, "santral_turu_etiketi": SANTRAL_TURLERI[st] + ek, "veri_turu_etiketi": VERI_TURLERI[vt] + ek,
-            "tazelik_izlenir": st in ("operasyonel", "kamu_referans"), "rozet": ROZET.get(st), "beyan_edildi": beyan}
+            "tazelik_izlenir": st in ("operasyonel", "kamu_referans"), "rozet": (ROZET.get(st) if beyan else ROZET_BEYANSIZ),
+            "isaret": (ISARET.get(st) if beyan else ISARET_BEYANSIZ), "beyan_edildi": beyan}
+
+
+def sinif_ozeti(params_json) -> dict:
+    """SAF. YH-013: liste yanıtları (panel santral listesi, portföy satırı) için sınıfın kısa özeti — aynı sözlükten; params_json'un başka alanı taşınmaz."""
+    c = santral_sinifi(params_json)
+    return {k: c[k] for k in ("santral_turu", "santral_turu_etiketi", "rozet", "isaret", "beyan_edildi")}
 
 
 def veri_durumu_uygulanmiyor(sinif: dict, son_olcum, son_alim, simdi: dt.datetime, *, kapsama_saat_7g: int | None = None) -> dict:

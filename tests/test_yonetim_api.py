@@ -237,6 +237,7 @@ def test_temsil_jetonu_salt_okunur(monkeypatch, _ortam):
     monkeypatch.setattr(ps, "kiraci_durumu", lambda t: "active")
     from pvquant.services import plant_service
     monkeypatch.setattr(plant_service, "listele", lambda t: [])
+    monkeypatch.setattr(plant_service, "listele_sinifli", lambda t: [])   # YH-013: panel santral listesi ucu artık sınıflı listeyi çağırır
     c = TestClient(api_main.app)
     # uç: yalnız sahip; gerçek jeton üretimi (DB'siz: tenant araması monkeypatch)
     monkeypatch.setattr(ps, "temsil_jetonu", lambda a, t: {"token": _jwt.encode({"sub": a, "tenant_id": t, "role": "viewer", "sv": 0, "temsil": a,
@@ -264,6 +265,7 @@ def test_kurulus_uclari_ve_2fa_politikasi(monkeypatch, _ortam):
     durum = {"sv": 0, "aktif": True, "kiraci_durum": "active", "iki_adim_kurulmali": False}
     monkeypatch.setattr(au, "oturum_durumu", lambda u: dict(durum))
     monkeypatch.setattr(plant_service, "listele", lambda t: [])
+    monkeypatch.setattr(plant_service, "listele_sinifli", lambda t: [])   # YH-013: panel santral listesi ucu artık sınıflı listeyi çağırır
     gorulen = {}
     monkeypatch.setattr(dz, "listele", lambda **k: gorulen.update(k) or [])
     monkeypatch.setattr(kr, "ayarlar", lambda t: {"yonetici_2fa_zorunlu": False, "iki_adimsiz_yonetici": 1})

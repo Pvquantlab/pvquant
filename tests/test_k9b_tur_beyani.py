@@ -4,7 +4,7 @@ from pvquant.services import durum_sozlugu as ds
 
 def test_beyansiz_varsayilan_etiketlenir_davranis_degismez():
     b = ds.santral_sinifi(None)
-    assert b["santral_turu"] == "operasyonel" and b["veri_turu"] == "canli" and b["tazelik_izlenir"] is True and b["rozet"] is None
+    assert b["santral_turu"] == "operasyonel" and b["veri_turu"] == "canli" and b["tazelik_izlenir"] is True and b["rozet"] == "SINIF GİRİLMEDİ"   # YH-013: beyansız santral rozet taşır; davranış aynı
     assert b["beyan_edildi"] is False and "beyan edilmedi" in b["santral_turu_etiketi"] and "beyan edilmedi" in b["veri_turu_etiketi"]
     assert ds.santral_sinifi({"santral_turu": "uydurma", "veri_turu": "x"}) == b          # geçersiz değer = beyansız
     assert ds.santral_sinifi({"params": 1}) == b

@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from pvquant.ext.platform import portfoy as pf
+from pvquant.services import durum_sozlugu as _ds  # YH-013: santral sınıfı işareti tek sözlükten
 from pvquant.services import gun_kapsami as _gk  # Paket 7: yerel gün kapsamı tek yardımcıdan
 from pvquant.services import kalite_sozlugu as _ks  # v2.598 (F4-C): flag süzgeci tek sözlükten
 from pvquant.services.karne_kurali import (
@@ -165,6 +166,7 @@ def ozet(tenant_id) -> dict:
         satirlar.append({
             "id": pid, "ad": p["name"], "kapasite_kwp": float(p["capacity_kwp"]), "tz": p["tz"],
             "segment": (pj.get("segment") if isinstance(pj, dict) else None),
+            "sinif": _ds.sinif_ozeti(pj),   # YH-013: santral sınıfı işareti (tek sözlük); toplamlar ve filtreler değişmez
             "son_olcum": son_scada.get(pid).isoformat() if son_scada.get(pid) else None,
             "kesinti_gun": (int((pd.Timestamp.now(tz="UTC") - pd.Timestamp(son_scada[pid])).days) if son_scada.get(pid) else None),
             "veri_durumu": _ks.tazelik_durumu(son_scada.get(pid), ileri_tarihli=ileri_tarihli.get(pid)),   # v2.598 (F4-C): tazelik rozeti ortak sözlükten {kod, nitelik, etiket, yas_saat}
