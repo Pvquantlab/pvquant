@@ -70,6 +70,7 @@ test("kaynak taraması: görünür yüzeyde NOT VERIFIED / alan adı / «·» yo
   for (const y of dosyalar.filter((d) => d.includes("/grafik/"))) {
     const m = oku(y);
     assert.doesNotMatch(m, /#[0-9a-fA-F]{3,8}\b(?![^\n]*\/\/)/, `${y}: hex literal`); assert.doesNotMatch(m, /\brgba?\(|\bhsla?\(/, `${y}: rgb/hsl literal`);
+    if (!y.endsWith(".tsx")) continue;   // YH-002: yerlesim.ts saf hesap modülüdür (bileşen değil); hex / rgb taraması ona da uygulanır, erişilebilirlik koşulları yalnız bileşenlere
     if (!y.includes("NedenCubuklari")) { assert.match(m, /role="img"/, `${y}: role=img`); assert.match(m, /gorsel-gizli/, `${y}: gizli veri tablosu`); }   // neden çubukları HTML liste (etiket+değer metinde)
     else assert.match(m, /aria-label="Kayıp sınıfları"/);
   }

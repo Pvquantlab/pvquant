@@ -1558,7 +1558,8 @@ table.veri.iskelet-tablo tbody tr:hover td { background: transparent; }
 .fem-segment button { border: 0; background: none; padding: 5px 13px; min-height: 30px; border-radius: 0; font: 400 var(--t-ikincil) var(--font); color: var(--metin); cursor: pointer; }
 .fem-segment button + button { border-left: 1px solid var(--kenar-hafif); }
 .fem-segment button[aria-pressed="true"] { background: var(--vurgu); color: var(--vurgu-ustu); font-weight: 600; box-shadow: none; }
-.fem-svg { width: 100%; height: auto; display: block; font-family: var(--font); }
+/* YH-002: SVG kendi piksel genişliğinde çizilir (bileşen kap genişliğini ölçer); kabına YAYILMAZ, yalnız kap 280 px'ten darsa küçülür. Yazı her ekranda 12,5–13 px. */
+.fem-svg { display: block; max-width: 100%; height: auto; font-family: var(--font); }
 .fem-svg-etiket { font-size: 12.5px; fill: var(--ikincil); font-variant-numeric: tabular-nums; }
 .fem-svg-etiket.soluk { fill: var(--soluk); }
 .fem-svg-deger { font-size: 13px; fill: var(--metin); font-variant-numeric: tabular-nums; font-weight: 500; }
