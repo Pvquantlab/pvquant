@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { KotaDurum } from "../../api/types";   // v2.609 (F6-D)
 import { HESAP_DURUMU, hizmetDurumu, VERI_DURUMU_ROZET, veriDurumuMetni } from "../../lib/durum";
+import { sinifIsareti, type SinifBilgi } from "../../lib/santralSinifi";   // YH-013
 import { sayiBicimi } from "../../lib/bicim";
 
 /** v2.85: Intl, sayinin kisa ondalik yazimindan yuvarlar (212.95 -> "213,0");
@@ -300,4 +301,12 @@ export function HesapDurumu({ d, kucuk = true }: { d?: string | null; kucuk?: bo
   if (!d) return null;
   const h = HESAP_DURUMU[d] ?? { etiket: d, sinif: "rozet-notr", aciklama: "" };
   return <span className={`rozet ${h.sinif}${kucuk ? " rozet-kucuk" : ""}`} title={h.aciklama}>{h.etiket}</span>;
+}
+
+/** YH-013 (27.12.2026): santral sınıfı İŞARET SATIRI — Genel bakış ve Finansal etki'de, sınıfı operasyonel olmayan ya da girilmemiş santralde
+ *  tek satır: rozet + sunucunun işaret cümlesi. İşaret yoksa hiçbir şey çizilmez. Sözcükler ve tutarlar değişmez; bu yalnız bir nottur. */
+export function SinifIsaretSatiri({ sinif }: { sinif?: SinifBilgi | null }) {
+  const i = sinifIsareti(sinif);
+  if (!i) return null;
+  return <p className="form-not sinif-isaret" role="note" style={{ margin: "0 0 12px" }}><span className="rozet rozet-kucuk rozet-notr">{i.rozet}</span>{" "}{i.aciklama}.</p>;
 }

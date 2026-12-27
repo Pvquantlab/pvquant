@@ -12,6 +12,7 @@ import type { UevcbArama } from "../../api/types";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi } from "../../api/client";
 import { yerelGun } from "../../lib/takvim";   // T4.5-C (F-16)
+import { seciciDegeri, turGonderilsin } from "../../lib/santralSinifi";   // YH-013
 import { olcumAdiBas, olcumVerisi } from "../../lib/olcumKaynagi";   // YH-003: serinin adı fiilî kaynaktan
 import { golgeMetni, modelDurumu, SAPMA_ETIKETI, SAPMA_NOTU } from "../../lib/modEtiketi";   // K2 (§70 F2): servis edilen mod kalibrasyon kaydından çıkarılmaz
 import type { SantralOzeti, TahminSerisi, GunesYolu, SaatAyMatrisi } from "../../api/types";
@@ -280,7 +281,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     setUevcbMesaj(null); setUevcbAday(null);
     api.uevcbAra(uevcbArama).then((r) => setUevcbAday(r ?? "yok")).catch((e) => { setUevcbAday("yok"); setUevcbMesaj(`Arama yapılamadı: ${String(e.message ?? e)}`); });
   };
-  useEffect(() => { api.dengesizlik(plantId, 14).then((d) => { if (!d || plantRef.current !== plantId) return; setSeg({ segment: d.segment.segment, dengesizlik_sahibi: d.segment.dengesizlik_sahibi, bildirim: d.segment.bildirim }); setSinif({ santral_turu: d.segment.santral_turu ?? "operasyonel", veri_turu: d.segment.veri_turu ?? "canli" }); setUevcb(d.segment.uevcb ?? ""); setDsgKodu(d.segment.dsg_kodu ?? ""); setToplayici(!!d.segment.toplayici_portfoyu); setYekG(!!d.segment.yek_g_kayitli); depDoldur(d.segment.depolama); setKatilimci(d.segment.piyasa_katilimcisi ?? ""); setLdyeum(d.segment.lisans_yillik_uretim_mwh != null ? String(d.segment.lisans_yillik_uretim_mwh).replace(".", ",") : "");   /* v2.641: ondalık virgülle (28000.5 → «28000,5»; noktalı gösterim binlik sanılıp 280005 oluyordu) */ setGtsAdi(d.segment.gts_toplayici_adi ?? ""); /* D-9 QA İ-1: satır yorumu bu iki çağrıyı yutuyordu (v2.641'den beri GTŞ adı okunmuyordu; boş Kaydet kayıtlı adı silerdi) */ if (d.luy_istisna !== undefined) setLuyIstisna((v) => (v === null ? !!d.luy_istisna : v));
+  useEffect(() => { api.dengesizlik(plantId, 14).then((d) => { if (!d || plantRef.current !== plantId) return; setSeg({ segment: d.segment.segment, dengesizlik_sahibi: d.segment.dengesizlik_sahibi, bildirim: d.segment.bildirim }); setSinif({ santral_turu: d.segment.santral_turu ?? "operasyonel", veri_turu: d.segment.veri_turu ?? "canli", beyan: d.segment.beyan_edildi !== false }); setUevcb(d.segment.uevcb ?? ""); setDsgKodu(d.segment.dsg_kodu ?? ""); setToplayici(!!d.segment.toplayici_portfoyu); setYekG(!!d.segment.yek_g_kayitli); depDoldur(d.segment.depolama); setKatilimci(d.segment.piyasa_katilimcisi ?? ""); setLdyeum(d.segment.lisans_yillik_uretim_mwh != null ? String(d.segment.lisans_yillik_uretim_mwh).replace(".", ",") : "");   /* v2.641: ondalık virgülle (28000.5 → «28000,5»; noktalı gösterim binlik sanılıp 280005 oluyordu) */ setGtsAdi(d.segment.gts_toplayici_adi ?? ""); /* D-9 QA İ-1: satır yorumu bu iki çağrıyı yutuyordu (v2.641'den beri GTŞ adı okunmuyordu; boş Kaydet kayıtlı adı silerdi) */ if (d.luy_istisna !== undefined) setLuyIstisna((v) => (v === null ? !!d.luy_istisna : v));
     if (d.program) { setPozKaynak((v) => v ?? d.program!.pozisyon.kaynak); if (d.program.pozisyon.sabit_mwh != null) setPozSabit((v) => v || String(d.program!.pozisyon.sabit_mwh)); } }).catch(() => {}); }, [plantId, ds]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.saglik(plantId).then((v) => { if (plantRef.current === plantId) setSg(v); }).catch(() => {}); }, [plantId, ds]);   // eslint-disable-line react-hooks/exhaustive-deps
   // v2.274 (Dalga 3 tamamlayıcısı): fizik terimleri — santral bazında aç/kapa + "açsam ne değişir?" önizlemesi
@@ -332,7 +333,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const pilotYukle = () => { setPilotHata(null); api.pilot(plantId).then(setPilot).catch((e) => { setPilot(null); setPilotHata((h) => h ?? pilotHatasi(e)); }); api.edgeToplayicilar(plantId).then(setEdge).catch((e) => { setEdge(null); setPilotHata((h) => h ?? pilotHatasi(e)); }); };   // inceleme (yarış): başarı hatayı silmez; ilk hata kalır
   const yazabilir = rolum() !== "viewer";   // v2.641 (02A-B2/02C-B14): yalnız bilinen izleyici rolü pasif görür (örnek kipte/jetonsuz rol boş → açık); her çizimde okunur — oturum yenilemesi rolü değiştirirse kabuk yeniden çizer; sunucu 403 yine kapı
   const [segMesaj, setSegMesaj] = useState<string | null>(null);
-  const [sinif, setSinif] = useState<{ santral_turu: string; veri_turu: string } | null>(null);   // Faz 0 P0-01 (C1): santral türü / veri türü; null = henüz okunmadı
+  const [sinif, setSinif] = useState<{ santral_turu: string; veri_turu: string; /** YH-013: tür beyan edildi mi; eski sunucuda bilinmez = beyanlı sayılır */ beyan?: boolean } | null>(null);   // Faz 0 P0-01 (C1): santral türü / veri türü; null = henüz okunmadı
   // G1-A (UAT K-1, 21.11): segment / santral türü / veri türü seçimi YEREL tutulur; yazma yalnız «Kaydet» ile (seçim anında yazma
   // kayıttaki istemsiz segment değişikliğine yol açmıştı). Santral değişince seçimler düşer; yalnız değişen alan gönderilir.
   const [segSecim, setSegSecim] = useState<string | null>(null);
@@ -341,7 +342,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   useEffect(() => { setSegSecim(null); setSinifSecim({}); setSegMesaj(null); setSegYolda(false); }, [plantId]);
   const segYeni = segSecim !== null && segSecim !== (seg?.segment ?? "") ? segSecim : null;
   const sinifYeni: { santral_turu?: string; veri_turu?: string } = {};
-  if (sinifSecim.santral_turu !== undefined && sinifSecim.santral_turu !== sinif?.santral_turu) sinifYeni.santral_turu = sinifSecim.santral_turu;
+  if (turGonderilsin(sinifSecim.santral_turu, sinif)) sinifYeni.santral_turu = sinifSecim.santral_turu;   // YH-013: beyansızda «operasyonel» seçimi de beyandır
   if (sinifSecim.veri_turu !== undefined && sinifSecim.veri_turu !== sinif?.veri_turu) sinifYeni.veri_turu = sinifSecim.veri_turu;
   const segDegisti = segYeni !== null || Object.keys(sinifYeni).length > 0;
   const segKaydet = () => {
@@ -353,7 +354,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     // QA İ-3: segment Kaydet UEVÇB göndermez — UEVÇB'nin kendi Kaydet'i var; kutudaki kaydedilmemiş metin buradan sızmasın.
     let zincir: Promise<unknown> = Promise.resolve();
     if (segYeni) zincir = zincir.then(() => api.segmentAyarla(hedef, segYeni).then((r) => { if (!ayni()) return; setSeg({ segment: r.segment, dengesizlik_sahibi: r.dengesizlik_sahibi, bildirim: r.bildirim }); setSegSecim(null); }));
-    if (Object.keys(sinifYeni).length) zincir = zincir.then(() => api.santralSinifiAyarla(hedef, sinifYeni).then((r) => { if (!ayni()) return; setSinif({ santral_turu: r.santral_turu, veri_turu: r.veri_turu }); setSinifSecim({}); }));
+    if (Object.keys(sinifYeni).length) zincir = zincir.then(() => api.santralSinifiAyarla(hedef, sinifYeni).then((r) => { if (!ayni()) return; setSinif({ santral_turu: r.santral_turu, veri_turu: r.veri_turu, beyan: r.beyan_edildi !== false }); setSinifSecim({}); }));
     zincir.then(() => { if (ayni()) setSegMesaj("Kaydedildi"); }).catch((err) => { if (ayni()) setSegMesaj(`Kaydedilemedi: ${String((err as Error).message ?? err)}`); }).finally(() => { if (ayni()) setSegYolda(false); });
   };
   const pilotKapi = (kod: string, tamam: boolean, aciklama: string | null) => { setRefMesaj(null); api.pilotKapi(plantId, kod, { tamam, aciklama }).then(setPilot).catch((e) => setRefMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`)); };   // v2.641: hata artık görünür · Faz 1: beyan notu satır içi alandan gelir (tarayıcı istem penceresi kalktı)
@@ -1234,8 +1235,8 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               {seg?.bildirim && <span className={`ayar-durum${seg.bildirim.kesinlik === "dogrulanamadi" ? " uyari" : ""}`} title={[seg.bildirim.dayanak, seg.bildirim.not].filter((x) => x && x !== "—").join(" — ")}>
                 Bildirim muhatabı: {seg.bildirim.muhatap_etiketi} ({KESINLIK_AD[seg.bildirim.kesinlik] ?? seg.bildirim.kesinlik})</span>}   {/* G4-B (K-A): mevzuat ekseni; abonelik kapsamı ve santral türünden ayrı */}
               <label className="girdi-etiket">Santral türü <span className="soluk">(sanal test santralında ölçüm tazeliği izlenmez ve veri gecikmesi alarmı üretilmez; tahmin, karne ve kota değişmez)</span>
-                <Secici className="girdi" value={sinifSecim.santral_turu ?? sinif?.santral_turu ?? ""} disabled={sinif === null} aria-label="Santral türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, santral_turu: e.target.value })); }}>
-                  {sinif === null && <option value="" disabled>okunuyor…</option>}<option value="operasyonel">operasyonel santral</option><option value="sanal_test">sanal test santralı (geliştirme)</option><option value="kamu_referans">kamu referans kaydı (kamuya açık gerçek santral; müşteri değil)</option>
+                <Secici className="girdi" value={seciciDegeri(sinifSecim.santral_turu, sinif)} disabled={sinif === null} aria-label="Santral türü" onChange={(e) => { setSegMesaj(null); setSinifSecim((x) => ({ ...x, santral_turu: e.target.value })); }}>
+                  {sinif === null && <option value="" disabled>okunuyor…</option>}{sinif?.beyan === false && <option value="" disabled>seçin (sınıf girilmedi)</option>}<option value="operasyonel">operasyonel santral</option><option value="sanal_test">sanal test santralı (geliştirme)</option><option value="kamu_referans">kamu referans kaydı (kamuya açık gerçek santral; müşteri değil)</option>
                 </Secici>
               </label>
               <label className="girdi-etiket">Veri türü <span className="soluk">(yalnız etiket; karne ve finans çıktılarında arşiv/sentetik notu)</span>
