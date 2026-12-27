@@ -800,7 +800,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
         dc={`${gucTr(o.kapasite_kwp)} kWp`} ac={o.ac_tavani_kw == null ? null : `${sayiTr(o.ac_tavani_kw)} kW`}
         konum={`${sayiTr(o.lat, 2)}°K, ${sayiTr(o.lon, 2)}°D`}
         durum={s.son_scada == null ? <span className="rozet rozet-notr">ölçüm yüklenmedi</span>
-          : s.veri_durumu ? <VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} kucuk={false} />
+          : s.veri_durumu ? <VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} kaynak={s.olcum_kaynagi} kucuk={false} />
           : (s.kesinti_gun ?? 0) > 2 ? <span className="rozet rozet-uyari" title="Son yüklemeden bu yana yeni ölçüm yok">{sayiTr(s.kesinti_gun!)} gündür yeni veri yok</span>
           : <span className="rozet rozet-notr">tazelik bilgisi yok</span>}
         sonGuncelleme={s.son_scada_iso ? zamanTr(s.son_scada_iso, o.tz) : s.son_scada}
@@ -840,7 +840,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
           <div className="snt-durum" role="group" aria-label="Veri eşitleme durumu">
             <span className="snt-durum-o"><b>{olcumAdiBas(s.olcum_kaynagi)}</b>   {/* YH-003: «SCADA» yalnız fiilî kaynak SCADA iken */}
               {s.son_scada == null ? <span className="rozet rozet-kucuk rozet-notr">yüklenmedi</span>
-                : <>{s.veri_durumu ? <VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} /> : null}<span className="snt-durum-zaman">{s.son_scada_iso ? zamanTr(s.son_scada_iso, o.tz) : s.son_scada}</span></>}
+                : <>{s.veri_durumu ? <VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} kaynak={s.olcum_kaynagi} /> : null}<span className="snt-durum-zaman">{s.son_scada_iso ? zamanTr(s.son_scada_iso, o.tz) : s.son_scada}</span></>}
               {grafikGercek.length > 0 && veriTuru && veriTuru !== "canli" && <span className="rozet rozet-kucuk rozet-uyari" title={OLCUM_NOTU[veriTuru] ?? "Gerçekleşen seri canlı ölçüm değildir."}>{OLCUM_ADI[veriTuru] ?? "canlı ölçüm değil"}</span>}
             </span>
             <span className="snt-durum-o"><b>EPİAŞ</b>
@@ -1077,7 +1077,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               <dd>{s.son_scada == null
                 ? <><span className="kunye-durum eksik">Yüklenmedi</span><span className="kunye-not">Ölçüm verisi henüz yüklenmedi</span></>
                 : s.veri_durumu
-                  ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}<VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} />   {/* v2.605 (F4-K): tazelik ortak sözlükten; etiket süreyi söyler, ikinci not yok */}</>
+                  ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}<VeriDurumu d={s.veri_durumu} sonIso={s.son_scada_iso} kaynak={s.olcum_kaynagi} />   {/* v2.605 (F4-K): tazelik ortak sözlükten; etiket süreyi söyler, ikinci not yok */}</>
                 : (s.kesinti_gun ?? 0) > 2
                   ? <><span className="kunye-sayi">{s.son_scada}</span>{" "}
                       <span className="rozet rozet-uyari t-kucuk" style={{ marginLeft: 6 }} title="Son yüklemeden bu yana yeni ölçüm yok">{sayiTr(s.kesinti_gun!)} gündür yeni veri yok</span></>

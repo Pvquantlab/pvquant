@@ -36,13 +36,15 @@ export interface SantralOzeti {
   saglik: { son_scada: string | null; son_scada_iso?: string | null;   /* G2 Y-2 (21.11): ham ISO — gün kıyası için (son_scada Türkçe metindir) */
             kesinti_gun: number | null;
             islenen_saat: number; anomali: number;
-            veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null } | null;   // v2.605 (F4-K): tazelik rozeti, ortak sözlük
+            veri_durumu?: { kod: string; nitelik: string; etiket: string; yas_saat: number | null;
+                            /** YH-011 asgari: son geçerli ölçüm piyasa gününde (TSİ) bugüne mi ait; alan yoksa eski sunucu */ bugun_olcum?: boolean | null } | null;   // v2.605 (F4-K): tazelik rozeti, ortak sözlük
             /** YH-003: gerçekleşen üretim serisinin fiilî kaynağı (eski sunucuda yok → ekran «ölçüm» yazar). Alan adı `son_scada` sözleşmedir; seri SCADA olmayabilir. */
             olcum_kaynagi?: OlcumKaynagi | null };
 }
 /** YH-003 (27.12.2026): gerçekleşen üretim serisinin FİİLÎ kaynağı — sunucunun tek sözlüğünden (epias | scada | sayac | karisik | yok).
  *  Ekran adı `lib/olcumKaynagi` ile okunur; web kaynak adı gömmez. */
-export interface OlcumKaynagi { kaynak_kod?: string | null; kaynak_ad?: string | null; kaynak_etiket?: string | null }
+export interface OlcumKaynagi { kaynak_kod?: string | null; kaynak_ad?: string | null; kaynak_etiket?: string | null;
+  /** YH-011 asgari: kaynağın olağan geliş ritmi (yalnız özet ucunda ve biliniyorsa): «EPİAŞ Şeffaflık verisi günde bir kez, gece alınır» */ kaynak_ritim?: string | null }
 
 /** /pr yaniti — v2.249 (IEC 61724-1, olcumden; POA yoksa 'poa_yok'). */
 /** v2.641: PR kartı (isinim_uyari: yalnız GHI beyanında — PR düzlem-içi sütuna dayanır). */

@@ -421,7 +421,8 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                   : <Meta items={[
                       <span key="son-veri"><span className="meta-et">{SOZLUK.sonVeri}</span>{sg.son_scada}</span>,
                       // T4.2/T4.3: günlük kesinti, saatlik tazelik ve bilgi eksikliği tek kuraldan (lib/durum tazelikDurumu); metin rengi tekrarlar
-                      tazelik.kod === "guncel" ? tazelik.metin : <span key="tazelik" className="meta-uyari">{tazelik.metin}</span>,
+                      // YH-011: «bugün ölçüm yok» nötrdür — uyarı rengi almaz (ışık gri); «güncel» gibi düz metin
+                      tazelik.kod === "guncel" || tazelik.kod === "bugun_yok" ? tazelik.metin : <span key="tazelik" className="meta-uyari">{tazelik.metin}</span>,
                     ]} />}
               </span>
               {/* Faz 1 G1 (Ü-2): kamu referans / sanal test kaydı her sayfada rozetle söylenir — müşteri santrali izlenimi vermesin */}
