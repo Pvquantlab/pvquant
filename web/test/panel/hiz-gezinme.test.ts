@@ -61,7 +61,7 @@ test("Operasyon: Sayaç ve Olay kaydı yükleyicileri son-çağrı-kazanır; Ver
   }
   const dg = oku("../../src/features/sayfalar/Digerleri.tsx");
   assert.match(dg, /let acik = true; api\.epiasUretim\(plantId\)/);
-  assert.match(dg, /let acik = true; api\.isler\(tumu \? 300 : undefined\)/);   // P-1 (24.11): tümünü göster parametresi, yarış koruması aynı
+  assert.match(dg, /let acik = true; api\.isler\(300\)/);   // Dalga 2-A (YH-025): tablo kalktı, tek durum satırı pencerenin tamamını sayar; yarış koruması aynı   // P-1 (24.11): tümünü göster parametresi, yarış koruması aynı
   // yönetim: Raporlar koşu listesi ve rapor gönderim kartı
   assert.match(dg, /let acik = true; api\.raporGonderim\(plantId\)/);
   assert.match(dg, /api\.kosular\(plantId\)\.then\(\(v\) => \{ if \(acik\) setKosular\(v\); \}\)/);
@@ -244,7 +244,7 @@ test("Finansal etki: bayat-önce (program ve senaryo yolu), tek üst bölge kök
   assert.doesNotMatch(s, /setO\(undefined\)/, "geçişte iskelete düşmez"); assert.match(s, /setO\(\(e\) => e \?\? null\)/, "tazeleme düşerse bellekteki kalır");
   // Faz 2 UX: tek üst bölge (FemUst) + tek panel kökü — çerçeve / hata / içerik aynı konumda; abonelik değeri veri beklemez
   assert.equal((s.match(/<FemUst /g) ?? []).length, 1, "tek üst bölge kökü"); assert.doesNotMatch(s, /<Sayfa baslik=/, "Sayfa bileşeni yerine FEM üst bölgesi");
-  assert.match(s, /\{sekme === "model" \? <AbonelikDegeri plantId=\{plantId\} o=\{o\} \/> : o === undefined \? cerceve\(kod, gecmisDetay, sekme\) : o === null \? <FinansalEtkiHata kodu=\{hataKodu\} donem=\{donemEtiket\(kod\)\} onYenile=\{\(\) => setYenile\(\(n\) => n \+ 1\)\} \/> : icerik\(o, ctx, sekme\)\}/);   // T4 (19.12): hata bileşeni dönem etiketi + yenileme eylemi alır (dönem uyuşmazlığı koruması)
+  assert.match(s, /\{o === undefined \? cerceve\(kod, gecmisDetay, sekme\) : o === null \? <FinansalEtkiHata kodu=\{hataKodu\} donem=\{donemEtiket\(kod\)\} onYenile=\{\(\) => setYenile\(\(n\) => n \+ 1\)\} \/> : icerik\(o, ctx, sekme\)\}/);   // T4 (19.12): hata bileşeni dönem etiketi + yenileme eylemi alır (dönem uyuşmazlığı koruması)
   assert.match(s, /if \(!v \|\| !v\.donem \|\| v\.donem\.kod !== kod\) \{ api\.finansalEtkiUnut\(plantId, kod, pozisyon, uretim\); setO\(null\); setHataKodu\("donem_uyumsuz"\); return; \}/, "T4: yanıt dönemi ≠ seçilen dönem → tutar gizlenir");   // T4.2: dönem bilgisi eksik yanıt da gizlenir; kayıt unutulur (yenileme ağa çıkar)
   assert.doesNotMatch(s, /FinansalEtkiCerceve|SayfaIskeleti|ızgara-cift|iskelet-kpi|iskelet-kart/);
   assert.match(s, /^function icerik\(o: FinansalEtkiT, ctx: Baglam, sekme: Sekme\) \{/m, "içerik düz işlev (bileşen değil)");

@@ -56,7 +56,7 @@ test("dayanakMetni RG tekrarı yok; sicilDegerYaz okunur anahtar; eksenTavani 1�
   assert.equal(eksenTavani(0), 1); assert.equal(eksenTavani(7), 10); assert.equal(eksenTavani(1800), 2000); assert.equal(eksenTavani(4.2), 5); assert.equal(eksenTavani(10), 10);
 });
 test("sözlükler: sekme kodları değişmez; öneri/uyarı/kaynak sözlükleri Türkçe, iç kod yok; bilinmeyen öneri kodu metnin ilk cümlesi", () => {
-  assert.deepEqual(SEKMELER.map((s) => s.kod), ["ozet", "risk", "mutabakat", "model"]);
+  assert.deepEqual(SEKMELER.map((s) => s.kod), ["ozet", "risk", "mutabakat"]);   // Dalga 2-A (YH-024): «Abonelik değeri» (model) sekme listesinden çıktı; kod sözleşmede kalır
   for (const v of [...Object.values(ONERI_BASLIK), ...Object.values(KAYNAK_KISA), ...Object.values(UYARI_METNI).flatMap((u) => [u.uzun, u.kisa])]) assert.doesNotMatch(v, /_|NOT VERIFIED|·/, v);
   assert.equal(oneriBaslik({ kod: "bilinmeyen_kod", tur: "bilgi", tur_ad: "bilgi", metin: "İlk cümle burada. İkinci cümle.", sayfa: null, dayanak: null }), "İlk cümle burada.");
 });

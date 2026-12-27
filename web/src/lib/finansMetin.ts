@@ -11,8 +11,11 @@ export const SEKMELER: { kod: FemSekme; ad: string; soru: string }[] = [
   { kod: "ozet", ad: "Dönem sonucu", soru: "Ne kazandım, neden?" },
   { kod: "risk", ad: "Yarının riski", soru: "Yarın neyi göze alıyorum?" },
   { kod: "mutabakat", ad: "Mutabakat", soru: "Sonuç doğru ve izlenebilir mi?" },
-  { kod: "model", ad: "Abonelik değeri", soru: "PVQuant kendini karşılıyor mu?" },
 ];
+/** Dalga 2-A (YH-024, 27.12.2026; karar K2): «Abonelik değeri» sekmesi Finansal etki'den çıktı — müşterinin finans sayfasında satıcının kendi
+ *  değerini sorguluyor ve yanıtı «Kanıt yok» idi. Sekme kodu `model` sözleşmede kalır (FemSekme); tarayıcıda saklı eski seçim listede olmadığı
+ *  için «Dönem sonucu»na düşer. Bölümün bileşeni (finans/AbonelikDegeri) yerinde; Kuruluş › Abonelik'e taşıma pilot sonrası. */
+export const GIZLI_SEKME = { kod: "model", ad: "Abonelik değeri", soru: "PVQuant kendini karşılıyor mu?" } as const;
 
 /** Öneri kodu → kısa başlık (servis `oneriler()` kodları). Bilinmeyen kod → metnin ilk cümlesi (uydurma yok). */
 export const ONERI_BASLIK: Record<string, string> = {

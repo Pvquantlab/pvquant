@@ -1,7 +1,6 @@
-import { Fragment, startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { donemEtiket, raporDonemSecenekleri, raporOncekiAy } from "../../lib/donem";
-import { isDurumu } from "../../lib/sozluk";
-import { gunlereGrupla, grupOzeti } from "../../lib/isler";   // P-1 (24.11): gün bloğu gruplama
+import { geceDurumu } from "../../lib/isler";   // Dalga 2-A (YH-025): gece işlemleri tek durum satırı
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
 import { EChart } from "../../lib/EChart";
@@ -15,7 +14,8 @@ import { Cipler, GrafikIskeleti, Kart, Sayfa, Kpi, KpiIskeleti, MetinIskeleti, S
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
 import { PIYASA_TZ, yerelParca } from "../../lib/takvim";   // T4.5-C (F-16)
 import { kararAyrintilari, kararSatirlari } from "../../lib/yuklemeKarari";   // T4.5-B (D06-03): yeniden yükleme kararı dökümü
-import { ModCYonetim } from "./ModCYonetim";   // T5-I: Mod C yönetimi (salt okunur)
+// Dalga 2-A (YH-016 asgari, 27.12.2026; karar K4): «Mod C yönetimi» müşteri panelinde çizilmez ve istek atılmaz. Bileşen (./ModCYonetim, ./modc/*,
+// lib/modCYonetim) ve API ucu yerinde; platform yönetimine taşıma pilot sonrası. Burada içe aktarılmaz: parça müşteri paketine girmez.
 import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { Meta } from "../../lib/Meta";
 import { SAPMA_ETIKETI, SAPMA_NOTU } from "../../lib/modEtiketi";   // YH-008 (26.12.2026): kart adı Santralim'le aynı sabitten
@@ -657,7 +657,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
         Veri henüz kalibrasyon kapısını geçmiyorsa tahmin fiziksel modelle sürer, kalibrasyon kapı geçilince otomatik devreye girer.
       </p>
       <EpiasUretimKarti plantId={plantId} />
-      <GeceIsleriKarti />
+      <GeceIsleriDurumu />
       <VerinizSizindirKarti plantId={plantId} />
     </Sayfa>
   );
@@ -805,11 +805,9 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
       alt="Model santralinizin kendi verisiyle uyarlanır; sonucunu bu sayfada görürsünüz."
       sag={<span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
         {(tazeleniyor || kD === "hata") && <span className="cip">{tazeleniyor ? "güncelleniyor" : "güncellenemedi"}</span>}
-        {/* 23.10 altıncı tur: pasif düğmenin nedeni yalnız title'da (üzerine gelince) kalmıyor — altında açık yazı;
-            davranış aynı (disabled). Satır içi opacity/cursor .dugme:disabled kuralıyla zaten sağlanıyor. */}
-        <button className="dugme" disabled
-          title="Kalibrasyon, ölçüm güncel kaldıkça (son 60 gün) her ay otomatik yenilenir ve kapıyı geçerse devreye girer; elle yeniden kalibrasyon henüz panelde değil">Yeniden kalibre et</button>
-        <span className="soluk t-etiket" style={{ textAlign: "right" }}>ölçüm güncel kaldıkça her ay otomatik yenilenir; elle yenileme henüz panelde değil</span>
+        {/* Dalga 2-A (27.12.2026; envanter «Kaldırılabilir», G6-B12): pasif «Yeniden kalibre et» düğmesi ve «elle yenileme henüz panelde değil»
+            notu kalktı — sayfanın tek birincil düğmesi çalışmıyordu ve not yanlıştı (elle kalibrasyon Santralim › Ayarlar ve Alarmlar'da). */}
+        <span className="soluk t-etiket" style={{ textAlign: "right" }}>ölçüm güncel kaldıkça her ay otomatik yenilenir</span>
       </span>}>
       <div className="akis">
       <section className="bolum">
@@ -1029,7 +1027,6 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
       <KayipAgaciKarti plantId={plantId} ilkVeri={ka} />
       <GucMatrisiKarti plantId={plantId} ilkVeri={gm} />
       </section>
-      <ModCYonetim plantId={plantId} />   {/* T5-I: yalnız yönetici; yalnız görüntüleme (yönetici olmayan oturumda çizilmez, istek atılmaz) */}
       </div>
     </Sayfa>
   );
@@ -1390,49 +1387,21 @@ function VerinizSizindirKarti({ plantId }: { plantId: string }) {
 }
 
 
-/** v2.301 — gece işlerinin görünürlüğü: "dün gece ne oldu?" panelden yanıtlanır.
- *  Hata ayrıntısı bilerek yok (yalnız günlükte); hüküm tamam/düştü. */
-function GeceIsleriKarti() {
+/** v2.301 — gece işlerinin görünürlüğü → Dalga 2-A (YH-025, 27.12.2026; karar K4): iş günlüğü TABLOSU müşteri panelinden kalktı (14 satırın
+ *  13'ü hata olmayan «atlandı» idi ve kırmızı-kalın yazılıyordu; satırlar santral adı taşımıyordu). Yerine TEK durum satırı: başarısız iş ya da
+ *  gerçek bayatlık varsa tek uyarı cümlesi; yoksa «başarısız işlem yok». «Atlandı» arıza gibi gösterilmez. Kural: lib/isler `geceDurumu`.
+ *  İş tablosu platform «Sistem» sayfasındadır. Pencerenin tamamı sayılsın diye en çok 300 kayıt istenir (uç aynı). */
+function GeceIsleriDurumu() {
   const [j, setJ] = useState<Isler | null>(null);
-  const [tumu, setTumu] = useState(false);   // P-1 (24.11): «tümünü göster» → en çok 300 kayıt, gün bloğuna göre; varsayılan son 14 (eski davranış)
   const ds = useDamgaSurumu();   // 26.10 eşzamanlama: yeni iş kaydı damgayı değiştirir
-  useEffect(() => { let acik = true; api.isler(tumu ? 300 : undefined).then((v) => { if (acik) setJ(v); }).catch(() => {}); return () => { acik = false; }; }, [ds, tumu]);   // 16.11: yarış koruması (hızlı damga değişimi)
+  useEffect(() => { let acik = true; api.isler(300).then((v) => { if (acik) setJ(v); }).catch(() => {}); return () => { acik = false; }; }, [ds]);   // 16.11: yarış koruması (hızlı damga değişimi)
   if (!j) return null;
-  const saat = (t: string) => new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  const gruplar = gunlereGrupla(tumu ? j.isler : j.isler.slice(0, 14));   // P-1: gün başlıkları; sıra sunucudan (zamana göre azalan)
+  const d = geceDurumu(j, zamanTr);
   return (
-    <Kart baslik="Otomatik gece işlemleri" sag={<span className="cip"><Meta items={[`son ${sayiTr(j.pencere_saat)} saat`, tumu ? `${sayiTr(j.isler.length)} kayıt` : "son 14 kayıt"]} /></span>}>
-      {/* v2.359: "santral yok / ilk gece" bilgi tonudur — turuncu yalnız gerçek bayatlıkta */}
-      {j.not && (j.seviye === "bilgi"
-        ? <p className="soluk t-ikincil" style={{ margin: "0 0 10px" }}>{j.not}</p>
-        : <p className="ayar-durum hata" style={{ margin: "0 0 10px" }}>{j.not}</p>)}
-      {j.isler.length === 0 ? (
-        <p className="soluk t-ikincil" style={{ margin: 0 }}>Bu dönemde kayıtlı işlem yok.</p>
-      ) : (
-        <div className="grafik-kaydir"><table className="veri">
-          <thead><tr><th style={{ textAlign: "left" }}>İşlem</th><th style={{ textAlign: "left" }}>Zaman</th><th>Süre</th><th>Durum</th></tr></thead>
-          <tbody>{gruplar.map((g) => (
-            <Fragment key={g.gun}>
-              <tr><td colSpan={4} style={{ textAlign: "left", paddingTop: 10 }}>
-                <strong>{g.etiket}</strong> <span className="soluk t-ikincil" style={{ color: g.atlandi || g.basarisiz ? "var(--uyari-metin)" : undefined }}>{grupOzeti(g)}</span>
-              </td></tr>
-              {g.satirlar.map((x, i) => (
-                <tr key={`${g.gun}-${i}`}>
-                  <td style={{ textAlign: "left" }}>{x.is}</td>
-                  <td className="mono" style={{ textAlign: "left" }}>{saat(x.zaman)}</td>
-                  <td className="mono">{x.sure_sn == null ? "—" : x.sure_sn >= 60 ? `${sayiTr(x.sure_sn / 60, 1)} dk` : `${sayiTr(x.sure_sn, 1)} sn`}</td>
-                  <td style={{ color: x.tamam ? undefined : "var(--uyari-metin)", fontWeight: x.tamam ? undefined : 600 }}>{isDurumu(x.tamam, x.durum)}</td>
-                </tr>))}
-            </Fragment>))}</tbody>
-        </table></div>
-      )}
-      {j.isler.length > 0 && (
-        <button className="dugme" type="button" style={{ marginTop: 8 }} onClick={() => setTumu((v) => !v)}>
-          {tumu ? "Son 14 kaydı göster" : "Tümünü göster (son 48 saat, en çok 300 kayıt)"}
-        </button>
-      )}
+    <Kart baslik="Otomatik gece işlemleri">
+      <p className={d.ton === "uyari" ? "ayar-durum hata" : "soluk t-ikincil"} style={{ margin: 0 }} role={d.ton === "uyari" ? "status" : undefined}>{d.metin}</p>
       <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>
-        Hava verisi indirme, tahmin, doğruluk değerlendirmesi ve kalibrasyon her gece otomatik çalışır; başarısız işlem burada işaretlenir; ayrıntısını PVQuant ekibi izler.
+        Hava verisi indirme, tahmin, doğruluk değerlendirmesi ve kalibrasyon her gece otomatik çalışır; işlem ayrıntısını PVQuant ekibi izler.
       </p>
     </Kart>
   );
