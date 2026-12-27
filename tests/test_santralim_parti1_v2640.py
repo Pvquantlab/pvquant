@@ -85,7 +85,7 @@ def test_baglanti_durumu_toplayici_sunucu_cekisi_degil():
     beyan = {"tur": "modbus_sunspec", "baglanti": {"host": "10.0.0.2", "port": 502}, "ornekleme_acik": True}
     edge = [{"tur": "saha_toplayici", "son": "2026-11-20T11:55:00+00:00"}]
     d = vys.baglanti_durumu(beyan, edge)
-    assert d["kod"] == "veri_akisi_toplayici" and "saha toplayıcısından" in d["etiket"] and "sunucu çekişi değil" in d["etiket"]
+    assert d["kod"] == "veri_akisi_toplayici" and "saha veri toplayıcısından" in d["etiket"] and "sunucu çekişi değil" in d["etiket"]
     assert vys.baglanti_durumu(beyan, [{"tur": "modbus_sunspec", "son": "2026-11-20T11:55:00+00:00"}])["kod"] == "veri_akisi"
     assert vys.baglanti_durumu({**beyan, "ornekleme_acik": False}, [])["kod"] == "sinanmadi"
     assert vys.baglanti_durumu({"tur": "scada_dosya"}, edge)["kod"] == "dosya"   # dosya kaynağında toplayıcı satırı durumu değiştirmez

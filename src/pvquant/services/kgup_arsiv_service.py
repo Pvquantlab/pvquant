@@ -104,7 +104,7 @@ def musteri_kaydet(tenant_id, plant_id, gun: date, b: bytes, dosya_adi: str, ind
     t = csv_oku(b, sablon)
     r = {"gun": gun.isoformat(), "kantil": "bildirilen", "toplam_mwh": round(float(t["kgup_mwh"].sum()), 3), "dosya_adi": dosya_adi,
          "eak": {"eak_mw": (float(t["eak_mw"].max()) if t["eak_mw"] is not None and t["eak_mw"].notna().any() else None), "kaynak": "musteri_dosyasi"},
-         "sablon": {"durum": "müşteri beyanı; TPYS kabulü doğrulanmadı"}}
+         "sablon": {"durum": "müşteri beyanı; TEİAŞ teyidi doğrulanmadı"}}
     k = kaydet(tenant_id, plant_id, r, indiren=indiren, kaynak="musteri", dosya=b)
     return {**k, "toplam_mwh": r["toplam_mwh"], "satir": int(len(t))}
 

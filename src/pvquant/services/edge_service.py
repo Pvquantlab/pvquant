@@ -40,7 +40,7 @@ def ayristir(anahtar: str) -> tuple[str, str] | None:
 def toplayici_olustur(tenant_id, plant_id, ad: str) -> dict:
     from sqlalchemy import text
     from pvquant.db import tenant_baglami
-    ad = (ad or "").strip()[:80] or "saha toplayıcısı"
+    ad = (ad or "").strip()[:80] or "saha veri toplayıcısı"
     anahtar, onek, oz = anahtar_uret()
     with tenant_baglami(tenant_id) as s:
         r = s.execute(text("INSERT INTO edge_toplayici(tenant_id, plant_id, ad, prefix, anahtar_hash) VALUES (CAST(:t AS uuid), CAST(:p AS uuid), :a, :o, :h) RETURNING id, olusturma"),

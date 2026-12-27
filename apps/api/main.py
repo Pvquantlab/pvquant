@@ -3914,7 +3914,7 @@ def edge_toplayici_listele(plant_id: str, claims=Depends(gecerli_kullanici)):
     if plant_service.getir(claims["tenant_id"], plant_id) is None:
         raise HTTPException(404, "santral yok")
     return {"toplayicilar": edge_service.toplayici_listele(claims["tenant_id"], plant_id),
-            "not": "Toplayıcı anahtarı tek santrala bağlıdır ve sunucuda yalnız özeti durur; iptal edilen anahtarla gelen veri reddedilir. Sunucu toplayıcıya komut göndermez."}
+            "not": "Saha veri toplayıcısının anahtarı tek santrala bağlıdır ve sunucuda yalnız özeti durur; iptal edilen anahtarla gelen veri reddedilir. Sunucu saha veri toplayıcısına komut göndermez."}
 
 
 @app.post("/v1/plants/{plant_id}/edge/toplayici", status_code=201)
