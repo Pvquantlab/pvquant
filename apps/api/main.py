@@ -790,7 +790,7 @@ def _olcum_kaynagi(tenant_id, plant_id):
 
     from pvquant.services import olcum_uygunluk_service as _ou
     veri = _ou.fiili_kaynak_guvenli(tenant_id, plant_id, datetime.now(timezone.utc) - timedelta(days=400))
-    return None if veri is None else _ou.kaynak_bilgisi(veri, 0, 0, veri != "yok")
+    return None if veri is None else _ou.ritimli_kaynak_bilgisi(veri, 0, 0, veri != "yok")   # YH-011: + kaynağın olağan ritim notu (biliniyorsa)
 
 
 def _golge_meta_guvenli(tenant_id, plant_id):

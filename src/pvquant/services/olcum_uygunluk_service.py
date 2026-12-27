@@ -82,6 +82,27 @@ def kaynak_bilgisi(veri: str | None, sayac_saat: int = 0, olcum_saat: int = 0, o
     return {"kaynak_kod": kod, "kaynak_ad": ad, "kaynak_etiket": etiket}
 
 
+# YH-011 asgari (27.12.2026): kaynağın OLAĞAN geliş ritmi — yalnız bilinen kaynakta. Üst şerit, bugün ölçümü olmayan santralde «sağlıklı» demek
+# yerine bu notu yazar. EPİAŞ: worker `gece_epias_uretim` işi günde bir kez, UTC 00:18'de (03:18 TSİ) çeker (testte takvimle sabit).
+# «scada» (tesis ölçümü) canlı bağlantı da dosya da olabilir: ritim yazılmaz. Eşik DEĞİLDİR; alarm ve hizmet sağlığı bunu okumaz.
+OLCUM_RITMI = {
+    "epias": "EPİAŞ Şeffaflık verisi günde bir kez, gece alınır",
+    "sayac": "sayaç dosyası yüklendikçe güncellenir",
+}
+
+
+def olcum_ritmi(kod: str | None) -> str | None:
+    """SAF. Kaynak kodunun olağan ritim notu; bilinmiyorsa None (uydurulmaz)."""
+    return OLCUM_RITMI.get(kod or "")
+
+
+def ritimli_kaynak_bilgisi(veri: str | None, sayac_saat: int = 0, olcum_saat: int = 0, olcum_var: bool = False) -> dict:
+    """SAF. `kaynak_bilgisi` üçlüsü + (biliniyorsa) `kaynak_ritim`. Yalnız özet ucunun `saglik.olcum_kaynagi` alanı için; öteki yanıtların üçlüsü değişmez."""
+    b = kaynak_bilgisi(veri, sayac_saat, olcum_saat, olcum_var)
+    r = olcum_ritmi(b["kaynak_kod"])
+    return {**b, "kaynak_ritim": r} if r else b
+
+
 def sayimdan_veri_kaynagi(n: int, n_kaynakli: int, n_epias: int) -> str:
     """SAF. Satır sayımından ölçüm satırlarının kaynağı — `veri_kaynagi` ile aynı kural: kaynağı yazılı satırların TAMAMI 'epias' ise 'epias';
     hiç satır yoksa 'yok'; aksi hâlde 'scada' (tesis ölçümü: dosya ya da canlı bağlantı)."""
