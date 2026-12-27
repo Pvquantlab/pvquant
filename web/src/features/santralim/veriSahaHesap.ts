@@ -116,7 +116,7 @@ export function ozetSeridi(g: { vy: VeriYoluOzet | null; vyDurum: "bekliyor" | "
   const sensor: OzetHucresi = g.sens ? { kod: "sensor", ad: "Sensör envanteri", deger: `${g.sens.sensorler.length} sensör`, alt: g.sens.isinim.duzlem ? (g.sens.isinim.duzlem === "poa" ? "Düzlem-içi ışınım" : "Yatay ışınım") : "Işınım sensörü yok" }
     : { kod: "sensor", ad: "Sensör envanteri", deger: "—", alt: bekle };
   const etkin = (g.edge?.toplayicilar ?? []).filter((t) => t.durum === "etkin");
-  const saha: OzetHucresi = g.pilot ? { kod: "saha", ad: "Canlı saha bağlantısı", deger: etkin.length ? (etkin.some((t) => t.son_gorulme) ? "Toplayıcı veri gönderiyor" : "Toplayıcı tanımlı") : "Kurulmadı",
+  const saha: OzetHucresi = g.pilot ? { kod: "saha", ad: "Canlı saha bağlantısı", deger: etkin.length ? (etkin.some((t) => t.son_gorulme) ? "Saha veri toplayıcısı veri gönderiyor" : "Saha veri toplayıcısı tanımlı") : "Kurulmadı",   // 2-C (YH-046): «toplayıcı» tek başına piyasa aktörüdür
         alt: g.pilot.p0_acik.length ? `${g.pilot.p0_acik.length} açık ön şart` : "ön şartlar tamam" }
     : { kod: "saha", ad: "Canlı saha bağlantısı", deger: "—", alt: "ön şart bilgisi yok" };
   return [kaynak, kunye, sensor, saha];

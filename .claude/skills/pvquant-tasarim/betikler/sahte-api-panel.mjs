@@ -497,7 +497,7 @@ function genelBakis(id) {
     : { ...K("veri_bekleniyor", "Veri bekleniyor", "bildirim beyanı yok"), beklenen_kwh: 64200, beklenen_saat: 24,
         program: { ...K("veri_bekleniyor", "Veri bekleniyor", "bildirim beyanı yok"), eksik: ["bildirim_beyani"], pencere, dogrulanmayan: ["kabul"],
           adimlar: { tahmin: adim("saglikli", "kesim öncesi tahmin var", { en_yeni_kayit: "2026-10-24T03:12:00Z" }), hazirlik: adim("saglikli", "öneri sürümü 2 üretildi", { surum: 2 }),
-                     bildirim: adim("veri_bekleniyor", "bildirim beyanı yok"), kabul: adim("dogrulanamadi", "TPYS kabulü PVQuant'tan doğrulanamaz") } }, eylem: null };
+                     bildirim: adim("veri_bekleniyor", "bildirim beyanı yok"), kabul: adim("dogrulanamadi", "TEİAŞ teyidi PVQuant'tan doğrulanamaz") } }, eylem: null };
   const liste = kritik
     ? [{ kod: "olcum", durum: "kritik", baslik: "Üretim ölçümü eksik ya da gecikmiş", ayrinti: "son geçerli ölçüm 2319 gün önce; karne ve uzlaştırma hesaplanamaz", zaman: "2020-06-17T20:00:00Z", baglanti: "veri" },
        { kod: "alarm", durum: "dikkat", baslik: "3 okunmamış alarm", ayrinti: "son 7 gün; zil simgesinden okuyun", baglanti: "santralim" },
@@ -1187,7 +1187,7 @@ http.createServer((req, res) => {
       moduller: { tahmin: M("Tahmin ve Genel bakış", true), dogruluk: M("Doğruluk karnesi ve bağımsız doğrulama", true), veri: M("Veri yükleme ve bağlantılar", true, "plan", { baglanti: 1 }), alarm: M("Alarm ve olay kaydı", true, "plan", { kurallar: "temel" }),
         kgup: M("Üretim programı (KGÜP)", true, "plan", { revizyon: false }), finansal_etki: M("Finansal etki merkezi", true, "ek"), mutabakat: M("Mutabakat ve EPİAŞ bildirimi", false, "yok"), rapor_gelismis: M("Dönem raporu ve zamanlanmış gönderim", false, "yok"),
         paylasim: M("Kuruluşlar arası paylaşım", false, "yok"), portfoy_dsg: M("Portföy, DSG ve KÜPST", false, "yok"), dis_api: M("Kurumsal API ve webhook", false, "yok"), santral_yetki: M("Santral bazlı kullanıcı yetkisi", false, "yok", null, "gelistirmede", "geliştirmede"),
-        sozlesme: M("Sözleşme kuralları", false, "yok", null, "sinirli", "sınırlı"), entegrasyon: M("Özel entegrasyon ve saha toplayıcısı", false, "yok", null, "is_bazli", "iş bazlı"), destek_oncelik: M("Öncelikli destek", false, "yok", null, "surec", "süreç") },
+        sozlesme: M("Sözleşme kuralları", false, "yok", null, "sinirli", "sınırlı"), entegrasyon: M("Özel entegrasyon ve saha veri toplayıcısı", false, "yok", null, "is_bazli", "iş bazlı"), destek_oncelik: M("Öncelikli destek", false, "yok", null, "surec", "süreç") },
       kotalar: { santral: K("Etkin santral", "adet", 5, 2, "ezme"), kullanici: K("Etkin kullanıcı", "adet", 3, 3), portfoy: K("Etkin portföy", "adet", 0, 0), ac_mw: K("Yönetilen güç", "MW", null, 5.714, "plan", "1 santralde AC sınırı girilmemiş; DC gücü sayıldı (yaklaşık)"),
         aylik_dis_api: K("Dış API isteği", "istek/ay", 5000, 1184), aylik_rapor: K("Üretilen rapor", "adet/ay", 50, 3), aylik_isleme_saat: K("İşlenen üretim verisi", "saat/ay", null, 3000), api_rpm: K("Dış API hızı", "istek/dk", 60, null, "plan", "anahtar başına uygulanır") },
       kullanim: { santral: 2, kullanici: 3, portfoy: 0, ac_mw: 5.714, ac_eksik_santral: 1, aylik_dis_api: 1184, aylik_rapor: 3, aylik_isleme_saat: 3000, api_rpm: null, ay: "2026-11" },
@@ -1276,8 +1276,8 @@ http.createServer((req, res) => {
     }
     if (uc === "edge/toplayici" && req.method === "POST") {   // v2.561: anahtar yalnız bu yanıtta
       let g = ""; req.on("data", (c) => { g += c; }); req.on("end", () => { const b = JSON.parse(g || "{}"); const d = VERI["edge/toplayici"]; const id = "e" + (d.toplayicilar.length + 1);
-        d.toplayicilar.push({ id, ad: b.ad || "saha toplayıcısı", prefix: "f00dbeef", durum: "etkin", olusturma: "2026-11-09T20:15:00+00:00", son_gorulme: null, son_sira: null, iptal_zamani: null });
-        res.writeHead(201, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify({ id, ad: b.ad || "saha toplayıcısı", prefix: "f00dbeef", anahtar: "pvqe_f00dbeef_ORNEK-ANAHTAR-yalniz-sahte-apide", olusturma: "2026-11-09T20:15:00+00:00", not: "Anahtar yalnız bu yanıtta görünür; toplayıcıya X-Toplayici-Anahtar başlığı olarak verilir. Kaybolursa iptal edip yenisini üretin." })); });
+        d.toplayicilar.push({ id, ad: b.ad || "saha veri toplayıcısı", prefix: "f00dbeef", durum: "etkin", olusturma: "2026-11-09T20:15:00+00:00", son_gorulme: null, son_sira: null, iptal_zamani: null });
+        res.writeHead(201, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify({ id, ad: b.ad || "saha veri toplayıcısı", prefix: "f00dbeef", anahtar: "pvqe_f00dbeef_ORNEK-ANAHTAR-yalniz-sahte-apide", olusturma: "2026-11-09T20:15:00+00:00", not: "Anahtar yalnız bu yanıtta görünür; toplayıcıya X-Toplayici-Anahtar başlığı olarak verilir. Kaybolursa iptal edip yenisini üretin." })); });
       return;
     }
     if (uc.startsWith("edge/toplayici/") && req.method === "DELETE") {   // v2.561

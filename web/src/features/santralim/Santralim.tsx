@@ -360,7 +360,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const pilotKapi = (kod: string, tamam: boolean, aciklama: string | null) => { setRefMesaj(null); api.pilotKapi(plantId, kod, { tamam, aciklama }).then(setPilot).catch((e) => setRefMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`)); };   // v2.641: hata artık görünür · Faz 1: beyan notu satır içi alandan gelir (tarayıcı istem penceresi kalktı)
   const [refSaatSonu, setRefSaatSonu] = useState(false);   // v2.640: portal dışa aktarımında damga saat SONU ise 1 saat geri alınır
   const pilotRef = (dosya: File | null) => { if (!dosya) return; setRefMesaj("kıyaslanıyor…"); api.pilotReferans(plantId, dosya, refSinirEtkin, refSaatSonu).then(() => { setRefMesaj(null); pilotYukle(); }).catch((e) => setRefMesaj(`Kıyaslanamadı: ${String((e as Error).message ?? e)}`)); };
-  const edgeOlustur = () => { const ad = window.prompt("Toplayıcı adı (ör. Kabin A)", "saha toplayıcısı"); if (ad === null) return; api.edgeToplayiciOlustur(plantId, ad || "saha toplayıcısı").then((r) => { setEdgeYeni(r); pilotYukle(); }).catch((e) => setRefMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`)); };
+  const edgeOlustur = () => { const ad = window.prompt("Saha veri toplayıcısı adı (ör. Kabin A)", "saha veri toplayıcısı"); if (ad === null) return; api.edgeToplayiciOlustur(plantId, ad || "saha veri toplayıcısı").then((r) => { setEdgeYeni(r); pilotYukle(); }).catch((e) => setRefMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`)); };
   const edgeIptal = (id: string) => { if (!window.confirm("Toplayıcı anahtarı iptal edilsin mi? Bu anahtarla gelen veri reddedilir; gelmiş veri kalır.")) return; api.edgeToplayiciIptal(plantId, id).then(() => { setEdgeYeni(null); pilotYukle(); }).catch((e) => setRefMesaj(`Kaydedilemedi: ${String((e as Error).message ?? e)}`)); };
   const [bk, setBk] = useState<BulutKimlikDurum | null>(null);   // v2.556 (K1): kayıtlı şifreli kimlik durumu (gizli yok)
   const [bkOnay, setBkOnay] = useState(false);
@@ -786,12 +786,15 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const kpiler: KpiHucresi[] = [
     { etiket: "Bugün beklenen", deger: bugunD, birim: bugunB, ton: "tahmin", bilgi: "Beklenen değer (P50); her gece gerçekleşenle sınanır.",
       alt: bugunOlculen && !gunKapsamiNotu(o.bugun_kapsam) ? `ölçülen ${enerjiTr(bugunOlculen.kwh)} · ${sayiTr(bugunOlculen.saat)} saat` : (gunKapsamiNotu(o.bugun_kapsam) ?? "gün sonu itibarıyla") },   // Paket 7 (T-02): kapsam notu önce
-    { etiket: "Yarın KGÜP", deger: yarinD, birim: yarinB, ton: "tahmin", bilgi: "Yarının beklenen üretimi (P50); üretim programı önerisi bu değerden kurulur.",
+    // 2-C (YH-015): «Yarın KGÜP» → «Yarın beklenen (P50)» — değer bildirilmiş program değil P50 tahminidir (KGÜP bildirilen programdır)
+    { etiket: "Yarın beklenen (P50)", deger: yarinD, birim: yarinB, ton: "tahmin", bilgi: "Yarının beklenen üretimi (P50); üretim programı önerisi bu değerden kurulur. Bildirilmiş program (KGÜP) değildir.",
       alt: gunKapsamiNotu(o.yarin_kapsam) ?? (o.hava[1] ? `${sayiTr(o.hava[1].isinim, 1)} kWh/m² ışınım` : null) },
     { etiket: "PR · 30 gün", deger: prDeger === null ? null : yuzdeTr(prDeger * 100, 1), bilgi: "Performans oranı (IEC 61724-1), ölçülen düzlem ışınımından; son 30 günün geçerli ölçümleri.",
       alt: pr === null ? null : prDeger !== null ? (pr.PR_sicaklik != null ? `sıcaklık düzeltmeli ${yuzdeTr(pr.PR_sicaklik * 100, 1)}` : null) : pr.durum === "poa_yok" ? "düzlem ışınımı ölçümü yetersiz" : "ölçüm birikmedi" },
-    { etiket: "Anlık / Son ölçüm", deger: gosterilen === null ? null : sayiTr(gosterilen), birim: "kW", ton: gosterilen === null ? undefined : olcumMu ? "olcum" : "tahmin",
-      alt: gosterilen === null ? "şu anı kapsayan tahmin yok" : `${olcumMu ? `${olcumAdi} · ${olcumSaati} saati` : "son tahminden"}${anlikPay !== null ? ` · AC ${yuzdeTr(anlikPay * 100, 0)}` : ""}` },
+    // 2-C (YH-015): «Anlık / Son ölçüm» iki ayrı şeyi tek adla gösteriyordu. Ölçüm varsa «Son ölçüm»; yoksa hücre tahmindir ve adı «Bu saat beklenen»,
+    // alt satır «ölçüm yok» der (tahmin ölçüm sanılmasın).
+    { etiket: olcumMu ? "Son ölçüm" : "Bu saat beklenen", deger: gosterilen === null ? null : sayiTr(gosterilen), birim: "kW", ton: gosterilen === null ? undefined : olcumMu ? "olcum" : "tahmin",
+      alt: gosterilen === null ? "ölçüm yok · şu anı kapsayan tahmin yok" : `${olcumMu ? `${olcumAdi} · ${olcumSaati} saati` : "ölçüm yok · son tahminden"}${anlikPay !== null ? ` · AC ${yuzdeTr(anlikPay * 100, 0)}` : ""}` },
   ];
   const isiKipEtkin: IsiKipi = isiKipi === "isinim" && prDeger === null ? "guc" : isiKipi;   // PR düşerse ışınım kipi boş matris göstermez, güce döner
   const bugunScadaVar = !!(o.saglik?.son_scada_iso && gunAnahtari(Date.parse(o.saglik.son_scada_iso), o.tz) === gunAnahtari(Date.now(), o.tz));   /* G2 Y-2 + QA İ-1: ham ISO + gunAnahtari (aynı tz, gün sınırında doğru) */
@@ -1068,7 +1071,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               <dd>{pilotHaz === undefined ? <span className="kunye-not">yükleniyor…</span>
                 : !pilotHaz?.kunye.alanlar.devreye_alma_tarihi ? <span className="kunye-durum eksik">Okunamadı</span>
                 : (() => { const a = pilotHaz.kunye.alanlar.devreye_alma_tarihi; return a.deger == null
-                    ? <><span className="kunye-durum eksik">Girilmemiş</span><span className="kunye-not">tarih varsayılmaz; Pilot hazırlığı kartından girilir</span></>
+                    ? <><span className="kunye-durum eksik">Girilmemiş</span><span className="kunye-not">tarih varsayılmaz; «Santral bilgileri ve onay durumu» kartından girilir</span></>
                     : <><span className="kunye-sayi">{String(a.deger)}</span>{" "}
                         <span className={`rozet rozet-kucuk ${a.durum === "dogrulandi" ? "rozet-ok" : a.durum === "eski" ? "rozet-uyari" : "rozet-notr"}`} title={a.not ?? undefined}>{PILOT_DURUM[a.durum]}</span>
                         {a.kaynak && <span className="kunye-not">{a.kaynak}</span>}   {/* §63 ek: teknik kaynak hiçbir kullanıcı niteliğinde (title/aria) sunulmaz; yalnız eskiAlanMi mantığında */}
@@ -1816,7 +1819,7 @@ function SantralimIskeleti({ ad }: { ad?: string }) {
       <div className="snt-sekmeler" aria-hidden="true">{SEKMELER.map((t, i) => <span key={t.kod} className={i === 0 ? "etkin" : undefined}>{t.ad}</span>)}</div>
       <div className="santralim-akis snt-panel">
         <section className="bolum">
-          <KpiSeridi yukleniyor hucreler={[{ etiket: "Bugün beklenen", deger: null }, { etiket: "Yarın KGÜP", deger: null }, { etiket: "PR · 30 gün", deger: null }, { etiket: "Anlık / Son ölçüm", deger: null }]} />
+          <KpiSeridi yukleniyor hucreler={[{ etiket: "Bugün beklenen", deger: null }, { etiket: "Yarın beklenen (P50)", deger: null }, { etiket: "PR · 30 gün", deger: null }, { etiket: "Son ölçüm", deger: null }]} />
           <Kart baslik="Saatlik üretim">
             <div className="iskelet-alan" style={{ height: 340 }} />
           </Kart>

@@ -35,7 +35,7 @@ const kalemler = (...k: (string | null | false | undefined)[]) => k.filter((x): 
 /** UI01 v2: beklenen üretim yalnız özet bandında yazılır; niteliği («son tahmin (P50), N saat») bölüm başlığının yanındaki açıklamada kalır — değer bir kez, niteliği kayıpsız. */
 const tahminNiteligi = (saat: number) => `son tahmin (P50), ${sayiTr(saat)} saat`;
 const gunTr = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
-const ADIM_AD: Record<string, string> = { tahmin: "Tahmin", hazirlik: "Program dosyası", bildirim: "Bildirim beyanı", kabul: "TPYS kabulü" };
+const ADIM_AD: Record<string, string> = { tahmin: "Tahmin", hazirlik: "Program dosyası", bildirim: "Bildirim beyanı", kabul: "TEİAŞ teyidi" };   // 2-C (YH-046): «TPYS kabulü» → resmî ad «TEİAŞ teyidi» (anahtar `kabul` sözleşmedir, değişmez)
 const EKSIK_AD: Record<string, string> = { segment: "piyasa segmenti seçilmedi", uevcb: "UEVÇB kodu girilmedi", kesim_oncesi_tahmin: "teslim saatinden önce verilmiş tahmin yok", bildirim_beyani: "bildirdiğiniz dosya yüklenmedi" };
 const PENCERE: Record<string, string> = { erken: "henüz açılmadı", pencere_acik: "açık", gecikti: "geçti" };   // sütun başlığı «Bildirim saati» — değer onu yinelemez
 /** UI01 (24.12.2026): başlıklar soru cümlesinden kurumsal başlığa çekildi — gerçek bölüm ve iskelet aynı sabiti kullanır (17.11 kuralı sürer). */

@@ -54,7 +54,7 @@ test("UI01 dürüstlük: saatlik seri yokken eğri çizilmez; yasal ve yöntem c
   // UI01 v2 (bilinçli pin güncellemesi): «Tahmini finansal etki, net» satırı karttan kalktı (tutar şeritte bir kez). «tahmini» niteliği şeritte, «hesaplanamıyor» uyarısı kartta kalır
   assert.match(gb, /`\$\{donemEtiket\(f\.son_sonuc\.donem_kodu\)\} · tahmini, net`/, "şeritte «tahmini, net» niteliği");
   assert.match(gb, /\{f\.hesaplanamiyor && <Satir ad="Tahmini finansal etki" not=\{f\.hesaplanamiyor\} sakin><Durum durum=\{f\.durum\} etiket="Hesaplanamıyor" \/><\/Satir>\}/, "hesaplanamıyorsa durum sütunu bölümde; nokta tonu uçtaki durumdan (uydurma durum yok)");
-  assert.match(kgup, /TPYS'ye bildirildiği beyan edilen dosyadır; TPYS kabulü doğrulanmaz\./, "beyan ≠ kabul görünür dipnotta");
+  assert.match(kgup, /TPYS'ye bildirildiği beyan edilen dosyadır; TEİAŞ teyidi doğrulanmaz\./, "beyan ≠ kabul görünür dipnotta");
 });
 
 test("UI01 başlık ve durum dili: tek rozet, tablo ile aynı sözlük; «Ayrıntı» satırı yerine oklu ayak bağlantıları", () => {
@@ -136,7 +136,7 @@ test("UI01 v2 (2) ad–değer hücresi: ad, değer, hemen altında tek not, sağ
 });
 
 test("UI01 v2 (3) KGÜP adım hattı: dört adım yatay, durum renginde nokta + sözcük, adımlar arasında 1 px ince çizgi; adım verisi uçtan", () => {
-  assert.match(gb, /const ADIM_AD: Record<string, string> = \{ tahmin: "Tahmin", hazirlik: "Program dosyası", bildirim: "Bildirim beyanı", kabul: "TPYS kabulü" \};/);
+  assert.match(gb, /const ADIM_AD: Record<string, string> = \{ tahmin: "Tahmin", hazirlik: "Program dosyası", bildirim: "Bildirim beyanı", kabul: "TEİAŞ teyidi" \};/);
   assert.match(gb, /\{y\.program\.durum !== "uygulanmiyor" && y\.program\.adimlar\s*\? <AdimHatti className="gbr-hat" adimlar=/, "adım varsa adım hattı; yoksa ad–değer sütunları");
   assert.match(gb, /durum: <Durum durum=\{a\.durum\} etiket=\{a\.etiket\} \/>/); assert.match(gb, /return <DurumNoktasi ton=\{durumTonu\(durum\)\}>\{etiket \?\? hizmetDurumu\(durum\)\.etiket\}<\/DurumNoktasi>;/, "nokta tonu uçtaki durumdan (durum sözlüğü); durum sözcüğü her zaman yazılır (renk tek sinyal değil)");
   assert.match(gb, /ad: <span className="gbr-adim-ad"><span className="gbr-adim-no" aria-hidden="true">\{i \+ 1\}<\/span>\{ADIM_AD\[k\] \?\? k\}<\/span>/); assert.match(gb, /not: n\.length > 0 && n\.map\(\(x\) => <span key=\{x\} className="gbr-satir">\{x\}<\/span>\)/, "adım adı ve kısa teknik notlar");

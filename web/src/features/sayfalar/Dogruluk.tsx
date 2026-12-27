@@ -14,6 +14,7 @@ import { BilgiliEtiket, GrafikIskeleti, Kpi, KpiIskeleti, Kart, MetinIskeleti, S
 import { NET_EDT_AD, NET_EDT_BILGI, SAPMA_MALIYETI_AD, SAPMA_MALIYETI_BILGI, SAPMA_MALIYETI_KISA, netEdt } from "../../lib/uzlastirmaKalem";   // YH-004 (26.12.2026): «EDT» adı yalnız borç − alacak için
 import { useGorunur } from "../../lib/gorunur";   // 18.11 Doğruluk (Grup 1): sayfa altı istekleri görünürlük kapısıyla
 import { Meta } from "../../lib/Meta";
+import { KUPST_RESMI } from "../../lib/terimler";   // 2-C (YH-046): mevzuat terimlerinin resmî adı
 
 const AY = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran",
             "Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
@@ -64,7 +65,7 @@ function SaatlikDokum({ plantId, gun }: { plantId: string; gun: number }) {
               {yekdemli && <><td>{say(r.yek_fiyat_tl_mwh)}</td><td>{r.m23_6 === "evet" ? <span className="rozet rozet-uyari rozet-kucuk">YEKDEM dışı</span> : kod(r.m23_6, M23)}</td><td>{say(r.yekdem_disi_mwh, 3)}</td><td>{say(r.yekdem_disi_tl)}</td></>}
               <td>{r.durum === "ok" ? DURUM.ok : <span className="rozet rozet-uyari rozet-kucuk">{kod(r.durum, DURUM)}</span>}{r.talimat ? <> <span className="rozet rozet-notr rozet-kucuk" title={sd.talimat_notu ?? "talimat saati: sapma talimattan; tutar güvenilir değil"}>{TALIMAT[String(r.talimat)] ?? String(r.talimat)}</span></> : null}</td></tr>))}</tbody>
         </table></div>)}
-      {sd && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>Yeniden hesaptır; EPİAŞ uzlaştırma sonucu değildir. Kaynak «bildirilen»: TPYS'ye bildirdiğinizi beyan ederek yüklediğiniz KGÜP (TPYS kabulü doğrulanmaz); «öneri»: PVQuant'ın bir gün önce 15:30'dan önceki son tahmininin P50'si. Sapma = gerçekleşen − pozisyon; KÜPSM = toleransı (m × program) aşan sapma miktarı; EDT alacak düşük fiyat saatinde eksi olabilir. Saatler Türkiye saatidir; indirilen dosyada {sayiTr(sd.kolonlar.length)} sütunun tümü ve bu not yer alır.{yekdemli && " YEKDEM sütunları: YEK fiyatı o saatin fiyatı (+ yerli katkı); m.23(6) «YEKDEM dışı» = PTF ya da SMF taban değerin altında ve sistem fazlası saatinde program üstü üretim, PTF < YEK fiyatı (EPİAŞ uygulaması belirsiz; talimat saatleri sayılmadı)."}</p>}
+      {sd && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>Yeniden hesaptır; EPİAŞ uzlaştırma sonucu değildir. Kaynak «bildirilen»: TPYS'ye bildirdiğinizi beyan ederek yüklediğiniz KGÜP (TEİAŞ teyidi doğrulanmaz); «öneri»: PVQuant'ın bir gün önce 15:30'dan önceki son tahmininin P50'si. Sapma = gerçekleşen − pozisyon; KÜPSM = toleransı (m × program) aşan sapma miktarı; EDT alacak düşük fiyat saatinde eksi olabilir. Saatler Türkiye saatidir; indirilen dosyada {sayiTr(sd.kolonlar.length)} sütunun tümü ve bu not yer alır.{yekdemli && " YEKDEM sütunları: YEK fiyatı o saatin fiyatı (+ yerli katkı); m.23(6) «YEKDEM dışı» = PTF ya da SMF taban değerin altında ve sistem fazlası saatinde program üstü üretim, PTF < YEK fiyatı (EPİAŞ uygulaması belirsiz; talimat saatleri sayılmadı)."}</p>}
     </details>
   );
 }
@@ -912,7 +913,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
       <div className="ozet-bas">Uzlaştırma<span className="sag">enerji dengesizlik ve KGÜP sapma tutarları</span></div>
       {/* 29.10 (F-01/F-02/F-03/F-09): uzlaştırma kalemleri — EDT ve KÜPST AYRI, tek sayı yok; her TL'nin yanında kural sürümü ve
           fiyat kaynağı; hesaplanamayan saat (yön eksik / segment yok) açıkça; «tasarruf/ceza» yok; teminat sadeleştirilmiş gösterge */}
-      <Kart baslik="Uzlaştırma kalemleri — enerji dengesizlik tutarı ve KGÜP sapma tutarı, son dönem"
+      <Kart baslik="Uzlaştırma kalemleri — enerji dengesizlik tutarı ve KGÜP sapma tutarı, son dönem"   /* 2-C (YH-046): resmî ad ve kısaltma ilk geçişte (KPI etiketi «· KÜPST») ve ipucunda (lib/terimler) */
         sag={<span className="dugme-sira kart-arac" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>{/* Faz 9 CDP (15.11): cip/rozet şeridi 375 px'te 24 px taşıyordu — .kart-arac ile 900 px altında başlığın altına kırılır (emsal: Digerleri «dugme-sira kart-arac») */}
           {/* v2.517 (P2a): program kaynağı — bildirilen KGÜP (müşteri beyanı) varsa o, yoksa öneri; pozisyon ayarı */}
           <span className="cip" title={dz?.program ? `${sayiTr(dz.program.bildirilen_saat)} saat bildirilen KGÜP, ${sayiTr(dz.program.oneri_saat)} saat PVQuant önerisi; ${dz.program.pozisyon.etiket}` : undefined}>{dz === undefined ? "hesaplanıyor" : dz && dz.gun_sayisi ? <Meta items={[`${sayiTr(dz.gun_sayisi)} gün`,
@@ -929,7 +930,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
               <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin={SAPMA_MALIYETI_AD} bilgi={SAPMA_MALIYETI_BILGI} /></div>
                 <div className="kpi-dg">{dz.toplam.dengesizlik_tl != null ? <>{sayiTr(dz.toplam.dengesizlik_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div>
                 <div className="kpi-br">{fiyatEtiketi(dz)}</div></div>
-              <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="KGÜP sapma tutarı · KÜPST" bilgi="Kesinleşmiş gün öncesi üretim programından tolerans üstü sapmanın tutarı. Enerji dengesizlik tutarından ayrı bir kalemdir; alacakla netleşmez." /></div>
+              <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="KGÜP sapma tutarı · KÜPST" bilgi={`${KUPST_RESMI}. Programdan tolerans üstü sapmanın tutarıdır; enerji dengesizlik tutarından ayrı bir kalemdir, alacakla netleşmez.`} /></div>
                 <div className="kpi-dg">{dz.toplam.kupst_tl != null ? <>{sayiTr(dz.toplam.kupst_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div>
                 <div className="kpi-br">{kupstEtiketi(dz)}</div></div>
               <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="Uzlaştırma kalemleri toplamı" bilgi="Programdan sapmanın maliyeti ile KÜPST toplamı. KÜPST hesaplanamıyorsa toplam verilmez." /></div>

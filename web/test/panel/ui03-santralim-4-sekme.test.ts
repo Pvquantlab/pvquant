@@ -211,11 +211,11 @@ test("ısı matrisi (çizim): yükleniyor, boş, AC sınırı tanımsız, PR yok
 });
 
 test("gösterge şeridi: dört hücre; değer yoksa tire ve birimsiz; yüklenirken sayı yok", () => {
-  const hucreler = [{ etiket: "Bugün beklenen", deger: "65,4", birim: "MWh", ton: "tahmin", alt: "gün sonu itibarıyla", bilgi: "Beklenen değer (P50)." }, { etiket: "Yarın KGÜP", deger: "64,2", birim: "MWh" },
-    { etiket: "PR · 30 gün", deger: null, birim: "%", alt: "ölçüm birikmedi" }, { etiket: "Anlık / Son ölçüm", deger: "8.411", birim: "kW", ton: "olcum", alt: "SCADA ölçümü · 13:00 TSİ saati" }];
+  const hucreler = [{ etiket: "Bugün beklenen", deger: "65,4", birim: "MWh", ton: "tahmin", alt: "gün sonu itibarıyla", bilgi: "Beklenen değer (P50)." }, { etiket: "Yarın beklenen (P50)", deger: "64,2", birim: "MWh" },
+    { etiket: "PR · 30 gün", deger: null, birim: "%", alt: "ölçüm birikmedi" }, { etiket: "Son ölçüm", deger: "8.411", birim: "kW", ton: "olcum", alt: "SCADA ölçümü · 13:00 TSİ saati" }];
   const html = ciz(P.KpiSeridi, { hucreler });
   assert.equal((html.match(/class="snt-kpi-h/g) ?? []).length, 4);
-  assert.deepEqual([...html.matchAll(/<div class="snt-kpi-et">([^<]*)/g)].map((m) => m[1]), ["Bugün beklenen", "Yarın KGÜP", "PR · 30 gün", "Anlık / Son ölçüm"]);
+  assert.deepEqual([...html.matchAll(/<div class="snt-kpi-et">([^<]*)/g)].map((m) => m[1]), ["Bugün beklenen", "Yarın beklenen (P50)", "PR · 30 gün", "Son ölçüm"]);
   assert.match(html, /<div class="snt-kpi-dg">65,4 <small>MWh<\/small><\/div>/);
   assert.match(html, /<div class="snt-kpi-dg"><span class="snt-eksik">—<\/span><\/div>/, "değer yokken tire; «— %» yazılmaz");
   assert.match(html, /class="snt-kpi-h snt-kpi-tahmin"/); assert.match(html, /class="snt-kpi-h snt-kpi-olcum"/, "seri anahtarı: mavi tahmin, amber ölçüm");
@@ -275,7 +275,7 @@ test("sayfa: dört panel yalnız etkin sekmede bağlanır; her panelin içeriği
   for (const p of ["<KpiSeridi hucreler={kpiler} />", '<Kart baslik="Saatlik üretim"', '<Parcali etiket="Gün" deger={gunSecim} onDeger={setGunSecim} secenekler={[{ kod: "bugun", ad: "Bugün" }, { kod: "yarin", ad: "Yarın" }]} />',
     "<TahminGrafigiSecici", "forecast={grafikTahmin}", "actual={grafikGercek}", "plant={grafikSantral}", "gunes={seri.gunes}", 'className="snt-durum"', "<b>{olcumAdiBas(s.olcum_kaynagi)}</b>", "<b>EPİAŞ</b>",   // YH-003: seri adı fiilî kaynaktan (eskiden sabit «SCADA»)
     "href={`#kgup/${plantId}`}>Üretim programı (KGÜP) →</a>", '<Kart baslik="7 günlük görünüm"', '<Kart baslik="Hava"']) assert.ok(uretim.includes(p), `üretim: ${p}`);
-  assert.match(s, /\{ etiket: "Bugün beklenen",[\s\S]{0,700}\{ etiket: "Yarın KGÜP",[\s\S]{0,500}\{ etiket: "PR · 30 gün",[\s\S]{0,700}\{ etiket: "Anlık \/ Son ölçüm",/, "dört gösterge bu sırada");
+  assert.match(s, /\{ etiket: "Bugün beklenen",[\s\S]{0,700}\{ etiket: "Yarın beklenen \(P50\)",[\s\S]{0,500}\{ etiket: "PR · 30 gün",[\s\S]{0,1100}\{ etiket: olcumMu \? "Son ölçüm" : "Bu saat beklenen",/, "dört gösterge bu sırada");
   assert.match(s, /acCapacityKw: seri\.ac_tavani_kw \?\? o\.ac_tavani_kw/, "grafiğin AC sınırı çizgisi santralin sınırından");
   // 2) Güneş Profili ve Analiz
   for (const p of ['<section className="bolum" ref={altRef}>', "<IsiMatrisi sam={sam} denetim={profil} kip={isiKipEtkin} onKip={setIsiKipi} kwp={o.kapasite_kwp} pr={prDeger}", '<Kart baslik="Aylık üretim"', "<Cubuklar etiketler={son12.map((a) => a.ay)}",
@@ -290,7 +290,7 @@ test("sayfa: dört panel yalnız etkin sekmede bağlanır; her panelin içeriği
   for (const p of ['<section className="bolum" ref={santralRef}>', "<VeriSahaSekmesi plantId={plantId} yazabilir={yazabilir}", "<VeriDefteri satirlar={defter} tz={o.tz}", "vySina, vyBulutSina", 'tarihliBilgiyeGit={() => { setSekme("ayar");'])
     assert.ok(veri.includes(p), `veri: ${p}`);
   for (const p of ['ad="Veri kaynakları defteri"', "href={`#veri/${plantId}`}>Veri yükleme</a>", "href={`#sayac/${plantId}`}>Sayaç</a>", "href={`#mutabakat/${plantId}`}>Uzlaştırma</a>", 'onClick={dg.sina.eylem === "bulut" ? vyBulutSina : vySina}',
-    'baslik="Veri kaynakları ve bağlantı durumu"', 'baslik="Kaynak kıyası ve cihaz durumu"', 'baslik="Pilot hazırlığı: santral bilgileri ve devreye alma"', 'baslik="Sensörler ve kalibrasyon"', 'const baslik = "Sahaya bağlantı ön şartları ve saha toplayıcısı";'])
+    'baslik="Veri kaynakları ve bağlantı durumu"', 'baslik="Kaynak kıyası ve cihaz durumu"', 'baslik="Santral bilgileri ve onay durumu"', 'baslik="Sensörler ve kalibrasyon"', 'const baslik = "Sahaya bağlantı ön şartları ve saha veri toplayıcısı";'])
     assert.ok(veriSaha.includes(p), `veri sekmesi: ${p}`);
   assert.ok(oku("../../src/features/santralim/veriSahaHesap.ts").includes('etiket: "Bağlantıyı sına"'), "sınama düğmesinin etiketi");
   // 4) Ayarlar ve Alarmlar
@@ -301,7 +301,7 @@ test("sayfa: dört panel yalnız etkin sekmede bağlanır; her panelin içeriği
   // kartlar tek yerde: bir kart iki sekmede yinelenmez
   for (const kart of ["Hava", "7 günlük görünüm", "Güneş yolu", "Kirlenme ve ölçüm tutarlılığı", "Santral ayarları", "Hava verisi kaynakları", "Alarmlar ve bildirimler", "Santral bilgileri ve veri durumu"])
     assert.equal(s.split(`<Kart baslik="${kart}"`).length - 1, 1, `${kart}: tek kart`);
-  for (const kart of ["Veri kaynakları ve bağlantı durumu", "Kaynak kıyası ve cihaz durumu", "Pilot hazırlığı: santral bilgileri ve devreye alma", "Sensörler ve kalibrasyon"]) {   // Faz 1 (25.12.2026): veri sekmesinin kartları VeriSaha.tsx'te
+  for (const kart of ["Veri kaynakları ve bağlantı durumu", "Kaynak kıyası ve cihaz durumu", "Santral bilgileri ve onay durumu", "Sensörler ve kalibrasyon"]) {   // Faz 1 (25.12.2026): veri sekmesinin kartları VeriSaha.tsx'te
     assert.equal(veriSaha.split(`baslik="${kart}"`).length - 1, 1, `${kart}: tek kart`); assert.ok(!s.includes(`baslik="${kart}"`), `${kart}: başka sekmede yinelenmez`);
   }
 });

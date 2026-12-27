@@ -268,7 +268,7 @@ export function Mutabakat({ plantId }: { plantId: string }) {
         <Kpi etiket="EPİAŞ toplam borç" bilgi="EPİAŞ bildirimindeki bütün borç kalemlerinin toplamı (dengesizlik, KÜPST, PİÜ, …); «Toplam» satırı hariç."
           deger={binTl(oz.bildirim_borc_tl)} birim={oz.bildirim_borc_tl != null ? "bin TL" : undefined}
           alt={bil ? "tüm kalemler; kapsamı PVQuant hesabından geniştir" : "bildirim yok"} />
-        <Kpi etiket="PVQuant yeniden hesaplanan tutar" bilgi="Yalnız santral verisinden hesaplanabilen kalemler: enerji dengesizlik tutarı, KGÜP sapma tutarı (lisanslı YEKDEM'de YEK alacağı). Net = alacak − borç; eksi tutar santralin ödediğidir. EPİAŞ toplamıyla değil, aynı kalemlerin EPİAŞ tutarıyla karşılaştırılır."
+        <Kpi etiket="PVQuant yeniden hesaplanan tutar" bilgi="Yalnız santral verisinden hesaplanabilen kalemler: enerji dengesizlik tutarı, KGÜP sapma tutarı (lisanslı YEKDEM'de YEK alacağı). KGÜP sapma tutarının resmî adı — KÜPST: kesinleşmiş günlük üretim/tüketim programından sapma tutarı. Net = alacak − borç; eksi tutar santralin ödediğidir. EPİAŞ toplamıyla değil, aynı kalemlerin EPİAŞ tutarıyla karşılaştırılır."
           deger={binTl(oz.pvquant_net_tl)} birim={oz.pvquant_net_tl != null ? "bin TL" : undefined}
           ikinci={oz.bildirim_kiyas_net_tl != null ? { etiket: "aynı kalemlerde EPİAŞ", deger: `${binTl(oz.bildirim_kiyas_net_tl)} bin TL` } : undefined}
           alt={oz.kapsam ? `net; kapsam: ${oz.kapsam} (${sayiTr(m.pvquant.saat)} saat)` : m.pvquant.saat ? "karşılaştırılacak kalem yok" : "bu dönem için saatlik veri yok"} />

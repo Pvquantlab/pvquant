@@ -83,7 +83,7 @@ export function Kgup({ plantId }: { plantId: string }) {
     return () => { acik = false; };
   }, [plantId, ds, kgupKantil]);
   return (
-    <Sayfa baslik="Üretim programı (KGÜP)" alt="Yarının saatlik üretim programı: dosya üretme, bildirim beyanı ve kıyas; bugünün programı için revizyon önerisi. Dosya PVQuant'ta üretilir, TPYS'ye bildirim müşterinin sistemindendir.">
+    <Sayfa baslik="Üretim programı (KGÜP)" alt="KGÜP: kesinleşmiş gün öncesi üretim/tüketim programı. Yarının saatlik üretim programı: dosya üretme, bildirim beyanı ve kıyas; bugünün programı için revizyon önerisi. Dosya PVQuant'ta üretilir, TPYS'ye bildirim müşterinin sistemindendir.">
       {/* v2.260 (Dalga 4.13): KGÜP bildirim dosyası — D-1 15:30 öncesi koşudan saatlik program (TPYS CSV) */}
       {/* 23.10 altıncı tur: hiyerarşi — (1) program özeti: büyük değer + seviye/tahmin zamanı + teslim günü ve
           bildirim durumu rozeti; (2) indirme düğmeleri iki etiketli küme (bildirim dosyası · toplayıcı);
@@ -159,7 +159,7 @@ export function Kgup({ plantId }: { plantId: string }) {
                       {surumler.map((v) => (
                         <tr key={v.id}>
                           <td>{new Date(v.teslim_gunu + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}</td>
-                          <td>{v.kaynak === "musteri" ? <span className="rozet rozet-notr rozet-kucuk" title="Müşteri beyanı; TPYS kabulü doğrulanmadı">bildirilen</span> : v.kaynak === "eak" ? <span className="rozet rozet-notr rozet-kucuk" title="TPYS EAK.csv biçiminde emre amade kapasite dosyası (v2.513)">EAK</span> : <>öneri{v.gop_esas && <span className="rozet rozet-ok rozet-kucuk" style={{ marginLeft: 6 }} title="Gün öncesi piyasası teklif kapanışından (bir gün önce 12:30) önce indirilen son öneri; GÖP teklifine esas alınabilecek sürüm">GÖP'e esas</span>}</>}</td>
+                          <td>{v.kaynak === "musteri" ? <span className="rozet rozet-notr rozet-kucuk" title="Müşteri beyanı; TEİAŞ teyidi doğrulanmadı">bildirilen</span> : v.kaynak === "eak" ? <span className="rozet rozet-notr rozet-kucuk" title="TPYS EAK.csv biçiminde emre amade kapasite dosyası (v2.513)">EAK</span> : <>öneri{v.gop_esas && <span className="rozet rozet-ok rozet-kucuk" style={{ marginLeft: 6 }} title="Gün öncesi piyasası teklif kapanışından (bir gün önce 12:30) önce indirilen son öneri; GÖP teklifine esas alınabilecek sürüm">GÖP'e esas</span>}</>}</td>
                           <td>{v.surum}</td><td>{v.kantil === "bildirilen" || v.kantil === "eak" ? "—" : v.kantil.toUpperCase()}</td>
                           <td>{v.run_at ? new Date(v.run_at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
                           <td>{v.toplam_mwh != null ? sayiTr(v.toplam_mwh, 1) : "—"}</td>
@@ -177,7 +177,7 @@ export function Kgup({ plantId }: { plantId: string }) {
             <details className="aciklama genis" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && kiyas === null) { const p = plantId; api.kgupKiyas(p, kgup.gun).then((v) => { if (v && bagdas(p)) setKiyas(v); }); } }}>
               <summary>Bildirilen KGÜP ile kıyas</summary>
               <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>
-                TPYS'ye yüklediğiniz dosyayı buraya da yükleyin; beyan olarak değiştirilemez biçimde saklanır ve PVQuant önerisiyle saat saat kıyaslanır. TPYS kabulü burada doğrulanmaz.
+                TPYS'ye yüklediğiniz dosyayı buraya da yükleyin; beyan olarak değiştirilemez biçimde saklanır ve PVQuant önerisiyle saat saat kıyaslanır. TEİAŞ teyidi burada doğrulanmaz.
               </p>
               <label className="girdi-etiket">Bildirilen dosya ({new Date(kgup.gun + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} için)
                 <input className="girdi" type="file" accept=".csv,text/csv" onChange={(e) => { const f = e.target.files?.[0]; if (f) bildirilenYukle(kgup.gun, f); e.target.value = ""; }} /></label>
