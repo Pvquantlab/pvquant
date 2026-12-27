@@ -156,9 +156,13 @@ def paylasilan_tahmin(hedef_tenant, paylasim_id) -> dict:
     # Paket 7 (T-10): gün kapsamı ortak yardımcıdan. Koordinat yalnız gündüz saatini belirlemek için kullanılır ve yanıta KONMAZ;
     # gündüz saati SAYILARI da paylaşılmaz (gün uzunluğu takma adlı santralın enlemini ele verir — paylaşım kapsamı değişmez).
     # Karşı tarafa yalnız «bu günün toplamı kısmi» işareti gider.
-    g = gunluk_toplamlar(df, r["tz"] or PIYASA_TZ, lat=r.get("santral_lat"), lon=r.get("santral_lon"))
+    # YH-006 (27.12.2026): karşı tarafa giden günlük aralık Tahminler ve Yarının riski ile aynı işlevden (`aralik_p10_kwh` / `aralik_p90_kwh`).
+    # Eski `p10_kwh` / `p90_kwh` (saatlik kantillerin toplamı) geriye dönük uyumluluk için yanıtta kalır; ekran artık onu göstermez.
+    # Kurulu güç yalnız senaryo tavanı olarak kullanılır; yanıta konması eski kurala bağlıdır (takma adda gizli).
+    g = gunluk_toplamlar(df, r["tz"] or PIYASA_TZ, lat=r.get("santral_lat"), lon=r.get("santral_lon"), aralik=True, tavan_kw=r.get("capacity_kwp"))
     return {"santral": ad, "kapasite_kwp": (None if r["takma_ad"] else float(r["capacity_kwp"])),
-            "gunler": [{"gun": k, "p50_kwh": v["p50_kwh"], "p10_kwh": v.get("p10_kwh"), "p90_kwh": v.get("p90_kwh"), "kismi": bool(v.get("kismi"))}
+            "gunler": [{"gun": k, "p50_kwh": v["p50_kwh"], "p10_kwh": v.get("p10_kwh"), "p90_kwh": v.get("p90_kwh"),
+                        "aralik_p10_kwh": v.get("aralik_p10_kwh"), "aralik_p90_kwh": v.get("aralik_p90_kwh"), "kismi": bool(v.get("kismi"))}
                        for k, v in list(g.items())[:10]]}
 
 

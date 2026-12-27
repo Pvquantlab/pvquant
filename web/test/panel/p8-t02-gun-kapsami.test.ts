@@ -99,7 +99,7 @@ test("yüzeyler sunucunun kapsamını kullanır: Santralim kartları ve 7 gün t
   assert.match(genel, /gunKapsamiNotu\(b\.beklenen_kapsam\)/); assert.match(genel, /gunKapsamiNotu\(y\.beklenen_kapsam\)/);
   const tahminler = oku("src/features/sayfalar/Tahminler.tsx");
   assert.match(tahminler, /gunlukToplamlar\(dilim\.saatlik, ozet\.tz, seri\?\.gun_kapsami \?\? \[\]\)/);
-  assert.match(tahminler, /g\.p50Kwh == null \? "—" : sayiTr\(g\.p50Kwh\)/);
+  assert.match(tahminler, /g\.p50Kwh == null \? "—" : sayiTr\(g\.p50Kwh \/ 1000, mwhOndalik\(g\.p50Kwh\)\)/);   // YH-006: tablo MWh (kapsam kuralı aynı: null → tire)
   assert.match(oku("src/features/sayfalar/portfoy/GenelBakis.tsx"), /k\.yarin\.kapsam_notu && <div className="pf-kpi-alt">/);
   // kapsam istemcide yeniden hesaplanmaz: güneş konumu ya da gündüz saati sayımı web kaynağında yok
   assert.doesNotMatch(oku("src/lib/durum.ts"), /beklenen_gunduz_saat\s*[-+*/]/);

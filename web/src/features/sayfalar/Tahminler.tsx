@@ -13,6 +13,7 @@ import {
   GUNLUK_MOD,
   dilimle,
   gunlukToplamlar,
+  mwhOndalik,
   simdiDegeri,
   type Ufuk,
 } from "./tahminPencere";
@@ -192,21 +193,21 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
               <thead>
                 <tr>
                   <th>Tarih</th>
-                  <th>Beklenen (P50) kWh</th>
-                  {bantVar && <th>P10–P90 kWh</th>}
+                  <th>Beklenen (P50) MWh</th>
+                  {bantVar && <th title="Senaryolarda günün toplam üretiminin %10–%90 aralığı. Saatlik aralıkların toplamı değildir; Finansal etki › Yarının riski ile aynı sayıdır.">Günlük olası aralık (MWh)</th>}   {/* YH-006 */}
                 </tr>
               </thead>
               <tbody>
                 {gunlukVeri.map((g) => (
                   <tr key={g.etiket}>
                     <td>{g.etiket}{g.kismi ? " *" : ""}</td>
-                    <td>{g.p50Kwh == null ? "—" : sayiTr(g.p50Kwh)}
+                    <td>{g.p50Kwh == null ? "—" : sayiTr(g.p50Kwh / 1000, mwhOndalik(g.p50Kwh))}
                       {g.kapsamNotu && <span className="hucre-alt soluk t-kucuk" style={{ display: "block" }}>{g.kapsamNotu}</span>}</td>
                     {bantVar && (
                       <td style={{ color: "var(--ikincil)" }}>
                         {g.p10Kwh !== null && g.p90Kwh !== null
-                          ? `${sayiTr(g.p10Kwh)} – ${sayiTr(g.p90Kwh)}`
-                          : <span className="soluk" title="Bu gün için belirsizlik aralığı yok: hava tahmini topluluğunun ufku aşıldı">Bant yok</span>}   {/* G2-08 */}
+                          ? `${sayiTr(g.p10Kwh / 1000, mwhOndalik(g.p50Kwh ?? g.p90Kwh))} – ${sayiTr(g.p90Kwh / 1000, mwhOndalik(g.p50Kwh ?? g.p90Kwh))}`
+                          : <span className="soluk" title="Bu gün için günlük olası aralık yok: günün yalnız bir bölümü gösteriliyor ya da tahminin alt / üst sınırı eksik (hava tahmini topluluğunun ufku aşılmış olabilir)">Bant yok</span>}   {/* G2-08; YH-006 */}
                       </td>
                     )}
                   </tr>

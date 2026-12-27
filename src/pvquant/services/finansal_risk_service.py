@@ -236,12 +236,19 @@ def _risk_hesap(tenant_id, plant: dict, gun_ileri: int = 3, bugun: date | None =
     izg = izgara[sec]; gi = gun_idx[sec]; gi = np.array([sorted(set(gi)).index(x) for x in gi]); gun_sec = [gun_listesi[i] for i in sorted(set(gun_idx[sec]))]
     q10, q50, q90 = p10[sec], p50[sec], p90[sec]
     kap = float(plant.get("capacity_kwp") or 0.0) / 1000.0 or None
-    sen = rm.senaryo_uret(q10, q50, q90, gi, n=n_senaryo, seed=seed, ust_sinir=kap)   # TEK senaryo kümesi: enerji bandı ve TL aynı kümeden
-    # T4.6 A2 (T-08): günlük enerji bandı = her senaryoda o yerel günün saatleri toplanır, sonra senaryolar arasında doğrusal P10/P50/P90
-    for i, g in enumerate(gun_sec):
+    sen = rm.senaryo_uret(q10, q50, q90, gi, n=n_senaryo, seed=seed, ust_sinir=kap)   # TL senaryo kümesi: bütün TL tutarları bu TEK kümeden (değişmedi)
+    # T4.6 A2 (T-08): günlük enerji bandı = her senaryoda o yerel günün saatleri toplanır, sonra senaryolar arasında doğrusal P10/P50/P90.
+    # YH-006 (27.12.2026): yöntem aynı, ama aralık ufuktan bağımsız ORTAK işlevden gelir (her gün kendi saatlerinden, sabit tohum): Tahminler ve
+    # Paylaşım aynı gün için aynı sayıyı gösterir. Eskiden TL kümesinin gün dilimi kullanılıyordu; küme bütün ufuk için tek seferde çekildiğinden
+    # aynı günün aralığı ufkun kaç gün olduğuna göre değişiyordu (gun_ileri 3 ile 7 farklı sayı veriyordu).
+    from pvquant.services import gunluk_aralik as _ga
+    aralik = _ga.gunluk_olasi_araliklar(bant, tz, plant.get("capacity_kwp"))
+    for g in gun_sec:
+        a = aralik.get(g)
+        if a is None:
+            continue
         j = next(k for k, x in enumerate(gunler) if x["tarih"] == g.isoformat())
-        alt, orta, ust = (float(v) for v in np.quantile(sen[:, gi == i].sum(axis=1), [0.10, 0.50, 0.90]))
-        gunler[j]["bant_mwh"] = {"p10": alt, "p50": orta, "p90": ust}; gunler[j]["bant_kaynak"] = "senaryo"
+        gunler[j]["bant_mwh"] = {"p10": a["p10_kwh"] / 1000.0, "p50": a["p50_kwh"] / 1000.0, "p90": a["p90_kwh"] / 1000.0}; gunler[j]["bant_kaynak"] = "senaryo"
     # T4.6 A3: fiyat okunamadıysa ya da hesaba giren bir saatin PTF'si yoksa TL türetilmez (enerji bandı yukarıda kaldı)
     ptf_eksik = int((~np.isfinite(ptf.reindex(izg).to_numpy(float))).sum())
     if fiyat_hata or ptf_eksik:

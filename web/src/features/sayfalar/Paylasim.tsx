@@ -7,6 +7,7 @@ import { ModulNotu } from "./Abonelik";   // v2.609 (Faz 6 F6-D): kapalı özell
 import { Meta } from "../../lib/Meta";
 import { useAbonelik } from "../../lib/abonelik";   // K5: abonelik notu (politika değişmez)
 import { abonelikNotu, basariMetni, dogrula, etkinSantral, globalSantralOku, imza, istekGovdesi, ozet, paylasimBugun, type PaylasimFormu } from "../../lib/paylasimSecim";   // K5 (§70 F6)
+import { mwhOndalik } from "./tahminPencere";   // YH-006: günlük enerji MWh yazımı Tahminler ile aynı
 import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.608 (Faz 5 F5-A) — PAYLAŞIM sayfası: «Kuruluşlar arası paylaşım» kartı Ayarlar'dan (Kurulus.tsx) TAŞINDI — bileşen ve mantığı
@@ -134,14 +135,14 @@ function Paylasimlar({ santraller }: { santraller: { id: string; ad: string }[] 
               ) : (acik.veri.gunler?.length ?? 0) === 0 ? <p className="soluk t-ikincil" style={{ margin: 0 }}>{acik.veri.not ?? "Veri yok."}</p> : (
                 <div className="grafik-kaydir"><table className="veri dar">
                   <thead>{acik.tur === "tahmin"
-                    ? <tr><th>Gün</th><th>P50 (kWh)</th><th>P10–P90 (kWh)</th></tr>
+                    ? <tr><th>Gün</th><th>Beklenen (P50) MWh</th><th title="Senaryolarda günün toplam üretiminin %10–%90 aralığı. Saatlik aralıkların toplamı değildir.">Günlük olası aralık (MWh)</th></tr>   /* YH-006: Tahminler ve Yarının riski ile aynı sayı */
                     : <tr><th>Gün</th><th>Üretim (kWh)</th></tr>}</thead>
                   <tbody className="mono">{acik.veri.gunler!.map((g) => (
                     <tr key={g.gun}>
                       <td>{new Date(g.gun).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}</td>
                       {acik.tur === "tahmin"
-                        ? <><td>{g.p50_kwh == null ? "—" : sayiTr(g.p50_kwh, 0)}</td>
-                            <td>{g.p10_kwh == null || g.p90_kwh == null ? "—" : `${sayiTr(g.p10_kwh, 0)} – ${sayiTr(g.p90_kwh, 0)}`}</td></>
+                        ? <><td>{g.p50_kwh == null ? "—" : sayiTr(g.p50_kwh / 1000, mwhOndalik(g.p50_kwh))}</td>
+                            <td>{g.aralik_p10_kwh == null || g.aralik_p90_kwh == null ? "—" : `${sayiTr(g.aralik_p10_kwh / 1000, mwhOndalik(g.p50_kwh ?? g.aralik_p90_kwh))} – ${sayiTr(g.aralik_p90_kwh / 1000, mwhOndalik(g.p50_kwh ?? g.aralik_p90_kwh))}`}</td></>
                         : <td>{g.kwh == null ? "—" : sayiTr(g.kwh, 0)}</td>}
                     </tr>))}</tbody>
                 </table></div>

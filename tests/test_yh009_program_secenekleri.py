@@ -64,7 +64,7 @@ def test_uc_gunluk_ufukta_da_yalniz_yarin(ortam):  # noqa: F811
     assert r["ufuk"]["gun"] == 3 and ks["kapsam"] == {"tarih": "2026-12-22", "saat": 24}
     assert ks["p50"]["beklenen_tl"] == r["gunler"][0]["beklenen_tl"] and ks["bildirilen"] is None
     assert abs(r["donem"]["beklenen_tl"]) > abs(ks["p50"]["beklenen_tl"]) * 2, "üç günün toplamı ayrı alanda duruyor"
-    assert ortam["senaryo_cagri"] == 1, "seçenekler aynı senaryo kümesinden; yeni küme üretilmez"
+    assert ortam["senaryo_cagri"] == 1 + 3, "seçenekler TL senaryo kümesinden (bir kez üretilir); kalan üç çağrı günlük enerji aralığıdır (YH-006)"
 
 
 def test_kantiller_yarinin_maliyetine_gore_secilir_ve_motorla_ayni(ortam):  # noqa: F811

@@ -62,6 +62,20 @@ const GUN_MWH = Array.from({ length: 7 }, (_, i) => (i === 0 ? BUGUN_KWH / 1000 
 /** 26.12.2026: seri SANTRALİN ölçeğinde. Eskiden kimlik yok sayılıp her santrale Edikli serisi (tepe ≈ 8 MW) dönüyor, özet ise güçle ölçekleniyordu
  *  (summaryIcin: Karapınar AC sınırı 205 MW): Tahminler'de 8 MW'lık eğri 205 MW'lık sınırın altında tabana yapışıyordu. Günlük hedefler özetle aynı
  *  kaynaktan (bugün / yarın santral satırından, sonraki günler aynı oranla); AC sınırı summaryIcin ile aynı (kurulu gücün %79'u). a1 (Edikli) birebir aynı. */
+/** YH-006 (27.12.2026): sunucunun gün kapsamı kaydı ve günlük olası aralık (`aralik_p10_kwh` / `aralik_p90_kwh`). Sunucuda
+ *  `degerlendirme.belirsizlik.gunluk_olasi_araliklar` senaryo toplamından üretir; burada senaryo motoru yok: aralık, saatlik uçların
+ *  toplamının gün içi bağımlılık (ρ = 0,5) kadar daraltılmış hâlidir (temsilî). Tahmin ucu ve paylaşım AYNI işlevi çağırır: iki ekran aynı sayı.
+ *  Seri AC sınırıyla 384 saatten kısa istenmiş olabilir; kapsam yalnız tam 24 saati bulunan günler için yazılır. */
+function gunAraliklari(series) {
+  const gunler = new Map();
+  for (const n of series) {
+    const gun = new Date(Date.parse(n.ts_utc) + 3 * 3600e3).toISOString().slice(0, 10);
+    const g = gunler.get(gun) ?? { saat: 0, p50: 0, p10: 0, p90: 0 }; g.saat += 1; g.p50 += n.p50_kw; g.p10 += n.p10_kw; g.p90 += n.p90_kw; gunler.set(gun, g);
+  }
+  return [...gunler].filter(([, g]) => g.saat === 24).map(([gun, g]) => ({ gun, kapsam: "tam", gecerli_gunduz_saat: 10, beklenen_gunduz_saat: 10, saat: 24, takvim_saat: 24, neden: null, aciklama: "",
+    p50_kwh: +g.p50.toFixed(1), p10_kwh: +g.p10.toFixed(1), p90_kwh: +g.p90.toFixed(1),
+    aralik_p10_kwh: g.p50 - 0.74 * (g.p50 - g.p10), aralik_p90_kwh: g.p50 + 0.74 * (g.p90 - g.p50) }));
+}
 function forecast(hours, id = "a1") {
   const BAS = basMs(); const simdi = Date.now();
   const st = PORTFOY.santraller.find((x) => x.id === id); const olcekli = !!st && id !== "a1";
@@ -78,9 +92,10 @@ function forecast(hours, id = "a1") {
     return nokta;
   });
   const gunes = Array.from({ length: Math.ceil(hours / 24) }, (_, g) => ({ gun: new Date(BAS + g * 86400e3 + 12 * 3600e3).toISOString().slice(0, 10), dogus_utc: ISO(BAS + g * 86400e3 + 7.3 * 3600e3), batis_utc: ISO(BAS + g * 86400e3 + 17.65 * 3600e3) }));
-  if (BUGUNE_CIPALA) return { plant_id: id, run_at: ISO(BAS + 6.2 * 3600e3), mode: "C", hours, gunes, series, gercek_veri_turu: "canli",
+  const gun_kapsami = gunAraliklari(series).map(({ p10_kwh: _a, p90_kwh: _b, ...k }) => k);   // YH-006: tahmin ucunda saatlik toplam alanı yok
+  if (BUGUNE_CIPALA) return { plant_id: id, run_at: ISO(BAS + 6.2 * 3600e3), mode: "C", hours, gunes, series, gun_kapsami, gercek_veri_turu: "canli",
            etiket: "yayin", nwp_kosu_zamani: ISO(BAS + 3 * 3600e3), nwp_bilesenler: { "ECMWF IFS": ISO(BAS + 3 * 3600e3), "ICON-EU": ISO(BAS + 3 * 3600e3) } };
-  return { plant_id: id, run_at: "2026-10-24T03:12:00Z", mode: "C", hours, gunes, series,
+  return { plant_id: id, run_at: "2026-10-24T03:12:00Z", mode: "C", hours, gunes, series, gun_kapsami,
            etiket: "yayin", nwp_kosu_zamani: "2026-10-24T00:00:00Z", nwp_bilesenler: { "ECMWF IFS": "2026-10-24T00:00:00Z", "ICON-EU": "2026-10-24T00:00:00Z" } };   // v2.605 (F4-K)
 }
 /** 15.11.2026: örnek API santral kimliğini yok sayıp her santrale Edikli özetini döndürüyordu (Santralim'de başlık/sayılar yanlış santral).
@@ -1174,7 +1189,11 @@ http.createServer((req, res) => {
     kapsam_aciklama: { "tahmin:oku": "Son tahmin koşusu (saatlik P10/P50/P90) ve santral listesi", "kgup:oku": "KGÜP programı (TPYS CSV) ve sürüm geçmişi; toplayıcı özeti", "gerceklesen:oku": "Gerçekleşen üretim: saatlik SCADA ölçümü ya da yüklü sayaç verisi (en çok 92 gün)", "alarm:oku": "Alarm listesi (kural, şiddet, mesaj, okunma/atama)", "rapor:indir": "Dönem raporu (ay / çeyrek / yıl) HTML ya da JSON", "santral:yaz": "Santral ayarı yazma: sayaç türü, SCADA durumu, uzlaştırma girdisi, sistem kullanım bedeli (sayaç ayarı alanları)" } });   // v2.528 (P10)
   if (yol === "/v1/kurallar") return yanit(200, JSON.parse(readFileSync(new URL("./sahte-kurallar.json", import.meta.url), "utf-8")));   // v2.528 (P10, ENV-F04): gerçek motordan üretilmiş tablo
   if (yol === "/v1/webhooklar") return yanit(200, { webhooklar: [] });
-  if (yol === "/v1/paylasimlar") return yanit(200, { verilenler: [], alinanlar: [], izin_secenekleri: [{ deger: "tahmin:oku", etiket: "Tahmin okuma" }] });
+  // YH-006: bize açılmış bir tahmin paylaşımı — günlük özet tahmin ucuyla AYNI işlevden (a3 = Karapınar); eski p10_kwh / p90_kwh alanları da gider
+  if (yol === "/v1/paylasimlar") return yanit(200, { verilenler: [], alinanlar: [{ id: "py1", santral: "Karapınar RT-2579", takma_ad: null, kapasite_kwp: 260000, karsi_kurulus: "Kalyon Enerji",
+    izinler: ["tahmin:oku"], bitis: null, iptal: false, aktif: true }], izin_secenekleri: [{ deger: "tahmin:oku", etiket: "Tahmin okuma" }] });
+  if (yol === "/v1/paylasimlar/py1/veri") return yanit(200, { santral: "Karapınar RT-2579", kapasite_kwp: 260000,
+    gunler: gunAraliklari(forecast(384, "a3").series).slice(0, 10).map((k) => ({ gun: k.gun, p50_kwh: k.p50_kwh, p10_kwh: k.p10_kwh, p90_kwh: k.p90_kwh, aralik_p10_kwh: k.aralik_p10_kwh, aralik_p90_kwh: k.aralik_p90_kwh, kismi: false })) });
   if (yol === "/v1/plants-arsiv") return yanit(200, { santraller: [] });
   if (yol === "/v1/takim") return yanit(200, { uyeler: [{ id: "u1", email: "deneme@example.com", rol: "admin", aktif: true, iki_adim: false, son_giris: "2026-11-01T15:40:00Z", olusturma: "2026-06-01T08:00:00Z" }], roller: ["admin", "viewer"] });
   if (yol === "/v1/iki-adim") return yanit(200, { aktif: false, kalan_kurtarma: 0 });

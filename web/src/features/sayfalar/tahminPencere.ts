@@ -142,6 +142,7 @@ export type GunToplam = {
   etiket: string; // "20 Ağu"
   /** Paket 7 (T-02): sunucu günün gündüz verisi olmadığını söylüyorsa null (0 değil) */
   p50Kwh: number | null;
+  /** YH-006: günlük olası aralığın uçları (kWh) — SUNUCUDAN (`gun_kapsami[].aralik_p10_kwh` / `aralik_p90_kwh`); sunucu vermediyse null */
   p10Kwh: number | null;
   p90Kwh: number | null;
   /** hours of the slice falling on this day */
@@ -153,7 +154,7 @@ export type GunToplam = {
 };
 
 /** Sunucunun gün kapsamı kaydı (api/types GunKapsami ile aynı alanlar; bu dosya saf kalsın diye yerel tip). */
-export type GunKapsamiGirdi = { gun: string; kapsam: string; neden?: string | null; aciklama?: string | null };
+export type GunKapsamiGirdi = { gun: string; kapsam: string; neden?: string | null; aciklama?: string | null; saat?: number | null; aralik_p10_kwh?: number | null; aralik_p90_kwh?: number | null };
 
 function tzDayKey(ms: number, tz: string): string {
   return tarihBicimi("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
@@ -166,10 +167,17 @@ function fmtDay(ms: number, tz: string): string {
 /**
  * Daily energy totals derived from the SLICE (rows always match the plotted
  * window — D1 verification; D6 column population). Hourly kW × 1 h = kWh.
- * P10/P90 daily totals are sums of the hourly quantiles — the standard
- * full-temporal-correlation approximation; null (column hidden by the page)
- * when the run carries no quantiles (Mod B).
+ * YH-006 (27.12.2026): günlük olası aralık (P10–P90) burada HESAPLANMAZ. Eskiden saatlik P10 / P90'lar toplanıyordu; bu, saatlerin tam
+ * bağımlı olduğunu varsayar ve aralığı şişirir (aynı gün için Yarının riski 269,3–802,3 MWh, bu tablo 214,6–977,5 MWh gösteriyordu).
+ * Aralık sunucunun tek işlevinden gelir (`kapsam[].aralik_p10_kwh` / `aralik_p90_kwh`: Yarının riski ve Paylaşım ile aynı sayı).
+ * Sunucu vermediyse (eski sunucu, Mod B, ucu eksik gün) ya da pencere günü kırpıyorsa p10Kwh / p90Kwh null kalır; saatlik toplam günlük
+ * aralık diye sunulmaz.
  */
+/** YH-006: günlük enerji MWh yazımı — Yarının riski'ndeki «günlük enerji aralığı» ile aynı ondalık (1); 10 MWh altında 2 ondalık. */
+export function mwhOndalik(kwh: number): number {
+  return Math.abs(kwh) >= 10_000 ? 1 : 2;
+}
+
 export function gunlukToplamlar(
   saatlik: Saatlik[],
   tz: string,
@@ -179,7 +187,9 @@ export function gunlukToplamlar(
   // (neden «eksik») burada işlenir: gündüz verisi olmayan günün toplamı null olur (gece satırlarının 0'ı «0 kWh» okunmaz), hiç satırı olmayan
   // ara gün listeye eklenir (kaybolmaz), kısmi gün notuyla işaretlenir. Ufuk kırpığı (neden «ufuk») eski kuralda kalır (* ve kuyruk düşmesi).
   const eksikKapsam = new Map(kapsam.filter((k) => k.kapsam !== "tam" && k.neden === "eksik").map((k) => [k.gun, k]));
-  const rows: (GunToplam & { key: string; qOk: boolean; hepsiSifir: boolean })[] = [];
+  const aralik = new Map(kapsam.map((k) => [k.gun, k]));   // YH-006: günlük olası aralık sunucudan, gün anahtarıyla
+  const sayi = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
+  const rows: (GunToplam & { key: string; hepsiSifir: boolean })[] = [];
   for (const s of saatlik) {
     const ms = toMs(s.ts);
     const key = tzDayKey(ms, tz);
@@ -189,12 +199,11 @@ export function gunlukToplamlar(
         key,
         etiket: fmtDay(ms, tz),
         p50Kwh: 0,
-        p10Kwh: 0,
-        p90Kwh: 0,
+        p10Kwh: null,
+        p90Kwh: null,
         saat: 0,
         kismi: false,
         kapsamNotu: null,
-        qOk: true,
         hepsiSifir: true, // K1-tablo (v2.180): kuyruk gece kırpığı tespiti
       };
       rows.push(last);
@@ -202,12 +211,6 @@ export function gunlukToplamlar(
     (last.p50Kwh as number) += s.p50_kw;
     if (s.p50_kw > 0) last.hepsiSifir = false;
     last.saat += 1;
-    if (typeof s.p10_kw === "number" && typeof s.p90_kw === "number") {
-      (last.p10Kwh as number) += s.p10_kw;
-      (last.p90Kwh as number) += s.p90_kw;
-    } else {
-      last.qOk = false;
-    }
   }
   // Paket 7: hiç satırı olmayan ara gün (sunucu «veri yok / eksik» diyor) pencerenin içindeyse satır olarak eklenir
   if (rows.length) {
@@ -215,20 +218,25 @@ export function gunlukToplamlar(
     const var_ = new Set(rows.map((r) => r.key));
     for (const [gun] of eksikKapsam) {
       if (gun > ilk && gun < son0 && !var_.has(gun)) {
-        rows.push({ key: gun, etiket: fmtDay(Date.parse(`${gun}T12:00:00Z`), "UTC"), p50Kwh: null, p10Kwh: null, p90Kwh: null, saat: 0, kismi: true, kapsamNotu: null, qOk: false, hepsiSifir: false });
+        rows.push({ key: gun, etiket: fmtDay(Date.parse(`${gun}T12:00:00Z`), "UTC"), p50Kwh: null, p10Kwh: null, p90Kwh: null, saat: 0, kismi: true, kapsamNotu: null, hepsiSifir: false });
       }
     }
     rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   }
-  const out = rows.map(({ key, qOk, hepsiSifir, ...r }) => {
+  const out = rows.map(({ key, hepsiSifir, ...r }) => {
     const k = eksikKapsam.get(key);
     const veriYok = k?.kapsam === "veri_yok";
+    const a = aralik.get(key);
+    // Sunucunun aralığı günün KOŞUDAKİ bütün saatleri içindir. Pencere günü kırpıyorsa (satırdaki saat < koşunun o gündeki saati) P50 kısmi
+    // toplamdır; yanına tam günün aralığı yazılmaz (aynı satırda iki ayrı kapsam olmaz).
+    const tamDilim = r.saat === (sayi(a?.saat) ? a!.saat : 24);
+    const aralikVar = !veriYok && tamDilim && sayi(a?.aralik_p10_kwh) && sayi(a?.aralik_p90_kwh);
     return {
       ...r,
       kismi: r.saat < 24,
       p50Kwh: veriYok ? null : r.p50Kwh,
-      p10Kwh: qOk && !veriYok ? r.p10Kwh : null,
-      p90Kwh: qOk && !veriYok ? r.p90Kwh : null,
+      p10Kwh: aralikVar ? (a!.aralik_p10_kwh as number) : null,
+      p90Kwh: aralikVar ? (a!.aralik_p90_kwh as number) : null,
       kapsamNotu: k ? (k.aciklama || (veriYok ? "tahmin yok" : "kısmi gün")) : null,
       hepsiSifir: hepsiSifir && !k,   // gündüzü eksik gün «gece kırpığı» değildir: kuyrukta olsa da düşmez
     };
