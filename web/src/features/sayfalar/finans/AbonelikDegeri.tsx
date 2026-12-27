@@ -1,9 +1,10 @@
-/** Faz 2 UX (02.12.2026) — Abonelik değeri: model durumu (kayıtlardan; etkinleştirme talimatı değil), kabul penceresi zaman çizgisi, başabaş (senaryo) girdi doğrulamalı.
+/** Faz 2 UX (02.12.2026) — Abonelik değeri: model durumu (kayıtlardan; etkinleştirme talimatı değil), başabaş (senaryo) girdi doğrulamalı.
+ *  YH-001 (26.12.2026): tarihli üst durum (zaman çizgisi ve pencere satırı) kaldırıldı; başlık tarihe bağlı değildir.
  *  Rakamlı iddia yok: tasarruf/MAE/yüzde basılmaz; «Kanıt yok». Formül basabasHesap (değişmedi). */
 import { useEffect, useState } from "react";
 import { api, bellekten } from "../../../api/client";
 import type { FinansalEtki as FinansalEtkiT, KalibrasyonOzeti } from "../../../api/types";
-import { MODEL_SEKMESI, basabasGirdi, basabasHesap, kabulPenceresiDurumu, modelDurumu } from "../../../lib/finansMercek";
+import { MODEL_SEKMESI, basabasGirdi, basabasHesap, modelDurumu } from "../../../lib/finansMercek";
 import { tlTam } from "../../../lib/finansMetin";
 import { gunYaz } from "../../../lib/bicim";
 import { Kart, sayiTr } from "../parcalar";
@@ -23,8 +24,6 @@ export function AbonelikDegeri({ plantId, o }: { plantId: string; o: FinansalEtk
     return () => { canli = false; };
   }, [plantId, servis, kalib]);
   const simdi = Date.now(); const d = modelDurumu(servis, kalib, plantId, simdi);
-  const kabul = kabulPenceresiDurumu(simdi);   // T4.6 (B6): pencere tarihsel; bittiyse «süreç bitti, açıklanmış sonuç yok»
-  const ilerleme = kabul.ilerleme;
   const varsayilanBirim = o?.basabas?.kayip_mwh_basina_tl ?? null;
   const bedelG = basabasGirdi(bedelMetin); const birimG = basabasGirdi(birimMetin);
   const birim = birimMetin.trim() === "" ? varsayilanBirim : birimG.deger;
@@ -37,10 +36,8 @@ export function AbonelikDegeri({ plantId, o }: { plantId: string; o: FinansalEtk
         <div className="fem-izgara">
           <div className="fem-hucre s6">
             <span className="fem-etiket">PVQuant kendini karşılıyor mu?</span>
-            <p className="fem-deger"><span className="fem-deger-yok">{kabul.baslik}</span></p>
-            <p className="fem-ozet-cumle">{kabul.metin}</p>
-            <div className="fem-zaman-cizgisi" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ilerleme * 100)} aria-label="Kabul penceresi"><i style={{ width: `${ilerleme * 100}%` }} /></div>
-            <p className="fem-not">Kabul penceresi {gunYaz(kabul.bas)} – {gunYaz(kabul.bit)}; {kabul.durum}. {kabul.ek}</p>
+            <p className="fem-deger"><span className="fem-deger-yok">{MODEL_SEKMESI.durum}</span></p>
+            <p className="fem-ozet-cumle">{MODEL_SEKMESI.metin}</p>
           </div>
           <div className="fem-hucre s6">
             <div className="fem-etiket">{KART.durum.baslik}</div>

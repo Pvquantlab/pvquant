@@ -23,6 +23,7 @@ const DOSYALAR = [
   "features/sayfalar/finans/grafik/KopruCubugu.tsx", "features/sayfalar/finans/grafik/UretimKiyas.tsx", "features/sayfalar/finans/grafik/NedenCubuklari.tsx",
   "features/sayfalar/finans/grafik/AralikCizgisi.tsx", "features/sayfalar/finans/grafik/SaatlikRisk.tsx", "features/sayfalar/finans/grafik/ProgramSecenekleri.tsx",
   "lib/finansMetin.ts", "lib/finansMercek.ts", "lib/finansRisk.ts",
+  "lib/uzlastirmaKalem.ts",   // YH-004 (26.12.2026): Doğruluk › Uzlaştırma kalemleri adları
   // Faz 3 tur 2 P7 (04.12.2026): Portföy dört alan (Portfoy.tsx kaldırıldı)
   "features/sayfalar/portfoy/AlanUst.tsx", "features/sayfalar/portfoy/GenelBakis.tsx", "features/sayfalar/portfoy/RiskProgram.tsx", "features/sayfalar/portfoy/NetlesmeMaliyet.tsx",
   "features/sayfalar/portfoy/UyelikSozlesme.tsx", "features/sayfalar/portfoy/UyelikCekmecesi.tsx", "features/sayfalar/portfoy/KgupHazirlik.tsx", "features/sayfalar/portfoy/ortak.tsx",
@@ -65,6 +66,8 @@ const YASAK: [RegExp, string][] = [
   [/katılımcı öder/i, "santral öder"],
   [/bireysel kalan/i, "santralde kalan"],
   [/dengeleme grubu/i, "Dengeden Sorumlu Grup (DSG)"],   // DSG'nin resmî açılımı
+  // YH-005 (26.12.2026, kapsamlı ürün denetimi): AFL'nin resmî açılımı azami fiyat limitidir
+  [/aylık fiyat limiti/i, "azami fiyat limiti (AFL)"],
 ];
 
 /** Yorumları (// … ve /* … *\/) ayıkla — kod notlarındaki tarihçe dili testin konusu değil. */

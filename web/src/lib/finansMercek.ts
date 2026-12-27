@@ -61,32 +61,13 @@ export function kapsamaOzeti(p: Pick<PortfoyFinansalEtki, "santral_saat_kapsam" 
 export const MODEL_SEKMESI = {
   baslik: "Model katkısı ve başabaş",
   durum: "Kanıt yok, ölçüm sürüyor",
-  metin: "Tahmin modelinin finansal katkısı yalnız aynı santral-saatlerde, aynı fiyat ve yön serisiyle, yayın anındaki tahminlerle kıyaslanabilir. Bu kıyas için gölge kıyası kapalı ve kabul penceresi devam ediyor; sonuç açıklanmadan sayı basılmaz.",
+  metin: "Tahmin modelinin finansal katkısı yalnız aynı santral-saatlerde, aynı fiyat ve yön serisiyle, yayın anındaki tahminlerle kıyaslanabilir. Bu kıyas için gölge kıyası kapalı; sonuç açıklanmadan sayı basılmaz.",
   madde: ["Servis edilen tahmin modu ve kalibrasyon durumu kayıtlardan okunur; burada değiştirilmez.", "Gölge kıyası açıldığında bu sekme mod başına uzlaştırma farkını kapsam ve saat sayısıyla raporlar; bu sürümde gölge sonucu raporlanmaz.", "Başabaş hesabı abonelik bedeli ve santralın kendi dönem kaybıyla, «senaryo» etiketiyle; vaat değildir."],
 } as const;
 
-/** F4a: kabul penceresi (Aralık protokolü) — tarih olarak çizilir, metin iddiası değildir; sonuç bekleniyor. */
-export const KABUL_PENCERESI = { bas: "2026-12-01", bit: "2026-12-31", durum: "sonuç bekleniyor" } as const;
-/** T4.6 (B6): kabul penceresi TARİHSELDİR (1–31 Aralık 2026, İstanbul günü). Pencere bittikten sonra bu ekranda bir sonuç kaydı yoksa
- *  «süreç bitti, açıklanmış sonuç yok» denir. Burada otomatik sonuç, yeni pencere ya da mod değişikliği ÜRETİLMEZ; kanıt durumu (AB_KANIT) aynı kalır. */
-const KABUL_BAS_MS = Date.parse(`${KABUL_PENCERESI.bas}T00:00:00+03:00`);
-const KABUL_SON_MS = Date.parse(`${KABUL_PENCERESI.bit}T00:00:00+03:00`) + 86_400_000;   // bitiş günü dâhil: 1 Ocak 2027 00:00 İstanbul
-export const MODEL_SEKMESI_BITTI = {
-  durum: "Kanıt yok, kabul süreci bitti",
-  metin: "Tahmin modelinin finansal katkısı yalnız aynı santral-saatlerde, aynı fiyat ve yön serisiyle, yayın anındaki tahminlerle kıyaslanabilir. Kabul penceresi sona erdi ve açıklanmış bir sonuç yok; gölge kıyası da kapalı olduğundan sayı basılmaz.",
-} as const;
-export type KabulAsamasi = "baslamadi" | "suruyor" | "bitti";
-export function kabulPenceresiDurumu(simdiMs: number) {
-  const asama: KabulAsamasi = simdiMs >= KABUL_SON_MS ? "bitti" : simdiMs >= KABUL_BAS_MS ? "suruyor" : "baslamadi";
-  const ilerleme = asama === "bitti" ? 1 : asama === "suruyor" ? (simdiMs - KABUL_BAS_MS) / (KABUL_SON_MS - KABUL_BAS_MS) : 0;
-  return {
-    asama, ilerleme, bas: KABUL_PENCERESI.bas, bit: KABUL_PENCERESI.bit,
-    durum: asama === "bitti" ? "süreç bitti, açıklanmış sonuç yok" : asama === "suruyor" ? KABUL_PENCERESI.durum : "henüz başlamadı",
-    baslik: asama === "bitti" ? MODEL_SEKMESI_BITTI.durum : MODEL_SEKMESI.durum,
-    metin: asama === "bitti" ? MODEL_SEKMESI_BITTI.metin : MODEL_SEKMESI.metin,
-    ek: asama === "bitti" ? "Yeni bir kabul dönemi tanımlanmadı; sonuç açıklanırsa burada görünür." : "Pencere boyunca tahmin ve kalibrasyon değişmez.",
-  };
-}
+/** YH-001 (26.12.2026, kapsamlı ürün denetimi G7-B45): kabul penceresi (1–31 Aralık 2026) koda gömülü tarihti ve 1 Ocak 2027'de bütün kuruluşlarda
+ *  başlığı kendiliğinden bir bitiş hükmüne çevirecekti. Ürün sahibi kararıyla tarihli üst durum müşteri yüzünden kalktı: bu dosyada takvim günü,
+ *  pencere ya da tarihe bağlı metin YOKTUR (bekçi: test/panel/t4-6-tarife-baz-yili.test.ts). Kanıt durumu (AB_KANIT) aynı kalır. */
 export const GOLGE_DURUMU = "raporlanmıyor (bu sürümde gölge kıyası ucu yok)";
 export const AB_KANIT = "Kanıt yok";
 
@@ -103,7 +84,7 @@ export function modelDurumu(servis: ServisBilgisi, kalib: { mode?: string | null
     servisEski: yasSaat != null && yasSaat > TAZE_SAAT,
     kalibrasyon: km ? KALIB_METNI[km] : kalib === null ? "kalibrasyon kaydı yok" : "kalibrasyon bilgisi alınamadı",
     kalibYasGun,
-    golge: GOLGE_DURUMU, pencere: KABUL_PENCERESI, ab: AB_KANIT,
+    golge: GOLGE_DURUMU, ab: AB_KANIT,
   };
 }
 

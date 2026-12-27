@@ -17,7 +17,7 @@ import { OnayKutusu } from "../../ui/OnayKutusu";
 import { Cip, Rozet, type RozetTonu } from "../../ui/Rozet";
 import { Tablo, TabloEtiketi } from "../../ui/Tablo";
 import { HEDEF_FORMU_BOS, KAYNAK_ETIKET, KOD_SARTI_DURUMU, KUNYE_ROZET, KUNYE_SECENEK, OLCUMLER, OLCUM_SECENEKLERI, PILOT_DURUM, PILOT_GUVEN, SENSOR_DURUM, SENSOR_TURLERI, SINAMA_ETIKET, SINIR_SECENEK,
-  anKisa, buyukBas, eskiAlanMi, gunKisa, hedefDugmeleri, kunyeDegeri, kunyeIslemi, kunyeKaynagi, kunyeSayimi, ozetSeridi, protokolKurallari, sartGruplari, sartMetni, tarihTr, tekilNot, yolDurumu,
+  adayBosMetni, anKisa, buyukBas, eskiAlanMi, gunKisa, hedefDugmeleri, kunyeDegeri, kunyeIslemi, kunyeKaynagi, kunyeSayimi, ozetSeridi, protokolKurallari, sartGruplari, sartMetni, tarihTr, tekilNot, yolDurumu,
   type AcilirSecenek, type BaglantiFormu, type HedefFormu, type OzetHucresi, type OzetTon, type SensorForm } from "./veriSahaHesap";
 
 export interface VeriSahaOzellik {
@@ -324,7 +324,7 @@ function KiyasKarti({ no, vurgu, p }: { no: number; vurgu: boolean; p: VeriSahaO
             {adaylar ? (
               <div>
                 <TabloEtiketi no={`${no}.1`} ad="Cihaz durumundan olay adayları" ek={`son ${sayiTr(adaylar.pencere_saat)} saat · ${sayiTr(adaylar.n_ornek)} örnek`} />
-                {adaylar.adaylar.length === 0 ? <p className="ui-ipucu">Aday yok: cihaz durumu arıza ya da alarm biti taşımıyor, örnekleme boşluğu yok.</p> : (
+                {adaylar.adaylar.length === 0 ? <p className="ui-ipucu">{adayBosMetni(adaylar.n_ornek)}</p> : (
                   <div className="ui-kaydir"><Tablo>
                     <thead><tr><th>Tür</th><th>Cihaz</th><th>Başlangıç → bitiş <span className="ui-birim">[UTC]</span></th><th className="sayi">Süre <span className="ui-birim">[dk]</span></th><th>Ayrıntı</th><th>Olay kaydı</th></tr></thead>
                     <tbody>{adaylar.adaylar.slice(0, 10).map((a, i) => (

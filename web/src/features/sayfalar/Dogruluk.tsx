@@ -11,6 +11,7 @@ import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporLejant, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
 import { BilgiliEtiket, GrafikIskeleti, Kpi, KpiIskeleti, Kart, MetinIskeleti, SatirlarIskeleti, Sayfa, sayiTr, TabloIskeleti, type IskeletSutun } from "./parcalar";
+import { NET_EDT_AD, NET_EDT_BILGI, SAPMA_MALIYETI_AD, SAPMA_MALIYETI_BILGI, SAPMA_MALIYETI_KISA, netEdt } from "../../lib/uzlastirmaKalem";   // YH-004 (26.12.2026): «EDT» adı yalnız borç − alacak için
 import { useGorunur } from "../../lib/gorunur";   // 18.11 Doğruluk (Grup 1): sayfa altı istekleri görünürlük kapısıyla
 import { Meta } from "../../lib/Meta";
 
@@ -925,15 +926,15 @@ export function Dogruluk({ plantId }: { plantId: string }) {
         {dz === undefined ? DZ_ISK : dz && dz.toplam ? (
           <>
             <div className="ızgara satir-4" style={{ gap: 12 }}>
-              <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="Dengesizlik maliyeti · EDT" bilgi="Gerçekleşen üretim ile saatlik piyasa pozisyonu (varsayılanı üretim programı; Santralim › Program sınırları) arasındaki farkın EPİAŞ uzlaştırmasındaki karşılığı, enerji dengesizlik tutarı: eksik üretim borç, fazla üretim alacak yazar; gösterilen değer net maliyettir." /></div>
+              <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin={SAPMA_MALIYETI_AD} bilgi={SAPMA_MALIYETI_BILGI} /></div>
                 <div className="kpi-dg">{dz.toplam.dengesizlik_tl != null ? <>{sayiTr(dz.toplam.dengesizlik_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div>
                 <div className="kpi-br">{fiyatEtiketi(dz)}</div></div>
               <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="KGÜP sapma tutarı · KÜPST" bilgi="Kesinleşmiş gün öncesi üretim programından tolerans üstü sapmanın tutarı. Enerji dengesizlik tutarından ayrı bir kalemdir; alacakla netleşmez." /></div>
                 <div className="kpi-dg">{dz.toplam.kupst_tl != null ? <>{sayiTr(dz.toplam.kupst_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div>
                 <div className="kpi-br">{kupstEtiketi(dz)}</div></div>
-              <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="Uzlaştırma kalemleri toplamı" bilgi="Dengesizlik maliyeti ile KÜPST toplamı. KÜPST hesaplanamıyorsa toplam verilmez." /></div>
+              <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="Uzlaştırma kalemleri toplamı" bilgi="Programdan sapmanın maliyeti ile KÜPST toplamı. KÜPST hesaplanamıyorsa toplam verilmez." /></div>
                 <div className="kpi-dg">{dz.toplam.pvquant_tl != null ? <>{sayiTr(dz.toplam.pvquant_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div>
-                <div className="kpi-br">{dz.toplam.pvquant_tl != null ? `dengesizlik maliyeti + KÜPST${dz.toplam.gelir_oran_pct != null ? ` · gelirin ${yuzdeTr(dz.toplam.gelir_oran_pct, 2)}'i` : ""}` : "KÜPST hesaplanamadığı için toplam verilmez"}</div></div>
+                <div className="kpi-br">{dz.toplam.pvquant_tl != null ? `sapma maliyeti + KÜPST${dz.toplam.gelir_oran_pct != null ? ` · gelirin ${yuzdeTr(dz.toplam.gelir_oran_pct, 2)}'i` : ""}` : "KÜPST hesaplanamadığı için toplam verilmez"}</div></div>
               <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="Referans programa göre fark · varsayımsal" bilgi="Dünün aynı saatteki üretimini program kabul eden basit referansın aynı kuralla maliyeti ile PVQuant programının maliyeti arasındaki fark. Varsayımsal bir karşılaştırmadır." /></div>
                 <div className="kpi-dg">{dz.toplam.kurtarilan_tl != null ? <>{sayiTr(dz.toplam.kurtarilan_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div>
                 <div className="kpi-br">referans: dün aynı saat{dz.toplam.naif_tl != null ? `, ${sayiTr(dz.toplam.naif_tl / 1000, 1)} bin TL` : ""}</div></div>
@@ -945,11 +946,11 @@ export function Dogruluk({ plantId }: { plantId: string }) {
             </p>
             <div className="grafik-kaydir" style={{ marginTop: 12 }}>
               <table className="veri">
-                <thead><tr><th>Ay</th><th>Üretim (MWh)</th><th>Sapma (MWh)</th><th>EDT borç (TL)</th><th>EDT alacak (TL)</th><th>Dengesizlik maliyeti (TL)</th><th>KÜPST (TL)</th><th title="KGÜP sapma tutarı doğuran saat sayısı: sapmanın toleransı (m × program) aştığı saatler">Tolerans dışı saat</th><th title="KGÜP sapma miktarı (KÜPSM): toleransın üstündeki sapma toplamı, MWh">KÜPSM (MWh)</th><th>Toplam (TL)</th><th>Referans (TL)</th><th>Fark (TL)</th><th>Hesaplanamayan saat</th></tr></thead>
+                <thead><tr><th>Ay</th><th>Üretim (MWh)</th><th>Sapma (MWh)</th><th>EDT borç (TL)</th><th>EDT alacak (TL)</th><th title={NET_EDT_BILGI}>{NET_EDT_AD} (TL)</th><th title={SAPMA_MALIYETI_KISA}>{SAPMA_MALIYETI_AD} (TL)</th><th>KÜPST (TL)</th><th title="KGÜP sapma tutarı doğuran saat sayısı: sapmanın toleransı (m × program) aştığı saatler">Tolerans dışı saat</th><th title="KGÜP sapma miktarı (KÜPSM): toleransın üstündeki sapma toplamı, MWh">KÜPSM (MWh)</th><th>Toplam (TL)</th><th>Referans (TL)</th><th>Fark (TL)</th><th>Hesaplanamayan saat</th></tr></thead>
                 <tbody className="mono">
                   {dz.aylar.map((a) => (
                     <tr key={a.ay} title={a.kural_surumu ? `kural: ${a.kural_surumu}` : undefined}><td>{a.ay}{a.on_hesap ? " (ön hesap)" : ""}</td><td>{sayiTr(a.uretim_mwh, 1)}</td><td>{sayiTr(a.sapma_mwh, 1)}</td>
-                      <td>{a.edtb_tl != null ? sayiTr(a.edtb_tl) : "—"}</td><td>{a.edta_tl != null ? sayiTr(a.edta_tl) : "—"}</td>
+                      <td>{a.edtb_tl != null ? sayiTr(a.edtb_tl) : "—"}</td><td>{a.edta_tl != null ? sayiTr(a.edta_tl) : "—"}</td><td>{tlHucre(netEdt(a.edtb_tl, a.edta_tl))}</td>
                       <td>{a.dengesizlik_tl != null ? sayiTr(a.dengesizlik_tl) : "—"}</td>
                       <td>{a.kupst_tl != null ? sayiTr(a.kupst_tl) : "—"}</td>
                       <td>{a.tolerans_disi_saat != null ? sayiTr(a.tolerans_disi_saat) : "—"}</td><td>{a.kupsm_mwh != null ? sayiTr(a.kupsm_mwh, 1) : "—"}</td>
@@ -992,7 +993,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
                     fazla üretimde min(PTF, SMF)×(1−l), fiyat V'nin altındaysa −B×(1+l) (fazla üretim borç doğurur); k ve l sistem yönüne göre
                     (açık {sayiTr(dz.kural?.k?.acik ?? 0, 2)}/{sayiTr(dz.kural?.l?.acik ?? 0, 2)}; fazla {sayiTr(dz.kural?.k?.fazla ?? 0, 2)}/{sayiTr(dz.kural?.l?.fazla ?? 0, 2)}; dengede {sayiTr(dz.kural?.k?.dengede ?? 0, 2)}). KÜPST: tolerans üstü sapma × max({sayiTr(dz.kural?.kupst_taban ?? 0, 0)}; PTF; SMF) × n{dz.kural.kupst_net_sapma ? ", net sapma (1.11.2026'dan: |(üretim − UEÇM) − program|; UEÇM sayaç çekişinden, yoksa 0)" : ""}.</>
                 : <>2025 formülüyle TL karşılığı: fazla üretim min(PTF, SMF)×{sayiTr(1 - (dz.kural?.l?.fazla ?? 0), 2)}; eksik üretim max(PTF, SMF)×{sayiTr(1 + (dz.kural?.k?.acik ?? 0), 2)}; KÜPST tolerans üstü sapma × max({sayiTr(dz.kural?.kupst_taban ?? 0, 0)}; PTF; SMF) × n.</>}
-              {dz.fiyat.senaryo_saat > 0 && ` Senaryo fiyatında k = l = ${sayiTr(dz.kural?.k?.dengede ?? 0, 2)} varsayıldı.`} Kısaltmalar: PTF piyasa takas fiyatı, SMF sistem marjinal fiyatı, V ve B DUY m.110 taban/borç parametreleri, AFL aylık fiyat limiti, k ve l sistem yönüne bağlı katsayılar, n KÜPST katsayısı.
+              {dz.fiyat.senaryo_saat > 0 && ` Senaryo fiyatında k = l = ${sayiTr(dz.kural?.k?.dengede ?? 0, 2)} varsayıldı.`} Kısaltmalar: PTF piyasa takas fiyatı, SMF sistem marjinal fiyatı, V ve B DUY m.110 taban/borç parametreleri, AFL azami fiyat limiti, k ve l sistem yönüne bağlı katsayılar, n KÜPST katsayısı.
               </p>
             </details>
           </>
@@ -1014,7 +1015,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
             <>
               <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>{gt.baslik} Kural sürümü: <span className="kimlik">{gt.kural_surumu ?? "—"}</span></p>   {/* G3-C (U-20): kural kimliği gövde metninde değil .kimlik çipinde */}
               <div className="ızgara satir-4" style={{ gap: 12, marginBottom: 10 }}>
-                <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="Yürürlükteki kuralla toplam" bilgi="Her saat, o gün yürürlükte olan kuralla hesaplanan dengesizlik maliyeti ile KÜPST toplamı." /></div><div className="kpi-dg">{gt.toplam.toplam_tl != null ? <>{sayiTr(gt.toplam.toplam_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div>
+                <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="Yürürlükteki kuralla toplam" bilgi="Her saat, o gün yürürlükte olan kuralla hesaplanan programdan sapmanın maliyeti ile KÜPST toplamı." /></div><div className="kpi-dg">{gt.toplam.toplam_tl != null ? <>{sayiTr(gt.toplam.toplam_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div>
                   <div className="kpi-br">eksik {gt.toplam.eksik_tl != null ? sayiTr(gt.toplam.eksik_tl / 1000, 1) : "—"} · fazla {gt.toplam.fazla_tl != null ? sayiTr(gt.toplam.fazla_tl / 1000, 1) : "—"} · KÜPST {gt.toplam.kupst_tl != null ? sayiTr(gt.toplam.kupst_tl / 1000, 1) : "—"} bin TL</div></div>
                 <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="2026 kuralı tüm döneme uygulansaydı" bilgi="Varsayımsal karşılaştırma: 2025 saatleri de 1.1.2026 formülüyle hesaplanır." /></div><div className="kpi-dg">{gt.toplam.karsi_2026_tl != null ? <>{sayiTr(gt.toplam.karsi_2026_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div><div className="kpi-br">varsayımsal karşılaştırma</div></div>
                 <div className="kpi"><div className="kpi-et"><BilgiliEtiket metin="1.11.2026 kuralı, V = 100, tüm döneme" bilgi="Varsayımsal karşılaştırma: taban parametresi V = 100 TL/MWh olan 1.11.2026 kuralı bütün döneme uygulanır." /></div><div className="kpi-dg">{gt.toplam.karsi_v100_tl != null ? <>{sayiTr(gt.toplam.karsi_v100_tl / 1000, 1)} <small>bin TL</small></> : "—"}</div><div className="kpi-br">varsayımsal karşılaştırma</div></div>
@@ -1055,7 +1056,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
               {gt.mekanizma && (
                 <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>
                   Saat dağılımı: {sayiTr(gt.mekanizma.saat)} saat; sistem enerji açığında {sayiTr(gt.mekanizma.acik_saat)}, fazlasında {sayiTr(gt.mekanizma.fazla_saat)}, dengede {sayiTr(gt.mekanizma.dengede_saat)}.
-                  Fazla üretimin borç yazdığı saat, B dalı: {sayiTr(gt.mekanizma.b_dali_saat)}{gt.mekanizma.b_dali_tl != null ? `, ${sayiTr(gt.mekanizma.b_dali_tl)} TL` : ""}. Aylık fiyat limiti AFL'nin uygulandığı saat: {sayiTr(gt.mekanizma.afl_dali_saat)}.
+                  Fazla üretimin borç yazdığı saat, B dalı: {sayiTr(gt.mekanizma.b_dali_saat)}{gt.mekanizma.b_dali_tl != null ? `, ${sayiTr(gt.mekanizma.b_dali_tl)} TL` : ""}. Azami fiyat limiti AFL'nin uygulandığı saat: {sayiTr(gt.mekanizma.afl_dali_saat)}.
                   Taban fiyat V'nin uygulandığı saat: {sayiTr(gt.mekanizma.v_tabani_saat)}.{gt.mekanizma.yon_varsayilan_saat > 0 ? ` Senaryo fiyatlı ${sayiTr(gt.mekanizma.yon_varsayilan_saat)} saatte sistem yönü dengede varsayıldı.` : ""}{gt.mekanizma.yon_eksik_saat > 0 ? ` ${sayiTr(gt.mekanizma.yon_eksik_saat)} saatte sistem yönü verisi yok, hesaplanmadı.` : ""}
                 </p>
               )}
@@ -1141,11 +1142,13 @@ const GV_ISK = (
       <div><div className="etiket-ust" style={{ marginBottom: 2 }}>PIT histogramı</div><GrafikIskeleti yukseklik={220} /></div>
     </div>
   </div>);
-const DZ_SUTUN: readonly IskeletSutun[] = [{ ad: "Ay", tur: "metin" }, { ad: "Üretim (MWh)" }, { ad: "Sapma (MWh)" }, { ad: "EDT borç (TL)" }, { ad: "EDT alacak (TL)" }, { ad: "Dengesizlik maliyeti (TL)" }, { ad: "KÜPST (TL)" }];
+/** YH-004: tutar hücresi — değer yoksa tire (0 yazılmaz). */
+const tlHucre = (v: number | null | undefined) => (v != null ? sayiTr(v) : "—");
+const DZ_SUTUN: readonly IskeletSutun[] = [{ ad: "Ay", tur: "metin" }, { ad: "Üretim (MWh)" }, { ad: "Sapma (MWh)" }, { ad: "EDT borç (TL)" }, { ad: "EDT alacak (TL)" }, { ad: `${NET_EDT_AD} (TL)` }, { ad: `${SAPMA_MALIYETI_AD} (TL)` }, { ad: "KÜPST (TL)" }];
 const DZ_ISK = (
   <>
     <div className="ızgara satir-4" style={{ gap: 12 }}>
-      <KpiIskeleti etiket="Dengesizlik maliyeti · EDT" alt={1} />
+      <KpiIskeleti etiket={SAPMA_MALIYETI_AD} alt={1} />
       <KpiIskeleti etiket="KGÜP sapma tutarı · KÜPST" alt={1} />
       <KpiIskeleti etiket="Uzlaştırma kalemleri toplamı" alt={1} />
       <KpiIskeleti etiket="Referans programa göre fark · varsayımsal" alt={1} />
