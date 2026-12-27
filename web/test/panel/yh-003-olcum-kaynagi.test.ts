@@ -107,7 +107,7 @@ test("ekranlar adı yardımcıdan okur", () => {
 
 test("istemci ve türler: fiilî kaynak özetten taşınır, uydurulmaz", () => {
   const t = oku("api/types.ts"), c = oku("api/client.ts");
-  assert.match(t, /export interface OlcumKaynagi \{ kaynak_kod\?: string \| null; kaynak_ad\?: string \| null; kaynak_etiket\?: string \| null \}/);
+  assert.match(t, /export interface OlcumKaynagi \{ kaynak_kod\?: string \| null; kaynak_ad\?: string \| null; kaynak_etiket\?: string \| null;/);   // YH-011: + kaynak_ritim
   assert.match(t, /olcum_kaynagi\?: OlcumKaynagi \| null \};\n\}/); assert.match(t, /export interface UretimKaynak extends OlcumKaynagi \{/);
   assert.match(c, /olcum_kaynagi: g\.saglik\.olcum_kaynagi \?\? null \}/);
 });

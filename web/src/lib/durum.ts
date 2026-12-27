@@ -59,41 +59,64 @@ export function haftaKapsamiNotu(h: { gun: number; tam: number; kismi: number; v
   return n > 0 ? `eksik ya da kısmi gün: ${n}` : null;
 }
 
-export type VeriDurumuTuru = "saglikli" | "gecikmis" | "gelecek" | "eksik" | "bilinmeyen";
+/** YH-011 asgari (27.12.2026; kapsamlı ürün denetimi G1-B03, G2-B01, G8-B10): NÖTR «bugün ölçüm yok» durumu. Sunucu «taze» dedi (son geçerli
+ *  ölçüm 48 saat içinde) ama ölçüm bugüne ait değil (`bugun_olcum === false`, piyasa günü TSİ): gösterge olumlu da uyarı da değildir — gri.
+ *  Eskiden bu durumda şerit «veri akışı sağlıklı», rozet «veri güncel» diyordu (ölçüm 20 saat eskiyken). Eşik ve sunucu kodu DEĞİŞMEDİ; alan
+ *  yoksa (eski sunucu) davranış eskisi gibidir. Ürün sahibi kararı: nötr durumda ışık gri. */
+export type VeriDurumuTuru = "saglikli" | "bugun_yok" | "gecikmis" | "gelecek" | "eksik" | "bilinmeyen";
 export const GELECEK_ETIKET = "ölçüm zamanı gelecekte";
-export const VERI_DURUMU_ROZET: Record<VeriDurumuTuru, string> = { saglikli: "rozet-ok", gecikmis: "rozet-uyari", gelecek: "rozet-uyari", eksik: "rozet-notr", bilinmeyen: "rozet-notr" };
-export function veriDurumuTuru(d: { kod: string; yas_saat?: number | null }, sonIso?: string | null, simdiMs: number = Date.now()): VeriDurumuTuru {
+export const BUGUN_YOK_ETIKET = "bugün ölçüm yok";
+export const GUNCEL_ETIKET = "ölçüm güncel";
+export const VERI_DURUMU_ROZET: Record<VeriDurumuTuru, string> = { saglikli: "rozet-ok", bugun_yok: "rozet-notr", gecikmis: "rozet-uyari", gelecek: "rozet-uyari", eksik: "rozet-notr", bilinmeyen: "rozet-notr" };
+export function veriDurumuTuru(d: { kod: string; yas_saat?: number | null; bugun_olcum?: boolean | null }, sonIso?: string | null, simdiMs: number = Date.now()): VeriDurumuTuru {
   const son = sonIso ? Date.parse(sonIso) : NaN;
   if (d.kod === "gelecek" || (d.yas_saat != null && d.yas_saat < 0) || (Number.isFinite(son) && son > simdiMs)) return "gelecek";
-  if (d.kod === "taze" || d.kod === "guncel") return "saglikli";
+  if (d.kod === "taze" || d.kod === "guncel") return d.bugun_olcum === false ? "bugun_yok" : "saglikli";
   if (d.kod === "gecikmis") return "gecikmis";
   if (d.kod === "eksik") return "eksik";
   return "bilinmeyen";
 }
-/** Rozetin kısa metni ve açıklaması (ipucu): gelecekte ise sunucu etiketi ne derse desin «ölçüm zamanı gelecekte». */
-export function veriDurumuMetni(d: { kod: string; etiket: string; yas_saat?: number | null }, sonIso?: string | null, simdiMs: number = Date.now()): { tur: VeriDurumuTuru; etiket: string; aciklama: string } {
+/** Kaynağın olağan ritim notu (sunucu sözlüğü `olcum_uygunluk_service.OLCUM_RITMI`); bilinmiyorsa null — istemci ritim uydurmaz. */
+export function kaynakRitmi(k: { kaynak_ritim?: string | null } | null | undefined): string | null {
+  const r = k?.kaynak_ritim;
+  return typeof r === "string" && r.trim() !== "" ? r.trim() : null;
+}
+/** Rozetin kısa metni ve açıklaması (ipucu): gelecekte ise sunucu etiketi ne derse desin «ölçüm zamanı gelecekte».
+ *  YH-011: bugün ölçüm yoksa etiket «bugün ölçüm yok» (açıklamada kaynağın ritim notu); bugün ölçüm varsa «ölçüm güncel». */
+export function veriDurumuMetni(d: { kod: string; etiket: string; yas_saat?: number | null; bugun_olcum?: boolean | null }, sonIso?: string | null, simdiMs: number = Date.now(),
+                                kaynak?: { kaynak_ritim?: string | null } | null): { tur: VeriDurumuTuru; etiket: string; aciklama: string } {
   const tur = veriDurumuTuru(d, sonIso, simdiMs);
   if (tur === "gelecek") return { tur, etiket: GELECEK_ETIKET, aciklama: "Son satırın ölçüm zamanı şimdiden ileride; veri güncel sayılmaz" };
   const y = d.yas_saat;
   const yas = y != null ? (y >= 48 ? `${Math.round(y / 24).toLocaleString("tr-TR")} gün` : `${Math.round(y).toLocaleString("tr-TR")} saat`) : null;
-  return { tur, etiket: d.etiket, aciklama: yas ? `son geçerli ölçüm ${yas} önce` : d.etiket };
+  if (tur === "bugun_yok") {
+    const ritim = kaynakRitmi(kaynak);
+    return { tur, etiket: BUGUN_YOK_ETIKET, aciklama: [yas ? `son geçerli ölçüm ${yas} önce` : null, ritim].filter(Boolean).join("; ") || BUGUN_YOK_ETIKET };
+  }
+  const etiket = tur === "saglikli" && d.bugun_olcum === true ? GUNCEL_ETIKET : d.etiket;
+  return { tur, etiket, aciklama: yas ? `son geçerli ölçüm ${yas} önce` : etiket };
 }
 
 /** T4.3 (19.12.2026, F-03): üst şerit tazelik durumu — TEK kural; renk tek başına bilgi taşımaz, metin aynı durumu söyler.
  *  Öncelik: ölçüm yok → günlük kesinti (> 2 gün) → saatlik tazelik (API sözlüğü veri_durumu; Paket 6: sözlük veriDurumuTuru) → tazelik bilgisi yok (eski API) → güncel.
- *  Açık alarmlar ayrı göstergedir (zil); burada karışmaz. */
-export type TazelikDurumu = { kod: "yok" | "kesinti" | "gecikmis" | "gelecek" | "bilgi_eksik" | "guncel"; sinif: "nokta-isik--yok" | "nokta-isik--gecikti" | "nokta-isik--saglikli"; metin: string };
-export function tazelikDurumu(sg: { son_scada: string | null; son_scada_iso?: string | null; kesinti_gun: number | null; veri_durumu?: { kod: string; etiket: string; yas_saat: number | null } | null }, simdiMs: number = Date.now()): TazelikDurumu {
+ *  Açık alarmlar ayrı göstergedir (zil); burada karışmaz.
+ *  YH-011 asgari (27.12.2026): şerit «sağlıklı» hükmü vermez. Bugün ölçüm varsa «ölçüm güncel» (yeşil); 48 saat içinde ama bugün ölçüm yoksa
+ *  «bugün ölçüm yok · son geçerli ölçüm N saat önce» + kaynağın ritim notu, ışık GRİ (`bugun_yok`: olumlu da uyarı da değil). */
+export type TazelikDurumu = { kod: "yok" | "kesinti" | "gecikmis" | "gelecek" | "bilgi_eksik" | "bugun_yok" | "guncel"; sinif: "nokta-isik--yok" | "nokta-isik--gecikti" | "nokta-isik--saglikli"; metin: string };
+export function tazelikDurumu(sg: { son_scada: string | null; son_scada_iso?: string | null; kesinti_gun: number | null; veri_durumu?: { kod: string; etiket: string; yas_saat: number | null; bugun_olcum?: boolean | null } | null;
+                                    olcum_kaynagi?: { kaynak_ritim?: string | null } | null }, simdiMs: number = Date.now()): TazelikDurumu {
   if (sg.son_scada === null) return { kod: "yok", sinif: "nokta-isik--yok", metin: "Ölçüm verisi henüz yüklenmedi" };   // YH-003: ölçüm yokken kaynak adı yazılmaz
   if (sg.kesinti_gun !== null && sg.kesinti_gun > 2) return { kod: "kesinti", sinif: "nokta-isik--gecikti", metin: `${sg.kesinti_gun} gündür yeni veri yok` };
   const v = sg.veri_durumu;
   // F-15: ham zaman şimdiden ilerideyse sözlük ne derse desin (ya da hiç gelmese de) sağlıklı gösterilmez
   const sonMs = sg.son_scada_iso ? Date.parse(sg.son_scada_iso) : NaN;
   if (Number.isFinite(sonMs) && sonMs > simdiMs) return { kod: "gelecek", sinif: "nokta-isik--gecikti", metin: GELECEK_ETIKET };
-  if (v === undefined) return { kod: "bilgi_eksik", sinif: "nokta-isik--yok", metin: "saatlik tazelik bilgisi yok (günlük akış sağlıklı)" };
-  if (v === null) return { kod: "bilgi_eksik", sinif: "nokta-isik--yok", metin: "saatlik tazelik bilgisi alınamadı (günlük akış sağlıklı)" };
+  if (v === undefined) return { kod: "bilgi_eksik", sinif: "nokta-isik--yok", metin: "saatlik tazelik bilgisi yok (günlük veri geliyor)" };
+  if (v === null) return { kod: "bilgi_eksik", sinif: "nokta-isik--yok", metin: "saatlik tazelik bilgisi alınamadı (günlük veri geliyor)" };
   const tur = veriDurumuTuru(v, sg.son_scada_iso, simdiMs);
   if (tur === "gelecek") return { kod: "gelecek", sinif: "nokta-isik--gecikti", metin: GELECEK_ETIKET };
-  if (tur !== "saglikli") return { kod: "gecikmis", sinif: "nokta-isik--gecikti", metin: `${v.etiket}${v.yas_saat != null ? ` · son geçerli ölçüm ${Math.round(v.yas_saat)} saat önce` : ""}` };
-  return { kod: "guncel", sinif: "nokta-isik--saglikli", metin: `veri akışı sağlıklı${v.yas_saat != null ? ` · son geçerli ölçüm ${Math.round(v.yas_saat)} saat önce` : ""}` };
+  const yas = v.yas_saat != null ? ` · son geçerli ölçüm ${Math.round(v.yas_saat)} saat önce` : "";
+  if (tur === "bugun_yok") { const ritim = kaynakRitmi(sg.olcum_kaynagi); return { kod: "bugun_yok", sinif: "nokta-isik--yok", metin: `${BUGUN_YOK_ETIKET}${yas}${ritim ? ` · ${ritim}` : ""}` }; }
+  if (tur !== "saglikli") return { kod: "gecikmis", sinif: "nokta-isik--gecikti", metin: `${v.etiket}${yas}` };
+  return { kod: "guncel", sinif: "nokta-isik--saglikli", metin: `${v.bugun_olcum === true ? GUNCEL_ETIKET : v.etiket}${yas}` };
 }

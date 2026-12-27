@@ -105,7 +105,7 @@ const KONUM_ORNEK = { a1: [38.41, 34.61], a2: [38.42, 27.14], a3: [37.72, 33.55]
  *  a1 (Edikli) SCADA dosyası, a3 (Karapınar) EPİAŞ Şeffaflık; öteki santrallerde alan YOKTUR (eski sunucu davranışı → ekran «ölçüm» yazar).
  *  Santral ayarının ekrandaki adı ayrı: dengesizlik_service.AYAR_ADI. */
 const OLCUM_KAYNAGI = { a1: { kaynak_kod: "scada", kaynak_ad: "SCADA", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)" },
-  a3: { kaynak_kod: "epias", kaynak_ad: "EPİAŞ Şeffaflık", kaynak_etiket: "EPİAŞ Şeffaflık gerçekleşen üretim (kamuya açık; uzlaştırmaya esas; SCADA değil)" } };
+  a3: { kaynak_kod: "epias", kaynak_ad: "EPİAŞ Şeffaflık", kaynak_etiket: "EPİAŞ Şeffaflık gerçekleşen üretim (kamuya açık; uzlaştırmaya esas; SCADA değil)", kaynak_ritim: "EPİAŞ Şeffaflık verisi günde bir kez, gece alınır" } };   // YH-011: ritim notu yalnız bilinen kaynakta
 const AYAR_ADI = { scada: "tesis ölçümü", sayac: "sayaç verisi (yüklü saatlerde; kalan saatlerde tesis ölçümü)" };
 const URETIM_SECENEKLERI = [{ kod: "scada", etiket: "SCADA ölçümü", ad: AYAR_ADI.scada }, { kod: "sayac", etiket: "sayaç verisi (yüklü saatlerde; kalan saatler SCADA)", ad: AYAR_ADI.sayac }];
 /** YH-003: ölçüm sınırı etiketi (G1, 22.11.2026) ve Finansal etki'nin fiilî kaynak alanları satırların kaynağından — a3'te EPİAŞ Şeffaflık.
@@ -119,6 +119,15 @@ function kaynagaGore(v, id) {
     if (k?.kaynak_kod === "epias") Object.assign(g, { sinir: SINIR_EPIAS.kod, sinir_etiket: SINIR_EPIAS.etiket }); }
   return v;
 }
+/** YH-011 asgari: önizlemede dört durum — a1 bugün ölçüm var (yeşil) · a3 (EPİAŞ) ve a4 (SCADA) 48 saat içinde ama bugün ölçüm yok (nötr, gri) ·
+ *  a2 / a5 48 saati aşmış (amber) · SAHTE_OLCUM_YOK=1 ile a4 hiç ölçüm yok. Bugüne çıpalı önizlemede a3'ün son ölçümü dün 23:00 TSİ'dir. */
+function yh011Saglik(taban, st, id) {
+  if (process.env.SAHTE_OLCUM_YOK === "1" && id === "a4") return { ...taban, son_scada: null, kesinti_gun: null, veri_durumu: { kod: "eksik", nitelik: "eksik", etiket: "ölçüm yok", yas_saat: null } };
+  const v = st.veri_durumu ?? taban.veri_durumu;
+  if (!BUGUNE_CIPALA || v?.kod !== "taze") return { ...taban, son_scada: st.son_olcum, veri_durumu: v ? { ...v, ...(v.kod === "taze" || v.kod === "gecikmis" ? { bugun_olcum: false } : {}) } : v };
+  const gunBasi = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" }) + "T00:00:00+03:00").getTime(); const son = gunBasi - 3600e3;   // dün 23:00 TSİ
+  return { ...taban, son_scada: new Date(son).toISOString(), veri_durumu: { ...v, yas_saat: Math.round((Date.now() - son) / 360e3) / 10, bugun_olcum: false } };
+}
 const olcumKaynagiEkle = (sg, id) => (OLCUM_KAYNAGI[id] ? { ...sg, olcum_kaynagi: OLCUM_KAYNAGI[id] } : sg);
 function summaryIcin(id) {
   const taban = summary(); const st = PORTFOY.santraller.find((x) => x.id === id);
@@ -128,7 +137,7 @@ function summaryIcin(id) {
     bugun_kwh: st.bugun_kwh, yarin_kwh: st.yarin_kwh, hafta_mwh: olc(taban.hafta_mwh), sapma_pct: st.wmape_30g == null ? null : taban.sapma_pct,
     anlati: st.yarin_kwh >= st.bugun_kwh ? "Yarın beklenen üretim bugünün biraz üstünde." : "Yarın beklenen üretim bugünün biraz altında.",
     gunler: taban.gunler.map((g) => ({ ...g, mwh: olc(g.mwh) })), aylik: taban.aylik.map((a) => ({ ...a, mwh: Math.round(a.mwh * k), beklenti_mwh: a.beklenti_mwh == null ? a.beklenti_mwh : Math.round(a.beklenti_mwh * k) })),
-    saglik: olcumKaynagiEkle({ ...taban.saglik, son_scada: st.son_olcum, veri_durumu: st.veri_durumu ?? taban.saglik.veri_durumu }, id) };
+    saglik: olcumKaynagiEkle(yh011Saglik(taban.saglik, st, id), id) };
 }
 function summary() {
   const aylar = Array.from({ length: 18 }, (_, i) => { const d = new Date(Date.UTC(2025, 4 + i, 1)); return { ay: d.toISOString().slice(0, 7), mwh: Math.round(1800 + 900 * Math.sin((d.getUTCMonth() - 3) / 12 * 2 * Math.PI) + 50 * r(i)), saglam_saat: 400 + Math.round(60 * r(i, 2)), kapsam_pct: 55 + Math.round(12 * r(i, 3)), beklenti_mwh: i < 17 ? Math.round(1750 + 900 * Math.sin((d.getUTCMonth() - 3) / 12 * 2 * Math.PI)) : null }; });
@@ -137,7 +146,7 @@ function summary() {
     hava: [{ gun: "Bugün", derece: 19.2, kwhm2: 4.9 }, { gun: "Yarın", derece: 18.4, kwhm2: 4.8 }, { gun: "Pzt", derece: 17.1, kwhm2: 4.1 }],
     gunler: ["Bugün", "Yarın", "Pzt", "Sal", "Çar", "Per", "Cum"].map((e, i) => ({ etiket: e, mwh: GUN_MWH[i] })),
     saglik: BUGUNE_CIPALA   // UI03: bugüne çıpalı önizlemede son ölçüm = son tamamlanmış saat (serideki gercek_kw ile aynı an)
-      ? { son_scada: ISO(Math.floor(Date.now() / 3600e3) * 3600e3 - 3600e3), islenen_saat: 14812, anomali: 3210, veri_durumu: { kod: "taze", nitelik: "olculmus", etiket: "veri güncel", yas_saat: 1.0 } }
+      ? { son_scada: ISO(Math.floor(Date.now() / 3600e3) * 3600e3 - 3600e3), islenen_saat: 14812, anomali: 3210, veri_durumu: { kod: "taze", nitelik: "olculmus", etiket: "veri güncel", yas_saat: 1.0, bugun_olcum: true } }
       : { son_scada: "2026-10-22T20:00:00Z", islenen_saat: 14812, anomali: 3210, veri_durumu: { kod: "gecikmis", nitelik: "gecikmis", etiket: "son ölçüm 20 gün önce", yas_saat: 494.0 } }, aylik: aylar };   // v2.605
 }
 function karne(bucket, gun) {

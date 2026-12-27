@@ -9,12 +9,14 @@ const PROFIL = [0, 0, 0, 0, 0, 40, 300, 900, 1500, 1620, 2600, 3300,
 /** T4.3 (19.12.2026, F-01): ÖRNEK KİPİN ORTAK SENTETİK ZAMAN ÇİZELGESİ — son geçerli SCADA ölçümü = son TAMAMLANMIŞ saat (şimdi − 1 saat, saate yuvarlı; sanal saat varsa onu izler).
  *  Özet şeridi (son veri · tazelik) ve finansal etki (ölçülen saat) aynı değeri kullanır; bu saatten sonrası hiçbir dönemde ölçülmüş sayılmaz. Kesinti örneği: ornekFinansalEtki(kod, bugun, { sonOlcum }). */
 export function ornekSonOlcum(simdi = new Date()): Date { return new Date(Math.floor(simdi.getTime() / 36e5) * 36e5 - 36e5); }   // T4.5-C: saat yuvarlaması mutlak anda (cihaz diliminden bağımsız)
+const gunTsi = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: PIYASA_TZ });
 export function ornekSaglik(simdi = new Date()): SantralOzeti["saglik"] {
   // Paket 6 (F-14): örnek kip SUNUCU SÖZLÜĞÜNÜ üretir — kod «taze» / «gecikmis», eşik 48 saat (kalite_sozlugu.TAZELIK_ESIK_SAAT), etiketler aynı.
   // Eski örnek «guncel» kodu ve 6 saat eşiği kullanıyordu; arayüz yalnız onu sağlıklı sayınca gerçek sunucunun «taze» kodu sarı ışık yakıyordu.
   const son = ornekSonOlcum(simdi); const ham = (simdi.getTime() - son.getTime()) / 36e5; const yas = Math.round(ham * 10) / 10; const gecikmis = ham > 48;
   return { son_scada: son.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric", timeZone: PIYASA_TZ }), son_scada_iso: son.toISOString(), kesinti_gun: Math.floor(ham / 24), islenen_saat: 5781, anomali: 11737,
-    veri_durumu: { kod: gecikmis ? "gecikmis" : "taze", nitelik: gecikmis ? "gecikmis" : "olculmus", etiket: gecikmis ? `son ölçüm ${Math.floor(ham / 24)} gün önce` : "veri güncel", yas_saat: yas },
+    veri_durumu: { kod: gecikmis ? "gecikmis" : "taze", nitelik: gecikmis ? "gecikmis" : "olculmus", etiket: gecikmis ? `son ölçüm ${Math.floor(ham / 24)} gün önce` : "veri güncel", yas_saat: yas,
+                   bugun_olcum: gunTsi(son) === gunTsi(simdi) },   // YH-011: sunucunun ek alanı — son ölçüm piyasa gününde bugüne mi ait
     // YH-003: örnek kip sunucu sözlüğünü üretir — örnek santralin ölçümü SCADA dosyasıdır (olcum_uygunluk_service.OLCUM_KAYNAGI["scada"])
     olcum_kaynagi: { kaynak_kod: "scada", kaynak_ad: "SCADA", kaynak_etiket: "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)" } };
 }

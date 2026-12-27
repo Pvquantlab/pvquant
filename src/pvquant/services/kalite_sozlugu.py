@@ -12,6 +12,8 @@ from enum import Enum
 
 import pandas as pd
 
+from pvquant.zaman import PIYASA_TZ
+
 SOZLUK_SURUMU = "2026-11-12"
 
 
@@ -187,8 +189,15 @@ def ileri_tarihli_sql(alias: str = "") -> str:
     return f"count(*) FILTER (WHERE {a}ts_utc > now())"
 
 
+GUN_TZ = PIYASA_TZ   # `bugun_olcum` için gün sınırı: piyasa günü (TSİ). Saat dilimi adı tek tanımdan (pvquant.zaman; bekçi: tests/test_zaman_v2599.py)
+
+
 def tazelik_durumu(son_olcum, simdi=None, esik_saat: float = TAZELIK_ESIK_SAAT, ileri_tarihli: int | None = None) -> dict:
     """Son geçerli ölçüm zamanından tazelik: {kod: taze|gecikmis|gelecek|eksik, nitelik, etiket, yas_saat}.
+
+    YH-011 asgari (27.12.2026): «taze» ve «gecikmis» sonuçlarına EK alan `bugun_olcum` — son geçerli ölçüm piyasa gününde (TSİ) bugüne mi ait.
+    Eşik, kod ve etiket DEĞİŞMEZ (alarm, hizmet sağlığı ve portföy aynı kodu okur); bu yalnız bir olgudur. Ekran, 48 saat içinde olup bugün
+    ölçümü olmayan santrali «sağlıklı» diye değil nötr gösterir (web `lib/durum.ts`). «eksik» ve «gelecek» sonuçlarında alan yoktur.
 
     Paket 6 (F-15): karar YUVARLAMADAN ÖNCE gerçek zamanlarla verilir. Ölçüm zamanı şimdiden ilerideyse (bir saniye bile) kod «gelecek»tir;
     eskiden negatif yaş «taze» sayılıyor, −2 dakika 0,0'a yuvarlanıp sağlıklı görünüyordu. Eşik de yuvarlanmamış yaşla kıyaslanır (48 saat 1
@@ -208,6 +217,7 @@ def tazelik_durumu(son_olcum, simdi=None, esik_saat: float = TAZELIK_ESIK_SAAT, 
     yas = round(ham, 1) + 0.0   # −0.0 yazılmaz
     if s > simdi:
         return {"kod": "gelecek", "nitelik": Nitelik.SUPHELI.value, "etiket": GELECEK_ETIKET, "yas_saat": yas, **ek}
+    ek["bugun_olcum"] = bool(s.tz_convert(GUN_TZ).date() == simdi.tz_convert(GUN_TZ).date())
     if ham > esik_saat:
         return {"kod": "gecikmis", "nitelik": Nitelik.GECIKMIS.value, "etiket": f"son ölçüm {int(ham // 24)} gün önce", "yas_saat": yas, **ek}
     return {"kod": "taze", "nitelik": Nitelik.OLCULMUS.value, "etiket": "veri güncel", "yas_saat": yas, **ek}

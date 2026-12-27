@@ -270,10 +270,11 @@ export function isiMetni(t: number, koyu: boolean): string {
 
 /** v2.605 (F4-K): veri tazeliği rozeti — ortak kalite sözlüğü (API `tazelik_durumu`: {kod, nitelik, etiket, yas_saat}); sayı uydurulmaz,
  *  sözlük yoksa «—». Ton: taze → marka, gecikmiş → uyarı, eksik → nötr (amber yalnız gerçekleşen üretim). */
-export type VeriDurumuBilgi = { kod: "taze" | "gecikmis" | "gelecek" | "eksik" | string; nitelik?: string; etiket: string; yas_saat?: number | null };
-export function VeriDurumu({ d, kucuk = true, sonIso }: { d?: VeriDurumuBilgi | null; kucuk?: boolean; sonIso?: string | null }) {
+export type VeriDurumuBilgi = { kod: "taze" | "gecikmis" | "gelecek" | "eksik" | string; nitelik?: string; etiket: string; yas_saat?: number | null; bugun_olcum?: boolean | null };
+/** YH-011: `kaynak` (özetin `saglik.olcum_kaynagi`) verilirse «bugün ölçüm yok» rozetinin açıklamasına kaynağın ritim notu eklenir. */
+export function VeriDurumu({ d, kucuk = true, sonIso, kaynak }: { d?: VeriDurumuBilgi | null; kucuk?: boolean; sonIso?: string | null; kaynak?: { kaynak_ritim?: string | null } | null }) {
   if (!d) return <span className="bos">—</span>;
-  const m = veriDurumuMetni(d, sonIso);   // Paket 6 (F-14/F-15): sınıf, metin ve açıklama tek sözlükten (lib/durum); gelecek tarihli ölçüm olumlu görünmez
+  const m = veriDurumuMetni(d, sonIso, undefined, kaynak);   // Paket 6 (F-14/F-15): sınıf, metin ve açıklama tek sözlükten (lib/durum); gelecek tarihli ölçüm olumlu görünmez
   return <span className={`rozet ${VERI_DURUMU_ROZET[m.tur]}${kucuk ? " rozet-kucuk" : ""}`} title={m.aciklama}>{m.etiket}</span>;
 }
 

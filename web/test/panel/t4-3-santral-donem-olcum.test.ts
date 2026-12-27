@@ -88,7 +88,7 @@ test("T4.3 F-03: tek tazelik kuralı — gecikmiş saatlik ölçümde yeşil ı�
   const sag = (v: any, kesinti: number | null = 0) => tazelikDurumu({ son_scada: "18 Ara 2026", kesinti_gun: kesinti, veri_durumu: v });
   assert.deepEqual(sag({ kod: "gecikmis", etiket: "veri gecikmiş", yas_saat: 31 }, 1), { kod: "gecikmis", sinif: "nokta-isik--gecikti", metin: "veri gecikmiş · son geçerli ölçüm 31 saat önce" });
   assert.deepEqual(sag({ kod: "yok", etiket: "ölçüm yok", yas_saat: null }), { kod: "gecikmis", sinif: "nokta-isik--gecikti", metin: "ölçüm yok" });
-  assert.deepEqual(sag({ kod: "guncel", etiket: "veri güncel", yas_saat: 1.4 }), { kod: "guncel", sinif: "nokta-isik--saglikli", metin: "veri akışı sağlıklı · son geçerli ölçüm 1 saat önce" });
+  assert.deepEqual(sag({ kod: "guncel", etiket: "veri güncel", yas_saat: 1.4 }), { kod: "guncel", sinif: "nokta-isik--saglikli", metin: "veri güncel · son geçerli ölçüm 1 saat önce" });   // YH-011: şerit «sağlıklı» demez; alan yokken sunucunun etiketi
   assert.equal(sag(undefined).sinif, "nokta-isik--yok"); assert.match(sag(undefined).metin, /saatlik tazelik bilgisi yok/);
   assert.equal(sag(null).sinif, "nokta-isik--yok");
   assert.deepEqual(sag({ kod: "guncel", etiket: "veri güncel", yas_saat: 1 }, 3), { kod: "kesinti", sinif: "nokta-isik--gecikti", metin: "3 gündür yeni veri yok" }, "günlük kesinti saatlik tazelikten önce");
@@ -96,7 +96,7 @@ test("T4.3 F-03: tek tazelik kuralı — gecikmiş saatlik ölçümde yeşil ı�
   const k = oku("src/shell/Kabuk.tsx");
   assert.match(k, /const tazelik = tazelikDurumu\(sg\);/); assert.match(k, /className=\{"nokta-isik " \+ tazelik\.sinif\}/);
   assert.equal(/nokta-isik--saglikli/.test(k), false, "Kabuk ışık sınıfını kendisi seçmez (tek kural lib/durum)");
-  assert.match(k, /tazelik\.kod === "guncel" \? tazelik\.metin : <span key="tazelik" className="meta-uyari">\{tazelik\.metin\}<\/span>/);
+  assert.match(k, /tazelik\.kod === "guncel" \|\| tazelik\.kod === "bugun_yok" \? tazelik\.metin : <span key="tazelik" className="meta-uyari">\{tazelik\.metin\}<\/span>/);   // YH-011
 });
 
 test("T4.3 F-04: sonuç, geçmiş ve saatlik döküm istek bağlamına bağlı (santral · dönem · üretim · pozisyon); eski yanıt yeni bağlamı ezmez; tercih korunur", () => {

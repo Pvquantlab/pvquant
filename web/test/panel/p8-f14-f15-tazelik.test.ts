@@ -25,7 +25,7 @@ const rozet = (v: { kod: string; etiket: string; yas_saat?: number | null }, yas
 test("F-14: sunucunun «taze» kodu 0, 1, 31 ve 48 saatte sağlıklıdır — ışık yeşil, metin uyarısız, rozet olumlu, ikisi çelişmez (eski: sarı ışık + olumlu rozet)", () => {
   for (const y of [0, 1, 6, 31, 47.9, 48]) {
     const s = serit(sunucu(y), y), r = rozet(sunucu(y), y);
-    assert.equal(s.kod, "guncel", `yaş ${y}`); assert.equal(s.sinif, "nokta-isik--saglikli"); assert.match(s.metin, /^veri akışı sağlıklı/);
+    assert.equal(s.kod, "guncel", `yaş ${y}`); assert.equal(s.sinif, "nokta-isik--saglikli"); assert.match(s.metin, /^veri güncel/);   // YH-011: «veri akışı sağlıklı» kalktı; `bugun_olcum` yokken (eski sunucu) sunucunun etiketi
     assert.equal(r.sinif, "rozet-ok"); assert.equal(r.etiket, "veri güncel"); assert.equal(r.tur, "saglikli");
   }
   assert.equal(rozet(sunucu(31), 31).aciklama, "son geçerli ölçüm 31 saat önce"); assert.equal(rozet(sunucu(48), 48).aciklama, "son geçerli ölçüm 2 gün önce");
@@ -68,7 +68,7 @@ test("F-15: gelecekte olup yaşı sıfıra yuvarlanan ölçüm gerçek zamanlard
 test("F-14: örnek kip sunucu sözlüğünü üretir — «taze» / «gecikmis», eşik 48 saat, sunucunun etiketleri; arayüzde gerçek veriyle aynı sonuç", () => {
   const simdi = new Date(2026, 11, 19, 12, 30);
   const sg = ornekSaglik(simdi);
-  assert.deepEqual(sg.veri_durumu, { kod: "taze", nitelik: "olculmus", etiket: "veri güncel", yas_saat: 1.5 });
+  assert.deepEqual(sg.veri_durumu, { kod: "taze", nitelik: "olculmus", etiket: "veri güncel", yas_saat: 1.5, bugun_olcum: true });   // YH-011: sunucunun ek alanı
   assert.equal(sg.son_scada_iso, ornekSonOlcum(simdi).toISOString());
   assert.equal(tazelikDurumu(sg, simdi.getTime()).sinif, "nokta-isik--saglikli"); assert.equal(VERI_DURUMU_ROZET[veriDurumuMetni(sg.veri_durumu!, sg.son_scada_iso, simdi.getTime()).tur], "rozet-ok");
   const o = oku("src/api/ornek.ts");
@@ -77,11 +77,11 @@ test("F-14: örnek kip sunucu sözlüğünü üretir — «taze» / «gecikmis»
 
 test("F-14: Kabuk, Santralim ve rozet bileşeni sınıfı/metni kendisi seçmez; tek sözlük lib/durum (kaynak sabitlemesi)", () => {
   const k = oku("src/shell/Kabuk.tsx"), p = oku("src/features/sayfalar/parcalar.tsx"), s = oku("src/features/santralim/Santralim.tsx"), d = oku("src/lib/durum.ts");
-  assert.match(k, /const tazelik = tazelikDurumu\(sg\);/); assert.match(k, /tazelik\.kod === "guncel" \? tazelik\.metin : <span key="tazelik" className="meta-uyari">/);
-  assert.match(p, /const m = veriDurumuMetni\(d, sonIso\);/); assert.match(p, /VERI_DURUMU_ROZET\[m\.tur\]/); assert.match(p, /title=\{m\.aciklama\}/);
+  assert.match(k, /const tazelik = tazelikDurumu\(sg\);/); assert.match(k, /tazelik\.kod === "guncel" \|\| tazelik\.kod === "bugun_yok" \? tazelik\.metin : <span key="tazelik" className="meta-uyari">/);   // YH-011: nötr durum da düz metin
+  assert.match(p, /const m = veriDurumuMetni\(d, sonIso, undefined, kaynak\);/); assert.match(p, /VERI_DURUMU_ROZET\[m\.tur\]/); assert.match(p, /title=\{m\.aciklama\}/);
   assert.doesNotMatch(p, /d\.kod === "taze" \? "rozet-ok"/, "rozet kodu kendisi yorumlamaz");
-  assert.match(s, /<VeriDurumu d=\{s\.veri_durumu\} sonIso=\{s\.son_scada_iso\} \/>/);
-  assert.match(d, /if \(d\.kod === "taze" \|\| d\.kod === "guncel"\) return "saglikli";/);
+  assert.match(s, /<VeriDurumu d=\{s\.veri_durumu\} sonIso=\{s\.son_scada_iso\} kaynak=\{s\.olcum_kaynagi\} \/>/);
+  assert.match(d, /if \(d\.kod === "taze" \|\| d\.kod === "guncel"\) return d\.bugun_olcum === false \? "bugun_yok" : "saglikli";/);   // YH-011: yalnız açıkça «bugün ölçüm yok» nötrdür
   assert.equal(dislamaAdi("olcum_zamani_gelecekte"), "ölçüm zamanı gelecekte"); assert.equal(dislamaAdi("eksik"), "ölçüm eksik");
 });
 
