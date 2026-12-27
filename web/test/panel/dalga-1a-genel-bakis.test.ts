@@ -72,3 +72,11 @@ test("bant: tutarın niteliği (hesap durumu, senaryo) rozet olarak tutarın yan
   assert.match(css, /\.ui\.gbr \.gbr-tutar-satir \{ display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 2px; white-space: normal; \}/, "sığmazsa rozetler tutarın altına iner");
   assert.match(css, /\.ui\.gbr \.gbr-tutar \{ white-space: nowrap; \}/, "tutar ve birimi bölünmez");
 });
+
+test("bant: «alacak / borç» kırılımı yalnız AYNI dönemin EPİAŞ bildirimi yüklüyken çizilir", () => {
+  const s = oku("features/genel/GenelBakis.tsx");
+  assert.match(s, /\{!f\.hesaplanamiyor && f\.son_sonuc && f\.epias != null && f\.epias\.donem === f\.son_sonuc\.donem_kodu && f\.son_sonuc\.alacak_tl != null && f\.son_sonuc\.borc_tl != null && kalemler\(`alacak \$\{tlTr\(f\.son_sonuc\.alacak_tl\)\}`, `borç \$\{tlTr\(f\.son_sonuc\.borc_tl\)\}`\)\}<\/Olcut>/);
+  assert.doesNotMatch(s, /gelir \/ kesinti|kesinti \(tahmini\)/, "bildirim yokken yerine yeni terim yazılmaz; satır çizilmez");
+  // bölümdeki resmî belge satırı aynen: bildirim varsa kendi alacak / borç kırılımı, yoksa «yüklenmiş bildirim yok» ve tire
+  assert.match(s, /alt=\{f\.epias && <><span>\{kalemler\(`alacak \$\{tlTr\(f\.epias\.alacak_tl\)\}`, `borç \$\{tlTr\(f\.epias\.borc_tl\)\}`\)\}<\/span>/);
+});

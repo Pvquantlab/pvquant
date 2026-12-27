@@ -178,10 +178,11 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
           capa={bKapsam ?? (b.beklenen_kwh == null ? b.neden : `bugün · son tahmin, ${sayiTr(b.beklenen_saat)} saat`)} />
         <Olcut etiket={OZET_ETIKET[1]} deger={enerjiTr(y.beklenen_kwh)} durum={y.durum} durumEtiketi={programOzeti(y, eksikler) ?? y.etiket}
           capa={yKapsam ?? (y.beklenen_kwh == null ? "son tahmin yarını kapsamıyor" : `${gunTr(y.donem)} · yarın beklenen`)} />
+        {/* YH-010: «alacak / borç» resmî uzlaştırma dilidir — kırılım yalnız AYNI dönemin EPİAŞ bildirimi yüklüyken çizilir; yoksa satır hiç çizilmez (yeni terim yok) */}
         <Olcut etiket={OZET_ETIKET[2]} deger={f.hesaplanamiyor || !f.son_sonuc ? "—" : tlTr(f.son_sonuc.tutar_tl)} durum={f.durum} durumEtiketi={f.etiket}
           nitelik={fsNitelik.length > 0 && fsNitelik.map((n) => <DurumEtiketi key={n.metin} ton={n.ton} title={n.bilgi}>{n.metin}</DurumEtiketi>)}
           capa={!f.son_sonuc ? "kayıtlı sonuç yok" : f.hesaplanamiyor ?? `${donemEtiket(f.son_sonuc.donem_kodu)} · tahmini, net`}>
-          {!f.hesaplanamiyor && f.son_sonuc && f.son_sonuc.alacak_tl != null && f.son_sonuc.borc_tl != null && kalemler(`alacak ${tlTr(f.son_sonuc.alacak_tl)}`, `borç ${tlTr(f.son_sonuc.borc_tl)}`)}</Olcut>
+          {!f.hesaplanamiyor && f.son_sonuc && f.epias != null && f.epias.donem === f.son_sonuc.donem_kodu && f.son_sonuc.alacak_tl != null && f.son_sonuc.borc_tl != null && kalemler(`alacak ${tlTr(f.son_sonuc.alacak_tl)}`, `borç ${tlTr(f.son_sonuc.borc_tl)}`)}</Olcut>
         <Olcut etiket={OZET_ETIKET[3]} deger={`${sayiTr(r.adet)} madde`} durum={r.durum} durumEtiketi={r.etiket} ek="seçili santralde"
           capa={ilkRisk ? <OkBaglanti onClick={() => git_(ilkRisk.baglanti)}>{ilkRisk.baslik}</OkBaglanti> : "eylem gerektiren madde yok"} />
       </OzetBandi>
