@@ -637,6 +637,22 @@ def fem_izi(tenant_id, plant: dict, donem) -> dict:
             "not": "Resmî kalemle kıyas bu anlık görüntünün girdi damgasıyla izlenir; yeniden üretim paketi varsa bit bit yeniden kurulabilir."}
 
 
+def _fiili_kaynak_ekle(tenant_id, plant: dict, m: dict) -> None:
+    """YH-003 (27.12.2026): seçili dönemin üretim künyesine fiilî kaynak (kaynak_kod / kaynak_ad / kaynak_etiket) ve ayarın ekrandaki adı
+    ("ayar_ad") eklenir. Dönemin ölçüm satırları EPİAŞ Şeffaflık'tan geldiyse ekran «SCADA» demez. Yalnız müşteri ucunda (ozet) çağrılır:
+    hesap yoluna ve kayıtlı sonuçlara sorgu eklemez. Mevcut alanlar aynen kalır; sayım düşerse fiilî kaynak alanları yazılmaz."""
+    from pvquant.services import dengesizlik_service
+    from pvquant.services import olcum_uygunluk_service as _ou
+    uk = (m.get("pvquant") or {}).get("uretim_kaynak")
+    if not isinstance(uk, dict):
+        return
+    veri = None
+    if "scada_saat" in uk:
+        d = _donem(m["donem"]); s = _ay_ekle(d)
+        veri = _ou.fiili_kaynak_guvenli(tenant_id, plant["id"], datetime(d.year, d.month, 1, tzinfo=IST), datetime(s.year, s.month, 1, tzinfo=IST))
+    dengesizlik_service.fiili_kaynak_ekle(uk, veri)
+
+
 def ozet(tenant_id, plant: dict, donem=None, surum: str | None = None, bugun: date | None = None, uretim: str | None = None) -> dict:
     """Müşteri ucu: dönem listesi + seçilen dönemin (varsayılan: son yüklenen, yoksa önceki ay) mutabakatı. v2.526: uretim seçimi ve seçenekleri."""
     from pvquant.services import dengesizlik_service
@@ -645,9 +661,10 @@ def ozet(tenant_id, plant: dict, donem=None, surum: str | None = None, bugun: da
     if donem is None:
         donem = liste[0]["donem"] if liste else (b.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     m = mutabakat(tenant_id, plant, donem, surum, b, uretim)
+    _fiili_kaynak_ekle(tenant_id, plant, m)   # YH-003: girdi satırı fiilî kaynağı gösterir (santral ayarının adını değil)
     m["iz"] = fem_izi(tenant_id, plant, donem)   # F3 (02.12.2026): hesabın hangi kayıtlı FEM anlık görüntüsüne / girdi damgasına bağlandığı
     return {"bugun": b.isoformat(), "donemler": liste, "secili": m, "surumler": [{"kod": s, "etiket": SURUM_ETIKET[s]} for s in SURUMLER],
             "uretim_ayari": dengesizlik_service.uretim_secimi(plant.get("params_json")),
-            "uretim_secenekleri": [{"kod": k, "etiket": v} for k, v in dengesizlik_service.URETIM_SECENEKLERI.items()],
+            "uretim_secenekleri": [{"kod": k, "etiket": v, "ad": dengesizlik_service.AYAR_ADI[k]} for k, v in dengesizlik_service.URETIM_SECENEKLERI.items()],   # YH-003: "ad" ekrandaki ad
             "guvenilirlik_etiketleri": GUVENILIRLIK_ETIKET,
             "kalemler": [{"kod": k[0], "etiket": k[1], "hesaplanir": k[3], "epys": k[4]} for k in KALEMLER]}

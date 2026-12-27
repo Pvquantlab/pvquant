@@ -343,16 +343,10 @@ def uretim_ozeti_saf(donem: dict, izgara: pd.DatetimeIndex, df: pd.DataFrame, bi
     # F3 kabul düzeltmesi (02.12.2026): gerçekleşen serinin FİİLİ kaynağı — santral ayarı («SCADA ölçümü») ile karıştırılmaz; künye ve veri kaynağı paneli bunu basar
     say = {str(k): int(v) for k, v in uk.dropna().value_counts().items()}
     sayac_saat = sum(v for k, v in say.items() if str(k).startswith("sayac")); scada_saat = sum(v for k, v in say.items() if not str(k).startswith("sayac"))
-    if sayac_saat and scada_saat:
-        kaynak_kod = "karisik"; kaynak_etiket = f"sayaç dosyası ({sayac_saat} saat) + {'EPİAŞ Şeffaflık' if (olcum_dokum or {}).get('veri_kaynagi') == 'epias' else 'SCADA'} ({scada_saat} saat)"
-    elif sayac_saat:
-        kaynak_kod = "sayac"; kaynak_etiket = "sayaç dosyası (yüklenen; uzlaştırmaya esas UEVM ile aynı olduğu doğrulanmaz)"
-    elif (olcum_dokum or {}).get("veri_kaynagi") == "epias":
-        kaynak_kod = "epias"; kaynak_etiket = "EPİAŞ Şeffaflık gerçekleşen üretim (kamuya açık; uzlaştırmaya esas; SCADA değil)"
-    elif ger.notna().any():
-        kaynak_kod = "scada"; kaynak_etiket = "SCADA (tesis ölçümü; uzlaştırmaya esas sayaç değil)"
-    else:
-        kaynak_kod = "yok"; kaynak_etiket = "ölçüm yok"
+    # YH-003 (27.12.2026): kod ve metinler TEK sözlükten (olcum_uygunluk_service.OLCUM_KAYNAGI); kural ve metinler değişmedi
+    from pvquant.services import olcum_uygunluk_service as _ou
+    _kb = _ou.kaynak_bilgisi((olcum_dokum or {}).get("veri_kaynagi"), sayac_saat, scada_saat, bool(ger.notna().any()))
+    kaynak_kod = _kb["kaynak_kod"]; kaynak_etiket = _kb["kaynak_etiket"]; kaynak_ad = _kb["kaynak_ad"]
     sapma = None; pct = None; yon = None
     if ortak.any():
         p_o, g_o = float(prog[ortak].sum()), float(ger[ortak].sum())
@@ -369,7 +363,8 @@ def uretim_ozeti_saf(donem: dict, izgara: pd.DatetimeIndex, df: pd.DataFrame, bi
            "gerceklesen": {"mwh": _mwh(ger), "saat": int(ger.notna().sum()), "beklenen_saat": n_beklenen, "donem_saat": int(len(izgara)),
                            "bekleniyor_saat": n_bekleniyor, "ileri_tarihli_saat": n_ileri, "secim": uretim_secim,
                            "secim_etiket": ds.URETIM_SECENEKLERI.get(uretim_secim, uretim_secim), "sinir": sinir_kod, "sinir_etiket": sinir_etiket,
-                           "kaynak_kod": kaynak_kod, "kaynak_etiket": kaynak_etiket, "ayar_etiketi": ds.URETIM_SECENEKLERI.get(uretim_secim, uretim_secim),   # F3: fiilî kaynak ↔ santral ayarı
+                           "kaynak_kod": kaynak_kod, "kaynak_etiket": kaynak_etiket, "ayar_etiketi": ds.URETIM_SECENEKLERI.get(uretim_secim, uretim_secim),
+                           "kaynak_ad": kaynak_ad, "ayar_ad": ds.AYAR_ADI.get(uretim_secim, uretim_secim),   # YH-003: kısa ad + ayarın ekrandaki adı   # F3: fiilî kaynak ↔ santral ayarı
                            "kaynak_saat": {str(k): int(v) for k, v in uk.dropna().value_counts().items()}, "kapsama": olcum_dokum},
            "tahmin": {"mwh": _mwh(oneri), "saat": int(oneri.notna().sum()), "etiket": "gün öncesi tahmin (P50)"},
            "sapma": {"mwh": sapma, "pct": pct, "yon": yon, "ortak_saat": int(ortak.sum()), "etiket": "gerçekleşen − program (artı = fazla üretim)",

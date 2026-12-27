@@ -771,6 +771,16 @@ def summary(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «summary» + değişim damgası; üretici aşağıda."""
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, "summary", lambda: _summary_uret(plant_id=plant_id, claims=claims))
 
+def _olcum_kaynagi(tenant_id, plant_id):
+    """YH-003 (27.12.2026): santralin gerçekleşen üretim serisinin FİİLÎ kaynağı (kaynak_kod / kaynak_ad / kaynak_etiket) — son 400 günün ölçüm
+    satırlarından. Kabuk durum satırı, Santralim ve Aylık seriyi bu adla anar («SCADA» yalnız kaynak SCADA iken). Sayım düşerse None: ekran «ölçüm» yazar."""
+    from datetime import datetime, timedelta, timezone
+
+    from pvquant.services import olcum_uygunluk_service as _ou
+    veri = _ou.fiili_kaynak_guvenli(tenant_id, plant_id, datetime.now(timezone.utc) - timedelta(days=400))
+    return None if veri is None else _ou.kaynak_bilgisi(veri, 0, 0, veri != "yok")
+
+
 def _golge_meta_guvenli(tenant_id, plant_id):
     """K8.4: gölge meta verisi özet ucunu asla düşürmez (DB/ayar hatası → None = «bilgi yok»)."""
     import logging
@@ -851,6 +861,7 @@ def _summary_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
                    for e, v in zip(o.gunler, o.gunluk_mwh)],
         "sinif": _ds_sinif(row.get("params_json")),   # G1 (Ü-2): santral türü/rozeti her sayfada (Kabuk üst şeridi) görünsün
         "saglik": {"son_scada": _tarih(o.son_scada_tarihi),
+                   "olcum_kaynagi": _olcum_kaynagi(claims["tenant_id"], plant_id),   # YH-003: fiilî ölçüm kaynağı (alan adı son_scada sözleşmedir, değişmez)
                    "islenen_saat": o.islenen_saat,
                    "anomali": o.anomali_sayisi,
                    "veri_durumu": _kalite.tazelik_durumu(o.son_scada_tarihi, ileri_tarihli=getattr(o, "ileri_tarihli_saat", 0))},   # v2.605 (F4-K): tazelik rozeti ortak sözlükten
