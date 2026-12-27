@@ -47,6 +47,16 @@ test("sunucu aralık göndermiyorsa (eski sunucu, bantsız koşu, ucu eksik gün
   assert.equal(gunlukToplamlar(seri(true), TZ, [{ ...TAM, aralik_p10_kwh: 6100, aralik_p90_kwh: 7900 }])[1].p10Kwh, 6100);
 });
 
+test("pencerenin kırptığı günde aralık gösterilmez: P50 kısmi toplam, sunucunun aralığı tam gün içindir", () => {
+  const kapsam = [{ ...TAM, gun: "2026-06-21", aralik_p10_kwh: 6240.5, aralik_p90_kwh: 7710.25 }, { ...TAM, aralik_p10_kwh: 6100, aralik_p90_kwh: 7900 }, { ...TAM, gun: "2026-06-23", aralik_p10_kwh: 6000, aralik_p90_kwh: 8000 }];
+  const kirpik = gunlukToplamlar(seri().slice(0, 60), TZ, kapsam);   // 3. günün yalnız ilk 12 saati pencerede
+  assert.deepEqual(kirpik.map((x) => [x.etiket, x.saat, x.kismi, x.p10Kwh, x.p90Kwh]), [["21 Haz", 24, false, 6240.5, 7710.25], ["22 Haz", 24, false, 6100, 7900], ["23 Haz", 12, true, null, null]]);
+  assert.equal(kirpik[2].p50Kwh, 3000, "kısmi toplam aynen (06–11 saatleri)");
+  // koşunun kendisi o günün 12 saatini kapsıyorsa (ufuk sonu) ve pencere hepsini gösteriyorsa aralık yazılır: aynı kapsam
+  const ufukSonu = gunlukToplamlar(seri().slice(0, 60), TZ, [...kapsam.slice(0, 2), { ...kapsam[2], kapsam: "kismi", saat: 12, neden: "ufuk", aciklama: "tahmin günün 6/14 gündüz saatini kapsıyor" }]);
+  assert.deepEqual([ufukSonu[2].saat, ufukSonu[2].p10Kwh, ufukSonu[2].p90Kwh], [12, 6000, 8000]);
+});
+
 test("MWh yazımı: 10 MWh ve üstü 1 ondalık (Yarının riski ile aynı), altı 2 ondalık", () => {
   assert.equal(mwhOndalik(269_300), 1); assert.equal(mwhOndalik(10_000), 1); assert.equal(mwhOndalik(9_999.9), 2); assert.equal(mwhOndalik(487), 2); assert.equal(mwhOndalik(0), 2);
 });

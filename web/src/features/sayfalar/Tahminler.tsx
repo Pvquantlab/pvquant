@@ -207,7 +207,7 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
                       <td style={{ color: "var(--ikincil)" }}>
                         {g.p10Kwh !== null && g.p90Kwh !== null
                           ? `${sayiTr(g.p10Kwh / 1000, mwhOndalik(g.p50Kwh ?? g.p90Kwh))} – ${sayiTr(g.p90Kwh / 1000, mwhOndalik(g.p50Kwh ?? g.p90Kwh))}`
-                          : <span className="soluk" title="Bu gün için günlük olası aralık hesaplanmadı: tahminin alt ya da üst sınırı eksik (hava tahmini topluluğunun ufku aşılmış olabilir)">Bant yok</span>}   {/* G2-08; YH-006 */}
+                          : <span className="soluk" title="Bu gün için günlük olası aralık yok: günün yalnız bir bölümü gösteriliyor ya da tahminin alt / üst sınırı eksik (hava tahmini topluluğunun ufku aşılmış olabilir)">Bant yok</span>}   {/* G2-08; YH-006 */}
                       </td>
                     )}
                   </tr>

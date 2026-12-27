@@ -154,7 +154,7 @@ export type GunToplam = {
 };
 
 /** Sunucunun gün kapsamı kaydı (api/types GunKapsami ile aynı alanlar; bu dosya saf kalsın diye yerel tip). */
-export type GunKapsamiGirdi = { gun: string; kapsam: string; neden?: string | null; aciklama?: string | null; aralik_p10_kwh?: number | null; aralik_p90_kwh?: number | null };
+export type GunKapsamiGirdi = { gun: string; kapsam: string; neden?: string | null; aciklama?: string | null; saat?: number | null; aralik_p10_kwh?: number | null; aralik_p90_kwh?: number | null };
 
 function tzDayKey(ms: number, tz: string): string {
   return tarihBicimi("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
@@ -170,7 +170,8 @@ function fmtDay(ms: number, tz: string): string {
  * YH-006 (27.12.2026): günlük olası aralık (P10–P90) burada HESAPLANMAZ. Eskiden saatlik P10 / P90'lar toplanıyordu; bu, saatlerin tam
  * bağımlı olduğunu varsayar ve aralığı şişirir (aynı gün için Yarının riski 269,3–802,3 MWh, bu tablo 214,6–977,5 MWh gösteriyordu).
  * Aralık sunucunun tek işlevinden gelir (`kapsam[].aralik_p10_kwh` / `aralik_p90_kwh`: Yarının riski ve Paylaşım ile aynı sayı).
- * Sunucu vermediyse (eski sunucu, Mod B, ucu eksik gün) p10Kwh / p90Kwh null kalır; saatlik toplam günlük aralık diye sunulmaz.
+ * Sunucu vermediyse (eski sunucu, Mod B, ucu eksik gün) ya da pencere günü kırpıyorsa p10Kwh / p90Kwh null kalır; saatlik toplam günlük
+ * aralık diye sunulmaz.
  */
 /** YH-006: günlük enerji MWh yazımı — Yarının riski'ndeki «günlük enerji aralığı» ile aynı ondalık (1); 10 MWh altında 2 ondalık. */
 export function mwhOndalik(kwh: number): number {
@@ -226,7 +227,10 @@ export function gunlukToplamlar(
     const k = eksikKapsam.get(key);
     const veriYok = k?.kapsam === "veri_yok";
     const a = aralik.get(key);
-    const aralikVar = !veriYok && sayi(a?.aralik_p10_kwh) && sayi(a?.aralik_p90_kwh);
+    // Sunucunun aralığı günün KOŞUDAKİ bütün saatleri içindir. Pencere günü kırpıyorsa (satırdaki saat < koşunun o gündeki saati) P50 kısmi
+    // toplamdır; yanına tam günün aralığı yazılmaz (aynı satırda iki ayrı kapsam olmaz).
+    const tamDilim = r.saat === (sayi(a?.saat) ? a!.saat : 24);
+    const aralikVar = !veriYok && tamDilim && sayi(a?.aralik_p10_kwh) && sayi(a?.aralik_p90_kwh);
     return {
       ...r,
       kismi: r.saat < 24,
