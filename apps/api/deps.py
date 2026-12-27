@@ -18,7 +18,7 @@ def gecerli_kullanici(request: Request, authorization: str = Header(...)):
         raise HTTPException(401, "Bearer token gerekli")
     c = token_coz(authorization.removeprefix("Bearer ").strip())
     if c is None:
-        raise HTTPException(401, "Gecersiz/suresi dolmus token")
+        raise HTTPException(401, "Geçersiz ya da süresi dolmuş token")
     # 24.10 Faz 1: platform (PVQuant personeli) jetonu müşteri uçlarını AÇAMAZ — iki yüz, iki kapsam.
     if c.get("kapsam") == "platform":
         raise HTTPException(403, "platform jetonu müşteri ucunda geçersiz")
@@ -66,7 +66,7 @@ def platform_yetkisi(rol: str | None = None):
             raise HTTPException(401, "Bearer token gerekli")
         c = token_coz(authorization.removeprefix("Bearer ").strip())
         if c is None:
-            raise HTTPException(401, "Gecersiz/suresi dolmus token")
+            raise HTTPException(401, "Geçersiz ya da süresi dolmuş token")
         if c.get("kapsam") != "platform":
             raise HTTPException(403, "platform jetonu gerekli")
         if request.url.path in PLATFORM_KURULUM_YOLLARI:   # R2 QA itiraz 2 (21.11): kurulum/sıfırlama uçlarında 60 sn önbellek atlanır —
@@ -109,7 +109,7 @@ def api_anahtari(kapsam: str):
         except PermissionError as e:
             raise HTTPException(403 if "kapsam" in str(e) else 401, str(e)) from None
         except RuntimeError:
-            raise HTTPException(429, "oran siniri: dakikalik istek hakki doldu") from None
+            raise HTTPException(429, "oran sınırı: dakikalık istek hakkı doldu") from None
         abonelik_kapisi_uygula(request, response, anahtar["tenant_id"], _kapi_hukmu(anahtar["tenant_id"], modul="dis_api", alan="aylik_dis_api", artis=1),
                                kapsam="dis_api", nesne="dis_api", aktor_id=None)
         return anahtar

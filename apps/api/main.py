@@ -600,7 +600,7 @@ def _forecast_uret(plant_id: str, hours: int = 168,
     """
     from pvquant.services import forecast_service, gunes_service
     if not (1 <= hours <= 384):
-        raise HTTPException(422, "hours 1-384 araliginda olmali")
+        raise HTTPException(422, "hours 1-384 aralığında olmalı")
     df = forecast_service.son_kosu(claims["tenant_id"], plant_id)
     if df is None:
         raise HTTPException(404, "tahmin kosusu yok")
@@ -1184,7 +1184,7 @@ def _hata_dagilimi_uc_uret(plant_id: str, gun: int = 120, kova: str = "0-24",
     bos kutular doner."""
     from pvquant.services import accuracy_service
     if not (1 <= gun <= 365):
-        raise HTTPException(422, "gun 1-365 araliginda olmali")
+        raise HTTPException(422, "gun 1-365 aralığında olmalı")
     try:
         return accuracy_service.hata_dagilimi(
             claims["tenant_id"], plant_id, gun=gun, kova=kova)
@@ -1205,7 +1205,7 @@ def _saat_profili_uc_uret(plant_id: str, gun: int = 30, kova: str = "0-24",
     kapasite, yerel gün penceresi). Veri yoksa 200 + boş profil döner."""
     from pvquant.services import accuracy_service
     if not (1 <= gun <= 120):
-        raise HTTPException(422, "gun 1-120 araliginda olmali")
+        raise HTTPException(422, "gun 1-120 aralığında olmalı")
     try:
         return accuracy_service.saat_profili(
             claims["tenant_id"], plant_id, gun=gun, kova=kova)
@@ -1221,7 +1221,7 @@ def alarmlar(plant_id: str, n: int = 20,
     200 döner — 'alarm yok' durumunu istemci anlatır."""
     from pvquant.services import alarm_service
     if not (1 <= n <= 100):
-        raise HTTPException(422, "n 1-100 araliginda olmali")
+        raise HTTPException(422, "n 1-100 aralığında olmalı")
     return alarm_service.listele(claims["tenant_id"], plant_id, n=n)
 
 
@@ -3199,7 +3199,7 @@ def piyasa_fiyat(bas: str, bitis: str, itibariyle: str | None = None, claims=Dep
     from pvquant.services import piyasa_service
     idx = pd.date_range(pd.Timestamp(bas, tz=PIYASA_TZ), pd.Timestamp(bitis, tz=PIYASA_TZ) + pd.Timedelta(hours=23), freq="h").tz_convert("UTC")
     if len(idx) > 24 * 400:
-        raise HTTPException(422, "en fazla 400 gun")
+        raise HTTPException(422, "en fazla 400 gün")
     t = _zaman_cozumle(itibariyle) if itibariyle else None
     f = piyasa_service.fiyatlar(idx, itibariyle=t) if t else piyasa_service.fiyatlar(idx)
     return {"satirlar": [{"ts": ts.isoformat(), "ptf": _kw(r.ptf), "smf": _kw(r.smf), "yon": r.yon, "kaynak": r.kaynak} for ts, r in f.iterrows()],
@@ -3224,7 +3224,7 @@ def _saglik_uret(plant_id: str, gun: int = 800, claims=Depends(gecerli_kullanici
     """v2.256 — bozunma (%/yıl, YoY) ve performans eğilimi; POA yoksa model-normalize verimle."""
     from pvquant.services import plant_service, saglik_service
     if not (60 <= gun <= 2000):
-        raise HTTPException(422, "gun 60-2000 araliginda olmali")
+        raise HTTPException(422, "gun 60-2000 aralığında olmalı")
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
@@ -3240,7 +3240,7 @@ def _hijyen_uret(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)
     """v2.254 — kırpma/kısıntı sayımı ve 'kısıtlama olmasaydı' kaybı (beklenen = son koşu fiziği)."""
     from pvquant.services import hijyen_service
     if not (7 <= gun <= 365):
-        raise HTTPException(422, "gun 7-365 araliginda olmali")
+        raise HTTPException(422, "gun 7-365 aralığında olmalı")
     return hijyen_service.ozet(claims["tenant_id"], plant_id, gun=gun)
 
 
@@ -3253,7 +3253,7 @@ def _guvenilirlik_uret(plant_id: str, gun: int = 60, claims=Depends(gecerli_kull
     """v2.271 — kantil güvenilirliği (P10/P50/P90 gözlenen vs nominal), PIT histogramı, keskinlik ve aralık skoru; ham ↔ kalibre."""
     from pvquant.services import guvenilirlik_service, plant_service
     if not (14 <= gun <= 180):
-        raise HTTPException(422, "gun 14-180 araliginda olmali")
+        raise HTTPException(422, "gun 14-180 aralığında olmalı")
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
@@ -3269,7 +3269,7 @@ def _backtest_uret(plant_id: str, gun: int = 90, claims=Depends(gecerli_kullanic
     """v2.253 — konformal katmanın kayan-başlangıç geriye dönük sınavı (sızıntısız)."""
     from pvquant.services import backtest_service, plant_service
     if not (30 <= gun <= 180):
-        raise HTTPException(422, "gun 30-180 araliginda olmali")
+        raise HTTPException(422, "gun 30-180 aralığında olmalı")
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
@@ -3284,7 +3284,7 @@ def kayma(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 18.11 gezinme Parti B #5): anahtar = kiracı + santral + «kayma?gun={gun}&bugun=…» + değişim damgası
     (pencere bugüne göre: gün dönünce anahtar değişir). Canlı 460–600 ms (iki Open-Meteo çağrısı) — Kalibrasyon'un en uzun isteğiydi."""
     if not (7 <= gun <= 60):
-        raise HTTPException(422, "gun 7-60 araliginda olmali")
+        raise HTTPException(422, "gun 7-60 aralığında olmalı")
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kayma?gun={gun}&bugun={_pf_gun(None)}", lambda: _kayma_uret(plant_id=plant_id, gun=gun, claims=claims))
 
 
@@ -3292,7 +3292,7 @@ def _kayma_uret(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici))
     """v2.253 — eğitim (arşiv) / servis (tahmin) meteo kayması: PSI/KS/sapma; 24 s önbellek."""
     from pvquant.services import kayma_service, plant_service
     if not (7 <= gun <= 60):
-        raise HTTPException(422, "gun 7-60 araliginda olmali")
+        raise HTTPException(422, "gun 7-60 aralığında olmalı")
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
@@ -3324,7 +3324,7 @@ def _pr_uret(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     from pvquant.services import performans_service as ps
     from pvquant.services import pr_service
     if not (7 <= gun <= 365):
-        raise HTTPException(422, "gun 7-365 araliginda olmali")
+        raise HTTPException(422, "gun 7-365 aralığında olmalı")
     k = pr_service.pr_karti(claims["tenant_id"], plant_id, gun=gun)
     # v2.641 (Santralim denetimi Parti 2): yalnız yatay (GHI) sensör beyanında PR kartına uyarı — beyan hesabı yönlendirmez
     if (k or {}).get("durum") == "ok":   # yalnız PR hesaplandıysa sensör beyanına bakılır; santral okunamazsa uyarı atlanır (kart düşmez)
@@ -3355,7 +3355,7 @@ def _skill_uret(plant_id: str, bucket: str = "0-24", gun: int = 120,
     """
     from pvquant.services import forecast_service
     if not (1 <= gun <= 365):
-        raise HTTPException(422, "gun 1-365 araliginda olmali")
+        raise HTTPException(422, "gun 1-365 aralığında olmalı")
     sk = forecast_service.skill_gecmisi(claims["tenant_id"], plant_id, gun=gun)
     kova = sk[sk["horizon_bucket"] == bucket] if not sk.empty else sk
     sv = kova["skill_vs_naive"].dropna() if len(kova) else []
@@ -4247,7 +4247,7 @@ def _monthly_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     from pvquant.services import iklim_service
     b = iklim_service.iklim_oku(claims["tenant_id"], plant_id)
     if b.empty:
-        raise HTTPException(404, "iklim beklentisi henuz hesaplanmadi")
+        raise HTTPException(404, "iklim beklentisi henüz hesaplanmadı")
     y = iklim_service.iklim_yil_oku(claims["tenant_id"], plant_id)
     # v2.317 (K2a): pencereyi VERI soyler — ust rozetteki sabit "20 yil" iddiasi
     # kendi kartlariyla celisiyordu. Kaynak iklim_yil: matrisle ayni satirlar,
