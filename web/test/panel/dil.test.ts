@@ -26,6 +26,7 @@ const DOSYALAR = [
   "lib/finansMetin.ts", "lib/finansMercek.ts", "lib/finansRisk.ts",
   "lib/uzlastirmaKalem.ts",   // YH-004 (26.12.2026): Doğruluk › Uzlaştırma kalemleri adları
   "lib/olcumKaynagi.ts",   // YH-003 (27.12.2026): gerçekleşen üretim serisinin ekrandaki adı
+  "lib/isler.ts",   // Dalga 2-A (YH-025, 27.12.2026): Veri yükleme «Otomatik gece işlemleri» tek durum satırı
   "lib/pdegerKart.ts",   // YH-007 (27.12.2026): Aylık beklenti P90 kartlarının alt satırı ve gelir cümlesi
   // Faz 3 tur 2 P7 (04.12.2026): Portföy dört alan (Portfoy.tsx kaldırıldı)
   "features/sayfalar/portfoy/AlanUst.tsx", "features/sayfalar/portfoy/GenelBakis.tsx", "features/sayfalar/portfoy/RiskProgram.tsx", "features/sayfalar/portfoy/NetlesmeMaliyet.tsx",

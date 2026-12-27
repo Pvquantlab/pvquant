@@ -173,5 +173,5 @@ test("hesap ya da santral değişimi: başka santralin yanıtı gösterilmez; ö
   assert.match(kap, /setD\(null\); setOnKontrol\(BOS\); setProva\(BOS\); setIstek\(\{ tur: "bekliyor" \}\);/, "santral / oturum değişince eldeki her şey silinir");
   assert.match(kap, /oturumDegisince\(\(\) => setOturum/); assert.match(kap, /\[plantId, yonetici, oturum, deneme, ds\]/);
   assert.match(kap, /if \(benim !== baglam\.current\) return;/, "eski bağlamın yanıtı yeni ekrana yazılmaz");
-  assert.match(kaynak("features/sayfalar/Digerleri.tsx"), /<ModCYonetim plantId=\{plantId\} \/>/, "bölüm Kalibrasyon sayfasında");
+  assert.doesNotMatch(kaynak("features/sayfalar/Digerleri.tsx"), /<ModCYonetim\b/, "Dalga 2-A (YH-016 asgari, K4): bölüm müşteri panelinde çizilmez; bileşen yerinde, platforma taşıma pilot sonrası");
 });

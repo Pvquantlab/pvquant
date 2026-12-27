@@ -15,13 +15,13 @@ import { DonemSonucu } from "./finans/DonemSonucu";
 import { PortfoySonucu } from "./finans/PortfoySonucu";
 import { YarininRiski } from "./finans/YarininRiski";
 import { MutabakatSekmesi } from "./finans/MutabakatSekmesi";
-import { AbonelikDegeri } from "./finans/AbonelikDegeri";
 import { cerceve } from "./finans/cerceve";
 import { Nitelik, saatYaz, sol, type Baglam } from "./finans/ortak";
 
 /** v2.584 (Faz 2 F2-F) → Faz 2 UX (02.12.2026) — Finansal etki: seçilen dönemde planlanan ve gerçekleşen üretim, sapma ve tahmini mali karşılığı.
  *  Var olan hesapların (dengesizlik, KGÜP sapma tutarı, tarife, YEKDEM, kayıp ayrışımı, mutabakat) aynı saat kümesinde derlenmiş hâlidir; formül yazmaz.
- *  Dört alan: Dönem sonucu › Yarının riski › Mutabakat › Abonelik değeri (sekme kodları ve pvq_fem_sekme anahtarı değişmez). Kök yalnız durum, bayat-önce efekti ve
+ *  Üç alan: Dönem sonucu › Yarının riski › Mutabakat (sekme kodları ve pvq_fem_sekme anahtarı değişmez). «Abonelik değeri» Dalga 2-A ile (YH-024,
+ *  27.12.2026) sekme listesinden çıktı; saklı eski seçim «Dönem sonucu»na düşer (sekmeOku listede olmayan kodu kabul etmez). Kök yalnız durum, bayat-önce efekti ve
  *  üst bölge; bölümler features/sayfalar/finans/*. İşaret: artı santral lehine (alacak), eksi aleyhine (borç). Toplama yalnız satış geliri, dengesizlik ve KGÜP
  *  sapma tutarı girer; resmî satırlar, DSG, göstergeler, üretim düşüklüğü ve ileriye dönük maruziyet yan yana gösterilir, toplanmaz (çift sayım yok). */
 type Sekme = FemSekme;
@@ -111,7 +111,7 @@ export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId:
       {senaryo ? <p className="fem-serit dikkat fem-senaryo-serit"><span className="fem-serit-ad">Senaryo</span><span>{senaryo.etiket}. {senaryo.not}</span></p> : null}
       <div id={panelId} className="sekme-panel fem-panel" role="tabpanel" aria-labelledby={`${panelId}-h2`}>
         <h2 id={`${panelId}-h2`} className="gorsel-gizli">{SEKMELER.find((t) => t.kod === sekme)?.ad}</h2>{/* Faz 2 UX K9 (axe heading-order): h1 › h2 › kart h3 */}
-        {sekme === "model" ? <AbonelikDegeri plantId={plantId} o={o} /> : o === undefined ? cerceve(kod, gecmisDetay, sekme) : o === null ? <FinansalEtkiHata kodu={hataKodu} donem={donemEtiket(kod)} onYenile={() => setYenile((n) => n + 1)} /> : icerik(o, ctx, sekme)}
+        {o === undefined ? cerceve(kod, gecmisDetay, sekme) : o === null ? <FinansalEtkiHata kodu={hataKodu} donem={donemEtiket(kod)} onYenile={() => setYenile((n) => n + 1)} /> : icerik(o, ctx, sekme)}
       </div>
     </div>
   );
