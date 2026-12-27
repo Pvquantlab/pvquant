@@ -1,6 +1,6 @@
 {
  "_http": 403,
  "govde": {
-  "detail": "admin gerekli"
+  "detail": "bu işlem için Yönetici rolü gerekir"
  }
 }

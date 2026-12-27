@@ -148,7 +148,7 @@ export function kararHataMetni(e: unknown): string {
   const kod = typeof durum === "number" ? durum : /^\s*403\b/.test(m) ? 403 : /^\s*409\b/.test(m) ? 409 : undefined;
   if (/kaydı açan kişi onaylayamaz/.test(m)) return "Bu kaydı siz açtınız; kaydı açan kişi kendi kaydını onaylayamaz ya da reddedemez. Kararı başka bir yönetici vermeli. Kayıt o zamana kadar onay bekler; bekleyen kayıtla dağılım sözleşmeye dayalı sayılmaz, varsayımsal olarak gösterilir. Kaydı isterseniz geri çekebilirsiniz.";
   if (/yalnız açan kişi geri çekebilir/.test(m)) return "Bekleyen kaydı yalnız açan kişi geri çekebilir. Yöneticiyseniz kaydı onaylayabilir ya da reddedebilirsiniz.";
-  if (/admin (rolü )?gerekli/.test(m)) return "Onay ve ret yalnız yönetici rolündedir. Kaydı bir yöneticinin karara bağlaması gerekir; kaydı siz açtıysanız geri çekebilirsiniz.";
+  if (/admin (rolü )?gerekli|Yönetici rolü gerekir/.test(m)) return "Onay ve ret yalnız yönetici rolündedir. Kaydı bir yöneticinin karara bağlaması gerekir; kaydı siz açtıysanız geri çekebilirsiniz.";
   if (kod === 403) return "Bu işlem için yetkiniz yok; onay ve ret yöneticinin, geri çekme kaydı açanındır.";
   if (kod === 409) return "Kayıt artık onay beklemiyor.";
   return m.replace(/^\d{3}\s*/, "").replace(/\s*\([A-Z]{1,2}-\d+\)\s*$/, "") || "İşlem yapılamadı.";

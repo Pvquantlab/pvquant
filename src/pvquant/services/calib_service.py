@@ -11,6 +11,7 @@ from pvquant.services.ingest_service import scada_oku
 from pvquant.io.scada import SCADAData
 from pvquant.io.meteo import OpenMeteoClient, OpenMeteoError
 from pvquant.pipeline.calibration import calibrate_from_scada
+from pvquant.pipeline.kalibrasyon_uyari import uyarilari_cevir   # YH-012: çekirdeğin ASCII uyarıları kayda ve ekrana Türkçe gider
 from pvquant.services.plant_spec_service import params_json, plant_spec_kur
 from pvquant.pipeline.forecast import PlantSpec
 from pvquant.pipeline.hybrid_ui import run_hybrid_training, session_ozeti
@@ -882,7 +883,7 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
                                                       holdout.get("holdout_kirpma_saat", 0), plant.get("ac_limit_kw"))   # B4
     sonuc = {
         "mode": "B", "eta_bos": cr.eta_bos, "bg": cr.bg,
-        "warnings": list(cr.warnings or []) + kimlik_uyari + ([holdout["kirpma_uyari"]] if holdout.get("kirpma_uyari") else []),
+        "warnings": uyarilari_cevir(list(cr.warnings or [])) + kimlik_uyari + ([holdout["kirpma_uyari"]] if holdout.get("kirpma_uyari") else []),
         "n_valid_hours": cr.n_valid_hours, "meteo": None,   # M2: aşağıda doldurulur
     }
     # ── 1. G2-C1 (C2-8) / B2: Mod B kalite kapısı ÖNCE — düşerse HİÇBİR kalibrasyon kaydı yazılmaz (mevcut aktif kalibrasyon korunur), sebep döner.
@@ -920,7 +921,7 @@ def kalibre_et(tenant_id, plant: dict, hibrit: bool = False, *, pencere: str = "
     gate, hyb, res, artefakt = None, None, None, None
     if not kapi_ok:
         atl = {"mode": "atlandi", "kapi": kapi_neden, "kapi_kaydi": kapi_kaydi, "calibration_id": None, "gate": None, "eta_bos": cr.eta_bos, "bg": cr.bg,
-               "n_valid_hours": cr.n_valid_hours, "warnings": list(cr.warnings or []), "holdout": holdout, "hibrit_hata": None, "artefakt": None, "pencere": pb,
+               "n_valid_hours": cr.n_valid_hours, "warnings": uyarilari_cevir(list(cr.warnings or [])), "holdout": holdout, "hibrit_hata": None, "artefakt": None, "pencere": pb,
                "meteo": meteo_kunye}
         if not hibrit:
             return atl
@@ -1019,7 +1020,7 @@ def aktif_kalibrasyon(tenant_id, plant_id):
 
 def kalibrasyon_ozeti(tenant_id, plant_id):
     """v2.122 — aktif kaydin UI sozlesmesi (JSON-donusur sozluk).
-    UYDURMA YOK: kayit ne tasiyorsa o; uyarilar dahil. Yoksa None."""
+    UYDURMA YOK: kayit ne tasiyorsa o; uyarilar dahil (eski ASCII metin ayni sayiyla Turkce yazilir, YH-012). Yoksa None."""
     r = aktif_kalibrasyon(tenant_id, plant_id)
     if r is None:
         return None
@@ -1037,7 +1038,7 @@ def kalibrasyon_ozeti(tenant_id, plant_id):
         # Faz 0 P0-04 (C4-1): örneklem dışı ölçüm (eski kayıtlarda yok → None; UI «—» ve not)
         "degerlendirme": q.get("degerlendirme"), "mape_holdout": q.get("mape_holdout_pct"), "wmape_holdout": q.get("wmape_holdout_pct"),
         "holdout_saat": q.get("holdout_saat"), "holdout_bas": q.get("holdout_bas"), "holdout_bit": q.get("holdout_bit"), "holdout_not": q.get("holdout_not"),
-        "uyarilar": q.get("warnings") or [],
+        "uyarilar": uyarilari_cevir(q.get("warnings")),   # YH-012: eski kayıttaki ASCII'ye indirgenmiş uyarı okunurken çevrilir (kayıt değişmez)
         # 08.12 M2: meteo künyesi (plan istenen + gerçekleşen kaynaklar/kapsama/geri dönüş/atıf) ve dönem sınıfı; eski kayıtlarda yok → None
         "meteo": q.get("meteo"), "pencere": q.get("pencere"),
     }
