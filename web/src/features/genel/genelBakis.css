@@ -8,6 +8,10 @@
 /* ---------------------------------------------------------------- 1) kök, satır yardımcısı, öncelik satırı */
 .ui.gbr { min-width: 0; }
 .ui.gbr .gbr-satir { display: block; }
+/* YH-010: bant tutarının niteliği (hesap durumu, senaryo rozetleri) tutarla aynı satırda; hücre darsa rozetler tutarın hemen altına, durum satırının üstüne iner */
+.ui.gbr .gbr-tutar-satir { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 2px; white-space: normal; }
+.ui.gbr .gbr-tutar { white-space: nowrap; }
+.ui.gbr .gbr-nitelik { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .ui.gbr .gbr-dilim-uyari { margin-bottom: 12px; font-size: var(--tr-ikincil); color: var(--uyari-metin); }
 /* öncelik satırı: yalnız dar ekranda (≤ 900 px) ve risk dikkat ya da kritik iken; geniş ekranda aynı madde özet bandının son hücresindedir */
 .ui.gbr .gbr-oncelik { display: none; }

@@ -8,7 +8,7 @@ import { AdimHatti } from "../../ui/AdimHatti";
 import { Dugme } from "../../ui/Dugme";
 import { Durum as DurumNoktasi, OzetBandi, OzetOlcut, type DurumTonu } from "../../ui/Ozet";
 import { Bolum, Dipnot, OkBaglanti, RaporYapragi } from "../../ui/Rapor";
-import { Rozet as DurumEtiketi } from "../../ui/Rozet";
+import { Rozet as DurumEtiketi, type RozetTonu } from "../../ui/Rozet";
 import { Tablo } from "../../ui/Tablo";
 import { HESAP_DURUMU, TAHMIN_ETIKETI, gunKapsamiNotu, hizmetDurumu } from "../../lib/durum";
 import { gucOlcekli, zamanTr, yuzdeTr } from "../../lib/bicim";
@@ -76,11 +76,26 @@ function Rozet({ durum, etiket }: { durum: string; etiket?: string }) {
 /** UI01: «65,4 MWh» / «4.868.300 TL» → değer ve birim ayrı kesim (birim küçük ve soluk yazılır). Biçim enerjiTr / tlTr ile aynıdır; tire tek başına kalır. */
 const parca = (m: string): [string, string] => { const i = Math.max(m.lastIndexOf(" "), m.lastIndexOf("\u00a0")); return i > 0 ? [m.slice(0, i), m.slice(i + 1)] : [m, ""]; };   // tlTr birimi bölünmez boşlukla yazar; ikisi de ayraç
 const birimli = (m: string): ReactNode => { const [dg, birim] = parca(m); return birim ? <>{dg}<small> {birim}</small></> : dg; };
+/** YH-010 (kapsamlı ürün denetimi G1-B13): bant tutarının niteliği — kaydın hesap durumu (sözlük: lib/durum HESAP_DURUMU) ve nitelik adı (uçtan).
+ *  Bölüm başlığının altındaki «dönem · hesap durumu, nitelik · saat» satırıyla AYNI alanlardan üretilir; burada eşik ya da hesap yoktur. */
+type FinansSonuc = NonNullable<GenelBakisT["finans"]["son_sonuc"]>;
+type Nitelik = { metin: string; ton?: RozetTonu; bilgi?: string };
+function finansNiteligi(fs: FinansSonuc): Nitelik[] {
+  const out: Nitelik[] = [];
+  const hd = fs.hesap_durumu ? HESAP_DURUMU[fs.hesap_durumu] : undefined;
+  if (fs.hesap_durumu) out.push({
+    metin: hd?.etiket ?? fs.hesap_durumu,
+    ton: hd?.sinif.includes("rozet-ok") ? "ok" : hd?.sinif.includes("rozet-uyari") ? "uyari" : undefined, bilgi: hd?.aciklama });
+  if (fs.nitelik_ad && !out.some((n) => n.metin.toLocaleLowerCase("tr-TR") === fs.nitelik_ad!.toLocaleLowerCase("tr-TR"))) out.push({ metin: fs.nitelik_ad });
+  return out;
+}
 /** Özet bandı hücresi: etiket · sayı (birim ayrı kesim) · «durum · bağlam» satırı · dönem satırı (`capa`) ve varsa kırılım satırı (çocuk).
  *  Dikkat ve kritik hücrenin tepesindeki 3 px durum çizgisi aynı durum kodundan gelir; durum sözcüğü kendi satırını kaplamaz, bağlamla aynı satırdadır. */
-function Olcut({ etiket, deger, durum, durumEtiketi, ek, capa, children }: { etiket: string; deger: string; durum: string; durumEtiketi?: string; ek?: ReactNode; capa: ReactNode; children?: ReactNode }) {
+function Olcut({ etiket, deger, durum, durumEtiketi, ek, capa, nitelik, children }: { etiket: string; deger: string; durum: string; durumEtiketi?: string; ek?: ReactNode; capa: ReactNode;
+  /** YH-010: tutarın niteliği (rozetler) — tutarla aynı satırda; hücre darsa tutarın hemen altına, durum satırının üstüne iner */ nitelik?: ReactNode; children?: ReactNode }) {
   const [dg, birim] = parca(deger);
-  return <OzetOlcut etiket={etiket} deger={dg} birim={birim || undefined} ton={durumTonu(durum)}
+  return <OzetOlcut etiket={etiket}
+    deger={nitelik ? <span className="gbr-tutar-satir"><span className="gbr-tutar">{dg}{birim && <small> {birim}</small>}</span><span className="gbr-nitelik">{nitelik}</span></span> : dg} birim={nitelik ? undefined : birim || undefined} ton={durumTonu(durum)}
     durum={<><Durum durum={durum} etiket={durumEtiketi} />{ek && <>{"\u00a0· "}{ek}</>}</>}
     alt={<><span className="gbr-satir">{capa}</span>{children && <span className="gbr-satir">{children}</span>}</>} />;
 }
@@ -130,6 +145,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
   const ayniRisk = f.eylem ? r.liste.find((x) => x.kod === "mutabakat" && x.ayrinti === f.eylem) : undefined;
   // UI01 v2: finans bölümünün açıklaması — dönem · hesap durumu, nitelik · hesap anı (tutar özet bandında). Hesaplanamıyorsa yalnız dönem
   const fs = f.son_sonuc;
+  const fsNitelik = fs && !f.hesaplanamiyor ? finansNiteligi(fs) : [];   // YH-010: tutarın niteliği bantta tutarın yanında
   const finansAlt = !fs ? "kayıtlı sonuç yok" : f.hesaplanamiyor ? `son kayıtlı dönem: ${donemEtiket(fs.donem_kodu)}`
     : kalemler(donemEtiket(fs.donem_kodu), [fs.hesap_durumu ? HESAP_DURUMU[fs.hesap_durumu]?.etiket ?? fs.hesap_durumu : null, fs.nitelik_ad].filter(Boolean).join(", "), saatTr(fs.hesap_zamani));
   const saatOran = b.beklenen_saat > 0 ? Math.min(100, Math.round((b.gerceklesen_saat / b.beklenen_saat) * 100)) : null;
@@ -163,6 +179,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
         <Olcut etiket={OZET_ETIKET[1]} deger={enerjiTr(y.beklenen_kwh)} durum={y.durum} durumEtiketi={programOzeti(y, eksikler) ?? y.etiket}
           capa={yKapsam ?? (y.beklenen_kwh == null ? "son tahmin yarını kapsamıyor" : `${gunTr(y.donem)} · yarın beklenen`)} />
         <Olcut etiket={OZET_ETIKET[2]} deger={f.hesaplanamiyor || !f.son_sonuc ? "—" : tlTr(f.son_sonuc.tutar_tl)} durum={f.durum} durumEtiketi={f.etiket}
+          nitelik={fsNitelik.length > 0 && fsNitelik.map((n) => <DurumEtiketi key={n.metin} ton={n.ton} title={n.bilgi}>{n.metin}</DurumEtiketi>)}
           capa={!f.son_sonuc ? "kayıtlı sonuç yok" : f.hesaplanamiyor ?? `${donemEtiket(f.son_sonuc.donem_kodu)} · tahmini, net`}>
           {!f.hesaplanamiyor && f.son_sonuc && f.son_sonuc.alacak_tl != null && f.son_sonuc.borc_tl != null && kalemler(`alacak ${tlTr(f.son_sonuc.alacak_tl)}`, `borç ${tlTr(f.son_sonuc.borc_tl)}`)}</Olcut>
         <Olcut etiket={OZET_ETIKET[3]} deger={`${sayiTr(r.adet)} madde`} durum={r.durum} durumEtiketi={r.etiket} ek="seçili santralde"

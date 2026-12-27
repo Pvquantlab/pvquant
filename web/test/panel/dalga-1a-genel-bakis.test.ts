@@ -54,3 +54,21 @@ test("Genel bakış: «Finansal etkiyi aç» bağlantısı kaydın dönemini ta�
   assert.match(s, /<OkBag sayfa=\{f\.baglanti\} donem=\{fs\?\.donem_kodu\} ad="Finansal etkiyi aç" git=\{git\} \/>/, "bandın (kaydın) dönemi bağlantıya verilir");
   assert.match(s, /if \(donem\) \{ const l = window\.location; history\.replaceState\(history\.state, "", donemAdresi\(l\.pathname, l\.search, l\.hash, donem\)\); \}/, "dönem adrese sayfa geçişinden önce yazılır");
 });
+
+test("bant: tutarın niteliği (hesap durumu, senaryo) rozet olarak tutarın yanında; bölümdeki satır ve «tahmini, net» yerinde", () => {
+  const s = oku("features/genel/GenelBakis.tsx");
+  // rozetler kaydın kendi alanlarından: hesap durumu sözlükten (lib/durum HESAP_DURUMU), nitelik adı uçtan — bölüm başlığının altındaki satırla aynı alanlar
+  assert.match(s, /function finansNiteligi\(fs: FinansSonuc\): Nitelik\[\] \{/);
+  assert.match(s, /const hd = fs\.hesap_durumu \? HESAP_DURUMU\[fs\.hesap_durumu\] : undefined;/);
+  assert.match(s, /metin: hd\?\.etiket \?\? fs\.hesap_durumu,/, "sözlükte olmayan durum kodu olduğu gibi yazılır (uydurma yok)");
+  assert.match(s, /if \(fs\.nitelik_ad && !out\.some\(\(n\) => n\.metin\.toLocaleLowerCase\("tr-TR"\) === fs\.nitelik_ad!\.toLocaleLowerCase\("tr-TR"\)\)\) out\.push\(\{ metin: fs\.nitelik_ad \}\);/, "aynı sözcük iki kez yazılmaz");
+  assert.match(s, /const fsNitelik = fs && !f\.hesaplanamiyor \? finansNiteligi\(fs\) : \[\];/, "hesaplanamıyorsa ya da kayıt yoksa rozet yok (tutar da tiredir)");
+  assert.match(s, /nitelik=\{fsNitelik\.length > 0 && fsNitelik\.map\(\(n\) => <DurumEtiketi key=\{n\.metin\} ton=\{n\.ton\} title=\{n\.bilgi\}>\{n\.metin\}<\/DurumEtiketi>\)\}/, "bant hücresine rozet olarak verilir");
+  assert.match(s, /<span className="gbr-tutar-satir"><span className="gbr-tutar">\{dg\}\{birim && <small> \{birim\}<\/small>\}<\/span><span className="gbr-nitelik">\{nitelik\}<\/span><\/span>/, "rozet tutarla aynı satır kabında");
+  // dokunulmayanlar: bölümdeki «dönem · kısmi hesap, senaryo · saat» satırı ve banttaki «dönem · tahmini, net» satırı
+  assert.match(s, /: kalemler\(donemEtiket\(fs\.donem_kodu\), \[fs\.hesap_durumu \? HESAP_DURUMU\[fs\.hesap_durumu\]\?\.etiket \?\? fs\.hesap_durumu : null, fs\.nitelik_ad\]\.filter\(Boolean\)\.join\(", "\), saatTr\(fs\.hesap_zamani\)\);/);
+  assert.match(s, /`\$\{donemEtiket\(f\.son_sonuc\.donem_kodu\)\} · tahmini, net`/);
+  const css = oku("features/genel/genelBakis.css");
+  assert.match(css, /\.ui\.gbr \.gbr-tutar-satir \{ display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 2px; white-space: normal; \}/, "sığmazsa rozetler tutarın altına iner");
+  assert.match(css, /\.ui\.gbr \.gbr-tutar \{ white-space: nowrap; \}/, "tutar ve birimi bölünmez");
+});
