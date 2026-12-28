@@ -73,7 +73,7 @@ KIMLIKSIZ_BEKLENEN = {
 # viewer'ın yazabildiği (belgeli) müşteri uçları: kendi hesabı + Ş13
 VIEWER_YAZMA_BELGELI = {
     "/v1/oturum/yenile", "/v1/parola", "/v1/iki-adim/baslat", "/v1/iki-adim/dogrula", "/v1/iki-adim", "/v1/iki-adim/kapat",
-    "/v1/iki-adim/kurtarma-kodlari", "/v1/iki-adim/kurtarma-yenile", "/v1/plants/{plant_id}/alarmlar/{alarm_id}/okundu", "/v1/plants/{plant_id}/fizik-terimleri/onizle",
+    "/v1/iki-adim/kurtarma-kodlari", "/v1/iki-adim/kurtarma-yenile", "/v1/plants/{plant_id}/fizik-terimleri/onizle",   # Paket 1b (28.12.2026): alarm «okundu» Editör / Yönetici kapısına alındı
     "/v1/plants/{plant_id}/scada/preview",
 }
 

@@ -53,7 +53,7 @@ test("YH-037: «Kaydet» kararı — gerekçe yoksa hata, güç boşsa önce ona
 });
 
 test("YH-037: form kurallara bağlı — öneri seçili gelmez, onay satırı ve düğme adı, sütun adı; sunucuya giden alanlar aynı", () => {
-  assert.match(sayfa, /import \{ GEREKCE_TEYIT_NOTU, SORUMLULUK_SUTUNU, TAM_TESIS_DUGMESI, gerekceSecenekleri, gucOku, kayitKarari \} from "\.\.\/\.\.\/lib\/olayForm";/);
+  assert.match(sayfa, /import \{ GEREKCE_TEYIT_NOTU, SORUMLULUK_SUTUNU, TAM_TESIS_DUGMESI, gerekceSecenekleri, gucOku, kayitKarari, mwOku \} from "\.\.\/\.\.\/lib\/olayForm";/);
   // eski sessiz varsayılanlar yok
   assert.doesNotMatch(sayfa, /value=\{form\.gerekce \|\| kural\.gerekce/, "gerekçe önerisi seçili gelmez");
   assert.doesNotMatch(sayfa, /gerekce: k\?\.gerekce \?\? ""/, "tür değişince öneri forma yazılmaz");
@@ -62,16 +62,17 @@ test("YH-037: form kurallara bağlı — öneri seçili gelmez, onay satırı ve
   assert.match(sayfa, /gerekceSecenekleri\(o\.gerekceler, kural\.gerekce\)\.map/);
   assert.match(sayfa, /\{kural\?\.eak_dusur && <p className="form-tam form-not">EAK gerekçesi: \{GEREKCE_TEYIT_NOTU\}<\/p>\}/, "teyit notu alanların altında, yalnız kapasiteyi düşüren türde");
   // karar sırası: mevcut doğrulamalardan sonra, gönderimden önce
-  const kaydet = sayfa.slice(sayfa.indexOf("const kaydet = () => {"), sayfa.indexOf("const bildirimGeldi"));
-  assert.match(kaydet, /const karar = kayitKarari\(\{ kapasiteyiDusurur: !!kural\?\.eak_dusur, kwBos: kw === null, gerekce: form\.gerekce, onaylandi: onay !== null, tabanKw: o\?\.eak_bugun\.taban_kw \}\);/);
+  const kaydet = sayfa.slice(sayfa.indexOf("const kaydet = (onayli: boolean) => {"), sayfa.indexOf("const bildirimGeldi"));
+  assert.match(kaydet, /const karar = kayitKarari\(\{ kapasiteyiDusurur: !!kural\?\.eak_dusur, kwBos: kw === null, gerekce: form\.gerekce, onaylandi: onayli, tabanKw: o\?\.eak_bugun\.taban_kw \}\);/);
   assert.match(kaydet, /if \(karar\.tur === "hata"\) \{ setMesaj\(\{ metin: karar\.metin, ton: "hata" \}\); return; \}\s*if \(karar\.tur === "onay"\) \{ setOnay\(karar\.metin\); return; \}/);
   assert.ok(kaydet.indexOf("kayitKarari(") < kaydet.indexOf("api.olayEkle("), "onay, gönderimden önce");
   assert.match(kaydet, /etkilenen_kw: kw,/); assert.match(kaydet, /eak_gerekcesi: kural\?\.eak_dusur \? \(form\.gerekce \|\| null\) : null/);
   // güç değişince onay düşer; onay satırı ve düğmeler
   assert.match(sayfa, /onChange=\{\(e\) => \{ setOnay\(null\); setForm\(\{ \.\.\.form, kw: e\.target\.value \}\); \}\}/);
-  assert.match(sayfa, /\{onay && <p className="form-tam form-not" role="alert"[^>]*>\{onay\}<\/p>\}/);
-  assert.match(sayfa, /<button className="dugme" onClick=\{kaydet\}>\{onay \? TAM_TESIS_DUGMESI : "Kaydet"\}<\/button>/);
-  assert.match(sayfa, /\{onay && <button className="dugme" type="button" onClick=\{\(\) => setOnay\(null\)\}>Vazgeç<\/button>\}/);
+  // Paket 1b (çapraz denetim, 28.12.2026): onay ana düğmeden AYRI — ayrıntısı paket1b-capraz-duzeltme.test.ts
+  assert.match(sayfa, /<button className="dugme" onClick=\{\(\) => kaydet\(false\)\} disabled=\{onay !== null\}>Kaydet<\/button>/);
+  assert.match(sayfa, /<button className="dugme" type="button" onClick=\{\(\) => kaydet\(true\)\}>\{TAM_TESIS_DUGMESI\}<\/button>/);
+  assert.match(sayfa, /<button className="dugme" type="button" onClick=\{\(\) => setOnay\(null\)\}>Vazgeç<\/button>/);
   assert.equal(TAM_TESIS_DUGMESI, "Tesisin tamamını kaydet");
   // sütun adı
   assert.equal(SORUMLULUK_SUTUNU, "Sorumluluk dışı (hesaptan çıkarılır)");
@@ -94,7 +95,7 @@ test("YH-037: güç alanı Türkçe okunur — alanın kendi örneği «1.500» 
   assert.equal(gucOku(""), null); assert.equal(gucOku("   "), null);
   assert.equal(gucOku("abc"), undefined); assert.equal(gucOku("1.50.0"), undefined);
   // sayfa yerel okuyucu yerine bunu kullanır (güç ve talimat miktarı)
-  assert.match(sayfa, /const sayiOku = gucOku;/);
+  assert.match(sayfa, /const kw = gucOku\(form\.kw\);/); assert.match(sayfa, /const talimatMw = mwOku\(form\.talimatMw\);/);   // Paket 1b: MW alanı ayrı okuyucu
   assert.doesNotMatch(sayfa, /Number\(x\.includes\(","\)/);
   assert.match(sayfa, /placeholder="ör\. 1\.500" value=\{form\.kw\}/);
 });

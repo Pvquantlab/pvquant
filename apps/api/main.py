@@ -1262,8 +1262,9 @@ class KuralIstek(BaseModel):
 
 
 @app.post("/v1/plants/{plant_id}/alarmlar/{alarm_id}/okundu")
-def alarm_okundu(plant_id: str, alarm_id: str, claims=Depends(gecerli_kullanici)):
-    """v2.265 — okundu (kim/ne zaman). Her oturum kullanıcısı işaretleyebilir."""
+def alarm_okundu(plant_id: str, alarm_id: str, claims=Depends(yazma_yetkisi())):
+    """v2.265 — okundu (kim/ne zaman). Paket 1b (28.12.2026): okundu işareti kiracının ortak kaydını değiştirir (herkes için «okundu» olur);
+    salt okunur tutarlılığı için atama gibi Editör / Yönetici işidir. İzleyici ve görüntüleme oturumu 403 alır."""
     from pvquant.services import alarm_service
     if not alarm_service.okundu(claims["tenant_id"], plant_id, alarm_id, claims["sub"]):
         raise HTTPException(404, "alarm yok")
@@ -1712,8 +1713,10 @@ def portfoy(claims=Depends(gecerli_kullanici)):
     return yanit_onbellegi.getir_kiraci(claims["tenant_id"], f"portfoy?bugun={_pf_gun(None)}", lambda: portfoy_service.ozet(claims["tenant_id"]), ttl_sn=300)
 
 
-def _kgup_yaniti(tenant_id: str, plant_id: str, gun: str | None, kantil: str, fmt: str, indiren=None):
-    """v2.260/v2.264 — panel ve dış API'nin ortak KGÜP gövdesi. v2.502: CSV indirme arşive yazılır (kgup_arsiv_service; aynı içerik yeni sürüm açmaz)."""
+def _kgup_yaniti(tenant_id: str, plant_id: str, gun: str | None, kantil: str, fmt: str, indiren=None, arsivle: bool = True):
+    """v2.260/v2.264 — panel ve dış API'nin ortak KGÜP gövdesi. v2.502: CSV indirme arşive yazılır (kgup_arsiv_service; aynı içerik yeni sürüm açmaz).
+    Paket 1b (28.12.2026): `arsivle=False` (izleyici rolü) dosyayı AYNI baytlarla verir ama sürüm arşivine kayıt yazmaz — salt okunur rol
+    «bildirim sürümü» üretemez. Denetim izi yine yazılır (kim, neyi indirdi)."""
     from datetime import date, timedelta
 
     from pvquant.services import kgup_service, plant_service
@@ -1740,11 +1743,19 @@ def _kgup_yaniti(tenant_id: str, plant_id: str, gun: str | None, kantil: str, fm
         from pvquant.ext.turkiye.kgup import EAK_KOLONLAR
         r_eak = {**r, "csv": r["eak_csv"], "bom": False, "dosya_adi": r["eak_dosya_adi"], "sha256": r["eak_sha256"], "kantil": "eak",
                  "toplam_mwh": None, "sablon": {"durum": "TPYS EAK.csv", "kolonlar": list(EAK_KOLONLAR)}}
+        if not arsivle:   # Paket 1b: izleyici — dosya verilir, arşive sürüm yazılmaz
+            _denetim.kaydet("musteri", "eak_indir", aktor_id=indiren, tenant_id=tenant_id, nesne_tur="plant", nesne_id=row["id"],
+                            ayrinti={"gun": g.isoformat(), "surum": None, "yeni_surum": False, "arsivlenmedi": "izleyici", "kanal": "panel" if indiren else "api"})
+            return Response(content=kgup_arsiv_service.baytlar(r_eak), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": _indirme_basligi(r["eak_dosya_adi"])})
         arsiv = kgup_arsiv_service.kaydet(tenant_id, str(row["id"]), r_eak, indiren=indiren, kaynak="eak")
         _denetim.kaydet("musteri", "eak_indir", aktor_id=indiren, tenant_id=tenant_id, nesne_tur="plant", nesne_id=row["id"],   # v2.516 (#7)
                         ayrinti={"gun": g.isoformat(), "surum": arsiv["surum"], "yeni_surum": bool(arsiv.get("yeni")), "kanal": "panel" if indiren else "api"})
         return Response(content=kgup_arsiv_service.baytlar(r_eak), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": _indirme_basligi(r["eak_dosya_adi"]), "X-PVQ-Surum": str(arsiv["surum"]), "X-PVQ-SHA256": arsiv["sha256"]})
+    if not arsivle:   # Paket 1b: izleyici — dosya verilir, arşive sürüm yazılmaz
+        _denetim.kaydet("musteri", "kgup_indir", aktor_id=indiren, tenant_id=tenant_id, nesne_tur="plant", nesne_id=row["id"],
+                        ayrinti={"gun": g.isoformat(), "kantil": kantil, "surum": None, "yeni_surum": False, "arsivlenmedi": "izleyici", "kanal": "panel" if indiren else "api"})
+        return Response(content=kgup_arsiv_service.baytlar(r), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": _indirme_basligi(r["dosya_adi"])})
     arsiv = kgup_arsiv_service.kaydet(tenant_id, str(row["id"]), r, indiren=indiren)   # v2.502: değiştirilemez sürüm kaydı
     _denetim.kaydet("musteri", "kgup_indir", aktor_id=indiren, tenant_id=tenant_id, nesne_tur="plant", nesne_id=row["id"],   # v2.516 (#7)
                     ayrinti={"gun": g.isoformat(), "kantil": kantil, "surum": arsiv["surum"], "yeni_surum": bool(arsiv.get("yeni")), "kanal": "panel" if indiren else "api"})
@@ -1779,7 +1790,8 @@ def _kgup_dosyasi_uret(plant_id: str, gun: str | None = None, kantil: str = "p50
     """v2.260 — KGÜP saatlik program (D-1 15:30 öncesi koşudan). fmt=csv → TPYS CSV eki (arşive yazılır); fmt=json → önizleme."""
     if fmt == "csv" and claims.get("temsil"):   # Faz 9 F9-E05: CSV indirme arşive yeni sürüm yazar — görüntüleme (temsil) oturumu salt okunur
         raise HTTPException(403, "görüntüleme oturumu salt okunur")
-    return _kgup_yaniti(claims["tenant_id"], plant_id, gun, kantil, fmt, indiren=claims.get("sub"))
+    # Paket 1b: arşive sürüm yazmak bir yazma işidir — yalnız Editör / Yönetici. İzleyici dosyayı indirir, sürüm kaydı açılmaz
+    return _kgup_yaniti(claims["tenant_id"], plant_id, gun, kantil, fmt, indiren=claims.get("sub"), arsivle=claims.get("role") in ("editor", "admin"))
 
 
 @app.get("/v1/plants/{plant_id}/kgup/surumler")
@@ -1787,7 +1799,7 @@ def kgup_surumler(plant_id: str, gun: str | None = None, n: int = 30, claims=Dep
     """v2.502 (F-06) — indirilen KGÜP dosyalarının sürüm geçmişi (yeni → eski); kayıt değiştirilemez."""
     from datetime import date as _d
 
-    from pvquant.services import kgup_arsiv_service, plant_service
+    from pvquant.services import alarm_service, kgup_arsiv_service, plant_service
     if plant_service.getir(claims["tenant_id"], plant_id) is None:
         raise HTTPException(404, "santral yok")
     if not (1 <= n <= 200):
@@ -1796,7 +1808,9 @@ def kgup_surumler(plant_id: str, gun: str | None = None, n: int = 30, claims=Dep
         g = _d.fromisoformat(gun) if gun else None
     except ValueError:
         raise HTTPException(422, "gun YYYY-MM-DD olmalı")
-    return {"surumler": kgup_arsiv_service.listele(claims["tenant_id"], plant_id, g, n)}
+    surumler = kgup_arsiv_service.listele(claims["tenant_id"], plant_id, g, n)
+    # Paket 1b: izleyici, dosyayı indiren kişinin e-postasını görmez («ekip üyesi»)
+    return {"surumler": surumler if alarm_service.ekibi_gorur(claims.get("role")) else kgup_arsiv_service.indireni_gizle(surumler)}
 
 
 @app.post("/v1/plants/{plant_id}/kgup/bildirilen")

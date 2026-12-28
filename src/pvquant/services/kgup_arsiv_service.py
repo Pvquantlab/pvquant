@@ -131,6 +131,13 @@ def kiyas(tenant_id, plant_id, gun: date) -> dict:
     return out
 
 
+def indireni_gizle(surumler: list[dict]) -> list[dict]:
+    """Paket 1b (28.12.2026): izleyici rolü sürüm geçmişinde dosyayı İNDİREN kişinin e-postasını görmez — yerine «ekip üyesi». Kişi yoksa
+    (dış API ile indirme) alan boş kalır; sürüm, zaman, özet ve dosya bilgisi aynı. Girdi değiştirilmez. YH-033 ile aynı kural."""
+    from pvquant.services.alarm_service import EKIP_UYESI
+    return [{**s, "indiren": EKIP_UYESI if s.get("indiren") else s.get("indiren")} for s in surumler]
+
+
 def listele(tenant_id, plant_id, gun: date | None = None, n: int = 30) -> list[dict]:
     """Sürüm geçmişi (yeni → eski). gun verilirse yalnız o teslim günü."""
     with tenant_baglami(tenant_id) as s:

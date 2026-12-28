@@ -8,7 +8,7 @@ import { Kart, Kpi, Sayfa, sayiTr, SayfaIskeleti } from "./parcalar";
 import { Meta } from "../../lib/Meta";
 import { tarihBicimi } from "../../lib/bicim";
 import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
-import { GEREKCE_TEYIT_NOTU, SORUMLULUK_SUTUNU, TAM_TESIS_DUGMESI, gerekceSecenekleri, gucOku, kayitKarari } from "../../lib/olayForm";   // YH-037: güvenli varsayılanlar
+import { GEREKCE_TEYIT_NOTU, SORUMLULUK_SUTUNU, TAM_TESIS_DUGMESI, gerekceSecenekleri, gucOku, kayitKarari, mwOku } from "../../lib/olayForm";   // YH-037: güvenli varsayılanlar
 
 /** v2.521 (P1a) — Olay kaydı: planlı bakım, arıza, talimat (YAL/YAT), acil durum kesmesi, şebeke kesintisi, hasar. Kayıt santralın kendi
  *  kaydıdır; TPYS Arıza ve Bakım bildirimi ve Dâhilî Bilgi Platformu açıklaması ayrıca yapılır. Tüketiciler sunucuda: EAK dosyası (saatlik
@@ -22,7 +22,7 @@ const sureTr = (bas: string, bit: string | null) => { const ms = (bit ? new Date
 const yerelSimdi = () => { const d = new Date(); d.setSeconds(0, 0); const z = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
 const EVRE: Record<string, string> = { planli: "planlı", suruyor: "sürüyor", bitti: "bitti", iptal: "geçersiz" };
-const sayiOku = gucOku;   // YH-037: «1.500» = 1500 (binlik nokta); eski yerel okuyucu 1,5 sayıyordu
+// YH-037 + Paket 1b: güç (kW) alanında «1.500» = 1500 (binlik nokta), «0.500» = 0,5; talimat (MW) alanında «1.500» = 1,5 (lib/olayForm)
 const sol = { textAlign: "left" as const };
 
 export function Olaylar({ plantId }: { plantId: string }) {
@@ -37,18 +37,21 @@ export function Olaylar({ plantId }: { plantId: string }) {
   const canli = useRef(0);   // 16.11 gezinme hızı — yarış koruması: son çağrı kazanır
   const yukle = () => { const n = ++canli.current; return api.olaylar(plantId, gun).then((v) => { if (n === canli.current) setO(v); }, () => { if (n === canli.current) setO(null); }); };
   useEffect(() => { setO(undefined); void yukle(); }, [plantId, ds, gun]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setOnay(null); }, [plantId]);   // Paket 1b: santral değişince açık onay özeti başka santrale taşınmaz
   const kural = o?.turler.find((t) => t.kod === form.tur);
   const hata = (e: unknown) => setMesaj({ metin: String((e as Error).message ?? e), ton: "hata" });
-  const kaydet = () => {
+  /** `onayli`: yalnız onay satırındaki AYRI düğme true gönderir. Ana «Kaydet» her zaman false ile çağrılır ve onay açıkken pasiftir;
+   *  böylece çift tıklama özeti atlayamaz (Paket 1b). */
+  const kaydet = (onayli: boolean) => {
     setMesaj(null);
-    const kw = sayiOku(form.kw);
+    const kw = gucOku(form.kw);
     if (kw === undefined) { setMesaj({ metin: "Devre dışı güç sayı olmalı (kW); boş bırakılırsa tesisin tamamı sayılır.", ton: "hata" }); return; }
     if (!form.baslangic) { setMesaj({ metin: "Başlangıç saati gerekli.", ton: "hata" }); return; }
     if (form.bitis && form.bitis <= form.baslangic) { setMesaj({ metin: "Bitiş, başlangıçtan sonra olmalı.", ton: "hata" }); return; }
-    const talimatMw = sayiOku(form.talimatMw);
+    const talimatMw = mwOku(form.talimatMw);
     if (talimatMw === undefined || (talimatMw != null && talimatMw <= 0)) { setMesaj({ metin: "Talimat miktarı 0'dan büyük sayı olmalı (MW); bilinmiyorsa boş bırakın.", ton: "hata" }); return; }
     // YH-037: kapasiteyi düşüren türde gerekçe açıkça seçilir; güç boşsa önce özet gösterilir, ikinci tıklama kaydeder
-    const karar = kayitKarari({ kapasiteyiDusurur: !!kural?.eak_dusur, kwBos: kw === null, gerekce: form.gerekce, onaylandi: onay !== null, tabanKw: o?.eak_bugun.taban_kw });
+    const karar = kayitKarari({ kapasiteyiDusurur: !!kural?.eak_dusur, kwBos: kw === null, gerekce: form.gerekce, onaylandi: onayli, tabanKw: o?.eak_bugun.taban_kw });
     if (karar.tur === "hata") { setMesaj({ metin: karar.metin, ton: "hata" }); return; }
     if (karar.tur === "onay") { setOnay(karar.metin); return; }
     setOnay(null);
@@ -105,10 +108,14 @@ export function Olaylar({ plantId }: { plantId: string }) {
             <label className="girdi-etiket">Açıklama (isteğe bağlı)<input className="girdi" maxLength={500} placeholder="ör. invertör 3 arızası" value={form.neden} onChange={(e) => setForm({ ...form, neden: e.target.value })} /></label>
             <label className="girdi-etiket">Belge / tutanak no (isteğe bağlı)<input className="girdi" maxLength={500} placeholder="ör. servis raporu SR-1182" value={form.kanit} onChange={(e) => setForm({ ...form, kanit: e.target.value })} /></label>
             {kural?.eak_dusur && <p className="form-tam form-not">EAK gerekçesi: {GEREKCE_TEYIT_NOTU}</p>}   {/* alanların altında tam satır: seçici öteki girdilerle aynı hizada kalır */}
-            {onay && <p className="form-tam form-not" role="alert" style={{ color: "var(--uyari-metin)" }}>{onay}</p>}
-            <div className="form-tam dugme-sira"><button className="dugme" onClick={kaydet}>{onay ? TAM_TESIS_DUGMESI : "Kaydet"}</button>
-              {onay && <button className="dugme" type="button" onClick={() => setOnay(null)}>Vazgeç</button>}
+            <div className="form-tam dugme-sira"><button className="dugme" onClick={() => kaydet(false)} disabled={onay !== null}>Kaydet</button>
               {mesaj && <span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span>}</div>
+            {/* Paket 1b: onay, ana düğmenin ALTINDA ve kendi düğmesiyle — «Kaydet» yerinde ve pasif kalır; çift tıklama özeti atlayamaz */}
+            {onay && <div className="form-tam" role="alert">
+              <p className="form-not" style={{ color: "var(--uyari-metin)", margin: "0 0 8px" }}>{onay}</p>
+              <div className="dugme-sira"><button className="dugme" type="button" onClick={() => kaydet(true)}>{TAM_TESIS_DUGMESI}</button>
+                <button className="dugme" type="button" onClick={() => setOnay(null)}>Vazgeç</button></div>
+            </div>}
           </div>
           </RolAlani>
           {kural && <p className="form-not t-ikincil" style={{ marginTop: 10 }}><b>{kural.etiket}:</b> {kural.not}.</p>}
