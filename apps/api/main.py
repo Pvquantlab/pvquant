@@ -1713,6 +1713,18 @@ def portfoy(claims=Depends(gecerli_kullanici)):
     return yanit_onbellegi.getir_kiraci(claims["tenant_id"], f"portfoy?bugun={_pf_gun(None)}", lambda: portfoy_service.ozet(claims["tenant_id"]), ttl_sn=300)
 
 
+def _arsiv_izi(arsiv: dict | None) -> dict:
+    """Paket 1b: KGÜP / EAK indirme denetim izinin sürüm alanları. Arşive yazılmadıysa (izleyici) sürüm boş ve nedeni açık."""
+    if arsiv is None:
+        return {"surum": None, "yeni_surum": False, "arsivlenmedi": "izleyici"}
+    return {"surum": arsiv["surum"], "yeni_surum": bool(arsiv.get("yeni"))}
+
+
+def _arsiv_basliklari(arsiv: dict | None) -> dict:
+    """Paket 1b: sürüm başlıkları yalnız arşive yazılan indirmede döner (sürüm açılmadıysa söylenecek sürüm yoktur)."""
+    return {} if arsiv is None else {"X-PVQ-Surum": str(arsiv["surum"]), "X-PVQ-SHA256": arsiv["sha256"]}
+
+
 def _kgup_yaniti(tenant_id: str, plant_id: str, gun: str | None, kantil: str, fmt: str, indiren=None, arsivle: bool = True):
     """v2.260/v2.264 — panel ve dış API'nin ortak KGÜP gövdesi. v2.502: CSV indirme arşive yazılır (kgup_arsiv_service; aynı içerik yeni sürüm açmaz).
     Paket 1b (28.12.2026): `arsivle=False` (izleyici rolü) dosyayı AYNI baytlarla verir ama sürüm arşivine kayıt yazmaz — salt okunur rol
@@ -1743,24 +1755,17 @@ def _kgup_yaniti(tenant_id: str, plant_id: str, gun: str | None, kantil: str, fm
         from pvquant.ext.turkiye.kgup import EAK_KOLONLAR
         r_eak = {**r, "csv": r["eak_csv"], "bom": False, "dosya_adi": r["eak_dosya_adi"], "sha256": r["eak_sha256"], "kantil": "eak",
                  "toplam_mwh": None, "sablon": {"durum": "TPYS EAK.csv", "kolonlar": list(EAK_KOLONLAR)}}
-        if not arsivle:   # Paket 1b: izleyici — dosya verilir, arşive sürüm yazılmaz
-            _denetim.kaydet("musteri", "eak_indir", aktor_id=indiren, tenant_id=tenant_id, nesne_tur="plant", nesne_id=row["id"],
-                            ayrinti={"gun": g.isoformat(), "surum": None, "yeni_surum": False, "arsivlenmedi": "izleyici", "kanal": "panel" if indiren else "api"})
-            return Response(content=kgup_arsiv_service.baytlar(r_eak), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": _indirme_basligi(r["eak_dosya_adi"])})
-        arsiv = kgup_arsiv_service.kaydet(tenant_id, str(row["id"]), r_eak, indiren=indiren, kaynak="eak")
+        # Paket 1b: izleyici (arsivle=False) — dosya aynı baytlarla verilir, arşive sürüm yazılmaz; denetim izi yine yazılır
+        arsiv = kgup_arsiv_service.kaydet(tenant_id, str(row["id"]), r_eak, indiren=indiren, kaynak="eak") if arsivle else None
         _denetim.kaydet("musteri", "eak_indir", aktor_id=indiren, tenant_id=tenant_id, nesne_tur="plant", nesne_id=row["id"],   # v2.516 (#7)
-                        ayrinti={"gun": g.isoformat(), "surum": arsiv["surum"], "yeni_surum": bool(arsiv.get("yeni")), "kanal": "panel" if indiren else "api"})
+                        ayrinti={"gun": g.isoformat(), **_arsiv_izi(arsiv), "kanal": "panel" if indiren else "api"})
         return Response(content=kgup_arsiv_service.baytlar(r_eak), media_type="text/csv; charset=utf-8",
-                        headers={"Content-Disposition": _indirme_basligi(r["eak_dosya_adi"]), "X-PVQ-Surum": str(arsiv["surum"]), "X-PVQ-SHA256": arsiv["sha256"]})
-    if not arsivle:   # Paket 1b: izleyici — dosya verilir, arşive sürüm yazılmaz
-        _denetim.kaydet("musteri", "kgup_indir", aktor_id=indiren, tenant_id=tenant_id, nesne_tur="plant", nesne_id=row["id"],
-                        ayrinti={"gun": g.isoformat(), "kantil": kantil, "surum": None, "yeni_surum": False, "arsivlenmedi": "izleyici", "kanal": "panel" if indiren else "api"})
-        return Response(content=kgup_arsiv_service.baytlar(r), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": _indirme_basligi(r["dosya_adi"])})
-    arsiv = kgup_arsiv_service.kaydet(tenant_id, str(row["id"]), r, indiren=indiren)   # v2.502: değiştirilemez sürüm kaydı
+                        headers={"Content-Disposition": _indirme_basligi(r["eak_dosya_adi"]), **_arsiv_basliklari(arsiv)})
+    arsiv = kgup_arsiv_service.kaydet(tenant_id, str(row["id"]), r, indiren=indiren) if arsivle else None   # v2.502: değiştirilemez sürüm kaydı
     _denetim.kaydet("musteri", "kgup_indir", aktor_id=indiren, tenant_id=tenant_id, nesne_tur="plant", nesne_id=row["id"],   # v2.516 (#7)
-                    ayrinti={"gun": g.isoformat(), "kantil": kantil, "surum": arsiv["surum"], "yeni_surum": bool(arsiv.get("yeni")), "kanal": "panel" if indiren else "api"})
+                    ayrinti={"gun": g.isoformat(), "kantil": kantil, **_arsiv_izi(arsiv), "kanal": "panel" if indiren else "api"})
     return Response(content=kgup_arsiv_service.baytlar(r), media_type="text/csv; charset=utf-8",   # baytlar tek yerde (BOM yalnız şablon isterse; SHA-256 bu baytlarla)
-                    headers={"Content-Disposition": _indirme_basligi(r["dosya_adi"]), "X-PVQ-Surum": str(arsiv["surum"]), "X-PVQ-SHA256": arsiv["sha256"]})
+                    headers={"Content-Disposition": _indirme_basligi(r["dosya_adi"]), **_arsiv_basliklari(arsiv)})
 
 
 @app.get("/v1/plants/{plant_id}/kgup")
