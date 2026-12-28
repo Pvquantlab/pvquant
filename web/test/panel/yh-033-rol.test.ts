@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { register } from "node:module";
 register("./t5-i-tsx-yukleyici.mjs", import.meta.url);   // TSX bileşenini (RolAlani) node'da yükler; tarayıcı ve jsdom yok
 
-const { yazabilir, yonetici, IZLEYICI_NOTU, IZLEYICI_IPUCU } = await import("../../src/lib/rol.ts");
+const { yazabilir, yonetici, IZLEYICI_NOTU, IZLEYICI_IPUCU, ALICI_GIZLI_NOTU, aliciGizliMetni } = await import("../../src/lib/rol.ts");
 const { RolAlani } = await import("../../src/lib/RolAlani.tsx");
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
@@ -119,3 +119,23 @@ test("YH-033: ekip listesi yalnız atama yapabilen rolde istenir; alarm satırı
   // web'de e-posta maskesi yok: gizleme sunucuda yapılır (istemci veriyi hiç almaz)
   assert.doesNotMatch(kabuk, /ekip üyesi/);
 });
+
+test("YH-033: alıcı e-posta adresleri izleyicide gösterilmez — sunucu göndermez, ekran sayıyı yazar", () => {
+  assert.equal(ALICI_GIZLI_NOTU, "Alıcı adresleri izleyici rolünde gizli");
+  assert.equal(aliciGizliMetni(2, 1), "Alıcı adresleri izleyici rolünde gizli · 2 alıcı kayıtlı.");
+  assert.equal(aliciGizliMetni(0, 3), "Alıcı adresleri izleyici rolünde gizli · kayıtlı alıcı yok; 3 alarm alıcısı kullanılır.");
+  assert.equal(aliciGizliMetni(0, 0), "Alıcı adresleri izleyici rolünde gizli · kayıtlı alıcı yok.");
+  assert.equal(aliciGizliMetni(0), "Alıcı adresleri izleyici rolünde gizli · kayıtlı alıcı yok.");
+  assert.equal(aliciGizliMetni(undefined), "Alıcı adresleri izleyici rolünde gizli.", "sayı bilinmiyorsa uydurulmaz");
+  const dig = oku(S + "Digerleri.tsx"), snt = oku("../../src/features/santralim/Santralim.tsx"), tur = oku("../../src/api/types.ts");
+  // Raporlar › zamanlanmış gönderim: işaret sunucudan gelir; adres alanı yerine bilgi satırı. Editör ve yöneticide alan aynen.
+  assert.match(dig, /\{g\.alicilar_gizli\s*\? <p className="form-tam form-not"><b>Alıcılar:<\/b> \{aliciGizliMetni\(g\.alici_sayisi, g\.varsayilan_alici_sayisi\)\}<\/p>/);
+  assert.match(dig, /: <label className="girdi-etiket form-tam">Alıcılar \(virgülle; boşsa alarm alıcıları\{g\.varsayilan_alicilar\.length \? `: \$\{g\.varsayilan_alicilar\.join\(", "\)\}` : ""\}\)/);
+  // Santralim › alarm ayarı: aynı kural
+  assert.match(snt, /\{ak\.alicilar_gizli\s*\? <p className="form-not form-tam">\{aliciGizliMetni\(ak\.alici_sayisi\)\}<\/p>/);
+  assert.match(snt, /: <label className="girdi-etiket form-tam">E-posta alıcıları \(virgülle ayırın; en çok 10; isteğe bağlı\)/);
+  // türler: yeni alanlar isteğe bağlı (eski yanıtla uyumlu)
+  assert.match(tur, /alicilar_gizli\?: boolean; alici_sayisi\?: number; varsayilan_alici_sayisi\?: number \}/);
+  assert.match(tur, /alicilar_gizli\?: boolean; alici_sayisi\?: number \}/);
+});
+

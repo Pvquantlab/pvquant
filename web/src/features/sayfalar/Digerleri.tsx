@@ -9,7 +9,7 @@ import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporTabanEkseni, seriR
 import { api, bellekten, ayniysaEskisi, rolum, RaporDenetimHata, type DenetimBulgusu, EslemeHatasi, type EslemeVerisi,
          type ScadaOnizleme, type ScadaKayit,
          type KosuSatiri , CihazBazliHatasi} from "../../api/client";
-import { IZLEYICI_IPUCU, IZLEYICI_NOTU, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { IZLEYICI_IPUCU, IZLEYICI_NOTU, aliciGizliMetni, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
 import { RolAlani } from "../../lib/RolAlani";
 import type { KalibrasyonOzeti, Kayma, Hijyen, EpiasUretim, KayipAgaci, GucMatrisi, Isler, SaatProfili, KayipAyrisimi } from "../../api/types";
 import { Cipler, GrafikIskeleti, Kart, Sayfa, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, sayiTr, YerTutucu, Katla } from "./parcalar";
@@ -1185,8 +1185,10 @@ function GonderimKarti({ plantId }: { plantId: string }) {
       <div className="form-izgara">
         <label className="girdi-etiket" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" checked={aktif} onChange={(e) => setAktif(e.target.checked)} /> Aylık gönderim açık</label>
         <label className="girdi-etiket">Ayın günü (1–28)<input className="girdi" inputMode="numeric" value={gun} onChange={(e) => setGun(e.target.value.replace(/[^0-9]/g, ""))} /></label>
-        <label className="girdi-etiket form-tam">Alıcılar (virgülle; boşsa alarm alıcıları{g.varsayilan_alicilar.length ? `: ${g.varsayilan_alicilar.join(", ")}` : ""})
-          <input className="girdi" value={alicilar} onChange={(e) => setAlicilar(e.target.value)} placeholder="ornek@sirket.com, mali@sirket.com" /></label>
+        {g.alicilar_gizli
+          ? <p className="form-tam form-not"><b>Alıcılar:</b> {aliciGizliMetni(g.alici_sayisi, g.varsayilan_alici_sayisi)}</p>   /* YH-033: sunucu izleyiciye adres göndermez */
+          : <label className="girdi-etiket form-tam">Alıcılar (virgülle; boşsa alarm alıcıları{g.varsayilan_alicilar.length ? `: ${g.varsayilan_alicilar.join(", ")}` : ""})
+          <input className="girdi" value={alicilar} onChange={(e) => setAlicilar(e.target.value)} placeholder="ornek@sirket.com, mali@sirket.com" /></label>}
         <div className="form-tam dugme-sira"><button className="dugme" disabled={mesgul} onClick={kaydet}>Kaydet</button>
           <button className="dugme" disabled={mesgul} onClick={simdi} title="Son tam ayın raporunu alıcılara şimdi gönderir">Şimdi gönder ({donemEtiket(raporOncekiAy(new Date(), bellekten.santralTz(plantId)))})</button>
           {durum && <span className={`ayar-durum ${durum.ton}`}>{durum.metin}</span>}</div>

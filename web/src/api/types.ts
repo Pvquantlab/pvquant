@@ -121,7 +121,8 @@ export interface Nowcast {
 export interface Kullanici { id: string; email: string; rol: string }
 export interface AlarmKurallari { secili: string[]; secilebilir: string[]; esik: Record<string, number>;
   etiket: Record<string, string>; varsayilan: string[];
-  alicilar: string[]; ortam_alicisi: boolean }   // v2.519 (P7a): santral alıcıları (e-posta) + ortam adresi var mı
+  alicilar: string[]; ortam_alicisi: boolean;   // v2.519 (P7a): santral alıcıları (e-posta) + ortam adresi var mı
+  /** YH-033: izleyicide adresler gelmez (liste boş), yerine sayı ve işaret gelir */ alicilar_gizli?: boolean; alici_sayisi?: number }
 export interface Damga { son_scada: string | null; son_kosu: string | null; son_alarm: string | null; acik_alarm: number;
   son_skill: string | null; son_kalibrasyon: string | null }
 /** v2.264 — dış erişim (yönetici). */
@@ -769,7 +770,8 @@ export interface RaporDonemVeri { donem: RaporDonem; santral: string; kapasite_k
   uzlastirma: { satirlar?: { kalem: string; pvquant_alacak_tl: number | null; pvquant_borc_tl: number | null; epias_alacak_tl: number | null; epias_borc_tl: number | null }[]; saat?: number;
     guvenilirlik?: string | null; nedenler?: string[]; bildirim?: { surum: string; zaman: string } | null; hata?: string | null } | null;
   notlar: string[]; kaynaklar: string[]; uretim_zamani: string }
-export interface RaporGonderim { aktif: boolean; gun: number; alicilar: string[]; son_gonderim?: string | null; son_durum?: string | null; son_donem?: string | null; deneme?: number; varsayilan_alicilar: string[]; posta_yapilandirildi: boolean }
+export interface RaporGonderim { aktif: boolean; gun: number; alicilar: string[]; son_gonderim?: string | null; son_durum?: string | null; son_donem?: string | null; deneme?: number; varsayilan_alicilar: string[]; posta_yapilandirildi: boolean;
+  /** YH-033: izleyicide adresler gelmez (listeler boş), yerine sayılar ve işaret gelir */ alicilar_gizli?: boolean; alici_sayisi?: number; varsayilan_alici_sayisi?: number }
 export interface RaporGonderimSonuc { durum: "gonderildi" | "gonderim_hatasi" | "rapor_hatasi" | "posta_yapilandirilmadi" | "alici_yok"; donem: string; etiket: string; alici: number; zaman: string }
 /** v2.522 (P2b-1): EPİAŞ uzlaştırma bildirimiyle kalem kalem mutabakat */
 export type MutabakatDurum = "uyumlu" | "fark" | "senaryo" | "hesaplanamaz" | "bildirimde_yok" | "hesap_yok";
