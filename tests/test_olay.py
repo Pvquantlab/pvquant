@@ -106,7 +106,8 @@ def _saat_sabitle(monkeypatch, an: datetime) -> None:
 def test_saatlik_etki_istisna_ve_dahili(kiraci, monkeypatch):
     tid, plant = kiraci
     _saat_sabitle(monkeypatch, datetime(2026, 11, 10, 8, 0, tzinfo=IST))   # kayıtlar 10 Kasım 09:30 ve sonrası: hepsi «planlı»
-    os_.ekle(tid, plant, {"tur": "ariza", "baslangic": "2026-11-10T09:30", "bitis": "2026-11-10T11:10", "etkilenen_kw": 10000})
+    ilk = os_.ekle(tid, plant, {"tur": "ariza", "baslangic": "2026-11-10T09:30", "bitis": "2026-11-10T11:10", "etkilenen_kw": 10000})
+    assert "uyari" not in ilk   # YH-037: güç yazılmış, çakışmayan kayıt → uyarı yok
     os_.ekle(tid, plant, {"tur": "sebeke_kesintisi", "baslangic": "2026-11-10T10:00", "bitis": "2026-11-10T12:00"})      # tesisin tamamı, dışsal
     os_.ekle(tid, plant, {"tur": "talimat_yat", "baslangic": "2026-11-10T13:00", "bitis": "2026-11-10T14:00", "etkilenen_kw": 5000})   # EAK'yi değiştirmez
     e = os_.saatlik_etki(tid, plant, date(2026, 11, 10))
@@ -120,7 +121,10 @@ def test_saatlik_etki_istisna_ve_dahili(kiraci, monkeypatch):
     # çakışma uyarısı: aynı saatlerde ikinci kayıt engellenmez, uyarı döner
     c = os_.ekle(tid, plant, {"tur": "hasar", "baslangic": "2026-11-10T10:30", "bitis": "2026-11-10T11:00", "etkilenen_kw": 500})
     assert c["uyari"].startswith("Aynı saatlerde 2 kayıt daha var") and len(c["cakisan"]) == 2 and "iki kez düşürür" in c["uyari"]   # 02.11: dürüst — kayıtlar toplanır
-    assert "uyari" not in os_.ekle(tid, plant, {"tur": "ariza", "baslangic": "2026-11-20T10:30", "bitis": "2026-11-20T11:00"})
+    # YH-037 (28.12.2026): gücü boş, çakışmayan kayıt → çakışma yok ama «tesisin tamamı» uyarısı var (eskiden bu satır «uyarı yok» diyordu)
+    tam = os_.ekle(tid, plant, {"tur": "ariza", "baslangic": "2026-11-20T10:30", "bitis": "2026-11-20T11:00"})
+    assert "cakisan" not in tam and tam["etkilenen_kw"] is None and "Aynı saatlerde" not in tam["uyari"]
+    assert tam["uyari"].startswith("Devre dışı güç girilmedi: tesisin tamamı devre dışı sayıldı") and "üst sınır 40.000 kW (40 MW)" in tam["uyari"]
     # EAK.csv gerekçe paylaşımı: kurulu 40 MW, saat 10 EAK 0 → eksik 40 → dışsal 40 (kaynak yetersizliğine kalan 0); saat 9 EAK 30 → eksik 10 → kaynak yetersizliği
     tablo = pd.DataFrame({"saat": [9, 10, 23], "eak_mw": [30.0, 0.0, 0.0], "kgup_mwh": [20.0, 0.0, 0.0]})
     metin = kg.eak_csv_metni(tablo, 40.0, gerekce_saat={9: {"kaynak_yetersizligi": 10.0}, 10: {"kaynak_yetersizligi": 10.0, "dissal": 40.0}})
