@@ -26,6 +26,12 @@ KOSU_BAYAT_SAAT = 30      # santral envanteri: son tahmin koşusu bundan eskiyse
 METEO_BAYAT_SAAT = 36     # gece_meteo günlük: son indirme bundan eskiyse hava verisi bayat
 PIYASA_BAYAT_SAAT = 36    # gece_piyasa günlük: son güncelleme bundan eskiyse piyasa verisi bayat
 YEDEK_BAYAT_SAAT = 30
+# Platform mini (27.12.2026): son yedek DENEMESİ = yedek almaya gerçekten girişilen son koşu. Her dağıtımda işçi yeniden başlayınca
+# `acilis_yedek` «son yedek taze» diye ATLANIR (status = 'atlandi'); o satır deneme değildir. Eskiden son satır durum ayırmadan
+# okunuyordu: atlanan kayıt «son deneme başarısız» (veritabanı DİKKAT) ve «yedek doğrulanamadı» gösteriyordu; yanlış pozitif.
+# Gerçek hata (status = 'error') aynen yakalanır. `atlandi` sınıflaması G1 (Ü-1) ile aynı: atlanan iş hata değildir.
+YEDEK_SON_DENEME_SQL = ("SELECT started, status, detail, sonuc_json FROM jobs_log WHERE job IN ('gece_yedek','acilis_yedek') "
+                        "AND status <> 'atlandi' ORDER BY started DESC LIMIT 1")
 KUNYE_ALANLARI = ("spec_json", "nwp_kosu_zamani", "nwp_bilesenler_json", "yazilim_surumu", "artefakt_sha16")   # G5-P2: koşu künyesi izlenebilirlik alanları     # gece_yedek günlük (+ açılış yakalaması 24 sa): son başarılı yedek bundan eskiyse bayat
 # v2.516 (yönetim boşlukları #3): PLATFORM izleme listesi — uzlaştırma, piyasa ve bakım işleri; her işin kendi eşiği (saat) ve sıklığı.
 # Müşteri hükmü (isler_service.URETEN_ISLER / bayat_isler) DEĞİŞMEZ: bu işler düşünce müşteri kartı değil platform kartı uyarır.
@@ -117,9 +123,7 @@ def ozet(aktor_id: str) -> dict:
             "count(*) FILTER (WHERE status = 'ok' AND coalesce(detail, '') = '' AND sonuc_json IS NULL) AS bos_ok "   # Faz 0 P0-06 (20.11): çıktısız «ok» = başarı kanıtı değil
             "FROM jobs_log WHERE started >= now() - interval '24 hours'")).mappings().first()
         yedek_ok = s.execute(text("SELECT max(started) FROM jobs_log WHERE job IN ('gece_yedek','acilis_yedek') AND status = 'ok'")).scalar()
-        yedek_son = s.execute(text(
-            "SELECT started, status, detail, sonuc_json FROM jobs_log WHERE job IN ('gece_yedek','acilis_yedek') "
-            "ORDER BY started DESC LIMIT 1")).mappings().first()   # P-2a (25.11): sonuc_json['dogrulama'] → yedek doğrulaması sinyali
+        yedek_son = s.execute(text(YEDEK_SON_DENEME_SQL)).mappings().first()   # P-2a (25.11): sonuc_json['dogrulama'] → yedek doğrulaması sinyali
         piyasa = s.execute(text(
             "SELECT max(ts_utc) AS son_ts, max(guncelleme) AS son_guncelleme, count(*) AS satir FROM piyasa_fiyat")).mappings().first()
         # v2.516 (#4): yön kapsamı ve gün öncesi PTF — 29.10'da yön 0 saatti, kart «güncel»di; artık yön ayrı sınanır

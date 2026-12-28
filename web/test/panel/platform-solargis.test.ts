@@ -266,9 +266,11 @@ test("P0 sütun planı (26.12.2026): Hesap / Abonelik ve AC sınırı, Tür / ve
   assert.match(s, /<td className="plat-kunye">\{s\.kunye \? <KunyeHucresi k=\{s\.kunye\} \/>/);
   assert.match(s, /<td className="plat-zaman-sar"><Zaman s=\{s\.son_scada\} sar \/><\/td><td className="plat-zaman-sar"><Zaman s=\{s\.son_kosu\} sar \/><\/td>/, "zaman iki satıra kırılır (tarih üstte, saat altta)");
   assert.match(css, /td\.plat-zaman-sar \{ white-space: normal; \}/);
-  // künye özeti: metin ve sıra P0 ile aynı; her parça bölünmez (tarih tirede kırılmaz), satır yalnız ayraçtan sonra kırılır
+  // künye özeti: sıra P0 ile aynı; her parça bölünmez, satır yalnız ayraçtan sonra kırılır. Platform mini (27.12.2026): parçalar
+  // Türkçe etiket ve gg.aa.yyyy ile lib/kunyeEtiket'ten gelir (ham kod ve ISO tarih hücrede basılmaz)
   const kh = s.slice(s.indexOf("function KunyeHucresi("), s.indexOf("function MusteriDetay("));
-  assert.match(kh, /const parca = \[k\.lisans_durumu \?\? null, k\.devreye_alma_tarihi \? `devreye \$\{k\.devreye_alma_tarihi\}` : null, k\.dogrulama \?/);
+  assert.match(kh, /const parca = kunyeParcalari\(k\);/);
+  assert.doesNotMatch(kh, /\$\{k\.(lisans_durumu|devreye_alma_tarihi|dogrulama|kaynak|gecerli_bas)\}/, "ham alan doğrudan basılmaz");
   assert.match(kh, /parca\.map\(\(p, i\) => <Fragment key=\{i\}><span className="plat-kunye-parca">\{p\}\{i < parca\.length - 1 && " ·"\}<\/span>\{" "\}<\/Fragment>\)/);
   assert.match(css, /\.plat-kunye-parca \{ white-space: nowrap; \}/);
   // tür hücresi: iki satır (tür / veri türü künye puntosunda) + «beyansız» uyarı etiketi; satır içi stil ve eski süs yok
