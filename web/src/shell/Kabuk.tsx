@@ -223,7 +223,8 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
       api.alarmlar(plantId).then(setAlarmlar).catch(() => setAlarmlar(null));
     }
   }, [plantId, surum]);   // v2.265: surum → damga değişti
-  useEffect(() => { if (zilAcik && kullanicilar === null) api.kullanicilar().then(setKullanicilar); }, [zilAcik, kullanicilar]);
+  // YH-033: ekip listesi yalnız atama yapabilen rollerce istenir (sunucu izleyiciye 403 döner; liste kişisel veri taşır)
+  useEffect(() => { if (zilAcik && yazabilir && kullanicilar === null) api.kullanicilar().then(setKullanicilar).catch(() => {}); }, [zilAcik, yazabilir, kullanicilar]);
   const alarmYenile = () => { if (plantId) api.alarmlar(plantId).then(setAlarmlar).catch(() => {}); };
   useEffect(() => {
     document.body.style.overflow = menuAcik ? "hidden" : "";

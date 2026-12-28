@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
-import { api, bellekten, ayniysaEskisi, hataDurumu } from "../../api/client";
+import { api, bellekten, ayniysaEskisi, hataDurumu, rolum } from "../../api/client";
+import { IZLEYICI_IPUCU, IZLEYICI_NOTU, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033
 import { PIYASA_TZ, yerelParca } from "../../lib/takvim";   // T4.5-C (F-16)
 import type { AylikBeklenti, SantralOzeti, Bankable, PDegerleri, Performans } from "../../api/types";
 import { EChart } from "../../lib/EChart";
@@ -21,6 +22,7 @@ const AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz",
  *  serpilisi + P10-P90 bandi + gerceklesen uretim cubugu (ozet'ten).
  *  NWP aya UZATILMAZ — beklenti iklimden gelir (sartname). */
 export function Aylik({ plantId }: { plantId: string }) {
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide yeniden hesap pasif (sunucu da reddeder)
   const ds = useDamgaSurumu();   // 26.10 eşzamanlama
   // 24.10 açık tema geçiş turu — ÜÇ İSTEK BAĞIMSIZ, BAYAT-ÖNCE (Portföy kalıbı). v2.327'nin tek kapısı KPI'ları ve ışınım
   // grafiğini en yavaş isteğe (yıllık beklenti hesabı) bekletiyordu. Şimdi aylık beklenti gelir gelmez sayfa; yıllık beklenti
@@ -200,7 +202,8 @@ export function Aylik({ plantId }: { plantId: string }) {
       <Kart baslik="Yıllık üretim beklentisi — P50 / P90 ve belirsizlik kalemleri"
         sag={<span style={{ display: "flex", gap: 6, alignItems: "center" }}>
           {bk?.durum === "ok" && <span className="cip"><Meta items={[bk.donem, `${sayiTr(bk.yil_sayisi ?? 0)} yıl`]} /></span>}
-          <button className="dugme kucuk" onClick={bkYenile}>{bk?.durum === "ok" ? "Yenile" : "Hesapla"}</button>
+          {!yaz && <span className="form-not rol-notu">{IZLEYICI_NOTU}</span>}
+          <button className="dugme kucuk" onClick={bkYenile} disabled={!yaz} title={yaz ? undefined : IZLEYICI_IPUCU}>{bk?.durum === "ok" ? "Yenile" : "Hesapla"}</button>
         </span>}>
         {bk === undefined ? BANKABLE_ISK
          : !bk || bk.durum !== "ok" ? (

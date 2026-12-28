@@ -9,6 +9,8 @@ import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporTabanEkseni, seriR
 import { api, bellekten, ayniysaEskisi, rolum, RaporDenetimHata, type DenetimBulgusu, EslemeHatasi, type EslemeVerisi,
          type ScadaOnizleme, type ScadaKayit,
          type KosuSatiri , CihazBazliHatasi} from "../../api/client";
+import { IZLEYICI_IPUCU, IZLEYICI_NOTU, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { RolAlani } from "../../lib/RolAlani";
 import type { KalibrasyonOzeti, Kayma, Hijyen, EpiasUretim, KayipAgaci, GucMatrisi, Isler, SaatProfili, KayipAyrisimi } from "../../api/types";
 import { Cipler, GrafikIskeleti, Kart, Sayfa, Kpi, KpiIskeleti, MetinIskeleti, SatirlarIskeleti, sayiTr, YerTutucu, Katla } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
@@ -60,6 +62,7 @@ function gunFarki(iso: string): number {
 
 /** v2.283 (Tablo 3.3 satır 5) — modül davranışı: güç matrisi kalıbıyla ışınım/sıcaklık verimi ve iklim-özgü verim oranı. */
 function GucMatrisiKarti({ plantId, ilkVeri }: { plantId: string; ilkVeri: GucMatrisi | null | undefined }) {
+  const yaz = yazabilirMi(rolum());   // YH-033
   // v2.327: ilk veri ebeveynden gelir; "Hesapla/Yenile" kartın kendi işi olarak kalır.
   // 24.10: ebeveyn artık tek kapı beklemiyor — ilk veri SONRADAN gelebilir (undefined = yolda → yer tutucu), gelince izlenir.
   const [g, setG] = useState<GucMatrisi | null | undefined>(ilkVeri);
@@ -69,7 +72,8 @@ function GucMatrisiKarti({ plantId, ilkVeri }: { plantId: string; ilkVeri: GucMa
   return (
     <Kart baslik="Panel verimi" alt="Işınım ve sıcaklığa göre güç tablosu" sag={<span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
       {g?.durum === "ok" && <span className="cip"><Meta items={[`tipik yıl ${g.yil}`, `iklim-özgü verim oranı ${yuzdeTr((g.cser ?? 0) * 100, 1)}`]} /></span>}
-      <button className="dugme kucuk" onClick={hesapla}>{g?.durum === "ok" ? "Yenile" : "Hesapla"}</button></span>}>
+      {!yaz && <span className="form-not rol-notu">{IZLEYICI_NOTU}</span>}
+      <button className="dugme kucuk" onClick={hesapla} disabled={!yaz} title={yaz ? undefined : IZLEYICI_IPUCU}>{g?.durum === "ok" ? "Yenile" : "Hesapla"}</button></span>}>
       {/* 23.10 altıncı tur: boş durum iki kademe (.bos-durum); tablo dar + sans tabular (.veri.sayisal.dar) — 7 sütun
           1840 px'e yayılmıyor; sentetik kaynak başlıkta rozetle söylenir (ölçüm sanılmasın); kaynak/not iki ayrı cümle. */}
       {g === undefined ? <SatirlarIskeleti satir={4} /> : !g || g.durum !== "ok" ? (
@@ -107,6 +111,7 @@ function GucMatrisiKarti({ plantId, ilkVeri }: { plantId: string; ilkVeri: GucMa
 
 /** v2.281 (Tablo 3.3 satır 4) — kayıp ağacı: tipik yıl ışınımından şebekeye adım adım; her satır kaynağını söyler. */
 function KayipAgaciKarti({ plantId, ilkVeri }: { plantId: string; ilkVeri: KayipAgaci | null | undefined }) {
+  const yaz = yazabilirMi(rolum());   // YH-033
   // v2.327: ilk veri ebeveynden (bkz. GucMatrisiKarti notu); 24.10: sonradan gelebilir, izlenir.
   const [k, setK] = useState<KayipAgaci | null | undefined>(ilkVeri);
   useEffect(() => { setK(ilkVeri); }, [ilkVeri]);
@@ -115,7 +120,8 @@ function KayipAgaciKarti({ plantId, ilkVeri }: { plantId: string; ilkVeri: Kayip
   return (
     <Kart baslik="Kayıp zinciri" alt="Yatay ışınımdan şebekeye, adım adım; tipik yıl ışınımı (uzun dönem arşivi) ve tipik varsayılanlarla hesaplanır, gerçekleşen üretim değildir — her satır kaynağını söyler" sag={<span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
       {k?.durum === "ok" && <span className="cip"><Meta items={[`tipik yıl ${k.yil}`, `PR ${yuzdeTr((k.pr ?? 0) * 100, 0)}`, `${sayiTr(k.ozgul_kwh_kwp ?? 0, 0)} kWh/kWp`]} /></span>}
-      <button className="dugme kucuk" onClick={hesapla}>{k?.durum === "ok" ? "Yenile" : "Hesapla"}</button></span>}>
+      {!yaz && <span className="form-not rol-notu">{IZLEYICI_NOTU}</span>}
+      <button className="dugme kucuk" onClick={hesapla} disabled={!yaz} title={yaz ? undefined : IZLEYICI_IPUCU}>{k?.durum === "ok" ? "Yenile" : "Hesapla"}</button></span>}>
       {/* 23.10 altıncı tur: boş durum iki kademe — başlık satırı + «Hesapla» yönlendirmesi */}
       {k === undefined ? <SatirlarIskeleti satir={10} /> : !k || k.durum !== "ok" ? (
         <div className="bos-durum">
@@ -152,6 +158,7 @@ function KayipAgaciKarti({ plantId, ilkVeri }: { plantId: string; ilkVeri: Kayip
 
 /** v2.278 (Tablo 3.1 satır 7) — SCADA yüklenmeyen lisanslı santralda EPİAŞ gerçekleşen üretimi gerçekleşen kaynağı olur. */
 function EpiasUretimKarti({ plantId }: { plantId: string }) {
+  const yaz = yazabilirMi(rolum());   // YH-033
   const [d, setD] = useState<EpiasUretim | null | undefined>(undefined);
   const [kimlik, setKimlik] = useState<string>("");
   const [mesaj, setMesaj] = useState<string | null>(null);
@@ -173,11 +180,12 @@ function EpiasUretimKarti({ plantId }: { plantId: string }) {
           </p>
           <div className="ayar-kontrol">
             <label className="girdi-etiket">Santralin şeffaflık numarası
-              <input className="girdi mono" style={{ width: 130 }} value={kimlik} onChange={(e) => setKimlik(e.target.value)} placeholder="örn. 1234" inputMode="numeric" /></label>
-            <button className="dugme" onClick={kaydet}>Kaydet</button>
+              <input className="girdi mono" style={{ width: 130 }} value={kimlik} onChange={(e) => setKimlik(e.target.value)} placeholder="örn. 1234" inputMode="numeric" disabled={!yaz} /></label>
+            <button className="dugme" onClick={kaydet} disabled={!yaz} title={yaz ? undefined : IZLEYICI_IPUCU}>Kaydet</button>
             <span className="ayar-durum">{d.uygun ? `${sayiTr(d.n_saat)} saat yazıldı${d.son ? ` (son ${new Date(d.son).toLocaleDateString("tr-TR")})` : ""}` : d.neden}</span>
           </div>
           {mesaj && <p className={`ayar-durum ${mesaj.startsWith("Kayded") ? "ok" : ""}`} style={{ margin: "8px 0 0" }}>{mesaj}</p>}
+          {!yaz && <p className="form-not rol-notu">{IZLEYICI_NOTU}</p>}
         </>
       )}
     </Kart>
@@ -298,6 +306,7 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
         .filter((x) => x.kolon)
     : [];
 
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide dosya yükleme ve elle tahmin başlatma pasif (sunucu da reddeder)
   const yol = (ad: string, bant: string, alt: string, maddeler: string[], onerilen = false) => (
     <Kart baslik={ad} className="yol-kart" sag={onerilen ? <span className="rozet rozet-ok">Önerilen</span> : undefined}>   {/* T2: satır içi stiller → .yol-* sınıfları; eylem alta sabit */}
       <div className={"yol-bant" + (onerilen ? " onerilen" : "")}>{bant}</div>
@@ -307,15 +316,16 @@ export function VeriYukleme({ plantId, santralimeGit, tahminlereGit }:
       </ul>
       <div className="yol-eylem">
         {onerilen ? (
-          <button className="dugme dugme-ana" disabled={yukleniyor} onClick={() => dosyaRef.current?.click()}>
+          <button className="dugme dugme-ana" disabled={yukleniyor || !yaz} title={yaz ? undefined : IZLEYICI_IPUCU} onClick={() => dosyaRef.current?.click()}>
             {yukleniyor ? "Dosya okunuyor…" : "Kalibre tahmine geç"}
           </button>
         ) : (
           /* v2.93: hizli yol canlandi — uret_ve_kaydet HTTP'den. */
-          <button className="dugme" disabled={kosuyor || yukleniyor} onClick={hizliKos}>
+          <button className="dugme" disabled={kosuyor || yukleniyor || !yaz} title={yaz ? undefined : IZLEYICI_IPUCU} onClick={hizliKos}>
             {kosuyor ? "Tahmin hazırlanıyor… 10–20 sn" : "Hızlı tahminle devam et"}
           </button>
         )}
+        {!yaz && <span className="form-not rol-notu">{IZLEYICI_NOTU}</span>}
       </div>
     </Kart>
   );
@@ -1151,6 +1161,7 @@ function DonemRaporuKarti({ plantId }: { plantId: string }) {
 }
 
 function GonderimKarti({ plantId }: { plantId: string }) {
+  const yaz = yazabilirMi(rolum());   // YH-033
   const [g, setG] = useState<RaporGonderim | null | undefined>(undefined);
   const [aktif, setAktif] = useState(false); const [gun, setGun] = useState("3"); const [alicilar, setAlicilar] = useState("");
   const [durum, setDurum] = useState<{ metin: string; ton: "ok" | "hata" } | null>(null); const [mesgul, setMesgul] = useState(false);
@@ -1170,6 +1181,7 @@ function GonderimKarti({ plantId }: { plantId: string }) {
   return (
     <Kart baslik="Zamanlanmış gönderim" alt="Her ay seçtiğiniz günde önceki ayın dönem raporu e-postayla gönderilir. Alıcı girilmezse alarm alıcıları kullanılır."
       sag={<span className={`rozet rozet-kucuk ${g.aktif ? "rozet-ok" : "rozet-notr"}`}>{g.aktif ? `açık · ayın ${sayiTr(g.gun)}. günü` : "kapalı"}</span>}>
+      <RolAlani yazabilir={yaz}>
       <div className="form-izgara">
         <label className="girdi-etiket" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" checked={aktif} onChange={(e) => setAktif(e.target.checked)} /> Aylık gönderim açık</label>
         <label className="girdi-etiket">Ayın günü (1–28)<input className="girdi" inputMode="numeric" value={gun} onChange={(e) => setGun(e.target.value.replace(/[^0-9]/g, ""))} /></label>
@@ -1179,6 +1191,7 @@ function GonderimKarti({ plantId }: { plantId: string }) {
           <button className="dugme" disabled={mesgul} onClick={simdi} title="Son tam ayın raporunu alıcılara şimdi gönderir">Şimdi gönder ({donemEtiket(raporOncekiAy(new Date(), bellekten.santralTz(plantId)))})</button>
           {durum && <span className={`ayar-durum ${durum.ton}`}>{durum.metin}</span>}</div>
       </div>
+      </RolAlani>
       <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>
         {g.son_gonderim ? `Son gönderim: ${g.son_donem ? donemEtiket(g.son_donem) + " raporu, " : ""}${zamanTr(g.son_gonderim)} — ${GONDERIM_DURUM[g.son_durum ?? ""] ?? g.son_durum ?? ""}.` : "Henüz gönderim yok."}
         {!g.posta_yapilandirildi ? " E-posta sunucusu bu kurulumda yapılandırılmadı; ayar saklanır, gönderim yapılmaz." : ""}

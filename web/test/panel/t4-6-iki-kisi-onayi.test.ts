@@ -27,7 +27,8 @@ test("D4: öteki karar hataları ayrışır; bilinmeyen hata sunucu metniyle, ko
   assert.match(kararHataMetni(hata("onay ve ret için admin gerekli", 403)), /Onay ve ret yalnız yönetici rolündedir/);
   assert.match(kararHataMetni(hata("onay ve ret için admin rolü gerekli (dört göz, D-8)", 403)), /Onay ve ret yalnız yönetici rolündedir/);
   // YH-012 (27.12.2026): rol iletisi artık rolün ekrandaki adıyla gelir; eski («admin gerekli») ve yeni metin aynı cümleye çevrilir (sürüm geçişinde ikisi de görülebilir)
-  for (const m of ["admin gerekli", "editor/admin gerekli", "bu işlem için Yönetici rolü gerekir", "bu işlem için Editör ya da Yönetici rolü gerekir"])
+  for (const m of ["admin gerekli", "editor/admin gerekli", "bu işlem için Yönetici rolü gerekir", "bu işlem için Editör ya da Yönetici rolü gerekir",
+    "onay ve ret için Yönetici rolü gerekir"])   // YH-033 (28.12.2026): portföy karar uçlarının yeni iletisi
     assert.match(kararHataMetni(hata(m, 403)), /Onay ve ret yalnız yönetici rolündedir/, m);
   assert.equal(kararHataMetni(hata("kayıt zaten «onaylandi»; yalnız bekleyen kayıt karara bağlanır, son durum değişmez (D-8)", 409)), "Kayıt artık onay beklemiyor.");
   assert.equal(kararHataMetni(hata("403 /v1/sozlesmeler/x/karar")), "Bu işlem için yetkiniz yok; onay ve ret yöneticinin, geri çekme kaydı açanındır.", "gövdesiz 403 (eski davranış)");

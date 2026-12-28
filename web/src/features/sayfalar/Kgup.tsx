@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
-import { api, ayniysaEskisi, bellekten, hataDurumu, hataDetayi } from "../../api/client";
+import { api, ayniysaEskisi, bellekten, hataDurumu, hataDetayi, rolum } from "../../api/client";
+import { yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { RolAlani } from "../../lib/RolAlani";
 import type { KgupRevizyon, KgupOnizleme, KgupSurum, KgupKiyas, PortfoySantralProgramiT } from "../../api/types";
 import { Kart, Sayfa, sayiTr } from "./parcalar";
 import { yuzdeTr } from "../../lib/bicim";   // 16.11: yüzde işaret sırası tek kural (−%8,4)
@@ -20,6 +22,7 @@ const KGUP_KANTILLER = ["p10", "p25", "p50", "p75", "p90"] as const;
 type KgupKantil = (typeof KGUP_KANTILLER)[number];
 
 export function Kgup({ plantId }: { plantId: string }) {
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide beyan yükleme pasif (sunucu da reddeder)
   const ds = useDamgaSurumu();   // 26.10 eşzamanlama
   const [kgup, setKgup] = useState<KgupOnizleme | null | undefined>(() => bellekten.kgup(plantId));   // v2.260; 17.11 bayat-önce
   const [kgupHata, setKgupHata] = useState<string | null>(null);
@@ -179,8 +182,10 @@ export function Kgup({ plantId }: { plantId: string }) {
               <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>
                 TPYS'ye yüklediğiniz dosyayı buraya da yükleyin; beyan olarak değiştirilemez biçimde saklanır ve PVQuant önerisiyle saat saat kıyaslanır. TEİAŞ teyidi burada doğrulanmaz.
               </p>
+              <RolAlani yazabilir={yaz}>
               <label className="girdi-etiket">Bildirilen dosya ({new Date(kgup.gun + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} için)
                 <input className="girdi" type="file" accept=".csv,text/csv" onChange={(e) => { const f = e.target.files?.[0]; if (f) bildirilenYukle(kgup.gun, f); e.target.value = ""; }} /></label>
+              </RolAlani>
               {yukleMesaj && <p className="t-ikincil" style={{ margin: "8px 0 0", color: yukleMesaj.startsWith("Kaydedildi") || yukleMesaj.startsWith("Aynı") ? undefined : "var(--uyari-metin)" }}>{yukleMesaj}</p>}
               {kiyas && kiyas.ozet && (
                 <>
@@ -207,11 +212,13 @@ export function Kgup({ plantId }: { plantId: string }) {
                 {kgup.sablon ? <>Şu anki biçim: {kgup.sablon.kolonlar.join(" · ")}; ayraç «{kgup.sablon.ayrac}», ondalık «{kgup.sablon.ondalik}». {kgup.sablon.durum.charAt(0).toLocaleUpperCase("tr-TR") + kgup.sablon.durum.slice(1)}.</> : "Biçim bilgisi yok."}
                 {" "}Bir KGÜP dosyası seçin (CSV ya da Excel); kolon adları, sırası, ayraç ve ondalık o dosyadan öğrenilir ve sonraki KGÜP indirmeleri aynı biçimde çıkar. EAK dosyası her zaman TPYS EAK.csv biçimindedir.
               </p>
+              <RolAlani yazabilir={yaz}>
               <div className="dugme-sira" style={{ alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
                 <label className="girdi-etiket">Örnek dosya
                   <input className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { const f = e.target.files?.[0]; if (f) sablonOgren(f); e.target.value = ""; }} /></label>
                 {kgup.sablon?.kaynak && <button className="dugme" onClick={sablonSifirla}>Varsayılana dön</button>}
               </div>
+              </RolAlani>
               {sablonMesaj && <p className="t-ikincil" style={{ margin: "8px 0 0", color: sablonMesaj.startsWith("Öğrenildi") || sablonMesaj.startsWith("Varsayılan") ? undefined : "var(--uyari-metin)" }}>{sablonMesaj}</p>}
             </details>
             <details className="aciklama">

@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
-import { api } from "../../api/client";
+import { api, rolum } from "../../api/client";
+import { IZLEYICI_IPUCU, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { RolAlani } from "../../lib/RolAlani";
 import type { Olay, OlayOzet, OlayTur, OlayGiris } from "../../api/types";
 import { Kart, Kpi, Sayfa, sayiTr, SayfaIskeleti } from "./parcalar";
 import { Meta } from "../../lib/Meta";
@@ -24,6 +26,7 @@ const sayiOku = gucOku;   // YH-037: «1.500» = 1500 (binlik nokta); eski yerel
 const sol = { textAlign: "left" as const };
 
 export function Olaylar({ plantId }: { plantId: string }) {
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide yeni olay formu ve satır işlemleri pasif (sunucu da reddeder)
   const ds = useDamgaSurumu();
   const [o, setO] = useState<OlayOzet | null | undefined>(undefined);
   const [gun, setGun] = useState(90);
@@ -88,6 +91,7 @@ export function Olaylar({ plantId }: { plantId: string }) {
       </div>
       <div className="kart-sutunu">   {/* G2 Y-6 + QA İ-2 (21.11): .ızgara-cift kalktı — tek kartlı çift ızgara 1341+ px'te formu 424 px'e sıkıştırıp sağda ~630 px boşluk bırakıyordu; üç kart alt alta, 14 px aralık */}
         <Kart baslik="Yeni olay" alt="Olay başladığında girin; bitişi sonradan «Bitir» ile verin. Planlı bakımı ileri tarihle girebilirsiniz.">
+          <RolAlani yazabilir={yaz}>
           <div className="form-izgara">
             <label className="girdi-etiket">Olay türü<Secici className="girdi" value={form.tur} onChange={(e) => { setOnay(null); setForm({ ...form, tur: e.target.value as OlayTur, gerekce: "" }); }}>
               {o.turler.map((t) => <option key={t.kod} value={t.kod}>{t.etiket}</option>)}</Secici></label>
@@ -106,6 +110,7 @@ export function Olaylar({ plantId }: { plantId: string }) {
               {onay && <button className="dugme" type="button" onClick={() => setOnay(null)}>Vazgeç</button>}
               {mesaj && <span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span>}</div>
           </div>
+          </RolAlani>
           {kural && <p className="form-not t-ikincil" style={{ marginTop: 10 }}><b>{kural.etiket}:</b> {kural.not}.</p>}
         </Kart>
       {/* G2 Y-6 (UAT video, 21.11): tür tablosu .ızgara-cift'in dar sütununda (1341–1440 px) son sütunu kesiyordu → formun altında tam satır */}
@@ -145,7 +150,7 @@ export function Olaylar({ plantId }: { plantId: string }) {
                     : <span className="soluk">{ol.neden || ol.kanit ? " · " : ""}sona erme bildirimi girilmedi</span>)}   {/* v2.541 (DK-741) */}
                   {(ol.tur === "talimat_yat" || ol.tur === "talimat_yal") && <span className="soluk">{ol.talimat_mw != null ? `${ol.neden || ol.kanit ? " · " : ""}talimat ${sayiTr(ol.talimat_mw, 1)} MW` : ""}{ol.gerekce_son_gunu ? `${ol.neden || ol.kanit || ol.talimat_mw != null ? " · " : ""}uyulamadıysa gerekçe son günü ${ol.gerekce_son_gunu.split("-").reverse().join(".")}` : ""}</span>}   {/* v2.541 (DK-743) */}</td>
                 <td><span className={`rozet rozet-kucuk ${ol.evre === "suruyor" ? "rozet-uyari" : ol.evre === "planli" ? "rozet-ok" : "rozet-notr"}`}>{EVRE[ol.evre]}</span></td>
-                <td style={{ whiteSpace: "nowrap" }}>{ol.evre === "suruyor" && <button className="dugme kucuk" title="Bitiş saati olarak şimdiyi yazar; kayıt hesaplarda kalır" onClick={() => bitir(ol)}>Bitir</button>} {ol.tur === "acil_kesme" && !ol.bildirim_zamani && ol.evre !== "planli" && <button className="dugme kucuk" title="Şebeke işletmecisinin «acil durum sona erdi» bildirimi şimdi geldi (LÜY m.21(8))" onClick={() => bildirimGeldi(ol)}>Bildirim geldi</button>} <button className="dugme kucuk" title="Yanlış kaydı hesaplardan çıkarır; silinmez" onClick={() => gecersiz(ol)}>Geçersiz say</button></td></tr>))}</tbody>
+                <td style={{ whiteSpace: "nowrap" }}>{ol.evre === "suruyor" && <button className="dugme kucuk" disabled={!yaz} title={yaz ? "Bitiş saati olarak şimdiyi yazar; kayıt hesaplarda kalır" : IZLEYICI_IPUCU} onClick={() => bitir(ol)}>Bitir</button>} {ol.tur === "acil_kesme" && !ol.bildirim_zamani && ol.evre !== "planli" && <button className="dugme kucuk" disabled={!yaz} title={yaz ? "Şebeke işletmecisinin «acil durum sona erdi» bildirimi şimdi geldi (LÜY m.21(8))" : IZLEYICI_IPUCU} onClick={() => bildirimGeldi(ol)}>Bildirim geldi</button>} <button className="dugme kucuk" disabled={!yaz} title={yaz ? "Yanlış kaydı hesaplardan çıkarır; silinmez" : IZLEYICI_IPUCU} onClick={() => gecersiz(ol)}>Geçersiz say</button></td></tr>))}</tbody>
           </table></div>)}
       </Kart>
       </div>

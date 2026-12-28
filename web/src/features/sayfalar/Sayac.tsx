@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
-import { api } from "../../api/client";
+import { api, rolum } from "../../api/client";
+import { yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { RolAlani } from "../../lib/RolAlani";
 import type { SayacOzet, SayacKaynak, SayacGun, SayacAyar } from "../../api/types";
 import { Cipler, Kart, Kpi, Sayfa, sayiTr, SayfaIskeleti } from "./parcalar";
 import { tarihBicimi, yuzdeTr } from "../../lib/bicim";
@@ -28,6 +30,7 @@ const sol = { textAlign: "left" as const };
 const uyari = { color: "var(--uyari-metin)" };   // G3-B (U-16): tanimsiz --amber-koyu yerine uyari jetonu (amber yalniz gerceklesen)
 
 export function Sayac({ plantId }: { plantId: string }) {
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide sayaç dosyası yükleme pasif
   const ds = useDamgaSurumu();
   const [o, setO] = useState<SayacOzet | null | undefined>(undefined);
   const [gun, setGun] = useState(30);
@@ -100,6 +103,7 @@ export function Sayac({ plantId }: { plantId: string }) {
       </div>
       <div className="ızgara-cift">
         <Kart baslik="Sayaç dosyası yükleme" alt="Dağıtım şirketi portalından (OSOS), Millî Akıllı Sayaç Sistemi'nden (MASS) ya da EPİAŞ'ın EPYS sisteminden indirdiğiniz sayaç dosyasını (CSV ya da XLSX) yükleyin. Dosyada zaman ve veriş/üretim kWh sütunu olmalı; 15 dakikalık değerler saate toplanır, durum sütunu veri türü olarak saklanır.">
+          <RolAlani yazabilir={yaz}>
           <div className="form-izgara">
             <label className="girdi-etiket form-tam">Dosya<input key={dosyaAnahtar} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
             <label className="girdi-etiket">Kaynak<Secici className="girdi" value={kaynak} onChange={(e) => setKaynak(e.target.value as SayacKaynak)} title={o.kaynaklar.find((k) => k.kod === kaynak)?.etiket}>
@@ -107,6 +111,7 @@ export function Sayac({ plantId }: { plantId: string }) {
             <div className="dugme-sira" style={{ alignSelf: "end" }}><button className="dugme" onClick={gonder} disabled={yukleniyor}>{yukleniyor ? "Yükleniyor…" : "Yükle"}</button></div>
             {mesaj && <div className="form-tam"><span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span></div>}
           </div>
+          </RolAlani>
           <p className="form-not t-ikincil" style={{ marginTop: 10 }}>Aynı saat için aynı kaynaktan yeniden yüklerseniz değer güncellenir (düzeltme); eski yüklemeler silinmez. Aynı saatte birden çok kaynak varsa EPYS, OSOS, MASS, elle sırasıyla biri gösterilir. Endeks (sayaç sayacı) sütunu tek başına yetmez; saatlik enerji (kWh) sütunu gerekir.</p>
           {o.yuklemeler.length > 0 && (
             <div className="grafik-kaydir" style={{ marginTop: 10 }}><table className="veri">
@@ -120,6 +125,7 @@ export function Sayac({ plantId }: { plantId: string }) {
         </Kart>
         <Kart baslik="Beklenen sayaç verisi iletimi" alt="Sayaç türüne göre verinin EPİAŞ'a ne zaman ulaşması gerektiği; PVQuant'taki son sayaç ve ölçüm saati; dönem düzeltme takvimi"
           sag={g.beklenen.kesinlik ? <span className={`rozet rozet-kucuk ${g.beklenen.kesinlik === "mevzuat" ? "rozet-ok" : "rozet-notr"}`} title={g.beklenen.not ?? g.beklenen.dayanak ?? ""}>{g.beklenen.kesinlik === "mevzuat" ? "mevzuat" : "belirsiz"}</span> : undefined}>
+          <RolAlani yazabilir={yaz}>
           <div className="form-izgara">
             <label className="girdi-etiket">Sayaç türü<Secici className="girdi" value={tur} onChange={(e) => setTur(e.target.value)}>
               <option value="">seçilmedi</option>{o.sayac_turleri.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>   {/* v2.537: etiket s.etiket — yanlış üçlü her seçeneği «SCADA ölçümü» gösteriyordu */}
@@ -129,6 +135,7 @@ export function Sayac({ plantId }: { plantId: string }) {
             <div className="dugme-sira" style={{ alignSelf: "end" }}><button className="dugme" onClick={() => ayarKaydet({ sayac_turu: tur || null, uzlastirma_girdi: girdi })}>Kaydet</button>
               {ayarDurum && <span className={`ayar-durum ${ayarDurum.ton}`}>{ayarDurum.metin}</span>}</div>
           </div>
+          </RolAlani>
           <ul className="not-listesi t-ikincil" style={{ marginTop: 10 }}>
             <li><b>Beklenen iletim:</b> {g.beklenen.kural}{g.beklenen.dayanak ? ` (${g.beklenen.dayanak})` : ""}{g.beklenen.son_beklenen_saat ? `; şu an EPİAŞ'ta olması beklenen son dilim ${gunTr(g.beklenen.son_beklenen_saat)} ${g.beklenen.son_beklenen_dilim}` : ""}</li>
             {g.beklenen.not && <li className="soluk">{g.beklenen.not}</li>}
@@ -165,6 +172,7 @@ export function Sayac({ plantId }: { plantId: string }) {
             {!sc.yukumlu ? `${sayiTr(sc.esik_kw)} kW altı; yükümlülük yok` : `${sc.durum_etiket} · beyan`}</span>}>
           <div className="ızgara-cift">
             <div>
+              <RolAlani yazabilir={yaz}>
               <div className="form-izgara">
                 <label className="girdi-etiket">Bağlantı durumu<Secici className="girdi" value={scada.durum} onChange={(e) => setScada({ ...scada, durum: e.target.value })}>
                   <option value="">girilmedi</option>{o.scada_durumlari.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>   {/* v2.537: etiket s.etiket (bağlı / kopuk / entegrasyon yok) */}
@@ -175,6 +183,7 @@ export function Sayac({ plantId }: { plantId: string }) {
                   <input type="checkbox" checked={!!scada.uzaktan} onChange={(e) => setScada({ ...scada, uzaktan: e.target.checked })} /> Uzaktan açma-kapama yeteneği var</label>
                 <div className="form-tam dugme-sira"><button className="dugme" onClick={scadaKaydet}>Kaydet</button>{scadaDurumIleti && <span className={`ayar-durum ${scadaDurumIleti.ton}`}>{scadaDurumIleti.metin}</span>}</div>
               </div>
+              </RolAlani>
               <ul className="not-listesi t-ikincil" style={{ marginTop: 10 }}>
                 <li><b>Yükümlülük:</b> {sc.kurulu_kaynak} {sayiTr(sc.kurulu_kw, 0)} kW {sc.yukumlu ? "≥" : "<"} {sayiTr(sc.esik_kw)} kW → {sc.yukumlu ? "SCADA bağlantısı zorunlu" : "bağlantı yükümlülüğü yok"} (LÜY m.21(7)); anlaşma tarafı {sc.anlasma === "dagitim" ? "dağıtım şirketi" : "TEİAŞ (iletim)"}; DUY m.75(4) kapsamı (900 kW ve üzeri): {sc.m75_kapsam ? "içinde" : "dışında"}</li>
                 <li><b>Durum kaynağı:</b> beyan (bu form); PVQuant şebeke işletmecisinin SCADA'sına bağlı değildir. PVQuant'taki SCADA dosyası tazeliği ayrı bir göstergedir.</li>

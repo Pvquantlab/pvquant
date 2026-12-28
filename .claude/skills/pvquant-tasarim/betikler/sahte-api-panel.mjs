@@ -1234,7 +1234,7 @@ http.createServer((req, res) => {
   if (yol === "/v1/takim") return yanit(200, { uyeler: [{ id: "u1", email: "deneme@example.com", rol: "admin", aktif: true, iki_adim: false, son_giris: "2026-11-01T15:40:00Z", olusturma: "2026-06-01T08:00:00Z" }], roller: ["admin", "viewer"] });
   if (yol === "/v1/iki-adim") return yanit(200, { aktif: false, kalan_kurtarma: 0 });
   if (yol === "/v1/vitrin/basvurular") return yanit(200, { basvurular: [] });
-  if (yol === "/v1/kullanicilar") return yanit(200, []);
+  if (yol === "/v1/kullanicilar") return rolOku() === "viewer" ? yanit(403, { detail: "ekip listesi için Editör ya da Yönetici rolü gerekir" }) : yanit(200, []);   // YH-033 (sunucuyla aynı)
   { const pr = portfoyRotasi(yol, url, yanit, req); if (pr) return pr; }   // v2.595 (Faz 3 F3-H); Faz 3 tur 2 P7: alan uçları + POST karar/kapat (req ile)
   if (yol === "/v1/portfoy/finansal-etki") { const f = finansal(url.searchParams.get("donem") ?? "2026-10", false); return yanit(200, { donem_kodu: f.donem.kod, santraller: [
     { plant_id: "a1", ad: "Edikli GES", segment: "lisansli_serbest", santral_tasir: true, planlanan_mwh: 1240.5, gerceklesen_mwh: 1198.2, sapma_mwh: -42.3, sapma_pct: -3.41, kapsama_pct: 96.8, gelir: { tutar_tl: 2396400, nitelik: "sozlesme_tahmini" }, dengesizlik: { tutar_tl: -61300, nitelik: "hesaplanan", toplanir: true }, kupst: { tutar_tl: -8900, nitelik: "hesaplanan", toplanir: true }, toplam: { tutar_tl: 2326200, nitelik: "sozlesme_tahmini", giren: ["satis_geliri", "dengesizlik", "kupst"], eksik: [] }, donem: f.donem },
