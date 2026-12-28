@@ -514,6 +514,22 @@ def ata(tenant_id, plant_id, alarm_id, kime) -> bool:
     return n > 0
 
 
+# YH-033 (28.12.2026; sahip kararı: ekip listesi izleyiciye kapalı, KVKK): izleyici rolü ekip üyelerinin e-postasını hiçbir yoldan görmez.
+EKIP_UYESI = "ekip üyesi"
+EKIP_ROLLERI = ("editor", "admin")   # ekip listesini ve alarm kayıtlarındaki kişileri gören roller
+
+
+def ekibi_gorur(rol) -> bool:
+    return rol in EKIP_ROLLERI
+
+
+def kisileri_gizle(alarmlar: list[dict]) -> list[dict]:
+    """Alarm kayıtlarındaki okuyan / atanan kişiyi gizler: e-posta yerine «ekip üyesi», kullanıcı kimliği boş. Okundu ve atandı bilgisi
+    (olgu) kalır; kimin yaptığı kalkar. Girdi değiştirilmez."""
+    return [{**a, "okuyan": EKIP_UYESI if a.get("okuyan") else a.get("okuyan"),
+             "atanan": EKIP_UYESI if (a.get("atanan") or a.get("atanan_id")) else a.get("atanan"), "atanan_id": None} for a in alarmlar]
+
+
 def kullanicilar(tenant_id) -> list[dict]:
     """v2.265: atama listesi — kiracının kullanıcıları (users tablosu RLS dışı; tenant süzgeci açıkça)."""
     with tenant_baglami(tenant_id) as s:

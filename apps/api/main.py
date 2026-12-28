@@ -1245,7 +1245,9 @@ def alarmlar(plant_id: str, n: int = 20,
     from pvquant.services import alarm_service
     if not (1 <= n <= 100):
         raise HTTPException(422, "n 1-100 aralığında olmalı")
-    return alarm_service.listele(claims["tenant_id"], plant_id, n=n)
+    satirlar = alarm_service.listele(claims["tenant_id"], plant_id, n=n)
+    # YH-033: izleyici, alarmı kimin okuduğunu ve kime atandığını e-postayla görmez («ekip üyesi»); editör ve yönetici görür
+    return satirlar if alarm_service.ekibi_gorur(claims.get("role")) else alarm_service.kisileri_gizle(satirlar)
 
 
 # ------------------------------------------------------------------ v2.265: alarm okundu/atama/kurallar + damga --------
@@ -1426,8 +1428,11 @@ def isler(saat: int = 48, n: int = 60, claims=Depends(gecerli_kullanici)):
 
 @app.get("/v1/kullanicilar")
 def kullanici_listesi(claims=Depends(gecerli_kullanici)):
-    """v2.265 — atama için kiracının kullanıcıları (id, e-posta, rol)."""
+    """v2.265 — atama için kiracının kullanıcıları (id, e-posta, rol). YH-033 (28.12.2026): izleyiciye kapalı — ekip listesi
+    kişisel veri taşır (KVKK); atama da zaten Editör / Yönetici işidir. Platformun görüntüleme oturumu izleyici rolündedir: o da göremez."""
     from pvquant.services import alarm_service
+    if not alarm_service.ekibi_gorur(claims.get("role")):
+        raise HTTPException(403, "ekip listesi için Editör ya da Yönetici rolü gerekir")
     return alarm_service.kullanicilar(claims["tenant_id"])
 
 
@@ -5231,7 +5236,7 @@ def portfoy_uyelik_kapat(portfoy_id: str, uyelik_id: str, p: UyelikKapatIstek, c
 def portfoy_uyelik_karar(portfoy_id: str, uyelik_id: str, p: KararIstek, claims=Depends(yazma_yetkisi())):
     """Faz 3 tur 2 (D-8): onay/ret admin (dört göz: açan karar veremez → 403), geri çekme yalnız açan (editor/admin); bekliyor dışı → 409."""
     if p.karar in ("onaylandi", "reddedildi") and claims.get("role") != "admin":
-        raise HTTPException(403, "onay ve ret için admin gerekli")
+        raise HTTPException(403, "onay ve ret için Yönetici rolü gerekir")   # YH-033: rol kodu yerine rolün ekrandaki adı
     try:
         return _pv().uyelik_karar(claims["tenant_id"], uyelik_id, p.karar, _pv_aktor_rol(claims), not_=p.not_)
     except ValueError as e:
@@ -5269,7 +5274,7 @@ def sozlesme_guncelle(sozlesme_id: str, p: SozlesmeGuncelle, claims=Depends(yone
 def sozlesme_karar(sozlesme_id: str, p: KararIstek, claims=Depends(yazma_yetkisi())):
     """Faz 3 tur 2 (D-8): sözleşme kararı — onay/ret admin + dört göz (403), geri çekme yalnız açan; bekliyor dışı → 409."""
     if p.karar in ("onaylandi", "reddedildi") and claims.get("role") != "admin":
-        raise HTTPException(403, "onay ve ret için admin gerekli")
+        raise HTTPException(403, "onay ve ret için Yönetici rolü gerekir")   # YH-033: rol kodu yerine rolün ekrandaki adı
     try:
         return _pv().sozlesme_karar(claims["tenant_id"], sozlesme_id, p.karar, _pv_aktor_rol(claims), not_=p.not_)
     except ValueError as e:
@@ -5328,7 +5333,7 @@ def _pf_taze_kapisi(request: Request, claims, taze) -> None:
     if not taze:
         return
     if claims.get("role") not in ("editor", "admin"):
-        raise HTTPException(403, "taze hesap için editor ya da admin gerekli")
+        raise HTTPException(403, "anında yeniden hesap için Editör ya da Yönetici rolü gerekir")   # YH-033
     paylasimli_sinir(request, f"portfoy_taze:{claims.get('tenant_id')}", 20, 60)
 
 
