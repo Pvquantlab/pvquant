@@ -26,7 +26,7 @@ export function KgupHazirlik() {
       sag={<Cip className="gbr-sayac">{t && t.program_yukumlu != null ? <Meta items={[`${sayiTr(t.program_hazir ?? 0)} / ${sayiTr(t.program_yukumlu)} tahmin hazır`, (t.program_bildirilen ?? 0) > 0 && `${sayiTr(t.program_bildirilen ?? 0)} bildirildi`, (t.program_segment_yok ?? 0) > 0 && `${sayiTr(t.program_segment_yok ?? 0)} santralde segment seçilmedi`]} /> : "—"}</Cip>}
       ayak={<div className="gbr-notlar">
         <Dipnot>EPİAŞ bildirim süresi 14:00–15:30; program, 15:30 kesiminden önce verilmiş son tahminden üretilir.</Dipnot>
-        <Dipnot>«Tahmin hazır», 15:30 kesiminden önce verilmiş tahminin bulunduğunu söyler; KGÜP dosyası ve bildirim beyanı ayrıdır. Bildirim beyanı, panele yüklenen ve TPYS'ye bildirildiği beyan edilen dosyadır; TPYS kabulü doğrulanmaz.</Dipnot></div>}>
+        <Dipnot>«Tahmin hazır», 15:30 kesiminden önce verilmiş tahminin bulunduğunu söyler; KGÜP dosyası ve bildirim beyanı ayrıdır. Bildirim beyanı, panele yüklenen ve TPYS'ye bildirildiği beyan edilen dosyadır; TEİAŞ teyidi doğrulanmaz.</Dipnot></div>}>
       <Tablo className="gbr-kgup">
         <thead><tr><th scope="col">Santral</th><th scope="col">Tahmin (15:30 öncesi)</th><th scope="col">Bildirim beyanı</th><th scope="col" className="sayi">Bildirim süresi</th></tr></thead>
         <tbody>
@@ -40,7 +40,7 @@ export function KgupHazirlik() {
                 <td data-et="Tahmin (15:30 öncesi)"><Durum ton={rozet[0]}>{rozet[1]}</Durum>
                   {notlar.length > 0 && <span className="gbr-kgup-not"><Meta items={notlar} className="uzun" /></span>}</td>
                 <td data-et="Bildirim beyanı" className={!pr.yukumlu || pr.bildirilen == null ? "gbr-kgup-bos" : undefined}>{!pr.yukumlu || pr.bildirilen == null ? "—" : pr.bildirilen
-                  ? <span title="Panele yüklenen, TPYS'ye bildirildiği beyan edilen dosya; TPYS kabulü doğrulanmaz">müşteri beyanı{pr.bildirim_zamani && <span className="gbr-kgup-not">dosya {tarih(pr.bildirim_zamani)}</span>}</span> : "yüklenmedi"}</td>
+                  ? <span title="Panele yüklenen, TPYS'ye bildirildiği beyan edilen dosya; TEİAŞ teyidi doğrulanmaz">müşteri beyanı{pr.bildirim_zamani && <span className="gbr-kgup-not">dosya {tarih(pr.bildirim_zamani)}</span>}</span> : "yüklenmedi"}</td>
                 <td data-et="Bildirim süresi" className={pr.yukumlu ? "sayi" : "sayi gbr-kgup-bos"}>{pr.yukumlu ? (pr.teslim.durum === "pencere_acik" ? `açık, ${sayiTr(pr.teslim.dakika_kaldi)} dk kaldı` : pr.teslim.durum === "erken" ? "henüz açılmadı" : "kapandı") : "—"}</td>
               </tr>);
           })}

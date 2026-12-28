@@ -187,7 +187,7 @@ test("G3-C: Cipler bileşeni ve beş çok bilgili çip, Santralim katlamaları, 
   assert.match(s, /<Katla className="ayar-gelismis form-tam" ozet="İşletme ayarları" not="üretim programı sınırları, bakım pencereleri, tarife ve bütçe">/);
   assert.match(oku("../../src/index.css"), /\.ayar-izgara > \.katla \{ grid-column: 1 \/ -1; \}/);
   // U-19: Pilot kartı müşteri dilinde; sunucu notu ve kod şartı teknik notu yalnız ipucunda, saha beyan notu görünür
-  assert.match(veriSaha, /const baslik = "Sahaya bağlantı ön şartları ve saha toplayıcısı";/); assert.equal((veriSaha.match(/baslik=\{baslik\}/g) ?? []).length, 2, "kart ve okunamadı kartı aynı başlık");
+  assert.match(veriSaha, /const baslik = "Sahaya bağlantı ön şartları ve saha veri toplayıcısı";/); assert.equal((veriSaha.match(/baslik=\{baslik\}/g) ?? []).length, 2, "kart ve okunamadı kartı aynı başlık");
   assert.doesNotMatch(s + veriSaha, /P0 kapı|P0 değil|>\{pilot\.not\}</, "P0 kapısı ve sunucu notu görünür yüzeyde yok");
   assert.match(veriSaha, /title=\{pilot\.not\}>Sahaya bağlantı, listedeki ön şartlar tamamlanmadan başlatılmaz\./);
   // kod şartının teknik notu (test yolu, CI): eskiden satırın ipucundaydı; Faz 1 (25.12.2026) ile «denetim izi» açıklama kutusunda, satırda ve ipucunda yok
@@ -239,7 +239,7 @@ test("G4-C1 web: gerçekleşen seri API'den eşlenir (null sabiti yok), sentetik
   assert.match(s, /grafikGercek\.length > 0 && veriTuru && veriTuru !== "canli" &&/, "sentetik/arşiv notu yalnız seri varken ve canlı değilken");
   assert.match(c, /gercek_veri_turu: g\.gercek_veri_turu \?\? null/, "QA Ö-1: veri türü seriyle gelir");
   assert.match(s, /simdiGercekSon\(seri\.saatlik, t0\)/, "QA İ-1: kadran son tamamlanmış saat");
-  assert.match(s, /olcumMu \? `\$\{olcumAdi\} · \$\{olcumSaati\} saati` : "son tahminden"/, "QA İ-2: kadran etiketi veri türüne göre");
+  assert.match(s, /olcumMu \? `\$\{olcumAdi\} · \$\{olcumSaati\} saati` : "ölçüm yok · son tahminden"/, "QA İ-2: kadran etiketi veri türüne göre");
   assert.match(oku("../../src/features/sayfalar/Tahminler.tsx"), /seri\.gercek_veri_turu !== "canli" &&/, "QA Ö-2: Tahminler notu");
   assert.match(s, /actual=\{grafikGercek\}/, "grafik gerçekleşen girişi");
 });

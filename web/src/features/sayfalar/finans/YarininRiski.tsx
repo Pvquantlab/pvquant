@@ -11,6 +11,7 @@ import { KART, Nitelik, saatYaz, sol } from "./ortak";
 import { AralikCizgisi } from "./grafik/AralikCizgisi";
 import { SaatlikRisk } from "./grafik/SaatlikRisk";
 import { ProgramSecenekleri, type Secenek } from "./grafik/ProgramSecenekleri";
+import { KUPST_RESMI } from "../../../lib/terimler";   // 2-C (YH-046): mevzuat terimlerinin resmî adı
 
 export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string }) {
   const [r, setR] = useState<FinansRisk | null | undefined>(undefined);
@@ -58,7 +59,7 @@ export function YarininRiski({ o, plantId }: { o: FinansalEtkiT; plantId: string
                 <AralikCizgisi p10={g0?.kantil_tl?.p10 ?? null} p50={g0?.kantil_tl?.p50 ?? null} p90={g0?.kantil_tl?.p90 ?? null} beklenen={g0?.beklenen_tl ?? null} id="fem-aralik" />
                 <dl className="fem-olcutler">
                   <div><dt>Dengesizlik kaybı</dt><dd>{g0?.edt_kayip_tl == null ? "—" : `${tlIsaretli(g0.edt_kayip_tl)} TL`}</dd></div>
-                  <div><dt>KGÜP sapma tutarı</dt><dd>{g0?.kupst_tl == null ? "—" : `${tlIsaretli(g0.kupst_tl)} TL`}</dd></div>
+                  <div><dt title={KUPST_RESMI}>KGÜP sapma tutarı</dt><dd>{g0?.kupst_tl == null ? "—" : `${tlIsaretli(g0.kupst_tl)} TL`}</dd></div>
                   <div><dt>{donemGunMetni(r, (n) => sayiTr(n))}</dt><dd>{r.donem?.beklenen_tl == null ? "—" : `${tlIsaretli(r.donem.beklenen_tl)} TL`}<small>{r.donem?.kantil_tl ? ` (${tlTam(r.donem.kantil_tl.p10)} … ${tlTam(r.donem.kantil_tl.p90)})` : ""}; 24 saatlik programla kıyaslanmaz</small></dd></div>
                 </dl>
               </div>)}

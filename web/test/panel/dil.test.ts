@@ -35,6 +35,7 @@ const DOSYALAR = [
   "features/sayfalar/portfoy/grafik/BagimlilikHaritasi.tsx", "features/sayfalar/portfoy/grafik/UyelikZamani.tsx", "features/sayfalar/portfoy/grafik/IraksakCubuk.tsx", "features/sayfalar/portfoy/grafik/ortak.tsx",
   "lib/portfoyMetin.ts",
   "lib/santralSinifi.ts",   // YH-013 (27.12.2026): santral sınıfı işareti yardımcısı (metinler sunucu sözlüğünden)
+  "lib/terimler.ts",   // Dalga 2-C (YH-046, 27.12.2026): mevzuat terimlerinin resmî adları
   // T5-I (21.12.2026): Mod C yönetim ekranı
   "features/sayfalar/ModCYonetim.tsx", "features/sayfalar/modc/Gorunum.tsx", "lib/modCYonetim.ts",
   // P6 V2 (22.12.2026): portföy işlemleri alanı (6.1–6.10)

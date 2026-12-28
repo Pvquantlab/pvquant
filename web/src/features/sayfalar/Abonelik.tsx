@@ -19,7 +19,8 @@ export function ModulNotu({ kod }: { kod: string }) {
   if (!a || !m || m.dahil) return null;
   return (
     <p className="form-not modul-notu" style={{ margin: "0 0 8px" }}>   {/* 06.12 İ-7: tam işlevli sayfada tek satır, sessiz; hak bilgisi ve bağlantı korunur */}
-      <b>{m.ad}</b> {a.plan.baslik} planına dâhil değil{a.zorlama === "zorla" ? "; bu sayfa kısıtlı" : "; sayfa bilgi amaçlı çalışmaya devam ediyor"}.{" "}
+      {/* 2-C (YH-023; «Kaldırılması riskli»: not korunur, metni düzeldi): plan adı, özelliğin bugün çalıştığı ve kapanma koşulu — tarih verilmez (sahip kararı 27.12.2026) */}
+      <b>{m.ad}</b>, {a.plan.baslik} planına dâhil değil. {a.zorlama === "zorla" ? "Bu sayfa kısıtlı." : "Bugün kullanılabilir; plan kapsamı uygulanmaya başladığında yalnız teklif ya da yükseltmeyle açık kalır."}{" "}
       {rolum() === "viewer" ? <span>Planınız Ayarlar › Aboneliğiniz'de; talebi kuruluşunuzun editör ya da yönetici yetkili kullanıcısı gönderir.</span>
         : <a href="#kurulus">Teklif ya da yükseltme talebi için Ayarlar › Aboneliğiniz.</a>}
     </p>);

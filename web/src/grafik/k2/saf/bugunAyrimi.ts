@@ -52,6 +52,14 @@ export function bugunAyrimi(d: Gun, simdi: number): BugunAyrimi | null {
 }
 
 /** Birleşik toplamın müşteri metni (SurekliGrafik, okuma, GunPaneli aynı sözlük). `deger` sayı ya da «hesaplanamadı»; `not` açıklama. */
+/** Dalga 2-C (YH-015, 27.12.2026; sahip kararı [a]): grafikteki «Tahmini gün toplamı» adı AYRIŞTI — bu değer bugün ölçülen + kalan saatlerin
+ *  tahminidir; Santralim'deki «Bugün beklenen» (günün P50 tahmini) ile aynı ad altında iki ayrı sayı okunuyordu. Hesap değişmedi; yalnız ad. */
+export const BIRLESIK_ETIKET = "Gün sonu tahmini (ölçülen + kalan)";
+/** aynı ad, cümle içinde (özet cümlesi ve ekran okuyucu metni) */
+export const BIRLESIK_ETIKET_CUMLE = "gün sonu tahmini (ölçülen + kalan)";
+/** Etiketin yanındaki not: «ölçülen + kalan» artık etikette yazdığı için nottan düşer (aynı bilgi iki kez yazılmaz); kalan bilgi aynen kalır. */
+export function birlesikNotu(o: { not: string }): string { return o.not.replace(/^ölçülen \+ kalan; /, ""); }
+
 export function birlesikOzeti(B: BugunAyrimi, b: Birim): { deger: string; not: string; notKisa: string; guvenilir: boolean } {
   const gt = B.gunTahminiKwh == null ? null : enerji(B.gunTahminiKwh, b);
   switch (B.birlesikDurum) {

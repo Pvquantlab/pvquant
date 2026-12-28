@@ -249,7 +249,7 @@ def kgup_durumu(yukumlu: bool | None, kesim_oncesi_kosu, oneri_surum: int | None
         else _sonuc(Durum.VERI_BEKLENIYOR if p.get("durum") in ("erken", "pencere_acik") else Durum.DIKKAT, "program dosyası henüz üretilmedi"),
         "bildirim": _sonuc(Durum.SAGLIKLI, "bildirildiği beyan edildi (müşteri dosyası)", en_yeni_kayit=_iso(bildirilen)) if bildirilen is not None
         else _sonuc(Durum.KRITIK if p.get("durum") == "gecikti" else Durum.VERI_BEKLENIYOR, "bildirim beyanı yok" + (" ve teslim saati geçti" if p.get("durum") == "gecikti" else "")),
-        "kabul": _sonuc(Durum.DOGRULANAMADI, "TPYS kabulü PVQuant'tan doğrulanamaz"),
+        "kabul": _sonuc(Durum.DOGRULANAMADI, "TEİAŞ teyidi PVQuant'tan doğrulanamaz"),   # 2-C (YH-046): «TPYS kabulü» → «TEİAŞ teyidi»; anahtar `kabul` aynı
     }
     if kesim_oncesi_kosu is None:
         eksik.append("kesim_oncesi_tahmin")

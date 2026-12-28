@@ -562,7 +562,7 @@ DOKUM_NOTU_SAYAC = (" uretim_kaynak: sayac_olculmus = o saatin gerçekleşeni y�
                     "UEVM ile aynı olup olmadığı PVQuant'tan doğrulanmaz. 1.11.2026'dan net sapmada (Karar 14907) sayaç satırındaki çekiş UEÇM olarak düşülür; "
                     "çekiş sütunu olmayan saatlerde UEÇM 0 varsayılır.")
 DOKUM_NOTU = ("Yeniden hesaptır; EPİAŞ uzlaştırma sonucu değildir. program_kaynak: bildirilen = TPYS'ye bildirildiği beyan edilerek yüklenen KGÜP "
-              "(TPYS kabulü doğrulanmaz); oneri = PVQuant'ın bir gün önce 15:30'dan önceki son tahmininin P50'si. sapma = gerçekleşen − pozisyon (EDM). "
+              "(TEİAŞ teyidi doğrulanmaz); oneri = PVQuant'ın bir gün önce 15:30'dan önceki son tahmininin P50'si. sapma = gerçekleşen − pozisyon (EDM). "
               "edt_borc = eksik üretim tutarı (öder), edt_alacak = fazla üretim tutarı (alır; düşük fiyat saatinde negatif olabilir). "
               "kupsm = tolerans (m × program) üstündeki sapma MWh; kupst = kupsm × max(taban; PTF; SMF) × n. Saatler Türkiye saatidir (Europe/Istanbul). "
               "DUY m.71(3): teklifin gerçek zamandan yarım saat öncesine kadar talimatlandırılması ya da UEVÇB'nin kısıt listesine alınması hâlinde KGÜP o saatte "

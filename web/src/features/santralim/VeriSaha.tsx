@@ -367,7 +367,7 @@ function KunyeKarti({ no, vurgu, p }: { no: number; vurgu: boolean; p: VeriSahaO
   const mesgul = pilotOnayDurum === "kaydediliyor…";
   const sayim = pilotHaz ? kunyeSayimi(pilotHaz.kunye.alanlar) : null;
   return (
-    <Kart id={KART.kunye} no={no} vurgulu={vurgu} baslik="Pilot hazırlığı: santral bilgileri ve devreye alma"
+    <Kart id={KART.kunye} no={no} vurgulu={vurgu} baslik="Santral bilgileri ve onay durumu"
       bilgi={<Bilgi etiket="Onay kuralları ve alan kaynakları" baslik="Onay kuralları ve alan kaynakları" genis>
         <p>Santral bilgilerinin onay durumu ve ölçüm serisinde şüpheli devreye alma / kapasite değişikliği imzası.</p>
         <p>Onay alan bazında ve girilen değere bağlıdır; değer değişirse onay eskir. Yalnız bilgi; veri ve kalibrasyon değişmez.</p>
@@ -517,10 +517,10 @@ function SahaKarti({ no, vurgu, acik, onAcKapa, p }: { no: number; vurgu: boolea
   const [beyan, setBeyan] = useState<{ kod: string; not: string } | null>(null);
   const [kopya, setKopya] = useState<string | null>(null);
   const [uzerinde, setUzerinde] = useState(false);
-  const baslik = "Sahaya bağlantı ön şartları ve saha toplayıcısı";
+  const baslik = "Sahaya bağlantı ön şartları ve saha veri toplayıcısı";
   if (!pilot) return pilotHata ? (
     <Kart id={KART.saha} no={no} vurgulu={vurgu} baslik={baslik}>
-      <div className="ui-govde"><p className="ui-durum hata">Ön şartlar ya da saha toplayıcısı okunamadı: {pilotHata}. Sayfayı yenileyin; sürerse destek.</p></div>
+      <div className="ui-govde"><p className="ui-durum hata">Ön şartlar ya da saha veri toplayıcısı okunamadı: {pilotHata}. Sayfayı yenileyin; sürerse destek.</p></div>
     </Kart>) : null;
   const g = sartGruplari(pilot.kapilar); const tamam = g.saha.filter((k) => k.tamam).length;
   const etkin = (edge?.toplayicilar ?? []).filter((t) => t.durum === "etkin").length;
@@ -528,13 +528,13 @@ function SahaKarti({ no, vurgu, acik, onAcKapa, p }: { no: number; vurgu: boolea
   return (
     <Kart id={KART.saha} no={no} vurgulu={vurgu} baslik={baslik} className={acik ? "acik" : "kapali"} etiket={<Rozet>İleri kurulum</Rozet>}
       bilgi={<Bilgi etiket="Ön şartlar nasıl kapanır" baslik="Ön şartlar nasıl kapanır">
-        <p>Sahaya bağlanmadan önce tamamlanması gereken ön şartlar, referans dışa aktarımıyla kıyas ve saha toplayıcısı kimlikleri. Beyanlar sorumluluğu adlandırır; sahadaki gerçeği kanıtlamaz.</p>
+        <p>Sahaya bağlanmadan önce tamamlanması gereken ön şartlar, referans dışa aktarımıyla kıyas ve saha veri toplayıcısı kimlikleri. Beyanlar sorumluluğu adlandırır; sahadaki gerçeği kanıtlamaz.</p>
         <p>Saha şartlarını siz tarihli beyanınızla kapatırsınız; işaretlerken beyan notu girilebilir (izin belgesi, tarih, kişi). Kod şartlarını PVQuant kendi sınamalarıyla kapatır; bunlar gerçek cihazda doğrulanmış sayılmaz.</p>
       </Bilgi>}
       sag={<>
         <Cip ton={tamam === g.saha.length && g.saha.length > 0 ? "ok" : undefined}>{tamam} / {g.saha.length} saha ön şartı</Cip>
         <Cip ton={r?.sonuc === "uyumlu" ? "ok" : undefined}>{r ? `referans kıyası: ${r.sonuc}` : "Referans CSV yok"}</Cip>
-        <Cip ton={etkin ? "ok" : undefined}>{etkin ? `${etkin} etkin toplayıcı` : "Tanımlı toplayıcı yok"}</Cip>
+        <Cip ton={etkin ? "ok" : undefined}>{etkin ? `${etkin} etkin saha veri toplayıcısı` : "Tanımlı saha veri toplayıcısı yok"}</Cip>
         <Dugme kucuk className="vs-ac-kapa" aria-expanded={acik} aria-controls="vs-saha-govde" onClick={onAcKapa}><span>{acik ? "Gizle" : "Kurulumu aç"}</span><OkSimgesi /></Dugme>
       </>}>
       {acik && (
@@ -598,11 +598,11 @@ function SahaKarti({ no, vurgu, acik, onAcKapa, p }: { no: number; vurgu: boolea
             </div>
             {edge && (
               <div className="vs-alt-panel">
-                <div className="vs-alt-bas"><h3>Saha toplayıcısı</h3>
-                  <Bilgi etiket="Saha toplayıcısı ve anahtar güvenliği" baslik="Saha toplayıcısı ve anahtar"><p>Sahadaki inverteri yalnızca okuyup PVQuant'a gönderen saha bilgisayarı; anahtar tek santrala bağlıdır ve bir kez gösterilir.</p><p>{edge.not}</p></Bilgi>
-                  <Cip ton={etkin ? "ok" : undefined}>{etkin ? `${etkin} etkin toplayıcı` : "Tanımlı toplayıcı yok"}</Cip></div>
+                <div className="vs-alt-bas"><h3>Saha veri toplayıcısı</h3>
+                  <Bilgi etiket="Saha veri toplayıcısı ve anahtar güvenliği" baslik="Saha veri toplayıcısı ve anahtar"><p>Sahadaki inverteri yalnızca okuyup PVQuant'a gönderen saha bilgisayarı; anahtar tek santrala bağlıdır ve bir kez gösterilir.</p><p>{edge.not}</p></Bilgi>
+                  <Cip ton={etkin ? "ok" : undefined}>{etkin ? `${etkin} etkin saha veri toplayıcısı` : "Tanımlı saha veri toplayıcısı yok"}</Cip></div>
                 <fieldset className="rol-alan" disabled={!yazabilir}>
-                  {edge.toplayicilar.length === 0 ? <p className="ui-ipucu">Tanımlı toplayıcı yok.</p> : (
+                  {edge.toplayicilar.length === 0 ? <p className="ui-ipucu">Tanımlı saha veri toplayıcısı yok.</p> : (
                     <ul className="vs-toplayici">
                       {edge.toplayicilar.map((t) => <li key={t.id}><Rozet ton={t.durum === "etkin" ? "ok" : undefined}>{t.durum}</Rozet> {t.ad} <span className="ui-ipucu">· önek {t.prefix} · {t.son_gorulme ? `son veri ${anKisa(t.son_gorulme)} (sıra ${t.son_sira ?? 0})` : "henüz veri gelmedi"}</span>{t.durum === "etkin" && <Dugme kucuk onClick={() => edgeIptal(t.id)}>İptal et</Dugme>}</li>)}
                     </ul>)}
@@ -616,9 +616,9 @@ function SahaKarti({ no, vurgu, acik, onAcKapa, p }: { no: number; vurgu: boolea
                         {kopya && <span className="ui-ipucu">{kopya}</span>}
                       </div>
                     </div>)}
-                  <Dugme ana onClick={edgeOlustur}>Toplayıcı anahtarı üret</Dugme>
+                  <Dugme ana onClick={edgeOlustur}>Saha veri toplayıcısı anahtarı üret</Dugme>
                 </fieldset>
-                <p className="ui-ipucu">Sunucu toplayıcıya komut göndermez; yalnızca okunan veriyi alır. İptal edilen anahtarla gelen veri reddedilir.</p>
+                <p className="ui-ipucu">Sunucu saha veri toplayıcısına komut göndermez; yalnızca okunan veriyi alır. İptal edilen anahtarla gelen veri reddedilir.</p>
               </div>)}
           </div>
         </div>)}

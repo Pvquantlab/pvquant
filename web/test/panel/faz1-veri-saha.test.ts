@@ -58,7 +58,7 @@ const SENS = { sensorler: [{ tur: "piranometre", olcum: "poa", marka_model: "Kip
 const GOLGE_BOS = { bas: "", bit: "", saatler: [], ozet: { n_saat: 0, n_tam: 0, n_kismi: 0, n_mevcut: 0, n_fark_05kwh: 0 }, sinir: "inverter_ac", sinir_etiketi: "inverter AC çıkışı", oncelik: {}, not: "Kaynak kıyası notu." };
 const SAAT = { ts_utc: "2026-11-08T08:00:00+00:00", secilen: { kaynak: "modbus_sunspec", cihaz_id: "SN-A", power_kw: null, energy_kwh: 2700, tamlik: "measured_partial", tamlik_etiketi: "kısmi saat ölçümü", yontem: "sayac", revizyon: 1, kapsama_dk: 45 }, neden: "kısmi saat", alternatif_sayisi: 0, mevcut: { power_kw: null, energy_kwh: 3590, flag: null, kaynak: "scada_dosya" }, fark_kwh: -890 };
 const ADAYLAR = { pencere_saat: 72, n_ornek: 288, not: "Adaylar cihaz durumundan türetilir.", adaylar: [{ tur: "ariza", tur_etiketi: "arıza / alarm", cihaz_id: "SN-A", bas: "2026-11-08T11:30:00+00:00", bit: "2026-11-08T12:15:00+00:00", sure_dk: 45, kodlar: ["AC kesici açık"], kayitli: false }] };
-const EDGE = { toplayicilar: [{ id: "e1", ad: "Kabin A", prefix: "a1b2c3d4", durum: "etkin", olusturma: "", son_gorulme: null, son_sira: null, iptal_zamani: null }], not: "Sunucu toplayıcıya komut göndermez." };
+const EDGE = { toplayicilar: [{ id: "e1", ad: "Kabin A", prefix: "a1b2c3d4", durum: "etkin", olusturma: "", son_gorulme: null, son_sira: null, iptal_zamani: null }], not: "Sunucu saha veri toplayıcısına komut göndermez." };
 
 const OZELLIK = (ek: Record<string, unknown> = {}) => ({
   plantId: "a1", yazabilir: true, islenenSaat: 14812, anomaliSaat: 3210, defterTablosu: createElement("table", { className: "veri takvim snt-defter" }),
@@ -163,7 +163,7 @@ test("özet şeridi: dört hücre gerçek yanıttan; yükleniyor ve okunamadı d
     ["kaynak", "Veri kaynağı", "SCADA dosyası", `Son ölçüm: ${h.gunKisa("2026-10-22T20:00:00+00:00")} · +1 kaynak`],
     ["kunye", "Santral bilgileri", "1 / 6 onaylı", "1 eksik · 1 varsayılan · 2 onay bekliyor · 1 onay yenilenmeli"],
     ["sensor", "Sensör envanteri", "1 sensör", "Düzlem-içi ışınım"],
-    ["saha", "Canlı saha bağlantısı", "Toplayıcı tanımlı", "4 açık ön şart"]]);
+    ["saha", "Canlı saha bağlantısı", "Saha veri toplayıcısı tanımlı", "4 açık ön şart"]]);
   assert.deepEqual(dolu[0].rozet, { metin: "17 gün eski", ton: "notr" }, "şeritte uzun veri cümlesi değil, tek satırlık kısa durum");
   const kaynak = (ek: Record<string, unknown>) => h.kisaTazelik({ ...VY.etkin[0], ...ek } as never);
   assert.deepEqual([kaynak({ yas_saat: 391 }).metin, kaynak({ yas_saat: 5.2 }).metin, kaynak({ yas_saat: 0.2 }).metin, kaynak({ yas_saat: null }).metin], ["16 gün eski", "5 saat eski", "1 saat eski", "dosya yüklemesi"]);
@@ -176,7 +176,7 @@ test("özet şeridi: dört hücre gerçek yanıttan; yükleniyor ve okunamadı d
   assert.equal(h.ozetSeridi({ vy: null, vyDurum: "hata", pilotHaz: null, sens: null, pilot: null, edge: null })[0].alt, "bilgi alınamadı");
   assert.equal(h.ozetSeridi({ vy: { ...VY, etkin: [] } as never, vyDurum: "tamam", pilotHaz: undefined, sens: null, pilot: null, edge: null })[0].deger, "Veri gelmedi");
   const veriGeliyor = { toplayicilar: [{ ...EDGE.toplayicilar[0], son_gorulme: "2026-11-09T10:00:00+00:00" }] };
-  assert.equal(h.ozetSeridi({ vy: null, vyDurum: "tamam", pilotHaz: undefined, sens: null, pilot: { ...PILOT, p0_acik: [] } as never, edge: veriGeliyor as never })[3].deger, "Toplayıcı veri gönderiyor");
+  assert.equal(h.ozetSeridi({ vy: null, vyDurum: "tamam", pilotHaz: undefined, sens: null, pilot: { ...PILOT, p0_acik: [] } as never, edge: veriGeliyor as never })[3].deger, "Saha veri toplayıcısı veri gönderiyor");
   assert.equal(h.ozetSeridi({ vy: null, vyDurum: "tamam", pilotHaz: undefined, sens: null, pilot: { ...PILOT, p0_acik: [] } as never, edge: { toplayicilar: [] } })[3].alt, "ön şartlar tamam");
 });
 
@@ -223,9 +223,9 @@ test("protokol notu: cümlelere ayrılır (kısaltma ve sürüm numarasında bö
 // ---------------------------------------------------------------- 5) sekmenin çizimi
 test("sekme (çizim): özet şeridi + beş numaralı kart; beşinci kart kapalı başlar; yerel select ve prototip kalıntısı yok", () => {
   const html = ciz(V.VeriSahaSekmesi, OZELLIK()); const m = metin(html);
-  assert.deepEqual(kartlar(html), ["1 Veri kaynakları ve bağlantı durumu", "2 Kaynak kıyası ve cihaz durumu", "3 Pilot hazırlığı: santral bilgileri ve devreye alma", "4 Sensörler ve kalibrasyon", "5 Sahaya bağlantı ön şartları ve saha toplayıcısı"]);
+  assert.deepEqual(kartlar(html), ["1 Veri kaynakları ve bağlantı durumu", "2 Kaynak kıyası ve cihaz durumu", "3 Santral bilgileri ve onay durumu", "4 Sensörler ve kalibrasyon", "5 Sahaya bağlantı ön şartları ve saha veri toplayıcısı"]);
   assert.equal((html.match(/<button type="button" class="vs-ozet-hucre">/g) ?? []).length, 4);
-  for (const p of ["Veri kaynağı SCADA dosyası 17 gün eski Son ölçüm:", "Santral bilgileri 1 / 6 onaylı", "Sensör envanteri 1 sensör Düzlem-içi ışınım", "Canlı saha bağlantısı Toplayıcı tanımlı 4 açık ön şart"]) assert.ok(m.includes(p), `şerit: ${p}`);
+  for (const p of ["Veri kaynağı SCADA dosyası 17 gün eski Son ölçüm:", "Santral bilgileri 1 / 6 onaylı", "Sensör envanteri 1 sensör Düzlem-içi ışınım", "Canlı saha bağlantısı Saha veri toplayıcısı tanımlı 4 açık ön şart"]) assert.ok(m.includes(p), `şerit: ${p}`);
   assert.doesNotMatch(html, /<select/); assert.equal((html.match(/role="combobox"/g) ?? []).length, 5, "hedef, kıyas sınırı, sensör türü / ölçümü / sınıfı (Kart 5 kapalı)");
   // Kart 1: defter tablosu, bağlantılar, pasif eylemler, kapalı çekmece
   assert.match(html, /<b>Tablo 1\.1<\/b><span>Veri kaynakları defteri<\/span>/); assert.match(html, /<table class="veri takvim snt-defter">/);
@@ -261,7 +261,7 @@ test("sekme (çizim): özet şeridi + beş numaralı kart; beşinci kart kapalı
   assert.match(m, /Kipp & Zonen SMP10 · SMP10-2241 A .* Vade yaklaşıyor \(45 gün\) Kaldır/); assert.match(m, /Periyot \[ay\]/);
   // Kart 5: kapalı; başlıkta canlı durum çipleri
   assert.doesNotMatch(html, /id="vs-saha-govde"|vs-sartlar/); assert.match(html, /aria-expanded="false" aria-controls="vs-saha-govde"><span>Kurulumu aç<\/span>/);
-  assert.match(m, /İleri kurulum 1 \/ 5 saha ön şartı Referans CSV yok 1 etkin toplayıcı Kurulumu aç/);
+  assert.match(m, /İleri kurulum 1 \/ 5 saha ön şartı Referans CSV yok 1 etkin saha veri toplayıcısı Kurulumu aç/);
   for (const yok of [/Prototip/, /Sıfırla/, /Örnek canlı veri/, /Boş durum/, /örnek veri/i, /pvqt_/, /v2\.5\d\d/, /her mühürde/]) assert.doesNotMatch(html, yok, `prototip ya da iç dil kalıntısı: ${yok}`);
 });
 
@@ -291,10 +291,10 @@ test("Kart 1: etkin kaynakların tek gösterimi defter tablosudur; dosya adı, s
 test("Kart 5 (kaynak): toplayıcı anahtarı düğmesi her durumda birincil ve kendi genişliğinde; salt okuma notu düğmenin altında", () => {
   const veri = oku("../../src/features/santralim/VeriSaha.tsx"), css = oku("../../src/features/santralim/veriSaha.css");
   const uiCss = oku("../../src/ui/ui.css");   // Faz 2 Adım 3: ortak bileşen kuralları (onay kutusu, odak halkası, kart gövdesi) buraya taşındı; kapsam .vs → .ui
-  assert.match(veri, /<Dugme ana onClick=\{edgeOlustur\}>Toplayıcı anahtarı üret<\/Dugme>\n\s+<\/fieldset>\n\s+<p className="ui-ipucu">Sunucu toplayıcıya komut göndermez; yalnızca okunan veriyi alır\. İptal edilen anahtarla gelen veri reddedilir\.<\/p>/);
+  assert.match(veri, /<Dugme ana onClick=\{edgeOlustur\}>Saha veri toplayıcısı anahtarı üret<\/Dugme>\n\s+<\/fieldset>\n\s+<p className="ui-ipucu">Sunucu saha veri toplayıcısına komut göndermez; yalnızca okunan veriyi alır\. İptal edilen anahtarla gelen veri reddedilir\.<\/p>/);
   assert.match(css, /\.vs \.vs-alt-panel fieldset\.rol-alan > \.ui-dugme \{ justify-self: start; \}/, "ızgara hücresine yayılmaz");
-  assert.match(veri, /<Bilgi etiket="Saha toplayıcısı ve anahtar güvenliği"[^\n]*<p>\{edge\.not\}<\/p><\/Bilgi>/, "sunucunun kendi notu açıklama kutusunda");
-  assert.match(veri, /\{edge\.toplayicilar\.length === 0 \? <p className="ui-ipucu">Tanımlı toplayıcı yok\.<\/p> : \(/, "boş ve dolu durumda aynı düğme ve aynı not");
+  assert.match(veri, /<Bilgi etiket="Saha veri toplayıcısı ve anahtar güvenliği"[^\n]*<p>\{edge\.not\}<\/p><\/Bilgi>/, "sunucunun kendi notu açıklama kutusunda");
+  assert.match(veri, /\{edge\.toplayicilar\.length === 0 \? <p className="ui-ipucu">Tanımlı saha veri toplayıcısı yok\.<\/p> : \(/, "boş ve dolu durumda aynı düğme ve aynı not");
   // beyan notu açıklama cümlesine eklenmez: altında kendi soluk satırı
   assert.match(veri, /<p className="vs-sart-acik" id=\{`vs-sart-\$\{k\.kod\}-acik`\}>\{sartMetni\(k\)\}<\/p>\n\s+\{k\.kaynak === "saha" && k\.not && <p className="vs-sart-beyan">Beyan notu: \{k\.not\}<\/p>\}/);
   assert.match(css, /\.vs \.vs-sart-beyan \{ grid-column: 2; font-size: var\(--tr-kunye\); color: var\(--ikincil\); \}/);
@@ -355,9 +355,9 @@ test("sekme (çizim): canlı kıyas verisi ölçüt şeridi ve olay adayları ta
 });
 
 test("sekme (çizim): uç yanıt vermeyince kart gizlenir ve numaralar kayar; okunamadıysa kart gizlenmez; izleyici rolünde alanlar pasif", () => {
-  assert.deepEqual(kartlar(ciz(V.VeriSahaSekmesi, OZELLIK({ golge: null, pilot: null, edge: null }))), ["1 Veri kaynakları ve bağlantı durumu", "2 Pilot hazırlığı: santral bilgileri ve devreye alma", "3 Sensörler ve kalibrasyon"]);
+  assert.deepEqual(kartlar(ciz(V.VeriSahaSekmesi, OZELLIK({ golge: null, pilot: null, edge: null }))), ["1 Veri kaynakları ve bağlantı durumu", "2 Santral bilgileri ve onay durumu", "3 Sensörler ve kalibrasyon"]);
   const hata = ciz(V.VeriSahaSekmesi, OZELLIK({ pilot: null, edge: null, pilotHata: "500 sunucu hatası" }));
-  assert.equal(kartlar(hata).at(-1), "5 Sahaya bağlantı ön şartları ve saha toplayıcısı"); assert.match(metin(hata), /Ön şartlar ya da saha toplayıcısı okunamadı: 500 sunucu hatası\. Sayfayı yenileyin; sürerse destek\./);
+  assert.equal(kartlar(hata).at(-1), "5 Sahaya bağlantı ön şartları ve saha veri toplayıcısı"); assert.match(metin(hata), /Ön şartlar ya da saha veri toplayıcısı okunamadı: 500 sunucu hatası\. Sayfayı yenileyin; sürerse destek\./);
   const bekliyor = metin(ciz(V.VeriSahaSekmesi, OZELLIK({ vy: null, vyDurum: "bekliyor", pilotHaz: undefined, golge: undefined, sens: null })));
   assert.doesNotMatch(bekliyor, /alınamadı|okunamadı/, "yüklenirken hata metni yazılmaz"); assert.match(bekliyor, /Veri kaynağı — yükleniyor…/);
   const alinamadi = metin(ciz(V.VeriSahaSekmesi, OZELLIK({ vy: null, vyDurum: "hata", pilotHaz: null })));
@@ -388,7 +388,7 @@ test("kaynak: sunum bileşenleri API çağırmaz ve stil içe aktarmaz; beyan no
   assert.match(veri, /\{acik && \(\n\s+<div id="vs-saha-govde">/); assert.match(veri, /const \[sahaAcik, setSahaAcik\] = useState\(false\);/); assert.match(veri, /if \(kod === "saha"\) setSahaAcik\(true\);/);
   // sahte anahtar yok: toplayıcı anahtarı yalnız sunucu yanıtından
   assert.match(veri, /<code>\{edgeYeni\.anahtar\}<\/code>/); assert.doesNotMatch(veri, /Math\.random|pvqt_/);
-  assert.match(s, /api\.edgeToplayiciOlustur\(plantId, ad \|\| "saha toplayıcısı"\)/); assert.match(s, /edgeYeniKapat=\{\(\) => setEdgeYeni\(null\)\}/);
+  assert.match(s, /api\.edgeToplayiciOlustur\(plantId, ad \|\| "saha veri toplayıcısı"\)/); assert.match(s, /edgeYeniKapat=\{\(\) => setEdgeYeni\(null\)\}/);
   // tarihli bilgiler: gerçek sekmeye geçiş
   assert.match(s, /tarihliBilgiyeGit=\{\(\) => \{ setSekme\("ayar"\); window\.setTimeout\(\(\) => document\.getElementById\(PANEL_ID\)\?\.scrollIntoView\(\{ block: "start" \}\), 0\); \}\}/);
   assert.match(veri, /\{p\.golge !== null && <KiyasKarti /, "kıyas ucu yanıt vermediyse kart çizilmez (örnek veriyle doldurulmaz)");

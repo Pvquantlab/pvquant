@@ -40,7 +40,7 @@ MODULLER: dict[str, dict] = {
     "dis_api": {"ad": "Kurumsal API ve webhook", "durum": "mevcut"},
     "santral_yetki": {"ad": "Santral bazlı kullanıcı yetkisi", "durum": "gelistirmede"},
     "sozlesme": {"ad": "Sözleşme kuralları", "durum": "sinirli"},
-    "entegrasyon": {"ad": "Özel entegrasyon ve saha toplayıcısı", "durum": "is_bazli"},
+    "entegrasyon": {"ad": "Özel entegrasyon ve saha veri toplayıcısı", "durum": "is_bazli"},
     "destek_oncelik": {"ad": "Öncelikli destek", "durum": "surec"},
 }
 MODUL_DURUM_ETIKET = {"mevcut": "mevcut", "sinirli": "sınırlı", "gelistirmede": "geliştirmede", "is_bazli": "iş bazlı", "surec": "süreç"}

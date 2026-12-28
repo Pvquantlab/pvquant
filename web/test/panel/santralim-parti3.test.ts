@@ -39,8 +39,8 @@ test("fizik terimleri çoklu seçim, pilot hata kartı, metinler", () => {
   assert.match(s, /const \[pilotHata, setPilotHata\] = useState<string \| null>\(null\)/);
   const veri = oku("../../src/features/santralim/VeriSaha.tsx");   // Faz 1 (25.12.2026): sekmenin sunumu VeriSaha.tsx'te
   assert.match(veri, /if \(!pilot\) return pilotHata \? \(\n\s+<Kart id=\{KART\.saha\}[^\n]*baslik=\{baslik\}>/);   // okunamadıysa kart gizlenmez
-  assert.match(veri, /const baslik = "Sahaya bağlantı ön şartları ve saha toplayıcısı";/);   // G3-C (21.11): başlık müşteri dilinde
-  assert.match(veri, /Ön şartlar ya da saha toplayıcısı okunamadı: \{pilotHata\}\. Sayfayı yenileyin; sürerse destek\./);
+  assert.match(veri, /const baslik = "Sahaya bağlantı ön şartları ve saha veri toplayıcısı";/);   // G3-C (21.11): başlık müşteri dilinde
+  assert.match(veri, /Ön şartlar ya da saha veri toplayıcısı okunamadı: \{pilotHata\}\. Sayfayı yenileyin; sürerse destek\./);
   assert.match(veri, /\{\(p\.pilot \|\| p\.pilotHata\) && <SahaKarti /);
   assert.match(s, /hiç ölçüm gelmemiş santralda ve sanal test santralında bu alarm üretilmez/);
   assert.match(veri, /Sağlayıcı adı \(yalnız santral ayarına ve denetim izine yazılır\)/);
