@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
-import { api, bellekten } from "../../api/client";
+import { api, bellekten, rolum } from "../../api/client";
+import { IZLEYICI_NOTU, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { RolAlani } from "../../lib/RolAlani";
 import type { MutabakatOzet, MutabakatSatir, SaatlikKiyas } from "../../api/types";
 import { Cipler, Kart, Kpi, Sayfa, sayiTr, YerTutucu } from "./parcalar";
 import { donemEtiket, varsayilanDonem } from "../../lib/donem";   // 18.11: dönem eyebrow'u ortak biçimle
@@ -30,6 +32,7 @@ const oncekiAy = () => varsayilanDonem("ay");   // T4.5-C (F-16): son tam ay, pi
 
 /** v2.527 (P2b-2): EPYS saatlik detayı ↔ PVQuant dökümü — yalnız ortak saatlerde (eş kapsamlı) kıyas, fark ayrıştırması, en büyük farklı saatler, CSV */
 function SaatlikDetayKarti({ plantId, donem, uretim, ds }: { plantId: string; donem: string; uretim: string | null; ds: number }) {
+  const yaz = yazabilirMi(rolum());   // YH-033
   const [k, setK] = useState<SaatlikKiyas | null | undefined>(() => bellekten.saatlikKiyas(plantId, donem, uretim));   // 18.11 bayat-önce
   const [dosya, setDosya] = useState<File | null>(null); const [anahtar, setAnahtar] = useState(0);
   const [mesaj, setMesaj] = useState<{ metin: string; ton: "ok" | "hata" | "uyari" } | null>(null); const [mesgul, setMesgul] = useState(false);
@@ -50,10 +53,11 @@ function SaatlikDetayKarti({ plantId, donem, uretim, ds }: { plantId: string; do
     <Kart baslik="Saatlik detay kıyası (EPYS)" alt="EPYS › Uzlaştırma › Uzlaştırma Dönemi Detay / Dengesizlik Uzlaştırma / KÜPST Detay ekranından indirdiğiniz saatlik dosya ile PVQuant dökümü yalnız iki tarafta da bulunan saatlerde karşılaştırılır (eş kapsamlı). EPİAŞ tutarı esastır."
       sag={k?.yuklu ? <span className="cip"><Meta items={[`${sayiTr(k.epias_saat)} EPİAŞ saati`, `${sayiTr(k.ortak_saat)} ortak`, `üretim: ${ayarAdi(k.uretim)}`]} /></span> : undefined}>
       <div className="form-izgara">
-        <label className="girdi-etiket form-tam">Saatlik detay dosyası ({ayAd(donem)})<input key={anahtar} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
-        <div className="form-tam dugme-sira"><button className="dugme" onClick={gonder} disabled={mesgul}>{mesgul ? "Yükleniyor…" : "Yükle"}</button>
+        <label className="girdi-etiket form-tam">Saatlik detay dosyası ({ayAd(donem)})<input key={anahtar} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={!yaz} onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
+        <div className="form-tam dugme-sira"><button className="dugme" onClick={gonder} disabled={mesgul || !yaz}>{mesgul ? "Yükleniyor…" : "Yükle"}</button>
           {k?.yuklu ? <button className="dugme" onClick={() => api.saatlikKiyasIndir(plantId, donem, uretim).catch((e) => setMesaj({ metin: String((e as Error).message ?? e), ton: "hata" }))}>Saatlik kıyas (CSV)</button> : null}
           {mesaj && <span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span>}</div>
+        {!yaz && <p className="form-tam form-not rol-notu">{IZLEYICI_NOTU}</p>}
       </div>
       {k === undefined ? <YerTutucu yukseklik={60} /> : k === null ? <p className="soluk" style={{ margin: "10px 0 0" }}>Saatlik kıyas alınamadı.</p> : !k.yuklu ? (
         <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>Bu dönem için saatlik detay yüklenmedi. Aylık bildirimle karşılaştırma kapsam farkı taşır; saatlik dosya yüklenince fark saat bazında ve eş kapsamlı görülür.</p>
@@ -103,6 +107,7 @@ const NEDEN_ACIKLAMA: Record<string, string> = { fiyat: "PTF ya da SMF farklı (
 const YON_AD: Record<string, string> = { fazla: "sistem fazlası", acik: "sistem açığı", dengede: "dengede", enerji_fazlasi: "sistem fazlası", enerji_acigi: "sistem açığı" };
 
 export function Mutabakat({ plantId }: { plantId: string }) {
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide bildirim yükleme pasif
   const ds = useDamgaSurumu();
   // 18.11 Mutabakat (Grup 1): özet ve saatlik kıyas BAYAT-ÖNCE (santral/dönem/sürüm/üretim geçişinde bellekte olan anında, ağdan tazelenir; yarış
   // koruması aynen); sayfa .akis bölüm ritminde (çift .sira-2, eşit sütun); sayfaya özel iskelet (başlık anında, 4 KPI + çift kalıbı).
@@ -164,6 +169,7 @@ export function Mutabakat({ plantId }: { plantId: string }) {
       <div className="sira-2">
         <Kart baslik="EPİAŞ bildirimi yükleme" alt="EPYS › Uzlaştırma › Uzlaştırma Bildirimi ekranından indirdiğiniz dosya (CSV ya da XLSX). Dönem ve uzlaştırma durumu dosyadan okunur; okunamazsa buradaki seçim geçerlidir.">
           <p className="mut-baglam t-ikincil"><b>Santral:</b> {santralAd ?? "seçili santral"} · <b>Yüklenecek dönem:</b> {yukDonem ? ayAd(yukDonem) : "dosyadan okunur"}{yukSurum ? ` · ${o.surumler.find((x) => x.kod === yukSurum)?.etiket ?? yukSurum}` : ""}</p>   {/* T4 (19.12): dosya seçmeden önce santral ve dönem açıkça yazılı */}
+          <RolAlani yazabilir={yaz}>
           <div className="form-izgara">
             <label className="girdi-etiket form-tam">Dosya<input key={`${dosyaAnahtar}-${plantId}`} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
             <label className="girdi-etiket">Fatura dönemi (ay)<input className="girdi" type="month" value={yukDonem} onChange={(e) => setYukDonem(e.target.value)} /></label>
@@ -172,6 +178,7 @@ export function Mutabakat({ plantId }: { plantId: string }) {
             <div className="form-tam dugme-sira"><button className="dugme" onClick={gonder} disabled={yukleniyor}>{yukleniyor ? "Yükleniyor…" : "Yükle"}</button>
               {mesaj && <span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span>}</div>
           </div>
+          </RolAlani>
           <p className="form-not t-ikincil" style={{ marginTop: 10 }}>Her yükleme ayrı sürüm olarak saklanır; önceki yüklemeler silinmez, dönem ve sürüm başına en yeni yükleme hesaba girer. Ön bildirim (izleyen ayın 11'i) ve nihai bildirim (15'i, iş günü) ayrı yüklenebilir; dosyadaki «Uzlaştırma Durumu» alanı seçiminizden üstündür.</p>
           {o.donemler.length > 0 && (
             <div className="grafik-kaydir mut-yukleme-kap mut-kaydir" style={{ marginTop: 10 }}>{/* T3 (19.12): dar kapta yığın (container query), geniş kapta tablo · 16.11: dosya adı kırılabilir (Inter tabular rakamla tablo 1440'ta karta sığmıyordu) */}<table className="veri">

@@ -123,6 +123,7 @@ import type { EpiasUretim } from "../../api/types";
 import { IsiMatrisi, KpiSeridi, Parcali, SantralBasligi, SekmeCubugu, VeriDefteri, type KpiHucresi } from "./KokpitParcalari";
 import { SEKMELER, aylikDenetle, aylikOlcek, gunGerceklesenKwh, gunPenceresi, profilDenetle, sekmeAdresi, sekmeOku, seriDenetle, veriDefteri, type IsiKipi, type SantralSekme } from "./kokpitHesap";
 import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
+import { aliciGizliMetni } from "../../lib/rol";   // YH-033
 /** UI03: sekme paneli kimliği (sekme düğmeleri aria-controls ile buna bağlanır). */
 const PANEL_ID = "snt-panel";
 
@@ -1194,8 +1195,10 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                     </div>
                   </Katla>
                   <div className="etiket-ust form-tam">Bildirim alıcıları</div>
-                  <label className="girdi-etiket form-tam">E-posta alıcıları (virgülle ayırın; en çok 10; isteğe bağlı)
-                    <input className="girdi" value={akAlici} onChange={(e) => { akDokunuldu.current = true; setAkAlici(e.target.value); }} placeholder="sahip@ornek.com, saha@ornek.com" /></label>
+                  {ak.alicilar_gizli
+                    ? <p className="form-not form-tam">{aliciGizliMetni(ak.alici_sayisi)}</p>   /* YH-033: sunucu izleyiciye adres göndermez */
+                    : <label className="girdi-etiket form-tam">E-posta alıcıları (virgülle ayırın; en çok 10; isteğe bağlı)
+                    <input className="girdi" value={akAlici} onChange={(e) => { akDokunuldu.current = true; setAkAlici(e.target.value); }} placeholder="sahip@ornek.com, saha@ornek.com" /></label>}
                   <p className="form-not form-tam">Alarmlar paneldeki zile{ak.ortam_alicisi ? ", PVQuant izleme adresine" : ""} ve Kuruluş sayfasındaki «alarm.yeni» webhook alıcılarına da gider.</p>
                   <div className="form-tam satir-tam">
                     <button className="dugme kucuk" onClick={akKaydet}>Kaydet</button>

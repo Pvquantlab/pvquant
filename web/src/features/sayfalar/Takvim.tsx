@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
-import { api, bellekten, ayniysaEskisi } from "../../api/client";
+import { api, bellekten, ayniysaEskisi, rolum } from "../../api/client";
+import { yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { RolAlani } from "../../lib/RolAlani";
 import type { Takvim as TakvimTipi, TakvimOlay, TakvimBakim, KunyeTarihler } from "../../api/types";
 import { Bilgi, Kart, Sayfa, sayiTr } from "./parcalar";
 import { Meta } from "../../lib/Meta";
@@ -49,6 +51,7 @@ const KUNYE_SIRA = ["lisans_yururluk", "lisans_bitis", "kabul_tarihi", "tam_kabu
 const saatTr = (iso: string | null | undefined) => iso ? tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "—";
 
 function KunyeFormu({ plantId, kunye, bugun, onKaydet }: { plantId: string; kunye: KunyeTarihler; bugun: string; onKaydet: (k: KunyeTarihler) => void }) {
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide tarihli santral bilgileri formu pasif (sunucu da reddeder)
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(KUNYE_SIRA.map((k) => [k, kunye.alanlar[k] == null ? "" : String(kunye.alanlar[k])])));
   const [durum, setDurum] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
@@ -64,6 +67,7 @@ function KunyeFormu({ plantId, kunye, bugun, onKaydet }: { plantId: string; kuny
   const gecti = (iso: string) => iso < bugun;   // ISO tarih karşılaştırması
   return (
     <>
+      <RolAlani yazabilir={yaz}>
       <div className="form-izgara">
         {KUNYE_SIRA.map((k) => (
           <label key={k} className="girdi-etiket">{kunye.etiketler[k] ?? k}
@@ -74,6 +78,7 @@ function KunyeFormu({ plantId, kunye, bugun, onKaydet }: { plantId: string; kuny
         <label className="girdi-etiket">&nbsp;
           <button className="dugme kucuk" onClick={kaydet}>Kaydet</button></label>
       </div>
+      </RolAlani>
       {durum && <div className="ayar-durum">{durum}</div>}
       {hata && <div className="ayar-durum hata">{hata}</div>}
       <dl className="kunye" style={{ marginTop: 12 }}>

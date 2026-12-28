@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { BulutKimlikDurum, BulutKimlikSonuc, EdgeToplayici, EdgeToplayiciYeni, GolgeGorunum, OlayAdaylari, PilotDurum, PilotHazirlik, PilotKapi, Sensor, Sensorler, VeriYoluOzet, VeriYoluSinama } from "../../api/types";
 import { yuzdeTr } from "../../lib/bicim";
+import { IZLEYICI_IPUCU, IZLEYICI_NOTU } from "../../lib/rol";   // YH-033
 import { sayiTr, YerTutucu } from "../sayfalar/parcalar";
 import { Acilir } from "../../ui/Acilir";
 import { Bilgi } from "../../ui/Bilgi";
@@ -362,7 +363,7 @@ function KiyasKarti({ no, vurgu, p }: { no: number; vurgu: boolean; p: VeriSahaO
 
 // ---------------------------------------------------------------- Kart 3: pilot hazırlığı — santral bilgileri ve devreye alma
 function KunyeKarti({ no, vurgu, p }: { no: number; vurgu: boolean; p: VeriSahaOzellik }) {
-  const { pilotHaz, pilotGirdi, setPilotGirdi, pilotOnayDurum, pilotOnayla, tarihliBilgiyeGit } = p;
+  const { pilotHaz, pilotGirdi, setPilotGirdi, pilotOnayDurum, pilotOnayla, tarihliBilgiyeGit, yazabilir } = p;   // YH-033: Kart 3 de izleyicide pasif
   const [acikSatir, setAcikSatir] = useState<string | null>(null);
   const mesgul = pilotOnayDurum === "kaydediliyor…";
   const sayim = pilotHaz ? kunyeSayimi(pilotHaz.kunye.alanlar) : null;
@@ -381,6 +382,7 @@ function KunyeKarti({ no, vurgu, p }: { no: number; vurgu: boolean; p: VeriSahaO
         {sayim && <Rozet ton={sayim.onayli === sayim.toplam ? "ok" : undefined}>{sayim.onayli === sayim.toplam ? "santral bilgileri tam ve onaylı" : `${sayim.onayli} / ${sayim.toplam} onaylı · ${sayim.ozet}`}</Rozet>}</>}>
       {pilotHaz === undefined ? <div className="ui-govde"><YerTutucu yukseklik={120} /></div> : pilotHaz == null ? <div className="ui-govde"><p className="kunye-not">Pilot hazırlık bilgisi bu kez okunamadı.</p></div> : (
         <>
+          {!yazabilir && <div className="ui-govde"><p className="ui-ipucu">{IZLEYICI_NOTU}</p></div>}
           <div className="ui-kaydir">
             <Tablo className="kart-ici vs-kunye-tablo">
               <colgroup><col className="vs-sut-ad" /><col /><col className="vs-sut-durum" /><col className="vs-sut-islem" /></colgroup>
@@ -397,8 +399,8 @@ function KunyeKarti({ no, vurgu, p }: { no: number; vurgu: boolean; p: VeriSahaO
                         {a.celiski && a.celiski.length > 0 && <div className="ui-ipucu">Farklı tarih de kayıtlı: {a.celiski.map(tarihTr).join(", ")}</div>}</td>
                       <td><Rozet ton={ton(rozet.ton)} title={PILOT_DURUM[a.durum]}>{rozet.etiket}</Rozet></td>
                       <td><div className="vs-islem">
-                        {islem === "duzenle" ? <Dugme kucuk aria-expanded={acik} onClick={() => setAcikSatir(acik ? null : ad)}>{a.deger == null ? "Değer gir" : "Düzenle"}</Dugme>
-                        : islem === "onayla" ? <Dugme kucuk disabled={mesgul} onClick={() => pilotOnayla(ad)}>Doğru, onayla</Dugme>
+                        {islem === "duzenle" ? <Dugme kucuk aria-expanded={acik} disabled={!yazabilir} title={yazabilir ? undefined : IZLEYICI_IPUCU} onClick={() => setAcikSatir(acik ? null : ad)}>{a.deger == null ? "Değer gir" : "Düzenle"}</Dugme>
+                        : islem === "onayla" ? <Dugme kucuk disabled={mesgul || !yazabilir} title={yazabilir ? undefined : IZLEYICI_IPUCU} onClick={() => pilotOnayla(ad)}>Doğru, onayla</Dugme>
                         : islem === "tarihli" ? <button type="button" className="ui-baglanti" onClick={tarihliBilgiyeGit}>Tarihli santral bilgilerinden gir →</button>
                         : <span className="ui-ipucu">onaylandı</span>}
                       </div></td>
