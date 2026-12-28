@@ -159,6 +159,33 @@ def dogrula(g: dict, kapasite_kw: float | None = None, bugun: datetime | None = 
             "eak_gerekcesi": ger, "kanit": (str(g.get("kanit") or "").strip() or None), "bildirim_zamani": bildirim, "talimat_mw": tmw}
 
 
+# YH-037 (28.12.2026): güvenli varsayılanlar. «Devre dışı güç boş = tesisin tamamı» kuralı API'de AYNEN kalır (geriye uyum: dış istemciler
+# ve eski kayıtlar); web formu boş güçle kaydı onaysız göndermez, sunucu da yanıtta ne sayıldığını açıkça söyler. Hesap (saatlik_etki,
+# KGÜP tavanı, EAK dosyası) ve tür → gerekçe eşlemesi (TUR_KURAL) DEĞİŞMEDİ.
+GEREKCE_TEYIT_NOTU = "Önerilen eşleme resmî TPYS EAK şablonuyla teyit bekliyor"
+GEREKCE_ACIKLAMA = ("EAK gerekçesi TPYS EAK dosyasındaki sütundur; her tür için bir gerekçe önerilir, kayıt girilirken gerekçeyi siz seçersiniz. "
+                    + GEREKCE_TEYIT_NOTU + ". «Mücbir sebep» yalnız mevzuattaki koşullar (Lisans Yön. m.35(2)–(3)) "
+                    "sağlanıyorsa seçilir; EAK sütunu ile EPDK'ya m.35 başvurusu ayrı süreçlerdir; hasar tek başına mücbir sebep değildir.")
+
+
+def _kw_mw(kw: float) -> str:
+    """«200.000 kW (200 MW)»: Türkçe binlik nokta ve ondalık virgül; MW karşılığı en çok üç ondalık, sondaki sıfırlar atılır."""
+    kw_tam = round(kw)   # MW karşılığı yazılan kW'tan türetilir: iki sayı birbirini tutar
+    tam, _, kesir = f"{kw_tam / 1000.0:.3f}".rstrip("0").rstrip(".").partition(".")
+    mw = f"{int(tam):,}".replace(",", ".") + (f",{kesir}" if kesir else "")
+    return f"{kw_tam:,}".replace(",", ".") + f" kW ({mw} MW)"
+
+
+def tam_tesis_uyarisi(v: dict, sinir_kw: float | None) -> str | None:
+    """Kapasiteyi düşüren bir tür DEVRE DIŞI GÜÇ GİRİLMEDEN kaydedildiyse ne sayıldığını söyleyen cümle; aksi hâlde None.
+    `v` = `dogrula` çıktısı. Kayıt reddedilmez (geriye uyum); yalnız yanıtın `uyari` alanına yazılır."""
+    if v.get("etkilenen_kw") is not None or not TUR_KURAL[v["tur"]]["eak_dusur"]:
+        return None
+    sinir = f"; üst sınır {_kw_mw(float(sinir_kw))}" if sinir_kw else ""
+    return (f"Devre dışı güç girilmedi: tesisin tamamı devre dışı sayıldı (günün verilebilir gücünün tamamı{sinir}). O saatlerde program tavanı ve EAK tümüyle düşer. "
+            "Olay kısmiyse kaydı geçersiz sayıp devre dışı gücü yazarak yeniden girin.")
+
+
 def _sinir_kw(plant: dict) -> float | None:
     """Devre dışı güç üst sınırı: AC sınırı (invertör çıkışı) varsa o, yoksa kurulu güç (kWp). Günün EAK tabanı da bu sınırdan büyük olamaz."""
     v = float(plant.get("ac_limit_kw") or 0) or float(plant.get("capacity_kwp") or 0)
@@ -229,10 +256,16 @@ def ekle(tenant_id, plant: dict, g: dict, olusturan=None) -> dict:
                       {"t": tenant_id, "p": plant["id"], "tur": v["tur"], "b": v["baslangic"], "e": v["bitis"], "kw": v["etkilenen_kw"], "n": v["neden"],
                        "g": v["eak_gerekcesi"], "k": v["kanit"], "d": durum, "o": olusturan, "bz": v["bildirim_zamani"], "tm": v["talimat_mw"]}).first()
     out = _satir(r)
+    uyarilar = []
+    tam = tam_tesis_uyarisi(v, _sinir_kw(plant))   # YH-037: boş güçle kayıt sessiz geçmez
+    if tam:
+        uyarilar.append(tam)
     if cakisan:
-        out["uyari"] = (f"Aynı saatlerde {len(cakisan)} kayıt daha var ({', '.join(c['tur_etiket'] for c in cakisan[:3])}). Kayıtlar toplanır: ayrı ekipmanlar için "
+        uyarilar.append(f"Aynı saatlerde {len(cakisan)} kayıt daha var ({', '.join(c['tur_etiket'] for c in cakisan[:3])}). Kayıtlar toplanır: ayrı ekipmanlar için "
                         "doğrudur; aynı ekipman için ikinci kayıt kapasiteyi iki kez düşürür (toplam günün EAK tabanını aşmaz). Yanlış girdiyseniz kaydı geçersiz sayın.")
         out["cakisan"] = [c["id"] for c in cakisan]
+    if uyarilar:
+        out["uyari"] = " ".join(uyarilar)
     return out
 
 
@@ -433,8 +466,7 @@ def ozet(tenant_id, plant: dict, gun: int = 90, bugun: date | None = None) -> di
                          "kullanilabilirlik": "Planlı bakım, talimat, acil kesme ve şebeke kesintisi saatleri kullanılabilirlik hesabından düşülür (santralın elinde değil); arıza ve hasar arıza sayılır.",
                          "islem": "«Bitir» olayın bittiğini işler, kayıt hesaplarda kalır. «Geçersiz say» yanlış kaydı hesaplardan çıkarır; kayıt silinmez, dosyada «geçersiz» olarak görünür. "
                                   "Başlangıç ve tür değiştirilemez; yanlışsa kaydı geçersiz sayıp yenisini açın. Her ekleme ve değişiklik denetim izinde tutulur.",
-                         "gerekce": "EAK gerekçesi TPYS EAK dosyasındaki sütundur; tür için varsayılan önerilir, kayıt girilirken değiştirilebilir. «Mücbir sebep» yalnız mevzuattaki koşullar (Lisans Yön. m.35(2)–(3)) "
-                                    "sağlanıyorsa seçilir; EAK sütunu ile EPDK'ya m.35 başvurusu ayrı süreçlerdir; hasar tek başına mücbir sebep değildir.",
+                         "gerekce": GEREKCE_ACIKLAMA,   # YH-037: «varsayılan önerilir» yerine «siz seçersiniz» + teyit notu
                          "talimat": TALIMAT_NOTU_LISANSSIZ if lisanssiz else TALIMAT_NOTU_LISANSLI,
                          "bildirim": LUY_M21_8_NOTU + " " + DUY_M71A_NOTU}}   # v2.541 (DK-741/DK-743)
 
