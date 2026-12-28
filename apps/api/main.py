@@ -1443,7 +1443,9 @@ def alarm_kurallari(plant_id: str, claims=Depends(gecerli_kullanici)):
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
-    return alarm_service.kural_durumu(row)
+    d = alarm_service.kural_durumu(row)
+    # YH-033: alarm alıcılarının e-posta adresleri izleyiciye gitmez (yalnız sayı); kurallar ve eşikler aynı
+    return d if alarm_service.ekibi_gorur(claims.get("role")) else alarm_service.alicilari_gizle(d)
 
 
 @app.put("/v1/plants/{plant_id}/alarm-kurallari")
@@ -4176,7 +4178,8 @@ def rapor_gonderim_oku(plant_id: str, claims=Depends(gecerli_kullanici)):
         raise HTTPException(404, "santral yok")
     g = aylik_rapor_service.gonderim_ayari(alarm_service._pj(row))
     g["varsayilan_alicilar"] = alarm_service.alicilar(row); g["posta_yapilandirildi"] = __import__("pvquant.services.posta_service", fromlist=["yapilandirildi"]).yapilandirildi()
-    return g
+    # YH-033: alıcı e-posta adresleri kişisel veridir; izleyici yalnız sayıyı görür (editör ve yöneticide yanıt aynı)
+    return g if alarm_service.ekibi_gorur(claims.get("role")) else alarm_service.alicilari_gizle(g)
 
 
 @app.put("/v1/plants/{plant_id}/rapor-gonderim")

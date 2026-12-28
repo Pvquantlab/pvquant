@@ -80,3 +80,46 @@ def test_ham_rol_kodlu_403_iletisi_kalmadi_ve_yetki_kurallari_gevsemedi():
     assert 'if claims.get("role") not in ("editor", "admin"):' in kaynak
     # dış API'nin alarm ucu aynı (anahtarla çalışan entegrasyon; bu PR dokunmaz)
     assert "rows = alarm_service.listele(anahtar[\"tenant_id\"], plant_id, max(1, min(int(n), 200)))" in kaynak
+
+
+def test_rapor_gonderimi_alici_adresleri_izleyiciye_gizli_sayi_acik(istemci, monkeypatch):
+    from pvquant.services import aylik_rapor_service
+    satir = {"id": "p1", "name": "GES", "capacity_kwp": 1000.0, "params_json": {}}
+    monkeypatch.setattr(api_main.plant_service, "getir", lambda t, p: dict(satir))
+    monkeypatch.setattr(aylik_rapor_service, "gonderim_ayari", lambda pj: {"aktif": True, "gun": 3, "alicilar": ["mali@ornek.com", "muhasebe@ornek.com"],
+                                                                         "son_gonderim": "2026-12-03T05:10:00+00:00", "son_durum": "gonderildi", "son_donem": "2026-11"})
+    monkeypatch.setattr(alarm_service, "alicilar", lambda row: ["ops@ornek.com"])
+    v = istemci("viewer").get("/v1/plants/p1/rapor-gonderim")
+    assert v.status_code == 200 and "ornek.com" not in v.text
+    g = v.json()
+    assert g["alicilar"] == [] and g["varsayilan_alicilar"] == [] and g["alicilar_gizli"] is True
+    assert g["alici_sayisi"] == 2 and g["varsayilan_alici_sayisi"] == 1
+    assert g["aktif"] is True and g["gun"] == 3 and g["son_durum"] == "gonderildi" and g["son_donem"] == "2026-11" and "posta_yapilandirildi" in g   # öteki alanlar aynı
+    for rol in ("editor", "admin"):
+        e = istemci(rol).get("/v1/plants/p1/rapor-gonderim").json()
+        assert e["alicilar"] == ["mali@ornek.com", "muhasebe@ornek.com"] and e["varsayilan_alicilar"] == ["ops@ornek.com"]
+        assert "alicilar_gizli" not in e and "alici_sayisi" not in e   # editör ve yöneticide yanıt eskisiyle aynı
+
+
+def test_alicilari_gizle_alan_adlarini_ve_turlerini_korur():
+    girdi = {"aktif": False, "gun": 5, "alicilar": ["a@ornek.com"], "varsayilan_alicilar": [], "posta_yapilandirildi": False}
+    c = alarm_service.alicilari_gizle(girdi)
+    assert girdi["alicilar"] == ["a@ornek.com"]                      # girdi değişmez
+    assert set(girdi) <= set(c) and isinstance(c["alicilar"], list) and isinstance(c["varsayilan_alicilar"], list)
+    assert c["alici_sayisi"] == 1 and c["varsayilan_alici_sayisi"] == 0 and c["alicilar_gizli"] is True
+    yok = alarm_service.alicilari_gizle({"aktif": False})
+    assert yok == {"aktif": False, "alicilar_gizli": True}   # yanıtta olmayan alan eklenmez
+
+
+def test_alarm_kurallari_alici_adresleri_izleyiciye_gizli(istemci, monkeypatch):
+    satir = {"id": "p1", "name": "GES", "capacity_kwp": 1000.0, "params_json": {"alarm_alicilar": ["sahip@ornek.com", "saha@ornek.com"]}}
+    monkeypatch.setattr(api_main.plant_service, "getir", lambda t, p: dict(satir))
+    v = istemci("viewer").get("/v1/plants/p1/alarm-kurallari")
+    assert v.status_code == 200 and "ornek.com" not in v.text
+    d = v.json()
+    assert d["alicilar"] == [] and d["alici_sayisi"] == 2 and d["alicilar_gizli"] is True and "varsayilan_alicilar" not in d
+    tam = istemci("admin").get("/v1/plants/p1/alarm-kurallari").json()
+    assert tam["alicilar"] == ["sahip@ornek.com", "saha@ornek.com"] and "alicilar_gizli" not in tam
+    for alan in ("secili", "secilebilir", "esik", "etiket", "varsayilan", "ortam_alicisi"):   # kurallar ve eşikler izleyicide de aynı
+        assert d[alan] == tam[alan], alan
+

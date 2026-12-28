@@ -530,6 +530,18 @@ def kisileri_gizle(alarmlar: list[dict]) -> list[dict]:
              "atanan": EKIP_UYESI if (a.get("atanan") or a.get("atanan_id")) else a.get("atanan"), "atanan_id": None} for a in alarmlar]
 
 
+def alicilari_gizle(ayar: dict) -> dict:
+    """Ayar yanıtındaki alıcı ADRESLERİNİ gizler (izleyici rolü): `alicilar` / `varsayilan_alicilar` listeleri boş döner, yerine yalnız
+    SAYILAR (`alici_sayisi`, `varsayilan_alici_sayisi`) ve `alicilar_gizli` işareti gelir. Alan adları ve türleri aynıdır (geriye uyum:
+    listeler yine liste); yanıtta olmayan alan eklenmez. Zamanlanmış rapor gönderimi ve alarm kuralları ayarında kullanılır."""
+    out = {**ayar, "alicilar_gizli": True}
+    for alan, sayi in (("alicilar", "alici_sayisi"), ("varsayilan_alicilar", "varsayilan_alici_sayisi")):
+        if alan in ayar:
+            out[sayi] = len(ayar.get(alan) or [])
+            out[alan] = []
+    return out
+
+
 def kullanicilar(tenant_id) -> list[dict]:
     """v2.265: atama listesi — kiracının kullanıcıları (users tablosu RLS dışı; tenant süzgeci açıkça)."""
     with tenant_baglami(tenant_id) as s:
