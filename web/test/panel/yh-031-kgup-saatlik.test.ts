@@ -47,13 +47,13 @@ test("YH-031: grafik ölçeği — EAK tavanı seriye yakınsa eksende, değilse
 
 test("YH-031: adım hattı — dört adım, ad ve not kuralı Genel bakışla aynı; adım yoksa boş", () => {
   const A = (durum: string, neden: string, ek = {}) => ({ durum, etiket: durum === "saglikli" ? "Sağlıklı" : "Veri bekleniyor", neden, ...ek });
-  const program = { adimlar: { tahmin: A("saglikli", "kesim öncesi tahmin var", { en_yeni_kayit: "2026-10-24T03:12:00Z" }), hazirlik: A("saglikli", "öneri sürümü 2 üretildi", { surum: 2 }),
+  const program = { adimlar: { tahmin: A("saglikli", "kesim öncesi tahmin var", { en_yeni_kayit: "2026-10-24T03:12:00Z" }), hazirlik: A("saglikli", "dosya indirildi (sürüm 2)", { surum: 2 }),
     bildirim: A("veri_bekleniyor", "bildirim beyanı yok"), kabul: A("dogrulanamadi", "TEİAŞ teyidi PVQuant'tan doğrulanamaz") }, pencere: { durum: "pencere_acik", dakika_kaldi: 42 } };
   const bicim = { sayi: (v: number) => sayi(v), saat: (iso: string) => `S(${iso.slice(11, 16)})` };
   const s = adimSatirlari(program, bicim);
   assert.deepEqual(s.map((x) => [x.no, x.kod, x.ad]), [[1, "tahmin", "Tahmin"], [2, "hazirlik", "Program dosyası"], [3, "bildirim", "Bildirim beyanı"], [4, "kabul", "TEİAŞ teyidi"]]);
   assert.deepEqual(s[0].notlar, ["kesim öncesi tahmin var"]);
-  assert.deepEqual(s[1].notlar, ["sürüm 2", "öneri sürümü 2 üretildi"]);
+  assert.deepEqual(s[1].notlar, ["dosya indirildi (sürüm 2)"], "YH-032: sürüm ayrı satır değil, adımın nedeni söyler");
   assert.deepEqual(s[2].notlar, ["bildirim beyanı yok", "bildirim saati açık, 42 dk kaldı"]);
   assert.deepEqual(s[3].notlar, [], "kabul adımının nedeni sayfa notunda; burada yinelenmez");
   assert.equal(s[3].durum, "dogrulanamadi");
@@ -72,7 +72,7 @@ test("YH-031: sayfa — adım hattı Genel bakış ucundan, grafik + 24 satır t
   const k = oku("../../src/features/sayfalar/Kgup.tsx");
   // adım hattı: durum hesaplanmaz, `/genel-bakis` yanıtının yarin.program alanı; yalnız aynı teslim gününde
   assert.match(k, /api\.genelBakis\(plantId\)\.then\(/);
-  assert.match(k, /const adimlar = kgup && gb && ayniTeslimGunu\(kgup\.gun, gb\.yarin\.donem\) \? adimSatirlari\(gb\.yarin\.program,/);
+  assert.match(k, /const zincir = kgup && gb && ayniTeslimGunu\(kgup\.gun, gb\.yarin\.donem\) \? gb\.yarin : null;\s*const adimlar = zincir \? adimSatirlari\(zincir\.program,/);
   assert.match(k, /\{adimlar\.length > 0 && <div className="ui kgup-hat"><AdimHatti aria-label="Yarının programı: adımlar"/);
   // grafik ve tablo: aynı önizleme yanıtı; P50 yalnız seçili seviye P50 değilken ayrı seri
   assert.match(k, /<SaatlikGrafik kgup=\{kgup\} p50=\{kgupKantil === "p50" \? null : kgupP50\} bekliyor=\{kgupBekliyor\} \/>/);

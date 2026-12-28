@@ -28,6 +28,14 @@ HESAP_DURUMU_AD = {"tam": "tam hesap", "kismi": "kısmi hesap", "senaryo": "sena
 # Durum kodu ve renk sözlükten değişmez; yalnız sözcük kartın gerçekten doğruladığı şeyi söyler.
 FEM_ETIKET = {"tam": "Tahmini hesap hazır", "kismi": "Tahmini hesap kısmi", "senaryo": "Senaryo hesabı"}   # «hazır» = bütün saatler ölçülü ve fiyatlı (tam); kısmi ayrı sözcük
 PROGRAM_HAZIR_ETIKET = "Program hazır"   # TPYS kabulü ayrı adım: her yanıtta «doğrulanamadı» (durum_sozlugu.kgup_durumu dogrulanmayan)
+# YH-032: program zincirinin eylem cümleleri (tek yerde; Genel bakış ve KGÜP sayfası aynı yanıttan okur)
+EYLEM_SEGMENT = "Santralim › Santral ayarları'ndan piyasa segmentini seçin"
+EYLEM_TAHMIN = "tahmin yoksa elle tahmin isteyin; sorun sürerse destek"
+EYLEM_INDIR = "KGÜP sayfasından program dosyasını indirin"
+EYLEM_BEYAN = "TPYS'ye bildirdiğiniz dosyayı yükleyin (bildirim beyanı)"
+# karar [a]: bildirim saati (15:30) geçtikten sonra «dosyayı üretin / indirin» denmez — yapılabilecek iş gün içi revizyondur; düzey değişmez
+EYLEM_SAAT_GECTI = ("bildirim saati geçti: bildirim yaptıysanız dosyayı beyan olarak yükleyin; yapmadıysanız teslim günü KGÜP sayfasındaki "
+                    "gün içi revizyon önerisini izleyin")
 BEYAN_ETIKET = "Müşteri beyanı var"      # bildirim adımı: yeşil = adım tamam (beyan dosyası yüklü); sözcük resmî kabul ima etmez
 
 
@@ -104,26 +112,50 @@ def _bugun_karti(santral: dict, df, gercek: pd.Series, gun: dt.date, tz: ZoneInf
                  donem=gun.isoformat(), kapsam="seçili santral", eylem=eylem, baglanti=BAGLANTI["bugun"])
 
 
-def _yarin_karti(df, yarin: dt.date, tz: ZoneInfo, hs_santral: dict | None, simdi: dt.datetime, santral: dict | None = None) -> dict:
-    _k = _gun(df, yarin, tz, (santral or {}).get("lat"), (santral or {}).get("lon"))
-    beklenen, saat = (None if _k.toplam_kwh is None else round(_k.toplam_kwh, 1)), _k.saat
+def program_zinciri(hs_santral: dict | None) -> tuple[dict, str | None]:
+    """YH-032 — yarının program zinciri (dört adım) ve TEK eylem cümlesi. Kaynak hizmet sağlığının KGÜP boyutudur (durum_sozlugu.kgup_durumu);
+    burada durum hesaplanmaz, yalnız eylem seçilir. Genel bakışın «Yarın programı» bölümü ve KGÜP sayfasının adım hattı bu işlevin çıktısını
+    gösterir (KGÜP sayfası aynı `/genel-bakis` yanıtını okur). Bildirim saati geçtiyse eylem gün içi revizyona yönlendirir."""
     kg = (hs_santral or {}).get("boyutlar", {}).get("kgup") or ds.kgup_durumu(None, None, None, None, None)
     adimlar = kg.get("adimlar")
     if adimlar and adimlar["bildirim"]["durum"] == "saglikli":   # paylaşılan sözlük sonucu değiştirilmez; bu kart için kopya
         adimlar = {**adimlar, "bildirim": {**adimlar["bildirim"], "etiket": BEYAN_ETIKET}}
         kg = {**kg, "adimlar": adimlar}
+    pencere = (kg.get("pencere") or {}).get("durum")
     eylem = None
     if kg["durum"] == "uygulanmiyor":
         eylem = None
     elif "segment" in (kg.get("eksik") or []):
-        eylem = "Santralim › Santral ayarları'ndan piyasa segmentini seçin"
+        eylem = EYLEM_SEGMENT
     elif adimlar and adimlar["tahmin"]["durum"] != "saglikli":
-        eylem = "tahmin yoksa elle tahmin isteyin; sorun sürerse destek"
+        eylem = EYLEM_TAHMIN
+    elif adimlar and pencere == "gecikti" and (adimlar["hazirlik"]["durum"] != "saglikli" or adimlar["bildirim"]["durum"] != "saglikli"):
+        eylem = EYLEM_SAAT_GECTI
     elif adimlar and adimlar["hazirlik"]["durum"] != "saglikli":
-        eylem = "KGÜP sayfasından program dosyasını üretin"
-    elif adimlar and adimlar["bildirim"]["durum"] != "saglikli" and (kg.get("pencere") or {}).get("durum") != "erken":   # 15.11: pencere açılmadan eylem istenmez (veri_bekleniyor = ritim)
-        eylem = "TPYS'ye bildirdiğiniz dosyayı yükleyin (bildirim beyanı)"
+        eylem = EYLEM_INDIR
+    elif adimlar and adimlar["bildirim"]["durum"] != "saglikli" and pencere != "erken":   # 15.11: pencere açılmadan eylem istenmez (veri_bekleniyor = ritim)
+        eylem = EYLEM_BEYAN
+    return kg, eylem
+
+
+def _program_mwh(kg: dict, yarin: dt.date, program_onizleme: dict | None) -> tuple[float | None, str | None]:
+    """YH-032 — yarının program toplamı (MWh) ve dayandığı koşunun zamanı: KGÜP sayfasının gösterdiği önizlemenin AYNI gövdesinden
+    (P50; kesim öncesi koşu, EAK sınırı uygulanmış). Yalnız program yükümlüsü santralde ve önizleme aynı teslim gününü anlatıyorsa; yoksa None
+    (Genel bakış o zaman «yarın beklenen» tahminini gösterir, sayı uydurulmaz)."""
+    o = program_onizleme or {}
+    if not kg.get("adimlar") or str(o.get("gun") or "")[:10] != yarin.isoformat() or o.get("toplam_mwh") is None:
+        return None, None
+    return round(float(o["toplam_mwh"]), 3), (o.get("kosu") or {}).get("run_at")
+
+
+def _yarin_karti(df, yarin: dt.date, tz: ZoneInfo, hs_santral: dict | None, simdi: dt.datetime, santral: dict | None = None,
+                 program_onizleme: dict | None = None) -> dict:
+    _k = _gun(df, yarin, tz, (santral or {}).get("lat"), (santral or {}).get("lon"))
+    beklenen, saat = (None if _k.toplam_kwh is None else round(_k.toplam_kwh, 1)), _k.saat
+    kg, eylem = program_zinciri(hs_santral)
+    program_mwh, program_kosu = _program_mwh(kg, yarin, program_onizleme)
     return _kart(kg["durum"], kg["neden"], etiket=(PROGRAM_HAZIR_ETIKET if kg["durum"] == "saglikli" else None), beklenen_kwh=beklenen, beklenen_saat=saat, beklenen_kapsam=_beklenen_notu(_k), program=kg, donem=yarin.isoformat(), kapsam="seçili santral",
+                 program_mwh=program_mwh, program_kosu=program_kosu,   # YH-032: KGÜP sayfasıyla aynı sayı (aynı önizleme gövdesi)
                  eylem=eylem, baglanti=BAGLANTI["yarin"], not_="Program dosyası PVQuant'ta üretilir; TPYS'ye gönderim ve kabul müşterinin sisteminden yapılır ve burada doğrulanamaz.")
 
 
@@ -235,7 +267,7 @@ def _finans_karti(r, tenant_id, plant: dict, hs_santral: dict | None, simdi: dt.
                  not_="Tahmini tutarlar PVQuant hesabıdır; resmî alacak/borç yalnız yüklenen EPİAŞ bildirimindeki tutardır. Maruziyet senaryodur.")
 
 
-def ozet(tenant_id, plant: dict, simdi: dt.datetime | None = None) -> dict:
+def ozet(tenant_id, plant: dict, simdi: dt.datetime | None = None, program_onizleme: dict | None = None) -> dict:
     from pvquant.services import forecast_service as fs
     from pvquant.services import hizmet_sagligi_service as hs_srv
     from pvquant.services.dengesizlik_service import segment_bilgisi
@@ -253,7 +285,7 @@ def ozet(tenant_id, plant: dict, simdi: dt.datetime | None = None) -> dict:
     seg = segment_bilgisi(plant.get("params_json"))
     kartlar = {
         "bugun": _bugun_karti(plant, df, gercek, bugun, tz, simdi, hs_santral),
-        "yarin": _yarin_karti(df, yarin, tz, hs_santral, simdi, plant),
+        "yarin": _yarin_karti(df, yarin, tz, hs_santral, simdi, plant, program_onizleme),
         "riskler": _risk_karti(tenant_id, plant, hs_santral, hs, simdi),
         "finans": finans,
     }

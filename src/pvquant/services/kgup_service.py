@@ -170,6 +170,12 @@ def eak_kaynak_engeli(eak_bilgi: dict | None, gun: date) -> dict | None:
             "gun": gun.isoformat(), "kod": 422, "neden": "eak_kaynagi_eksik", "eak": eak_bilgi, "eak_kaynak_uyarisi": u}
 
 
+# YH-032 (karar [b]): önizleme «program hazır» der; dosyanın indirilip indirilmediğini adım hattı söyler («dosya indirildi (sürüm N)» /
+# «program dosyası henüz indirilmedi»). Eski cümle («Dosya PVQuant'ta üretildi») indirilmemiş dosya için de yazılıyor, adımla çelişiyordu.
+PROGRAM_HAZIR_NOTU = ("Program hazır; dosya indirildiğinde sürüm olarak kaydedilir. TPYS'ye gönderim ve kabul müşterinin sisteminden yapılır — "
+                      "indirilen dosya teslim edilmiş sayılmaz.")
+
+
 def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | None = None) -> dict:
     """Program tablosu + doğrulama + TPYS CSV metni. Koşu yoksa {'hata': ..., 'kod': 409}; eksik saat varsa {'hata', 'kod': 422, 'eksik_saatler'}."""
     import json as _j
@@ -253,4 +259,4 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
             "eak_csv": eak_metin, "eak_dosya_adi": f"EAK_{(uevcb or 'UEVCB')}_{gun.isoformat()}.csv",   # v2.512
             "eak_sha256": hashlib.sha256(eak_metin.encode("utf-8")).hexdigest(),
             "takvim": kg.TAKVIM, "teslim": kg.teslim_durumu(),
-            "bildirim": "Dosya PVQuant'ta üretildi; TPYS'ye gönderim ve kabul müşterinin sisteminden yapılır — indirilen dosya teslim edilmiş sayılmaz."}
+            "bildirim": PROGRAM_HAZIR_NOTU}

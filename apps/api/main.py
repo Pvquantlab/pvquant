@@ -731,7 +731,14 @@ def _genel_bakis_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
-    return genel_bakis_service.ozet(claims["tenant_id"], {**row, "id": str(row["id"])})
+    # YH-032: «Yarın programı» sayısı KGÜP sayfasının önizlemesiyle aynı gövdeden (P50). Program yoksa / üretilemiyorsa / alınamıyorsa None:
+    # Genel bakış o zaman «yarın beklenen» tahminini gösterir; bu okuma Genel bakışı düşürmez.
+    try:
+        from pvquant.services import yanit_isitici as _isitici
+        onizleme = _kgup_onizleme_govdesi(plant_id, _isitici.gunler()["yarin"], "p50", claims)
+    except Exception:   # HTTPException (409 / 422) dâhil: program yoksa sayı yazılmaz
+        onizleme = None
+    return genel_bakis_service.ozet(claims["tenant_id"], {**row, "id": str(row["id"])}, program_onizleme=onizleme if isinstance(onizleme, dict) else None)
 
 
 @app.get("/v1/hizmet-sagligi")
@@ -1779,6 +1786,13 @@ def kgup_dosyasi(plant_id: str, gun: str | None = None, kantil: str = "p50", fmt
     from pvquant.ext.turkiye import kgup as _kg
     from pvquant.services import yanit_isitici as _isitici
     g = gun or _isitici.gunler()["yarin"]
+    govde = _kgup_onizleme_govdesi(plant_id, g, kantil, claims)
+    return {**govde, "teslim": _kg.teslim_durumu()}
+
+
+def _kgup_onizleme_govdesi(plant_id: str, g: str, kantil: str, claims: dict):
+    """KGÜP önizlemesinin önbellekli gövdesi (JSON). YH-032: KGÜP ucu ve Genel bakışın «Yarın programı» sayısı AYNI gövdeyi okur — iki sayfa
+    aynı anda aynı MWh'i gösterir. Program yoksa ya da üretilemiyorsa üreticinin HTTPException'ı (409 / 422) aynen yükselir."""
     govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kgup?gun={g}&kantil={kantil}&fmt=json", lambda: _kgup_dosyasi_uret(plant_id=plant_id, gun=g, kantil=kantil, fmt="json", claims=claims), ttl_sn=600)
     # P6 V2 T2: engelleme ayarı açıldıysa ayardan önce saklanmış önizleme de dönmez. Bağımsız denetim (23.12.2026): denetim uyarı alanına değil
     # EAK kaynağına bakar — uyarı alanını hiç taşımayan (T2 öncesi saklanmış) gövde de aynı kapıdan geçer; ayar kapalıyken sonuç hep None
@@ -1789,7 +1803,7 @@ def kgup_dosyasi(plant_id: str, gun: str | None = None, kantil: str = "p50", fmt
         _engel = _ks.eak_kaynak_engeli(govde.get("eak"), _d.fromisoformat(str(govde.get("gun") or g)))
         if _engel:
             raise HTTPException(int(_engel["kod"]), _engel["hata"])
-    return {**govde, "teslim": _kg.teslim_durumu()}
+    return govde
 
 def _kgup_dosyasi_uret(plant_id: str, gun: str | None = None, kantil: str = "p50", fmt: str = "csv", claims=Depends(gecerli_kullanici)):
     """v2.260 — KGÜP saatlik program (D-1 15:30 öncesi koşudan). fmt=csv → TPYS CSV eki (arşive yazılır); fmt=json → önizleme."""

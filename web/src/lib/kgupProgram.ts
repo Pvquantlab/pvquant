@@ -70,18 +70,23 @@ export function pencereNotu(pencere: Program["pencere"], sayi: (v: number) => st
   return `bildirim saati ${PENCERE[pencere.durum] ?? pencere.durum}${pencere.dakika_kaldi ? `, ${sayi(pencere.dakika_kaldi)} dk kaldı` : ""}`;
 }
 
+/** YH-032: bildirim adımına «bildirim saati …» notu eklenir mi? Saat geçmiş ve beyan yoksa adımın nedeni bunu zaten söyler
+ *  («bildirim beyanı yok ve teslim saati geçti»); aynı bilgi ikinci kez yazılmaz. */
+export const bildirimSaatiNotuGerekli = (adim: { en_yeni_kayit?: string | null }, pencere: { durum?: string } | null | undefined): boolean =>
+  !(pencere?.durum === "gecikti" && !adim.en_yeni_kayit);
+
 /** Dört adımın satırları (durum kodu ve sözcüğü uçtan; burada eşik yok). Adım yoksa (yükümlülük yok / segment seçilmedi) boş liste.
- *  Not kuralı Genel bakışla aynı: sürüm → «sürüm N»; beyan yüklendiyse «müşteri dosyası · saat», değilse neden; «kabul» adımının nedeni
- *  sayfa notunda yazılıdır, burada yinelenmez; bildirim adımına bildirim saati eklenir. */
+ *  Not kuralı Genel bakışla aynı (features/genel/GenelBakis.tsx aynı ifadeyi yazar; testler iki dosyayı birlikte kilitler): beyan yüklendiyse
+ *  «müşteri dosyası · saat», değilse neden; «kabul» adımının nedeni sayfa notunda yazılıdır, burada yinelenmez; bildirim adımına bildirim saati
+ *  eklenir (`bildirimSaatiNotuGerekli`). Sürüm ayrı satır DEĞİLDİR: «Program dosyası» adımının nedeni onu söyler («dosya indirildi (sürüm 2)»). */
 export function adimSatirlari(program: Program | null | undefined, bicim: { sayi: (v: number) => string; saat: (iso: string) => string }): AdimSatiri[] {
   const a = program?.adimlar;
   if (!a) return [];
   const pen = pencereNotu(program?.pencere ?? null, bicim.sayi);
   return ADIM_SIRASI.filter((k) => a[k]).map((k, i) => {
     const x = a[k];
-    const notlar = [x.surum != null ? `sürüm ${bicim.sayi(x.surum)}` : null,
-      k === "bildirim" && x.en_yeni_kayit ? `müşteri dosyası · ${bicim.saat(x.en_yeni_kayit)}` : k === "kabul" ? null : x.neden,
-      k === "bildirim" ? pen : null].filter((n): n is string => !!n);
+    const notlar = [k === "bildirim" && x.en_yeni_kayit ? `müşteri dosyası · ${bicim.saat(x.en_yeni_kayit)}` : k === "kabul" ? null : x.neden,
+      k === "bildirim" && bildirimSaatiNotuGerekli(x, program?.pencere) ? pen : null].filter((n): n is string => !!n);
     return { kod: k, no: i + 1, ad: ADIM_AD[k] ?? k, durum: x.durum, etiket: x.etiket, notlar };
   });
 }
@@ -90,3 +95,26 @@ export function adimSatirlari(program: Program | null | undefined, bicim: { sayi
  *  yanlış günün durumu yazılmaz). */
 export const ayniTeslimGunu = (kgupGun: string | null | undefined, genelBakisDonem: string | null | undefined): boolean =>
   !!kgupGun && !!genelBakisDonem && kgupGun.slice(0, 10) === genelBakisDonem.slice(0, 10);
+
+// ---- YH-032: iki sayfa aynı sayı, aynı eylem ----
+/** Genel bakış «Yarın programı» sayısı. Program toplamı (KGÜP sayfasının önizlemesiyle aynı gövdeden, P50) varsa O yazılır; yoksa (yükümlülük yok,
+ *  program üretilemedi) «yarın beklenen» tahmini. Hangi sayının yazıldığı çapada söylenir; sayı uydurulmaz. */
+export function yarinProgramSayisi(y: { beklenen_kwh: number | null; program_mwh?: number | null }): { kwh: number | null; kaynak: "program" | "beklenen" } {
+  return typeof y.program_mwh === "number" ? { kwh: y.program_mwh * 1000, kaynak: "program" } : { kwh: y.beklenen_kwh, kaynak: "beklenen" };
+}
+
+/** Revizyon tablosunun program sütunu. Bildirim de indirme de yoksa program 15:30 öncesi tahminden VARSAYILIR; sütun bunu söyler. */
+export const revizyonProgramBasligi = (kod: string | null | undefined): string => kod === "tahmin" ? "Varsayılan program (bildirim yok)" : "Program";
+
+/** Önizleme notunun yedeği (yanıt `bildirim` alanını taşımıyorsa): sunucudaki cümleyle aynı (kgup_service.PROGRAM_HAZIR_NOTU). */
+export const PROGRAM_HAZIR_NOTU = "Program hazır; dosya indirildiğinde sürüm olarak kaydedilir. TPYS'ye gönderim ve kabul müşterinin sisteminden yapılır — indirilen dosya teslim edilmiş sayılmaz.";
+
+/** Genel bakış «Yarın programı» etiketinin ikinci yarısı («Tahmin hazır · …»). YH-032 (karar [b]): «Program dosyası» adımı dosyanın
+ *  İNDİRİLDİĞİNİ söyler; program tahmin varken hazırdır. Bu yüzden indirilmemiş dosya «KGÜP eksik» değil «dosya indirilmedi»dir;
+ *  «KGÜP eksik» yalnız dosyanın üretilemeyeceği eksikte (UEVÇB kodu ya da piyasa segmenti yok) yazılır. Durum hesaplanmaz. */
+export function programOzetiEki(adimlar: { hazirlik: { durum: string }; bildirim: { durum: string } }, eksikler: readonly string[]): string {
+  if (eksikler.some((e) => e === "uevcb" || e === "segment")) return "KGÜP eksik";
+  if (adimlar.hazirlik.durum !== "saglikli") return "dosya indirilmedi";
+  return adimlar.bildirim.durum === "saglikli" ? "beyan yüklendi" : "dosya indirildi";
+}
+
