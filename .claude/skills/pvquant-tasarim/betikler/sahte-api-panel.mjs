@@ -943,11 +943,13 @@ http.createServer((req, res) => {
       santral: "Edikli GES", kapasite_kwp: 15230, ac_kw: 12000,
       ozet: { uretim_kwh: 1152588, beklenen_kwh: 1180420, veri_durumu: "kismi", veri_durumu_metni: "Kısmi: 528/744 saat ölçülü (%71); toplamlar yalnız ölçülü saatleri kapsar, eksik saatler tahminle doldurulmaz." + (ay ? "" : " Süren dönem; bugüne kadar."), ortak_gun: 22, sapma_pct: -2.4, gun_sayisi: 31, veri_gun: 22, saat: 528, beklenen_saat: 744, kapsam_pct: 71, olay: 3, ariza: 1, en_iyi_gun: { gun: "2026-10-07", kwh: 66241 }, en_dusuk_gun: { gun: "2026-10-19", kwh: 53792 } },
       gunler: [], aylar: ay ? null : [{ ay: "2026-10", uretim_kwh: 1152588, beklenen_kwh: 1180420, saat: 528, gun: 31, sapma_pct: -2.4 }], olaylar: [],
-      kullanilabilirlik: { oran: 0.9946, ariza_esdeger_saat: 4.0, istisna_esdeger_saat: 7.0, saat: 744, not: "olay kaydına göre" }, pr: null,
+      kullanilabilirlik: process.env.SAHTE_OLAY_YOK ? { oran: null, durum: "olay_kaydi_girilmedi", ariza_esdeger_saat: null, istisna_esdeger_saat: null, saat: 744, not: "Olay kaydı girilmedi" }
+        : { oran: 0.9946, ariza_esdeger_saat: 4.0, istisna_esdeger_saat: 7.0, saat: 744, not: "olay kaydına göre" }, pr: null, tl_gizli: rolOku() === "viewer",
       performans: { durum: "ok", referans: "santralın kendi son 365 gün ölçülen PR'ı (sıcaklık düzeltmeli); EPI kendi geçmişine göre okunur", sicaklik: "modül sıcaklık sensörü", sensor: "Piranometre (termopil) — düzlem-içi ışınım (POA), sınıf A",   // v2.542 (P8b-2)
         epi: 0.972, uretim_kwh: 1520000, beklenen_kwh: 1563800, ay_ok: 1, ay: 1, isinim: { durum: "ok", yil: 0.96, not: VERI.performans.isinim.not },
         aylar: [{ ay: "2026-10", uretim_kwh: 1520000, beklenen_kwh: 1563800, epi: 0.972, epi_temiz: 0.974, isinim_endeksi: 0.96, poa_kapsam: 0.99 }], not: VERI.performans.not },
-      uzlastirma: ay ? { satirlar: [{ kalem: "Enerji dengesizlik tutarı", pvquant_alacak_tl: 148910.4, pvquant_borc_tl: 269380.2, epias_alacak_tl: 151234.1, epias_borc_tl: 262100 }, { kalem: "KGÜP sapma tutarı (KÜPST)", pvquant_alacak_tl: 0, pvquant_borc_tl: 14402.5, epias_alacak_tl: null, epias_borc_tl: 14320.75 }],
+      uzlastirma: (ay && rolOku() !== "viewer") ? { on_hesap: d >= "2027-01" ? { etiket: "Ön hesap — kurum teyidi bekliyor", not: "Ön hesap: 1.1.2027 sonrası saatlerde dengesizlik formülü için kurum teyidi bekleniyor." } : null,
+        satirlar: [{ kalem: "Enerji dengesizlik tutarı", ...(d >= "2027-01" ? { on_hesap: true, on_hesap_etiket: "Ön hesap — kurum teyidi bekliyor" } : {}), pvquant_alacak_tl: 148910.4, pvquant_borc_tl: 269380.2, epias_alacak_tl: 151234.1, epias_borc_tl: 262100 }, { kalem: "KGÜP sapma tutarı (KÜPST)", pvquant_alacak_tl: 0, pvquant_borc_tl: 14402.5, epias_alacak_tl: null, epias_borc_tl: 14320.75 }],
         saat: 528, guvenilirlik: "Kısmi karşılaştırma", nedenler: ["dönemin 744 saatinden 528 saati için üretim ve program verisi var"], bildirim: { surum: "nihai bildirim", zaman: "2026-11-02T09:12+03:00" }, hata: null } : null,
       kaynaklar: ["Üretim: SCADA saatlik ölçümü (geçerli saatler)", "Beklenen: tahmin arşivi, gün başı P50", "Olaylar ve kullanılabilirlik: olay kaydı", "Uzlaştırma: PVQuant yeniden hesabı + yüklü EPİAŞ bildirimi (Mutabakat)", "PR: ölçülen düzlem ışınımı yok"], notlar: ["Beklenen = gün başlamadan verilmiş tahminin günlük P50 toplamı (arşiv; geriye dönük değişmez); sapma yalnız iki değerin de bulunduğu günlerde.", "Üretim SCADA ölçümüdür (geçerli saatler); EPİAŞ uzlaştırmaya esas sayaç verisi değildir.", ay ? "Uzlaştırma kalemleri PVQuant'ın yürürlükteki kuralla yeniden hesabıdır; EPİAŞ bildirimi esastır." : "Uzlaştırma kalemlerinin yeniden hesabı yalnız ay döneminde verilir; çeyrek ve yıl için Mutabakat sayfasına bakın."],
       uretim_zamani: "2026-11-02T04:50+03:00" }); }
@@ -1268,7 +1270,13 @@ http.createServer((req, res) => {
     not: "Santral toplamları aynı dönem ve aynı sözlükle; eksik nitelikli santral toplama girmez." }); }
   if (yol in VERI) return yanit(200, VERI[yol]);
   if (/^\/v1\/plants\/[^/]+\//.test(yol)) {
-    if (uc === "genel-bakis") return yanit(200, genelBakis(yol.split("/")[3]));   // v2.608 (Faz 5 F5-B)
+    if (uc === "genel-bakis") { const g = genelBakis(yol.split("/")[3]);
+      if (rolOku() !== "viewer") return yanit(200, g);
+      const f = { ...g.finans, epias: null, tl_gizli: true, not_: "Finansal tutarlar izleyici rolünde gösterilmez; Editör ya da Yönetici rolü görür." };
+      if (f.son_sonuc) { f.son_sonuc = { ...f.son_sonuc, tutar_tl: null, alacak_tl: null, borc_tl: null, maruziyet: null }; f.hesaplanamiyor = "izleyici rolünde gösterilmez"; }
+      return yanit(200, { ...g, finans: f }); }
+    if ((uc === "mutabakat" || uc === "finans/risk" || uc === "dengesizlik/saatlik" || uc === "dengesizlik/geri-test") && req.method === "GET" && rolOku() === "viewer")
+      return yanit(403, { detail: "finansal tutarlar için Editör ya da Yönetici rolü gerekir" });   // v2.608 (Faz 5 F5-B)
     if (uc === "kgup" && url.searchParams.get("fmt") === "json") {   // 19.11 Bulgu 2: önizleme seçili seviyeyi izler — örnekte seviyeye göre ölçekli yanıt
       const k = url.searchParams.get("kantil") ?? "p50"; const f = { p10: 0.62, p25: 0.8, p50: 1, p75: 1.18, p90: 1.38 }[k] ?? 1; const g = VERI.kgup;
       return yanit(200, { ...g, ...(process.env.SAHTE_KGUP === "gecti" ? { teslim: { ...g.teslim, durum: "gecikti", dakika_kaldi: 0 } } : {}), kantil: k, toplam_mwh: +(g.toplam_mwh * f).toFixed(1), satirlar: g.satirlar.map((r) => ({ ...r, kgup_mwh: +(r.kgup_mwh * f).toFixed(2) })), dosya_adi: g.dosya_adi.replace("p50", k), sha256: k === "p50" ? g.sha256 : (k.repeat(16) + g.sha256).slice(0, 64) });
@@ -1276,6 +1284,7 @@ http.createServer((req, res) => {
     if (uc === "forecast") return yanit(200, forecast(Math.min(384, Number(url.searchParams.get("hours") ?? 384)), yol.split("/")[3]));
     if (uc === "skill") return yanit(200, karne(url.searchParams.get("bucket") ?? "0-24", Number(url.searchParams.get("gun") ?? 60)));
     if (uc === "dogrulama/bagimsiz") return yanit(200, kaynagaGore(bagimsiz(Number(url.searchParams.get("gun") ?? 30), url.searchParams.get("kural") ?? "program"), yol.split("/")[3]));   // v2.575 (Faz 1 F1-D)
+    if (uc === "finansal-etki" && rolOku() === "viewer") return yanit(403, { detail: "finansal tutarlar için Editör ya da Yönetici rolü gerekir" });   // Rapor Faz 0 (R4)
     if (uc === "finansal-etki") return yanit(200, kaynagaGore(finansal(url.searchParams.get("donem") ?? "2026-10", false), yol.split("/")[3]));   // v2.584 (Faz 2 F2-F)
     if (uc === "finansal-etki/senaryo") return yanit(200, kaynagaGore(finansal(url.searchParams.get("donem") ?? "2026-10", true), yol.split("/")[3]));
     if (uc === "finansal-etki/gecmis") return yanit(200, { donem_kodu: url.searchParams.get("donem") ?? "2026-10", surumler: [{ id: "fe-2", hesap_zamani: "2026-11-01T00:55:00+00:00", donem_kodu: "2026-10", donem_bit: "2026-11-01", uretim_girdisi: "scada", sozluk_surumu: "2026-11-11", toplam: { tutar_tl: 2326200, nitelik: "sozlesme_tahmini", nitelik_ad: "sözleşme tahmini", giren: ["satis_geliri", "dengesizlik", "kupst"], eksik: [] }, varsayimlar: { kural_surumu: "edt-2026-V100-edta_ayrik", pencere_gun: 44 } }, { id: "fe-1", hesap_zamani: "2026-10-31T00:55:00+00:00", donem_kodu: "2026-10", donem_bit: "2026-10-31", uretim_girdisi: "scada", sozluk_surumu: "2026-11-11", toplam: { tutar_tl: 2251400, nitelik: "sozlesme_tahmini", nitelik_ad: "sözleşme tahmini", giren: ["satis_geliri", "dengesizlik", "kupst"], eksik: [] }, varsayimlar: { kural_surumu: "edt-2026-V100-edta_ayrik", pencere_gun: 43 } }] });
@@ -1437,6 +1446,8 @@ http.createServer((req, res) => {
       return;
     }
     if (uc === "summary" && req.method === "GET") { const pid = yol.match(/^\/v1\/plants\/([^/]+)\//)?.[1]; return yanit(200, { ...summaryIcin(pid), sinif: sinifIcin(pid) }); }   // YH-013: + sınıf
+    if (uc === "dengesizlik" && req.method === "GET" && VERI.dengesizlik?.segment && rolOku() === "viewer")
+      return yanit(200, { tl_gizli: true, neden: "finansal tutarlar için Editör ya da Yönetici rolü gerekir", segment: VERI.dengesizlik.segment, luy_istisna: false });
     if (uc === "dengesizlik" && req.method === "GET" && VERI.dengesizlik?.segment) { const pid = yol.split("/")[3]; return yanit(200, { ...VERI.dengesizlik, segment: { ...VERI.dengesizlik.segment, ...sinifIcin(pid) } }); }   // YH-013   // 15.11: santrale göre özet
     if (uc === "saat-ay-matrisi") { const st = PORTFOY.santraller.find((x) => x.id === yol.split("/")[3]); return yanit(200, !st || st.id === "a1" ? VERI[uc] : saatAyMatrisi(st.kapasite_kwp, Math.round(st.kapasite_kwp * 0.79))); }   // UI03: matris santral gücüyle (özetle aynı AC oranı)
     if (uc in VERI) return yanit(200, VERI[uc]);

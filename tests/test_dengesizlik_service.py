@@ -65,7 +65,7 @@ def test_segment_bilgisi():
 
 @pytest.fixture()
 def istemci(monkeypatch):
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): tutar uçları Editör / Yönetici ister
     from pvquant.services import plant_service, dengesizlik_service
     monkeypatch.setattr(plant_service, "getir", lambda t, p: {"id": p, "params_json": {"segment": "lisansli_serbest"}})
     monkeypatch.setattr(dengesizlik_service, "simulasyon", lambda t, pl, gun=90: {"gun_sayisi": 30, "toplam": {"kurtarilan_tl": 1234.0}, "pencere_gun": gun})
@@ -108,7 +108,7 @@ def test_oneri_kantili_ve_teminat():
 
 def test_geri_test_kapisi(monkeypatch):
     """v2.503 (F-07): /dengesizlik/geri-test kapısı — gün aralığı 30–730, servis yanıtı aynen."""
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): tutar uçları Editör / Yönetici ister
     try:
         from pvquant.services import plant_service, backtest_service
         monkeypatch.setattr(plant_service, "getir", lambda t, p: {"id": p, "params_json": {"segment": "lisansli_serbest"}})

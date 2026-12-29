@@ -26,7 +26,7 @@ def test_turkce_adli_santralda_csv_indirme_200(monkeypatch):
     monkeypatch.setattr(plant_service, "getir", lambda t, p: {"id": PLANT, "name": "Karapınar RT-2579", "params_json": {}})
     monkeypatch.setattr(dengesizlik_service, "dokum", lambda *a, **k: (pd.DataFrame({"saat": [1]}), {"aylar": []}))
     monkeypatch.setattr(dengesizlik_service, "dokum_csv", lambda df: "saat\n1\n")
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"tenant_id": "t", "sub": "u", "role": "viewer"}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"tenant_id": "t", "sub": "u", "role": "editor"}   # Rapor Faz 0 (R4): tutar uçları Editör / Yönetici ister
     try:
         c = TestClient(api_main.app)
         r = c.get(f"/v1/plants/{PLANT}/dengesizlik/saatlik?gun=90&fmt=csv")

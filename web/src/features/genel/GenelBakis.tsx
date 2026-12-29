@@ -264,6 +264,9 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
         ayak={<><Dipnot>{f.not_}</Dipnot><div className="ui-baglar"><OkBag sayfa={f.baglanti} donem={fs?.donem_kodu} ad="Finansal etkiyi aç" git={git} /><OkBag sayfa="mutabakat" ad="Mutabakat" git={git} /></div></>}>
         <SinifIsaretSatiri sinif={o.santral} />{/* YH-013: tutarlar gerçek yükümlülük gibi okunmasın — bölümün içinde, başlığın altında */}
         <div className="gbr-bant">
+          {/* Rapor Faz 0 (R4): izleyicide tutar satırları çizilmez — sunucu tutarları göndermez (`tl_gizli`) ve nedeni bölüm dipnotunda (`not_`)
+              yazar; aynı cümle iki kez yazılmaz, ek istek yok */}
+          {f.tl_gizli ? null : <>
           <dl className="gbr-sutunlar">
             {f.hesaplanamiyor && <Satir ad="Tahmini finansal etki" not={f.hesaplanamiyor} sakin><Durum durum={f.durum} etiket="Hesaplanamıyor" /></Satir>}
             <Satir ad="EPİAŞ bildirimi" not={f.epias ? kalemler(`${f.epias.surum_etiket}, ${donemEtiket(f.epias.donem)}`, "resmî belge", `${sayiTr(f.epias.kalem)} kalem`) : "bu santral için yüklenmiş bildirim yok"}
@@ -273,11 +276,12 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
             {f.son_sonuc?.maruziyet && <Satir ad="Önümüzdeki günler (senaryo)" not="orta senaryo (ortanca)" alt={kalemler(`temkinli ${tlTr(f.son_sonuc.maruziyet.aralik_tl.p25)}`, `iyimser ${tlTr(f.son_sonuc.maruziyet.aralik_tl.p75)}`, f.son_sonuc.maruziyet.ufuk?.gun ? `${sayiTr(f.son_sonuc.maruziyet.ufuk.gun)} gün` : null)}>
               {birimli(tlTr(f.son_sonuc.maruziyet.aralik_tl.p50))}</Satir>}
           </dl>
+          </>}
           {f.eylem && <div className="gbr-bant-eylem" role="note"><div className="gbr-eylem-ic"><span>{ayniRisk ? <>{ayniRisk.baslik}; ayrıntı «{KART_BASLIKLARI[2]}» bölümünde.</> : <><b>Eylem:</b> {f.eylem}</>}</span>
             <span className="gbr-dugmeler"><Ayrinti sayfa="mutabakat" ad="Belgeyi yükle" git={git} /></span></div></div>}
         </div>
         {/* T4 (19.12, dış inceleme): iki sayfadaki tutarların kapsamı farklıdır; eşitlenmez, açıklanır. UI01: açıklama silinmedi, tek satırlık başlığın altına katlandı */}
-        {f.son_sonuc && <details className="ui-cekmece gbr-katla"><summary><i className="gbr-katla-ok" aria-hidden="true" />Bu tutar Mutabakat sayfasındaki netle neden aynı değil?</summary>
+        {f.son_sonuc && !f.tl_gizli && <details className="ui-cekmece gbr-katla"><summary><i className="gbr-katla-ok" aria-hidden="true" />Bu tutar Mutabakat sayfasındaki netle neden aynı değil?</summary>
           <div className="ui-cekmece-ic"><p>Bu tutar Finansal etki sayfasındaki dönem toplamıdır (hesaba giren tüm kalemler); Mutabakat sayfasındaki net yalnız EPİAŞ bildirimiyle karşılaştırılan dengesizlik ve KÜPST kalemlerini kapsar. İki tutar aynı olmak zorunda değildir.</p></div></details>}
       </Bolum>
       {/* 5 — Portföy KGÜP durumu (kuruluş geneli; kendi ucu): raporun son bölümü */}

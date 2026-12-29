@@ -109,7 +109,7 @@ def test_db_a_http_ucu_ayni_secim_kati_json_ve_kiraci_yalitimi(santral, monkeypa
     tid, pid = santral["tid"], santral["pid"]
     asil = fr.risk
     monkeypatch.setattr(fr, "risk", lambda t, p, gun_ileri=3, **k: asil(t, p, gun_ileri=gun_ileri, bugun=BUGUN, simdi=SIMDI, **k))   # yalnız saat sabitlenir
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": str(uuid.uuid4()), "tenant_id": tid, "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": str(uuid.uuid4()), "tenant_id": tid, "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): tutar uçları Editör / Yönetici ister
     y = TestClient(api_main.app).get(f"/v1/plants/{pid}/finans/risk?gun=1&taze=1")   # tek gün: 05_Kanit/OKU.md hedefiyle aynı senaryo kümesi
     assert y.status_code == 200, y.text
     assert "NaN" not in y.text and "Infinity" not in y.text

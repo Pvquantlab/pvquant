@@ -993,7 +993,8 @@ def rapor_gonderimi(plant):
     bugun = dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date()
     if not aylik_rapor_service.gonderilmeli_mi(pj, bugun):
         return "atlandı (aktif değil, günü gelmedi ya da gönderildi)"
-    r = aylik_rapor_service.gonder(plant["tenant_id"], {**plant, "params_json": pj}, None, bugun)
+    # Rapor Faz 0 (c): `bugun` yalnız hangi ayın raporlanacağını seçer; `canli=True` → finansal özet panelle aynı hesap anından (gece kaydı)
+    r = aylik_rapor_service.gonder(plant["tenant_id"], {**plant, "params_json": pj}, None, bugun, canli=True)
     return f"{r['donem']}: {r['durum']} ({r['alici']} alıcı)"
 
 

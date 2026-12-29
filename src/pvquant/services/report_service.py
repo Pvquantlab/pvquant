@@ -296,6 +296,14 @@ import datetime as _dt
 from pvquant.reporting import build_excel, build_json
 
 
+def varsayim_fiyat_saati(fiyat) -> int:
+    """SAF. Fiyat çerçevesinde (piyasa_service.fiyatlar) kaynağı «senaryo» olan saat sayısı — Finansal etki ile aynı sayım kuralı
+    (finansal_etki_service: `kaynak == "senaryo"`). Çerçeve yoksa (sabit / YEKDEM tarifesi) 0."""
+    if fiyat is None or "kaynak" not in getattr(fiyat, "columns", []):
+        return 0
+    return int((fiyat["kaynak"].astype(str) == "senaryo").sum())
+
+
 def _excel_zenginlestir(tenant_id, plant: dict, ctx) -> None:
     """Excel raporunun rakip-paritesi verileri — HEPSİ mevcut hesap
     makinelerinden, ikinci gerçek yaratılmaz ("üç yüzey aynı sayıyı söyler"):
@@ -351,19 +359,24 @@ def _excel_zenginlestir(tenant_id, plant: dict, ctx) -> None:
             h = ctx.hourly["p50_kw"]
             idx = pd.DatetimeIndex(h.index)
             idx = idx.tz_localize("UTC") if idx.tz is None else idx
-            ptf = piyasa_service.fiyatlar(idx)["ptf"] if t["tip"] == "ptf" else None
+            fy = piyasa_service.fiyatlar(idx) if t["tip"] == "ptf" else None
+            ptf = fy["ptf"] if fy is not None else None
             g = tarife_service.gelir_df(pd.Series(h.values, index=idx), t, ptf=ptf, plant=plant)   # v2.520: YEKDEM gün bazlı fiyat
             ctx.gelir = {"tip": t["tip"],
                          "toplam_tl": round(float(g["gelir_tl"].sum())),
-                         "ort_fiyat_tl_mwh": round(float(g["fiyat_tl_mwh"].mean()))}
+                         "ort_fiyat_tl_mwh": round(float(g["fiyat_tl_mwh"].mean())),
+                         # Rapor Faz 0 (d): EPİAŞ fiyatı olmayan (varsayım / senaryo fiyatlı) saat sayısı — kutuda tutarın yanında yazılır
+                         "varsayim_fiyat_saat": varsayim_fiyat_saati(fy), "saat": int(len(idx))}
     except Exception:   # noqa: BLE001 — fiyat çekilemezse gelir iddia edilmez
         ctx.gelir = None
 
 
-def uret(tenant_id, plant: dict, fmt: str):
+def uret(tenant_id, plant: dict, fmt: str, tl: bool = True):
     """Tek uretim kapisi (KURAL 2 — sayfada build_* cagrisi olmaz).
     Donus: (bytes, dosya_adi, uretim_ts). ctx None ise ValueError —
-    sayfa bos-durum bekcileri bunu zaten engeller."""
+    sayfa bos-durum bekcileri bunu zaten engeller.
+    Rapor Faz 0, karar R4 (29.12.2026): `tl=False` (izleyici) — dosyaya finansal tutar GİRMEZ: beklenen gelir ve tarife kutusu «—»,
+    Financial-Impact sayfası / `financial_impact` bloğu üretilmez (hesaplanmaz da). Öteki içerik aynıdır."""
     ctx = rapor_baglami(tenant_id, plant)
     if ctx is None:
         raise ValueError("rapor baglami kurulamadi — once tahmin uretin")
@@ -391,7 +404,9 @@ def uret(tenant_id, plant: dict, fmt: str):
         ctx.report_id = rapor_id_uret(tenant_id, plant, ctx.mode)
         _excel_zenginlestir(tenant_id, plant, ctx)   # v2.348 + v2.349
         ctx.bagimsiz = _bagimsiz_dogrulama(tenant_id, plant)   # v2.576 (Faz 1 F1-E)
-        ctx.finansal = _finansal_etki(tenant_id, plant)   # v2.585 (Faz 2 F2-G)
+        ctx.finansal = _finansal_etki(tenant_id, plant) if tl else None   # v2.585 (Faz 2 F2-G); R4: izleyicide yok
+        if not tl:   # R4: beklenen gelir (TL) ve tarife (TL/MWh) kutusu boş kalır
+            ctx.gelir = None; ctx.tarife = None
         veri, uzanti = build_excel(ctx), "xlsx"
     elif fmt == "json":
         # v2.350 (şema 1.2.0): JSON da rapor kimliği taşır (report_log izi) ve
@@ -401,7 +416,7 @@ def uret(tenant_id, plant: dict, fmt: str):
         with tenant_baglami(tenant_id) as s:
             ctx.dogrulama = santral_karne_ozeti(s, plant["id"])
         ctx.bagimsiz = _bagimsiz_dogrulama(tenant_id, plant)   # v2.576 (Faz 1 F1-E)
-        ctx.finansal = _finansal_etki(tenant_id, plant)   # v2.585 (Faz 2 F2-G)
+        ctx.finansal = _finansal_etki(tenant_id, plant) if tl else None   # v2.585 (Faz 2 F2-G); R4: izleyicide yok
         j = build_json(ctx)
         veri = j.encode("utf-8") if isinstance(j, str) else j
         uzanti = "json"

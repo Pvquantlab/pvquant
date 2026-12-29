@@ -145,8 +145,9 @@ def build_excel(ctx) -> bytes:
         ("ÖZGÜL VERİM", f"{sayi_tr(ctx.specific_yield, 1)} kWh/kWp"),
         ("MAPE (kalibrasyon)",
          f"%{sayi_tr(ctx.mape_pct, 1)}" if ctx.mape_pct is not None else "—"),
-        ("BEKLENEN GELİR (DÖNEM)",
-         f"{sayi_tr(gelir['toplam_tl'] / 1000.0, 1)} bin TL" if gelir else "—"),
+        ("BEKLENEN GELİR (DÖNEM)",   # Rapor Faz 0 (d): varsayım fiyatlı saat sayısı tutarın yanında (EPİAŞ fiyatı henüz olmayan saatler)
+         (f"{sayi_tr(gelir['toplam_tl'] / 1000.0, 1)} bin TL"
+          + (f" · {gelir['varsayim_fiyat_saat']} saat varsayım fiyatı" if gelir.get("varsayim_fiyat_saat") else "")) if gelir else "—"),
         (f"KAÇINILAN CO₂ · {sayi_tr(_CO2_T_MWH, 3)} t/MWh ({CO2_KAYNAK_KISA})",
          f"{sayi_tr(ctx.total_mwh * _CO2_T_MWH, 1)} t"),
     ]

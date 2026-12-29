@@ -75,7 +75,7 @@ def test_db_kaydet_son_gecmis_senaryo_izolasyon_portfoy_api(santral, monkeypatch
     pf2 = fe.portfoy(tid, [plant, {"id": str(uuid.uuid4()), "name": "yok", "tz": "Europe/Istanbul", "params_json": {}}], "2026-09-05", bugun=BUGUN)
     assert len(pf2["santraller"]) == 2 and pf2["toplam"]["toplanan_santral"] >= 1
     # API
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): finansal tutar uçları Editör / Yönetici ister
     try:
         c = TestClient(api_main.app)
         r = c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2026-09-05"); assert r.status_code == 200 and r.json()["kayitli"] is True and r.json()["id"] == kid2   # v2.587: sayaç satırı (daha yeni) değil, santral ayarı SCADA satırı

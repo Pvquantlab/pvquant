@@ -5,7 +5,8 @@ import { BAYRAK_AD, OLAY_AD } from "../../lib/durum";   // T4 (19.12): Finansal 
 import { referansAdi, referansKiyasi } from "../../lib/referansKiyas";   // K3 (§70 F3b/F3c)
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
-import { api, bellekten, ayniysaEskisi } from "../../api/client";
+import { api, bellekten, ayniysaEskisi, rolum } from "../../api/client";
+import { TL_KAPALI_NOTU, tlGorur } from "../../lib/rol";   // Rapor Faz 0 (R4)
 import type { Karne, HataDagilimi, KonformalAyar, Backtest, Dengesizlik, DengesizlikGeriTest, DengesizlikSaatlik, Guvenilirlik, Yekdem, BagimsizDogrulama } from "../../api/types";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
@@ -311,6 +312,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   const { n, oku } = useTema();
   const [kf, setKf] = useState<KonformalAyar | undefined>(() => bellekten.konformal(plantId));   // v2.252
   const [bt, setBt] = useState<Backtest | null | undefined>(() => bellekten.backtest(plantId));   // v2.253
+  const tl = tlGorur(rolum());   // Rapor Faz 0 (R4): uzlaştırma (tutar) bölümü izleyicide çizilmez
   const [dz, setDz] = useState<Dengesizlik | null | undefined>(() => bellekten.dengesizlik(plantId));   // v2.259
   const [gv, setGv] = useState<Guvenilirlik | null | undefined>(() => bellekten.guvenilirlik(plantId));   // v2.271
   const [ortaRef, ortaGorunur] = useGorunur<HTMLElement>();   // P10–P90 kartı: güvenilirlik diyagramı
@@ -357,10 +359,11 @@ export function Dogruluk({ plantId }: { plantId: string }) {
   }, [plantId, ds, ortaGorunur]);
   useEffect(() => {   // 18.11: uzlaştırma kalemleri (Parti 3: dağılım artık açılışta — üst KPI'ı besliyor)
     if (!altGorunur) return;
+    if (!tl) return;   // Rapor Faz 0 (R4): izleyicide tutar isteği yok
     let acik = true; setDz(bellekten.dengesizlik(plantId));
     api.dengesizlik(plantId).then((v) => { if (acik) setDz((e) => ayniysaEskisi(e, v)); }, () => { if (acik) setDz(null); });
     return () => { acik = false; };
-  }, [plantId, ds, altGorunur]);
+  }, [plantId, ds, altGorunur, tl]);
   const [ilkDonem, setIlkDonem] = useState(true);
   useEffect(() => {
     if (ilkDonem) { setIlkDonem(false); return; }   // ilk değer kapıda çekildi
@@ -911,6 +914,9 @@ export function Dogruluk({ plantId }: { plantId: string }) {
       </section>
       <section className="bolum" ref={altRef}>
       <div className="ozet-bas">Uzlaştırma<span className="sag">enerji dengesizlik ve KGÜP sapma tutarları</span></div>
+      {/* Rapor Faz 0, karar R4 (29.12.2026): bu bölüm tutar bölümüdür (enerji dengesizlik, KÜPST, YEKDEM, geri test) — izleyicide kartlar çizilmez,
+          dengesizlik isteği atılmaz; yerinde tek not durur. Sunucu da izleyiciye tutar göndermez. */}
+      {!tl ? <Kart baslik="Uzlaştırma kalemleri"><p className="t-ikincil" role="note" style={{ margin: 0 }}>{TL_KAPALI_NOTU}</p></Kart> : <>
       {/* 29.10 (F-01/F-02/F-03/F-09): uzlaştırma kalemleri — EDT ve KÜPST AYRI, tek sayı yok; her TL'nin yanında kural sürümü ve
           fiyat kaynağı; hesaplanamayan saat (yön eksik / segment yok) açıkça; «tasarruf/ceza» yok; teminat sadeleştirilmiş gösterge */}
       <Kart baslik="Uzlaştırma kalemleri — enerji dengesizlik tutarı ve KGÜP sapma tutarı, son dönem"   /* 2-C (YH-046): resmî ad ve kısaltma ilk geçişte (KPI etiketi «· KÜPST») ve ipucunda (lib/terimler) */
@@ -1065,6 +1071,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
           )}
         </details>
       </Kart>
+      </>}
       </section>
       <section className="bolum">
       <div className="ozet-bas">Dağılım<span className="sag">günlük sapma histogramı</span></div>

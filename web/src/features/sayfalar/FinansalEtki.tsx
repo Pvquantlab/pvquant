@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
-import { api, bellekten } from "../../api/client";
+import { api, bellekten, rolum } from "../../api/client";
+import { tlGorur, TL_KAPALI_NOTU } from "../../lib/rol";   // Rapor Faz 0 (R4)
 import type { FinansalEtki as FinansalEtkiT, FinansalEtkiGecmis, FinansDonemTur, FinansMercekAd, SantralKisa } from "../../api/types";
 import { donemAdresi, donemEtiket, donemSorgusu, donemSurenNotu, varsayilanDonem } from "../../lib/donem";
 import { PIYASA_TZ } from "../../lib/takvim";
 import { ayarAdi } from "../../lib/olcumKaynagi";   // YH-003: üretim girdisi ayarının ekrandaki adı («tesis ölçümü»)
 import { gunYaz, sonGunYaz } from "../../lib/bicim";
 import { SEKMELER, durumHapi, tlIsaretli, type FemSekme } from "../../lib/finansMetin";
-import { YerTutucu, sayiTr } from "./parcalar";
+import { Kart, YerTutucu, sayiTr } from "./parcalar";
 import { ModulNotu } from "./Abonelik";
 import { useAbonelik } from "../../lib/abonelik";   // v2.609 (Faz 6 F6-D): kapalı özellik notu (uyarı kipi)
 import { FemUst, type FemAyar } from "./finans/FemUst";
@@ -40,7 +41,20 @@ const donemUyumlu = (v: FinansalEtkiT | undefined, kod: string): FinansalEtkiT |
 /** T4.3 (F-04): istek bağlamı anahtarı — santral · dönem · üretim girdisi · pozisyon; bileşen dışında saf (efekt bağımlılığı olmasın) */
 const bagAnahtar = (p: string, k: string, u: string | null, poz: "program" | "uretim") => `${p}|${k}|${u ?? ""}|${poz}`;
 
-export function FinansalEtki({ plantId, santraller = [], onSantral }: { plantId: string; santraller?: SantralKisa[]; onSantral?: (id: string) => void }) {
+/** Rapor Faz 0, karar R4 (29.12.2026): finansal tutarı yalnız Yönetici ve Editör görür. İzleyicide sayfa istek ATMAZ (uçlar 403 döner) ve nedenini
+ *  yazar; kancalı asıl sayfa ayrı bileşendedir (koşullu dönüş kanca sırasını bozmasın). */
+export function FinansalEtki(p: { plantId: string; santraller?: SantralKisa[]; onSantral?: (id: string) => void }) {
+  if (!tlGorur(rolum())) {
+    return (
+      <div className="fem">
+        <h1 className="fem-baslik">Finansal etki</h1>
+        <Kart baslik="Bu rolde gösterilmez"><p className="t-ikincil" role="note" style={{ margin: 0 }}>{TL_KAPALI_NOTU}</p></Kart>
+      </div>);
+  }
+  return <FinansalEtkiSayfasi {...p} />;
+}
+
+function FinansalEtkiSayfasi({ plantId, santraller = [], onSantral }: { plantId: string; santraller?: SantralKisa[]; onSantral?: (id: string) => void }) {
   const ds = useDamgaSurumu();
   // T4.5-C (F-16): dönem «bugün»ü cihazın değil SANTRALİN dilimindedir (sunucu: finansal_etki_service.donem → plants.tz); liste henüz yoksa piyasa dilimi
   const santralTz = santraller.find((x) => x.id === plantId)?.tz || PIYASA_TZ;

@@ -22,6 +22,9 @@ from apps.api.deps import (  # v2.609 (F6-E): abonelik kapıları
     gecerli_kullanici,
     kota_kontrol,
     modul_gerekli,
+    TL_KAPALI,
+    tl_gorur,
+    tl_yetkisi,
     yazma_yetkisi,
     yonetici_yetkisi,
 )
@@ -724,7 +727,11 @@ def sozluk_durum(claims=Depends(gecerli_kullanici)):
 @app.get("/v1/plants/{plant_id}/genel-bakis")
 def genel_bakis(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «genel-bakis» + değişim damgası; üretici aşağıda."""
-    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, "genel-bakis", lambda: _genel_bakis_uret(plant_id=plant_id, claims=claims))
+    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, "genel-bakis", lambda: _genel_bakis_uret(plant_id=plant_id, claims=claims))
+    if tl_gorur(claims):
+        return govde
+    from pvquant.services import genel_bakis_service   # Rapor Faz 0 (R4): önbellek roller arasında ortaktır; izleyiciye tutarlar düşülmüş KOPYA döner
+    return genel_bakis_service.tl_gizle(govde)
 
 def _genel_bakis_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     """v2.608 (Faz 5 F5-B): Genel bakış — dört iş sorusu, dört kart (bugün / yarının programı / açık riskler / finansal durum). Mevcut servisleri
@@ -2174,7 +2181,7 @@ def dis_rapor_donem(plant_id: str, donem: str | None = None, fmt: str = "json", 
     if fmt not in ("html", "json"):
         raise HTTPException(422, "fmt html ya da json olmalı")
     row = _dis_santral(anahtar, plant_id)   # v2.603: 404 santral_yok / 403 santral_kapsam_disi
-    plant = {"id": str(row["id"]), "name": row["name"], "capacity_kwp": row.get("capacity_kwp"), "ac_limit_kw": row.get("ac_limit_kw"), "params_json": row.get("params_json")}
+    plant = aylik_rapor_service.santral_sozlugu(row)   # Rapor Faz 0 (c): saat dilimi ve konum dâhil — panel ve e-postayla aynı santral
     try:
         if fmt == "json":
             v = aylik_rapor_service.veri(anahtar["tenant_id"], plant, donem); kod = v["donem"]["kod"]
@@ -2913,7 +2920,7 @@ def kurallar_sicili(bas: str | None = None, bit: str | None = None, claims=Depen
 
 
 @app.get("/v1/plants/{plant_id}/dengesizlik/geri-test")
-def dengesizlik_geri_test(plant_id: str, gun: int = 365, claims=Depends(gecerli_kullanici)):
+def dengesizlik_geri_test(plant_id: str, gun: int = 365, claims=Depends(tl_yetkisi())):
     """v2.503 (F-07) — uzlaştırma kalemleri geri testi: aylık tablo, karşı-olgu sütunları (2026 kuralı tüm döneme, V = 100), mekanizma kırılımı.
     Varsayımsal yeniden hesap; EPİAŞ uzlaştırma sonucu değildir."""
     from pvquant.services import backtest_service, plant_service
@@ -2927,8 +2934,23 @@ def dengesizlik_geri_test(plant_id: str, gun: int = 365, claims=Depends(gecerli_
 
 @app.get("/v1/plants/{plant_id}/dengesizlik")
 def dengesizlik(plant_id: str, gun: int = 90, claims=Depends(gecerli_kullanici)):
-    """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «dengesizlik?gun={gun}» + değişim damgası; üretici aşağıda."""
+    """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «dengesizlik?gun={gun}» + değişim damgası; üretici aşağıda.
+    Rapor Faz 0, karar R4 (29.12.2026): izleyici tutar görmez — yanıt yalnız santral ayarını (`segment`, `luy_istisna`) ve `tl_gizli` taşır;
+    hesap koşmaz, önbellekteki tutarlı gövde okunmaz. (Uç 403 dönmez: Santralim ekranı segment bilgisini buradan okur.)"""
+    if not tl_gorur(claims):
+        return _dengesizlik_tl_siz(plant_id, gun, claims)
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"dengesizlik?gun={gun}", lambda: _dengesizlik_uret(plant_id=plant_id, gun=gun, claims=claims))
+
+def _dengesizlik_tl_siz(plant_id: str, gun: int, claims: dict) -> dict:
+    from pvquant.services import dengesizlik_service, plant_service
+    if not (14 <= gun <= 365):
+        raise HTTPException(422, "gun 14–365 aralığında olmalı")
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    pj = dengesizlik_service._pj(row.get("params_json"))
+    return {"tl_gizli": True, "neden": TL_KAPALI, "segment": dengesizlik_service.segment_bilgisi(row.get("params_json")), "luy_istisna": bool(pj.get("luy_istisna"))}
+
 
 def _dengesizlik_uret(plant_id: str, gun: int = 90, claims=Depends(gecerli_kullanici)):
     """v2.259 — karnenin TL dili: PVQuant programı vs referans program uzlaştırma kalemleri (EDT + KÜPST, yürürlükteki kural), aylık + toplam."""
@@ -2942,7 +2964,7 @@ def _dengesizlik_uret(plant_id: str, gun: int = 90, claims=Depends(gecerli_kulla
 
 
 @app.get("/v1/plants/{plant_id}/dengesizlik/saatlik")
-def dengesizlik_saatlik(plant_id: str, gun: int = 90, fmt: str = "json", n: int = 48, uretim: str | None = None, claims=Depends(gecerli_kullanici)):
+def dengesizlik_saatlik(plant_id: str, gun: int = 90, fmt: str = "json", n: int = 48, uretim: str | None = None, claims=Depends(tl_yetkisi())):
     """v2.517 (P2a, B12) — saatlik uzlaştırma dökümü: program (bildirilen/öneri), pozisyon, gerçekleşen, sapma, fiyat, yön, EDT borç/alacak,
     KÜPSM, KÜPST, kural sürümü, durum. fmt=csv (;-ayraçlı, BOM'lu) ve fmt=xlsx (Saatlik + Aylar) indirilir; fmt=json son n satırı döner.
     Yeniden hesaptır; EPİAŞ uzlaştırma sonucu değildir."""
@@ -3058,7 +3080,7 @@ def olay_guncelle(plant_id: str, olay_id: str, p: OlayGuncelle, claims=Depends(y
 
 
 @app.get("/v1/plants/{plant_id}/mutabakat")
-def mutabakat_ozet(plant_id: str, donem: str | None = None, surum: str | None = None, uretim: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("mutabakat"))):   # F6-E
+def mutabakat_ozet(plant_id: str, donem: str | None = None, surum: str | None = None, uretim: str | None = None, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("mutabakat"))):   # F6-E
     """Önbellekli (yanit_onbellegi, 16.11 piyasa/finans): anahtar = kiracı + santral + «mutabakat?donem={donem}&surum={surum}&uretim={uretim}» + değişim damgası (yüklemeler dâhil); üretici aşağıda."""
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"mutabakat?donem={donem}&surum={surum}&uretim={uretim}", lambda: _mutabakat_ozet_uret(plant_id=plant_id, donem=donem, surum=surum, uretim=uretim, claims=claims, _kapi=_kapi))
 
@@ -3116,7 +3138,7 @@ def mutabakat_saatlik_yukle(plant_id: str, donem: str | None = None, dosya: Uplo
 
 
 @app.get("/v1/plants/{plant_id}/mutabakat/saatlik")
-def mutabakat_saatlik(plant_id: str, donem: str | None = None, uretim: str | None = None, fmt: str = "json", claims=Depends(gecerli_kullanici)):
+def mutabakat_saatlik(plant_id: str, donem: str | None = None, uretim: str | None = None, fmt: str = "json", claims=Depends(tl_yetkisi())):
     """Önbellekli (yanit_onbellegi, 16.11 piyasa/finans): anahtar = kiracı + santral + «mutabakat/saatlik?donem={donem}&uretim={uretim}&fmt={fmt}» + değişim damgası (yüklemeler dâhil); üretici aşağıda."""
     if fmt != "json":   # CSV indirme önbelleğe girmez
         return _mutabakat_saatlik_uret(plant_id=plant_id, donem=donem, uretim=uretim, fmt=fmt, claims=claims)
@@ -4147,6 +4169,9 @@ def tarife_ayarla(plant_id: str, p: TarifeIstek, claims=Depends(yazma_yetkisi())
     return {"tarife": pj.get("tarife")}
 
 
+SABLON_TL = ("fatura", "finansal-etki")   # Rapor Faz 0 (R4): içeriği TL olan şablon raporlar
+
+
 @app.get("/v1/plants/{plant_id}/rapor-sablon/{ad}")
 def rapor_sablon_uc(plant_id: str, ad: str, ay: str | None = None, gun: int = 30, kural: str = "program", fmt: str = "html", donem: str | None = None, uretim: str | None = None, claims=Depends(gecerli_kullanici)):
     """v2.281 — şablon raporlar (HTML): kapasite-testi | fatura (ay=YYYY-MM) | kullanilabilirlik (gun) | beklenen-gerceklesen (gun). (ENV-F05-5: dördü de burada.)
@@ -4157,6 +4182,8 @@ def rapor_sablon_uc(plant_id: str, ad: str, ay: str | None = None, gun: int = 30
         raise HTTPException(404, "santral yok")
     if fmt not in ("html", "md"):
         raise HTTPException(422, "fmt html|md")
+    if ad in SABLON_TL and not tl_gorur(claims):   # Rapor Faz 0 (R4): tutar taşıyan şablonlar izleyiciye kapalı
+        raise HTTPException(403, TL_KAPALI)
     try:
         if ad == "finansal-etki":   # v2.585 (Faz 2 F2-G): dönem kodu (gün/hafta/ay/çeyrek/yıl), üretim girdisi
             p = {"donem": _fe_donem(row, donem), "uretim": _fe_uretim(uretim)}
@@ -4194,11 +4221,12 @@ def rapor_donem(plant_id: str, donem: str | None = None, fmt: str = "html", clai
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
-    plant = {"id": str(row["id"]), "name": row["name"], "capacity_kwp": row["capacity_kwp"], "ac_limit_kw": row.get("ac_limit_kw"), "params_json": row.get("params_json")}
+    plant = aylik_rapor_service.santral_sozlugu(row)   # Rapor Faz 0 (c): saat dilimi ve konum dâhil — zamanlanmış gönderimle aynı santral
     try:
+        tl = tl_gorur(claims)   # Rapor Faz 0 (R4): izleyicide uzlaştırma ve finansal etki bölümleri (TL) üretilmez
         if fmt == "json":
-            return aylik_rapor_service.veri(claims["tenant_id"], plant, donem)
-        r, v = aylik_rapor_service.rapor(claims["tenant_id"], plant, donem)
+            return aylik_rapor_service.veri(claims["tenant_id"], plant, donem, tl=tl)
+        r, v = aylik_rapor_service.rapor(claims["tenant_id"], plant, donem, tl=tl)
     except ValueError as e:
         raise HTTPException(422, str(e))
     _denetim.kaydet("musteri", "rapor_donem_indir", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="plant", nesne_id=row["id"], ayrinti={"donem": v["donem"]["kod"]})
@@ -4248,7 +4276,7 @@ def rapor_gonderim_dene(plant_id: str, donem: str | None = None, claims=Depends(
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
-    plant = {"id": str(row["id"]), "name": row["name"], "capacity_kwp": row["capacity_kwp"], "ac_limit_kw": row.get("ac_limit_kw"), "params_json": row.get("params_json")}
+    plant = aylik_rapor_service.santral_sozlugu(row)   # Rapor Faz 0 (c): saat dilimi ve konum dâhil — zamanlanmış gönderimle aynı santral
     try:
         return aylik_rapor_service.gonder(claims["tenant_id"], plant, donem, kaynak="elle")
     except ValueError as e:
@@ -4756,6 +4784,11 @@ _RAPOR_MIME = {
              ".spreadsheetml.sheet"),
     "json": "application/json",
 }
+# Rapor Faz 0, karar R1 (29.12.2026): iki PDF (yönetici özeti «pdf» ve 16 sayfalık «pdf16») KAPALI. Aynı motor her santralın kapağına sabit
+# örnek santral adını, hata dağılımı grafiğine rastgele noktaları, «son 12 ay gerçekleşen» diye ışınımdan türetilmiş üretimi basıyordu
+# (PVQuant_Yeni_Rapor_Mimarisi_Arastirmasi.md §0). Uç 410 döner ve üretimi HİÇ çağırmaz; dönem raporu ve Excel açık. Yeni PDF ayrı fazda.
+_RAPOR_KAPALI = {"pdf", "pdf16"}
+RAPOR_PDF_KAPALI = "Bu PDF raporu kullanımdan kaldırıldı. Dönem raporunu ya da Excel dosyasını kullanın."
 
 
 @app.get("/v1/plants/{plant_id}/runs")
@@ -4855,7 +4888,7 @@ def _fe_uretim(uretim: str | None) -> str | None:
 
 
 @app.get("/v1/plants/{plant_id}/finansal-etki")
-def finansal_etki(plant_id: str, donem: str | None = None, uretim: str | None = None, taze: int = 0, itibariyle: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
+def finansal_etki(plant_id: str, donem: str | None = None, uretim: str | None = None, taze: int = 0, itibariyle: str | None = None, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
     """Önbellekli (yanit_onbellegi, 16.11 piyasa/finans): anahtar = kiracı + santral + «finansal-etki?donem={donem}&uretim={uretim}&itibariyle={itibariyle}» + değişim damgası (yüklemeler dâhil); üretici aşağıda."""
     if taze:   # taze=1 açıkça yeniden hesap ister (kaydedilmez)
         return _finansal_etki_uret(plant_id=plant_id, donem=donem, uretim=uretim, taze=taze, itibariyle=itibariyle, claims=claims, _kapi=_kapi)
@@ -4892,7 +4925,7 @@ def _zaman_cozumle(metin: str):
 
 
 @app.get("/v1/plants/{plant_id}/finans/risk")
-def finans_risk(plant_id: str, gun: int = 3, taze: int = 0, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):
+def finans_risk(plant_id: str, gun: int = 3, taze: int = 0, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("finansal_etki"))):
     """F2 (02.12.2026): gelecek günler için senaryo tabanlı beklenen EDT + KÜPST (gün/dönem kantilleri, saatlik ilk gün, KGÜP kantil senaryoları,
     15:30 kesimi). PICP kapısı geçilmemişse beklenen maliyet dönmez (kalibre değil). Kaydedilmez; nitelik senaryo. Önbellek: damga + 30 dk."""
     from pvquant.services import finansal_risk_service as fr
@@ -4908,7 +4941,7 @@ def finans_risk(plant_id: str, gun: int = 3, taze: int = 0, claims=Depends(gecer
 
 
 @app.get("/v1/plants/{plant_id}/finansal-etki/{sonuc_id}/yeniden-uretim")
-def finansal_etki_yeniden_uretim(plant_id: str, sonuc_id: str, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):
+def finansal_etki_yeniden_uretim(plant_id: str, sonuc_id: str, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("finansal_etki"))):
     """F3 (02.12.2026): kayıtlı sonucu girdi paketinden yeniden kurar ve karşılaştırır (uyusuyor | farkli | yeniden_uretilemez). Yazmaz."""
     from pvquant.services import finansal_etki_service as fe
     row = plant_service.getir(claims["tenant_id"], plant_id)
@@ -4933,7 +4966,7 @@ def sayac_revizyonlar(plant_id: str, n: int = 50, claims=Depends(gecerli_kullani
 
 
 @app.get("/v1/plants/{plant_id}/finansal-etki/gecmis")
-def finansal_etki_gecmis(plant_id: str, donem: str | None = None, n: int = 20, claims=Depends(gecerli_kullanici)):
+def finansal_etki_gecmis(plant_id: str, donem: str | None = None, n: int = 20, claims=Depends(tl_yetkisi())):
     """v2.583 (Faz 2 F2-E, Stage 6): dönemin kayıtlı sürümleri ve her birinin varsayımları (kural sürümü, fiyat kaynağı, program, tarife, bildirim)."""
     from pvquant.services import finansal_etki_service as fe
     if not (1 <= n <= 100):
@@ -4947,7 +4980,7 @@ def finansal_etki_gecmis(plant_id: str, donem: str | None = None, n: int = 20, c
 
 @app.get("/v1/plants/{plant_id}/finansal-etki/senaryo")
 def finansal_etki_senaryo(plant_id: str, donem: str | None = None, pozisyon: str = "program", sabit_mwh: float | None = None, uretim: str | None = None,
-                          claims=Depends(gecerli_kullanici)):
+                          claims=Depends(tl_yetkisi())):
     """Önbellekli (yanit_onbellegi, 16.11 piyasa/finans): anahtar = kiracı + santral + «finansal-etki/senaryo?donem={donem}&pozisyon={pozisyon}&sabit_mwh={sabit_mwh}&uretim={uretim}» + değişim damgası (yüklemeler dâhil); üretici aşağıda."""
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"finansal-etki/senaryo?donem={donem}&pozisyon={pozisyon}&sabit_mwh={sabit_mwh}&uretim={uretim}", lambda: _finansal_etki_senaryo_uret(plant_id=plant_id, donem=donem, pozisyon=pozisyon, sabit_mwh=sabit_mwh, uretim=uretim, claims=claims))
 
@@ -4969,7 +5002,7 @@ def _finansal_etki_senaryo_uret(plant_id: str, donem: str | None = None, pozisyo
 
 
 @app.get("/v1/portfoy/finansal-etki")
-def portfoy_finansal_etki(donem: str | None = None, uretim: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
+def portfoy_finansal_etki(donem: str | None = None, uretim: str | None = None, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
     """Önbellekli (yanit_onbellegi.getir_kiraci, 18.11 gezinme Parti B #3): canlıda 18–23 s (santral başına ay hesabı) her ziyarette yeniden koşuyordu.
     Anahtar = kiracı + «portfoy/finansal-etki?donem={donem}&uretim={ur}&bugun=…» + kiracı damgası (ölçüm/yükleme/piyasa değişince yenilenir;
     donem=None varsayılan ay bugüne göre çözüldüğünden gün anahtarda). Modül kapısı sarmalın dışında (Depends)."""
@@ -4999,11 +5032,13 @@ def rapor_uret(plant_id: str, fmt: str, claims=Depends(gecerli_kullanici)):
     from pvquant.services.report_html_service import RaporDenetimHatasi, musteri_rapor_hatasi
     if fmt not in _RAPOR_MIME:
         raise HTTPException(422, f"bilinmeyen format: {fmt}")
+    if fmt in _RAPOR_KAPALI:   # R1: kapalı PDF'ler — santral okunmaz, üretim çağrılmaz
+        raise HTTPException(410, RAPOR_PDF_KAPALI)
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
     try:
-        veri, ad, _ts = report_service.uret(claims["tenant_id"], row, fmt)
+        veri, ad, _ts = report_service.uret(claims["tenant_id"], row, fmt, tl=tl_gorur(claims))   # Rapor Faz 0 (R4): izleyicide gelir ve finansal etki sayfası yok
     except ValueError as e:
         # 19.11 (canlı özellik testi, Bulgu 3): iç ayrıntı («worker alanı eksik: ctx.error_dist (bkz. B1/B5 …)») GÜNLÜĞE, müşteriye düz Türkçe 409
         print(f"RAPOR uretilemedi tenant={claims['tenant_id']} plant={plant_id} fmt={fmt}: {e}")
@@ -5481,7 +5516,7 @@ def portfoy_revizyon(portfoy_id: str, hedef: str = "yarin", simdi: str | None = 
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/finansal-etki")
-def portfoyler_finansal_etki(portfoy_id: str, request: Request, donem: str | None = None, uretim: str | None = None, taze: int = 0, bugun: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
+def portfoyler_finansal_etki(portfoy_id: str, request: Request, donem: str | None = None, uretim: str | None = None, taze: int = 0, bugun: str | None = None, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
     """v2.594 (F3-G): portföy finansal etkisi — santral başına Faz 2 FEM sonucu (gece kaydı ≤36 sa, yoksa anında), portföy bileşenleri (çift sayım bekçisi),
     DSG portföyünde bağımsız / DSG içi / sözleşmesel dağılım satırları ve DSG içi toplam (yerine koyma), gerçekleşen ↔ hesaplanan ↔ varsayımsal sınıfları."""
     from pvquant.services import portfoy_finans_service as pfs

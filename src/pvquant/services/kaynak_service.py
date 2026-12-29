@@ -200,10 +200,11 @@ def hakkinda() -> dict:
     }
 
 
-def rapor_kunye_satiri() -> str:
-    """Rapor künye sayfası için tek satır (PDF/HTML): kaynak adları + lisans."""
+def rapor_kunye_satiri(gerceklesme: str = "santral SCADA'sı") -> str:
+    """Rapor künye sayfası için tek satır (PDF/HTML): kaynak adları + lisans. `gerceklesme` (Duet D-1, 29.12.2026): gerçekleşen üretimin kaynağı;
+    dönem raporu ölçümün fiilî kaynağını verir (aylik_rapor_service.kunye_gerceklesme). Parametresiz çağrı eski metni aynen üretir."""
     kull = [k for k in kullanilan_kaynaklar() if k != "epias"]
     bild = " ".join(atif.bildirimler(kull))   # 16.12.2026: rapor künyesinde de lisans bildirimleri
     return "Hava verisi: " + " · ".join(f"{atif.KAYNAKLAR[k].ad} ({atif.KAYNAKLAR[k].lisans})" for k in kull) + \
-        " · Gerçekleşme: santral SCADA'sı · Fizik modeli: pvlib. Veriler PVQuant tarafından işlenmiştir; kaynaklar bu ürünü desteklemez." + \
+        f" · Gerçekleşme: {gerceklesme} · Fizik modeli: pvlib. Veriler PVQuant tarafından işlenmiştir; kaynaklar bu ürünü desteklemez." + \
         (f" {bild}" if bild else "")

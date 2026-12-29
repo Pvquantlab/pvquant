@@ -326,7 +326,7 @@ export interface PozisyonAyari { kaynak: "program" | "uretim" | "sabit"; sabit_m
 export interface DengesizlikSaatlik { satir: number; kolonlar: string[]; not: string; program?: Dengesizlik["program"]; toplam: Dengesizlik["toplam"];
   /** v2.539 (EK-3 DK-056): Olay kaydındaki talimat/acil kesme saatleri (yat | yal | acil) işaretli; hesap değişmez; v2.541: miktar girilmiş saat sayısı (BUDÜP sütunları) */ talimat_saat?: number; talimat_notu?: string | null; talimat_mw_saat?: number;
   satirlar: Record<string, string | number | null>[] }
-export interface Dengesizlik { on_hesap?: OnHesap | null; luy_istisna?: boolean;   // v2.510 (Ç3): santral ayarı, Santralim onay kutusunu doldurur
+export interface Dengesizlik { /** Rapor Faz 0 (R4): izleyicide yalnız `segment` ve `luy_istisna` gelir; tutar alanları YOKTUR */ tl_gizli?: boolean; on_hesap?: OnHesap | null; luy_istisna?: boolean;   // v2.510 (Ç3): santral ayarı, Santralim onay kutusunu doldurur
   gun_sayisi: number; pencere_gun: number; not: string;
   aylar: { /** K-1: ay 2027 teslim saati içeriyor — tutarlar ön hesap */ on_hesap?: boolean; on_hesap_etiket?: string; on_hesap_saat?: number; ay: string; uretim_mwh: number; sapma_mwh: number; referans_gelir_tl: number; pvquant_tl: number | null; naif_tl: number | null;
            kurtarilan_tl: number | null; gelir_oran_pct: number | null; tl_per_mwh: number | null; kupst_tl?: number | null; dengesizlik_tl?: number;
@@ -762,12 +762,16 @@ export interface RaporDonemVeri { donem: RaporDonem; santral: string; kapasite_k
   gunler: { gun: string; kwh: number | null; saat: number; p50_kwh: number | null; p10_kwh: number | null; p90_kwh: number | null; sapma_pct: number | null }[];
   aylar: { ay: string; uretim_kwh: number; beklenen_kwh: number; saat: number; gun: number; sapma_pct: number | null; uretim_ortak_kwh?: number | null; beklenen_ortak_kwh?: number | null; ortak_gun?: number; kismi_gun?: number }[] | null;
   olaylar: { tur: string; etiket: string; baslangic: string; bitis: string | null; sure_saat: number; etkilenen_kw: number; neden: string | null; istisna: boolean; ariza: boolean }[];
-  kullanilabilirlik: { oran: number; ariza_esdeger_saat: number; istisna_esdeger_saat: number; saat: number; not: string } | null;
+  /** Rapor Faz 0: olay kaydı hiç girilmemişse `oran` null ve `durum` "olay_kaydi_girilmedi" («%100» yazılmaz) */
+  kullanilabilirlik: { oran: number | null; durum?: string; ariza_esdeger_saat: number | null; istisna_esdeger_saat: number | null; saat: number; not: string } | null;
+  /** Rapor Faz 0 (R4): izleyicide uzlaştırma ve finansal bölümler üretilmez */ tl_gizli?: boolean;
+  /** Rapor Faz 0: dönemin ölçüm kaynağı (SCADA / EPİAŞ Şeffaflık / yok) */ olcum_kaynagi?: { kaynak_kod: string | null; kaynak_ad: string; kaynak_etiket: string };
   /** v2.542 (P8b-2): dönemin ölçülen havayla beklenen üretimi ve EPI'si; hesap alınamazsa durum ≠ ok */
   performans?: { durum: string; epi?: number | null; uretim_kwh?: number; beklenen_kwh?: number; referans?: string; sicaklik?: string; sensor?: string | null; not?: string;
     isinim?: { durum: string; yil: number | null; not: string }; aylar?: { ay: string; uretim_kwh: number; beklenen_kwh: number | null; epi: number | null; epi_temiz: number | null; isinim_endeksi: number | null; poa_kapsam: number }[] } | null;
   pr: { pr: number; gun: number; e_kwh: number; h_kwh_m2: number; not: string } | null;
-  uzlastirma: { satirlar?: { kalem: string; pvquant_alacak_tl: number | null; pvquant_borc_tl: number | null; epias_alacak_tl: number | null; epias_borc_tl: number | null }[]; saat?: number;
+  uzlastirma: { satirlar?: { kalem: string; pvquant_alacak_tl: number | null; pvquant_borc_tl: number | null; epias_alacak_tl: number | null; epias_borc_tl: number | null;
+      /** Rapor Faz 0: 2027 ayında dengesizlik kalemi ön hesaptır */ on_hesap?: boolean; on_hesap_etiket?: string }[]; saat?: number; on_hesap?: { etiket: string; not: string } | null;
     guvenilirlik?: string | null; nedenler?: string[]; bildirim?: { surum: string; zaman: string } | null; hata?: string | null } | null;
   notlar: string[]; kaynaklar: string[]; uretim_zamani: string }
 export interface RaporGonderim { aktif: boolean; gun: number; alicilar: string[]; son_gonderim?: string | null; son_durum?: string | null; son_donem?: string | null; deneme?: number; varsayilan_alicilar: string[]; posta_yapilandirildi: boolean;
@@ -1146,7 +1150,7 @@ export interface GenelBakis {
   riskler: GbDurum & { liste: GbRisk[]; adet: number; kapsam: string; eylem: string | null; baglanti: string; not_: string;
     /** G4-B: uzlaştırma boyutunun durumu (uygulanmiyor / plan_disi / dogrulanamadi iken «belgeler yüklü» yazılmaz) */ mutabakat_durum?: string | null;
     kiraci: { santral: number; olcum_gecikmis: number; dikkat: number; kritik: number; baglanti: string } | null };
-  finans: GbDurum & { kapsam: string; eylem: string | null; baglanti: string; not_: string; hesaplanamiyor: string | null;
+  finans: GbDurum & { /** Rapor Faz 0 (R4): izleyicide tutarlar gönderilmez (son_sonuc ve epias boş) */ tl_gizli?: boolean; kapsam: string; eylem: string | null; baglanti: string; not_: string; hesaplanamiyor: string | null;
     son_sonuc: { donem_kodu: string; donem_bas: string; donem_bit: string; hesap_zamani: string; yas_saat: number | null; tutar_tl: number | null; alacak_tl: number | null;
       borc_tl: number | null; nitelik_ad: string | null; eksik: string[] | null; hesap_durumu: string | null; nitelik: string;
       maruziyet: { aralik_tl: { p25?: number | null; p50?: number | null; p75?: number | null }; ufuk: { bas?: string; bit?: string; gun?: number } | null; nitelik: string; program_mwh: number | null } | null } | null;

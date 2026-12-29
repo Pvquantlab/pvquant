@@ -159,11 +159,23 @@ def olaylar(tenant_id, plant: dict, bas: date, bit: date) -> list[dict]:
     return out
 
 
+OLAY_KAYDI_GIRILMEDI = "Olay kaydı girilmedi"   # Rapor Faz 0 (d): dönemde hiç olay kaydı yokken kullanılabilirlik yerine yazılan metin
+
+
+def kullanilabilirlik_metni(k: dict | None) -> str:
+    """Özet satırı: oran varsa «%98,5», olay kaydı hiç girilmemişse «Olay kaydı girilmedi», hesap yapılamıyorsa «—»."""
+    if not k:
+        return "—"
+    return OLAY_KAYDI_GIRILMEDI if k.get("oran") is None else f"%{k['oran'] * 100:.1f}".replace(".", ",")
+
+
 def kullanilabilirlik_olay(olaylar_: list[dict], kap_kw: float, saat: int) -> dict | None:
     """Olay kaydına göre, kapasite ağırlıklı zaman kullanılabilirliği: 1 − Σ(arıza/hasar süresi × devre dışı güç / kapasite) / dönem saati; planlı
     bakım, talimat, acil kesme ve şebeke kesintisi istisnadır (santralın elinde değil). SCADA tabanlı kullanılabilirlik Doğruluk sayfasındadır."""
     if not kap_kw or not saat:
         return None
+    if not olaylar_:   # Rapor Faz 0 (d): kayıt yoksa «%100» OLMAYAN bir bilgidir (arıza olmadığı değil, yazılmadığı biliniyor) — oran verilmez
+        return {"oran": None, "durum": "olay_kaydi_girilmedi", "ariza_esdeger_saat": None, "istisna_esdeger_saat": None, "saat": saat, "not": OLAY_KAYDI_GIRILMEDI}
     ariza = sum(o["sure_saat"] * min(1.0, o["etkilenen_kw"] / kap_kw) for o in olaylar_ if o["ariza"])
     istisna = sum(o["sure_saat"] * min(1.0, o["etkilenen_kw"] / kap_kw) for o in olaylar_ if o["istisna"])
     return {"oran": round(1 - ariza / saat, 4), "ariza_esdeger_saat": round(ariza, 1), "istisna_esdeger_saat": round(istisna, 1), "saat": saat,
@@ -212,11 +224,15 @@ def uzlastirma(tenant_id, plant: dict, d: dict) -> dict | None:
     except Exception as e:   # noqa: BLE001
         return {"hata": str(e)[:160]}
     kal = pv.get("kalemler") or {}
+    from pvquant.ext.turkiye import on_hesap as _oh
     satirlar = []
     for kod, etiket in (("imbalance", "Enerji dengesizlik tutarı"), ("kupst", "KGÜP sapma tutarı (KÜPST)"), ("res", "YEK alacağı (kaba)")):
         if kod in kal:
+            # Rapor Faz 0 (d): 2027 ayında dengesizlik tutarı ÖN HESAPtır (K-1; kurum teyidi bekliyor) — işaret satırla birlikte taşınır;
+            # eskiden burada düşüyor, tablo tutarı kesinmiş gibi gösteriyordu (finansal etki notu ise «ön hesap» diyordu).
+            on = bool(kal[kod].get("on_hesap"))
             satirlar.append({"kalem": etiket, "pvquant_alacak_tl": kal[kod].get("alacak_tl"), "pvquant_borc_tl": kal[kod].get("borc_tl"),
-                             "epias_alacak_tl": None, "epias_borc_tl": None})
+                             "epias_alacak_tl": None, "epias_borc_tl": None, **({"on_hesap": True, "on_hesap_etiket": _oh.ETIKET} if on else {})})
     if bil:
         for r in bil["kalemler"]:
             for s_ in satirlar:
@@ -225,11 +241,75 @@ def uzlastirma(tenant_id, plant: dict, d: dict) -> dict | None:
     return {"satirlar": satirlar, "saat": pv.get("saat", 0), "beklenen_saat": pv.get("beklenen_saat"), "guvenilirlik": (pv.get("guvenilirlik") or {}).get("etiket"),
             "nedenler": (pv.get("guvenilirlik") or {}).get("nedenler", []), "bildirim": ({"surum": bil["surum_etiket"], "zaman": bil["zaman"]} if bil else None),
             "sayac": pv.get("sayac"), "kural_surumu": pv.get("kural_surumu"), "hata": pv.get("hata"),
-            "uretim_kaynak": (pv.get("uretim_kaynak") or {}).get("etiket"), "kupst_kaynak": pv.get("kupst_kaynak")}   # v2.541 (EK-2 DK-367): gerçekleşen kaynağı ve katsayı kaynağı raporda
+            "uretim_kaynak": (pv.get("uretim_kaynak") or {}).get("etiket"), "kupst_kaynak": pv.get("kupst_kaynak"),
+            "on_hesap": ({"etiket": _oh.ETIKET, "not": _oh.NOT_KULLANIM} if any(x.get("on_hesap") for x in satirlar) else None)}   # v2.541 (EK-2 DK-367): gerçekleşen kaynağı ve katsayı kaynağı raporda
 
 
 # ---------------- rapor ----------------
-def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = None) -> dict:
+def santral_sozlugu(row: dict) -> dict:
+    """Rapor Faz 0 (c): API uçları servise santralı zamanlanmış gönderimle (worker) AYNI alanlarla geçirir — bütün satır: saat dilimi (`tz`) ve konum
+    (`lat`, `lon`) dâhil. Eskiden uçlar yalnız ad, güç ve ayarları geçiriyordu: gün sınırı piyasa dilimine düşüyor, «tam gün» ayrımı konumsuz
+    yapılıyordu; aynı ay panelde ve e-postada farklı sapma verebiliyordu."""
+    return {**row, "id": str(row["id"])}
+
+
+# Rapor Faz 0 (d): üretim notu ve kaynak satırı ölçümün GERÇEK kaynağından (olcum_uygunluk_service.OLCUM_KAYNAGI). Eskiden her rapora sabit
+# «Üretim SCADA ölçümüdür» yazılıyordu; EPİAŞ Şeffaflık verisiyle çalışan santralda yanlıştı. SCADA cümleleri bayt bayt eskisiyle aynıdır.
+_URETIM_NOTU = {
+    "scada": "Üretim SCADA ölçümüdür (geçerli saatler); EPİAŞ uzlaştırmaya esas sayaç verisi değildir.",
+    "epias": "Üretim EPİAŞ Şeffaflık gerçekleşen üretim verisidir (kamuya açık; geçerli saatler); tesis ölçümü değildir.",
+    "yok": "Dönemde geçerli üretim ölçümü yok.",
+}
+_URETIM_KAYNAK_SATIRI = {
+    "scada": "Üretim: SCADA saatlik ölçümü (geçerli saatler)",
+    "epias": "Üretim: EPİAŞ Şeffaflık gerçekleşen üretim, saatlik (geçerli saatler)",
+    "yok": "Üretim: dönemde geçerli ölçüm yok",
+}
+
+
+# Duet D-1 (29.12.2026): raporda kalan iki sabit «SCADA» satırı (uzlaştırma notu, künye) da aynı kaynaktan. EPİAŞ Şeffaflık verili santralda
+# «tesis ölçümü değildir» ile «santral SCADA'sı» aynı raporda yazılıyordu. SCADA metinleri bayt bayt eskisiyle aynıdır.
+_KARNE_VERISI = {"scada": "SCADA tabanlı", "epias": "EPİAŞ Şeffaflık verisine dayanan"}
+_KUNYE_GERCEKLESME = {"scada": "santral SCADA'sı", "epias": "EPİAŞ Şeffaflık gerçekleşen üretim verisi", "yok": "dönemde geçerli ölçüm yok"}
+
+
+def karne_ayrim_notu(kod: str | None) -> str:
+    """Uzlaştırma notunun son cümlesi: yeniden hesabın doğruluk karnesiyle aynı veri olmadığı (v2.541, DK-367). Karnenin verisi ölçüm kaynağıdır."""
+    return f" Bu bölümdeki yeniden hesap, {_KARNE_VERISI.get(kod or '', 'ölçüme dayanan')} doğruluk karnesiyle aynı veri değildir; uzlaştırma EPİAŞ sayacına (UEVM) dayanır."
+
+
+def kunye_gerceklesme(kod: str | None) -> str:
+    """Rapor künyesindeki «Gerçekleşme: …» ifadesi; kaynak okunamadıysa uydurulmaz."""
+    return _KUNYE_GERCEKLESME.get(kod or "", "ölçüm (kaynak belirlenemedi)")
+
+
+def uretim_notu(kod: str | None) -> str:
+    return _URETIM_NOTU.get(kod or "", "Üretim ölçülen değerdir (geçerli saatler); ölçüm kaynağı belirlenemedi.")
+
+
+def uretim_kaynak_satiri(kod: str | None) -> str:
+    return _URETIM_KAYNAK_SATIRI.get(kod or "", "Üretim: saatlik ölçüm (geçerli saatler); kaynak belirlenemedi")
+
+
+def olcum_kaynagi(tenant_id, plant: dict, d: dict, olculu_saat: int) -> dict:
+    """Dönemin ölçüm satırlarının fiilî kaynağı (epias | scada | yok; sorgu düşerse kod None — kaynak UYDURULMAZ)."""
+    from pvquant.services import olcum_uygunluk_service as uo
+    veri_k = uo.fiili_kaynak_guvenli(tenant_id, plant["id"], _utc(d["bas"], _tz(plant)), _utc(d["bit"], _tz(plant)))
+    if veri_k is None:
+        return {"kaynak_kod": None, "kaynak_ad": "ölçüm", "kaynak_etiket": "ölçüm (kaynak belirlenemedi)"}
+    return uo.kaynak_bilgisi(veri_k, olcum_var=olculu_saat > 0)
+
+
+TL_GIZLI_NOTU = "Finansal tutarlar bu görünümde yer almaz; uzlaştırma kalemlerini ve finansal etki özetini Editör ya da Yönetici rolü görür."
+
+
+def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = None, *, tl: bool = True, canli: bool | None = None) -> dict:
+    """Rapor Faz 0, karar R4 (29.12.2026): `tl=False` (izleyici, TL görmeyen e-posta alıcısı) — uzlaştırma kalemleri ve finansal etki özeti
+    HESAPLANMAZ ve yanıtta yer almaz (`uzlastirma` / `finansal` None, `tl_gizli` True); üretim, olay, kullanılabilirlik ve performans aynıdır.
+    `canli` (Rapor Faz 0 (c), tek hesap anı): gerçek zamanda üretim mi? Varsayılan `bugun is None` (panel). Zamanlanmış gönderim `bugun`'u yalnız
+    HANGİ AYIN raporlanacağını seçmek için verir ve `canli=True` geçer: finansal özet panelle AYNI kayıttan (gece kaydı, yoksa anlık hesap) gelir.
+    `canli=False` (sınama, geçmiş tarihli üretim) eski davranıştır: `bugun` hesap anıdır."""
+    canli = (bugun is None) if canli is None else bool(canli)
     d = donem_cozumle(donem, bugun, _tz(plant))
     df = gunluk(tenant_id, plant, d["bas"], d["bit"])
     kap = float(plant.get("ac_limit_kw") or plant.get("capacity_kwp") or 0.0); kwp = float(plant.get("capacity_kwp") or 0.0)
@@ -241,7 +321,7 @@ def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = 
     # tarihli üretim) saat içi an bilinmez → pencere saati (eski davranış). Kapanmış dönemde değişiklik yok.
     from pvquant.ext.platform import finans as _fn
     beklenen_saat = d["saat"]
-    if bugun is None and d.get("suruyor"):
+    if canli and d.get("suruyor"):
         beklenen_saat = min(d["saat"], max(_fn.tamamlanan_saat(d), saat_t))
     # T4.5-Ek (21.12.2026): karşılaştırma yalnız iki değeri de bulunan TAM günlerden; kısmi günler (gündüz ölçümü eksik) tam gün gibi değerlendirilmez.
     # `uretim_kwh` / `beklenen_kwh` BÜTÜN dönemin toplamıdır (dış API sözleşmesi, değişmedi); karşılaştırılan toplamlar `karsilastirma` altındadır.
@@ -256,7 +336,7 @@ def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = 
     # veri durumu: tam (ölçülü saat ≥ %99,5) | kismi | yok — önizleme, HTML ve JSON aynı sınıfı taşır; eksik saat tahminle doldurulmaz
     kp = ozet["kapsam_pct"] or 0.0
     ozet["veri_durumu"] = "yok" if saat_t == 0 else ("tam" if kp >= 99.5 else "kismi")
-    ozet["veri_durumu_metni"] = {"yok": f"Veri yok: dönemde geçerli SCADA ölçümü yok; üretim, sapma ve performans oranı verilmez ({beklenen_saat} saat beklenirdi).",
+    ozet["veri_durumu_metni"] = {"yok": f"Veri yok: dönemde geçerli üretim ölçümü yok; üretim, sapma ve performans oranı verilmez ({beklenen_saat} saat beklenirdi).",
                                  "tam": f"Tam: dönemin {beklenen_saat} saatinin {saat_t}'i ölçülü.",
                                  "kismi": f"Kısmi: {saat_t}/{beklenen_saat} saat ölçülü (%{kp:.0f}); toplamlar yalnız ölçülü saatleri kapsar, eksik saatler tahminle doldurulmaz."}[ozet["veri_durumu"]]
     if d.get("suruyor", d.get("kirpildi")):   # T4.5-C (F-02): dönemin son gününde de süren dönemdir (eski koşul yalnız kırpılmış pencereye bakıyordu)
@@ -292,19 +372,26 @@ def veri(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = 
         nitelik = _ks.nitelik_ozeti(tenant_id, plant, _utc(d["bas"], _tz(plant)), _utc(d["bit"], _tz(plant)))   # Faz 0 (10.11.2026): `bit` HARİÇ sınırdır; +1 gün tabloyu 24 saat şişiriyordu (744 saatlik ayda 768)
     except Exception:   # noqa: BLE001
         nitelik = None
+    olcum = olcum_kaynagi(tenant_id, plant, d, saat_t)
     return {"donem": {k: (v.isoformat() if isinstance(v, date) else v) for k, v in d.items()}, "santral": plant.get("name"), "kapasite_kwp": kwp, "ac_kw": plant.get("ac_limit_kw"),
             "ozet": ozet, "gunler": gun_satirlari if d["tur"] == "ay" else [], "aylar": aylik, "olaylar": ol, "kaynak_niteligi": nitelik,
-            "kullanilabilirlik": kullanilabilirlik_olay(ol, kap, d["saat"]), "pr": pr_temel(df, kwp), "uzlastirma": uzlastirma(tenant_id, plant, d),
-            "performans": performans(tenant_id, plant, d, bugun),   # v2.542 (P8b-2): ölçülen havayla beklenen üretim, EPI, ışınım endeksi
-            "finansal": finansal(tenant_id, plant, d, bugun),   # v2.585 (Faz 2 F2-G): Finansal Etki Merkezi özeti (ay döneminde; gece kaydı varsa o)
+            "kullanilabilirlik": kullanilabilirlik_olay(ol, kap, d["saat"]), "pr": pr_temel(df, kwp), "uzlastirma": (uzlastirma(tenant_id, plant, d) if tl else None), "tl_gizli": (not tl),
+            "performans": performans(tenant_id, plant, d, None if canli else bugun),   # v2.542 (P8b-2): ölçülen havayla beklenen üretim, EPI, ışınım endeksi
+            "finansal": (finansal(tenant_id, plant, d, None if canli else bugun) if tl else None),   # v2.585 (Faz 2 F2-G): Finansal Etki Merkezi özeti (ay döneminde; gece kaydı varsa o)
             "notlar": ["Beklenen = gün başlamadan verilmiş tahminin günlük P50 toplamı (arşiv; geriye dönük değişmez); sapma yalnız iki değerin de bulunduğu günlerde.",
-                       "Üretim SCADA ölçümüdür (geçerli saatler); EPİAŞ uzlaştırmaya esas sayaç verisi değildir.",
+                       uretim_notu(olcum["kaynak_kod"]),
                        "Uzlaştırma kalemleri PVQuant'ın yürürlükteki kuralla yeniden hesabıdır; EPİAŞ bildirimi esastır." if d["tur"] == "ay" else
                        "Uzlaştırma kalemlerinin yeniden hesabı yalnız ay döneminde verilir; çeyrek ve yıl için Mutabakat sayfasına bakın."],
-            "kaynaklar": [("Üretim: SCADA saatlik ölçümü (geçerli saatler). " + nitelik["metin"]) if nitelik else "Üretim: SCADA saatlik ölçümü (geçerli saatler)", "Beklenen: tahmin arşivi, gün başı P50 (forecast_daily; geriye dönük değişmez)",
+            "olcum_kaynagi": olcum,   # Rapor Faz 0 (d): kaynak_kod / kaynak_ad / kaynak_etiket — notlar ve kaynak satırı bundan yazılır
+            "kaynaklar": [(uretim_kaynak_satiri(olcum["kaynak_kod"]) + ". " + nitelik["metin"]) if nitelik else uretim_kaynak_satiri(olcum["kaynak_kod"]), "Beklenen: tahmin arşivi, gün başı P50 (forecast_daily; geriye dönük değişmez)",
                           "Olaylar ve kullanılabilirlik: olay kaydı", "Uzlaştırma: PVQuant yeniden hesabı + yüklü EPİAŞ bildirimi (Mutabakat)" if d["tur"] == "ay" else "Uzlaştırma: yalnız ay döneminde",
                           "PR: SCADA düzlem ışınımı (POA) ölçümü" if pr_temel(df, kwp) else "PR: ölçülen düzlem ışınımı yok"],
             "uretim_zamani": datetime.now(IST).isoformat(timespec="minutes")}
+
+
+def varsayim_fiyat_notu(saat: int | None) -> str:
+    """Rapor Faz 0 (d): tutarın HEMEN yanına yazılan işaret — «, 12 saat varsayım (senaryo) fiyatıyla». Saat yoksa boş (işaret uydurulmaz)."""
+    return f", {int(saat)} saat varsayım (senaryo) fiyatıyla" if saat else ""
 
 
 def _tl(v) -> str:
@@ -331,13 +418,14 @@ def finansal(tenant_id, plant: dict, d: dict, bugun: date | None = None) -> dict
                 "planlanan_mwh": (s.get("uretim") or {}).get("planlanan", {}).get("mwh"), "gerceklesen_mwh": (s.get("uretim") or {}).get("gerceklesen", {}).get("mwh"),
                 "sapma_pct": (s.get("uretim") or {}).get("sapma", {}).get("pct"), "oneriler": [x["metin"] for x in (s.get("oneriler") or [])][:5],
                 "kayitli": bool(s.get("kayitli")), "hesap_zamani": s.get("hesap_zamani") or (s.get("meta") or {}).get("hesap_zamani"), "isaret": (s.get("meta") or {}).get("isaret"),
+                "varsayim_fiyat_saat": int(((s.get("meta") or {}).get("fiyat") or {}).get("senaryo_saat") or 0),   # Rapor Faz 0 (d): EPİAŞ fiyatı olmayan saat
                 "on_hesap": s.get("on_hesap")}   # K-1 (M4b): toplam ön hesap HARİÇ; ön hesap satırı ayrı (etiket adında) + makinece okunur durum
     except Exception as e:   # noqa: BLE001
         return {"hata": f"{type(e).__name__}: {e}"}
 
 
-def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = None) -> tuple[rs.Rapor, dict]:
-    v = veri(tenant_id, plant, donem, bugun); oz = v["ozet"]; d = v["donem"]
+def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = None, *, tl: bool = True, canli: bool | None = None) -> tuple[rs.Rapor, dict]:
+    v = veri(tenant_id, plant, donem, bugun, tl=tl, canli=canli); oz = v["ozet"]; d = v["donem"]
     bol: list = []
     kr = oz.get("karsilastirma") or {}
     ozet_df = pd.DataFrame([{"Veri durumu": oz["veri_durumu_metni"],
@@ -346,7 +434,7 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
                              "Karşılaştırılan / kısmi gün": f"{kr.get('ortak_gun', oz['ortak_gun'])} / {kr.get('kismi_gun', 0)} (kısmi gün: gündüz ölçümü eksik, karşılaştırma dışı)",
                              "Üretim, bütün dönem (kWh)": _kwh(oz["uretim_kwh"]), "Beklenen P50, bütün dönem (kWh)": _kwh(oz["beklenen_kwh"]),
                              "Veri kapsamı": f"{oz['saat']}/{oz['beklenen_saat']} saat (%{oz['kapsam_pct'] or 0:.0f})", "Olay": f"{oz['olay']} ({oz['ariza']} arıza/hasar)",
-                             "Kullanılabilirlik (olay kaydı)": ("—" if not v["kullanilabilirlik"] else f"%{v['kullanilabilirlik']['oran'] * 100:.1f}".replace(".", ",")),
+                             "Kullanılabilirlik (olay kaydı)": kullanilabilirlik_metni(v["kullanilabilirlik"]),
                              "PR (temel)": ("ölçülen düzlem ışınımı yok" if not v["pr"] else f"{v['pr']['pr']:.3f}".replace(".", ",")),
                              "EPI (ölçülen hava)": (f"%{v['performans']['epi'] * 100:.1f}".replace(".", ",") if v.get("performans") and v["performans"].get("durum") == "ok" and v["performans"].get("epi") is not None else "—")}]).T.rename(columns={0: "Değer"})   # v2.542
     bol.append(("Özet", ozet_df))
@@ -368,24 +456,25 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
                            "Not": x["neden"] or ""} for x in v["olaylar"]])
         bol.append(("Olay kaydı", o))
     else:
-        bol.append(("Olay kaydı", "Dönemde olay kaydı yok."))
+        bol.append(("Olay kaydı", f"{OLAY_KAYDI_GIRILMEDI}: dönemde kayıt yok; kullanılabilirlik hesaplanmadı (kayıt girilmemesi arıza olmadığını göstermez)."))
     u = v["uzlastirma"]
     if u and u.get("satirlar"):
-        t = pd.DataFrame([{"Kalem": s["kalem"], "PVQuant alacak (TL)": _tl(s["pvquant_alacak_tl"]), "PVQuant borç (TL)": _tl(s["pvquant_borc_tl"]),
+        t = pd.DataFrame([{"Kalem": s["kalem"] + (f" ({s['on_hesap_etiket']})" if s.get("on_hesap") else ""), "PVQuant alacak (TL)": _tl(s["pvquant_alacak_tl"]), "PVQuant borç (TL)": _tl(s["pvquant_borc_tl"]),
                            "EPİAŞ alacak (TL)": _tl(s["epias_alacak_tl"]), "EPİAŞ borç (TL)": _tl(s["epias_borc_tl"])} for s in u["satirlar"]])
         bol.append(("Uzlaştırma kalemleri (yeniden hesap ↔ EPİAŞ bildirimi)", t))
         bol.append(("Uzlaştırma notu", f"{u['guvenilirlik'] or ''}: {'; '.join(u['nedenler'])}. " + (f"EPİAŞ bildirimi: {u['bildirim']['surum']}, yükleme {u['bildirim']['zaman']}." if u["bildirim"] else "EPİAŞ bildirimi yüklenmedi (Mutabakat sayfası).")
                      + (f" Sayaç: {u['sayac']['yuklu']}/{u['sayac']['toplam_saat']} saat." if u.get("sayac") and u["sayac"].get("yuklu") else "")
                      + (f" Gerçekleşen üretim kaynağı: {u['uretim_kaynak']}." if u.get("uretim_kaynak") else "")
                      + (f" KÜPST katsayı kaynağı: {u['kupst_kaynak']}." if u.get("kupst_kaynak") else "")
-                     + " Bu bölümdeki yeniden hesap, SCADA tabanlı doğruluk karnesiyle aynı veri değildir; uzlaştırma EPİAŞ sayacına (UEVM) dayanır."))   # v2.541 (DK-367)
+                     + (f" {u['on_hesap']['not']}" if u.get("on_hesap") else "")
+                     + karne_ayrim_notu(v["olcum_kaynagi"]["kaynak_kod"])))   # v2.541 (DK-367); Duet D-1: karnenin verisi gerçek ölçüm kaynağından
     elif u and u.get("hata"):
         bol.append(("Uzlaştırma kalemleri", f"Hesap alınamadı: {u['hata']}"))
     fi = v.get("finansal")   # v2.585 (Faz 2 F2-G)
     if fi and not fi.get("hata") and fi.get("satirlar"):
         ft = pd.DataFrame([{"Bileşen": x["ad"], "Net (TL)": _tl(x["tutar_tl"]), "Nitelik": x["nitelik"], "Toplama girer": "evet" if x["toplanir"] else "hayır"} for x in fi["satirlar"]])
         bol.append(("Finansal etki özeti (Finansal Etki Merkezi)", ft))
-        bol.append(("Finansal etki notu", f"{fi['durum']}: toplam {_tl(fi['toplam_tl'])} net ({fi['nitelik_ad']}; {fi['isaret']}). Planlanan {fi['planlanan_mwh']} MWh, gerçekleşen {fi['gerceklesen_mwh']} MWh"
+        bol.append(("Finansal etki notu", f"{fi['durum']}: toplam {_tl(fi['toplam_tl'])} net{varsayim_fiyat_notu(fi.get('varsayim_fiyat_saat'))} ({fi['nitelik_ad']}; {fi['isaret']}). Planlanan {fi['planlanan_mwh']} MWh, gerçekleşen {fi['gerceklesen_mwh']} MWh"
                     + (f", fark %{fi['sapma_pct']}" if fi.get("sapma_pct") is not None else "") + ". " + (f"Gece kaydı {fi['hesap_zamani']}." if fi.get("kayitli") else "Anlık hesap.")
                     + (" Gözlemler: " + " ".join(fi["oneriler"]) if fi.get("oneriler") else "")
                     + (f" {fi['on_hesap']['etiket']}: {fi['on_hesap']['donem']['bas']}–{fi['on_hesap']['donem']['bit']} teslim günlerinin enerji dengesizlik tutarı "
@@ -393,6 +482,8 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
                     + " Resmî uzlaştırma belgesi değildir; ayrıntı Finansal etki sayfası ve şablon raporunda."))
     elif fi and fi.get("hata"):
         bol.append(("Finansal etki özeti", f"Hesap alınamadı: {fi['hata']}"))
+    if v.get("tl_gizli"):   # R4
+        bol.append(("Finansal tutarlar", TL_GIZLI_NOTU))
     if v["pr"]:
         bol.append(("Performans oranı", f"PR {v['pr']['pr']:.3f} — {v['pr']['gun']} gün; E {_kwh(v['pr']['e_kwh'])} kWh, H {v['pr']['h_kwh_m2']} kWh/m². {v['pr']['not']}."))
     pf = v.get("performans")   # v2.542 (P8b-2): ölçülen havayla beklenen üretim ve EPI
@@ -410,7 +501,7 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
     r = rs.Rapor(baslik=f"PVQuant dönem raporu — {plant.get('name', '')}", donem=d["etiket"], santral=plant.get("name", ""), bolumler=bol)
     try:
         from pvquant.services.kaynak_service import rapor_kunye_satiri
-        r.kunye = rapor_kunye_satiri() + f" Üretim zamanı {v['uretim_zamani']}."
+        r.kunye = rapor_kunye_satiri(kunye_gerceklesme(v["olcum_kaynagi"]["kaynak_kod"])) + f" Üretim zamanı {v['uretim_zamani']}."   # Duet D-1
     except Exception:   # noqa: BLE001
         r.kunye = f"Veriler PVQuant tarafından işlenmiştir. Üretim zamanı {v['uretim_zamani']}."
     return r, v
@@ -456,12 +547,29 @@ def alicilar(plant: dict) -> list[str]:
     return g["alicilar"] or alarm_service.alicilar(plant)
 
 
-def gonder(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = None, kaynak: str = "zamanlanmis") -> dict:
-    """Dönem raporunu HTML gövdeli e-postayla alıcılara gönderir; sonucu params_json.rapor_gonderim'e ve denetim izine yazar. SMTP yoksa gönderilmez."""
+def tl_alicilari(tenant_id, kime: list[str]) -> tuple[list[str], list[str]]:
+    """Rapor Faz 0, karar R4: alıcıları (TL gören, TL görmeyen) diye ayırır. TL'li raporu yalnız bu kuruluşun Editör ya da Yönetici rolündeki
+    AKTİF kullanıcılarının adresleri alır; kuruluş dışı adres, İzleyici adresi ve pasife alınmış kullanıcının adresi (Duet R4-2) TL'siz raporu
+    alır. Kullanıcı listesi okunamazsa kimse TL almaz (güvenli taraf). Adres eşleşmesi büyük / küçük harfe duyarsızdır."""
+    from pvquant.yetki import tl_rolu
+    try:
+        from pvquant.services import alarm_service
+        yetkili = {str(u["email"]).strip().lower() for u in alarm_service.kullanicilar(tenant_id, yalniz_aktif=True) if u.get("email") and tl_rolu(u.get("rol"))}
+    except Exception as e:   # noqa: BLE001
+        print("[rapor_gonderim][tl_alicilari]", type(e).__name__, e)
+        yetkili = set()
+    tl = [x for x in kime if x.strip().lower() in yetkili]
+    return tl, [x for x in kime if x.strip().lower() not in yetkili]
+
+
+def gonder(tenant_id, plant: dict, donem: str | None = None, bugun: date | None = None, kaynak: str = "zamanlanmis", canli: bool | None = None) -> dict:
+    """Dönem raporunu HTML gövdeli e-postayla alıcılara gönderir; sonucu params_json.rapor_gonderim'e ve denetim izine yazar. SMTP yoksa gönderilmez.
+    Rapor Faz 0: TL'li gövde yalnız `tl_alicilari`nın ilk grubuna gider (karar R4); `canli=True` ile finansal özet panelle aynı hesap anından (c)."""
     from pvquant.services import denetim_service, plant_service, posta_service
     kime = alicilar(plant)
+    tl_kime, sade_kime = tl_alicilari(tenant_id, kime)
     try:
-        r, v = rapor(tenant_id, plant, donem, bugun)
+        r, v = rapor(tenant_id, plant, donem, bugun, tl=bool(tl_kime), canli=canli)
     except Exception as e:   # noqa: BLE001 — 02.11 inceleme: rapor üretim hatası, e-posta hatasından ayrı tutulur ve kayda düşer
         print("[rapor_gonderim][rapor]", type(e).__name__, e)
         d = donem_cozumle(donem, bugun, _tz(plant))
@@ -473,7 +581,17 @@ def gonder(tenant_id, plant: dict, donem: str | None = None, bugun: date | None 
     elif not posta_service.yapilandirildi():
         durum = "posta_yapilandirilmadi"
     else:
-        ok = posta_service.gonder(", ".join(kime), f"[PVQuant] Dönem raporu — {plant.get('name', '')} — {v['donem']['etiket']}", r.markdown(), html=html(r))
+        konu = f"[PVQuant] Dönem raporu — {plant.get('name', '')} — {v['donem']['etiket']}"
+        ok = True
+        if tl_kime:   # TL'li gövde: yalnız Editör / Yönetici kullanıcı adresleri
+            ok = bool(posta_service.gonder(", ".join(tl_kime), konu, r.markdown(), html=html(r))) and ok
+        if sade_kime:   # TL'siz gövde: kuruluş dışı adresler ve İzleyiciler (TL'li alıcı yoksa `r` zaten TL'sizdir)
+            try:
+                r_sade = r if not tl_kime else rapor(tenant_id, plant, v["donem"]["kod"], bugun, tl=False, canli=canli)[0]
+                ok = bool(posta_service.gonder(", ".join(sade_kime), konu, r_sade.markdown(), html=html(r_sade))) and ok
+            except Exception as e:   # noqa: BLE001 — TL'siz gövde üretilemezse TL'li gövde bu alıcılara GÖNDERİLMEZ
+                print("[rapor_gonderim][sade]", type(e).__name__, e)
+                ok = False
         durum = "gonderildi" if ok else "gonderim_hatasi"
     g = gonderim_ayari(plant.get("params_json") if isinstance(plant.get("params_json"), dict) else None)
     # deneme sayacı: aynı dönem için başarısız denemeler sayılır (yeniden deneme kuralı için); başarıda ya da yeni dönemde sıfırlanır
@@ -482,10 +600,10 @@ def gonder(tenant_id, plant: dict, donem: str | None = None, bugun: date | None 
     try:
         plant_service.params_birlestir(tenant_id, plant["id"], rapor_gonderim={k: g[k] for k in ("aktif", "gun", "alicilar", "son_gonderim", "son_durum", "son_donem", "deneme")})
         denetim_service.kaydet("musteri", "rapor_gonderim", aktor_id=None, tenant_id=tenant_id, nesne_tur="plant", nesne_id=plant["id"],
-                               ayrinti={"donem": v["donem"]["kod"], "durum": durum, "alici": len(kime), "kaynak": kaynak})
+                               ayrinti={"donem": v["donem"]["kod"], "durum": durum, "alici": len(kime), "tl_alici": len(tl_kime), "kaynak": kaynak})
     except Exception as e:   # noqa: BLE001 — kayıt düşse de gönderim sonucu döner
         print("[rapor_gonderim][kayit]", type(e).__name__, e)
-    return {"durum": durum, "donem": v["donem"]["kod"], "etiket": v["donem"]["etiket"], "alici": len(kime), "zaman": g["son_gonderim"]}
+    return {"durum": durum, "donem": v["donem"]["kod"], "etiket": v["donem"]["etiket"], "alici": len(kime), "tl_alici": len(tl_kime), "zaman": g["son_gonderim"]}
 
 
 def gonderilmeli_mi(pj: dict | None, bugun: date) -> bool:

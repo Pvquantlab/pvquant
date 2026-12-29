@@ -542,11 +542,12 @@ def alicilari_gizle(ayar: dict) -> dict:
     return out
 
 
-def kullanicilar(tenant_id) -> list[dict]:
-    """v2.265: atama listesi — kiracının kullanıcıları (users tablosu RLS dışı; tenant süzgeci açıkça)."""
+def kullanicilar(tenant_id, yalniz_aktif: bool = False) -> list[dict]:
+    """v2.265: atama listesi — kiracının kullanıcıları (users tablosu RLS dışı; tenant süzgeci açıkça). `yalniz_aktif` (Duet R4-2, 29.12.2026):
+    pasife alınmış (ve durumu boş) kullanıcıları dışarıda bırakır; zamanlanmış raporun TL alıcı ayrımı bununla çağırır. Yanıt alanları aynıdır."""
     with tenant_baglami(tenant_id) as s:
-        rows = s.execute(text("SELECT id, email, role FROM users WHERE tenant_id=:t ORDER BY email"), {"t": tenant_id}).fetchall()
-    return [{"id": str(r.id), "email": r.email, "rol": r.role} for r in rows]
+        rows = s.execute(text("SELECT id, email, role, aktif FROM users WHERE tenant_id=:t ORDER BY email"), {"t": tenant_id}).fetchall()
+    return [{"id": str(r.id), "email": r.email, "rol": r.role} for r in rows if r.aktif or not yalniz_aktif]
 
 
 def deneme_alicilari(plant: dict, alicilar: list[str] | None) -> list[str]:

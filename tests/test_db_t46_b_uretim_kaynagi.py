@@ -412,7 +412,7 @@ def test_hesap_yollari_olcum_yazmaz(ortam):
 # ---------------------------------------------------------------- HTTP uçları ----
 def test_http_uclari_ayni_sonucu_verir(ortam):
     sayacli, _ = _cift(ortam, "A GES", "B GES")
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "00000000-0000-4000-8000-0000000000b1", "tenant_id": ortam["tid"], "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "00000000-0000-4000-8000-0000000000b1", "tenant_id": ortam["tid"], "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): tutar uçları Editör / Yönetici ister
     try:
         with TestClient(api_main.app) as c:
             r1 = c.get(f"/v1/plants/{sayacli['id']}/dengesizlik", params={"gun": 30}); r2 = c.get("/v1/portfoy/dsg", params={"gun": 30}); r3 = c.get("/v1/portfoy/kupst", params={"gun": 30})
