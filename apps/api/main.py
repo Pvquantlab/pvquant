@@ -730,7 +730,7 @@ def genel_bakis(plant_id: str, claims=Depends(gecerli_kullanici)):
     from pvquant.services import genel_bakis_service
     govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, "genel-bakis", lambda: _genel_bakis_uret(plant_id=plant_id, claims=claims))
     # Zamana bağlı tek kısım (bildirim saati sayacı ve 15:30 eşiğine bağlı durum / eylem) önbellekten SONRA, KOPYA üzerinde her istekte yenilenir:
-    # saklanan gövde üretildiği andaki pencereyi taşır (canlı bulgu 29.12.2026: 15:09'da «34 dk kaldı»). Portföy ucundaki `teslim` ile aynı kural.
+    # saklanan gövde üretildiği andaki pencereyi taşır (canlı bulgu 29.12.2026: 15:09'da «34 dk kaldı»). KGÜP önizleme ucundaki `teslim` ile aynı kural (`kgup_dosyasi`).
     govde = genel_bakis_service.pencere_tazele(govde)
     if tl_gorur(claims):
         return govde
