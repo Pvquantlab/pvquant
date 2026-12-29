@@ -298,3 +298,19 @@ P50 #8FD3DE, bant #3FA3AF, ölçülen #F0905B) — ölçüm `web/test/grafik/k2/
 - Portföy KGÜP tablosu (`.gb-kgup`): `table-layout: fixed`, sütunlar %24 / %38 / %20 / %18, son sütun sağa yaslı; satır üstü `--yuzey`.
 - İskelet gerçek yapıyla aynı bileşen ve sınıflardan kurulur (satır boyu elle ayarlanmaz). Ölçüm (1600 px, veriye bağlı ekler çıkarılmış yanıt):
   iskelet ↔ gerçek kart farkı ≤ 0,6 px, yerleşim kayması kaydı yok. Uyarı şeridi ve portföy cümlesi veriye bağlıdır; iskelet onları bilemez.
+
+## Vitrin — Solargis katmanı (29.12.2026, dal `f2-vitrin-solargis`)
+
+Vitrinin (`.vt`, ana sayfa + `/yontem`) tek görsel kaynağı `~/Desktop/pazarlama solargis` kareleridir; bu bölüm yukarıdaki eski vitrin
+jetonlarının (Ufuk, jua, MKT01) yerini alır. Değerler `web/src/features/vitrin/vitrin.css` başındadır; bekçi `web/test/vitrin/tasarim.test.ts`.
+
+- Zemin `--vt-beyaz #FFFFFF` / bant, kart, üst çubuk ve altbilgi `--vt-bej #F5F3ED`; mürekkep `--vt-murekkep #16243B` (beyazda 15,6:1, bejde 14,0:1);
+  ikincil metin `--vt-ikincil #3D4A60`; çizgi `--vt-cizgi #E0DDD1`, altbilgi çizgisi `--vt-cizgi-koyu #CCCED0`. Koyu yüzey, cam ve bulanıklık yok.
+- Aile tek: IBM Plex Sans 400 / 500 / 600 / 700 (yerel: `font/plex-sans.css`, latin + Türkçe alt küme). Ölçek 56 / 48 / 32 / 28 / 20 / 18 px başlık,
+  20 / 18 / 16 / 15 px gövde; 12 px altı metin yok.
+- Ölçü: kap 1168 px, üst çubuk 66 px, alt gezinme 52 px, bölüm dolgusu 104 px, kart 32 px dolgu / 6 px köşe, ızgara aralığı 30 px,
+  görsel 568 + 96 + metin 440 (+ 64 iç pay). Kırılımlar 1215 / 1023 / 767 / 479 px.
+- **Bilerek istisna (ürün sahibi kararı):** vitrinde vurgu rengi güneş turuncusu `--vt-turuncu #B8420B` (başlık vurgusu, rakam, ikon, onay imi,
+  metin bağı) — «eylem rengi yalnız düğme/bağlantı/odak» kuralı vitrinde bu katman için gevşetildi. Birincil düğme mürekkeptir (referansın mercanı
+  `#E44847` panelde hata okunur; kullanılmaz). Grafik sözleşmesi DEĞİŞMEZ: mavi `--vt-tahmin #1F5FAE` = tahmin, amber `--vt-gercek #C27803` = YALNIZ
+  gerçekleşen üretim; turuncu grafikte veri rengi olarak kullanılmaz (testle zorlanır).

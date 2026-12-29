@@ -231,3 +231,7 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
 - **Denetim kaydı tablosu (26.12.2026):** `Kurulus.tsx › KurulusDenetim` — insan dilinde işlem + ikincil kod, özet satırı + açılır Ek I listesi, sabit başlık.
   Teknik anahtar–değer yığını olan her tablo bu kalıbı izler; çip duvarı kurulmaz.
 - **Sabit başlıklı uzun tablo (26.12.2026):** `grafik-kaydir tablo-sabit` (Olay kaydı, Mutabakat, portföy tabloları). Bkz. bilesen-dili.md.
+- **Vitrin Solargis katmanı (29.12.2026, dal `f2-vitrin-solargis`):** bölüm kalıpları `web/src/features/vitrin/` — görsel + metin dönüşümlü satır
+  (`UrunModulleri.tsx › .vt-satir`), üç sütun bej kart (`NedenPvquant.tsx`), ikon solda beyaz kart (`KullanimAlanlari.tsx › .vt-kart--alan`),
+  rakam satırı (`RakamBandi.tsx`), tanım sözlüğü (`Yontem.tsx › .vt-sozluk`). Ürün görselleri raster değil: `UrunGorselleri.tsx` + `Grafik.tsx`
+  (örnek gün verisi, «Örnek santral görünümü» etiketi). Yeni vitrin bölümü bu kalıplardan kurulur; jetonlar: jetonlar.md son bölüm.

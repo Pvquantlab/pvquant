@@ -12,11 +12,12 @@ test("ufuk sabitleri: bant ufku tahmin ufkunu aşamaz; cümleler «dek / ilk» d
   assert.match(UFUK_TAHMIN, /güne dek$/); assert.match(UFUK_BANT, /^ilk \d+ gün$/);
 });
 
-test("vitrin: 15 gün aralık iddiası yok; dört yüzey tek kaynaktan okur", () => {
-  for (const d of ["features/vitrin/DisiplinBandi.tsx", "features/vitrin/DortAdim.tsx", "features/vitrin/UstCubuk.tsx", "features/vitrin/Hero.tsx"]) {
+test("vitrin: 15 gün aralık iddiası yok; ufuk anan beş yüzey tek kaynaktan okur, elle gün sayısı yazmaz", () => {
+  for (const d of ["features/vitrin/RakamBandi.tsx", "features/vitrin/UrunModulleri.tsx", "features/vitrin/UstCubuk.tsx", "features/vitrin/Hero.tsx", "features/vitrin/NedenPvquant.tsx"]) {
     const k = oku(d);
     assert.doesNotMatch(k, /15 gün(e)?\b/, `${d}: sabit 15 gün iddiası`);
     assert.match(k, /from "\.\/ufuk"/, `${d}: ufuk sabitini kullanmıyor`);
+    assert.doesNotMatch(k.replace(/\/\*[\s\S]*?\*\//g, ""), /\b(14|8) gün/, `${d}: gün sayısı elle yazılmış`);
   }
 });
 

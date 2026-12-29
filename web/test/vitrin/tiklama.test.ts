@@ -1,7 +1,6 @@
-// 17.10 (v2.458) — başlık tıklanabilirlik sözleşmesi. .vt-ust (yüzen hap) pointer-events: none taşır ve bu
-// özellik MİRAS alınır: başlığın doğrudan çocuğu olan her tıklama yüzeyi (hap, çekmece, mega örtüsü) tıklamayı
-// kendisi geri almazsa ölüdür. v2.432–v2.457: mobil çekmece bağlantıları tıklanamıyordu; mega örtüsü dış tıkı
-// alttaki sayfaya sızdırıyordu. Kaynak metni okunur (derleme gerekmez).
+// Üst çubuk tıklanabilirlik sözleşmesi (29.12.2026 Solargis katmanı). Çubuk artık yüzen hap değil, akıştaki bej şerit:
+// tıklamayı miras yoluyla kapatan kural (pointer-events: none) yok. Açılır panel ve örtüsü başlığın istif bağlamında kalır;
+// örtü sayfayı karartır ama panelin altında durur. Kaynak metni okunur (derleme gerekmez).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,56 +8,50 @@ import { readFileSync } from "node:fs";
 const oku = (yol: string) => readFileSync(new URL(yol, import.meta.url), "utf8");
 const css = oku("../../src/features/vitrin/vitrin.css").replace(/\/\*[\s\S]*?\*\//g, "");   // yorumlar sayılmaz
 const ust = oku("../../src/features/vitrin/UstCubuk.tsx");
-const kac = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const kural = (secici: string) => new RegExp(`(?:^|\\n)${secici.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
 
-/** <header className="vt-ust"> içindeki DOĞRUDAN çocukların (6 boşluk girinti) ayırt edici vt- sınıfı. */
-function baslikCocuklari(): string[] {
+test("başlığın doğrudan çocukları: örtü, çubuk içi ve çekmece; hiçbiri tıklamayı kapatmaz", () => {
   const bas = ust.indexOf('<header className="vt-ust">');
   const son = ust.indexOf("</header>", bas);
   assert.ok(bas >= 0 && son > bas, '<header className="vt-ust"> bulunamadı');
-  return [...ust.slice(bas, son).matchAll(/^ {6}(?:\{[^<\n]*)?<[a-z]+\b[^>]*?className="([^"]+)"/gm)]
+  const cocuklar = [...ust.slice(bas, son).matchAll(/^ {6}(?:\{[^<\n]*)?<[a-z]+\b[^>]*?className="([^"]+)"/gm)]
     .map((m) => m[1].split(/\s+/).find((s) => s.startsWith("vt-") && s !== "vt-kap"))
     .filter((s): s is string => s !== undefined);
-}
-
-/** `.sinif` öznesine (ardından yalnız durum sınıfı/öznitelik) pointer-events: <deger> veren kuralların konumları. */
-function kurallar(sinif: string, deger: "auto" | "none"): number[] {
-  const re = new RegExp(`\\.${kac(sinif)}(?![\\w-])(?:\\.[\\w-]+|\\[[^\\]]*\\])*\\s*\\{[^}]*pointer-events:\\s*${deger}\\b`, "g");
-  return [...css.matchAll(re)].map((m) => m.index ?? -1);
-}
-
-test("başlığın doğrudan çocukları pointer-events: none mirasını .vt-ust kuralından SONRA geri alır", () => {
-  const ustNone = kurallar("vt-ust", "none");
-  assert.ok(ustNone.length > 0, ".vt-ust artık pointer-events: none taşımıyor — bu sözleşmeyi gözden geçirin");
-  const cocuklar = baslikCocuklari();
-  assert.deepEqual([...cocuklar].sort(), ["vt-cekmece", "vt-mega-ortu", "vt-ust__ic"],
-    "başlığa yeni doğrudan çocuk eklendi: tıklama yüzeyiyse pointer-events: auto almalı ve bu listeye eklenmeli");
-  for (const sinif of cocuklar) {
-    const auto = kurallar(sinif, "auto").filter((i) => i > Math.max(...ustNone));
-    assert.ok(auto.length > 0, `.${sinif} .vt-ust'ün pointer-events: none'unu miras alıyor — tık alttaki sayfaya düşer`);
-    assert.equal(kurallar(sinif, "none").filter((i) => i > Math.max(...auto)).length, 0, `.${sinif} sonradan yeniden tıklanamaz yapılıyor`);
-  }
+  assert.deepEqual([...cocuklar].sort(), ["vt-cekmece", "vt-mega-ortu", "vt-ust__ic"]);
+  // pointer-events: none yalnız hero'nun salt süs katmanında (tıklanacak bir şey taşımaz)
+  const kapatan = [...css.matchAll(/([^{}]+)\{[^}]*pointer-events: none/g)].map((m) => m[1].trim());
+  assert.deepEqual(kapatan, [".vt-hero__sus"]);
 });
 
-test("mega örtüsü tıkı yakalarken hap (ve içindeki panel) örtünün üstünde kalır", () => {
-  // .vt-ust__ic backdrop-filter ile kendi istif bağlamını kurar; .vt-mega onun İÇİNDE kalır. Örtü tık alınca hap
-  // pozitif z-index'le örtünün üstüne çıkmazsa hap düğmeleri ve panel bağlantıları ölür.
-  const ortuZ = Number(/\.vt-mega-ortu \{[^}]*z-index: (\d+)/.exec(css)?.[1]);
-  assert.ok(ortuZ > 0, ".vt-mega-ortu z-index bulunamadı");
-  const hap = [...css.matchAll(/\.vt-ust__ic \{[^}]*\}/g)].map((m) => m[0]);
-  assert.ok(hap.some((k) => /position: (relative|absolute|fixed|sticky)/.test(k)), ".vt-ust__ic konumlandırılmamış (z-index işlemez)");
-  const hapZ = hap.map((k) => Number(/z-index: (\d+)/.exec(k)?.[1] ?? -1));
-  assert.ok(Math.max(...hapZ) > ortuZ, `.vt-ust__ic z-index'i örtününkinden (${ortuZ}) büyük olmalı`);
+test("istif: başlık alt gezinmenin üstünde; açılır panel örtünün üstünde; örtü çubuğun hemen altından başlar", () => {
+  const z = (secici: string) => Number(/z-index: (\d+)/.exec(kural(secici))?.[1] ?? NaN);
+  assert.match(kural(".vt-ust"), /position: relative;/);
+  assert.ok(z(".vt-ust") > z(".vt-altnav"), "başlık (ve açılır paneli) yapışık alt gezinmenin üstünde");
+  assert.ok(z(".vt-mega") > z(".vt-mega-ortu"), "panel bağlantıları örtünün üstünde");
+  assert.match(kural(".vt-mega-ortu"), /position: absolute; top: 100%; left: 0; right: 0; height: 100vh;/);
+  assert.match(kural(".vt-mega"), /position: absolute; top: 100%; left: 0; right: 0;/);
+  assert.ok(z(".vt-cekmece") < z(".vt-ust"), "çekmece başlığın altında açılır (Menü / Kapat düğmesi üstte kalır)");
+  assert.match(kural(".vt-cekmece"), /position: fixed; top: 57px; left: 0; right: 0; bottom: 0;/);
 });
 
 test("örtüye inen basış paneli belge dinleyicisinde kapatmaz (dokunmatikte tık sayfaya düşmesin)", () => {
   const tik = /const tik = \(e: PointerEvent\) => \{[\s\S]*?\n {4}\};/.exec(ust)?.[0];
   assert.ok(tik, "dış basış dinleyicisi (const tik) bulunamadı");
   assert.match(tik, /closest\("\.vt-mega-ortu"\)\) return;/);
+  assert.match(ust, /<div className="vt-mega-ortu" aria-hidden="true" onClick=\{\(\) => setPanel\(null\)\} \/>/);
 });
 
-test("çekmece açıkken hap içindeki birincil çağrı çekmeceyi kapatır (aynı çapada hashchange gelmez)", () => {
-  const cta = ust.split("\n").find((s) => s.includes("vt-dugme--dolu") && s.includes("vt-cagri"));   // MKT01: ad eylem.ts sözlüğünden (CAGRI / CAGRI_KISA)
-  assert.ok(cta, "hap CTA'sı bulunamadı");
+test("açılır menü: düğme durumu ve denetlediği panel erişilebilir; Esc odağı düğmeye geri verir", () => {
+  assert.match(ust, /aria-expanded=\{panel === \(oge as Panel\)\.ad\}/);
+  assert.match(ust, /aria-controls=\{`vt-mega-\$\{\(oge as Panel\)\.ad\.replace\(\/\\s\+\/g, "-"\)\}`\}/);
+  assert.match(ust, /role="region" aria-label=\{`\$\{panel\.ad\} menüsü`\}/);
+  assert.match(ust, /if \(e\.key !== "Escape"\) return;\n\s*e\.preventDefault\(\);\n\s*panelDugmeleri\.current\.get\(panel\)\?\.focus\(\);\n\s*setPanel\(null\);/);
+  // panel bağlantısı tıklanınca panel kapanır (aynı sayfadaki çapada hashchange gelmeyebilir)
+  assert.match(ust, /<a key=\{oge\.ad\} className="vt-mega__oge" href=\{adres\(oge\.hedef\)\} onClick=\{kapat\}>/);
+});
+
+test("çekmece açıkken çubuktaki birincil çağrı çekmeceyi kapatır (aynı çapada hashchange gelmez)", () => {
+  const cta = ust.split("\n").find((s) => s.includes("vt-dugme--ana") && s.includes("vt-cagri"));
+  assert.ok(cta, "çubuk çağrısı bulunamadı");
   assert.match(cta, /onClick=\{\(\) => setAcik\(false\)\}/);
 });

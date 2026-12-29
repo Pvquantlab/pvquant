@@ -25,17 +25,17 @@ const kanca = (p: { transformIndexHtml?: unknown }) => p.transformIndexHtml as K
 test("font ön yüklemeleri <body> başında, <head>'de değil (Chromium ilk boyamayı bekletmesin)", () => {
   const p = fontOnYukle();
   (p.generateBundle as (o: unknown, b: Record<string, unknown>) => void)({}, {
-    "assets/inter-tight-latin-500-normal-AbC123xy.woff2": {}, "assets/inter-tight-tr-600-AbC123xy.woff2": {},
-    "assets/inter-tight-latin-400-normal-AbC123xy.woff2": {}, "assets/index-AbC123xy.js": {},
+    "assets/plex-sans-latin-700-AbC123xy.woff2": {}, "assets/plex-sans-tr-400-AbC123xy.woff2": {},
+    "assets/plex-sans-latin-500-AbC123xy.woff2": {}, "assets/inter-tight-latin-500-normal-AbC123xy.woff2": {}, "assets/index-AbC123xy.js": {},
   });
   const cikti = kanca(p).handler(HTML, {});
   const [bas, govde] = cikti.split("<body>");
   assert.doesNotMatch(bas, /rel="preload"/);
   assert.ok(govde.startsWith(
-    '\n    <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter-tight-latin-500-normal-AbC123xy.woff2" />' +
-    '\n    <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter-tight-tr-600-AbC123xy.woff2" />' +
+    '\n    <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/plex-sans-latin-700-AbC123xy.woff2" />' +
+    '\n    <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/plex-sans-tr-400-AbC123xy.woff2" />' +
     '\n    <div id="root"></div>'), govde);
-  assert.doesNotMatch(cikti, /latin-400/);
+  assert.doesNotMatch(cikti, /latin-500|inter-tight/, "500 ve Inter Tight (panel) ön yüklenmez");
   // geliştirme sunucusu: demet yok → HTML'e dokunulmaz
   assert.equal(kanca(fontOnYukle()).handler(HTML, {}), HTML);
 });
@@ -82,10 +82,10 @@ test("giriş CSS'i HTML'e gömülür, modül betiği stilin ardında; göreli ur
 test("vitrinde ilk kare web fontunu en çok 100 ms bekler — yalnız Chromium/Gecko, yalnız vitrin dalı; gömülü CSS'ten sonra", () => {
   const p = fontBekle();
   assert.equal((p as { apply?: string }).apply, "build");
-  const gomulu = HTML.replace(/ *<link rel="stylesheet"[^>]*>\n/, "    <style>@font-face{font-family:Inter Tight;font-display:swap;src:url(/assets/x.woff2)}</style>\n");
+  const gomulu = HTML.replace(/ *<link rel="stylesheet"[^>]*>\n/, "    <style>@font-face{font-family:IBM Plex Sans;font-display:swap;src:url(/assets/x.woff2)}</style>\n");
   const cikti = kanca(p).handler(gomulu, {});
   const [bas] = cikti.split("</head>");
-  assert.ok(bas.indexOf("html.vt-font-bekle #root{visibility:hidden}") > bas.indexOf("font-family:Inter Tight"), "kural gömülü CSS'ten sonra");
+  assert.ok(bas.indexOf("html.vt-font-bekle #root{visibility:hidden}") > bas.indexOf("font-family:IBM Plex Sans"), "kural gömülü CSS'ten sonra");
   const betik = /<script>(\(function\(\)\{try\{var h=document\.documentElement,f=document\.fonts;[\s\S]*?)<\/script>\n {2}<\/head>/.exec(cikti);
   assert.ok(betik, "betik </head>'den hemen önce");
   const calistir = (ua: string, kabuksuz: boolean, fontlarVar = true) => {
@@ -103,20 +103,20 @@ test("vitrinde ilk kare web fontunu en çok 100 ms bekler — yalnız Chromium/G
   for (const ua of [CHROME, FIREFOX]) {
     const o = calistir(ua, false);
     assert.ok(o.sinif.has("vt-font-bekle"), ua);
-    assert.deepEqual(o.yukleme, ['600 1em "Inter Tight"|aĞğİıŞş', '500 1em "Inter Tight"|aĞğİıŞş'], "Türkçe alt küme dahil 500 ve 600");
+    assert.deepEqual(o.yukleme, ['700 1em "IBM Plex Sans"|aĞğİıŞş', '400 1em "IBM Plex Sans"|aĞğİıŞş'], "Türkçe alt küme dahil 700 ve 400");
     o.zaman[0]();
     assert.equal(o.sinif.has("vt-font-bekle"), false, "100 ms'de açılır");
   }
   for (const [ua, kabuksuz, fontlar] of [[SAFARI, false, true], [IOS_CHROME, false, true], [CHROME, true, true], [CHROME, false, false]] as const) {
     assert.equal(calistir(ua, kabuksuz, fontlar).sinif.has("vt-font-bekle"), false, `${ua.slice(-30)} kabuksuz=${kabuksuz} fonts=${fontlar}: bekleme yok`);
   }
-  assert.throws(() => kanca(p).handler(HTML, {}), /gömülü Inter Tight/, "cssGom'dan önce çalışırsa derleme durur");
+  assert.throws(() => kanca(p).handler(HTML, {}), /gömülü IBM Plex Sans/, "cssGom'dan önce çalışırsa derleme durur");
   assert.throws(() => kanca(p).handler(gomulu.replace(/ *<script>\(function\(\)\{try\{if\(!\(location[^\n]*\n/, ""), {}), /kabuk baş betiği/);
 });
 
 test("font bekleme: yazı tipi sözü çözülünce zamanlayıcıyı beklemeden açılır", async () => {
   const p = fontBekle();
-  const gomulu = HTML.replace(/ *<link rel="stylesheet"[^>]*>\n/, "    <style>@font-face{font-family:Inter Tight;src:url(/x.woff2)}</style>\n");
+  const gomulu = HTML.replace(/ *<link rel="stylesheet"[^>]*>\n/, "    <style>@font-face{font-family:IBM Plex Sans;src:url(/x.woff2)}</style>\n");
   const betik = /<script>(\(function\(\)\{try\{var h=document\.documentElement,f=document\.fonts;[\s\S]*?)<\/script>/.exec(kanca(p).handler(gomulu, {}))![1];
   const sinif = new Set<string>(); const coz: (() => void)[] = [];
   vm.runInNewContext(betik, { navigator: { userAgent: "Firefox/158.0" }, setTimeout: () => 0, Promise,
@@ -125,6 +125,6 @@ test("font bekleme: yazı tipi sözü çözülünce zamanlayıcıyı beklemeden 
   coz[0](); await Promise.resolve(); await Promise.resolve();
   assert.equal(sinif.has("vt-font-bekle"), true, "iki yüzden biri yüklenince açılmaz");
   coz[1](); await new Promise((r) => setImmediate(r));
-  assert.equal(sinif.has("vt-font-bekle"), false, "500 ve 600 yüklenince açılır");
+  assert.equal(sinif.has("vt-font-bekle"), false, "700 ve 400 yüklenince açılır");
 });
 

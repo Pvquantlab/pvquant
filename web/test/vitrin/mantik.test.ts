@@ -1,34 +1,12 @@
-// v2.384 — vitrinin saf modülleri ve tek yöntem metni.
+// Vitrinin saf modülleri: örnek gün verisi, eğri yolları, başvuru alanı çözümü ve tek yöntem metni.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dogrulamaDurumu } from "../../src/features/vitrin/dogrulamaDurumu.ts";
-import { yuzdeTr, kisaTarihTr, ayTr } from "../../src/features/vitrin/bicim.ts";
 import { numuneGun, NUMUNE_TARIH } from "../../src/features/vitrin/numuneGun.ts";
-import { gunesYuksekligi, dogusBatisTrt, gokDurumu } from "../../src/features/vitrin/gunesSaati.ts";
-import { ADIMLAR, METRIKLER, KISA_TANIMLAR, YONTEM_KAPANIS } from "../../src/features/vitrin/yontem-metni.ts";
+import { EGRI_H, EGRI_W, bantYolu, basamakYolu, cizgiYolu, sapmaYollari, xSaat, yOran, yuzde1 } from "../../src/features/vitrin/egri.ts";
+import { ROLLER, olcekCoz } from "../../src/features/vitrin/basvuruAlan.ts";
+import { ADIMLAR, METRIKLER, KISA_TANIMLAR, YONTEM_KAPANIS, KVKK } from "../../src/features/vitrin/yontem-metni.ts";
 
-test("doğrulama yanıtı dört duruma eşlenir", () => {
-  assert.deepEqual(dogrulamaDurumu(null), { tur: "hata" });
-  assert.deepEqual(dogrulamaDurumu(undefined), { tur: "hata" });
-  assert.deepEqual(dogrulamaDurumu({ durum: "kapali" }), { tur: "kapali" });
-  const acik = { durum: "acik" as const, pencere_gun: 46, wmape_pct: 5.5 };
-  assert.deepEqual(dogrulamaDurumu(acik), { tur: "acik", veri: acik });
-});
-
-test("yüzde Türkçe biçimlenir; değer yoksa tire", () => {
-  assert.equal(yuzdeTr(5.5), "%5,5");
-  assert.equal(yuzdeTr(20), "%20");
-  assert.equal(yuzdeTr(null), "—");
-  assert.equal(yuzdeTr(undefined), "—");
-});
-
-test("tarih ve ay Türkçe", () => {
-  assert.equal(kisaTarihTr("2026-10-01"), "1 Eki");
-  assert.equal(kisaTarihTr(undefined), "—");
-  assert.equal(ayTr("2026-09"), "Eylül 2026");
-});
-
-test("numune gün (01.10 koşusu) tutarlı: P10 ≤ P50 ≤ P90 < AC tavanı, saatler artan", () => {
+test("örnek gün (01.10 koşusu) tutarlı: P10 ≤ P50 ≤ P90 < AC tavanı, saatler artan", () => {
   const gun = numuneGun();
   assert.equal(NUMUNE_TARIH, "01.10.2026");
   assert.ok(gun.length >= 10);
@@ -37,47 +15,42 @@ test("numune gün (01.10 koşusu) tutarlı: P10 ≤ P50 ≤ P90 < AC tavanı, sa
     assert.ok(0 <= n.gercek && n.gercek < 1, `saat ${n.saat}`);
     if (i > 0) assert.ok(n.saat > gun[i - 1].saat, `saat ${n.saat}`);
   });
-  // sabah hikâyesi veriden okunur (künye ve grafik açıklaması buna dayanır): 08–11 gerçekleşen P10'un altında
+  // sabah hikâyesi veriden okunur (grafik açıklaması buna dayanır): 08–11 gerçekleşen P10'un altında
   for (const s of [8, 9, 10, 11]) {
     const n = gun.find((p) => p.saat === s)!;
     assert.ok(n.gercek < n.p10, `saat ${s}: gerçekleşen aralığın altında olmalı`);
   }
 });
 
-test("canlı gök hesabı (R26) gündönümlerinde gök mekaniğiyle eşleşir", () => {
-  // 38°K öğle yükseklikleri: 21 Haz ≈ 90−38+23,44 = 75,4° · 21 Ara ≈ 90−38−23,44 = 28,6° (±0,8 tolerans)
-  const oglenMaks = (gun: string) => {
-    let maks = -90;
-    for (let dk = 0; dk < 240; dk += 5) {
-      const t = new Date(`${gun}T08:00:00Z`);          // TRT 11:00–15:00 taraması
-      t.setUTCMinutes(t.getUTCMinutes() + dk);
-      maks = Math.max(maks, gunesYuksekligi(t));
-    }
-    return maks;
-  };
-  assert.ok(Math.abs(oglenMaks("2026-06-21") - 75.4) < 0.8, `yaz: ${oglenMaks("2026-06-21")}`);
-  assert.ok(Math.abs(oglenMaks("2026-12-21") - 28.6) < 0.8, `kış: ${oglenMaks("2026-12-21")}`);
-  const { dogus, batis } = dogusBatisTrt(new Date("2026-06-21T09:00:00Z"));
-  assert.ok(dogus > 4 && dogus < 6.5 && batis > 19 && batis < 21, `yaz doğuş/batış: ${dogus}/${batis}`);
-  const ogle = gokDurumu(new Date("2026-06-21T09:00:00Z"));     // TRT 12:00
-  assert.equal(ogle.gunduz, true);
-  assert.ok(ogle.kalanDk > 0 && ogle.kalanDk < 10 * 60);
-  const gece = gokDurumu(new Date("2026-06-21T22:00:00Z"));     // TRT 01:00 (22 Haz gecesi)
-  assert.equal(gece.gunduz, false);
-  assert.ok(gece.kalanDk > 0 && gece.kalanDk < 8 * 60, `gece doğuşa kalan: ${gece.kalanDk}`);
+test("eğri yolları yalnız örnek günden türetilir: çizim alanının dışına taşmaz, sayı üretmez", () => {
+  const gun = numuneGun();
+  const sayilar = (yol: string) => (yol.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  for (const yol of [cizgiYolu(gun, "p50"), cizgiYolu(gun, "gercek"), bantYolu(gun), basamakYolu(gun), sapmaYollari(gun).eksik]) {
+    assert.ok(yol.startsWith("M"), yol.slice(0, 20));
+    for (const v of sayilar(yol)) assert.ok(v >= -0.5 && v <= Math.max(EGRI_W, EGRI_H) + 0.5, `alan dışı koordinat ${v}`);
+  }
+  assert.equal(xSaat(5), 0); assert.equal(xSaat(20), EGRI_W);
+  assert.equal(yOran(0), EGRI_H); assert.equal(yOran(1), 0);
+  // öğlen okuması: hero panosundaki üç değer bu saatin örnek gün değerleridir
+  const ogle = gun.find((p) => p.saat === 12)!;
+  assert.deepEqual([yuzde1(ogle.p50), yuzde1(ogle.gercek), yuzde1(ogle.p10), yuzde1(ogle.p90)], ["%72,4", "%73,5", "%20,6", "%85,8"]);
+  // eksik ve fazla üretim çubukları birlikte bütün farklı saatleri kapsar
+  const s = sapmaYollari(gun);
+  const kutu = (yol: string) => (yol.match(/Z/g) ?? []).length;
+  assert.equal(kutu(s.eksik) + kutu(s.fazla), gun.filter((p) => p.gercek !== p.p50).length);
 });
 
-test("gece yarısı geçişinde geri sayım sürekli (TRT 23:xx yarının doğuşunu kullanır)", () => {
-  // Ekinoks gecesi: TRT 23:30 (yarin+24 dalı) ve TRT 00:00 — ikisi de pozitif, fark ≈ 30 dk.
-  const oncesi = gokDurumu(new Date("2026-03-20T20:30:00Z"));   // TRT 23:30
-  const sonrasi = gokDurumu(new Date("2026-03-20T21:00:00Z"));  // TRT 00:00 (21 Mar)
-  assert.equal(oncesi.gunduz, false);
-  assert.equal(sonrasi.gunduz, false);
-  assert.ok(oncesi.kalanDk > 0 && sonrasi.kalanDk > 0);
-  assert.ok(Math.abs(oncesi.kalanDk - 30 - sonrasi.kalanDk) <= 2,
-    `sıçrama: 23:30'da ${oncesi.kalanDk} dk, 00:00'da ${sonrasi.kalanDk} dk`);
-  const gunduzOrnek = gokDurumu(new Date("2026-03-21T09:00:00Z"));   // TRT 12:00
-  assert.equal(gunduzOrnek.gunduz, true);
+test("başvuru alanı: rol sözlüğü sunucuyla aynı; ölçek alanı uydurmadan çözülür", () => {
+  assert.deepEqual(ROLLER.map(([kod]) => kod), ["toplayici", "dsg", "santral_sahibi"]);
+  assert.deepEqual(ROLLER.map(([, ad]) => ad), ["Toplayıcı", "DSG", "Santral sahibi"]);
+  assert.deepEqual(olcekCoz(""), {});
+  assert.deepEqual(olcekCoz("yaklaşık"), {});
+  assert.deepEqual(olcekCoz("12"), { santral: 12 });
+  assert.deepEqual(olcekCoz("48,5"), { mw: 48.5 });
+  assert.deepEqual(olcekCoz("48 MW"), { mw: 48 });
+  assert.deepEqual(olcekCoz("12 / 48,5"), { santral: 12, mw: 48.5 });
+  assert.deepEqual(olcekCoz("12 santral, 48.5 MW"), { santral: 12, mw: 48.5 });
+  assert.deepEqual(olcekCoz("4,5 / 9"), { santral: undefined, mw: 9 });
 });
 
 test("yöntem metni hesapla eşleşir ve tek kaynaktan gelir", () => {
@@ -92,6 +65,7 @@ test("yöntem metni hesapla eşleşir ve tek kaynaktan gelir", () => {
   }
   assert.equal(ADIMLAR.length, 4);
   assert.equal(KISA_TANIMLAR.length, 4);
+  assert.equal(KVKK.length, 6);
   assert.match(YONTEM_KAPANIS, /geçmiş değiştirilmez/);
   assert.match(birlesik(METRIKLER), /“Yarın = dün aynı saat”/);
   assert.match(birlesik(KISA_TANIMLAR), /“yarın = dün aynı saat”/);

@@ -3,21 +3,14 @@ import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 
-/** Font ön yükleme (15.10 hız turu 2): ilk ekranın yazısı yalnız Inter Tight 500 (giriş
- *  paragrafı) ve 600 (başlık, logo, düğmeler). Ölçüm (mobil 3G): tarayıcı fontları ancak CSS+JS indikten sonra,
- *  1,1 sn'de keşfedip istiyordu; 3,6 sn'de gelince metin yedek fonttan gerçeğine atlıyordu.
- *  Preload ile istek HTML'le başlar. 400 (gövde) ve 300 ekranın altında kalır, CSS keşfiyle her zamanki gibi iner.
- *  16.10 hız turu 4: latin-ext ön yüklemesi kalktı — Türkçe ğ/ş/İ artık ~1,5 KB'lık alt kümeden
- *  (features/vitrin/font/inter-tight-tr.css); iki 37 KB'lık latin-ext dosyası ilk boyamayı kendi bitişlerine
- *  bağlıyordu (mobil 3G'de 8/8 koşu). Ön yükleme 4 dosya 118 KB → 4 dosya 47 KB (latin 500/600 + tr 500/600).
- *  19.10 perf/cross-browser: etiketler <head> sonuna değil <body> başına konur. Chromium, <body> oluşmadan eklenen font ön
- *  yüklemelerini ilk boyamayı engelleyen kaynak sayıyor: CSS bitince çizim fontları ya da 100 ms'lik bir zamanlayıcıyı bekliyordu
- *  (izleme: Document::BeginLifecycleUpdatesIfRenderingReady CSS'ten sonra hâlâ false, ~100 ms sonra zamanlayıcıyla true;
- *  Chromium 156 ve Chrome 155). Metrik eşlemeli yedek yüz sayesinde font değişimi kaydırmadığı için bu bekleme bir şey
- *  kazandırmıyordu. Gövdedeki <link rel=preload>'u önden tarayıcı yine HTML'le birlikte bulur, istek aynı anda başlar; Firefox ve
- *  WebKit ön yüklemeyi zaten engelleyici saymıyor. Ölçüm (yavaş 4G, 5'er koşu): CSS bitişi → FCP 390'da 154–173 → 57–85 ms,
- *  1920'de 213–228 → 107–119 ms. */
-const KRITIK_FONT = /^inter-tight-(latin-(500|600)-normal|tr-(500|600))-[\w-]+\.woff2$/
+/** Font ön yükleme: ilk ekranın yazısı IBM Plex Sans 400 (giriş paragrafı), 600 (menü, düğmeler) ve 700 (başlık, logo).
+ *  Tarayıcı fontları ancak CSS'teki @font-face'i görüp metni dizince ister; ön yükleme ile istek HTML'le başlar.
+ *  Yalnız latin dosyası + ~4 KB'lık Türkçe alt küme (features/vitrin/font/plex-sans.css): latin-ext vitrine girmez.
+ *  500 ve Inter Tight (panel) ön yüklenmez. Etiketler <head> sonuna değil <body> başına konur: Chromium, <body> oluşmadan
+ *  eklenen font ön yüklemelerini ilk boyamayı engelleyen kaynak sayıyor (19.10 ölçümü); gövdedeki <link rel=preload>'u önden
+ *  tarayıcı yine HTML'le birlikte bulur. Aynı içerikli dosya panel parçasında da varsa (Fontsource latin) derleyici tek dosya
+ *  yayar ve adı Fontsource'unkine dönebilir: desen iki adı da tanır, latin-ext'i tanımaz. */
+const KRITIK_FONT = /^(?:ibm-)?plex-sans-(latin|tr)-(400|600|700)(?:-normal)?-[\w-]+\.woff2$/
 export function fontOnYukle(): Plugin {
   const dosyalar = new Set<string>()
   return {
@@ -65,17 +58,17 @@ function interTightAralik(): Plugin {
   }
 }
 
-/** 18.10 — metrik eşlemeli yedek yüz (font/inter-tight-yedek.css) <head>'de satır içi ve CSS'ten ÖNCE hazırlanır.
- *  Firefox, ilk aile ('Inter Tight') yüklenirken listedeki henüz yüklenmemiş local() yüzü atlayıp doğrudan sistem fontuna
+/** Metrik eşlemeli yedek yüz (font/plex-sans-yedek.css) <head>'de satır içi ve CSS'ten ÖNCE hazırlanır.
+ *  Firefox, ilk aile ('IBM Plex Sans') yüklenirken listedeki henüz yüklenmemiş local() yüzü atlayıp doğrudan sistem fontuna
  *  düşüyor (FontFace durumu baştan sona «unloaded»; ölçüldü): yedek CSS demetinde kalınca 390'da ilk kare SF ile 9 satır,
  *  düğmeler 25 px zıplıyordu. Kurallar satır içi + document.fonts.load ile yerel yüzler CSS inmeden yüklenir; Chromium ve
  *  WebKit zaten eşzamanlı kullanıyordu (değişmez). Tek kaynak bu dosya: CSS demetine ayrıca içe aktarılmaz (aynı tanımlı
  *  ikinci, yüklenmemiş yüz sonra geldiği için öncekini ezerdi). Geliştirme sunucusunda da çalışır. Arial/Liberation/Arimo
  *  olmayan sistemde (Android) yerel yüz «error» olur: load() sözünün reddi yakalanır (konsolda «Uncaught (in promise)» olmasın). */
 function yedekFont(): Plugin {
-  const css = readFileSync(fileURLToPath(new URL('./src/features/vitrin/font/inter-tight-yedek.css', import.meta.url)), 'utf8')
+  const css = readFileSync(fileURLToPath(new URL('./src/features/vitrin/font/plex-sans-yedek.css', import.meta.url)), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/\s*([{};])\s*/g, '$1').trim()
-  const yukle = '<script>try{if(document.fonts)["400","500","600"].forEach(function(w){document.fonts.load(w+" 1em \'Inter Tight Yedek\'").catch(function(){})})}catch(e){}</script>'
+  const yukle = '<script>try{if(document.fonts)["400","600","700"].forEach(function(w){document.fonts.load(w+" 1em \'IBM Plex Sans Yedek\'").catch(function(){})})}catch(e){}</script>'
   return {
     name: 'pvq-yedek-font',
     transformIndexHtml(html) {
@@ -85,23 +78,21 @@ function yedekFont(): Plugin {
   }
 }
 
-/** Vitrin ilk ekran kabuğu (16.10 hız turu 3). Film ölçümü: sayfa JavaScript inip çalışmadan hiçbir şey
- *  çizmiyordu (ilk boyama mobil 3G 2,1 sn, mobil 4G 0,9 sn; JS 1,6 / 0,3 sn'de inmiş olmasına rağmen).
- *  Derlemede üst çubuk + hero (src/features/vitrin/VitrinKabugu.tsx, kabukHtml.ts) statik HTML'e dökülür ve #root'a
- *  konur; tarayıcı CSS ve fontlar gelince çizer, React aynı görünümü tek işlemde devralır. Kabuk yalnız
- *  vitrinin açılacağı durumda kalır (ana sayfa + oturum yok, ya da ?vitrin); aksi hâlde <head>'deki betik kabuğu ilk
- *  boyamadan ÖNCE gizler, gövde sonundaki betik siler (panel ve /yontem ziyaretçisi vitrin görmez; /yontem'de html'e
- *  .vt-sayfa konur — zemin React çizene dek panel grisi değil vitrin beyazı). Yapılandırma dosyası yüklenmez
- *  (configFile: false) — eklenti kendini yeniden çağırmaz. */
+/** Vitrin ilk ekran kabuğu. Sayfa JavaScript inip çalışmadan hiçbir şey çizmiyordu (16.10 film ölçümü); derlemede üst çubuk,
+ *  alt gezinme, hero ve rakam bandı (src/features/vitrin/VitrinKabugu.tsx, kabukHtml.ts) statik HTML'e dökülür ve #root'a konur;
+ *  tarayıcı CSS ve fontlar gelince çizer, React aynı görünümü tek işlemde devralır. Kabuk yalnız vitrinin açılacağı durumda
+ *  kalır (ana sayfa + oturum yok, ya da ?vitrin); aksi hâlde <head>'deki betik kabuğu ilk boyamadan ÖNCE gizler, gövde
+ *  sonundaki betik siler (panel ve /yontem ziyaretçisi vitrin görmez; /yontem'de html'e .vt-sayfa konur — zemin React çizene
+ *  dek panel grisi değil vitrin beyazı). Yapılandırma dosyası yüklenmez (configFile: false) — eklenti kendini yeniden çağırmaz.
+ *  29.12.2026 Solargis katmanı: hero'da video ve poster yok, vitrin veri ucu okumaz — poster ön yüklemesi ve erken doğrulama
+ *  isteği betiklerden kalktı; ilk ekran için HTML, gömülü CSS ve yazı tipi dışında hiçbir şey istenmez. */
 function vitrinKabugu(): Plugin {
-  let ayniKoken = false
   return {
     name: 'pvq-vitrin-kabugu',
     apply: 'build',
-    configResolved(c) { ayniKoken = c.env.VITE_API_URL === '.' },
     transformIndexHtml: {
       order: 'post',
-      async handler(html, ctx) {
+      async handler(html) {
         const sunucu = await createServer({
           configFile: false, root: fileURLToPath(new URL('.', import.meta.url)), logLevel: 'error',
           appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, plugins: [react()],
@@ -109,53 +100,27 @@ function vitrinKabugu(): Plugin {
         try {
           const modul = await sunucu.ssrLoadModule('/src/features/vitrin/kabukHtml.ts')
           const govde = (modul.kabukHtml as () => string)()
-          // 16.10 hız turu 4 — poster isteği kabuğun kaldığı dalda (vitrin) bu betikten başlar. Betik gövde sonunda,
-          // CSS'i bekleyerek çalışırdı (19.10'dan beri CSS gömülü — betik ayrıştırma anında çalışır; kapı FCP bildirimi): istek CSS'le yarışmaz (v2.451 denemesinde <head>'deki statik ön yükleme 3G'de ilk
-          // boyamayı ~0,9 sn geciktirmişti), ama React'in çizip <img>'i koymasını da beklemez (canlı v2.452: poster
-          // isteği m3g 1,76 sn, m4g 0,62 sn'de başlıyordu; tek koşu). crossorigin YOK — <img> ve video posteri no-cors ister.
-          // 18.10 perf/cross-browser: istek ilk içerikli boyamanın BİLDİRİMİNDEN sonra başlar (bildirim zaten varsa, API yoksa
-          // hemen; gizli sekmede en geç 1 sn). Telefon (390) ve 1440 genişlikte LCP öğesi hero metni (Chromium tam ekranı kaplayan
-          // görseli saymaz); hero'nun ekrandan kısa kaldığı 768/1920'de Chromium <video poster>'ı LCP sayar. CSS'ten sonraki birkaç on
-          // ms'lik ilk boyama aralığında metinle bant yarıştırmaz. Lighthouse mobil benzetimi metin LCP'sinden önce başlayan
-          // yüksek öncelikli görseli LCP yoluna katıyordu: 474 KB / Slow 4G ≈ +2,4 sn (LCP 4,1 sn, perf 82–85; perf/analiz).
-          const poster = Object.keys(ctx.bundle ?? {}).find((k) => /^assets\/santral-poster-[\w-]+\.webp$/.test(k))
-          if (!poster) throw new Error('derleme: santral-poster varlığı bulunamadı')
-          // 17.10 denetimi — kabuktaki «Menü» React gelmeden de çalışır: main.tsx createRoot kullanır (hydrate değil), React
-          // gelene dek düğmenin dinleyicisi yoktu, dokunuş kayboluyordu. Dinleyiciler doğrudan kabuk düğmesine/başlığına
-          // takılır; React kabuğu silip kendi ağacını koyunca onlarla birlikte giderler. Son durum window.__pvqMenu'de;
-          // UstCubuk ilk çiziminde bir kez okur. Kaydırma kilidi burada YOK (React'in kilidi html'in eski stilini saklayıp geri yükler).
+          // Kabuktaki «Menü» React gelmeden de çalışır: main.tsx createRoot kullanır (hydrate değil), React gelene dek düğmenin
+          // dinleyicisi yoktu, dokunuş kayboluyordu. Dinleyiciler doğrudan kabuk düğmesine/başlığına takılır; React kabuğu silip
+          // kendi ağacını koyunca onlarla birlikte giderler. Son durum window.__pvqMenu'de; UstCubuk ilk çiziminde bir kez okur.
+          // Kaydırma kilidi burada YOK (React'in kilidi html'in eski stilini saklayıp geri yükler).
           const betik = '<script>(function(){try{var p=location.pathname,t=localStorage.getItem("pvq_token"),v=/[?&]vitrin(=|&|$)/.test(location.search);' +
             'if(!(p==="/"&&(!t||v))){var r=document.getElementById("root");if(r)r.textContent="";if(p==="/yontem")document.documentElement.classList.add("vt-sayfa")}' +
-            `else{var a=function(){if(a.b)return;a.b=1;var l=document.createElement("link");l.rel="preload";l.as="image";l.href="/${poster}";l.fetchPriority="high";document.head.appendChild(l)};` +
-            'try{var P=window.PerformanceObserver;if(!P||!P.supportedEntryTypes||P.supportedEntryTypes.indexOf("paint")<0||performance.getEntriesByName("first-contentful-paint","paint").length)a();' +
-            'else{var g=new P(function(s){if(s.getEntriesByName("first-contentful-paint").length){g.disconnect();a()}});g.observe({type:"paint",buffered:true});setTimeout(function(){g.disconnect();a()},1000)}}catch(x){a()}' +
-            'var d=document.querySelector(".vt-ust .vt-menu-dugme"),c=document.getElementById("vt-cekmece");if(d&&c){' +
+            'else{var d=document.querySelector(".vt-ust .vt-menu-dugme"),c=document.getElementById("vt-cekmece");if(d&&c){' +
             'var m=function(a){window.__pvqMenu=a;c.hidden=!a;d.setAttribute("aria-expanded",a?"true":"false");d.textContent=a?"Kapat":"Menü"};' +
             'd.addEventListener("click",function(){m(c.hidden)});' +
             'd.closest(".vt-ust").addEventListener("click",function(e){if(!c.hidden&&e.target.closest("a"))m(false)})}}}catch(e){}})()</script>'
           if (!html.includes('<div id="root"></div>')) throw new Error('index.html: boş #root bulunamadı')
           let sonuc = html.replace('<div id="root"></div>', () => `<div id="root">${govde}</div>\n    ${betik}`)
-          // 18.10 — yanlış rota karesi (perf/analiz H10, Y6, H14): kabuk her yolun HTML'inde gelir, silme kararı gövde
-          // sonundaki betikte ve o betik CSS'i bekliyordu (19.10'dan beri CSS gömülü, beklemez; baştaki karar yine ilk boyamadan önce). CSS inince motor betikten ÖNCE bir kare üretebiliyordu (Chromium yavaş
-          // hatta boyuyor, Firefox yerleştiriyor): /yontem'de ve oturumlu «/»de vitrin hero'su bir kare görünüyor, Chromium FCP'si
-          // o yabancı kareyi ölçüyordu. Karar kabuk ayrıştırılmadan önce de verilir (gövde betiğiyle aynı ifade, aynı try/catch):
-          // kabuksuz dalda html'e .vt-kabuksuz (/yontem'de ayrıca .vt-sayfa) konur; satır içi kural yalnız [data-kabuk]'ı
-          // (VitrinKabugu kökü; React ağacında yok) gizler. Vitrin dalında sınıf eklenmez, kural hiçbir öğeye uymaz.
+          // Yanlış rota karesi: kabuk her yolun HTML'inde gelir, silme kararı gövde sonundaki betikte. Karar kabuk ayrıştırılmadan
+          // önce de verilir (gövde betiğiyle aynı ifade, aynı try/catch): kabuksuz dalda html'e .vt-kabuksuz (/yontem'de ayrıca
+          // .vt-sayfa) konur; satır içi kural yalnız [data-kabuk]'ı (VitrinKabugu kökü; React ağacında yok) gizler.
+          // Vitrin dalında sınıf eklenmez, kural hiçbir öğeye uymaz.
           const bas = '<script>(function(){try{var p=location.pathname,t=localStorage.getItem("pvq_token"),v=/[?&]vitrin(=|&|$)/.test(location.search);' +
             'if(!(p==="/"&&(!t||v))){var h=document.documentElement.classList;h.add("vt-kabuksuz");if(p==="/yontem")h.add("vt-sayfa")}}catch(e){}})()</script>'
           const basStil = '<style>html.vt-kabuksuz #root>[data-kabuk]{display:none}</style>'
           if (!sonuc.includes('<meta charset="UTF-8" />')) throw new Error('index.html: charset meta bulunamadı')
           sonuc = sonuc.replace('<meta charset="UTF-8" />', () => `<meta charset="UTF-8" />\n    ${bas}\n    ${basStil}`)
-          // 16.10 hız turu 4 — doğrulama isteği (vitrin ve /yontem) HTML ile başlar: önceden React'in ilk çiziminden sonra
-          // gidiyor, yanıt gelince bütün ağaç ikinci kez çiziliyor, çapalı açılış (/#karne) ikinci kez kaydırıyordu.
-          // Yalnız aynı köken derlemesinde (VITE_API_URL=".", canlı); useDogrulama.ts sonucu ilk çizimde okur.
-          if (ayniKoken) {
-            const erken = '<script>(function(){try{var p=location.pathname,t=localStorage.getItem("pvq_token"),v=/[?&]vitrin(=|&|$)/.test(location.search);' +
-              'if((p==="/"&&(!t||v))||p==="/yontem"){window.__pvqDogr=fetch("/v1/dogrulama").then(function(r){return r.ok?r.json():null})' +
-              '.then(function(j){window.__pvqDogrSonuc=j;return j},function(){window.__pvqDogrSonuc=null;return null})}}catch(e){}})()</script>'
-            if (!sonuc.includes('<meta charset="UTF-8" />')) throw new Error('index.html: charset meta bulunamadı')
-            sonuc = sonuc.replace('<meta charset="UTF-8" />', () => `<meta charset="UTF-8" />\n    ${erken}`)
-          }
           return sonuc
         } finally {
           await sunucu.close()
@@ -209,9 +174,9 @@ export function cssGom(): Plugin {
 
 /** 19.10 perf/cross-browser — vitrinde ilk kare web fontunu en çok 100 ms bekler (üç motorda aynı). Ölçüm (olc/iz/font-flas.mjs,
  *  20 Mbps / 40 ms hat): CSS gömülüp font ön yüklemeleri ilk boyamayı bekletmeyince sayfa fontlardan ~30–75 ms önce çiziliyor, başlık
- *  ilk karelerde metrik eşlemeli yedek yüzle görünüp Inter Tight'a geçiyordu (Chromium 3/3, Firefox 3/3, WebKit 1/3 koşu; önceki
+ *  ilk karelerde metrik eşlemeli yedek yüzle görünüp web yüzüne geçiyordu (Chromium 3/3, Firefox 3/3, WebKit 1/3 koşu; önceki
  *  derlemede 0/3). Chromium eskiden <head>'deki font ön yüklemesi için bunu kendiliğinden yapıyordu (en çok 100 ms); şimdi kabuk
- *  (#root) Inter Tight 500/600 — Türkçe alt küme dahil — yüklenene ya da 100 ms dolana dek gizli, hangisi önceyse. Yavaş hatta
+ *  (#root) IBM Plex Sans 700/400 — Türkçe alt küme dahil — yüklenene ya da 100 ms dolana dek gizli, hangisi önceyse. Yavaş hatta
  *  bedel en çok 100 ms (ilk kare yine yedek yüzle, değişim kaydırmasız). JS yoksa ya da document.fonts yoksa bekleme olmaz.
  *  Yalnız vitrin dalı (kabuksuz yollarda baş betiği .vt-kabuksuz koyar; /yontem ve panel React'le çizilir, JS fontlardan sonra iner).
  *  Yalnız Chromium ve Gecko («Chrome/», «Firefox/»; iOS'taki CriOS/FxiOS WebKit'tir): WebKit ilk düzende içerik gizliyse —
@@ -221,7 +186,7 @@ export function fontBekle(): Plugin {
   const stil = '<style>html.vt-font-bekle #root{visibility:hidden}</style>'
   const betik = '<script>(function(){try{var h=document.documentElement,f=document.fonts;if(h.classList.contains("vt-kabuksuz")||!f||!f.load||!/Chrome\\/|Firefox\\//.test(navigator.userAgent))return;' +
     'h.classList.add("vt-font-bekle");var a=function(){h.classList.remove("vt-font-bekle")};setTimeout(a,100);var m="aĞğİıŞş";' +
-    'Promise.all([f.load(\'600 1em "Inter Tight"\',m),f.load(\'500 1em "Inter Tight"\',m)]).then(a,a)}catch(e){}})()</script>'
+    'Promise.all([f.load(\'700 1em "IBM Plex Sans"\',m),f.load(\'400 1em "IBM Plex Sans"\',m)]).then(a,a)}catch(e){}})()</script>'
   return {
     name: 'pvq-font-bekle',
     apply: 'build',
@@ -230,7 +195,7 @@ export function fontBekle(): Plugin {
       handler(html) {
         // gömülü CSS'ten SONRA (@font-face kuralları tanınsın) ve kabuk baş betiğinden sonra (karar sınıfı konmuş olsun)
         if (!html.includes('h.add("vt-kabuksuz")')) throw new Error('index.html: kabuk baş betiği bulunamadı — fontBekle vitrinKabugu\'ndan sonra çalışmalı')
-        if (!/font-family:\s*["']?Inter Tight["']?\s*;/.test(html)) throw new Error('index.html: gömülü Inter Tight @font-face bulunamadı — fontBekle cssGom\'dan sonra çalışmalı')
+        if (!/font-family:\s*["']?IBM Plex Sans["']?\s*;/.test(html)) throw new Error('index.html: gömülü IBM Plex Sans @font-face bulunamadı — fontBekle cssGom\'dan sonra çalışmalı')
         if (!html.includes('</head>')) throw new Error('index.html: </head> bulunamadı')
         return html.replace('</head>', () => `  ${stil}\n    ${betik}\n  </head>`)
       },
@@ -244,5 +209,5 @@ export default defineConfig({
   // Türkçe alt küme yüzleri CSS'e GÖMÜLMEZ: gömülü (data:) font ilk boyamadan sonra çözülüyor, ğ/ş/İ ilk karede yedek
   // fontla çizilip bir kare sonra yerine geçiyordu (satır kayıyor). Ayrı ~1,5 KB'lık dosya + ön yükleme. 19.10: ön yükleme artık ilk
   // boyamayı bekletmiyor (<body>'de, fontOnYukle); ilk karede metrik eşlemeli yedek yüz çizer, satır kaymaz (ölçüm: 0–2 px).
-  build: { assetsInlineLimit: (dosya) => (/inter-tight-tr-\d{3}\.woff2$/.test(dosya) ? false : undefined) },
+  build: { assetsInlineLimit: (dosya) => (/(inter-tight|plex-sans)-tr-\d{3}\.woff2$/.test(dosya) ? false : undefined) },
 })

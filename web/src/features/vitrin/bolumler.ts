@@ -1,13 +1,19 @@
-/** Bölüm çubuğu çapaları (R30): sıra, sayfadaki bölüm sırasıyla BİREBİR aynıdır — scroll-spy
- *  "belge sırasında sonuncu" kuralı buna dayanır; yapi.test hem hedef kimlikleri hem sırayı
- *  Vitrin.tsx kompozisyonuna karşı bekçiler. SSS dahil: çubuk SSS okunurken ölü bölge bırakmasın
- *  (inceleme bulgusu). */
+/** Alt gezinme çubuğunun çapaları: sıra, sayfadaki bölüm sırasıyla BİREBİR aynıdır — scroll-spy «belge sırasında sonuncu»
+ *  kuralı buna dayanır; yapi.test hem hedef kimlikleri hem sırayı Vitrin.tsx / Yontem.tsx kompozisyonuna karşı bekçiler. */
 export const BOLUMLER = [
-  ["karne", "Açık karne"],        // 29.10: karne Hero'dan hemen sonra (04 §3.4)
-  ["katmanlar", "Dört adım"],
-  ["isler", "İş birimleri"],
-  ["portfoy", "Toplayıcı ve DSG"],   // MKT01 (24.12.2026)
-  ["rakamlar", "Rakamlar"],
+  ["nedir", "Genel bakış"],
+  ["urun", "Ürün"],
+  ["neden", "Neden PVQuant"],
+  ["kullanim", "Kullanım alanları"],
+  ["dogruluk", "Doğruluk"],
   ["sss", "SSS"],
-  ["basla", "Başvuru"],
+] as const;
+
+/** /yontem sayfasının çapaları (aynı kural). */
+export const YONTEM_BOLUMLERI = [
+  ["yt-adimlar", "Kayıt nasıl oluşur"],
+  ["yt-tanimlar", "Metrikler"],
+  ["yt-disiplin", "Aralık ve kayıt disiplini"],
+  ["para", "Türkiye piyasası"],
+  ["kvkk", "Veri güvenliği ve KVKK"],
 ] as const;

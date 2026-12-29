@@ -1,8 +1,7 @@
-// 17.10 çok motorlu denetimin (v2.458 sonrası) üç kenar durumu. Kaynak metni okunur (derleme gerekmez); kabuk betiği
-// sahte DOM'da çalıştırılır.
+// Kenar durumları. Kaynak metni okunur (derleme gerekmez); kabuk betiği sahte DOM'da çalıştırılır.
 //  1) Kabuktaki «Menü» React gelmeden basılınca dokunuş kayboluyordu (createRoot, hydrate değil).
-//  2) Geç gelen /v1/dogrulama yanıtı, kullanıcı kaydırmışken sayfayı çapaya geri çekiyordu.
-//  3) Çekmece kilidi klasik kaydırma çubuğunu kaldırınca hap ~15 px genişliyor, içerik kayıyordu.
+//  2) Sayfalar arası çapa düzeltmesi, kullanıcı kaydırmışken sayfayı çapaya geri çekmemeli.
+//  3) Çekmece kilidi klasik kaydırma çubuğunu kaldırınca içerik ~15 px kayıyordu.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,8 +15,7 @@ const ust = oku("../../src/features/vitrin/UstCubuk.tsx");
 function kabukBetigi(): string {
   const m = /const betik = ([\s\S]*?)\n\s*(?:if|let|const)\b/.exec(oku("../../vite.config.ts"));
   assert.ok(m, "betik bulunamadı");
-  return [...m[1].matchAll(/'([^']*)'|`([^`]*)`/g)].map((p) => (p[1] ?? p[2]).replace("${poster}", "assets/santral-poster-AbC123.webp"))
-    .join("").replace(/^<script>/, "").replace(/<\/script>$/, "");
+  return [...m[1].matchAll(/'([^']*)'|`([^`]*)`/g)].map((p) => p[1] ?? p[2]).join("").replace(/^<script>/, "").replace(/<\/script>$/, "");
 }
 
 type Dinleyici = (e: { target: Oge }) => void;
@@ -50,7 +48,7 @@ function kabuk() {
 
 function calistir(yol: string, jeton: string | null) {
   const k = kabuk();
-  const olay = { kokTemizlendi: false, onyukleme: 0 };
+  const olay = { kokTemizlendi: false, onyukleme: 0, istek: 0 };
   const pencere: { __pvqMenu?: boolean } = {};
   vm.runInNewContext(kabukBetigi(), {
     location: { pathname: yol, search: "" },
@@ -62,6 +60,7 @@ function calistir(yol: string, jeton: string | null) {
       createElement: () => ({}),
       head: { appendChild: () => { olay.onyukleme++; } },
     },
+    fetch: () => { olay.istek++; return Promise.resolve({ ok: false }); },
     window: pencere,
   });
   return { ...k, olay, pencere };
@@ -69,9 +68,9 @@ function calistir(yol: string, jeton: string | null) {
 
 test("kabuk «Menü»sü React gelmeden çekmeceyi açar/kapatır, durumu window.__pvqMenu'ye yazar", () => {
   const k = calistir("/", null);
-  // açılışta hiçbir şeye dokunmaz: yalnız dinleyici takar (ilk boyama ve poster ön yüklemesi aynen)
+  // açılışta hiçbir şeye dokunmaz: yalnız dinleyici takar (görsel ön yüklemesi ve veri isteği yok)
   assert.equal(k.olay.kokTemizlendi, false);
-  assert.equal(k.olay.onyukleme, 1, "poster ön yüklemesi hâlâ yapılıyor");
+  assert.equal(k.olay.onyukleme + k.olay.istek, 0, "ilk ekran için görsel ön yüklemesi ya da veri isteği yok");
   assert.equal(k.cekmece.hidden, true);
   assert.equal(k.pencere.__pvqMenu, undefined);
 
@@ -86,7 +85,7 @@ test("kabuk «Menü»sü React gelmeden çekmeceyi açar/kapatır, durumu window
   assert.equal(k.dugme.textContent, "Menü");
   assert.equal(k.pencere.__pvqMenu, false);
 
-  k.tikla(k.dugme); k.tikla(k.cta);                  // hap CTA'sı da kapatır (React'teki v2.458 davranışı)
+  k.tikla(k.dugme); k.tikla(k.cta);                  // çubuktaki çağrı da kapatır (React'teki davranış)
   assert.equal(k.pencere.__pvqMenu, false);
   k.tikla(k.dugme); k.tikla(k.dugme);                // ikinci basış kapatır
   assert.equal(k.cekmece.hidden, true);
@@ -127,22 +126,19 @@ test("çapa yeniden kaydırması kullanıcı oynadıysa yapılmaz (scrollY'ye de
   assert.doesNotMatch(kod, /scrollY|pageYOffset/, "kaydırma çapalaması scrollY'yi kendisi oynatır; ölçüt girdi olmalı");
 });
 
-test("çekmece kilidi kaydırma çubuğunun yerini korur: html dolgusu + hap payı, kapanınca geri", () => {
+test("çekmece kilidi kaydırma çubuğunun yerini korur: html dolgusu, kapanınca geri; arka plan odak almaz", () => {
   const efekt = /useEffect\(\(\) => \{\s+\/\/ mobil çekmece[\s\S]*?\n {2}\}, \[acik\]\);/.exec(ust)?.[0];
   assert.ok(efekt, "çekmece efekti bulunamadı");
   const kod = yorumsuz(efekt);
   const olcum = kod.indexOf("const cubuk = window.innerWidth - kok.clientWidth;");
   assert.ok(olcum >= 0 && olcum < kod.indexOf('kok.style.overflow = "hidden";'), "çubuk kilitten ÖNCE ölçülür");
-  assert.match(kod, /if \(cubuk > 0\) \{\n\s*kok\.style\.paddingRight = `\$\{cubuk\}px`;\n\s*kok\.style\.setProperty\("--vt-kaydirma-payi", `\$\{cubuk\}px`\);\n\s*\}/,
-    "kaplama çubukta (dokunmatik) hiçbir şey eklenmez");
-  assert.match(kod, /kok\.style\.overflow = oncekiTasma;\n\s*kok\.style\.paddingRight = oncekiDolgu;\n\s*kok\.style\.removeProperty\("--vt-kaydirma-payi"\);/);
-
-  const css = yorumsuz(oku("../../src/features/vitrin/vitrin.css"));
-  const kurallar = [...css.matchAll(/(?:^|\n)\s*\.vt-ust \{([^}]*)\}/g)];
-  const yuzen = kurallar.findIndex((m) => /position: fixed/.test(m[1]));
-  assert.ok(yuzen >= 0, "yüzen .vt-ust kuralı bulunamadı");
-  assert.match(kurallar[yuzen][1], /right: var\(--vt-kaydirma-payi, 0px\);/);
-  for (const m of kurallar.slice(yuzen + 1)) assert.doesNotMatch(m[1], /\b(right|inset):/, "sonraki .vt-ust kuralı sağ payı ezmemeli");
+  assert.match(kod, /if \(cubuk > 0\) kok\.style\.paddingRight = `\$\{cubuk\}px`;/, "kaplama çubukta (dokunmatik) hiçbir şey eklenmez");
+  assert.match(kod, /kok\.style\.overflow = oncekiTasma;\n\s*kok\.style\.paddingRight = oncekiDolgu;/);
+  assert.match(kod, /querySelectorAll<HTMLElement>\("main, footer, \.vt-atla, \.vt-altnav"\)/);
+  assert.match(kod, /arkaPlan\.forEach\(\(e\) => \{ e\.inert = true; \}\);/);
+  assert.match(kod, /arkaPlan\.forEach\(\(e\) => \{ e\.inert = false; \}\);/);
+  assert.match(kod, /if \(e\.key === "Escape"\) \{ e\.preventDefault\(\); setAcik\(false\); dugme\.current\?\.focus\(\); return; \}/);
+  assert.match(kod, /if \(window\.innerWidth >= 1024\) setAcik\(false\);/, "masaüstü genişliğine dönünce çekmece kapanır");
   // karar: scrollbar-gutter: stable çekmecenin yanında boş şerit bırakıyor ve panel/giriş sayfalarına da dokunuyordu
   for (const d of ["../../src/features/vitrin/vitrin.css", "../../src/index.css"]) assert.doesNotMatch(yorumsuz(oku(d)), /scrollbar-gutter/, d);
 });

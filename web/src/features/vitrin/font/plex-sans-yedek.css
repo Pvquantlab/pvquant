@@ -1,0 +1,50 @@
+/* 29.12.2026 — IBM Plex Sans'ın METRİK EŞLEMELİ yedeği. Yalnız swap penceresinde (web yüzü henüz yüklenmemişken) çizer;
+   ağdan bayt yok (local()). Arial (macOS, iOS, Windows; Liberation Sans / Arimo aynı genişlikte) size-adjust ile Plex Sans
+   genişliğine, *-override ile Plex Sans'ın dikey ölçüsüne (upm 1000; hhea = typo 1025 / −275 / 0) çekilir.
+   Ölçüm (fontTools hmtx, ilk ekran metni; Σ Plex / Σ Arial): 400 → 1,0006, 500 → 1,0236, 600 → 0,9730 (Arial Bold'a),
+   700 → 0,9879 (Arial Bold'a). Override = hhea / upm / size-adjust. Android'de Arial yok → yüz geçersiz → sistem yazısı.
+   Tek kaynak bu dosya: vite.config «pvq-yedek-font» <head>'e satır içi koyar; CSS demetine ayrıca içe aktarılmaz. */
+@font-face {
+  font-family: 'IBM Plex Sans Yedek';
+  font-style: normal;
+  font-weight: 100 449;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans'), local('Arimo'), local('Arimo-Regular');
+  size-adjust: 100.06%;
+  ascent-override: 102.44%;
+  descent-override: 27.48%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E,U+00A0-00FF,U+011E-011F,U+0130-0131,U+015E-015F,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+20AC,U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Yedek';
+  font-style: normal;
+  font-weight: 450 549;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans'), local('Arimo'), local('Arimo-Regular');
+  size-adjust: 102.36%;
+  ascent-override: 100.14%;
+  descent-override: 26.87%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E,U+00A0-00FF,U+011E-011F,U+0130-0131,U+015E-015F,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+20AC,U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Yedek';
+  font-style: normal;
+  font-weight: 550 649;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold');
+  size-adjust: 97.30%;
+  ascent-override: 105.34%;
+  descent-override: 28.26%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E,U+00A0-00FF,U+011E-011F,U+0130-0131,U+015E-015F,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+20AC,U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Yedek';
+  font-style: normal;
+  font-weight: 650 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold');
+  size-adjust: 98.79%;
+  ascent-override: 103.76%;
+  descent-override: 27.84%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E,U+00A0-00FF,U+011E-011F,U+0130-0131,U+015E-015F,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+20AC,U+2212;
+}

@@ -22,7 +22,7 @@ export const METRIKLER = [
   ["Ortalama sapma (WMAPE)",
    "Gündüz saatlerinde |tahmin − gerçekleşen| toplanır ve o günün toplam gerçekleşen üretimine bölünür; pencere değeri, günlük değerlerin ortalamasıdır. Üretime ağırlıklıdır: düşük üretimli saatlerdeki küçük mutlak farkların yüzdeyi şişirmesine izin verilmez. Küçük değer iyidir. Gündüz saati: gerçekleşen üretimin kurulu gücün %2'sini aştığı saat."],
   ["Basit yöntem (referans)",
-   "“Yarın = dün aynı saat” kuralı; değer, güneşin iki gün arasındaki konum farkına göre (açık-gök ışınımı oranıyla) ölçeklenir. Maliyeti sıfır olduğu için sektörde taban kabul edilir; her doğruluk değeri bu tabanla yan yana yayımlanır. Tabanı geçemeyen tahminin değeri yoktur."],
+   "“Yarın = dün aynı saat” kuralı; değer, güneşin iki gün arasındaki konum farkına göre (açık-gök ışınımı oranıyla) ölçeklenir. Maliyeti sıfır olduğu için sektörde taban kabul edilir; her doğruluk değeri bu tabanla yan yana gösterilir. Tabanı geçemeyen tahminin değeri yoktur."],
   ["Sıkı referans",
    "Ay ve saate göre iklim beklentisi ile akıllı sürekliliğin birleşimi — basit yöntemden belirgin ölçüde zor bir kıyas çıtası. Kolay rakibe karşı değil, güçlü referansa karşı ölçülürüz."],
   ["Beceri",
@@ -45,17 +45,17 @@ export const KISA_TANIMLAR = [
 export const YONTEM_KAPANIS = "Tüm değerler her gece aynı kuralla, otomatik olarak hesaplanır; geçmiş değiştirilmez.";
 
 /** Veri güvenliği ve KVKK çerçevesi (MKT01, 24.12.2026) — /yontem#kvkk. Hukuki aydınlatma metni DEĞİL; yalnız sistemde
- *  doğrulanabilen teknik ilkeler: satır düzeyinde kuruluş yalıtımı (RLS), izinli paylaşım, değiştirilemeyen denetim izi
+ *  doğrulanabilen teknik ilkeler: satır düzeyinde kuruluş yalıtımı (RLS), izinsiz paylaşım yok, değiştirilemeyen denetim izi
  *  (silme reddi tetikleyicileri), dışa aktarım, saklama. «Dilediğiniz an silersiniz» sözü bu ilkelerle çelişiyordu ve kalktı. */
 export const KVKK = [
   ["Yalıtım",
    "Her kuruluşun verisi veritabanı düzeyinde yalıtılmış tutulur; bir kuruluşun kullanıcısı başka kuruluşun kaydını göremez."],
-  ["İzinli paylaşım",
-   "Kurumlar arası paylaşım yalnızca veri sahibinin verdiği izinle açılır. İzin süreli ve kapsamı sınırlıdır, tek adımda iptal edilir; piyasa sistemlerindeki kurum şifreniz istenmez."],
+  ["Paylaşım",
+   "Verileriniz izniniz olmadan başka bir kurumla paylaşılmaz. Piyasa sistemlerindeki kurum şifreniz istenmez ve saklanmaz."],
   ["Denetim izi",
    "Erişimler ve değişiklikler denetim izine yazılır. Denetim izi ve yayımlanmış kayıtlar değiştirilemez ve silinemez; düzeltme yeni kayıtla yapılır."],
   ["Dışa aktarım",
-   "Verinizi dilediğiniz an dışa aktarabilirsiniz: saatlik seriler, karne ve raporlar dosya olarak iner."],
+   "Verinizi dilediğiniz an dışa aktarabilirsiniz: saatlik seriler, doğruluk sonuçları ve raporlar dosya olarak iner."],
   ["Silme ve saklama",
    "Hesap kapatmada silme talebiniz, yasal saklama yükümlülükleri ve denetim ilkeleri çerçevesinde işlenir; saklanması gereken kayıtlar süresi dolana dek korunur."],
   ["İletim",
