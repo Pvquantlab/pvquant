@@ -116,9 +116,22 @@ test("grafik renk sözleşmesi: mavi = tahmin, amber = YALNIZ gerçekleşen üre
   assert.equal(jeton("--vt-tahmin"), "#1F5FAE");
   assert.equal(jeton("--vt-gercek"), "#C27803");
   const gercekKullanan = [...css.matchAll(/([^{}]+)\{[^}]*var\(--vt-gercek\)[^}]*\}/g)].map((m) => m[1].trim()).sort();
-  assert.deepEqual(gercekKullanan, [".vt-egri--fazla", ".vt-egri--gercek", ".vt-im--fazla", ".vt-im--gercek", ".vt-serit__cubuk"], "amber yalnız gerçekleşen üretim: çizgi, lejant imi, gerçekleşen çubukları ve programın üstünde kalan gerçekleşen (fazla üretim) bloğu");
-  assert.match(css, /\.vt-egri--adim \{ stroke-linejoin: miter; stroke-linecap: butt; \}/, "basamak köşeleri keskin");
-  assert.match(css, /\.vt-egri--eksik \{ fill: rgba\(22, 36, 59, \.2\); \}/, "eksik üretim bloğu nötr");
+  assert.deepEqual(gercekKullanan, [".vt-egri--gercek", ".vt-im--fazla", ".vt-im--gercek", ".vt-serit__cubuk", ".vt-sutun__fazla"], "amber yalnız gerçekleşen üretim: çizgi, lejant imleri, gerçekleşen çubukları ve programın üstünde kalan gerçekleşen (fazla üretim)");
+  // saatlik sütun grafiği: gerçekleşen sütunu açık amber (kum), yalnız iki yerde; eksik üretim soğuk nötr gri
+  assert.equal(jeton("--vt-gercek-acik"), "#E0AC4A");
+  assert.equal(jeton("--vt-eksik"), "#CDD3DC");
+  const kullanan = (ad: string) => [...css.matchAll(new RegExp(`([^{}]+)\\{[^}]*var\\(${ad}\\)[^}]*\\}`, "g"))].map((m) => m[1].trim()).sort();
+  assert.deepEqual(kullanan("--vt-gercek-acik"), [".vt-im--sutun", ".vt-sutun__dolu"]);
+  assert.deepEqual(kullanan("--vt-eksik"), [".vt-im--eksik", ".vt-sutun__eksik"]);
+  // jilet gibi net: sütunlar piksel ızgarasında HTML kutusu, aralarında 5 px nefes (dar ekranda 4 px), üst köşe 3 px;
+  // program kesiksiz 2,5 px mürekkep yatay çizgi (dikey bağlantı yok); kesikli çizgi ve yarı saydam blok kalmadı
+  assert.match(css, /\.vt-sutunlar \{ position: absolute; inset: 0; display: grid; grid-template-columns: repeat\(15, minmax\(0, 1fr\)\); column-gap: 5px; \}/);
+  assert.match(css, /\.vt \.vt-sutunlar \{ column-gap: 4px; \}/);
+  assert.match(css, /\.vt-sutun__dolu \{ border-radius: 3px 3px 0 0; background: var\(--vt-gercek-acik\); \}/);
+  assert.match(css, /\.vt-sutun__fazla \{ border-radius: 3px 3px 0 0; background: var\(--vt-gercek\); \}/);
+  assert.match(css, /\.vt-sutun__hedef \{ border-top: 2\.5px solid var\(--vt-murekkep\); \}/);
+  assert.doesNotMatch(css, /stroke-dasharray|dashed|vt-egri--(program|eksik|fazla)|fill-opacity/);
+  assert.match(css, /\.vt-egri--adim \{ stroke-linejoin: miter; stroke-linecap: square; shape-rendering: crispEdges; \}/, "program basamağı piksel ızgarasına oturur");
   assert.match(css, /\.vt-egri--tahmin \{ stroke: var\(--vt-tahmin\); stroke-width: 2\.25; \}/);
   assert.match(css, /\.vt-egri--bant \{ fill: var\(--vt-bant-dolgu\); \}/);
   for (const m of css.matchAll(/\.vt-(egri|im)--[\w-]+ \{[^}]*\}/g)) assert.doesNotMatch(m[0], /--vt-turuncu|--vt-gunes/, m[0]);

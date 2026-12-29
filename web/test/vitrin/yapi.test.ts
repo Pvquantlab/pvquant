@@ -183,12 +183,15 @@ test("ürün görselleri: raster ve video yok; her pano «Örnek santral görün
   assert.equal(existsSync(new URL("varlik/", KOK)), false, "varlik/ klasörü kalktı");
   const g = oku("UrunGorselleri.tsx");
   assert.match(g, /const ORNEK = "Örnek santral görünümü";/);
-  assert.match(g, /<span className="vt-cip">\{ORNEK\}<\/span>/);
+  // rozet her genişlikte kartın sağ üst köşesinde: başlık → rozet → künye sırası, tek ızgara (beş panoda aynı bileşen)
+  assert.match(g, /<div className="vt-pano__ust">\s*<p className="vt-pano__ad">\{ad\}<\/p>\s*<span className="vt-cip vt-pano__cip">\{ORNEK\}<\/span>\s*<p className="vt-pano__alt">\{alt\}<\/p>\s*<\/div>/);
+  assert.match(oku("vitrin.css"), /\.vt-pano__ust \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; column-gap: 12px; align-items: start; \}/);
+  assert.doesNotMatch(oku("vitrin.css"), /\.vt-pano__ust \{ flex-direction: column/, "dar ekranda rozet başlığın altına yığılmaz");
   assert.deepEqual([(g.match(/<PanoUst /g) ?? []).length, (g.match(/<GrafikPano /g) ?? []).length, (g.match(/<figure className="vt-pano/g) ?? []).length], [4, 2, 5], "beş panonun beşi de etiketli üst satırı kullanır (üçü doğrudan, ikisi GrafikPano üzerinden)");
   // «Program ve gerçekleşen» panosu temsili günle çizilir ve bunu künyede ve notta söyler; tarihli ölçüm izlenimi vermez
   const sapmaPano = g.slice(g.indexOf("export function SapmaGorsel"), g.indexOf("export function RaporGorsel"));
   assert.match(sapmaPano, /<PanoUst ad="Program ve gerçekleşen" alt=\{`\$\{TEMSILI_GUN\} · temsili gün · kurulu güce oran, %`\} \/>/);
-  assert.match(sapmaPano, /temsili gündür; gerçek santral verisi ya da doğruluk sonucu değildir\./);
+  assert.match(sapmaPano, /<figcaption className="vt-pano__not">Temsili gündür; gerçek santral verisi değildir\.<\/figcaption>/, "dipnot tek kısa satır");
   assert.doesNotMatch(sapmaPano, /NUMUNE_TARIH|numuneGun/, "temsili pano gerçek koşu tarihini taşımaz");
   assert.match(g, /canlı panel çıktısı ya da doğruluk sonucu değildir/);
   assert.match(g, /from "\.\/numuneGun"/);
@@ -197,10 +200,21 @@ test("ürün görselleri: raster ve video yok; her pano «Örnek santral görün
   assert.match(grafik, /role="img"/);
   assert.match(grafik, /Örnek santral görünümüdür; canlı panel çıktısı ya da sonuç değildir\./);
   assert.match(grafik, /Temsili örnektir; gerçek santral verisi, canlı panel çıktısı ya da sonuç değildir\./);
-  // sapma grafiği: program ve gerçekleşen İKİSİ DE saatlik basamak; fark bloğu ikisinin arasında (eğri bloğun içinden geçmez)
-  assert.match(grafik, /\{temsili && <path className="vt-egri vt-egri--program" d=\{adimYolu\(temsili\.map\(\(p\) => \[p\.saat, p\.program\] as const\)\)\} \/>\}/);
-  assert.match(grafik, /\{temsili && <path className="vt-egri vt-egri--gercek vt-egri--adim" d=\{adimYolu\(temsili\.map\(\(p\) => \[p\.saat, p\.gercek\] as const\)\)\} \/>\}/);
+  // sapma grafiği: saatlik sütun + sütun genişliğinde yatay program çizgisi; SVG basamak ve dikey bağlantı çizgisi YOK
+  assert.match(grafik, /\{temsili \? \(\s*<div className="vt-sutunlar">\{temsili\.map\(\(p\) => <Sutun key=\{p\.saat\} p=\{p\} \/>\)\}<\/div>/);
+  const sutun = grafik.slice(grafik.indexOf("function Sutun("), grafik.indexOf("/** Lejant:"));
+  assert.match(sutun, /\{gercek < program && <i className=\{`vt-sutun__eksik vt-yz--\$\{program\}`\} \/>\}/, "eksik: yalnız gerçekleşen programın altındaysa");
+  assert.match(sutun, /\{gercek > program && <i className=\{`vt-sutun__fazla vt-yz--\$\{gercek\}`\} \/>\}/, "fazla: yalnız gerçekleşen programın üstündeyse");
+  assert.match(sutun, /vt-yz--\$\{Math\.min\(program, gercek\)\}/, "sütun gövdesi ikisinden küçüğü");
+  assert.match(sutun, /\{program > 0 && <i className=\{`vt-sutun__hedef vt-yz--\$\{program\}`\} \/>\}/, "program çizgisi her dolu saatte");
+  assert.doesNotMatch(sutun, /<svg|<path|<line/, "sütun grafiğinde çizgi yolu yok: üst üste binecek dikey çizgi çizilmez");
+  assert.doesNotMatch(grafik, /vt-egri--program|adimYolu|farkBloklari/, "çakışan çift basamak çizgisi geri gelmedi");
   assert.match(grafik, /\{tur === "tahmin" && <path className="vt-egri vt-egri--gercek" d=\{cizgiYolu\(gun, "gercek"\)\} \/>\}/, "yumuşak gerçekleşen eğrisi yalnız tahmin grafiğinde");
+  // yüzde sınıfları veriyle birebir: temsili günde geçen her sıfırdan büyük değerin kuralı var, artık kural yok
+  const veri = oku("temsiliGun.ts");
+  const degerler = [...new Set([...veri.matchAll(/(?:program|gercek): ([\d.]+)/g)].map((m) => Math.round(Number(m[1]) * 100)))].filter((n) => n > 0).sort((a, b) => a - b);
+  const kurallar = [...oku("vitrin.css").matchAll(/\.vt-yz--(\d+) \{ height: (\d+)%; \}/g)].map((m) => { assert.equal(m[1], m[2]); return Number(m[1]); });
+  assert.deepEqual(kurallar, degerler, "vt-yz kuralları temsili günün değerleriyle eşleşmiyor");
   // hero durumsuz: kabukta ve React'te aynı çizilir
   assert.doesNotMatch(oku("Hero.tsx"), /useEffect|useState|window\./);
   assert.match(oku("Hero.tsx"), /<HeroPano \/>/);

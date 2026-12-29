@@ -11,14 +11,14 @@ const saatAdi = (s: number) => `${String(s).padStart(2, "0")}:00`;
 const ORNEK = "Örnek santral görünümü";
 const OKUMA_SAATI = 12;
 
+/** Pano üstü: başlık solda, «Örnek santral görünümü» rozeti HER genişlikte kartın sağ üst köşesinde (beş panoda aynı hizada);
+ *  künye satırı ikisinin altında tam genişlikte. */
 function PanoUst({ ad, alt }: { ad: string; alt: string }) {
   return (
     <div className="vt-pano__ust">
-      <div>
-        <p className="vt-pano__ad">{ad}</p>
-        <p className="vt-pano__alt">{alt}</p>
-      </div>
-      <span className="vt-cip">{ORNEK}</span>
+      <p className="vt-pano__ad">{ad}</p>
+      <span className="vt-cip vt-pano__cip">{ORNEK}</span>
+      <p className="vt-pano__alt">{alt}</p>
     </div>
   );
 }
@@ -94,7 +94,7 @@ export function SapmaGorsel() {
         <div className="vt-kalem"><dt>EDT</dt><dd>Enerji dengesizlik tutarı<span>ayrı kalem · kural ve fiyat kaynağı etiketli</span></dd></div>
         <div className="vt-kalem"><dt>KÜPST</dt><dd>KGÜP sapma tutarı<span>ayrı kalem · kural ve fiyat kaynağı etiketli</span></dd></div>
       </dl>
-      <figcaption className="vt-pano__not">Saatlik farkın nasıl okunduğunu gösteren temsili gündür; gerçek santral verisi ya da doğruluk sonucu değildir.</figcaption>
+      <figcaption className="vt-pano__not">Temsili gündür; gerçek santral verisi değildir.</figcaption>
     </figure>
   );
 }

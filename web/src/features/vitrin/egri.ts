@@ -68,20 +68,5 @@ export function basamakYolu(g: readonly EgriNoktasi[]): string {
   return adimYolu(g.map((p) => [p.saat, p.p50] as const));
 }
 
-/** Saatlik fark blokları (gerçekleşen − program): her saat diliminde İKİ BASAMAK ARASINDAKİ dikdörtgen, dilimin tam
- *  genişliğinde — blok üstte ve altta iki basamak çizgisine tam oturur (çizgi bloğun içinden çapraz geçmez).
- *  Eksik üretim (gerçekleşen < program) ve fazla üretim (gerçekleşen > program) ayrı yol; eşit saatte blok yok. */
-export function farkBloklari(d: readonly { saat: number; program: number; gercek: number }[]): { eksik: string; fazla: string } {
-  let eksik = "", fazla = "";
-  for (const p of d) {
-    if (p.gercek === p.program) continue;
-    const x0 = xSaat(p.saat), x1 = xSaat(p.saat + 1);
-    const ust = Math.min(yOran(p.gercek), yOran(p.program)), alt = Math.max(yOran(p.gercek), yOran(p.program));
-    const kutu = `M${f(x0)},${f(ust)} H${f(x1)} V${f(alt)} H${f(x0)} Z `;
-    if (p.gercek < p.program) eksik += kutu; else fazla += kutu;
-  }
-  return { eksik: eksik.trim(), fazla: fazla.trim() };
-}
-
 /** Tablo ve lejant yüzdesi: tek ondalık, Türkçe virgül. */
 export const yuzde1 = (v: number) => "%" + (v * 100).toFixed(1).replace(".", ",");
