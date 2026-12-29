@@ -169,6 +169,9 @@ test("kurumsal künye ve KVKK metni tek veri yuvasında; yuva boşken uydurma bi
   const kunye = oku("Kunye.tsx");
   assert.match(kunye, /from "\.\/kurumsal"/);
   assert.match(kunye, /\{satirlar\.length > 0 && \(/, "boş yuvada künye listesi çizilmez");
+  // telif yılı sabit değil: çizim anındaki yıl
+  assert.match(kunye, /© \{new Date\(\)\.getFullYear\(\)\} \{KUNYE\.unvan\?\.trim\(\) \|\| MARKA\}/);
+  for (const ad of ["Kunye.tsx", "kurumsal.ts", "Altbilgi.tsx"]) assert.doesNotMatch(yorumsuz(oku(ad)), /TELIF_YILI|\b20\d\d\b/, `${ad}: sabit yıl`);
   const yontem = oku("Yontem.tsx");
   assert.match(yontem, /<section className="vt-bolum vt-bolum--bej" id="kvkk"/);
   assert.match(yontem, /<KvkkAydinlatma \/>/);

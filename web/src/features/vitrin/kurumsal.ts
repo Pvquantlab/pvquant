@@ -1,12 +1,11 @@
 /** Kurumsal künye ve KVKK aydınlatma metni — TEK veri yuvası (29.12.2026).
  *  Değerleri ÜRÜN SAHİBİ doldurur: tescilli unvan, açık adres, sicil ve iletişim bilgisi; hukukçu onaylı aydınlatma metni.
  *  Yuva boşken görünür yüzeyde uydurma unvan, adres, iletişim bilgisi ya da hukuki metin ÇİZİLMEZ ve yer tutucu cümle basılmaz:
- *   - Kunye.tsx (altbilgi) yalnız telif satırını marka adıyla basar;
+ *   - Kunye.tsx (altbilgi) yalnız telif satırını marka adıyla ve içinde bulunulan yılla basar (yıl sabit yazılmaz);
  *   - KvkkAydinlatma.tsx (/yontem#kvkk) hiçbir şey çizmez (bölümün teknik ilkeleri ayrıca yazılıdır).
  *  Doldurmak için yalnız bu dosya değişir; bileşenlere dokunulmaz. Görünür bir e-posta adresi eklendiğinde
  *  test/vitrin/uyum.test.ts'teki «uydurma kurumsal e-posta yazılmaz» bekçisi bu dosyayı kapsam dışına alacak biçimde güncellenir. */
 export const MARKA = "PVQuant";
-export const TELIF_YILI = 2026;
 
 /** Künye alanları, görünür sırayla. Boş bırakılan alan çizilmez. */
 export const KUNYE_ALANLARI = [

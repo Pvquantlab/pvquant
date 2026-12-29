@@ -3,7 +3,7 @@ import { ALARM_VARSAYILAN, ALARM_SECILEBILIR, KURAL_SICILI_KAYDI } from "./rakam
 import { Ikon, Ok, type IkonAdi } from "./Ikon";
 
 /** «Neden PVQuant» (29.12.2026 Solargis katmanı): referansın «neden» ızgarası — beyaz zeminde üç sütun bej kart; kartta çizgi
- *  ikon, başlık, tek paragraf ve gerekiyorsa tek düğme. Her cümle sayfanın başka yerinde de yazılı ürün gerçeğidir; sayılar
+ *  ikon, başlık, tek paragraf ve gerekiyorsa tek düğme. Sekiz kart masaüstünde 4 × 2, orta genişlikte 2 × 4 dizilir (son satırda boşluk kalmaz). Her cümle sayfanın başka yerinde de yazılı ürün gerçeğidir; sayılar
  *  rakamlar.ts / ufuk.ts'ten okunur. Kanıtsız doğruluk ya da kazanç yüzdesi, veri sağlayıcı adı ve müşteri iması yok.
  *  Kalibrasyon «aylık periyodik» anlatılır: sürekli öğrenme iması yok. */
 const KARTLAR: readonly { ikon: IkonAdi; ad: string; metin: string; bag?: readonly [string, string] }[] = [
@@ -33,7 +33,7 @@ export function NedenPvquant() {
     <section className="vt-bolum" id="neden" aria-labelledby="vt-neden-baslik">
       <div className="vt-kap">
         <h2 className="vt-h2 vt-bolum__baslik" id="vt-neden-baslik">Neden PVQuant</h2>
-        <div className="vt-izgara">
+        <div className="vt-izgara vt-izgara--4">
           {KARTLAR.map((k) => (
             <article key={k.ad} className="vt-kart">
               <Ikon ad={k.ikon} sinif="vt-kart__ikon" />

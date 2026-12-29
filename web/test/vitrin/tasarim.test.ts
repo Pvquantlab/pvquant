@@ -78,9 +78,18 @@ test("ölçü: kap 1168 px, üst çubuk 66 px, alt gezinme 52 px, kart köşesi 
   assert.match(css, /\.vt-ust__ic \{[^}]*height: 66px; \}/);
   assert.match(css, /\.vt-altnav \{ position: sticky; top: 0;[^}]*background: #FFFFFF; border-bottom: 1px solid var\(--vt-cizgi\); \}/);
   assert.match(css, /\.vt-altnav__ic \{[^}]*height: 52px; \}/);
+  // künye tek taban çizgisinde ve satır yüksekliği puntodan büyük: etiket çubuğun üst kenarına dayanmaz, kırpılmaz
+  assert.match(css, /\.vt-altnav__kunye \{ display: inline-flex; align-items: baseline; gap: 10px; padding: 8px 0;/);
+  assert.match(css, /\.vt-altnav__ust \{ font-size: 12px; line-height: 20px;/);
+  assert.match(css, /\.vt-altnav__ad \{ font-size: 15px; line-height: 20px;/);
   assert.match(css, /\.vt-izgara \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 30px; \}/);
   assert.match(css, /\.vt-kart \{[^}]*padding: 32px; border-radius: 6px; background: var\(--vt-bej\); \}/);
   assert.match(css, /\.vt-kart--beyaz \{ background: #FFFFFF; \}/);
+  // dengeli ızgaralar: sekiz kart 4 × 2 (orta genişlikte 2 × 4); beş kart 3 + 2 (altı sütunda 2-2-2 / 3-3)
+  assert.match(css, /\.vt-izgara--4 \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); gap: 24px; \}/);
+  assert.match(css, /\.vt \.vt-izgara--4 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 30px; \}/);
+  assert.match(css, /\.vt-izgara--5 \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}\n\.vt-izgara--5 > \* \{ grid-column: span 2; \}\n\.vt-izgara--5 > :nth-child\(n\+4\) \{ grid-column: span 3; \}/);
+  assert.match(css, /\.vt \.vt-izgara--5 > \* \{ grid-column: auto; \}\n\s*\.vt \.vt-izgara--5 > :last-child \{ grid-column: 1 \/ -1; \}/);
   assert.match(css, /\.vt-satir \{ display: grid; grid-template-columns: minmax\(0, 568fr\) minmax\(0, 440fr\); column-gap: 96px; align-items: center; padding-right: 64px; \}/);
   assert.match(css, /\.vt-satir--ters \{ grid-template-columns: minmax\(0, 440fr\) minmax\(0, 568fr\); padding-right: 0; padding-left: 64px; \}/);
   assert.match(css, /\.vt-bolum \{ padding: 104px 0; \}/);

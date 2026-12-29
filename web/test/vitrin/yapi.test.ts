@@ -69,6 +69,11 @@ test("ana sayfa mimarisi: üst çubuk → alt gezinme → hero → rakam bandı 
   assert.ok(!vitrin.includes("<TurkiyePiyasasi"));
   assert.ok(oku("Yontem.tsx").includes("<TurkiyePiyasasi />"));
   assert.match(oku("Yontem.tsx"), /from "\.\/yontem-metni"/);
+  // kart adedi ızgara düzeniyle eşleşir: sekiz kart 4 sütunlu, beş kart 3 + 2 düzeninde (metin ya da kart eksilmedi)
+  assert.equal((oku("NedenPvquant.tsx").match(/^\s*\{ ikon: "/gm) ?? []).length, 8);
+  assert.match(oku("NedenPvquant.tsx"), /<div className="vt-izgara vt-izgara--4">/);
+  assert.equal((oku("TurkiyePiyasasi.tsx").match(/^\s*\{ ikon: "/gm) ?? []).length, 5);
+  assert.match(oku("TurkiyePiyasasi.tsx"), /<div className="vt-izgara vt-izgara--5">/);
   // eski yüzeyler geri gelmedi
   for (const eski of ["AcikKarne.tsx", "KanitSeridi.tsx", "ToplayiciDsg.tsx", "DortAdim.tsx", "IsIzgarasi.tsx", "Levha.tsx", "Rozet.tsx", "useDogrulama.ts", "useCanlandir.ts", "keskinGL.ts", "heroHazir.ts"]) {
     assert.equal(existsSync(new URL(eski, KOK)), false, `${eski} geri gelmiş`);

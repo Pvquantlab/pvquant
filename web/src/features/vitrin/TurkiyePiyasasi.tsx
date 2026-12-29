@@ -3,7 +3,7 @@ import { Ikon, type IkonAdi } from "./Ikon";
 
 /** Türkiye piyasası (/yontem#para, 29.12.2026 Solargis katmanı): beyaz zeminde bölüm başı ve giriş, altında üç sütun bej kart.
  *  Her kart bugün canlıda açık olan tek santral akışının bir yeti grubunu anlatır; illüstrasyon levhaları kalktı (raster yok).
- *  Kartlar eylemsizdir. Vaat sınırları: piyasa sistemine otomatik gönderim yok; panelde görülen tutar yeniden hesaptır, resmî
+ *  Kartlar eylemsizdir. Beş kart dengeli dizilir: üst satırda üç, alt satırda iki geniş kart (satır sonunda boşluk kalmaz). Vaat sınırları: piyasa sistemine otomatik gönderim yok; panelde görülen tutar yeniden hesaptır, resmî
  *  fatura ve uzlaştırmanın yerine geçmez; portföy düzeyindeki bildirimler anılmaz.
  *  Bülten sınaması kayıttaki gibi yazılır (docs/UZLASTIRMA-PAKETI-2026-10-29.md «#4»: iki günün bülteni, 45 saatlik birim fiyat,
  *  en büyük fark 0,0043 TL). «Ön hesap» etiketi panel sözleşmesiyle aynı sözcüklerle (lib/onHesap.ts). */
@@ -31,7 +31,7 @@ export function TurkiyePiyasasi() {
       <div className="vt-kap">
         <h2 className="vt-h2" id="vt-para-baslik">Uzlaştırma kalemlerinizi yürürlükteki kuralla izleyin.</h2>
         <p className="vt-orta vt-bolum__giris vt-bolum__giris--genis">Elektrik piyasasında dengeden sorumlu her santral, ertesi gün saat saat ne üreteceğini önceden bildirir: üretim programı (KGÜP). Program sapması KGÜP sapma tutarına (KÜPST), piyasa pozisyonundan sapma enerji dengesizlik tutarına (EDT) dönüşür; lisanssız santralde bu kalemler santral sahibine değil görevli tedarik şirketine yansır. PVQuant programınızı hazırlar, gün içi düzeltme fırsatlarını izler ve iki kalemi yürürlükteki formül ve fiyat kaynağı etiketiyle ayrı ayrı raporlar. Kural motoru tarihlidir: her teslim saati o tarihte yürürlükte olan kuralla hesaplanır; 1 Ocak 2027'den itibaren geçerli kurallar (Karar 15046) kural sicilindedir. 15 dakikalık uzlaştırma, DUY geçici madde 40 uyarınca 1 Ocak 2028'den önce başlamaz; program ve arşiv saatliktir.</p>
-        <div className="vt-izgara">
+        <div className="vt-izgara vt-izgara--5">
           {KARTLAR.map((k) => (
             <article key={k.ad} className="vt-kart">
               <Ikon ad={k.ikon} sinif="vt-kart__ikon" />

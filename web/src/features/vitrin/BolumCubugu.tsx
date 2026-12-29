@@ -3,7 +3,7 @@ import { BOLUMLER, YONTEM_BOLUMLERI } from "./bolumler";
 import { CAGRI_KISA } from "./eylem";
 
 /** Alt gezinme çubuğu (29.12.2026 Solargis katmanı): referansın ürün sayfalarındaki ikinci çubuk — beyaz, 52 px, altında
- *  1 px çizgi; solda sayfa künyesi, sağda bölüm çapaları ve çağrı. Üst çubuk kaydırınca gider; bu çubuk sayfanın üstüne
+ *  1 px çizgi; solda sayfa künyesi (marka ve sayfa adı tek taban çizgisinde, bağlantılarla aynı dikey eksende), sağda bölüm çapaları ve çağrı. Üst çubuk kaydırınca gider; bu çubuk sayfanın üstüne
  *  yapışır (≥ 1024 px). Dar ekranda gizlenir: orada üst çubuk yapışıktır ve çapalar çekmecededir.
  *  Scroll-spy aktif bölümü turuncu işaretler. IO yoksa işaretleme yapılmaz ve çubuk düz bağlantı listesi gibi davranır. */
 export function BolumCubugu({ kip }: { kip: "ana" | "yontem" }) {
