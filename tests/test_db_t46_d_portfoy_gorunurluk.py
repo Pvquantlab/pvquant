@@ -32,6 +32,7 @@ from pvquant.services import api_anahtar_service as ak
 from pvquant.services import portfoy_varlik_service as pv
 from pvquant.services import tl_dusum
 from pvquant.services import yanit_onbellegi as yo
+from pvquant.yetki import tl_rolu
 
 TZ = "Europe/Istanbul"
 BUGUN = date(2026, 9, 11)
@@ -297,7 +298,11 @@ def test_db_d2_her_rol_kendi_kurulusunun_liste_toplam_sayac_ve_sayfalarini_gorur
             assert sp["ozet"]["saat"] == 24 and sp["ozet"]["gerceklesen"]["mwh"] == pytest.approx(k["olcum_mwh_10_eylul"], abs=0.002)        # toplam = kendi ölçümlerinin toplamı
             ds_ = c.get(f"/v1/portfoyler/{k['pid']}/dsg?donem=2026-09-10&bugun=2026-09-11").json()
             dag = ds_["perspektifler"]["sozlesmesel"]
-            assert ds_["santral"] == 3 and ds_["hesaba_giren"] == 3 and sum(s["grup_payi_tl"] for s in dag["satirlar"]) == pytest.approx(ds_["dsg"]["edt_grup_tl"], abs=0.05)
+            assert ds_["santral"] == 3 and ds_["hesaba_giren"] == 3
+            if tl_rolu(rol):   # R4 (kalan izleyici TL yüzeyleri): tutarlar yalnız Editör / Yöneticide; izleyicide dağılımın satırları durur, tutarı boştur
+                assert sum(s["grup_payi_tl"] for s in dag["satirlar"]) == pytest.approx(ds_["dsg"]["edt_grup_tl"], abs=0.05) and "tl_gizli" not in ds_
+            else:
+                assert ds_["tl_gizli"] is True and ds_["dsg"]["edt_grup_tl"] is None and all(s["grup_payi_tl"] is None for s in dag["satirlar"])
             assert sorted(s["santral"] for s in dag["satirlar"]) == ["GES A", "GES B", "GES C"]
             # sayfalama: n=1, n=2 ve tümü — hep aynı kuruluşun kayıtları, en yeni önce, sayfalar birbirinin ön eki
             tum = c.get(f"/v1/portfoyler/{k['pid']}/gecmis?n=100").json()["kayitlar"]; db = _kayitlar_db(k["tid"], k["pid"])
@@ -313,7 +318,8 @@ def test_db_d2_her_rol_kendi_kurulusunun_liste_toplam_sayac_ve_sayfalarini_gorur
             sonuc[ad] = {"gerceklesen": sp["ozet"]["gerceklesen"]["mwh"], "edt": ds_["dsg"]["edt_grup_tl"], "kurulu": gj["kpi"]["kurulu_mw"]}
     finally:
         api_main.app.dependency_overrides.clear()
-    assert sonuc["y"]["kurulu"] == pytest.approx(2 * sonuc["x"]["kurulu"]) and sonuc["x"]["gerceklesen"] != sonuc["y"]["gerceklesen"] and sonuc["x"]["edt"] != sonuc["y"]["edt"]
+    assert sonuc["y"]["kurulu"] == pytest.approx(2 * sonuc["x"]["kurulu"]) and sonuc["x"]["gerceklesen"] != sonuc["y"]["gerceklesen"]
+    assert (sonuc["x"]["edt"] != sonuc["y"]["edt"]) if tl_rolu(rol) else (sonuc["x"]["edt"] is None and sonuc["y"]["edt"] is None)   # R4: izleyicide iki kuruluşta da tutar yok
 
 
 def test_db_d2_onbellek_kurulus_ve_rol_sinifina_gore_ayrik_sira_bagimsiz(iki_kurulus, monkeypatch, tmp_path):
