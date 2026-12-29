@@ -293,6 +293,36 @@ def tl_gizle(govde: dict) -> dict:
     return {**govde, "finans": f}
 
 
+_KART_SIRASI = ("bugun", "yarin", "riskler", "finans")
+
+
+def pencere_tazele(govde: dict, simdi: dt.datetime | None = None) -> dict:
+    """ÖNBELLEKTEN dönen Genel bakış gövdesinin «Yarın programı» kartını o anki bildirim penceresiyle (14:00–15:30) yeniden kurar; KOPYA
+    döner, girdi DEĞİŞMEZ (önbellekteki gövde bütün isteklerce paylaşılır). Canlı bulgu (29.12.2026): gövde 15 dk saklanırken «bildirim saati
+    açık, N dk kaldı» sayacı ve 15:30 eşiğine bağlı durum / eylem üretildiği anda donuyordu; KGÜP sayfasının adım hattı da aynı yanıtı okur.
+    Yenilenen: pencere (durum, kalan dakika), ona bağlı adımlar (program dosyası, bildirim beyanı), kartın durumu / etiketi / nedeni / eylemi ve
+    sayfanın genel hükmü. Kural tekrar yazılmaz: `durum_sozlugu.kgup_pencere_tazele` + `program_zinciri` — sonuç aynı anda üretilen gövdeyle
+    aynıdır. Dokunulmayan: program sayısı, öteki kartlar. Aynen dönen gövde: program / pencere taşımayan; penceresi zaten güncel olan; teslim
+    günü değişmiş olan (gece yarısı — o gövdenin tamamı eskidir, pencere tek başına yeni güne taşınmaz)."""
+    yarin = govde.get("yarin") if isinstance(govde, dict) else None
+    kg = yarin.get("program") if isinstance(yarin, dict) else None
+    eski = kg.get("pencere") if isinstance(kg, dict) else None
+    if not isinstance(eski, dict) or not eski.get("durum"):
+        return govde
+    from pvquant.ext.turkiye import kgup as _kgup
+    pencere = _kgup.teslim_durumu(pd.Timestamp(simdi or dt.datetime.now(dt.timezone.utc)))
+    if pencere == eski or pencere.get("hedef_gun") != eski.get("hedef_gun"):
+        return govde
+    kg, eylem = program_zinciri({"boyutlar": {"kgup": ds.kgup_pencere_tazele(kg, pencere)}})
+    kart = {**yarin, **_kart(kg["durum"], kg["neden"], etiket=(PROGRAM_HAZIR_ETIKET if kg["durum"] == "saglikli" else None)), "program": kg, "eylem": eylem}
+    yeni = {**govde, "yarin": kart}
+    durumlar = {k: yeni[k]["durum"] for k in _KART_SIRASI if isinstance(yeni.get(k), dict) and yeni[k].get("durum")}
+    if isinstance(govde.get("genel"), dict):
+        genel = ds.en_kotu(list(durumlar.values()))
+        yeni["genel"] = {**govde["genel"], "durum": genel.value, "etiket": ds.etiket(genel), "eylem_gereken": [k for k, d in durumlar.items() if d in ("kritik", "dikkat")]}
+    return yeni
+
+
 def ozet(tenant_id, plant: dict, simdi: dt.datetime | None = None, program_onizleme: dict | None = None) -> dict:
     from pvquant.services import forecast_service as fs
     from pvquant.services import hizmet_sagligi_service as hs_srv

@@ -270,6 +270,23 @@ def kgup_durumu(yukumlu: bool | None, kesim_oncesi_kosu, oneri_surum: int | None
     return _sonuc(genel, neden, adimlar=adimlar, eksik=eksik, pencere=p, dogrulanmayan=["kabul"])
 
 
+_KGUP_HESAPLANAN_EKSIK = ("kesim_oncesi_tahmin", "bildirim_beyani")   # kgup_durumu'nun kendi eklediği eksikler; kalanı çağıranın verdiğidir
+
+
+def kgup_pencere_tazele(kg: dict, pencere: dict | None) -> dict:
+    """SAKLANMIŞ bir KGÜP hükmünü (önbellekteki yanıtın içinden) yeni bildirim penceresiyle yeniden kurar; YENİ sözlük döner, girdi değişmez.
+    Kural burada tekrar YAZILMAZ: girdiler saklanan adımlardan okunur (tahmin zamanı, öneri sürümü, beyan zamanı, çağıranın eksikleri) ve hüküm
+    yine `kgup_durumu`ndan çıkar — sonuç, aynı anda sıfırdan üretilenle birebir aynıdır. Yükümlülüğü belirsiz / olmayan santralde (adım yok)
+    hüküm pencereye bağlı değildir: yalnız pencere yenilenir."""
+    p = dict(pencere or {})
+    adimlar = kg.get("adimlar")
+    if not adimlar:
+        return {**kg, "pencere": p}
+    tamam = lambda a: a if a.get("durum") == Durum.SAGLIKLI.value else {}   # noqa: E731 — yalnız tamamlanmış adım girdi taşır
+    return kgup_durumu(True, tamam(adimlar["tahmin"]).get("en_yeni_kayit"), tamam(adimlar["hazirlik"]).get("surum"), tamam(adimlar["bildirim"]).get("en_yeni_kayit"), p,
+                       eksik=[e for e in (kg.get("eksik") or []) if e not in _KGUP_HESAPLANAN_EKSIK])
+
+
 def mutabakat_durumu(donem: str, bildirim_var: bool, nihai_var: bool, bugun: dt.date, on_tarih: dt.date, nihai_tarih: dt.date, *,
                      segment_var: bool = True, sayac_son=None, fem_kayitli: bool | None = None, simdi: dt.datetime | None = None,
                      muhatap: str | None = None, kesinlik: str | None = None, muhatap_etiketi: str | None = None, bildirim_not: str | None = None,

@@ -727,11 +727,14 @@ def sozluk_durum(claims=Depends(gecerli_kullanici)):
 @app.get("/v1/plants/{plant_id}/genel-bakis")
 def genel_bakis(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «genel-bakis» + değişim damgası; üretici aşağıda."""
+    from pvquant.services import genel_bakis_service
     govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, "genel-bakis", lambda: _genel_bakis_uret(plant_id=plant_id, claims=claims))
+    # Zamana bağlı tek kısım (bildirim saati sayacı ve 15:30 eşiğine bağlı durum / eylem) önbellekten SONRA, KOPYA üzerinde her istekte yenilenir:
+    # saklanan gövde üretildiği andaki pencereyi taşır (canlı bulgu 29.12.2026: 15:09'da «34 dk kaldı»). KGÜP önizleme ucundaki `teslim` ile aynı kural (`kgup_dosyasi`).
+    govde = genel_bakis_service.pencere_tazele(govde)
     if tl_gorur(claims):
         return govde
-    from pvquant.services import genel_bakis_service   # Rapor Faz 0 (R4): önbellek roller arasında ortaktır; izleyiciye tutarlar düşülmüş KOPYA döner
-    return genel_bakis_service.tl_gizle(govde)
+    return genel_bakis_service.tl_gizle(govde)   # Rapor Faz 0 (R4): önbellek roller arasında ortaktır; izleyiciye tutarlar düşülmüş KOPYA döner
 
 def _genel_bakis_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     """v2.608 (Faz 5 F5-B): Genel bakış — dört iş sorusu, dört kart (bugün / yarının programı / açık riskler / finansal durum). Mevcut servisleri
