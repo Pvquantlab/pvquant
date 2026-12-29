@@ -184,13 +184,23 @@ test("ürün görselleri: raster ve video yok; her pano «Örnek santral görün
   const g = oku("UrunGorselleri.tsx");
   assert.match(g, /const ORNEK = "Örnek santral görünümü";/);
   assert.match(g, /<span className="vt-cip">\{ORNEK\}<\/span>/);
-  assert.deepEqual([(g.match(/<PanoUst /g) ?? []).length, (g.match(/<GrafikPano /g) ?? []).length, (g.match(/<figure className="vt-pano/g) ?? []).length], [3, 3, 5], "beş panonun beşi de etiketli üst satırı kullanır (ikisi doğrudan, üçü GrafikPano üzerinden)");
+  assert.deepEqual([(g.match(/<PanoUst /g) ?? []).length, (g.match(/<GrafikPano /g) ?? []).length, (g.match(/<figure className="vt-pano/g) ?? []).length], [4, 2, 5], "beş panonun beşi de etiketli üst satırı kullanır (üçü doğrudan, ikisi GrafikPano üzerinden)");
+  // «Program ve gerçekleşen» panosu temsili günle çizilir ve bunu künyede ve notta söyler; tarihli ölçüm izlenimi vermez
+  const sapmaPano = g.slice(g.indexOf("export function SapmaGorsel"), g.indexOf("export function RaporGorsel"));
+  assert.match(sapmaPano, /<PanoUst ad="Program ve gerçekleşen" alt=\{`\$\{TEMSILI_GUN\} · temsili gün · kurulu güce oran, %`\} \/>/);
+  assert.match(sapmaPano, /temsili gündür; gerçek santral verisi ya da doğruluk sonucu değildir\./);
+  assert.doesNotMatch(sapmaPano, /NUMUNE_TARIH|numuneGun/, "temsili pano gerçek koşu tarihini taşımaz");
   assert.match(g, /canlı panel çıktısı ya da doğruluk sonucu değildir/);
   assert.match(g, /from "\.\/numuneGun"/);
   assert.doesNotMatch(yorumsuz(g), /\d+[.,]\d+|TL|₺/, "panolarda elle yazılmış değer ya da tutar yok");
   const grafik = oku("Grafik.tsx");
   assert.match(grafik, /role="img"/);
   assert.match(grafik, /Örnek santral görünümüdür; canlı panel çıktısı ya da sonuç değildir\./);
+  assert.match(grafik, /Temsili örnektir; gerçek santral verisi, canlı panel çıktısı ya da sonuç değildir\./);
+  // sapma grafiği: program ve gerçekleşen İKİSİ DE saatlik basamak; fark bloğu ikisinin arasında (eğri bloğun içinden geçmez)
+  assert.match(grafik, /\{temsili && <path className="vt-egri vt-egri--program" d=\{adimYolu\(temsili\.map\(\(p\) => \[p\.saat, p\.program\] as const\)\)\} \/>\}/);
+  assert.match(grafik, /\{temsili && <path className="vt-egri vt-egri--gercek vt-egri--adim" d=\{adimYolu\(temsili\.map\(\(p\) => \[p\.saat, p\.gercek\] as const\)\)\} \/>\}/);
+  assert.match(grafik, /\{tur === "tahmin" && <path className="vt-egri vt-egri--gercek" d=\{cizgiYolu\(gun, "gercek"\)\} \/>\}/, "yumuşak gerçekleşen eğrisi yalnız tahmin grafiğinde");
   // hero durumsuz: kabukta ve React'te aynı çizilir
   assert.doesNotMatch(oku("Hero.tsx"), /useEffect|useState|window\./);
   assert.match(oku("Hero.tsx"), /<HeroPano \/>/);

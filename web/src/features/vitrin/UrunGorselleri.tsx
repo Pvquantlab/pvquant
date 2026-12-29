@@ -1,4 +1,5 @@
 import { numuneGun, NUMUNE_TARIH } from "./numuneGun";
+import { TEMSILI_GUN } from "./temsiliGun";
 import { yuzde1 } from "./egri";
 import { Grafik, Lejant, type GrafikTuru } from "./Grafik";
 import { Ikon } from "./Ikon";
@@ -81,15 +82,19 @@ export function ProgramGorsel() {
   );
 }
 
-/** Uzlaştırma kalemleri: program ↔ gerçekleşen farkı + iki ayrı kalem (tutar gösterilmez). */
+/** Uzlaştırma kalemleri: saatlik program ↔ saatlik gerçekleşen farkı + iki ayrı kalem (tutar gösterilmez).
+ *  Bu pano TEMSİLİ günle çizilir (temsiliGun.ts; ölçüm değildir): künye «temsili gün» der, yıl yazmaz; altındaki not açıkça söyler. */
 export function SapmaGorsel() {
   return (
     <figure className="vt-pano">
-      <GrafikPano tur="sapma" ad="Program ve gerçekleşen" />
+      <PanoUst ad="Program ve gerçekleşen" alt={`${TEMSILI_GUN} · temsili gün · kurulu güce oran, %`} />
+      <Lejant tur="sapma" />
+      <Grafik tur="sapma" />
       <dl className="vt-kalemler">
         <div className="vt-kalem"><dt>EDT</dt><dd>Enerji dengesizlik tutarı<span>ayrı kalem · kural ve fiyat kaynağı etiketli</span></dd></div>
         <div className="vt-kalem"><dt>KÜPST</dt><dd>KGÜP sapma tutarı<span>ayrı kalem · kural ve fiyat kaynağı etiketli</span></dd></div>
       </dl>
+      <figcaption className="vt-pano__not">Saatlik farkın nasıl okunduğunu gösteren temsili gündür; gerçek santral verisi ya da doğruluk sonucu değildir.</figcaption>
     </figure>
   );
 }

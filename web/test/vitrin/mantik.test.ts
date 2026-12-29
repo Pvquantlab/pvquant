@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { numuneGun, NUMUNE_TARIH } from "../../src/features/vitrin/numuneGun.ts";
-import { EGRI_H, EGRI_W, bantYolu, basamakYolu, cizgiYolu, sapmaYollari, xSaat, yOran, yuzde1 } from "../../src/features/vitrin/egri.ts";
+import { temsiliGun, TEMSILI_GUN } from "../../src/features/vitrin/temsiliGun.ts";
+import { EGRI_H, EGRI_W, adimYolu, bantYolu, basamakYolu, cizgiYolu, farkBloklari, xSaat, yOran, yuzde1 } from "../../src/features/vitrin/egri.ts";
 import { ROLLER, olcekCoz } from "../../src/features/vitrin/basvuruAlan.ts";
 import { ADIMLAR, METRIKLER, KISA_TANIMLAR, YONTEM_KAPANIS, KVKK } from "../../src/features/vitrin/yontem-metni.ts";
 
@@ -25,7 +26,10 @@ test("örnek gün (01.10 koşusu) tutarlı: P10 ≤ P50 ≤ P90 < AC tavanı, sa
 test("eğri yolları yalnız örnek günden türetilir: çizim alanının dışına taşmaz, sayı üretmez", () => {
   const gun = numuneGun();
   const sayilar = (yol: string) => (yol.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-  for (const yol of [cizgiYolu(gun, "p50"), cizgiYolu(gun, "gercek"), bantYolu(gun), basamakYolu(gun), sapmaYollari(gun).eksik]) {
+  const temsili = temsiliGun();
+  const fark = farkBloklari(temsili);
+  const programAdim = adimYolu(temsili.map((p) => [p.saat, p.program] as const)), gercekAdim = adimYolu(temsili.map((p) => [p.saat, p.gercek] as const));
+  for (const yol of [cizgiYolu(gun, "p50"), cizgiYolu(gun, "gercek"), bantYolu(gun), basamakYolu(gun), programAdim, gercekAdim, fark.eksik, fark.fazla]) {
     assert.ok(yol.startsWith("M"), yol.slice(0, 20));
     for (const v of sayilar(yol)) assert.ok(v >= -0.5 && v <= Math.max(EGRI_W, EGRI_H) + 0.5, `alan dışı koordinat ${v}`);
   }
@@ -34,10 +38,48 @@ test("eğri yolları yalnız örnek günden türetilir: çizim alanının dış�
   // öğlen okuması: hero panosundaki üç değer bu saatin örnek gün değerleridir
   const ogle = gun.find((p) => p.saat === 12)!;
   assert.deepEqual([yuzde1(ogle.p50), yuzde1(ogle.gercek), yuzde1(ogle.p10), yuzde1(ogle.p90)], ["%72,4", "%73,5", "%20,6", "%85,8"]);
-  // eksik ve fazla üretim çubukları birlikte bütün farklı saatleri kapsar
-  const s = sapmaYollari(gun);
-  const kutu = (yol: string) => (yol.match(/Z/g) ?? []).length;
-  assert.equal(kutu(s.eksik) + kutu(s.fazla), gun.filter((p) => p.gercek !== p.p50).length);
+  // basamak yolu saat başlarında kırılır: yalnız yatay (H) ve dikey (V) parçalar, eğik parça yok
+  assert.match(programAdim, /^M[\d.]+,[\d.]+( H[\d.]+| V[\d.]+)+$/);
+  assert.equal(basamakYolu(gun), adimYolu(gun.map((p) => [p.saat, p.p50] as const)));
+  // saatlik fark blokları iki basamağın ARASINA tam oturur: saat diliminin tam genişliği, üst ve alt kenar iki basamak değeri
+  const kutular = (yol: string) => [...yol.matchAll(/M([\d.]+),([\d.]+) H([\d.]+) V([\d.]+) H([\d.]+) Z/g)].map((m) => m.slice(1).map(Number));
+  const eksik = kutular(fark.eksik), fazla = kutular(fark.fazla);
+  assert.equal(eksik.length + fazla.length, temsili.filter((p) => p.gercek !== p.program).length);
+  const yakin = (a: number, b: number) => Math.abs(a - b) < 0.06;
+  for (const [liste, altinda] of [[eksik, true], [fazla, false]] as const) {
+    for (const [x0, ust, x1, alt, x0b] of liste) {
+      const p = temsili.find((t) => yakin(xSaat(t.saat), x0))!;
+      assert.ok(p && yakin(x1, xSaat(p.saat + 1)) && x0b === x0, "blok saat diliminin tam genişliğinde");
+      assert.equal(p.gercek < p.program, altinda);
+      assert.ok(yakin(ust, yOran(Math.max(p.gercek, p.program))) && yakin(alt, yOran(Math.min(p.gercek, p.program))), `saat ${p.saat}: blok iki basamağa oturmuyor`);
+    }
+  }
+});
+
+test("temsili gün (program ve gerçekleşen panosu): 1 Ekim Türkiye güneş öğlenine uygun çan; fark iki yönlü ve ölçülü", () => {
+  const g = temsiliGun();
+  const saat = (s: number) => g.find((p) => p.saat === s)!;
+  assert.equal(TEMSILI_GUN, "1 Ekim");
+  assert.ok(g.every((p, i) => p.program >= 0 && p.program < 1 && p.gercek >= 0 && p.gercek < 1 && (i === 0 || p.saat === g[i - 1].saat + 1)));
+  // güneş fiziği: gün doğumundan önce ve 18:00'den sonra sıfır; tepe 12:00–13:00 diliminde; tepeye kadar artan, sonra azalan
+  for (const s of [5, 6, 18, 19]) assert.deepEqual([saat(s).program, saat(s).gercek], [0, 0], `saat ${s}`);
+  const tepe = g.reduce((a, b) => (b.program > a.program ? b : a));
+  assert.equal(tepe.saat, 12);
+  assert.ok(tepe.program >= 0.8 && tepe.program <= 0.84, `tepe ${tepe.program}`);
+  for (let s = 6; s < 12; s++) assert.ok(saat(s + 1).program > saat(s).program, `sabah artışı ${s}`);
+  for (let s = 12; s < 18; s++) assert.ok(saat(s + 1).program < saat(s).program, `akşam düşüşü ${s}`);
+  assert.ok(saat(7).program >= 0.12 && saat(7).program <= 0.16);
+  assert.ok(saat(8).program >= 0.35 && saat(8).program <= 0.42);
+  assert.ok(saat(17).program >= 0.08 && saat(17).program <= 0.12);
+  // güneş öğleninin iki yanında simetri (akşam ucu gün batımına yakın olduğu için bir saat hariç)
+  for (const k of [1, 2, 3, 4]) assert.equal(saat(12 - k).program, saat(12 + k).program, `simetri ±${k} saat`);
+  // fark: öğleye doğru bulut geçişinde gerçekleşen programın %10–15 altında; öğleden sonra iki saatte %4–7 üstünde; ötekiler küçük
+  const oran = (s: number) => (saat(s).gercek - saat(s).program) / saat(s).program;
+  for (const s of [11, 12]) assert.ok(oran(s) <= -0.1 && oran(s) >= -0.15, `saat ${s}: ${oran(s).toFixed(3)}`);
+  for (const s of [14, 15]) assert.ok(oran(s) >= 0.04 && oran(s) <= 0.07, `saat ${s}: ${oran(s).toFixed(3)}`);
+  for (const s of [7, 8, 9, 10, 13, 16, 17]) assert.ok(Math.abs(saat(s).gercek - saat(s).program) <= 0.0201, `saat ${s}: küçük fark`);   // kayan nokta payı
+  assert.ok(g.every((p) => Math.abs(p.gercek - p.program) <= 0.12), "aşırı büyük sapma yok");
+  assert.ok(g.some((p) => p.gercek < p.program) && g.some((p) => p.gercek > p.program), "hem eksik hem fazla üretim saati var");
 });
 
 test("başvuru alanı: rol sözlüğü sunucuyla aynı; ölçek alanı uydurmadan çözülür", () => {

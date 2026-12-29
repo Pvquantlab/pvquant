@@ -116,7 +116,9 @@ test("grafik renk sözleşmesi: mavi = tahmin, amber = YALNIZ gerçekleşen üre
   assert.equal(jeton("--vt-tahmin"), "#1F5FAE");
   assert.equal(jeton("--vt-gercek"), "#C27803");
   const gercekKullanan = [...css.matchAll(/([^{}]+)\{[^}]*var\(--vt-gercek\)[^}]*\}/g)].map((m) => m[1].trim()).sort();
-  assert.deepEqual(gercekKullanan, [".vt-egri--gercek", ".vt-im--gercek", ".vt-serit__cubuk"], "amber yalnız gerçekleşen çizgisi, lejant imi ve gerçekleşen çubukları");
+  assert.deepEqual(gercekKullanan, [".vt-egri--fazla", ".vt-egri--gercek", ".vt-im--fazla", ".vt-im--gercek", ".vt-serit__cubuk"], "amber yalnız gerçekleşen üretim: çizgi, lejant imi, gerçekleşen çubukları ve programın üstünde kalan gerçekleşen (fazla üretim) bloğu");
+  assert.match(css, /\.vt-egri--adim \{ stroke-linejoin: miter; stroke-linecap: butt; \}/, "basamak köşeleri keskin");
+  assert.match(css, /\.vt-egri--eksik \{ fill: rgba\(22, 36, 59, \.2\); \}/, "eksik üretim bloğu nötr");
   assert.match(css, /\.vt-egri--tahmin \{ stroke: var\(--vt-tahmin\); stroke-width: 2\.25; \}/);
   assert.match(css, /\.vt-egri--bant \{ fill: var\(--vt-bant-dolgu\); \}/);
   for (const m of css.matchAll(/\.vt-(egri|im)--[\w-]+ \{[^}]*\}/g)) assert.doesNotMatch(m[0], /--vt-turuncu|--vt-gunes/, m[0]);

@@ -52,26 +52,33 @@ export function bantYolu(g: readonly EgriNoktasi[]): string {
   return `M${f(ust[0][0])},${f(ust[0][1])}` + monotonC(ust) + ` L${f(alt[0][0])},${f(alt[0][1])}` + monotonC(alt) + " Z";
 }
 
-/** Saatlik program basamakları: her saat dilimi boyunca tahminin beklenen değeri (yatay), saat başında dikey geçiş. */
-export function basamakYolu(g: readonly EgriNoktasi[]): string {
+/** Saatlik değer basamağı (genel): her saat dilimi boyunca değer yatay, saat başında dikey geçiş. Girdi [saat, oran]. */
+export function adimYolu(d: readonly (readonly [saat: number, oran: number])[]): string {
   let yol = "";
-  g.forEach((p, i) => {
-    const y = f(yOran(p.p50));
-    yol += i === 0 ? `M${f(xSaat(p.saat))},${y}` : ` V${y}`;
-    yol += ` H${f(xSaat(p.saat + 1))}`;
+  d.forEach(([saat, oran], i) => {
+    const y = f(yOran(oran));
+    yol += i === 0 ? `M${f(xSaat(saat))},${y}` : ` V${y}`;
+    yol += ` H${f(xSaat(saat + 1))}`;
   });
   return yol;
 }
 
-/** Saatlik sapma çubukları (gerçekleşen − program): eksik üretim ve fazla üretim ayrı yol; boşluk 12 birim. */
-export function sapmaYollari(g: readonly EgriNoktasi[]): { eksik: string; fazla: string } {
+/** Saatlik program basamakları: her saat dilimi boyunca tahminin beklenen değeri (yatay), saat başında dikey geçiş. */
+export function basamakYolu(g: readonly EgriNoktasi[]): string {
+  return adimYolu(g.map((p) => [p.saat, p.p50] as const));
+}
+
+/** Saatlik fark blokları (gerçekleşen − program): her saat diliminde İKİ BASAMAK ARASINDAKİ dikdörtgen, dilimin tam
+ *  genişliğinde — blok üstte ve altta iki basamak çizgisine tam oturur (çizgi bloğun içinden çapraz geçmez).
+ *  Eksik üretim (gerçekleşen < program) ve fazla üretim (gerçekleşen > program) ayrı yol; eşit saatte blok yok. */
+export function farkBloklari(d: readonly { saat: number; program: number; gercek: number }[]): { eksik: string; fazla: string } {
   let eksik = "", fazla = "";
-  for (const p of g) {
-    if (p.gercek === p.p50) continue;
-    const x0 = xSaat(p.saat) + 6, x1 = xSaat(p.saat + 1) - 6;
-    const ust = Math.min(yOran(p.gercek), yOran(p.p50)), alt = Math.max(yOran(p.gercek), yOran(p.p50));
+  for (const p of d) {
+    if (p.gercek === p.program) continue;
+    const x0 = xSaat(p.saat), x1 = xSaat(p.saat + 1);
+    const ust = Math.min(yOran(p.gercek), yOran(p.program)), alt = Math.max(yOran(p.gercek), yOran(p.program));
     const kutu = `M${f(x0)},${f(ust)} H${f(x1)} V${f(alt)} H${f(x0)} Z `;
-    if (p.gercek < p.p50) eksik += kutu; else fazla += kutu;
+    if (p.gercek < p.program) eksik += kutu; else fazla += kutu;
   }
   return { eksik: eksik.trim(), fazla: fazla.trim() };
 }

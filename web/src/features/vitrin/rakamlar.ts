@@ -4,9 +4,9 @@
  *   - ALARM_*: alarm_service (iki varsayılan kural + EK_KURALLAR); KURAL_SICILI_KAYDI: ext/turkiye/kural_sicili.SICIL.
  *  Alarm ve sicil adetlerini tests/test_mkt01_vitrin_rakamlari.py koda karşı bekçiler; test adetleri bekçilenmez (bir test
  *  kendi takımının toplamını sayamaz) — kanıt, teslim raporundaki koşu çıktısıdır. */
-export const SAYIM_TARIHI = "29.12.2026";
+export const SAYIM_TARIHI = "30.12.2026";
 export const TEST_MOTOR = 4256;
-export const TEST_ARAYUZ = 717;
+export const TEST_ARAYUZ = 718;
 export const ALARM_VARSAYILAN = 2;
 export const ALARM_SECILEBILIR = 14;
 export const KURAL_SICILI_KAYDI = 71;

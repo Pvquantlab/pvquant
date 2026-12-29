@@ -162,6 +162,7 @@
 .vt-im--program { border-top: 2px dashed #5B6679; border-radius: 0; }
 .vt-im--bant { height: 10px; border: 0; background: rgba(31, 95, 174, .24); }
 .vt-im--eksik { height: 10px; border: 0; background: rgba(22, 36, 59, .22); }
+.vt-im--fazla { height: 10px; border: 0; background: var(--vt-gercek); opacity: .36; }
 .vt-grafik { margin-top: 10px; padding: 8px 6px 26px 32px; }
 .vt-grafik__alan { position: relative; height: 224px; }
 .vt-grafik--kucuk .vt-grafik__alan { height: 148px; }
@@ -176,9 +177,10 @@
 .vt-egri--bant { fill: var(--vt-bant-dolgu); }
 .vt-egri--tahmin { stroke: var(--vt-tahmin); stroke-width: 2.25; }
 .vt-egri--gercek { stroke: var(--vt-gercek); stroke-width: 2.5; }
-.vt-egri--program { stroke: #5B6679; stroke-width: 1.75; stroke-dasharray: 5 4; stroke-linecap: butt; }
-.vt-egri--eksik { fill: rgba(22, 36, 59, .18); }
-.vt-egri--fazla { fill: rgba(31, 95, 174, .3); }
+.vt-egri--program { stroke: #5B6679; stroke-width: 1.75; stroke-dasharray: 5 4; stroke-linecap: butt; stroke-linejoin: miter; }
+.vt-egri--adim { stroke-linejoin: miter; stroke-linecap: butt; }
+.vt-egri--eksik { fill: rgba(22, 36, 59, .2); }
+.vt-egri--fazla { fill: var(--vt-gercek); fill-opacity: .34; }
 .vt-okuma { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.45fr); gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--vt-cizgi); }
 .vt-okuma__oge { display: flex; flex-direction: column; }
 .vt-okuma__oge dt { font-size: 12.5px; line-height: 18px; color: var(--vt-ikincil); }
