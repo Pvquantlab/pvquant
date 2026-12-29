@@ -143,11 +143,21 @@ test("hafiflik: vitrinde video, raster ve illüstrasyon yok; ilk ekran durumsuz;
   const fontBoy = dosyalar.filter((d) => /plex-sans-(latin|tr)-(400|600|700)\.woff2$/.test(d)).reduce((t, d) => t + statSync(d).size, 0);
   assert.ok(fontBoy < 90_000, `ilk ekran için ön yüklenen altı yazı tipi dosyası ${fontBoy} bayt`);
   assert.equal(existsSync(new URL("../../public/vitrin/og.png", import.meta.url)), true);
-  // hero ve rakam bandı durumsuz: kabuk (derlemede HTML) ile React aynı çizer
-  for (const ad of ["Hero.tsx", "RakamBandi.tsx", "UrunGorselleri.tsx", "Grafik.tsx"]) assert.doesNotMatch(oku(`../../src/features/vitrin/${ad}`), /useEffect|useState|useRef|window\.|document\./, `${ad}: durum ya da tarayıcı nesnesi`);
-  // kaydırma canlandırması yok: içerik hiçbir koşulda gizli başlamaz
+  // hero, rakam bandı ve pano dosyaları durumsuz: kabuk (derlemede HTML) ile React aynı çizer
+  for (const ad of ["Hero.tsx", "RakamBandi.tsx", "UrunGorselleri.tsx", "grafikler/Cizimler.tsx"]) assert.doesNotMatch(oku(`../../src/features/vitrin/${ad}`), /useEffect|useState|useRef|window\.|document\./, `${ad}: durum ya da tarayıcı nesnesi`);
+  // canlı grafiklerin durumu tek kancada toplanır; ilk karesi eksiksiz görünümdür (kabuk = React'in ilk karesi) ve tarayıcı
+  // nesnelerine yalnız etki içinde dokunur (sunucuda çizilebilir). Çizim ve model dosyaları saf kalır.
+  const kanca = oku("../../src/features/vitrin/grafikler/useCanliOynatma.ts");
+  assert.match(kanca, /useState<OynatmaDurumu>\(TAM_DURUM\)/);
+  assert.match(kanca, /useLayoutEffect\(\(\) => \{/);
+  for (const ad of ["gorunum.ts", "olcek.ts", "oynatma.ts", "temsiliVeri.ts", "bicim.ts"]) assert.doesNotMatch(oku(`../../src/features/vitrin/grafikler/${ad}`), /window\.|document\.|requestAnimationFrame|from "react"/, `${ad}: saf modül`);
+  assert.equal((oku("../../src/features/vitrin/grafikler/Tuval.tsx").match(/useCanliOynatma\(/g) ?? []).length + (oku("../../src/features/vitrin/grafikler/HeroKonsol.tsx").match(/useCanliOynatma\(/g) ?? []).length, 2, "kanca iki yerde: ürün panosu ve hero konsolu");
+  // CSS canlandırması yok: içerik hiçbir koşulda gizli başlamaz; grafiğin hareketi tek requestAnimationFrame saatindedir
+  // (ekran dışında durur, hareket azaltma tercihinde hiç çalışmaz — grafik-oynatma testi)
   const css = oku("../../src/features/vitrin/vitrin.css");
   assert.doesNotMatch(css, /data-canlan|is-bekliyor|@keyframes|animation:/);
+  // dış grafik kütüphanesi vitrine girmez (panelin echarts'ı ayrı tembel parçadadır)
+  for (const d of dosyalar.filter((x) => /\.tsx?$/.test(x))) assert.doesNotMatch(readFileSync(d, "utf8"), /from "(echarts|chart\.js|recharts|d3)[^"]*"/, d);
   for (const d of dosyalar.filter((x) => /\.tsx$/.test(x))) assert.doesNotMatch(readFileSync(d, "utf8"), /data-canlan/, d);
   assert.match(css, /@media \(pointer: fine\) \{\n\s*\.vt \.vt-kabuk-dolgu \{ height: 100vh; \}\n\}/);
   assert.ok(oku("../../src/features/vitrin/VitrinKabugu.tsx").includes('className="vt-kabuk-dolgu"'));

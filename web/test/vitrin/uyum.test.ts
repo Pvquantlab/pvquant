@@ -9,7 +9,8 @@ import { KUNYE, KUNYE_ALANLARI, KVKK_AYDINLATMA, MARKA, kunyeSatirlari } from ".
 const KOK = new URL("../../src/features/vitrin/", import.meta.url);
 const oku = (ad: string) => readFileSync(new URL(ad, KOK), "utf8");
 const yorumsuz = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");
-const kaynaklar = readdirSync(KOK).filter((a) => /\.(tsx|ts)$/.test(a));
+/** Kök + canlı grafik katmanı (grafikler/): şerit etiketleri ve ekran okuyucu metinleri de görünür yüzeydir. */
+const kaynaklar = [...readdirSync(KOK).filter((a) => /\.(tsx|ts)$/.test(a)), ...readdirSync(new URL("grafikler/", KOK)).filter((a) => /\.(tsx|ts)$/.test(a)).map((a) => `grafikler/${a}`)];
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 /** Görünür yüzey: yorumları atılmış bütün vitrin kaynakları + index.html (başlık ve paylaşım kartı metinleri). */
 const yuzey: readonly (readonly [string, string])[] = [...kaynaklar.map((k) => [k, yorumsuz(oku(k))] as const), ["index.html", html.replace(/<!--[\s\S]*?-->/g, "").replace(/<script>[\s\S]*?<\/script>/g, "")]];
@@ -115,12 +116,12 @@ test("standart atfı yalnız teknik performans ölçütü bağlamında; finansma
 
 test("kanıtsız yüzde, kazanç vaadi, sağlayıcı adı, müşteri logosu ve alıntı yok", () => {
   const YASAK = [/\bceza/i, /tasarruf/i, /teminat/i, /garanti/i, /şablonuna uygun/i, /her gün TL/i, /rakiplerde yok/i, /kaç TL/i, /kurtar(ılan|dı|ır)/i,
-    /en doğru|en iyi tahmin|sektörün en|lider|bir numara/i, /daha az (hata|sapma|dengesizlik)/i, /gelir(inizi)? art/i, /maliyet(inizi)? (düşür|azalt)/i];
+    /en doğru|en iyi tahmin|sektörün en|\blider|bir numara/i, /daha az (hata|sapma|dengesizlik)/i, /gelir(inizi)? art/i, /maliyet(inizi)? (düşür|azalt)/i];
   for (const [ad, metin] of yuzey) {
     for (const d of YASAK) assert.doesNotMatch(metin, d, `${ad}: ${d}`);
     assert.doesNotMatch(metin, /referans(larımız)? müşteri|müşterilerimiz|bize güvenen|logo (duvar|bant|şerid)|müşteri logo|yıldız|“[^”]{20,}”\s*—/i, `${ad}: müşteri iması`);
-    // yüzde yalnız yöntem tanımındaki eşiklerde (yontem-metni.ts) ve hesaplanan örnek gün değerlerinde (yuzde1) bulunur
-    if (ad !== "yontem-metni.ts" && ad !== "egri.ts") assert.doesNotMatch(metin.replace(/rootMargin: "[^"]*"/g, "").replace(/ % \d/g, ""), /%\s?\d|\d\s?%|yüzde \d/, `${ad}: elle yazılmış yüzde`);   // gözlemci kenar payı ve kalan işleci görünür metin değil
+    // yüzde yalnız yöntem tanımındaki eşiklerde (yontem-metni.ts) bulunur; grafik değerleri temsili veriden biçimlenir (grafikler/bicim.ts)
+    if (ad !== "yontem-metni.ts") assert.doesNotMatch(metin.replace(/rootMargin: "[^"]*"/g, "").replace(/ % \d/g, ""), /%\s?\d|\d\s?%|yüzde \d/, `${ad}: elle yazılmış yüzde`);   // gözlemci kenar payı ve kalan işleci görünür metin değil
   }
   assert.deepEqual([...yorumsuz(oku("yontem-metni.ts")).matchAll(/%(\d+)/g)].map((m) => m[1]).sort(), ["100", "2", "2", "80"], "yöntem metnindeki yüzdeler yalnız tanım eşikleri");
 });
@@ -192,4 +193,27 @@ test("paylaşım kartı: görsel adresi mutlak, dosya 1200 × 630 PNG; başlık 
   assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
   assert.ok(png.length < 400_000, `paylaşım kartı ${png.length} bayt`);
+});
+
+test("canlı grafikler: temsili veri her yüzeyde söylenir; doğruluk iddiası, iç terim ve başka ürün adı yok", () => {
+  const grafik = yuzey.filter(([ad]) => ad.startsWith("grafikler/") || ad === "UrunGorselleri.tsx" || ad === "Hero.tsx");
+  assert.ok(grafik.length >= 10, `${grafik.length} dosya`);
+  for (const [ad, metin] of grafik) {
+    for (const p of parcalar(metin)) {
+      assert.doesNotMatch(p, /\bP(10|50|90)\b|koşu|numune|\bMAE\b|\bRMSE\b|doğruluk|isabet|başarı oranı|hata oranı/i, `${ad}: «${p}»`);
+      assert.doesNotMatch(p, /meteologica|solargis|rüzg[aâ]r|wind|day-ahead|gün öncesi fiyat/i, `${ad}: «${p}»`);
+      assert.doesNotMatch(p, /canlı veri|gerçek zamanlı|anlık üretim|sahadan/i, `${ad}: canlı ölçüm izlenimi «${p}»`);
+    }
+  }
+  // her canlı tuvalin şeridinde «Örnek santral görünümü», her panonun altında ve ekran okuyucu etiketinde temsili veri notu
+  const tuval = oku("grafikler/Tuval.tsx");
+  assert.match(tuval, /export const ORNEK = "Örnek santral görünümü";/);
+  assert.match(tuval, /export const TEMSILI_NOT = "Temsili gündür; gerçek santral verisi değildir\.";/);
+  assert.match(tuval, /<span className="vt-tel__cip">\{ORNEK\}<\/span>/);
+  assert.match(tuval, /aria-label=\{`\$\{ANLATIM\[model\.tur\]\} \$\{KULLANIM\} \$\{TEMSILI_NOT\}`\}/);
+  assert.match(oku("grafikler/HeroKonsol.tsx"), /<figcaption className="vt-konsol__not">Saatlik değerler, kurulu güce oran\. \{TEMSILI_NOT\}<\/figcaption>/);
+  // veri motoru kendini temsili olarak tanıtır ve dış kaynak okumaz (ağ isteği, dosya, tarih damgası yok)
+  const veri = oku("grafikler/temsiliVeri.ts");
+  assert.match(veri, /temsili/i);
+  assert.doesNotMatch(yorumsuz(veri), /fetch\(|import\.meta|Date\.now|new Date|Math\.random/, "veri deterministik: her açılışta aynı günler");
 });

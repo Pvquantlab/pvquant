@@ -1,112 +1,105 @@
-import { numuneGun, NUMUNE_TARIH } from "./numuneGun";
-import { TEMSILI_GUN } from "./temsiliGun";
-import { yuzde1 } from "./egri";
-import { Grafik, Lejant, type GrafikTuru } from "./Grafik";
+import { CanliGrafik, FarkLejanti, ORNEK, TEMSILI_NOT } from "./grafikler/Tuval";
+import { programModeli, sapmaModeli, tahminModeli, type TahminModeli } from "./grafikler/gorunum";
+import { saatAdi, yuzde1 } from "./grafikler/bicim";
+import { GORELI_ADLAR, TESLIM_GUNU, UZLASTIRMA_GUNU, gunVerisi } from "./grafikler/temsiliVeri";
 import { Ikon } from "./Ikon";
 
-/** Ürün görselleri (29.12.2026 Solargis katmanı): referanstaki görsel kartların yerinde PVQuant'ın kendi arayüz kesitleri —
- *  saf HTML + SVG, raster ve video yok. Her kart «Örnek santral görünümü» etiketi taşır; sayılar numuneGun.ts'teki
- *  01.10.2026 örnek gününden okunur (uydurma değer, TL tutarı ya da doğruluk yüzdesi yok). Bileşenler durumsuzdur. */
-const saatAdi = (s: number) => `${String(s).padStart(2, "0")}:00`;
-const ORNEK = "Örnek santral görünümü";
-const OKUMA_SAATI = 12;
+/** Ürün görselleri: referanstaki görsel kartların yerinde PVQuant'ın kendi arayüz kesitleri — saf HTML + SVG, raster ve
+ *  video yok. Üç grafik panosu canlı telemetri tuvalidir (grafikler/): açık kartın içinde koyu grafik penceresi, üstünde
+ *  etkin saatin değerleri; ekrana girince akar, fareyle / parmakla / klavyeyle taranır. Veri tek kaynaktan
+ *  (grafikler/temsiliVeri.ts) gelir ve TEMSİLİDİR: her pano «Örnek santral görünümü» etiketi ve «gerçek santral verisi
+ *  değildir» notu taşır; TL tutarı ya da doğruluk yüzdesi yok. Bu dosya durumsuzdur (oynatma durumu CanliGrafik'te). */
 
-/** Pano üstü: başlık solda, «Örnek santral görünümü» rozeti HER genişlikte kartın sağ üst köşesinde (beş panoda aynı hizada);
- *  künye satırı ikisinin altında tam genişlikte. */
-function PanoUst({ ad, alt }: { ad: string; alt: string }) {
+/** Pano üstü: başlık solda; künye satırı altında tam genişlikte. Canlı panolarda «Örnek santral görünümü» etiketi
+ *  telemetri şeridinin sağındadır; `cip` yalnız şeridi olmayan panoda (dönem raporu) başlığın sağına konur. */
+function PanoUst({ ad, alt, cip = false }: { ad: string; alt: string; cip?: boolean }) {
   return (
     <div className="vt-pano__ust">
       <p className="vt-pano__ad">{ad}</p>
-      <span className="vt-cip vt-pano__cip">{ORNEK}</span>
+      {cip && <span className="vt-cip vt-pano__cip">{ORNEK}</span>}
       <p className="vt-pano__alt">{alt}</p>
     </div>
   );
 }
 
-/** Hero panosu: gün öncesi tahmin + gerçekleşen, seçili saatin okuması. */
-export function HeroPano() {
-  const n = numuneGun().find((p) => p.saat === OKUMA_SAATI)!;
+const BIRIM = "kurulu güce oran, %";
+
+/** Etkin saatin çevresindeki üç saat: imleç gezdikçe tablo onunla kayar, etkin satır vurgulanır. */
+function OzetTablosu({ model, aktif }: { model: TahminModeli; aktif: number }) {
+  const ilk = Math.min(model.adet - 3, Math.max(0, aktif - 1));
   return (
-    <figure className="vt-pano vt-pano--hero">
-      <PanoUst ad="Gün öncesi tahmin ve gerçekleşen" alt={`${NUMUNE_TARIH} · saatlik · kurulu güce oran, %`} />
-      <Lejant tur="tahmin" />
-      <Grafik tur="tahmin" />
-      <dl className="vt-okuma">
-        <div className="vt-okuma__oge"><dt>{saatAdi(OKUMA_SAATI)} tahmin</dt><dd>{yuzde1(n.p50)}</dd></div>
-        <div className="vt-okuma__oge"><dt>{saatAdi(OKUMA_SAATI)} gerçekleşen</dt><dd>{yuzde1(n.gercek)}</dd></div>
-        <div className="vt-okuma__oge"><dt>{saatAdi(OKUMA_SAATI)} aralık</dt><dd>{yuzde1(n.p10)} – {yuzde1(n.p90)}</dd></div>
-      </dl>
-      <figcaption className="vt-pano__not">Araştırma koşusundan alınmış örnek gündür; canlı panel çıktısı ya da doğruluk sonucu değildir.</figcaption>
-    </figure>
+    <table className="vt-seri">
+      <thead><tr><th scope="col">Saat</th><th scope="col">Kötümser</th><th scope="col">Tahmin</th><th scope="col">İyimser</th></tr></thead>
+      <tbody>
+        {[ilk, ilk + 1, ilk + 2].map((i) => {
+          const d = model.degerler[i];
+          return (
+            <tr key={i} className={i === aktif ? "vt-seri__etkin" : undefined}>
+              <th scope="row">{GORELI_ADLAR[d.gun]} {saatAdi(d.saat)}</th><td>{yuzde1(d.kotumser)}</td><td className="vt-seri__ana">{yuzde1(d.tahmin)}</td><td>{yuzde1(d.iyimser)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
-function GrafikPano({ tur, ad }: { tur: GrafikTuru; ad: string }) {
-  return (
-    <>
-      <PanoUst ad={ad} alt={`${NUMUNE_TARIH} · kurulu güce oran, %`} />
-      <Lejant tur={tur} />
-      <Grafik tur={tur} kucuk />
-    </>
-  );
-}
-
-/** Tahmin ve aralık: grafik + üç saatlik değer şeridi. */
+/** Tahmin ve aralık: dört günlük akış + etkin saatin üç saatlik özet tablosu. */
 export function TahminGorsel() {
-  const saatler = numuneGun().filter((p) => p.saat >= 11 && p.saat <= 13);
+  const model = tahminModeli("goreli");
   return (
     <figure className="vt-pano">
-      <GrafikPano tur="tahmin" ad="Saatlik tahmin ve aralık" />
-      <table className="vt-seri">
-        <thead><tr><th scope="col">Saat</th><th scope="col">Kötümser</th><th scope="col">Tahmin</th><th scope="col">İyimser</th></tr></thead>
-        <tbody>
-          {saatler.map((p) => (
-            <tr key={p.saat}><th scope="row">{saatAdi(p.saat)}</th><td>{yuzde1(p.p10)}</td><td className="vt-seri__ana">{yuzde1(p.p50)}</td><td>{yuzde1(p.p90)}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <PanoUst ad="Saatlik tahmin ve aralık" alt={`Dört günlük akış · saatlik · ${BIRIM}`} />
+      <CanliGrafik model={model} kimlik="vt-urun-tahmin" alt={(aktif) => <OzetTablosu model={model} aktif={aktif} />} />
+      <figcaption className="vt-pano__not">{TEMSILI_NOT}</figcaption>
     </figure>
   );
 }
 
-/** Üretim programı: saatlik basamak + indirilebilir dosya çipleri. */
+/** Üretim programı: teslim gününün saatlik basamakları + indirilebilir dosya kartları. */
 export function ProgramGorsel() {
   return (
     <figure className="vt-pano">
-      <GrafikPano tur="program" ad="Üretim programı (KGÜP)" />
+      <PanoUst ad="Üretim programı (KGÜP)" alt={`${GORELI_ADLAR[TESLIM_GUNU]} · teslim günü · saatlik · ${BIRIM}`} />
+      <CanliGrafik model={programModeli()} kimlik="vt-urun-program" />
       <ul className="vt-dosyalar" role="list">
         <li className="vt-dosya"><Ikon ad="disaAktar" /><span><b>KGÜP dosyası</b>saatlik TPYS CSV şablonu</span></li>
         <li className="vt-dosya"><Ikon ad="disaAktar" /><span><b>EAK dosyası</b>verilebilecek en yüksek güç, CSV</span></li>
       </ul>
+      <figcaption className="vt-pano__not">{TEMSILI_NOT}</figcaption>
     </figure>
   );
 }
 
 /** Uzlaştırma kalemleri: saatlik program ↔ saatlik gerçekleşen farkı + iki ayrı kalem (tutar gösterilmez).
- *  Bu pano TEMSİLİ günle çizilir (temsiliGun.ts; ölçüm değildir): künye «temsili gün» der, yıl yazmaz; altındaki not açıkça söyler. */
+ *  Etkin saatte fark varsa (eksik ya da fazla üretim) iki kalem kartı da hafifçe vurgulanır: fark iki kalemi de doğurur. */
 export function SapmaGorsel() {
+  const model = sapmaModeli();
   return (
     <figure className="vt-pano">
-      <PanoUst ad="Program ve gerçekleşen" alt={`${TEMSILI_GUN} · temsili gün · kurulu güce oran, %`} />
-      <Lejant tur="sapma" />
-      <Grafik tur="sapma" />
-      <dl className="vt-kalemler">
-        <div className="vt-kalem"><dt>EDT</dt><dd>Enerji dengesizlik tutarı<span>ayrı kalem · kural ve fiyat kaynağı etiketli</span></dd></div>
-        <div className="vt-kalem"><dt>KÜPST</dt><dd>KGÜP sapma tutarı<span>ayrı kalem · kural ve fiyat kaynağı etiketli</span></dd></div>
-      </dl>
-      <figcaption className="vt-pano__not">Temsili gündür; gerçek santral verisi değildir.</figcaption>
+      <PanoUst ad="Program ve gerçekleşen" alt={`${GORELI_ADLAR[UZLASTIRMA_GUNU]} · temsili gün · saatlik · ${BIRIM}`} />
+      <CanliGrafik model={model} kimlik="vt-urun-sapma" lejant={<FarkLejanti />} alt={(aktif) => {
+        const sinif = model.saatler[aktif].yon === "esit" ? "vt-kalem" : "vt-kalem vt-kalem--etkin";
+        return (
+          <dl className="vt-kalemler">
+            <div className={sinif}><dt>EDT</dt><dd>Enerji dengesizlik tutarı<span>ayrı kalem · kural ve fiyat kaynağı etiketli</span></dd></div>
+            <div className={sinif}><dt>KÜPST</dt><dd>KGÜP sapma tutarı<span>ayrı kalem · kural ve fiyat kaynağı etiketli</span></dd></div>
+          </dl>
+        );
+      }} />
+      <figcaption className="vt-pano__not">{TEMSILI_NOT}</figcaption>
     </figure>
   );
 }
 
 /** Dönem raporu ve çalışma dosyaları: saatlik seri şeridi + dosya listesi. */
 export function RaporGorsel() {
-  const gun = numuneGun().filter((p) => p.saat >= 6 && p.saat <= 18);
+  const gun = gunVerisi(UZLASTIRMA_GUNU).filter((p) => p.saat >= 6 && p.saat <= 18);
   return (
     <figure className="vt-pano">
-      <PanoUst ad="Dönem raporu ve çalışma dosyaları" alt="Aylık dönem · saatlik seriler" />
-      <div className="vt-serit" role="img" aria-label="Örnek günün saatlik gerçekleşen üretimi, kurulu güce oran olarak çubuklarla.">
-        {gun.map((p) => <i key={p.saat} className={`vt-serit__cubuk vt-h--${Math.round(p.gercek * 20)}`} />)}
+      <PanoUst ad="Dönem raporu ve çalışma dosyaları" alt="Aylık dönem · saatlik seriler" cip />
+      <div className="vt-serit" role="img" aria-label="Temsili bir günün saatlik gerçekleşen üretimi, kurulu güce oran olarak çubuklarla.">
+        {gun.map((p) => <i key={p.saat} className={`vt-serit__cubuk vt-h--${Math.round((p.gercek ?? 0) * 20)}`} />)}
       </div>
       <ul className="vt-dosyalar vt-dosyalar--liste" role="list">
         <li className="vt-dosya"><Ikon ad="rapor" /><span><b>Aylık dönem raporu</b>dönem özeti</span></li>

@@ -1,12 +1,13 @@
 import { TAHMIN_UFKU_GUN, UFUK_BANT } from "./ufuk";
 import { CAGRI } from "./eylem";
 import { Ikon, Ok, type IkonAdi } from "./Ikon";
-import { HeroPano } from "./UrunGorselleri";
+import { HeroKonsol } from "./grafikler/HeroKonsol";
 
 /** Hero (29.12.2026 Solargis katmanı): beyaz zemin, iki sütun — solda başlık (ilk öbek güneş turuncusu, kalanı mürekkep),
- *  giriş ve iki düğme; sağda referanstaki çizimin yerinde PVQuant'ın kendi panosu (HeroPano: 01.10.2026 örnek günü,
- *  «Örnek santral görünümü»). Pano çevresindeki dört turuncu karo ve güneş diski düz, vektör süstür (raster, video, bulanıklık yok).
- *  Bileşen durumsuzdur; derlemede HTML'e dökülen kabuk (VitrinKabugu) AYNI bileşeni çizer, React devraldığında görünür değişim olmaz.
+ *  giriş ve iki düğme; sağda referanstaki çizimin yerinde PVQuant'ın canlı konsolu (grafikler/HeroKonsol: üç sekmeli koyu
+ *  telemetri penceresi, temsili veri, «Örnek santral görünümü»). Konsol çevresindeki dört turuncu karo ve güneş diski düz,
+ *  vektör süstür (raster, video, bulanıklık yok). Bu bileşen durumsuzdur; oynatma durumu konsolun içindedir ve ilk karesi tam
+ *  görünümdür: derlemede HTML'e dökülen kabuk (VitrinKabugu) AYNI kareyi çizer, React devraldığında görünür değişim olmaz.
  *  Kapsam: başlık ve kitle satırı yalnız bugün canlıda açık olan lisanslı / lisanssız GES santral akışını anlatır. */
 const KARO: readonly IkonAdi[] = ["gunes", "program", "rapor", "alarm"];
 
@@ -29,7 +30,7 @@ export function Hero() {
             <i className="vt-hero__doku" />
             {KARO.map((ad, i) => <span key={ad} className={`vt-karo vt-karo--${i + 1}`}><Ikon ad={ad} /></span>)}
           </div>
-          <HeroPano />
+          <HeroKonsol />
         </div>
       </div>
     </section>

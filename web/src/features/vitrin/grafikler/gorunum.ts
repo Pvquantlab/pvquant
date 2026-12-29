@@ -1,0 +1,170 @@
+import { BUGUN, GORELI_ADLAR, GUN_ADLARI, SAAT_SAYISI, SIMDI_SAATI, akis, teslimGunu, uzlastirmaGunu, type ProgramSaati, type SaatDegeri, type UzlastirmaSaati } from "./temsiliVeri";
+import { TUVAL_W, bantAlani, basamakAlani, basamakYolu, egriAlani, egriDegeri, egriYolu, sikistir, yOran, type Basamak, type Nokta } from "./olcek";
+import { aralik, puan, saatAdi, yuzde1, yuzdeYa, YOK } from "./bicim";
+import type { OynatmaDurumu } from "./oynatma";
+
+/** Üç görünümün modeli: veri motorundaki günleri tuval geometrisine ve şerit okumasına çevirir. Saf ve belleklidir
+ *  (çizim bileşenleri her karede yalnız ilerlemeye bağlı birkaç niteliği değiştirir; yollar bir kez yazılır).
+ *  Renk tonu sözleşmesi: «tahmin» mavi ailesi (tahmin, program, aralık), «gercek» amber (YALNIZ gerçekleşen üretim). */
+export type Ton = "gercek" | "tahmin" | "bant" | "sinir" | "eksik" | "fazla" | "notr";
+export interface Olcum { ad: string; deger: string; ton: Ton }
+export interface Okuma { etiket: string; simdi: boolean; olcumler: readonly Olcum[]; sesli: string }
+
+interface Taban {
+  adet: number;
+  /** Akış beklerken ve klavye odağında okunan saat. */
+  odak: number;
+  sayfa: number;
+  ortala: boolean;
+  okuma(i: number): Okuma;
+  /** Şeritte ve vurguda geçerli olan saat: tarama imleci, yoksa akışın ucu, o da yoksa odak saati. */
+  aktif(d: OynatmaDurumu): number;
+}
+
+const sesli = (etiket: string, simdi: boolean, olcumler: readonly Olcum[]) =>
+  `${etiket}${simdi ? ", şimdi" : ""}: ${olcumler.map((o) => `${o.ad} ${o.deger === YOK ? "henüz yok" : o.deger}`).join("; ")}.`;
+
+/* ── saatlik tahmin ve aralık (çok günlü akış) ── */
+export interface TahminModeli extends Taban {
+  tur: "tahmin";
+  duzen: "hafta" | "goreli";
+  gunAdlari: readonly string[];
+  degerler: readonly SaatDegeri[];
+  /** «Şimdi» adımı ve tuvaldeki yeri. */
+  simdi: number;
+  simdiX: number;
+  x(i: number): number;
+  noktalar: { gercek: readonly Nokta[]; tahmin: readonly Nokta[] };
+  yollar: { gercek: string; gercekAlan: string; tahmin: string; bant: string };
+  /** Akışın ucundaki nokta: şimdiden önce gerçekleşen eğrisinde, sonra tahmin eğrisinde. */
+  uc(ilerleme: number): { x: number; y: number; ton: "gercek" | "tahmin" };
+}
+
+function tahminKur(duzen: "hafta" | "goreli"): TahminModeli {
+  const ilkGun = duzen === "hafta" ? 0 : BUGUN - 1;
+  const adlar: readonly string[] = duzen === "hafta" ? GUN_ADLARI : GORELI_ADLAR;
+  const degerler = akis().filter((d) => d.gun >= ilkGun);
+  const adet = degerler.length;
+  const simdi = (BUGUN - ilkGun) * SAAT_SAYISI + SIMDI_SAATI;
+  const x = (i: number) => (i / adet) * TUVAL_W;
+  const gercek: Nokta[] = [], tahmin: Nokta[] = [], ust: Nokta[] = [], alt: Nokta[] = [];
+  degerler.forEach((d, i) => {
+    if (d.gercek !== null) gercek.push([x(i), yOran(d.gercek)]);
+    if (i >= simdi) { tahmin.push([x(i), yOran(d.tahmin)]); ust.push([x(i), yOran(d.iyimser)]); alt.push([x(i), yOran(d.kotumser)]); }
+  });
+  const sonX = x(adet - 1);
+  const okuma = (i: number): Okuma => {
+    const d = degerler[i];
+    const etiket = `${adlar[d.gun]} ${saatAdi(d.saat)}`;
+    const olcumler: Olcum[] = [
+      { ad: "Gerçekleşen", deger: yuzdeYa(d.gercek), ton: "gercek" },
+      { ad: "Tahmin", deger: yuzde1(d.tahmin), ton: "tahmin" },
+      { ad: "Aralık", deger: aralik(d.kotumser, d.iyimser), ton: "bant" },
+    ];
+    return { etiket, simdi: i === simdi, olcumler, sesli: sesli(etiket, i === simdi, olcumler) };
+  };
+  return {
+    tur: "tahmin", duzen, adet, odak: simdi, sayfa: SAAT_SAYISI, ortala: false, degerler, simdi, simdiX: x(simdi), x,
+    gunAdlari: adlar.slice(ilkGun),
+    noktalar: { gercek, tahmin },
+    yollar: { gercek: egriYolu(gercek), gercekAlan: egriAlani(gercek), tahmin: egriYolu(tahmin), bant: bantAlani(ust, alt) },
+    uc(ilerleme) {
+      const ux = Math.min(sonX, ilerleme * TUVAL_W);
+      return ux <= x(simdi) ? { x: ux, y: egriDegeri(gercek, ux), ton: "gercek" } : { x: ux, y: egriDegeri(tahmin, ux), ton: "tahmin" };
+    },
+    okuma,
+    aktif: (d) => d.imlec ?? simdi,
+  };
+}
+
+/* ── üretim programı (teslim günü, saatlik basamak) ── */
+export interface ProgramModeli extends Taban {
+  tur: "program";
+  saatler: readonly ProgramSaati[];
+  /** Saat diliminin tuvaldeki yatay sınırları. */
+  dilim(i: number): readonly [x0: number, x1: number];
+  yollar: { program: string; bant: string };
+  eakY: number;
+}
+
+function programKur(): ProgramModeli {
+  const saatler = teslimGunu();
+  const adet = saatler.length;
+  const dilim = (i: number) => [(i / adet) * TUVAL_W, ((i + 1) / adet) * TUVAL_W] as const;
+  const basamak = (alan: "program" | "kotumser" | "iyimser"): Basamak[] => saatler.map((s, i) => [...dilim(i), yOran(s[alan])] as const);
+  const okuma = (i: number): Okuma => {
+    const s = saatler[i];
+    const etiket = `${GORELI_ADLAR[BUGUN + 1]} ${saatAdi(s.saat)}`;
+    const olcumler: Olcum[] = [
+      { ad: "Program", deger: yuzde1(s.program), ton: "tahmin" },
+      { ad: "Kötümser–iyimser", deger: aralik(s.kotumser, s.iyimser), ton: "bant" },
+      { ad: "EAK", deger: yuzde1(s.eak), ton: "sinir" },
+    ];
+    return { etiket, simdi: false, olcumler, sesli: sesli(etiket, false, olcumler) };
+  };
+  const odak = saatler.reduce((en, s, i) => (s.program > saatler[en].program ? i : en), 0);
+  return {
+    tur: "program", adet, odak, sayfa: 6, ortala: true, saatler, dilim,
+    yollar: { program: basamakYolu(basamak("program")), bant: basamakAlani(basamak("iyimser"), basamak("kotumser")) },
+    eakY: yOran(saatler[0].eak),
+    okuma,
+    aktif: (d) => d.imlec ?? (d.evre === "akis" ? sikistir(Math.floor(d.akis * adet), 0, adet - 1) : odak),
+  };
+}
+
+/* ── program ve gerçekleşen (uzlaştırma günü, saatlik sütun + yatay program çizgisi) ── */
+/** Zaman dalgasının genişliği (sütun): dalga ucu geçerken sütunlar bu kadar adımda dolar. */
+const DALGA = 2.6;
+/** Sütunun dilim içindeki kenar payı (dilim genişliğine oran): sütunlar arasında nefes. */
+const SUTUN_PAYI = 0.09;
+
+export interface SapmaModeli extends Taban {
+  tur: "sapma";
+  saatler: readonly UzlastirmaSaati[];
+  dilim(i: number): readonly [x0: number, x1: number];
+  sutun(i: number): readonly [x: number, genislik: number];
+  /** Dalga geçerken sütunun dolma oranı (0–1). */
+  dolum(i: number, ilerleme: number): number;
+}
+
+function sapmaKur(): SapmaModeli {
+  const saatler = uzlastirmaGunu();
+  const adet = saatler.length;
+  const g = TUVAL_W / adet;
+  const dilim = (i: number) => [i * g, (i + 1) * g] as const;
+  const yonAdi = { eksik: "Eksik üretim", fazla: "Fazla üretim", esit: "Fark" } as const;
+  const okuma = (i: number): Okuma => {
+    const s = saatler[i];
+    const etiket = `${GORELI_ADLAR[BUGUN - 1]} ${saatAdi(s.saat)}`;
+    const olcumler: Olcum[] = [
+      { ad: "Gerçekleşen", deger: yuzde1(s.gercek), ton: "gercek" },
+      { ad: "Program", deger: yuzde1(s.program), ton: "tahmin" },
+      { ad: yonAdi[s.yon], deger: puan(s.fark), ton: s.yon === "esit" ? "notr" : s.yon },
+    ];
+    return { etiket, simdi: false, olcumler, sesli: sesli(etiket, false, olcumler) };
+  };
+  const odak = saatler.reduce((en, s, i) => (s.fark < saatler[en].fark ? i : en), 0);
+  return {
+    tur: "sapma", adet, odak, sayfa: 3, ortala: true, saatler, dilim,
+    sutun: (i) => [(i + SUTUN_PAYI) * g, (1 - 2 * SUTUN_PAYI) * g] as const,
+    dolum(i, ilerleme) {
+      const u = sikistir((ilerleme * (adet + DALGA) - i) / DALGA);
+      return 1 - (1 - u) ** 3;
+    },
+    okuma,
+    aktif: (d) => d.imlec ?? (d.evre === "akis" ? sikistir(Math.floor(d.akis * (adet + DALGA) - DALGA / 2), 0, adet - 1) : odak),
+  };
+}
+
+export type GorunumModeli = TahminModeli | ProgramModeli | SapmaModeli;
+
+const bellek = new Map<string, GorunumModeli>();
+function bellekli<T extends GorunumModeli>(anahtar: string, kur: () => T): T {
+  if (!bellek.has(anahtar)) bellek.set(anahtar, kur());
+  return bellek.get(anahtar) as T;
+}
+
+/** Hero: beş günlük akış, gün adlarıyla (Pzt … Cum). Ürün panosu: dört gün, göreli adlarla (Dün · Bugün · Yarın · +2. gün). */
+export const tahminModeli = (duzen: "hafta" | "goreli") => bellekli(`tahmin-${duzen}`, () => tahminKur(duzen));
+export const programModeli = () => bellekli("program", programKur);
+export const sapmaModeli = () => bellekli("sapma", sapmaKur);
