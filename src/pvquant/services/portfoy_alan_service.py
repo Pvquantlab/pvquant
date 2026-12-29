@@ -374,6 +374,13 @@ def netlesme(tenant_id, portfoy_id, donem: str | None = None, anahtar: str | Non
 
 
 # ---------------------------------------------------------------- üyelik ve sözleşmeler
+def gecmis_kisileri_gizle(gecmis: list[dict]) -> list[dict]:
+    """Paket 1b (28.12.2026): izleyici rolü portföyün değişiklik geçmişinde işlemi yapan kişiyi görmez — e-posta yerine «ekip üyesi»,
+    kullanıcı kimliği boş. Kişisi olmayan (sistem) kayıtta alanlar boş kalır; zaman, eylem ve kayıt aynı. Girdi değiştirilmez."""
+    from pvquant.services.alarm_service import EKIP_UYESI
+    return [{**g, "aktor_eposta": EKIP_UYESI if (g.get("aktor_eposta") or g.get("aktor_id")) else g.get("aktor_eposta"), "aktor_id": None} for g in gecmis]
+
+
 def _gecmis(tenant_id, nesne_idler: list[str], n: int = 50) -> list[dict]:
     if not nesne_idler:
         return []
@@ -443,5 +450,6 @@ def uyelik(tenant_id, portfoy_id, bugun: date | None = None, claims: dict | None
     ids = [str(u.get("id")) for u in hepsi] + [str(z.get("id")) for z in sozler] + [str(portfoy_id)]
     return {"durum": "ok", "portfoy_id": str(portfoy_id), "portfoy": {"ad": p_bilgi["ad"], "tur": p_bilgi["tur"], "gecerli_bas": str(p_bilgi.get("gecerli_bas")), "gecerli_bit": str(p_bilgi["gecerli_bit"]) if p_bilgi.get("gecerli_bit") else None},
             "uyelikler": uyelikler, "sozlesme": sozlesme_suz(etkin_soz[0] if etkin_soz else None, gorur), "sozlesmeler": [sozlesme_suz(z, gorur) for z in sozler] if gorur else None,
-            "sozlesme_gorunur": gorur, "hazirlik": hazirlik(hepsi, etkin_soz, p_bilgi["tur"]), "gecmis": _gecmis(tenant_id, ids),
+            "sozlesme_gorunur": gorur, "hazirlik": hazirlik(hepsi, etkin_soz, p_bilgi["tur"]),
+            "gecmis": _gecmis(tenant_id, ids) if gorur else gecmis_kisileri_gizle(_gecmis(tenant_id, ids)),   # Paket 1b: sözleşmeyi görmeyen rol (izleyici) kişiyi de görmez
             "meta": {"surum": SURUM, "gorunurluk": gorunurluk_sinifi(claims), "bugun": bugun.isoformat(), "kurallar": "DSG/toplayıcı üyeliği ay başı (DUY m.34), katılımcı bazında; onay ikinci yöneticiyle (D-8)"}}

@@ -9,16 +9,34 @@ export const SORUMLULUK_SUTUNU = "Sorumluluk dışı (hesaptan çıkarılır)";
 export const GEREKCE_SECIN = "seçin";
 export const TAM_TESIS_DUGMESI = "Tesisin tamamını kaydet";
 
-/** Formdaki sayıyı Türkçe okur: «1.500» → 1500 (binlik nokta), «1.500,5» → 1500.5, «1,5» → 1.5, «1.5» → 1.5, «1500» → 1500.
- *  Boş → null (alan boş); okunamayan → undefined (hata iletisi gösterilir).
- *  Eski yerel okuyucu «1.500»ü 1,5 sayıyordu: alanın kendi örneği («ör. 1.500») 1,5 kW olarak kaydediliyor, EAK'ye o değer yansıyordu. */
-export function gucOku(metin: string): number | null | undefined {
-  const x = metin.trim().replace(/\s/g, "");
+/** Formdaki sayıyı Türkçe ve SIKI biçimle okur. Boş → null (alan boş); geçerli biçime uymayan → undefined (hata iletisi gösterilir).
+ *
+ *  Kabul edilen üç biçim (başka hiçbir şey sayı sayılmaz; `Number()` gevşekliğine güvenilmez: «1e3», «0x10» reddedilir):
+ *   1. Türkçe binlik gruplaması: «1.500» → 1500, «12.000.000» → 12000000, «1.500,5» → 1500.5. Grup `[1-9]` ile başlar: baştaki sıfırlı
+ *      giriş («0.500», «0.250») ASLA binlik sayılmaz, ondalık okunur (0,5 ve 0,25).
+ *   2. Boşluklu binlik: «1 500» → 1500, «1 500,5» → 1500.5.
+ *   3. Tek ondalık ayraçlı düz sayı: «1500», «12,5», «0.5», «1.5».
+ *  `binlikNokta: false` (MW gibi küçük ölçekli alanlar): YALNIZ noktayla yazılmış üç haneli grup binlik sayılmaz, ondalık okunur
+ *  («1.500» → 1,5; «0.250» → 0,25). Nokta ve virgül birlikteyse biçim yine nettir: «1.500,5» → 1500,5.
+ *
+ *  Geçmiş: eski yerel okuyucu «1.500»ü 1,5 sayıyordu (alanın kendi örneği 1,5 kW kaydediliyordu); YH-037 bunu binlik yaptı. Çapraz denetim
+ *  (28.12.2026) iki kenarı yakaladı: «0.500» 500 okunuyordu ve aynı okuyucu MW alanında «1.500»ü 1.500 MW yapıyordu. */
+const BINLIK_NOKTA = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/;
+const BINLIK_BOSLUK = /^[1-9]\d{0,2}([ \u00a0]\d{3})+(,\d+)?$/;
+const DUZ_SAYI = /^(0|[1-9]\d*)([.,]\d+)?$/;   // tam kısım «0» ya da sıfırla başlamayan rakamlar: «01.500» belirsizdir, reddedilir
+export function gucOku(metin: string, secenek: { binlikNokta?: boolean } = {}): number | null | undefined {
+  const x = metin.trim();
   if (x === "") return null;
-  const duz = x.includes(",") ? x.replace(/\./g, "").replace(",", ".") : /^\d{1,3}(\.\d{3})+$/.test(x) ? x.replace(/\./g, "") : x;
+  let duz: string | null = null;
+  if (BINLIK_NOKTA.test(x) && (secenek.binlikNokta !== false || x.includes(","))) duz = x.replace(/\./g, "").replace(",", ".");
+  else if (BINLIK_BOSLUK.test(x)) duz = x.replace(/[ \u00a0]/g, "").replace(",", ".");
+  else if (DUZ_SAYI.test(x)) duz = x.replace(",", ".");
+  if (duz === null) return undefined;
   const n = Number(duz);
   return Number.isFinite(n) ? n : undefined;
 }
+/** Talimat miktarı (MW): üç haneli tek nokta binlik değil ondalıktır — «1.500» = 1,5 MW. */
+export const mwOku = (metin: string): number | null | undefined => gucOku(metin, { binlikNokta: false });
 
 const binlik = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SOZLUK } from "../lib/sozluk";
 import { ALARM_KURALI } from "../lib/alarmSozluk";
 import { api, bayatDinle, bayatSayisi, bellekten, cikis, isit, ISITMA_GECIKME_MS, surumDinle, tahminDinle, yeniSurumVar, type AlarmSatiri, rolum } from "../api/client";   // v2.673: bellekten.servisModu + tahminDinle   // 16.11: isit — yan menüde ısıtma; 18.11: gecikmeli; bayat-önce çipi
+import { IZLEYICI_IPUCU } from "../lib/rol";   // Paket 1b
 import { GRUPLAR, NAV_KAPALI_ANAHTAR, kapaliGruplariOku } from "./gruplar";   // v2.608 (F5-A): bileşen dosyasından ayrı (fast refresh kuralı)
 import { IkiAdimBolumu } from "../features/sayfalar/Kurulus";   // 26.10 Faz 6: 2FA kurulum kapısı
 import type { SantralOzeti, Kullanici } from "../api/types";
@@ -382,8 +383,8 @@ export function Kabuk({ sayfa, tiklanan, setSayfa, santral, plantId, onCikis, ch
                       <div className="zil-eylem">
                         {x.okundu
                           ? <span className="mono">okundu{x.okuyan ? ` (${x.okuyan})` : ""}</span>
-                          : <button className="dugme t-etiket" 
-                              onClick={() => plantId && api.alarmOkundu(plantId, x.id).then(alarmYenile).catch(() => {})}>Okundu</button>}
+                          : <button className="dugme t-etiket" disabled={!yazabilir} title={yazabilir ? undefined : IZLEYICI_IPUCU}
+                              onClick={() => plantId && api.alarmOkundu(plantId, x.id).then(alarmYenile).catch(() => {})}>Okundu</button>}   {/* Paket 1b: okundu işareti Editör / Yönetici işi; izleyicide pasif */}
                         {yazabilir && kullanicilar && kullanicilar.length > 0 && (
                           <Secici className="mono t-kod" value={x.atanan_id ?? ""} aria-label="Ata" 
                                   onChange={(e) => plantId && api.alarmAta(plantId, x.id, e.target.value || null).then(alarmYenile).catch(() => {})}>
