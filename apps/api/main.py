@@ -4756,6 +4756,11 @@ _RAPOR_MIME = {
              ".spreadsheetml.sheet"),
     "json": "application/json",
 }
+# Rapor Faz 0, karar R1 (29.12.2026): iki PDF (yönetici özeti «pdf» ve 16 sayfalık «pdf16») KAPALI. Aynı motor her santralın kapağına sabit
+# örnek santral adını, hata dağılımı grafiğine rastgele noktaları, «son 12 ay gerçekleşen» diye ışınımdan türetilmiş üretimi basıyordu
+# (PVQuant_Yeni_Rapor_Mimarisi_Arastirmasi.md §0). Uç 410 döner ve üretimi HİÇ çağırmaz; dönem raporu ve Excel açık. Yeni PDF ayrı fazda.
+_RAPOR_KAPALI = {"pdf", "pdf16"}
+RAPOR_PDF_KAPALI = "Bu PDF raporu kullanımdan kaldırıldı. Dönem raporunu ya da Excel dosyasını kullanın."
 
 
 @app.get("/v1/plants/{plant_id}/runs")
@@ -4999,6 +5004,8 @@ def rapor_uret(plant_id: str, fmt: str, claims=Depends(gecerli_kullanici)):
     from pvquant.services.report_html_service import RaporDenetimHatasi, musteri_rapor_hatasi
     if fmt not in _RAPOR_MIME:
         raise HTTPException(422, f"bilinmeyen format: {fmt}")
+    if fmt in _RAPOR_KAPALI:   # R1: kapalı PDF'ler — santral okunmaz, üretim çağrılmaz
+        raise HTTPException(410, RAPOR_PDF_KAPALI)
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")

@@ -825,7 +825,7 @@ export const api = {
   /** v2.94: rapor indir — blob + Content-Disposition adi; 401 sozlesmesi ayni.
       v2.147 (Adim 4): 422 yapilandirilmis govde (mesaj+bulgular) tipli hataya
       cevrilir; SPA denetim bulgularini kullaniciya gosterir. */
-  raporIndir: async (p: string, fmt: "pdf" | "pdf16" | "xlsx" | "json"): Promise<void> => {
+  raporIndir: async (p: string, fmt: "xlsx" | "json"): Promise<void> => {   // Rapor Faz 0 (R1): «pdf» ve «pdf16» kapandı (uç 410)
     if (TABAN == null) throw new Error(
       "Örnek kipte rapor üretimi yok — VITE_API_URL tanımlı değil.");
     const jeton = localStorage.getItem("pvq_token");

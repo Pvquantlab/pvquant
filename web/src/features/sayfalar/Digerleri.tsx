@@ -6,7 +6,7 @@ import type { EChartsOption } from "echarts";
 import { EChart } from "../../lib/EChart";
 import { useTema } from "../../lib/useTema";
 import { raporDegerEkseni, raporEksenYazisi, raporIpucu, raporTabanEkseni, seriRengi } from "../../grafik/rapor";
-import { api, bellekten, ayniysaEskisi, rolum, RaporDenetimHata, type DenetimBulgusu, EslemeHatasi, type EslemeVerisi,
+import { api, bellekten, ayniysaEskisi, rolum, EslemeHatasi, type EslemeVerisi,
          type ScadaOnizleme, type ScadaKayit,
          type KosuSatiri , CihazBazliHatasi} from "../../api/client";
 import { IZLEYICI_IPUCU, IZLEYICI_NOTU, aliciGizliMetni, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
@@ -1228,10 +1228,8 @@ export function Raporlar({ plantId }: { plantId: string }) {
            d.getFullYear() + " " + iki(d.getHours()) + ":" + iki(d.getMinutes());
   };
 
-  const [bulgular, setBulgular] = useState<DenetimBulgusu[] | null>(null);
-  // v2.154: hata, basılan düğmenin KARTINDA görünür — eski hâli her hatayı
-  // format ızgarasının altına düşürüyordu (pdf16 hatası düğmeden kopuktu).
-  const [hataFmt, setHataFmt] = useState<"pdf" | "pdf16" | "xlsx" | "json" | null>(null);
+  // v2.154: hata, basılan düğmenin KARTINDA görünür.
+  const [hataFmt, setHataFmt] = useState<"xlsx" | "json" | null>(null);
   // v2.351: JSON önizleme — indirme ham kalır, okunur görünüm panelde açılır
   const [onizleme, setOnizleme] = useState<RaporJson | null>(null);
   const onizle = async () => {
@@ -1240,29 +1238,18 @@ export function Raporlar({ plantId }: { plantId: string }) {
     catch (e) { setHataFmt("json"); setHata(e instanceof Error ? e.message : String(e)); }
     finally { setUretilen(null); }
   };
-  const hazirla = async (fmt: "pdf" | "pdf16" | "xlsx" | "json") => {
-    setUretilen(fmt); setHata(null); setBulgular(null); setHataFmt(null);
+  const hazirla = async (fmt: "xlsx" | "json") => {
+    setUretilen(fmt); setHata(null); setHataFmt(null);
     try { await api.raporIndir(plantId, fmt); }
-    catch (e) {
-      // v2.147 (Adim 4): denetim bulgulari artik logda degil ekranda —
-      // kapi neyi neden durdurdu, beklenen/bulunan degerleriyle gorunur.
-      setHataFmt(fmt);
-      if (e instanceof RaporDenetimHata) { setHata(e.message); setBulgular(e.bulgular); }
-      else setHata(e instanceof Error ? e.message : String(e));
-    }
+    catch (e) { setHataFmt(fmt); setHata(e instanceof Error ? e.message : String(e)); }
     finally { setUretilen(null); }
   };
   const hataSatiri = (
     <p className="t-ikincil" style={{ color: "var(--ikincil)", margin: "12px 0 0", lineHeight: 1.65 }}>{hata}</p>
   );
 
-  const kartlar: [string, "pdf" | "xlsx" | "json", string][] = [
-    // v2.344: yönetici özeti artık 16 sayfalık motorun seçkisi (eski
-    // reportlab PDF'i emekli) — karne verisi yoksa karne sayfası düşer.
-    // v2.351: kurumsal ton (kullanıcı geri bildirimi) — sürüm numarası ve şema
-    // jargonu kartta yok; her kart tek cümlede ne işe yaradığını söyler.
-    // Teknik ayrıntı (şema sürümü, sözleşme ucu) dosyanın kendi künyesindedir.
-    ["PDF", "pdf", "Yönetici özeti: dönem beklentisi, tahmin aralığı, doğruluk karnesi ve kalibrasyon sonucu tek belgede."],
+  const kartlar: [string, "xlsx" | "json", string][] = [
+    // v2.351: kurumsal ton — sürüm numarası ve şema jargonu kartta yok; her kart tek cümlede ne işe yaradığını söyler.
     ["Excel", "xlsx", "Çalışma dosyası: saatlik seri, günlük özet, doğruluk karnesi, performans ve santral bilgileri; formüller kaynağını gösterir."],
     ["JSON", "json", "Sistem entegrasyonu: saatlik ve günlük tahmin, tahmin aralığı ve doğruluk özeti; sürümlü, belgelenmiş veri yapısı."],
   ];
@@ -1274,34 +1261,9 @@ export function Raporlar({ plantId }: { plantId: string }) {
       <div style={{ height: 14 }} />
       <GonderimKarti plantId={plantId} />
       <div style={{ height: 14 }} />
-      <Kart baslik="16 sayfalık müşteri raporu">
-        <div className="t-ikincil" style={{ color: "var(--ikincil)", lineHeight: 1.6 }}>
-          Kapaktan eklere tam rapor: doğruluk karnesi, hata dağılımı,
-          kalibrasyon, veri kalitesi, iklim beklentisi ve tahmin yöntemi özeti.
-          A4, 16 sayfa, PDF.
-        </div>
-        <button className="dugme" disabled={uretilen !== null}
-          onClick={() => hazirla("pdf16")}
-          style={{ width: "100%", marginTop: 14 }}>
-          {uretilen === "pdf16" ? "Hazırlanıyor…" : "Hazırla"}
-        </button>
-        {hata && hataFmt === "pdf16" && hataSatiri}
-        {bulgular && (
-          <div style={{ marginTop: 12 }}>
-            {bulgular.map((b, i) => (
-              <div key={i} style={{
-                borderLeft: `3px solid ${b.seviye === "hata" ? "var(--uyari)" : "var(--soluk)"}`,
-                padding: "6px 10px", margin: "6px 0", fontSize: 13.5,
-                background: "var(--yuzey)", lineHeight: 1.5 }}>
-                <b>{b.kod}</b>: {b.mesaj}
-                {b.beklenen && <div style={{ color: "var(--ikincil)" }}>
-                  beklenen: {b.beklenen}{b.bulunan ? `; bulunan: ${b.bulunan}` : ""}</div>}
-              </div>
-            ))}
-          </div>
-        )}
-      </Kart>
-      <div className="ızgara satir-3" style={{ margin: "14px 0 14px" }}>
+      {/* Rapor Faz 0, karar R1 (29.12.2026): «16 sayfalık müşteri raporu» ve «PDF» (yönetici özeti) kartları kaldırıldı — iki PDF de her santrala
+          örnek santralın kapağını ve gerçek olmayan içerik basıyordu; uçlar da kapalı (410). Dönem raporu ve Excel açık; yeni PDF ayrı fazda. */}
+      <div className="ızgara satir-2" style={{ margin: "14px 0 14px" }}>
         {kartlar.map(([ad, fmt, alt]) => (
           <Kart key={ad} baslik={ad} style={{ display: "flex", flexDirection: "column" }}>
             <div className="t-ikincil" style={{ color: "var(--ikincil)", flex: "1 1 auto" }}>{alt}</div>

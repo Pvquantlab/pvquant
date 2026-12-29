@@ -37,19 +37,21 @@ def test_musteri_rapor_hatasi_siniflari():
 
 
 def test_report_409_govdesi_musteri_metni(monkeypatch, capsys):
-    """Canlıda Golden 33 için report?fmt=pdf gövdesi «worker alanı eksik: ctx.error_dist (bkz. B1/B5 kararı …)» idi."""
+    """Canlıda Golden 33 için report?fmt=pdf gövdesi «worker alanı eksik: ctx.error_dist (bkz. B1/B5 kararı …)» idi.
+    Rapor Faz 0 (R1, 29.12.2026): PDF uçları kapandı (410); müşteri metni kuralı açık kalan biçimde (xlsx) sınanır — çeviri biçimden bağımsızdır."""
     monkeypatch.setattr(plant_service, "getir", lambda t, p: {"id": PLANT, "name": "PVDAQ Golden 33", "params_json": {}})
     api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"tenant_id": "t", "sub": "u", "role": "viewer"}
     try:
         c = TestClient(api_main.app)
         monkeypatch.setattr(report_service, "uret", lambda t, row, fmt: (_ for _ in ()).throw(RaporVerisiEksik("error_dist")))
-        r = c.get(f"/v1/plants/{PLANT}/report?fmt=pdf")
+        assert c.get(f"/v1/plants/{PLANT}/report?fmt=pdf").status_code == 410     # R1: kapalı
+        r = c.get(f"/v1/plants/{PLANT}/report?fmt=xlsx")
         assert r.status_code == 409, r.text
         d = r.json()["detail"]
         assert not any(t in d for t in IC_TERIM), d
         assert d.startswith("PDF rapor üretilemedi. Hata dağılımı istatistiği")
         cik = capsys.readouterr().out
-        assert "RAPOR uretilemedi" in cik and "ctx.error_dist" in cik and "fmt=pdf" in cik   # iç ayrıntı günlükte
+        assert "RAPOR uretilemedi" in cik and "ctx.error_dist" in cik and "fmt=xlsx" in cik   # iç ayrıntı günlükte
         monkeypatch.setattr(report_service, "uret", lambda t, row, fmt: (_ for _ in ()).throw(ValueError("iklim çerçevesi tanınmadı — kolonlar: x")))
         r = c.get(f"/v1/plants/{PLANT}/report?fmt=xlsx")
         assert r.status_code == 409 and "iklim" not in r.json()["detail"] and "günlüğüne" in r.json()["detail"]
