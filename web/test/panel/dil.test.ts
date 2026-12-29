@@ -36,6 +36,7 @@ const DOSYALAR = [
   "lib/portfoyMetin.ts",
   "lib/rol.ts", "lib/RolAlani.tsx",   // YH-033 (28.12.2026): tek rol yardımcısı ve izleyicide pasifleştiren sarmalayıcı
   "lib/olayForm.ts",        // YH-037 (28.12.2026): olay kaydı formunun güvenli varsayılan kuralları ve metinleri
+  "lib/kgupProgram.ts",     // YH-031 (29.12.2026): KGÜP saatlik program görünümü ve adım hattı metinleri
   "lib/kunyeEtiket.ts",     // Platform mini (27.12.2026): platform künye hücresinin Türkçe etiketleri
   "lib/santralSinifi.ts",   // YH-013 (27.12.2026): santral sınıfı işareti yardımcısı (metinler sunucu sözlüğünden)
   "lib/terimler.ts",   // Dalga 2-C (YH-046, 27.12.2026): mevzuat terimlerinin resmî adları

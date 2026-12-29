@@ -662,6 +662,26 @@ table.veri tbody tr[tabindex]:focus-visible td { box-shadow: inset 0 0 0 2px var
 .rol-alan { border: 0; padding: 0; margin: 0; min-width: 0; }
 .rol-alan:disabled { opacity: .75; }
 .program-ozet[aria-busy="true"] .sayi-buyuk, .program-ozet[aria-busy="true"] > .soluk { opacity: .45; transition: opacity .15s; }   /* 19.11 Bulgu 2: seviye değişti, yeni değer yolda */
+/* YH-031 (29.12.2026): KGÜP saatlik program — adım hattı ve grafik. Yalnız yerleşim ve seri rolü; renkler jetondan (Solargis grafik dili:
+   yatay kıl ızgara --chart-grid, koyu taban --chart-baseline, program = tahmin mavisi, P50 karşılaştırması arduvaz --seri-ref, EAK tavanı kesikli). */
+.kgup-hat { margin: 10px 0 0; border-top: 1px solid var(--kenar-hafif); border-bottom: 1px solid var(--kenar-hafif); }
+.kgup-hat .ui-hat-ad { flex-wrap: wrap; row-gap: 1px; }
+.kgup-hat .ui-hat-ad > span:first-child { flex: 1 0 100%; }
+.kgup-adim-ad { display: flex; align-items: baseline; }
+.kgup-adim-no { flex: none; min-width: 16px; font-weight: 400; color: var(--ikincil); }
+.kgup-adim-not { display: block; }
+.kgup-saatlik { margin: 14px 0 4px; }
+.kgup-saatlik[aria-busy="true"] .fem-svg { opacity: .45; transition: opacity .15s; }
+.kgup-saatlik .etiket-ust { margin-bottom: 6px; }
+.kgup-saatlik .lejant { justify-content: center; margin-top: 4px; }
+.kgup-izgara { stroke: var(--chart-grid); stroke-width: 1; }
+.kgup-taban { stroke: var(--chart-baseline); stroke-width: 1; }
+.kgup-p50-cizgi { stroke: var(--seri-ref); stroke-width: 1; }
+.kgup-eak-cizgi { stroke: var(--ikincil); stroke-width: 1; stroke-dasharray: 5 4; }
+.kgup-im { fill: var(--fem-plan); }
+.kgup-ornek { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--fem-plan); }
+.kgup-ornek.p50 { border-top: 1px solid var(--seri-ref); }
+.kgup-ornek.eak { border-top: 1px dashed var(--ikincil); }
 /* indirme grupları: etiketli iki küme (bildirim dosyası · toplayıcı) */
 .dugme-grubu { display: flex; flex-wrap: wrap; gap: 14px 32px; margin-top: 16px; }
 .dugme-grubu > div { display: flex; flex-direction: column; gap: 6px; }
