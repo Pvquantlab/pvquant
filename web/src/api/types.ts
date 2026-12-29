@@ -326,7 +326,7 @@ export interface PozisyonAyari { kaynak: "program" | "uretim" | "sabit"; sabit_m
 export interface DengesizlikSaatlik { satir: number; kolonlar: string[]; not: string; program?: Dengesizlik["program"]; toplam: Dengesizlik["toplam"];
   /** v2.539 (EK-3 DK-056): Olay kaydındaki talimat/acil kesme saatleri (yat | yal | acil) işaretli; hesap değişmez; v2.541: miktar girilmiş saat sayısı (BUDÜP sütunları) */ talimat_saat?: number; talimat_notu?: string | null; talimat_mw_saat?: number;
   satirlar: Record<string, string | number | null>[] }
-export interface Dengesizlik { on_hesap?: OnHesap | null; luy_istisna?: boolean;   // v2.510 (Ç3): santral ayarı, Santralim onay kutusunu doldurur
+export interface Dengesizlik { /** Rapor Faz 0 (R4): izleyicide yalnız `segment` ve `luy_istisna` gelir; tutar alanları YOKTUR */ tl_gizli?: boolean; on_hesap?: OnHesap | null; luy_istisna?: boolean;   // v2.510 (Ç3): santral ayarı, Santralim onay kutusunu doldurur
   gun_sayisi: number; pencere_gun: number; not: string;
   aylar: { /** K-1: ay 2027 teslim saati içeriyor — tutarlar ön hesap */ on_hesap?: boolean; on_hesap_etiket?: string; on_hesap_saat?: number; ay: string; uretim_mwh: number; sapma_mwh: number; referans_gelir_tl: number; pvquant_tl: number | null; naif_tl: number | null;
            kurtarilan_tl: number | null; gelir_oran_pct: number | null; tl_per_mwh: number | null; kupst_tl?: number | null; dengesizlik_tl?: number;
@@ -1150,7 +1150,7 @@ export interface GenelBakis {
   riskler: GbDurum & { liste: GbRisk[]; adet: number; kapsam: string; eylem: string | null; baglanti: string; not_: string;
     /** G4-B: uzlaştırma boyutunun durumu (uygulanmiyor / plan_disi / dogrulanamadi iken «belgeler yüklü» yazılmaz) */ mutabakat_durum?: string | null;
     kiraci: { santral: number; olcum_gecikmis: number; dikkat: number; kritik: number; baglanti: string } | null };
-  finans: GbDurum & { kapsam: string; eylem: string | null; baglanti: string; not_: string; hesaplanamiyor: string | null;
+  finans: GbDurum & { /** Rapor Faz 0 (R4): izleyicide tutarlar gönderilmez (son_sonuc ve epias boş) */ tl_gizli?: boolean; kapsam: string; eylem: string | null; baglanti: string; not_: string; hesaplanamiyor: string | null;
     son_sonuc: { donem_kodu: string; donem_bas: string; donem_bit: string; hesap_zamani: string; yas_saat: number | null; tutar_tl: number | null; alacak_tl: number | null;
       borc_tl: number | null; nitelik_ad: string | null; eksik: string[] | null; hesap_durumu: string | null; nitelik: string;
       maruziyet: { aralik_tl: { p25?: number | null; p50?: number | null; p75?: number | null }; ufuk: { bas?: string; bit?: string; gun?: number } | null; nitelik: string; program_mwh: number | null } | null } | null;

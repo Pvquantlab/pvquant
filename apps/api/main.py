@@ -727,7 +727,11 @@ def sozluk_durum(claims=Depends(gecerli_kullanici)):
 @app.get("/v1/plants/{plant_id}/genel-bakis")
 def genel_bakis(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «genel-bakis» + değişim damgası; üretici aşağıda."""
-    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, "genel-bakis", lambda: _genel_bakis_uret(plant_id=plant_id, claims=claims))
+    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, "genel-bakis", lambda: _genel_bakis_uret(plant_id=plant_id, claims=claims))
+    if tl_gorur(claims):
+        return govde
+    from pvquant.services import genel_bakis_service   # Rapor Faz 0 (R4): önbellek roller arasında ortaktır; izleyiciye tutarlar düşülmüş KOPYA döner
+    return genel_bakis_service.tl_gizle(govde)
 
 def _genel_bakis_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     """v2.608 (Faz 5 F5-B): Genel bakış — dört iş sorusu, dört kart (bugün / yarının programı / açık riskler / finansal durum). Mevcut servisleri
@@ -2916,7 +2920,7 @@ def kurallar_sicili(bas: str | None = None, bit: str | None = None, claims=Depen
 
 
 @app.get("/v1/plants/{plant_id}/dengesizlik/geri-test")
-def dengesizlik_geri_test(plant_id: str, gun: int = 365, claims=Depends(gecerli_kullanici)):
+def dengesizlik_geri_test(plant_id: str, gun: int = 365, claims=Depends(tl_yetkisi())):
     """v2.503 (F-07) — uzlaştırma kalemleri geri testi: aylık tablo, karşı-olgu sütunları (2026 kuralı tüm döneme, V = 100), mekanizma kırılımı.
     Varsayımsal yeniden hesap; EPİAŞ uzlaştırma sonucu değildir."""
     from pvquant.services import backtest_service, plant_service
@@ -2930,8 +2934,23 @@ def dengesizlik_geri_test(plant_id: str, gun: int = 365, claims=Depends(gecerli_
 
 @app.get("/v1/plants/{plant_id}/dengesizlik")
 def dengesizlik(plant_id: str, gun: int = 90, claims=Depends(gecerli_kullanici)):
-    """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «dengesizlik?gun={gun}» + değişim damgası; üretici aşağıda."""
+    """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «dengesizlik?gun={gun}» + değişim damgası; üretici aşağıda.
+    Rapor Faz 0, karar R4 (29.12.2026): izleyici tutar görmez — yanıt yalnız santral ayarını (`segment`, `luy_istisna`) ve `tl_gizli` taşır;
+    hesap koşmaz, önbellekteki tutarlı gövde okunmaz. (Uç 403 dönmez: Santralim ekranı segment bilgisini buradan okur.)"""
+    if not tl_gorur(claims):
+        return _dengesizlik_tl_siz(plant_id, gun, claims)
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"dengesizlik?gun={gun}", lambda: _dengesizlik_uret(plant_id=plant_id, gun=gun, claims=claims))
+
+def _dengesizlik_tl_siz(plant_id: str, gun: int, claims: dict) -> dict:
+    from pvquant.services import dengesizlik_service, plant_service
+    if not (14 <= gun <= 365):
+        raise HTTPException(422, "gun 14–365 aralığında olmalı")
+    row = plant_service.getir(claims["tenant_id"], plant_id)
+    if row is None:
+        raise HTTPException(404, "santral yok")
+    pj = dengesizlik_service._pj(row.get("params_json"))
+    return {"tl_gizli": True, "neden": TL_KAPALI, "segment": dengesizlik_service.segment_bilgisi(row.get("params_json")), "luy_istisna": bool(pj.get("luy_istisna"))}
+
 
 def _dengesizlik_uret(plant_id: str, gun: int = 90, claims=Depends(gecerli_kullanici)):
     """v2.259 — karnenin TL dili: PVQuant programı vs referans program uzlaştırma kalemleri (EDT + KÜPST, yürürlükteki kural), aylık + toplam."""
@@ -2945,7 +2964,7 @@ def _dengesizlik_uret(plant_id: str, gun: int = 90, claims=Depends(gecerli_kulla
 
 
 @app.get("/v1/plants/{plant_id}/dengesizlik/saatlik")
-def dengesizlik_saatlik(plant_id: str, gun: int = 90, fmt: str = "json", n: int = 48, uretim: str | None = None, claims=Depends(gecerli_kullanici)):
+def dengesizlik_saatlik(plant_id: str, gun: int = 90, fmt: str = "json", n: int = 48, uretim: str | None = None, claims=Depends(tl_yetkisi())):
     """v2.517 (P2a, B12) — saatlik uzlaştırma dökümü: program (bildirilen/öneri), pozisyon, gerçekleşen, sapma, fiyat, yön, EDT borç/alacak,
     KÜPSM, KÜPST, kural sürümü, durum. fmt=csv (;-ayraçlı, BOM'lu) ve fmt=xlsx (Saatlik + Aylar) indirilir; fmt=json son n satırı döner.
     Yeniden hesaptır; EPİAŞ uzlaştırma sonucu değildir."""
@@ -3061,7 +3080,7 @@ def olay_guncelle(plant_id: str, olay_id: str, p: OlayGuncelle, claims=Depends(y
 
 
 @app.get("/v1/plants/{plant_id}/mutabakat")
-def mutabakat_ozet(plant_id: str, donem: str | None = None, surum: str | None = None, uretim: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("mutabakat"))):   # F6-E
+def mutabakat_ozet(plant_id: str, donem: str | None = None, surum: str | None = None, uretim: str | None = None, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("mutabakat"))):   # F6-E
     """Önbellekli (yanit_onbellegi, 16.11 piyasa/finans): anahtar = kiracı + santral + «mutabakat?donem={donem}&surum={surum}&uretim={uretim}» + değişim damgası (yüklemeler dâhil); üretici aşağıda."""
     return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"mutabakat?donem={donem}&surum={surum}&uretim={uretim}", lambda: _mutabakat_ozet_uret(plant_id=plant_id, donem=donem, surum=surum, uretim=uretim, claims=claims, _kapi=_kapi))
 
@@ -3119,7 +3138,7 @@ def mutabakat_saatlik_yukle(plant_id: str, donem: str | None = None, dosya: Uplo
 
 
 @app.get("/v1/plants/{plant_id}/mutabakat/saatlik")
-def mutabakat_saatlik(plant_id: str, donem: str | None = None, uretim: str | None = None, fmt: str = "json", claims=Depends(gecerli_kullanici)):
+def mutabakat_saatlik(plant_id: str, donem: str | None = None, uretim: str | None = None, fmt: str = "json", claims=Depends(tl_yetkisi())):
     """Önbellekli (yanit_onbellegi, 16.11 piyasa/finans): anahtar = kiracı + santral + «mutabakat/saatlik?donem={donem}&uretim={uretim}&fmt={fmt}» + değişim damgası (yüklemeler dâhil); üretici aşağıda."""
     if fmt != "json":   # CSV indirme önbelleğe girmez
         return _mutabakat_saatlik_uret(plant_id=plant_id, donem=donem, uretim=uretim, fmt=fmt, claims=claims)
@@ -4906,7 +4925,7 @@ def _zaman_cozumle(metin: str):
 
 
 @app.get("/v1/plants/{plant_id}/finans/risk")
-def finans_risk(plant_id: str, gun: int = 3, taze: int = 0, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):
+def finans_risk(plant_id: str, gun: int = 3, taze: int = 0, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("finansal_etki"))):
     """F2 (02.12.2026): gelecek günler için senaryo tabanlı beklenen EDT + KÜPST (gün/dönem kantilleri, saatlik ilk gün, KGÜP kantil senaryoları,
     15:30 kesimi). PICP kapısı geçilmemişse beklenen maliyet dönmez (kalibre değil). Kaydedilmez; nitelik senaryo. Önbellek: damga + 30 dk."""
     from pvquant.services import finansal_risk_service as fr
@@ -4983,7 +5002,7 @@ def _finansal_etki_senaryo_uret(plant_id: str, donem: str | None = None, pozisyo
 
 
 @app.get("/v1/portfoy/finansal-etki")
-def portfoy_finansal_etki(donem: str | None = None, uretim: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
+def portfoy_finansal_etki(donem: str | None = None, uretim: str | None = None, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
     """Önbellekli (yanit_onbellegi.getir_kiraci, 18.11 gezinme Parti B #3): canlıda 18–23 s (santral başına ay hesabı) her ziyarette yeniden koşuyordu.
     Anahtar = kiracı + «portfoy/finansal-etki?donem={donem}&uretim={ur}&bugun=…» + kiracı damgası (ölçüm/yükleme/piyasa değişince yenilenir;
     donem=None varsayılan ay bugüne göre çözüldüğünden gün anahtarda). Modül kapısı sarmalın dışında (Depends)."""
@@ -5497,7 +5516,7 @@ def portfoy_revizyon(portfoy_id: str, hedef: str = "yarin", simdi: str | None = 
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/finansal-etki")
-def portfoyler_finansal_etki(portfoy_id: str, request: Request, donem: str | None = None, uretim: str | None = None, taze: int = 0, bugun: str | None = None, claims=Depends(gecerli_kullanici), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
+def portfoyler_finansal_etki(portfoy_id: str, request: Request, donem: str | None = None, uretim: str | None = None, taze: int = 0, bugun: str | None = None, claims=Depends(tl_yetkisi()), _kapi=Depends(modul_gerekli("finansal_etki"))):   # F6-E
     """v2.594 (F3-G): portföy finansal etkisi — santral başına Faz 2 FEM sonucu (gece kaydı ≤36 sa, yoksa anında), portföy bileşenleri (çift sayım bekçisi),
     DSG portföyünde bağımsız / DSG içi / sözleşmesel dağılım satırları ve DSG içi toplam (yerine koyma), gerçekleşen ↔ hesaplanan ↔ varsayımsal sınıfları."""
     from pvquant.services import portfoy_finans_service as pfs

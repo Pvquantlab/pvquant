@@ -315,3 +315,69 @@ def test_e_pdf_kitapligi_tek_surume_sabit():
     docker = (kok / "Dockerfile").read_text(encoding="utf-8")
     assert "d['project']['dependencies']" in docker and not re.search(r"pip install[^\n]*weasyprint", docker, re.I)
 
+
+# ---------------------------------------------------------------- (b) R4, kalan yüzeyler: Mutabakat, dengesizlik, yarının riski, portföy, Genel bakış
+def test_r4_kalan_tutar_uclari_izleyiciye_kapali(istemci, monkeypatch):
+    import inspect
+    uclar = (f"/v1/plants/{PLANT}/mutabakat", f"/v1/plants/{PLANT}/mutabakat/saatlik", f"/v1/plants/{PLANT}/mutabakat/saatlik?fmt=csv",
+             f"/v1/plants/{PLANT}/dengesizlik/saatlik", f"/v1/plants/{PLANT}/dengesizlik/saatlik?fmt=csv", f"/v1/plants/{PLANT}/dengesizlik/geri-test",
+             f"/v1/plants/{PLANT}/finans/risk", "/v1/portfoy/finansal-etki", f"/v1/portfoyler/{PLANT}/finansal-etki")
+    for claims in ({}, {"temsil": "p1"}):
+        c = istemci("viewer", **claims)
+        for u in uclar:
+            r = c.get(u)
+            assert r.status_code == 403 and r.json()["detail"] == "finansal tutarlar için Editör ya da Yönetici rolü gerekir", (u, r.status_code, r.text[:80])
+    # kapı rotadadır: üretici yardımcıları (ısıtıcının doğrudan çağırdıkları) değişmedi
+    for ad in ("mutabakat_ozet", "mutabakat_saatlik", "dengesizlik_saatlik", "dengesizlik_geri_test", "finans_risk", "portfoy_finansal_etki", "portfoyler_finansal_etki"):
+        assert "claims=Depends(tl_yetkisi())" in inspect.getsource(getattr(api_main, ad)).split('"""')[0], ad
+    # Editör geçer (üretici taklit): mutabakat özeti ve yarının riski
+    monkeypatch.setattr(api_main, "_mutabakat_ozet_uret", lambda **k: {"ok": 1})
+    monkeypatch.setattr(api_main.yanit_onbellegi, "getir", lambda t, p, anahtar, uret, **k: uret())
+    assert istemci("editor").get(f"/v1/plants/{PLANT}/mutabakat").json() == {"ok": 1}
+    # yalnız yöneticiye açık gölge rapor zaten kapalıydı (değişmedi)
+    assert istemci("viewer").get("/v1/finansal-etki/sorumlu-karsilastirma").status_code == 403
+
+
+def test_r4_dengesizlik_izleyicide_yalniz_santral_ayari(istemci, monkeypatch):
+    from pvquant.services import dengesizlik_service
+    hesap = []
+    monkeypatch.setattr(dengesizlik_service, "simulasyon", lambda t, plant, gun=90: hesap.append(gun) or {"toplam": {"dengesizlik_tl": 1234.0}, "segment": {"segment": "x"}})
+    monkeypatch.setattr(dengesizlik_service, "segment_bilgisi", lambda pj: {"segment": "lisansli_serbest", "dengesizlik_sahibi": "santral", "uevcb": "U-1"})
+    monkeypatch.setattr(plant_service, "getir", lambda t, p: {**SATIR, "params_json": {"luy_istisna": True}})
+    monkeypatch.setattr(api_main.yanit_onbellegi, "getir", lambda t, p, anahtar, uret, **k: uret())
+    r = istemci("viewer").get(f"/v1/plants/{PLANT}/dengesizlik?gun=14")
+    assert r.status_code == 200
+    g = r.json()
+    assert g == {"tl_gizli": True, "neden": "finansal tutarlar için Editör ya da Yönetici rolü gerekir",
+                 "segment": {"segment": "lisansli_serbest", "dengesizlik_sahibi": "santral", "uevcb": "U-1"}, "luy_istisna": True}
+    assert hesap == [], "izleyicide tutar hesabı KOŞMAZ; Santralim ekranının okuduğu santral ayarı (segment) gelir"
+    assert istemci("viewer").get(f"/v1/plants/{PLANT}/dengesizlik?gun=5").status_code == 422           # aralık kuralı aynı
+    e = istemci("editor").get(f"/v1/plants/{PLANT}/dengesizlik?gun=14").json()
+    assert e["toplam"]["dengesizlik_tl"] == 1234.0 and "tl_gizli" not in e and hesap == [14]
+
+
+def test_r4_genel_bakis_izleyicide_finans_tutari_yok(istemci, monkeypatch):
+    from pvquant.services import genel_bakis_service as gb
+    govde = {"santral": {"id": PLANT}, "bugun": {"beklenen_kwh": 1.0}, "yarin": {"program_mwh": 2.0},
+             "finans": {"durum": "saglikli", "etiket": "Tahmini hesap hazır", "neden": "son kayıtlı dönem 2026-11, tam hesap", "eylem": "EPİAŞ bildirimini yükleyin", "hesaplanamiyor": None,
+                        "son_sonuc": {"donem_kodu": "2026-11", "hesap_zamani": "2026-12-01T03:55", "tutar_tl": 27902687.0, "alacak_tl": 5100000.0, "borc_tl": 231700.0,
+                                      "maruziyet": {"aralik_tl": {"p25": 1.0, "p50": 2.0, "p75": 3.0}}},
+                        "epias": {"donem": "2026-11", "surum_etiket": "ön", "borc_tl": 9.0, "alacak_tl": 8.0, "net_tl": -1.0, "kalem": 3}, "not_": "Tahmini tutarlar…"}}
+    monkeypatch.setattr(api_main.yanit_onbellegi, "getir", lambda t, p, anahtar, uret, **k: govde)      # önbellek roller arasında ORTAK gövdeyi döndürür
+    v = istemci("viewer").get(f"/v1/plants/{PLANT}/genel-bakis").json()
+    f = v["finans"]
+    assert f["tl_gizli"] is True and f["epias"] is None and f["hesaplanamiyor"] == "izleyici rolünde gösterilmez" and f["not_"] == gb.TL_GIZLI_NOTU
+    assert f["son_sonuc"] == {"donem_kodu": "2026-11", "hesap_zamani": "2026-12-01T03:55", "tutar_tl": None, "alacak_tl": None, "borc_tl": None, "maruziyet": None}
+    assert (f["durum"], f["etiket"], f["eylem"]) == ("saglikli", "Tahmini hesap hazır", "EPİAŞ bildirimini yükleyin"), "durum ve eylem tutar değildir: kalır"
+    import json
+    assert not any(x in json.dumps(v, ensure_ascii=False) for x in ("27902687", "5100000", "231700")), "yanıtta hiçbir tutar yok"
+    assert v["bugun"] == govde["bugun"] and v["yarin"] == govde["yarin"]                                # öteki kartlar aynen
+    # ortak gövde DEĞİŞMEDİ: aynı önbellek kaydını okuyan Editör tutarı görür
+    assert govde["finans"]["son_sonuc"]["tutar_tl"] == 27902687.0 and "tl_gizli" not in govde["finans"]
+    e = istemci("editor").get(f"/v1/plants/{PLANT}/genel-bakis").json()
+    assert e["finans"]["son_sonuc"]["tutar_tl"] == 27902687.0 and e["finans"]["epias"]["net_tl"] == -1.0
+    # kayıtlı sonuç yoksa «kayıtlı sonuç yok» doğru bilgidir: uydurma neden yazılmaz
+    bos = gb.tl_gizle({"finans": {"durum": "veri_bekleniyor", "son_sonuc": None, "epias": None, "hesaplanamiyor": "kayıtlı finansal sonuç yok"}})
+    assert bos["finans"]["son_sonuc"] is None and bos["finans"]["hesaplanamiyor"] == "kayıtlı finansal sonuç yok" and bos["finans"]["tl_gizli"] is True
+    assert gb.tl_gizle({"yarin": {}}) == {"yarin": {}}
+

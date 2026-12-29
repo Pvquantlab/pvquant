@@ -272,6 +272,27 @@ def _finans_karti(r, tenant_id, plant: dict, hs_santral: dict | None, simdi: dt.
                  not_="Tahmini tutarlar PVQuant hesabıdır; resmî alacak/borç yalnız yüklenen EPİAŞ bildirimindeki tutardır. Maruziyet senaryodur.")
 
 
+TL_GIZLI_NOTU = "Finansal tutarlar izleyici rolünde gösterilmez; Editör ya da Yönetici rolü görür."
+TL_GIZLI_KISA = "izleyici rolünde gösterilmez"
+
+
+def tl_gizle(govde: dict) -> dict:
+    """Rapor Faz 0, karar R4 (29.12.2026) — Genel bakış yanıtının İZLEYİCİ kopyası: «Aylık finansal etki» kartındaki tutarlar (tahmini toplam, alacak /
+    borç, maruziyet aralığı, EPİAŞ bildirimi tutarları) düşülür (`son_sonuc` içindeki tutar alanları ve `epias` boş); kartın durumu, dönemi ve hesap zamanı kalır (tutar değildir). Girdi DEĞİŞMEZ
+    (önbellekteki gövde bütün rollerce paylaşılır). Finans kartı olmayan gövde aynen döner."""
+    if not isinstance(govde, dict) or not isinstance(govde.get("finans"), dict):
+        return govde
+    f = dict(govde["finans"])
+    son = f.get("son_sonuc")
+    if isinstance(son, dict):   # kayıtlı sonucun kimliği (dönem, hesap zamanı, durum) tutar değildir: kalır; tutar alanları boşalır
+        f["son_sonuc"] = {**son, "tutar_tl": None, "alacak_tl": None, "borc_tl": None, "maruziyet": None}
+        f["hesaplanamiyor"] = TL_GIZLI_KISA   # şerit bu metni tutarın yerine yazar («—» + neden)
+    f["epias"] = None          # EPİAŞ bildirimi tutarları
+    f["tl_gizli"] = True
+    f["not_"] = TL_GIZLI_NOTU   # durum, etiket, neden ve eylem (ör. «EPİAŞ bildirimini yükleyin») tutar taşımaz: kalır
+    return {**govde, "finans": f}
+
+
 def ozet(tenant_id, plant: dict, simdi: dt.datetime | None = None, program_onizleme: dict | None = None) -> dict:
     from pvquant.services import forecast_service as fs
     from pvquant.services import hizmet_sagligi_service as hs_srv

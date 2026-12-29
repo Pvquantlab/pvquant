@@ -1270,7 +1270,13 @@ http.createServer((req, res) => {
     not: "Santral toplamları aynı dönem ve aynı sözlükle; eksik nitelikli santral toplama girmez." }); }
   if (yol in VERI) return yanit(200, VERI[yol]);
   if (/^\/v1\/plants\/[^/]+\//.test(yol)) {
-    if (uc === "genel-bakis") return yanit(200, genelBakis(yol.split("/")[3]));   // v2.608 (Faz 5 F5-B)
+    if (uc === "genel-bakis") { const g = genelBakis(yol.split("/")[3]);
+      if (rolOku() !== "viewer") return yanit(200, g);
+      const f = { ...g.finans, epias: null, tl_gizli: true, not_: "Finansal tutarlar izleyici rolünde gösterilmez; Editör ya da Yönetici rolü görür." };
+      if (f.son_sonuc) { f.son_sonuc = { ...f.son_sonuc, tutar_tl: null, alacak_tl: null, borc_tl: null, maruziyet: null }; f.hesaplanamiyor = "izleyici rolünde gösterilmez"; }
+      return yanit(200, { ...g, finans: f }); }
+    if ((uc === "mutabakat" || uc === "finans/risk" || uc === "dengesizlik/saatlik" || uc === "dengesizlik/geri-test") && req.method === "GET" && rolOku() === "viewer")
+      return yanit(403, { detail: "finansal tutarlar için Editör ya da Yönetici rolü gerekir" });   // v2.608 (Faz 5 F5-B)
     if (uc === "kgup" && url.searchParams.get("fmt") === "json") {   // 19.11 Bulgu 2: önizleme seçili seviyeyi izler — örnekte seviyeye göre ölçekli yanıt
       const k = url.searchParams.get("kantil") ?? "p50"; const f = { p10: 0.62, p25: 0.8, p50: 1, p75: 1.18, p90: 1.38 }[k] ?? 1; const g = VERI.kgup;
       return yanit(200, { ...g, ...(process.env.SAHTE_KGUP === "gecti" ? { teslim: { ...g.teslim, durum: "gecikti", dakika_kaldi: 0 } } : {}), kantil: k, toplam_mwh: +(g.toplam_mwh * f).toFixed(1), satirlar: g.satirlar.map((r) => ({ ...r, kgup_mwh: +(r.kgup_mwh * f).toFixed(2) })), dosya_adi: g.dosya_adi.replace("p50", k), sha256: k === "p50" ? g.sha256 : (k.repeat(16) + g.sha256).slice(0, 64) });
@@ -1440,6 +1446,8 @@ http.createServer((req, res) => {
       return;
     }
     if (uc === "summary" && req.method === "GET") { const pid = yol.match(/^\/v1\/plants\/([^/]+)\//)?.[1]; return yanit(200, { ...summaryIcin(pid), sinif: sinifIcin(pid) }); }   // YH-013: + sınıf
+    if (uc === "dengesizlik" && req.method === "GET" && VERI.dengesizlik?.segment && rolOku() === "viewer")
+      return yanit(200, { tl_gizli: true, neden: "finansal tutarlar için Editör ya da Yönetici rolü gerekir", segment: VERI.dengesizlik.segment, luy_istisna: false });
     if (uc === "dengesizlik" && req.method === "GET" && VERI.dengesizlik?.segment) { const pid = yol.split("/")[3]; return yanit(200, { ...VERI.dengesizlik, segment: { ...VERI.dengesizlik.segment, ...sinifIcin(pid) } }); }   // YH-013   // 15.11: santrale göre özet
     if (uc === "saat-ay-matrisi") { const st = PORTFOY.santraller.find((x) => x.id === yol.split("/")[3]); return yanit(200, !st || st.id === "a1" ? VERI[uc] : saatAyMatrisi(st.kapasite_kwp, Math.round(st.kapasite_kwp * 0.79))); }   // UI03: matris santral gücüyle (özetle aynı AC oranı)
     if (uc in VERI) return yanit(200, VERI[uc]);

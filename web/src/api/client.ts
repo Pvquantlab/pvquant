@@ -1681,7 +1681,7 @@ export const ISITMA_GECIKME_MS = 90;
 export function isit(sayfa: string, plantId?: string): void {
   if (TABAN == null || !plantId) return;
   const f = ISITMA[sayfa]; if (!f) return;
-  if (sayfa === "finans" && rolum() === "viewer") return;   // Rapor Faz 0 (R4): Finansal etki ucu izleyiciye 403 döner — ön ısıtma boşa istek atmaz
+  if ((sayfa === "finans" || sayfa === "mutabakat") && rolum() === "viewer") return;   // Rapor Faz 0 (R4): tutar uçları izleyiciye 403 döner — ön ısıtma boşa istek atmaz
   const k = `${sayfa}/${plantId}`; const simdi = Date.now();
   if ((isitildi.get(k) ?? 0) > simdi - BELLEK_MS) return;
   isitildi.set(k, simdi);

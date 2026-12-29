@@ -32,7 +32,7 @@ test("Rapor Faz 0 (R4): izleyici Finansal etki sayfasında istek atmaz ve nedeni
   assert.match(sarmal, /if \(!tlGorur\(rolum\(\)\)\) \{/); assert.match(sarmal, /\{TL_KAPALI_NOTU\}/); assert.match(sarmal, /return <FinansalEtkiSayfasi \{\.\.\.p\} \/>;/);
   assert.doesNotMatch(sarmal, /use(State|Effect|Ref)\(|api\./, "sarmalayıcıda kanca ve istek yok");
   // ön ısıtma izleyicide Finansal etki ucunu çağırmaz
-  assert.match(oku("../../src/api/client.ts"), /if \(sayfa === "finans" && rolum\(\) === "viewer"\) return;/);
+  assert.match(oku("../../src/api/client.ts"), /if \(\(sayfa === "finans" \|\| sayfa === "mutabakat"\) && rolum\(\) === "viewer"\) return;/);
   // şablon düğmeleri: yalnız TL taşıyan ikisi pasif
   const d = oku("../../src/features/sayfalar/Digerleri.tsx");
   assert.match(d, /disabled=\{!tl && \(ad === "fatura" \|\| ad === "finansal-etki"\)\} title=\{!tl && \(ad === "fatura" \|\| ad === "finansal-etki"\) \? TL_KAPALI_IPUCU : undefined\}/);
@@ -48,4 +48,35 @@ test("Rapor Faz 0 (d): önizlemede olay kaydı boşken «%100» yok; 2027 kalemi
   assert.match(d, /\{r\.kalem\}\{r\.on_hesap && <span className="soluk"> \(\{r\.on_hesap_etiket \?\? "Ön hesap — kurum teyidi bekliyor"\}\)<\/span>\}/);
   const t = oku("../../src/api/types.ts");
   assert.match(t, /kullanilabilirlik: \{ oran: number \| null; durum\?: string;/); assert.match(t, /on_hesap\?: boolean; on_hesap_etiket\?: string/); assert.match(t, /tl_gizli\?: boolean;/);
+});
+
+test("Rapor Faz 0 (R4, kalan yüzeyler): Mutabakat, Doğruluk uzlaştırma bölümü ve Genel bakış finans kartı izleyicide tutarsız, ek istek yok", () => {
+  // Mutabakat: sarmalayıcı — asıl sayfa (kancalar, istekler) izleyicide kurulmaz
+  const m = oku("../../src/features/sayfalar/Mutabakat.tsx");
+  const sarmal = m.slice(m.indexOf("export function Mutabakat("), m.indexOf("function MutabakatSayfasi("));
+  assert.match(sarmal, /if \(!tlGorur\(rolum\(\)\)\) \{/); assert.match(sarmal, /\{TL_KAPALI_NOTU\}/); assert.match(sarmal, /return <MutabakatSayfasi plantId=\{plantId\} \/>;/);
+  assert.doesNotMatch(sarmal, /use(State|Effect|Ref)\(|api\./, "sarmalayıcıda kanca ve istek yok");
+  // Doğruluk: uzlaştırma (tutar) bölümünde kartlar yerine tek not; dengesizlik isteği atılmaz
+  const g = oku("../../src/features/sayfalar/Dogruluk.tsx");
+  assert.match(g, /const tl = tlGorur\(rolum\(\)\);/);
+  assert.match(g, /if \(!altGorunur\) return;\s*if \(!tl\) return;[^\n]*\n\s*let acik = true; setDz\(bellekten\.dengesizlik\(plantId\)\);/, "izleyicide dengesizlik isteği yok");
+  const bolum = g.slice(g.indexOf('<div className="ozet-bas">Uzlaştırma<span'), g.indexOf("</section>", g.indexOf('<div className="ozet-bas">Uzlaştırma<span')));
+  assert.match(bolum, /\{!tl \? <Kart baslik="Uzlaştırma kalemleri"><p className="t-ikincil" role="note"[^>]*>\{TL_KAPALI_NOTU\}<\/p><\/Kart> : <>/);
+  assert.ok(bolum.indexOf("{!tl ?") < bolum.indexOf('<Kart baslik="Uzlaştırma kalemleri — enerji dengesizlik'), "tutar kartları koşulun içinde");
+  assert.ok(bolum.indexOf("{yekdemKarti}") > bolum.indexOf("{!tl ?") && bolum.indexOf("Uzlaştırma kalemleri geri testi") > bolum.indexOf("{!tl ?"));
+  // Genel bakış: tutar satırları yerine not; istek sayısı değişmez (aynı /genel-bakis yanıtı; sunucu tutarları göndermez)
+  const b = oku("../../src/features/genel/GenelBakis.tsx");
+  // şeritteki «—» ve nedeni sunucunun gönderdiği alanlardan (`hesaplanamiyor` = «izleyici rolünde gösterilmez»): şerit ifadesi değişmedi
+  assert.match(b, /deger=\{f\.hesaplanamiyor \|\| !f\.son_sonuc \? "—" : tlTr\(f\.son_sonuc\.tutar_tl\)\}/);
+  assert.match(b, /\{f\.son_sonuc && !f\.tl_gizli && <details className="ui-cekmece gbr-katla">/, "tutar açıklaması çekmecesi izleyicide yok");
+  assert.match(b, /\{f\.tl_gizli \? null : <>\s*<dl className="gbr-sutunlar">/, "tutar satırları izleyicide çizilmez; neden bölüm dipnotunda (sunucudan)");
+  assert.match(b, /<Dipnot>\{f\.not_\}<\/Dipnot>/);
+  assert.doesNotMatch(b, /api\.(finansalEtki|mutabakat|dengesizlik)\(/, "Genel bakış tutar uçlarını çağırmaz");
+  // ön ısıtma: iki tutar sayfası izleyicide atlanır
+  assert.match(oku("../../src/api/client.ts"), /if \(\(sayfa === "finans" \|\| sayfa === "mutabakat"\) && rolum\(\) === "viewer"\) return;/);
+  // Santralim dengesizlik ucundan yalnız santral ayarını okur (izleyicide uç segment + tl_gizli döner)
+  const s = oku("../../src/features/santralim/Santralim.tsx");
+  const cagri = s.slice(s.indexOf("api.dengesizlik(plantId, 14)"), s.indexOf("\n", s.indexOf("api.dengesizlik(plantId, 14)")));
+  const alanlar = [...new Set([...cagri.matchAll(/\bd\.([a-z_]+)/g)].map((x) => x[1]))].sort();
+  assert.deepEqual(alanlar, ["luy_istisna", "segment"], "Santralim tutar alanı okumaz");
 });

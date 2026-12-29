@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, bellekten, rolum } from "../../api/client";
-import { IZLEYICI_NOTU, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { IZLEYICI_NOTU, TL_KAPALI_NOTU, tlGorur, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı; Rapor Faz 0 (R4)
 import { RolAlani } from "../../lib/RolAlani";
 import type { MutabakatOzet, MutabakatSatir, SaatlikKiyas } from "../../api/types";
 import { Cipler, Kart, Kpi, Sayfa, sayiTr, YerTutucu } from "./parcalar";
@@ -106,7 +106,19 @@ const NEDEN_ACIKLAMA: Record<string, string> = { fiyat: "PTF ya da SMF farklı (
   kural: "fiyat, üretim, program ve miktar eşitken tutar farklı — sistem yönü (k/l katsayıları), kural sürümü ya da hesap" };
 const YON_AD: Record<string, string> = { fazla: "sistem fazlası", acik: "sistem açığı", dengede: "dengede", enerji_fazlasi: "sistem fazlası", enerji_acigi: "sistem açığı" };
 
+/** Rapor Faz 0, karar R4 (29.12.2026): Mutabakat tutar ekranıdır (EPİAŞ bildirimi ↔ yeniden hesap, TL) — izleyicide istek ATMAZ (uçlar 403 döner)
+ *  ve nedenini yazar. Kancalı asıl sayfa ayrı bileşendedir (koşullu dönüş kanca sırasını bozmasın). */
 export function Mutabakat({ plantId }: { plantId: string }) {
+  if (!tlGorur(rolum())) {
+    return (
+      <Sayfa baslik="Mutabakat" alt="EPİAŞ uzlaştırma bildirimi ile PVQuant yeniden hesabının kalem kalem karşılaştırması.">
+        <Kart baslik="Bu rolde gösterilmez"><p className="t-ikincil" role="note" style={{ margin: 0 }}>{TL_KAPALI_NOTU}</p></Kart>
+      </Sayfa>);
+  }
+  return <MutabakatSayfasi plantId={plantId} />;
+}
+
+function MutabakatSayfasi({ plantId }: { plantId: string }) {
   const yaz = yazabilirMi(rolum());   // YH-033: izleyicide bildirim yükleme pasif
   const ds = useDamgaSurumu();
   // 18.11 Mutabakat (Grup 1): özet ve saatlik kıyas BAYAT-ÖNCE (santral/dönem/sürüm/üretim geçişinde bellekte olan anında, ağdan tazelenir; yarış
