@@ -4,6 +4,7 @@ import type { PortfoyProgramT } from "../../../api/types";
 import { FD14_NOT, aralikEtiketi, gunKisa, isaretliMwh, kalanSure, mwh0, saatKisa, tercihMetni, tlYokNedeni, yuzde, type TurSinifi } from "../../../lib/portfoyMetin";
 import { yuzdeTr } from "../../../lib/bicim";
 import { sayiTr } from "../parcalar";
+import { TL_KAPALI_NOTU } from "../../../lib/rol";   // R4 (kalan izleyici TL yüzeyleri)
 import { AlanIskeleti, Bolum, Bos, Etiket, Hap, Hata, Hucre, Yuzey, sol, type Yuk } from "./ortak";
 import { AralikKarsilastirma } from "./grafik/AralikKarsilastirma";
 import { SaatlikProgram } from "./grafik/SaatlikProgram";
@@ -13,7 +14,8 @@ import { BagimlilikHaritasi } from "./grafik/BagimlilikHaritasi";
 const ISKELET = [{ baslik: "Bildirim süresi", satir: 2 }, { baslik: "Yarının beklentisi", satir: 5 }, { baslik: "Saatlik görünüm", satir: 6 }, { baslik: "Revizyon kararı", satir: 4 }];
 const kgupBaglantisi = (portfoyId: string, kod: string, plantId: string | null) => `#kgup${plantId ? `/${plantId}` : ""}?portfoy=${encodeURIComponent(portfoyId)}&senaryo=${encodeURIComponent(kod)}`;
 
-export function RiskProgram({ p, tur, portfoyId, senaryo, onSenaryo, santralSayisi }: { p: Yuk<PortfoyProgramT>; tur: TurSinifi; portfoyId: string; senaryo: string; onSenaryo: (k: string) => void; santralSayisi: number | null }) {
+export function RiskProgram({ p, tur, portfoyId, senaryo, onSenaryo, santralSayisi, tl = true }: {
+  /** R4: maliyet senaryoları (TL) gösterilir mi (üst bileşen `lib/rol.tlGorur` ile verir); izleyicide senaryo grafiği ve maliyet sıralaması çizilmez. */ tl?: boolean; p: Yuk<PortfoyProgramT>; tur: TurSinifi; portfoyId: string; senaryo: string; onSenaryo: (k: string) => void; santralSayisi: number | null }) {
   if (p === undefined) return <AlanIskeleti santral={santralSayisi} bolumler={ISKELET} />;
   if (p === null) return <Hata baslik="Risk ve program alanı alınamadı" metin="Bağlantı kurulamadı ya da yanıt gelmedi; sayfayı yenileyin." />;
   if (p.durum !== "ok" || !p.beklenti || !p.guven || !p.kesim) return <Yuzey><Bos baslik={p.durum === "uye_yok" ? "Yarın için geçerli üye yok" : "Yarın için tahmin yok"} rol="status"><p>{p.not ?? "Program kuralıyla yayımlanmış tahmin olmadığından beklenti ve senaryo hesaplanamadı."}</p></Bos></Yuzey>;
@@ -68,7 +70,8 @@ export function RiskProgram({ p, tur, portfoyId, senaryo, onSenaryo, santralSayi
         </Hucre></Yuzey>
       </Bolum>
       <Bolum baslik="Revizyon kararı" alt="karar sizindir; PVQuant piyasaya teklif vermez" id="pf-revizyon">
-        {dogru && sen && sen.length > 0 && secili ? <Yuzey><Hucre>
+        {!tl ? <Yuzey><Bos baslik="Maliyet senaryoları gösterilmiyor" rol="status"><p>{TL_KAPALI_NOTU}</p></Bos></Yuzey>
+        : dogru && sen && sen.length > 0 && secili ? <Yuzey><Hucre>
           <div className="pf-ic-bas"><h3>Program senaryoları</h3><span className="pf-alt">yarın beklenen dengesizlik ve KGÜP sapma maliyeti, {tur === "dsg" ? "DSG kuralıyla" : tur === "toplayici" ? "toplayıcı düzeyinde" : "santral bazında"}</span></div>
           <SenaryoNoktalari senaryolar={sen} secili={secili.kod} onSec={onSenaryo} enDusuk={p.tercih?.en_dusuk ?? null} id="pf-senaryo" />
           <p className="pf-not">{tercihMetni(p.tercih)} {p.tercih?.metin?.includes("vaadi") ? "" : FD14_NOT}</p>

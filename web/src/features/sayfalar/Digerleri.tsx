@@ -718,6 +718,7 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
   const [ka, setKa] = useState<KayipAgaci | null | undefined>(() => bellekten.kayipAgaci(plantId));
   const [gm, setGm] = useState<GucMatrisi | null | undefined>(() => bellekten.gucMatrisi(plantId));
   const [sp, setSp] = useState<SaatProfili | null | undefined>(() => bellekten.saatProfili(plantId));   // 04.11 v2.532: saat profili (Doğruluk'taki saat × gün haritasının yerine)
+  const tlAcik = tlGorur(rolum());   // R4 (kalan izleyici TL yüzeyleri): kaybın TL karşılığı izleyicide çizilmez; sunucu da alanları düşer
   const [kyp, setKyp] = useState<KayipAyrisimi | null | undefined>(() => bellekten.kayipAyrisimi(plantId));   // 04.11 v2.533 (P8a): gerçekleşen kayıp ayrışımı
   useEffect(() => {
     let acik = true;
@@ -949,25 +950,26 @@ export function Kalibrasyon({ plantId }: { plantId: string }) {
           : <span className="cip">{kyp === undefined ? "hesaplanıyor" : kyp?.durum === "yetersiz" ? "üretim mümkün saat yetersiz" : kyp ? "veri yok" : "alınamadı"}</span>}>
         {/* v2.608 (Faz 5 F5-E) aşamalı açılım: başlık çipi EPI ve kapsamı söyler; tablo katlı */}
         {kyp === undefined ? <MetinIskeleti satir={2} /> : kyp?.durum === "ok" && kyp.satirlar ? (
-          <Katla ozet="Nedene göre kayıp tablosu" not="EPI, nedeni bilinen kayıp ve TL karşılığı">
-              <div className="ızgara satir-3" style={{ gap: 12 }}>
+          <Katla ozet="Nedene göre kayıp tablosu" not={tlAcik ? "EPI, nedeni bilinen kayıp ve TL karşılığı" : "EPI ve nedeni bilinen kayıp"}>
+              <div className={tlAcik ? "ızgara satir-3" : "ızgara satir-2"} style={{ gap: 12 }}>
                 <div className="kpi"><div className="kpi-et">Enerji performans indeksi (EPI)</div>
                   <div className="kpi-dg">{kyp.epi != null ? <>{yuzdeTr(kyp.epi * 100, 1)}</> : "—"}</div>
                   <div className="kpi-br">gerçekleşen {sayiTr((kyp.uretim_kwh ?? 0) / 1000, 1)} MWh / beklenen {sayiTr((kyp.beklenen_kwh ?? 0) / 1000, 1)} MWh</div></div>
                 <div className="kpi"><div className="kpi-et">Nedeni bilinen kayıp</div>
                   <div className="kpi-dg">{sayiTr((kyp.toplam_kayip_kwh ?? 0) / 1000, 1)} <small>MWh</small></div>
                   <div className="kpi-br">talimat, bakım, kesinti, kısıt ve arıza saatleri; kırpma kWh'si hesaplanmaz</div></div>
-                <div className="kpi"><div className="kpi-et">TL karşılığı</div>
+                {tlAcik && <div className="kpi"><div className="kpi-et">TL karşılığı</div>
                   <div className="kpi-dg">{kyp.fiyat?.kaynak === "yok" ? "—" : <>{sayiTr((kyp.toplam_kayip_tl ?? 0) / 1000, 1)} <small>bin TL</small></>}</div>
-                  <div className="kpi-br">{kyp.fiyat?.etiket ?? "fiyat yok"}{(kyp.fiyat?.senaryo_saat ?? 0) > 0 ? `; ${sayiTr(kyp.fiyat?.senaryo_saat ?? 0)} saat senaryo fiyatı` : ""}; gelir kaybı tahmini, fatura kalemi değil</div></div>
+                  <div className="kpi-br">{kyp.fiyat?.etiket ?? "fiyat yok"}{(kyp.fiyat?.senaryo_saat ?? 0) > 0 ? `; ${sayiTr(kyp.fiyat?.senaryo_saat ?? 0)} saat senaryo fiyatı` : ""}; gelir kaybı tahmini, fatura kalemi değil</div></div>}
               </div>
+              {!tlAcik && <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{TL_KAPALI_NOTU}</p>}
               <div className="grafik-kaydir" style={{ marginTop: 12 }}>
                 <table className="veri">
-                  <thead><tr><th>Neden</th><th>Kaynak</th><th>Saat</th><th>Kayıp (kWh)</th><th>Kayıp (TL)</th><th>KPI'dan dışlanır</th></tr></thead>
+                  <thead><tr><th>Neden</th><th>Kaynak</th><th>Saat</th><th>Kayıp (kWh)</th>{tlAcik && <th>Kayıp (TL)</th>}<th>KPI'dan dışlanır</th></tr></thead>
                   <tbody>
                     {kyp.satirlar.map((r) => (
                       <tr key={r.neden}><td>{r.etiket}{r.not ? <span className="soluk t-etiket" style={{ display: "block" }}>{r.not}</span> : null}</td><td className="soluk">{r.kaynak}</td>
-                        <td className="mono">{sayiTr(r.saat)}</td><td className="mono">{r.kayip_kwh != null ? sayiTr(r.kayip_kwh, 0) : "—"}</td><td className="mono">{r.kayip_tl != null ? sayiTr(r.kayip_tl, 0) : "—"}</td>
+                        <td className="mono">{sayiTr(r.saat)}</td><td className="mono">{r.kayip_kwh != null ? sayiTr(r.kayip_kwh, 0) : "—"}</td>{tlAcik && <td className="mono">{r.kayip_tl != null ? sayiTr(r.kayip_tl, 0) : "—"}</td>}
                         <td>{r.kpi_disi == null ? "—" : r.kpi_disi ? "evet" : "hayır"}</td></tr>
                     ))}
                   </tbody>

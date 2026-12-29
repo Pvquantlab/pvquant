@@ -17,6 +17,7 @@ import { P6_DERLEMEDE_ACIK } from "../../lib/p6-anahtar";
 const P6Alani = lazy(() => import("./portfoy/p6/P6Alani").then((m) => ({ default: m.P6Alani })));
 const P6GelenTalepler = lazy(() => import("./portfoy/p6/P6Alani").then((m) => ({ default: m.P6GelenTalepler })));
 import { AlanIskeleti, Bos, Hata, Yuzey, type Yuk } from "./portfoy/ortak";
+import { TL_KAPALI_NOTU, tlGorur } from "../../lib/rol";   // R4 (kalan izleyici TL yüzeyleri): tek rol yardımcısı
 
 /** Faz 3 tur 2 P7 (04.12.2026) — «Portföy» sayfası: DSG, toplayıcı ve analitik portföyleri tek sayfada, dört alanla (03 §2): Genel bakış › Risk ve program ›
  *  Netleşme ve maliyet › Üyelik ve sözleşmeler. Kök yalnız durum, bayat-önce efektleri ve üst şerit (AlanUst); alanlar features/sayfalar/portfoy/*.
@@ -36,6 +37,7 @@ const yukle = <T,>(p: Promise<T | null>, set: (f: (e: Yuk<T>) => Yuk<T>) => void
 export function Portfoyler() {
   const siniflar = useSantralSiniflari();   // YH-013
   const yazabilir = rolum() === "admin" || rolum() === "editor"; const yonetici = rolum() === "admin";
+  const tlAcik = tlGorur(rolum());   // R4: izleyicide tutar çizilmez; «Netleşme ve maliyet» sekmesi istek atmaz (sunucu da tutar alanlarını düşer)
   const [liste, setListe] = useState<Yuk<PortfoyKisa[]>>(() => bellekten.portfoyler());   // bayat-önce
   const [secili, setSecili] = useState<string>(() => localStorage.getItem("pvq_portfoy") ?? "");
   const [tur, setTur] = useState<FinansDonemTur>("ay");
@@ -73,10 +75,10 @@ export function Portfoyler() {
     return () => { acik = false; };
   }, [secili, sekme, yenile]);
   useEffect(() => {
-    if (!secili || sekme !== "maliyet") return;
+    if (!secili || sekme !== "maliyet" || !tlAcik) return;
     let acik = true; setNetlesme(bellekten.portfoyNetlesme(secili, kod, anahtar)); yukle(api.portfoyNetlesme(secili, kod, anahtar), setNetlesme, () => acik);
     return () => { acik = false; };
-  }, [secili, kod, anahtar, sekme, yenile]);
+  }, [secili, kod, anahtar, sekme, yenile, tlAcik]);
   useEffect(() => {
     if (!secili || sekme !== "uyelik") return;
     let acik = true; setUyelik(bellekten.portfoyUyelik(secili)); yukle(api.portfoyUyelik(secili), setUyelik, () => acik);
@@ -127,9 +129,10 @@ export function Portfoyler() {
       <ModulNotu kod="portfoy_dsg" />
       <div id={PANEL_ID} className="sekme-panel" role="tabpanel" aria-labelledby={`${PANEL_ID}-h2`}>
         <h2 id={`${PANEL_ID}-h2`} className="gorsel-gizli">{SEKMELER.find((t) => t.kod === sekme)?.ad}</h2>
-        {sekme === "genel" && <GenelBakis g={genel} tur={ts} donemAd={donemAd} santralSayisi={santralSayisi} git={sekmeDegis} siniflar={siniflar} />}
-        {sekme === "risk" && <RiskProgram p={program} tur={ts} portfoyId={p.id} senaryo={senaryo} onSenaryo={setSenaryo} santralSayisi={santralSayisi} />}
-        {sekme === "maliyet" && <NetlesmeMaliyet n={netlesme} tur={ts} donemAd={donemAd} anahtar={anahtar} onAnahtar={setAnahtar} santralSayisi={santralSayisi} />}
+        {sekme === "genel" && <GenelBakis g={genel} tur={ts} donemAd={donemAd} santralSayisi={santralSayisi} git={sekmeDegis} siniflar={siniflar} tl={tlAcik} />}
+        {sekme === "risk" && <RiskProgram p={program} tur={ts} portfoyId={p.id} senaryo={senaryo} onSenaryo={setSenaryo} santralSayisi={santralSayisi} tl={tlAcik} />}
+        {sekme === "maliyet" && (tlAcik ? <NetlesmeMaliyet n={netlesme} tur={ts} donemAd={donemAd} anahtar={anahtar} onAnahtar={setAnahtar} santralSayisi={santralSayisi} />
+          : <Yuzey><Bos baslik="Netleşme ve maliyet gösterilmiyor" rol="status"><p>{TL_KAPALI_NOTU}</p></Bos></Yuzey>)}
         {sekme === "uyelik" && <UyelikSozlesme u={uyelik} tur={ts} yazabilir={yazabilir} yonetici={yonetici} santralSayisi={santralSayisi} bugun={bugunIso()} portfoyId={p.id} onCekmece={(t, id) => setCekmece({ tur: t, acanId: id })} onYenile={yenileVeKapat} />}
       </div>
       {P6_DERLEMEDE_ACIK && <Suspense fallback={null}><P6Alani key={p.id} portfoyId={p.id} portfoyTuru={ts} rol={rolum()} bugun={bugunIso()} /></Suspense>}

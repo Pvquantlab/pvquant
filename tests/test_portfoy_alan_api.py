@@ -43,10 +43,12 @@ def test_db_alan_uclari(dsg, monkeypatch):   # noqa: F811
         # netleşme: DSG bakışları; viewer sözleşme ayrıntısı görmez, admin görür; analitik → bakislar null
         rn = v.get(f"/v1/portfoyler/{pid}/netlesme?donem=2026-09-10&bugun=2026-09-11"); assert rn.status_code == 200, rn.text[:300]
         n = rn.json()
-        assert n["tur"] == "dsg" and n["bakislar"]["portfoy_dengesizlik_tl"] is not None and n["saat_kumesi"]["h_saat"] == 24 and n["kural_durumu"] == "gecerli"
+        # R4 (kalan izleyici TL yüzeyleri): izleyicide bakışların TUTARI boş, saat kümesi ve kural durumu aynen
+        assert n["tur"] == "dsg" and n["tl_gizli"] is True and n["bakislar"]["portfoy_dengesizlik_tl"] is None and n["saat_kumesi"]["h_saat"] == 24 and n["kural_durumu"] == "gecerli"
         assert "parametreler" not in rn.text and "belge_sha256" not in rn.text and "belge_adi" not in (n.get("sozlesme") or {}) and n["dagilim"]["uyeler"]
         na = a.get(f"/v1/portfoyler/{pid}/netlesme?donem=2026-09-10&bugun=2026-09-11").json()
-        assert na["sozlesme"]["dagitim_yontemi"] == "sabit_pay" and na["sozlesme"]["belge_adi"] and na["bakislar"] == n["bakislar"]
+        assert na["sozlesme"]["dagitim_yontemi"] == "sabit_pay" and na["sozlesme"]["belge_adi"] and "tl_gizli" not in na
+        assert na["bakislar"]["portfoy_dengesizlik_tl"] is not None and set(na["bakislar"]) == set(n["bakislar"])   # yönetici tutarı görür; alan kümesi aynı
         assert v.get(f"/v1/portfoyler/{pid}/netlesme?anahtar=yok").status_code == 422
         oid = pv.portfoy_ekle(tid, "Analitik-API", "ozel", "2026-01-01")
         ra = v.get(f"/v1/portfoyler/{oid}/netlesme?donem=2026-09-10&bugun=2026-09-11").json()

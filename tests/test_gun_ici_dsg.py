@@ -56,7 +56,7 @@ def test_gun_ici_tazele(monkeypatch, tmp_path):
 
 @pytest.fixture()
 def istemci(monkeypatch):
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "editor", "exp": 0}   # R4: DSG tutar ucu izleyiciye 403 (test_izleyici_tl_kapanis)
     monkeypatch.setattr(dz, "dsg_ozet", lambda t, gun=30, dagitim_anahtari="sapma": {"santral": 1, "n_saat": 100, "ayri_tl": 10.0, "net_tl": 10.0, "kazanc_tl": 0.0, "pencere_gun": gun, "dagitim_anahtari": dagitim_anahtari, "fiyat": {"epias_saat": 0, "senaryo_saat": 100}, "not": "tek"})
     yield TestClient(api_main.app)
     api_main.app.dependency_overrides.clear()

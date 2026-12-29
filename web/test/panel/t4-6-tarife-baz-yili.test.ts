@@ -36,7 +36,7 @@ test("C: varsayılan baz yılı sunucudaki sabitle aynı (tek değer, iki yerde;
 
 test("C: ayar ekranı baz yılını taşır — okunan nesne durumda bütün, alan düzenlemesi yayarak, kayıt durumu bütün gönderir; not görünür", () => {
   const s = oku("features/santralim/Santralim.tsx");
-  assert.match(s, /api\.tarife\(plantId\)\.then\(\(t\) => \{ if \(t && plantRef\.current === plantId\) \{ setTarife\(t\); setTarifeMetin\(\{\}\); \} \}\)/, "okunan tarife nesnesi kırpılmadan duruma alınır");
+  assert.match(s, /api\.tarife\(plantId\)\.then\(\(t\) => \{ if \(plantRef\.current !== plantId\) return; setTarifeVar\(t != null\); if \(t\) \{ setTarife\(t\); setTarifeMetin\(\{\}\); \} \}\)/, "okunan tarife nesnesi kırpılmadan duruma alınır");
   assert.match(s, /setTarife\(\{ \.\.\.tarife, \[alan\]: sayiOku\(e\.target\.value\) \}\);/, "sayı alanı düzenlemesi öteki alanları korur");
   assert.match(s, /onChange=\{\(e\) => setTarife\(\{ \.\.\.tarife, tip: e\.target\.value as Tarife\["tip"\] \}\)\}/, "tarife tipi değişimi öteki alanları korur");
   assert.match(s, /api\.tarifeAyarla\(plantId, tarife\)\.then/, "kayıt durumdaki nesnenin tamamını yollar");
