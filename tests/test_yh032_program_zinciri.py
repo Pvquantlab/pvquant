@@ -59,7 +59,11 @@ def test_eylem_bildirim_saati_gecince_gun_ici_revizyona_yonlendirir():
         kg, eylem = z(surum=surum, pencere="gecikti")
         assert eylem == gb.EYLEM_SAAT_GECTI and "gün içi revizyon" in eylem and "üretin" not in eylem and "indirin" not in eylem
         assert kg["durum"] == "kritik"
-    assert z(surum=None, bildirilen=KOSU, pencere="gecikti")[1] == gb.EYLEM_SAAT_GECTI    # beyan var, dosya indirilmemiş: yine «indirin» denmez
+    # #171-2: beyan ZATEN yüklü, yalnız dosya indirilmemiş → «beyan olarak yükleyin» DENMEZ; kalan iş kıyas için indirmedir. Hüküm «Dikkat» kalır.
+    kg, eylem = z(surum=None, bildirilen=KOSU, pencere="gecikti")
+    assert eylem == gb.EYLEM_KIYAS_ICIN_INDIR == "bildirim beyanı yüklü; öneriyle saat saat kıyas için KGÜP sayfasından program dosyasını indirin"
+    assert "yükleyin" not in eylem and "gün içi revizyon" not in eylem
+    assert kg["durum"] == "dikkat" and kg["adimlar"]["bildirim"]["durum"] == "saglikli" and kg["adimlar"]["hazirlik"]["durum"] == "dikkat"
     assert z(surum=2, bildirilen=KOSU, pencere="gecikti")[1] is None                         # ikisi de tamam: eylem yok
     # öncelik: segment ve tahmin eksikleri saatten önce gelir; yükümlülük yoksa eylem yok
     assert z(kosu=None, pencere="gecikti")[1] == gb.EYLEM_TAHMIN
@@ -107,7 +111,7 @@ def istemci(monkeypatch):
     cagri = {"ozet": []}
     monkeypatch.setattr(plant_service, "getir", lambda t, p: {"id": p, "name": "GES", "capacity_kwp": 1000.0, "ac_limit_kw": None, "params_json": {}})
     monkeypatch.setattr(yanit_isitici, "gunler", lambda: {"bugun": "2026-12-28", "yarin": "2026-12-29"})
-    monkeypatch.setattr(api_main.yanit_onbellegi, "getir", lambda t, p, anahtar, uret, ttl_sn=None: uret())      # önbelleksiz: üretici her istekte
+    monkeypatch.setattr(api_main.yanit_onbellegi, "getir", lambda t, p, anahtar, uret, ttl_sn=None, bayat_olur=True: uret())      # önbelleksiz: üretici her istekte
     monkeypatch.setattr(genel_bakis_service, "ozet", lambda t, plant, simdi=None, program_onizleme=None: cagri["ozet"].append(program_onizleme) or
                         {"yarin": {"program_mwh": (program_onizleme or {}).get("toplam_mwh")}})
     api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u1", "tenant_id": "t", "role": "viewer", "exp": 0}
@@ -127,7 +131,7 @@ def test_iki_uc_ayni_govde_ayni_mwh(istemci):
     assert cagri["ozet"][-1]["toplam_mwh"] == 280.9 and "teslim" in k and "teslim" not in cagri["ozet"][-1]
     # aynı önbellek anahtarı: iki uç tek yardımcıdan okur
     assert inspect.getsource(api_main.kgup_dosyasi).count("_kgup_onizleme_govdesi(") == 1
-    assert '_kgup_onizleme_govdesi(plant_id, _isitici.gunler()["yarin"], "p50", claims)' in inspect.getsource(api_main._genel_bakis_uret)
+    assert '_kgup_onizleme_govdesi(plant_id, _isitici.gunler()["yarin"], "p50", claims, bayat_olur=False)' in inspect.getsource(api_main._genel_bakis_uret)
 
 
 def test_program_yoksa_genel_bakis_dusmez(istemci):
@@ -140,3 +144,76 @@ def test_program_yoksa_genel_bakis_dusmez(istemci):
     assert c.get("/v1/plants/p1/kgup?fmt=json").status_code == 409                    # KGÜP ucu eskisi gibi nedeni söyler
     g = c.get("/v1/plants/p1/genel-bakis")
     assert g.status_code == 200 and g.json()["yarin"]["program_mwh"] is None and cagri["ozet"][-1] is None
+
+
+@pytest.fixture()
+def onbellekli(monkeypatch, tmp_path):
+    """Önbellek AÇIK (bellek + dosya katmanı), damga test içinde değiştirilebilir; KGÜP üreticisi o anki «toplam»ı döndürür."""
+    from pvquant.services import (
+        damga_service,
+        genel_bakis_service,
+        plant_service,
+        yanit_isitici,
+        yanit_onbellegi,
+    )
+    monkeypatch.setenv("PVQ_YANIT_ONBELLEK", "1")
+    monkeypatch.setenv("PVQ_YANIT_ONBELLEK_DIZIN", str(tmp_path))
+    yanit_onbellegi.temizle(); yanit_isitici._SON_ETAG.clear()
+    durum = {"damga": {"son_kosu": "2026-12-28T10:00:00"}, "toplam": 100.0, "kgup_uretim": 0}
+    monkeypatch.setattr(damga_service, "hesapla", lambda t, p: dict(durum["damga"]))
+    monkeypatch.setattr(plant_service, "getir", lambda t, p: {"id": p, "name": "GES", "capacity_kwp": 1000.0, "ac_limit_kw": None, "params_json": {}})
+    monkeypatch.setattr(yanit_isitici, "gunler", lambda: {"bugun": "2026-12-28", "yarin": "2026-12-29"})
+    monkeypatch.setattr(genel_bakis_service, "ozet", lambda t, plant, simdi=None, program_onizleme=None: {"yarin": {"program_mwh": (program_onizleme or {}).get("toplam_mwh")}})
+
+    def _kgup(plant_id, gun, kantil, fmt, claims):
+        durum["kgup_uretim"] += 1
+        return {"gun": gun, "kantil": kantil, "toplam_mwh": durum["toplam"], "kosu": {"run_at": KOSU}, "satirlar": [], "eak": None}
+    monkeypatch.setattr(api_main, "_kgup_dosyasi_uret", _kgup)
+    kayit = {}
+    monkeypatch.setattr(yanit_isitici, "baslat", lambda k, *a, **kw: kayit.update(k))     # main.py'nin GERÇEK ısıtıcı kaydı (sıra dâhil)
+    api_main._yanit_isiticisini_baslat()
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u1", "tenant_id": "t", "role": "viewer", "exp": 0}
+
+    def _degistir(toplam):
+        durum["toplam"] = toplam; durum["damga"] = {"son_kosu": f"yeni-{toplam}"}; yanit_onbellegi._DAMGA.clear()
+    yield TestClient(api_main.app), kayit, durum, _degistir
+    api_main.app.dependency_overrides.pop(gecerli_kullanici, None)
+    yanit_onbellegi.ucustakileri_bekle(); yanit_onbellegi.temizle(); yanit_isitici._SON_ETAG.clear()
+
+
+def test_onbellek_acikken_damga_degisimi_ve_isitici_turu_sonrasi_iki_uc_ayni_yeni_mwh(onbellekli):
+    """#171-1: damga değişince Genel bakış gövdesine ESKİ program toplamı yazılıp yeni damgayla 15 dk saklanmaz."""
+    from pvquant.services import yanit_isitici, yanit_onbellegi
+    c, kayit, durum, degistir = onbellekli
+    anahtarlar = list(kayit)
+    kg, gbk = "kgup?gun={yarin}&kantil=p50&fmt=json", "genel-bakis"
+    assert anahtarlar.index(kg) < anahtarlar.index(gbk), "ısıtıcı KGÜP önizlemesini genel-bakis'ten ÖNCE ısıtır"
+    isit = lambda: yanit_isitici.tur({k: v for k, v in kayit.items() if k in (kg, gbk)}, [("t", "p1")])   # noqa: E731 — sıra main.py'deki sıradır
+    iki = lambda: (c.get("/v1/plants/p1/kgup?fmt=json").json()["toplam_mwh"], c.get("/v1/plants/p1/genel-bakis").json()["yarin"]["program_mwh"])   # noqa: E731
+
+    assert isit()["isitilan"] == 2 and iki() == (100.0, 100.0) and durum["kgup_uretim"] == 1      # ilk tur: tek üretim, iki uç aynı gövde
+    # damga değişti (yeni koşu) + ısıtıcı turu → iki uç AYNI YENİ toplamı döner; eski 100 hiçbir yerde kalmaz
+    degistir(200.0)
+    assert isit()["isitilan"] == 2
+    assert iki() == (200.0, 200.0)
+    yanit_onbellegi.ucustakileri_bekle()
+    assert iki() == (200.0, 200.0) and durum["kgup_uretim"] == 2                                   # yeni damgada da tek üretim; arka plan kuyruğu dolmadı
+
+
+def test_onbellek_acikken_isitici_olmadan_da_genel_bakisin_ic_okumasi_taze(onbellekli):
+    """#171-1: ısıtıcı devrede değilken de (ya da ters sırada) Genel bakışın yeniden üretimi KGÜP gövdesini «son bilinen»den almaz."""
+    from pvquant.services import yanit_onbellegi
+    c, _kayit, _durum, degistir = onbellekli
+    gb_al = lambda: c.get("/v1/plants/p1/genel-bakis").json()["yarin"]["program_mwh"]   # noqa: E731
+    assert gb_al() == 100.0 and c.get("/v1/plants/p1/kgup?fmt=json").json()["toplam_mwh"] == 100.0
+    degistir(300.0)
+    ilk = gb_al()                                   # bayat-önce: ziyaretçi son bilineni (100) anında alabilir; taze üretim arka planda
+    assert ilk in (100.0, 300.0)
+    yanit_onbellegi.ucustakileri_bekle()
+    assert gb_al() == 300.0, "yeni damga altında saklanan Genel bakış gövdesi yeni toplamı taşır (eski 100 değil)"
+    assert c.get("/v1/plants/p1/kgup?fmt=json").json()["toplam_mwh"] == 300.0     # iç okuma KGÜP anahtarını da yeni damgayla üretti: isabet
+    # iç okuma taze: bayat_olur=False açıkça geçer; KGÜP ucunun kendi okuması bayat-önce kalır
+    kaynak = inspect.getsource(api_main)
+    assert '_kgup_onizleme_govdesi(plant_id, _isitici.gunler()["yarin"], "p50", claims, bayat_olur=False)' in kaynak
+    assert "govde = _kgup_onizleme_govdesi(plant_id, g, kantil, claims)\n" in inspect.getsource(api_main.kgup_dosyasi)
+

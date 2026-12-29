@@ -36,6 +36,9 @@ EYLEM_BEYAN = "TPYS'ye bildirdiğiniz dosyayı yükleyin (bildirim beyanı)"
 # karar [a]: bildirim saati (15:30) geçtikten sonra «dosyayı üretin / indirin» denmez — yapılabilecek iş gün içi revizyondur; düzey değişmez
 EYLEM_SAAT_GECTI = ("bildirim saati geçti: bildirim yaptıysanız dosyayı beyan olarak yükleyin; yapmadıysanız teslim günü KGÜP sayfasındaki "
                     "gün içi revizyon önerisini izleyin")
+# #171-2: bildirim saati geçmiş, beyan ZATEN yüklü, yalnız öneri dosyası indirilmemiş — «beyanı yükleyin» denmez (yüklü). Kalan iş kıyastır:
+# «Bildirilen KGÜP ile kıyas» indirilmiş öneri ister. Hüküm «Dikkat» kalır (durum_sozlugu; burada düzey hesaplanmaz).
+EYLEM_KIYAS_ICIN_INDIR = "bildirim beyanı yüklü; öneriyle saat saat kıyas için KGÜP sayfasından program dosyasını indirin"
 BEYAN_ETIKET = "Müşteri beyanı var"      # bildirim adımı: yeşil = adım tamam (beyan dosyası yüklü); sözcük resmî kabul ima etmez
 
 
@@ -129,8 +132,10 @@ def program_zinciri(hs_santral: dict | None) -> tuple[dict, str | None]:
         eylem = EYLEM_SEGMENT
     elif adimlar and adimlar["tahmin"]["durum"] != "saglikli":
         eylem = EYLEM_TAHMIN
-    elif adimlar and pencere == "gecikti" and (adimlar["hazirlik"]["durum"] != "saglikli" or adimlar["bildirim"]["durum"] != "saglikli"):
+    elif adimlar and pencere == "gecikti" and adimlar["bildirim"]["durum"] != "saglikli":
         eylem = EYLEM_SAAT_GECTI
+    elif adimlar and pencere == "gecikti" and adimlar["hazirlik"]["durum"] != "saglikli":   # #171-2: beyan yüklü, yalnız dosya indirilmemiş
+        eylem = EYLEM_KIYAS_ICIN_INDIR
     elif adimlar and adimlar["hazirlik"]["durum"] != "saglikli":
         eylem = EYLEM_INDIR
     elif adimlar and adimlar["bildirim"]["durum"] != "saglikli" and pencere != "erken":   # 15.11: pencere açılmadan eylem istenmez (veri_bekleniyor = ritim)

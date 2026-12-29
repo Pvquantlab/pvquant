@@ -167,11 +167,13 @@ def _yanit_isiticisini_baslat() -> None:
     def _c(t: str) -> dict:
         return {"tenant_id": t, "sub": "isitici", "role": "viewer"}
     yanit_isitici.baslat({
+        # 17.11 KGUP hiz turu: {yarin}/{bugun} yer tutucularini isitici her turda piyasa gunuyle cozer (gun degisince yeniden isitir)
+        # YH-032 (#171-1): KGÜP önizlemesi genel-bakis'ten ÖNCE ısıtılır — genel-bakis «Yarın programı» sayısını bu gövdeden okur; sıra tersken
+        # genel-bakis yeni damga altında üretilirken KGÜP gövdesi henüz eski damgadaydı. Sözlük sırası = ısıtma sırası (yanit_isitici.tur).
+        "kgup?gun={yarin}&kantil=p50&fmt=json": (lambda t, p: _kgup_dosyasi_uret(plant_id=p, gun=yanit_isitici.gunler()["yarin"], kantil="p50", fmt="json", claims=_c(t)), 600),
         "genel-bakis": (lambda t, p: _genel_bakis_uret(plant_id=p, claims=_c(t)), yanit_onbellegi.VARSAYILAN_TTL_SN),
         "summary": (lambda t, p: _summary_uret(plant_id=p, claims=_c(t)), yanit_onbellegi.VARSAYILAN_TTL_SN),
         "forecast?hours=384": (lambda t, p: _forecast_uret(plant_id=p, hours=384, claims=_c(t)), 300),
-        # 17.11 KGUP hiz turu: {yarin}/{bugun} yer tutucularini isitici her turda piyasa gunuyle cozer (gun degisince yeniden isitir)
-        "kgup?gun={yarin}&kantil=p50&fmt=json": (lambda t, p: _kgup_dosyasi_uret(plant_id=p, gun=yanit_isitici.gunler()["yarin"], kantil="p50", fmt="json", claims=_c(t)), 600),
         "kgup/revizyon-girdi?gun={bugun}": (lambda t, p: _kgup_revizyon_girdi_uret(plant_id=p, claims=_c(t)), 300),
         # 18.11 gezinme (Parti B #4): Doğruluk / Kalibrasyon / Aylık açılış uçları — canlıda damga her değişince soğuktu (ıska ≈ %45: saat-profili 7/16,
         # hijyen 7/16, kayıp ayrışımı 7/15; bağımsız doğrulama soğuk 6,8 s, geri test 1,3 s). Anahtarlar istemcinin ilk çağrısıyla birebir; ucuz → pahalı sıra.
@@ -735,7 +737,7 @@ def _genel_bakis_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     # Genel bakış o zaman «yarın beklenen» tahminini gösterir; bu okuma Genel bakışı düşürmez.
     try:
         from pvquant.services import yanit_isitici as _isitici
-        onizleme = _kgup_onizleme_govdesi(plant_id, _isitici.gunler()["yarin"], "p50", claims)
+        onizleme = _kgup_onizleme_govdesi(plant_id, _isitici.gunler()["yarin"], "p50", claims, bayat_olur=False)   # #171-1: gömülen okuma taze
     except Exception:   # HTTPException (409 / 422) dâhil: program yoksa sayı yazılmaz
         onizleme = None
     return genel_bakis_service.ozet(claims["tenant_id"], {**row, "id": str(row["id"])}, program_onizleme=onizleme if isinstance(onizleme, dict) else None)
@@ -1790,10 +1792,13 @@ def kgup_dosyasi(plant_id: str, gun: str | None = None, kantil: str = "p50", fmt
     return {**govde, "teslim": _kg.teslim_durumu()}
 
 
-def _kgup_onizleme_govdesi(plant_id: str, g: str, kantil: str, claims: dict):
+def _kgup_onizleme_govdesi(plant_id: str, g: str, kantil: str, claims: dict, bayat_olur: bool = True):
     """KGÜP önizlemesinin önbellekli gövdesi (JSON). YH-032: KGÜP ucu ve Genel bakışın «Yarın programı» sayısı AYNI gövdeyi okur — iki sayfa
-    aynı anda aynı MWh'i gösterir. Program yoksa ya da üretilemiyorsa üreticinin HTTPException'ı (409 / 422) aynen yükselir."""
-    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kgup?gun={g}&kantil={kantil}&fmt=json", lambda: _kgup_dosyasi_uret(plant_id=plant_id, gun=g, kantil=kantil, fmt="json", claims=claims), ttl_sn=600)
+    aynı anda aynı MWh'i gösterir. Program yoksa ya da üretilemiyorsa üreticinin HTTPException'ı (409 / 422) aynen yükselir.
+    `bayat_olur=False` (#171-1): başka bir önbellekli yanıtın İÇİNE gömülen okuma «son bilinen» gövdeyi kabul etmez; damga değiştiyse senkron
+    üretir. Yoksa eski toplam, yeni damgayla saklanan Genel bakış gövdesine yazılır ve TTL boyunca (15 dk) orada kalırdı. KGÜP ucunun kendi
+    okuması bayat-önce kalır (istemci «güncelleniyor» bayrağıyla yeniden ister)."""
+    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kgup?gun={g}&kantil={kantil}&fmt=json", lambda: _kgup_dosyasi_uret(plant_id=plant_id, gun=g, kantil=kantil, fmt="json", claims=claims), bayat_olur=bayat_olur, ttl_sn=600)
     # P6 V2 T2: engelleme ayarı açıldıysa ayardan önce saklanmış önizleme de dönmez. Bağımsız denetim (23.12.2026): denetim uyarı alanına değil
     # EAK kaynağına bakar — uyarı alanını hiç taşımayan (T2 öncesi saklanmış) gövde de aynı kapıdan geçer; ayar kapalıyken sonuç hep None
     if isinstance(govde, dict) and (govde.get("eak_kaynak_uyarisi") or govde.get("eak")):
