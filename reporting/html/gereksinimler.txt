@@ -1,2 +1,2 @@
-weasyprint>=62
+weasyprint==70.0
 pypdf>=4

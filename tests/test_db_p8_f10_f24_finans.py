@@ -202,7 +202,7 @@ def test_db_f24_ozet_kayit_disa_aktarma_ve_api_ayni_kapsami_soyler(yonler, ad, e
         hucre = {ws.cell(i, 1).value: ws.cell(i, 2).value for i in range(1, 80)}
         assert (hucre["kismi"] or "") == ", ".join(top["kismi"]) and (hucre["eksik"] or "") == ", ".join(top["eksik"])
         # --- API: müşteri ucu aynı yanıtı verir
-        api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "viewer", "exp": 0}
+        api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): finansal tutar uçları Editör / Yönetici ister
         try:
             y = TestClient(api_main.app).get(f"/v1/plants/{plant['id']}/finansal-etki?donem={gun.isoformat()}")
             assert y.status_code == 200, f"API {y.status_code}: {y.text[:200]}"

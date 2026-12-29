@@ -171,6 +171,27 @@ def kota_kontrol(alan: str, artis: int = 1):
     return _ic
 
 
+# Rapor Faz 0, karar R4 (29.12.2026) — TEK TL KAPISI. Finansal tutarı (TL) yalnız Yönetici ve Editör görür; İzleyici ne ekranda ne indirilen
+# dosyada ne e-postada görür. Platformun görüntüleme (temsil) oturumu izleyici rolündedir: o da görmez. Kural tek yerde: uçlar `tl_yetkisi()`
+# (403) ya da `tl_gorur(claims)` (karma içerikte TL bölümünü düşürmek için) kullanır; servisler kararı `tl=` parametresiyle alır.
+from pvquant.yetki import TL_ROLLERI, tl_rolu  # noqa: E402 — rol listesi tek yerde (servisler de aynı modülü okur)
+
+TL_KAPALI = "finansal tutarlar için Editör ya da Yönetici rolü gerekir"
+
+
+def tl_gorur(claims: dict | None) -> bool:
+    return bool(claims) and tl_rolu(claims.get("role"))
+
+
+def tl_yetkisi():
+    """Tamamı TL olan uçlar için Depends(tl_yetkisi()): İzleyici 403 alır. Okuma ucudur; yazma kapısı (`yazma_yetkisi`) ayrıdır."""
+    def _ic(claims=Depends(gecerli_kullanici)):
+        if not tl_gorur(claims):
+            raise HTTPException(403, TL_KAPALI)
+        return claims
+    return _ic
+
+
 def yazma_yetkisi():
     """editor/admin isteyen endpoint'ler icin Depends(yazma_yetkisi())."""
     def _ic(claims=Depends(gecerli_kullanici)):

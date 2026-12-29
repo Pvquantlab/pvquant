@@ -762,12 +762,16 @@ export interface RaporDonemVeri { donem: RaporDonem; santral: string; kapasite_k
   gunler: { gun: string; kwh: number | null; saat: number; p50_kwh: number | null; p10_kwh: number | null; p90_kwh: number | null; sapma_pct: number | null }[];
   aylar: { ay: string; uretim_kwh: number; beklenen_kwh: number; saat: number; gun: number; sapma_pct: number | null; uretim_ortak_kwh?: number | null; beklenen_ortak_kwh?: number | null; ortak_gun?: number; kismi_gun?: number }[] | null;
   olaylar: { tur: string; etiket: string; baslangic: string; bitis: string | null; sure_saat: number; etkilenen_kw: number; neden: string | null; istisna: boolean; ariza: boolean }[];
-  kullanilabilirlik: { oran: number; ariza_esdeger_saat: number; istisna_esdeger_saat: number; saat: number; not: string } | null;
+  /** Rapor Faz 0: olay kaydı hiç girilmemişse `oran` null ve `durum` "olay_kaydi_girilmedi" («%100» yazılmaz) */
+  kullanilabilirlik: { oran: number | null; durum?: string; ariza_esdeger_saat: number | null; istisna_esdeger_saat: number | null; saat: number; not: string } | null;
+  /** Rapor Faz 0 (R4): izleyicide uzlaştırma ve finansal bölümler üretilmez */ tl_gizli?: boolean;
+  /** Rapor Faz 0: dönemin ölçüm kaynağı (SCADA / EPİAŞ Şeffaflık / yok) */ olcum_kaynagi?: { kaynak_kod: string | null; kaynak_ad: string; kaynak_etiket: string };
   /** v2.542 (P8b-2): dönemin ölçülen havayla beklenen üretimi ve EPI'si; hesap alınamazsa durum ≠ ok */
   performans?: { durum: string; epi?: number | null; uretim_kwh?: number; beklenen_kwh?: number; referans?: string; sicaklik?: string; sensor?: string | null; not?: string;
     isinim?: { durum: string; yil: number | null; not: string }; aylar?: { ay: string; uretim_kwh: number; beklenen_kwh: number | null; epi: number | null; epi_temiz: number | null; isinim_endeksi: number | null; poa_kapsam: number }[] } | null;
   pr: { pr: number; gun: number; e_kwh: number; h_kwh_m2: number; not: string } | null;
-  uzlastirma: { satirlar?: { kalem: string; pvquant_alacak_tl: number | null; pvquant_borc_tl: number | null; epias_alacak_tl: number | null; epias_borc_tl: number | null }[]; saat?: number;
+  uzlastirma: { satirlar?: { kalem: string; pvquant_alacak_tl: number | null; pvquant_borc_tl: number | null; epias_alacak_tl: number | null; epias_borc_tl: number | null;
+      /** Rapor Faz 0: 2027 ayında dengesizlik kalemi ön hesaptır */ on_hesap?: boolean; on_hesap_etiket?: string }[]; saat?: number; on_hesap?: { etiket: string; not: string } | null;
     guvenilirlik?: string | null; nedenler?: string[]; bildirim?: { surum: string; zaman: string } | null; hata?: string | null } | null;
   notlar: string[]; kaynaklar: string[]; uretim_zamani: string }
 export interface RaporGonderim { aktif: boolean; gun: number; alicilar: string[]; son_gonderim?: string | null; son_durum?: string | null; son_donem?: string | null; deneme?: number; varsayilan_alicilar: string[]; posta_yapilandirildi: boolean;

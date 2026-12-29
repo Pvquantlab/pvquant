@@ -40,8 +40,10 @@ def test_db_fem_edt_dokumle_birebir_ve_portfoy_toplami(santral):
 
 
 def test_db_viewer_yalniz_okur_ve_json_api_esitligi(santral):
+    """Rapor Faz 0, karar R4 (29.12.2026): eskiden bu bekçi izleyicinin Finansal etki tutarını okuyabildiğini sabitliyordu. Yeni kural: finansal
+    tutarı yalnız Yönetici ve Editör görür. JSON raporu = API özeti eşitliği Editörle sınanır; izleyici tutar uçlarında 403 alır ve yine yazamaz."""
     tid, plant = santral
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "editor", "exp": 0}
     try:
         c = TestClient(api_main.app)
         r = c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2026-09-05&taze=1"); assert r.status_code == 200
@@ -51,7 +53,13 @@ def test_db_viewer_yalniz_okur_ve_json_api_esitligi(santral):
             assert r2.json()["schema_version"] == "1.4.0"
         md = c.get(f"/v1/plants/{plant['id']}/rapor-sablon/finansal-etki?donem=2026-09-05&fmt=md")
         assert md.status_code == 200 and "Finansal etki raporu" in md.text and api_toplam is not None
-        # viewer yazamaz: ayar ucuna PUT 403
+        # izleyici: finansal tutar uçları ve TL'li şablon 403; JSON raporunda finansal blok yok; ayar ucuna PUT 403 (yazamaz)
+        api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "viewer", "exp": 0}
+        assert c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2026-09-05&taze=1").status_code == 403
+        assert c.get(f"/v1/plants/{plant['id']}/finansal-etki/gecmis?donem=2026-09-05").status_code == 403
+        assert c.get(f"/v1/plants/{plant['id']}/rapor-sablon/finansal-etki?donem=2026-09-05&fmt=md").status_code == 403
+        r3 = c.get(f"/v1/plants/{plant['id']}/report?fmt=json")
+        assert r3.status_code != 200 or "financial_impact" not in r3.json()
         assert c.put(f"/v1/plants/{plant['id']}/tarife", json={"tip": "sabit", "tl_mwh": 1}).status_code in (401, 403)
     finally:
         api_main.app.dependency_overrides.clear()

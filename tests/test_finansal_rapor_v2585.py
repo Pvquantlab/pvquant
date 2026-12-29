@@ -76,7 +76,7 @@ def test_db_sablon_json_excel_donem_raporu_api(santral):
     # --- uret + API
     icerik, ad = srs.uret(tid, plant, "finansal-etki", donem="2026-09", bugun=BUGUN)
     assert ad.startswith("finansal-etki_FE_GES_") and ad.endswith(".html") and "Finansal etki raporu" in icerik.decode("utf-8")
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): finansal tutar uçları Editör / Yönetici ister
     try:
         c = TestClient(api_main.app)
         r1 = c.get(f"/v1/plants/{plant['id']}/rapor-sablon/finansal-etki?donem=2026-09&fmt=md")

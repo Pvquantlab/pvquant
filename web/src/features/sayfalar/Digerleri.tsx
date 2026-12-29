@@ -23,9 +23,11 @@ import { Meta } from "../../lib/Meta";
 import { SAPMA_ETIKETI, SAPMA_NOTU } from "../../lib/modEtiketi";   // YH-008 (26.12.2026): kart adı Santralim'le aynı sabitten
 import { JsonOnizleme } from "./JsonOnizleme";   // v2.351: JSON panel içi önizleme
 import type { RaporJson, RaporDonemVeri, RaporGonderim } from "../../api/types";
+import { OLAY_KAYDI_GIRILMEDI, TL_KAPALI_IPUCU, TL_KAPALI_NOTU, tlGorur } from "../../lib/rol";   // Rapor Faz 0
 import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 function SablonDugmeleri({ plantId }: { plantId: string }) {
+  const tl = tlGorur(rolum());   // Rapor Faz 0 (R4): tutar taşıyan şablonlar (fatura, finansal etki) izleyicide pasif; sunucu da 403 döner
   const [hata, setHata] = useState<string | null>(null);
   const indir = (ad: "kapasite-testi" | "fatura" | "kullanilabilirlik" | "beklenen-gerceklesen" | "bagimsiz-dogrulama" | "finansal-etki") => { setHata(null); api.raporSablonIndir(plantId, ad).catch((e) => setHata(String((e as Error).message ?? e))); };
   return (
@@ -36,7 +38,8 @@ function SablonDugmeleri({ plantId }: { plantId: string }) {
         {([["kapasite-testi", "Kapasite testi"], ["fatura", "Tahmini fatura ve dengesizlik özeti (son ay, simülasyon)"],
            ["kullanilabilirlik", "Kullanılabilirlik (30 gün)"], ["beklenen-gerceklesen", "Beklenen – gerçekleşen (aylık)"],
            ["bagimsiz-dogrulama", "Bağımsız tahmin doğrulama (30 gün)"], ["finansal-etki", "Finansal etki (son tam ay)"]] as const).map(([ad, etiket]) => (
-          <button key={ad} className="dugme dugme-indir" onClick={() => indir(ad)} aria-label={`${etiket} şablonunu indir`}>
+          <button key={ad} className="dugme dugme-indir" onClick={() => indir(ad)} aria-label={`${etiket} şablonunu indir`}
+            disabled={!tl && (ad === "fatura" || ad === "finansal-etki")} title={!tl && (ad === "fatura" || ad === "finansal-etki") ? TL_KAPALI_IPUCU : undefined}>
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 2v7m0 0L4.5 6.5M7 9l2.5-2.5M2.5 11.5h9" /></svg>
             {etiket}
           </button>))}
@@ -1139,7 +1142,9 @@ function DonemRaporuKarti({ plantId }: { plantId: string }) {
               alt={oz.uretim_kwh != null ? `bütün dönem ${sayiTr(oz.uretim_kwh / 1000, 1)} MWh; ${sayiTr(oz.saat)} / ${sayiTr(oz.beklenen_saat)} saat veri (${yuzdeTr(oz.kapsam_pct ?? 0, 0)})` : "dönemde ölçüm yok"} />
             <Kpi etiket="Beklenti, karşılaştırılan günler (gün başı P50)" deger={oz.karsilastirma?.beklenen_kwh != null ? sayiTr(oz.karsilastirma.beklenen_kwh / 1000, 1) : "—"} birim={oz.karsilastirma?.beklenen_kwh != null ? "MWh" : undefined}
               alt={oz.beklenen_kwh == null ? "arşivde gün başı tahmini yok" : oz.sapma_pct != null ? `sapma ${yuzde(oz.sapma_pct)}; ${sayiTr(oz.ortak_gun)} karşılaştırılan gün${(oz.kismi_gun ?? 0) > 0 ? `, ${sayiTr(oz.kismi_gun ?? 0)} kısmi gün karşılaştırma dışı` : ""}; bütün dönem ${sayiTr(oz.beklenen_kwh / 1000, 1)} MWh` : `karşılaştırılabilir tam gün yok${(oz.kismi_gun ?? 0) > 0 ? ` (${sayiTr(oz.kismi_gun ?? 0)} kısmi gün)` : ""}; bütün dönem ${sayiTr(oz.beklenen_kwh / 1000, 1)} MWh`} />
-            <Kpi etiket="Kullanılabilirlik (olay kaydı)" deger={v.kullanilabilirlik ? yuzdeTr(v.kullanilabilirlik.oran * 100, 1) : "—"} alt={v.kullanilabilirlik ? `${sayiTr(oz.olay)} olay, ${sayiTr(oz.ariza)} arıza/hasar; ${sayiTr(v.kullanilabilirlik.ariza_esdeger_saat, 1)} eşdeğer saat` : "olay kaydı yok"} />
+            {/* Rapor Faz 0: olay kaydı hiç girilmemişse oran gelmez — «%100» değil «Olay kaydı girilmedi» */}
+            <Kpi etiket="Kullanılabilirlik (olay kaydı)" deger={v.kullanilabilirlik?.oran != null ? yuzdeTr(v.kullanilabilirlik.oran * 100, 1) : v.kullanilabilirlik ? OLAY_KAYDI_GIRILMEDI : "—"}
+              alt={v.kullanilabilirlik?.oran != null ? `${sayiTr(oz.olay)} olay, ${sayiTr(oz.ariza)} arıza/hasar; ${sayiTr(v.kullanilabilirlik.ariza_esdeger_saat ?? 0, 1)} eşdeğer saat` : v.kullanilabilirlik ? "dönemde kayıt yok; oran hesaplanmadı" : "hesaplanamadı"} />
             <Kpi etiket="Performans oranı (temel)" deger={v.pr ? sayiTr(v.pr.pr, 3) : "—"} alt={v.pr ? `${sayiTr(v.pr.gun)} gün ölçülen ışınımla; sıcaklık düzeltmesiz` : "ölçülen düzlem ışınımı yok"} />
             {/* v2.542 (P8b-2): dönemin ölçülen havayla beklenen üretimi — raporda ayrı bölüm; burada yalnız EPI */}
             <Kpi etiket="EPI (ölçülen hava)" deger={v.performans?.durum === "ok" && v.performans.epi != null ? yuzdeTr(v.performans.epi * 100, 1) : "—"}
@@ -1148,11 +1153,12 @@ function DonemRaporuKarti({ plantId }: { plantId: string }) {
           {v.uzlastirma?.satirlar && v.uzlastirma.satirlar.length > 0 && (
             <div className="grafik-kaydir" style={{ marginBottom: 8 }}><table className="veri">
               <thead><tr><th style={{ textAlign: "left" }}>Uzlaştırma kalemi (yeniden hesap)</th><th>PVQuant alacak (TL)</th><th>PVQuant borç (TL)</th><th>EPİAŞ alacak (TL)</th><th>EPİAŞ borç (TL)</th></tr></thead>
-              <tbody>{v.uzlastirma.satirlar.map((r) => <tr key={r.kalem}><td style={{ textAlign: "left" }}>{r.kalem}</td>
+              <tbody>{v.uzlastirma.satirlar.map((r) => <tr key={r.kalem}><td style={{ textAlign: "left" }}>{r.kalem}{r.on_hesap && <span className="soluk"> ({r.on_hesap_etiket ?? "Ön hesap — kurum teyidi bekliyor"})</span>}</td>
                 <td className="mono">{r.pvquant_alacak_tl != null ? sayiTr(r.pvquant_alacak_tl, 2) : "—"}</td><td className="mono">{r.pvquant_borc_tl != null ? sayiTr(r.pvquant_borc_tl, 2) : "—"}</td>
                 <td className="mono">{r.epias_alacak_tl != null ? sayiTr(r.epias_alacak_tl, 2) : "—"}</td><td className="mono">{r.epias_borc_tl != null ? sayiTr(r.epias_borc_tl, 2) : "—"}</td></tr>)}</tbody>
             </table>
             <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{v.uzlastirma.guvenilirlik}{v.uzlastirma.nedenler?.length ? `: ${v.uzlastirma.nedenler.join("; ")}` : ""}{v.uzlastirma.bildirim ? `. EPİAŞ bildirimi: ${v.uzlastirma.bildirim.surum}.` : ". EPİAŞ bildirimi yüklenmedi (Mutabakat)."}</p></div>)}
+          {v.tl_gizli && <p className="t-ikincil" role="note" style={{ margin: "0 0 8px" }}>{TL_KAPALI_NOTU}</p>}
           <p className="soluk t-ikincil" style={{ margin: 0 }}>{v.notlar.join(" ")} Tam rapor (günlük tablo, olay listesi, notlar) «HTML indir» ile.</p>
         </>)}
       {!v && !hata && <p className="soluk t-ikincil" style={{ margin: 0 }}>Önizleme için dönem seçip «Önizle»ye basın; dosya «HTML indir» ile iner.</p>}

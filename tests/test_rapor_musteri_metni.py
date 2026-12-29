@@ -43,7 +43,7 @@ def test_report_409_govdesi_musteri_metni(monkeypatch, capsys):
     api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"tenant_id": "t", "sub": "u", "role": "viewer"}
     try:
         c = TestClient(api_main.app)
-        monkeypatch.setattr(report_service, "uret", lambda t, row, fmt: (_ for _ in ()).throw(RaporVerisiEksik("error_dist")))
+        monkeypatch.setattr(report_service, "uret", lambda t, row, fmt, **_k: (_ for _ in ()).throw(RaporVerisiEksik("error_dist")))
         assert c.get(f"/v1/plants/{PLANT}/report?fmt=pdf").status_code == 410     # R1: kapalı
         r = c.get(f"/v1/plants/{PLANT}/report?fmt=xlsx")
         assert r.status_code == 409, r.text
@@ -52,7 +52,7 @@ def test_report_409_govdesi_musteri_metni(monkeypatch, capsys):
         assert d.startswith("PDF rapor üretilemedi. Hata dağılımı istatistiği")
         cik = capsys.readouterr().out
         assert "RAPOR uretilemedi" in cik and "ctx.error_dist" in cik and "fmt=xlsx" in cik   # iç ayrıntı günlükte
-        monkeypatch.setattr(report_service, "uret", lambda t, row, fmt: (_ for _ in ()).throw(ValueError("iklim çerçevesi tanınmadı — kolonlar: x")))
+        monkeypatch.setattr(report_service, "uret", lambda t, row, fmt, **_k: (_ for _ in ()).throw(ValueError("iklim çerçevesi tanınmadı — kolonlar: x")))
         r = c.get(f"/v1/plants/{PLANT}/report?fmt=xlsx")
         assert r.status_code == 409 and "iklim" not in r.json()["detail"] and "günlüğüne" in r.json()["detail"]
     finally:
