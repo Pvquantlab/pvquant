@@ -284,7 +284,7 @@ export interface PiyasaDurum { kimlik: boolean; son_fiyat: string | null; saat: 
 export interface UevcbArama { durum: string; toplam_kurulus: number; kuruluslar: { kurulus: string; kurulus_id: number | string; hata?: string | null; uevcbler: { id: number | string; eic: string | null; name: string | null }[] }[] }
 export interface KgupRevizyon {
   durum: "ok" | "program_yok" | "tahmin_yok" | "gun_bitti"; gun: string; simdi: string; esik_oran: number; not: string;
-  program_kaynagi: string | null; beklenen_kaynagi: string | null; toplam_fark_mwh?: number; ilk_revizyon_son?: string | null; taban_mwh?: number;
+  program_kaynagi: string | null; /** YH-032: bildirilen | indirilen | tahmin */ program_kaynak_kodu?: string | null; beklenen_kaynagi: string | null; toplam_fark_mwh?: number; ilk_revizyon_son?: string | null; taban_mwh?: number;
   saatler: { saat: number; ts: string; program_mwh: number; beklenen_mwh: number | null; fark_mwh: number | null; fark_oran: number | null;
              esik_mwh: number; revizyon_son: string; revize_mumkun: boolean; oneri: boolean }[];
   oneri_saatleri: number[];
@@ -1140,6 +1140,7 @@ export interface GenelBakis {
     sapma_pct: number | null; sapma_not: string | null; tahmin: { yayin: string | null; etiket: string | null; yas_saat: number | null; durum: string };
     olcum: { son: string | null; son_alim: string | null; yas_saat: number | null; durum: string; etiket: string }; donem: string; kapsam: string; eylem: string | null; baglanti: string };
   yarin: GbDurum & { beklenen_kwh: number | null; beklenen_saat: number; beklenen_kapsam?: GunKapsami | null; donem: string; kapsam: string; eylem: string | null; baglanti: string; not_: string;
+    /** YH-032: yarının program toplamı (MWh; KGÜP önizlemesiyle aynı gövde, P50) ve dayandığı koşu; program yoksa null */ program_mwh?: number | null; program_kosu?: string | null;
     program: GbDurum & { adimlar: { tahmin: GbAdim; hazirlik: GbAdim; bildirim: GbAdim; kabul: GbAdim } | null; eksik: string[];
       pencere: { durum?: string; hedef_gun?: string; dakika_kaldi?: number; teyit_saati?: string } | null; dogrulanmayan?: string[] } };
   riskler: GbDurum & { liste: GbRisk[]; adet: number; kapsam: string; eylem: string | null; baglanti: string; not_: string;

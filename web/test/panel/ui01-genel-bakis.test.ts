@@ -31,7 +31,7 @@ test("UI01 yönetici şeridi: dört ölçüt tek yüzeyde, etiketler tek sabitte
   assert.match(gb, /const OZET_ETIKET = \["Bugün beklenen", "Yarın programı \(KGÜP\)", "Aylık finansal etki", "Açık riskler"\] as const;/);
   assert.equal((gb.match(/<Olcut etiket=\{OZET_ETIKET\[\d\]\}/g) ?? []).length, 4, "dört ölçüt ortak sabitten"); assert.match(gb, /OZET_ETIKET\.map\(\(e\) =>/, "iskelet aynı etiketlerle");
   assert.match(gb, /<OzetBandi className="gbr-ozet" role="group" aria-label="Özet" key="ozet">/);
-  for (const alan of ["enerjiTr(b.beklenen_kwh)", "enerjiTr(y.beklenen_kwh)", "tlTr(f.son_sonuc.tutar_tl)", "sayiTr(r.adet)"]) assert.ok(gb.includes(alan), `şerit değeri uçtan: ${alan}`);
+  for (const alan of ["enerjiTr(b.beklenen_kwh)", "enerjiTr(ySayi.kwh)", "tlTr(f.son_sonuc.tutar_tl)", "sayiTr(r.adet)"]) assert.ok(gb.includes(alan), `şerit değeri uçtan: ${alan}`);   // YH-032: yarın sayısı program toplamı (yoksa beklenen) — lib/kgupProgram.yarinProgramSayisi
   assert.doesNotMatch(gb, /api\.(?!genelBakis\()[a-zA-Z]+\(/, "sayfa yeni uç çağırmaz (tek uç pini hiz-gezinme testinde)");
   assert.match(yer, /\.ui\.gbr \.gbr-ozet \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/, "dört ölçüt yan yana"); assert.match(ui, /\.ui \.ui-yaprak \{ background: var\(--kart\); border: 1px solid var\(--kenar\); border-radius: var\(--rk\);/, "tek yüzey (rapor yaprağı), köşe jetondan");
   assert.match(ui, /\.ui \.ui-olcut \{[^}]*box-shadow: inset 1px 0 0 var\(--kenar\)/, "hücreler ince ayraçla ayrılır (dört ayrı kart değil)");
@@ -60,7 +60,7 @@ test("UI01 dürüstlük: saatlik seri yokken eğri çizilmez; yasal ve yöntem c
 test("UI01 başlık ve durum dili: tek rozet, tablo ile aynı sözlük; «Ayrıntı» satırı yerine oklu ayak bağlantıları", () => {
   assert.match(kgup, /<Bolum id="gbr-kgup" baslik="Portföy KGÜP durumu"/); assert.doesNotMatch(kgup, /baslik="Yarının üretim programı, KGÜP"/);
   assert.match(gb, /a\.tahmin\.durum === "saglikli" \? "Tahmin hazır" :/, "kart başlığı tablonun «tahmin hazır» sözcüğüyle başlar");
-  assert.match(gb, /!dosyaTamam \? "KGÜP eksik" : a\.bildirim\.durum === "saglikli" \? "beyan yüklendi" : "dosya hazır"/);
+  assert.match(gb, /return `\$\{tahmin\} · \$\{programOzetiEki\(a, eksikler\)\}`;/);   // YH-032: ikinci yarı lib/kgupProgram.programOzetiEki (kural yh-032 testinde)
   assert.match(gb, /sag=\{<Rozet durum=\{y\.durum\} etiket=\{programOzeti\(y, eksikler\) \?\? y\.etiket\} \/>\}/, "yarın kartında tek rozet; renk uçtaki durumdan");
   assert.match(kgup, /<th scope="col">Tahmin \(15:30 öncesi\)<\/th>/, "tabloda «tahmin hazır» sütun adıyla bağlanır");
   assert.doesNotMatch(gb, /<Satir ad="Ayrıntı">/); assert.doesNotMatch(gb, /<Satir ad="(Eksikler|Eylem)"/, "eksik/eylem tek uyarı şeridinde");
@@ -107,10 +107,10 @@ test("UI01 jeton disiplini: blokta ham renk, cam ya da gölge yok; köşe yalnı
 // ---------------------------------------------------------------- UI01 v2 — yedi mikro düzeltme
 test("UI01 v2 (1) şerit ↔ kart tekrarı yok: üç değer yalnız şeritte; kalkan satırların notu kart alt başlığında (sıfır veri kaybı)", () => {
   assert.doesNotMatch(gb, /<Satir ad="(Beklenen üretim|Yarın beklenen|Tahmini finansal etki, net)"/, "tekrar eden ilk satırlar karttan kalktı");
-  for (const alan of ["enerjiTr(b.beklenen_kwh)", "enerjiTr(y.beklenen_kwh)", "tlTr(f.son_sonuc.tutar_tl)"]) assert.equal(gb.split(alan).length - 1, 1, `değer sayfada bir kez (şeritte): ${alan}`);
+  for (const alan of ["enerjiTr(b.beklenen_kwh)", "enerjiTr(ySayi.kwh)", "tlTr(f.son_sonuc.tutar_tl)"]) assert.equal(gb.split(alan).length - 1, 1, `değer sayfada bir kez (şeritte): ${alan}`);
   // neden / kapsam uyarısı şeridin hücresinde (v1 ile aynı ifade): değer yokken tire + neden
   assert.match(gb, /capa=\{bKapsam \?\? \(b\.beklenen_kwh == null \? b\.neden : `bugün · son tahmin, \$\{sayiTr\(b\.beklenen_saat\)\} saat`\)\}/);
-  assert.match(gb, /capa=\{yKapsam \?\? \(y\.beklenen_kwh == null \? "son tahmin yarını kapsamıyor" : `\$\{gunTr\(y\.donem\)\} · yarın beklenen`\)\}/);
+  assert.match(gb, /: yKapsam \?\? \(y\.beklenen_kwh == null \? "son tahmin yarını kapsamıyor" : `\$\{gunTr\(y\.donem\)\} · yarın beklenen`\)\}/);   // YH-032: program toplamı yoksa eski çapa aynen
   // kalkan satırların notu: «son tahmin (P50), N saat» iki kartın alt başlığında; kapsam notu varsa şerit zaten onu yazar
   assert.match(gb, /const tahminNiteligi = \(saat: number\) => `son tahmin \(P50\), \$\{sayiTr\(saat\)\} saat`;/);
   assert.match(gb, /baslik=\{KART_BASLIKLARI\[0\]\} alt=\{kalemler\(gunTr\(b\.donem\), b\.beklenen_kwh != null && !bKapsam && tahminNiteligi\(b\.beklenen_saat\)\)\}/);
@@ -140,7 +140,7 @@ test("UI01 v2 (3) KGÜP adım hattı: dört adım yatay, durum renginde nokta + 
   assert.match(gb, /\{y\.program\.durum !== "uygulanmiyor" && y\.program\.adimlar\s*\? <AdimHatti className="gbr-hat" adimlar=/, "adım varsa adım hattı; yoksa ad–değer sütunları");
   assert.match(gb, /durum: <Durum durum=\{a\.durum\} etiket=\{a\.etiket\} \/>/); assert.match(gb, /return <DurumNoktasi ton=\{durumTonu\(durum\)\}>\{etiket \?\? hizmetDurumu\(durum\)\.etiket\}<\/DurumNoktasi>;/, "nokta tonu uçtaki durumdan (durum sözlüğü); durum sözcüğü her zaman yazılır (renk tek sinyal değil)");
   assert.match(gb, /ad: <span className="gbr-adim-ad"><span className="gbr-adim-no" aria-hidden="true">\{i \+ 1\}<\/span>\{ADIM_AD\[k\] \?\? k\}<\/span>/); assert.match(gb, /not: n\.length > 0 && n\.map\(\(x\) => <span key=\{x\} className="gbr-satir">\{x\}<\/span>\)/, "adım adı ve kısa teknik notlar");
-  assert.match(gb, /k === "bildirim" && a\.en_yeni_kayit \? `müşteri dosyası · \$\{saatTr\(a\.en_yeni_kayit\)\}` : k === "kabul" \? null : a\.neden, k === "bildirim" \? penNot : null/, "adım notu v1 ile aynı kaynaklardan");
+  assert.match(gb, /k === "bildirim" && a\.en_yeni_kayit \? `müşteri dosyası · \$\{saatTr\(a\.en_yeni_kayit\)\}` : k === "kabul" \? null : a\.neden, k === "bildirim" && bildirimSaatiNotuGerekli\(a, pen\) \? penNot : null/, "adım notu v1 ile aynı kaynaklardan (YH-032: saat geçmiş ve beyan yoksa saat notu yinelenmez)");
   assert.match(gb, /<Satir ad="Program bildirimi" not=\{y\.program\.neden\} sakin><Durum durum="uygulanmiyor" etiket="Uygulanmıyor" \/><\/Satir>/); assert.match(gb, /<Satir ad="Program bildirimi" not=\{y\.program\.neden\} sakin><Durum durum=\{y\.program\.durum\} etiket=\{y\.program\.etiket\} \/><\/Satir>/);
   assert.match(ui, /\.ui \.ui-hat-adim \{[^}]*border-left: 1px solid var\(--kenar-hafif\); \}/, "adımları ayıran 1 px ince çizgi");
   for (const [ton, jeton] of [["ok", "--basari-metin"], ["dikkat", "--uyari-amber"], ["kritik", "--kritik"]]) assert.ok(ui.includes(`.ui .ui-nokta.${ton} > i { background: var(${jeton}); }`), `nokta rengi jetondan: ${ton}`);

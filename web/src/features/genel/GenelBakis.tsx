@@ -6,6 +6,7 @@ import type { SayfaId } from "../../shell/Kabuk";
 import { HizmetDurumu, Sayfa, SinifIsaretSatiri, enerjiTr, sayiTr } from "../sayfalar/parcalar";
 import { sinifIsareti } from "../../lib/santralSinifi";   // YH-013
 import { AdimHatti } from "../../ui/AdimHatti";
+import { bildirimSaatiNotuGerekli, programOzetiEki, yarinProgramSayisi } from "../../lib/kgupProgram";   // YH-032: «Yarın programı» sayısı KGÜP sayfasıyla aynı gövdeden
 import { Dugme } from "../../ui/Dugme";
 import { Durum as DurumNoktasi, OzetBandi, OzetOlcut, type DurumTonu } from "../../ui/Ozet";
 import { Bolum, Dipnot, OkBaglanti, RaporYapragi } from "../../ui/Rapor";
@@ -105,13 +106,12 @@ function Eylem({ children, dugmeler }: { children: ReactNode; dugmeler?: ReactNo
   return <div className="gbr-eylem" role="note"><div className="gbr-eylem-ic"><span>{children}</span>{dugmeler && <span className="gbr-dugmeler">{dugmeler}</span>}</div></div>;
 }
 /** UI01: seçili santralin «Yarın» bölümü ile «Portföy KGÜP durumu» tablosu aynı sözcükle konuşur. Tablo yalnız «15:30 öncesi tahmin var mı» bilgisini taşır
- *  («tahmin hazır»); bölüm etiketi de önce tahmini söyler, sonra KGÜP dosyasını ve beyanını ekler («KGÜP eksik» / «dosya hazır» / «beyan yüklendi»). Adım durumları
+ *  («tahmin hazır»); bölüm etiketi de önce tahmini söyler, sonra KGÜP dosyasını ve beyanını ekler («KGÜP eksik» / «dosya indirilmedi» / «dosya indirildi» / «beyan yüklendi»; lib/kgupProgram.programOzetiEki). Adım durumları
  *  ve eksik listesi uçtan gelir; burada eşik ya da hesap yoktur. Adım yoksa (uygulanmıyor, segment seçilmedi) null döner ve uçtan gelen sözcük yazılır. */
 function programOzeti(y: GenelBakisT["yarin"], eksikler: string[]): string | null {
   const a = y.program.adimlar; if (!a) return null;
   const tahmin = a.tahmin.durum === "saglikli" ? "Tahmin hazır" : `Tahmin: ${a.tahmin.etiket.toLocaleLowerCase("tr-TR")}`;
-  const dosyaTamam = a.hazirlik.durum === "saglikli" && !eksikler.some((e) => e === "uevcb" || e === "segment");
-  return `${tahmin} · ${!dosyaTamam ? "KGÜP eksik" : a.bildirim.durum === "saglikli" ? "beyan yüklendi" : "dosya hazır"}`;
+  return `${tahmin} · ${programOzetiEki(a, eksikler)}`;   // YH-032: «KGÜP eksik» yalnız UEVÇB / segment eksikken; indirilmemiş dosya «dosya indirilmedi»
 }
 
 /** G4-B (K-A): «açık risk yok» cümlesinin uzlaştırma eki — takip kapalı/plan dışı/doğrulanamadı iken «belgeler yüklü» iddiası yok. */
@@ -135,6 +135,7 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
   const git_ = (s: string) => git(s as SayfaId);
   // UI01: aynı cümle bantta ve bölümde bir kez kurulur (iki yerde yazılınca biri geride kalır)
   const bKapsam = gunKapsamiNotu(b.beklenen_kapsam), yKapsam = gunKapsamiNotu(y.beklenen_kapsam);
+  const ySayi = yarinProgramSayisi(y);
   const olcumYok = b.olcum.son ? "bugünün ölçümü henüz gelmedi" : "bugün için geçerli ölçüm alınmadı";
   // 15.11: bildirim saati henüz açılmadıysa «beyan yok» eksik değil, ritimdir (sözlük veri_bekleniyor) — «Bildirim beyanı» adımı zaten söyler
   const eksikler = y.program.eksik.filter((e) => !(e === "bildirim_beyani" && y.program.pencere?.durum === "erken"));
@@ -177,8 +178,10 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
         <Olcut etiket={OZET_ETIKET[0]} deger={enerjiTr(b.beklenen_kwh)} durum={b.durum} durumEtiketi={b.etiket}
           ek={b.gerceklesen_kwh == null ? olcumYok : b.sapma_pct != null ? `sapma ${yuzdeIsaretli(b.sapma_pct)}` : `gerçekleşen ${enerjiTr(b.gerceklesen_kwh)}`}
           capa={bKapsam ?? (b.beklenen_kwh == null ? b.neden : `bugün · son tahmin, ${sayiTr(b.beklenen_saat)} saat`)} />
-        <Olcut etiket={OZET_ETIKET[1]} deger={enerjiTr(y.beklenen_kwh)} durum={y.durum} durumEtiketi={programOzeti(y, eksikler) ?? y.etiket}
-          capa={yKapsam ?? (y.beklenen_kwh == null ? "son tahmin yarını kapsamıyor" : `${gunTr(y.donem)} · yarın beklenen`)} />
+        {/* YH-032: program toplamı varsa (KGÜP önizlemesiyle aynı gövde) o yazılır ve çapa bunu söyler; yoksa eski «yarın beklenen» tahmini */}
+        <Olcut etiket={OZET_ETIKET[1]} deger={enerjiTr(ySayi.kwh)} durum={y.durum} durumEtiketi={programOzeti(y, eksikler) ?? y.etiket}
+          capa={ySayi.kaynak === "program" ? `${gunTr(y.donem)} · program (P50)`
+            : yKapsam ?? (y.beklenen_kwh == null ? "son tahmin yarını kapsamıyor" : `${gunTr(y.donem)} · yarın beklenen`)} />
         {/* YH-010: «alacak / borç» resmî uzlaştırma dilidir — kırılım yalnız AYNI dönemin EPİAŞ bildirimi yüklüyken çizilir; yoksa satır hiç çizilmez (yeni terim yok) */}
         <Olcut etiket={OZET_ETIKET[2]} deger={f.hesaplanamiyor || !f.son_sonuc ? "—" : tlTr(f.son_sonuc.tutar_tl)} durum={f.durum} durumEtiketi={f.etiket}
           nitelik={fsNitelik.length > 0 && fsNitelik.map((n) => <DurumEtiketi key={n.metin} ton={n.ton} title={n.bilgi}>{n.metin}</DurumEtiketi>)}
@@ -218,8 +221,8 @@ export function GenelBakis({ plantId, git }: { plantId: string; git: (s: SayfaId
         {y.program.durum !== "uygulanmiyor" && y.program.adimlar
           ? <AdimHatti className="gbr-hat" adimlar={(Object.entries(y.program.adimlar) as [string, GbAdim][]).map(([k, a], i) => {
               // kabul: neden («PVQuant'tan doğrulanamaz») bölüm dipnotunda; beyan: zaman damgası nedenden bilgilendirici; «Bildirim saati» ayrı sütun değil, beyan adımının notu
-              const n = [a.surum != null ? `sürüm ${sayiTr(a.surum)}` : null,
-                k === "bildirim" && a.en_yeni_kayit ? `müşteri dosyası · ${saatTr(a.en_yeni_kayit)}` : k === "kabul" ? null : a.neden, k === "bildirim" ? penNot : null].filter((x): x is string => !!x);
+              // YH-032: sürüm ayrı satır değil — «Program dosyası» adımının nedeni söyler («dosya indirildi (sürüm 2)»); KGÜP sayfasıyla aynı kural (lib/kgupProgram.adimSatirlari)
+              const n = [k === "bildirim" && a.en_yeni_kayit ? `müşteri dosyası · ${saatTr(a.en_yeni_kayit)}` : k === "kabul" ? null : a.neden, k === "bildirim" && bildirimSaatiNotuGerekli(a, pen) ? penNot : null].filter((x): x is string => !!x);
               return { kod: k, ad: <span className="gbr-adim-ad"><span className="gbr-adim-no" aria-hidden="true">{i + 1}</span>{ADIM_AD[k] ?? k}</span>, durum: <Durum durum={a.durum} etiket={a.etiket} />,
                 not: n.length > 0 && n.map((x) => <span key={x} className="gbr-satir">{x}</span>) }; })} />
           : <div className="gbr-bant genis">

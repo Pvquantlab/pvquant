@@ -14,7 +14,7 @@ import { AdimHatti } from "../../ui/AdimHatti";
 import { Durum as DurumNoktasi, type DurumTonu } from "../../ui/Ozet";
 import { hizmetDurumu } from "../../lib/durum";
 import { zamanTr } from "../../lib/bicim";
-import { adimSatirlari, ayniTeslimGunu, grafikNotu, grafikOlcegi, programSaatleri, saatAdi, seviyeAdi } from "../../lib/kgupProgram";
+import { adimSatirlari, ayniTeslimGunu, grafikNotu, grafikOlcegi, programSaatleri, PROGRAM_HAZIR_NOTU, revizyonProgramBasligi, saatAdi, seviyeAdi } from "../../lib/kgupProgram";
 import { useKapGenisligi } from "./portfoy/grafik/ortak";
 import { cizimGenisligi } from "./finans/grafik/yerlesim";
 
@@ -108,7 +108,8 @@ export function Kgup({ plantId }: { plantId: string }) {
     return () => { acik = false; };
   }, [plantId, ds, kgupKantil]);
   // adım hattı yalnız iki yanıt aynı teslim gününü anlatıyorsa (lib/kgupProgram.ayniTeslimGunu)
-  const adimlar = kgup && gb && ayniTeslimGunu(kgup.gun, gb.yarin.donem) ? adimSatirlari(gb.yarin.program, { sayi: (v) => sayiTr(v), saat: (iso) => zamanTr(iso) }) : [];
+  const zincir = kgup && gb && ayniTeslimGunu(kgup.gun, gb.yarin.donem) ? gb.yarin : null;
+  const adimlar = zincir ? adimSatirlari(zincir.program, { sayi: (v) => sayiTr(v), saat: (iso) => zamanTr(iso) }) : [];
   return (
     <Sayfa baslik="Üretim programı (KGÜP)" alt="KGÜP: kesinleşmiş gün öncesi üretim/tüketim programı. Yarının saatlik üretim programı: dosya üretme, bildirim beyanı ve kıyas; bugünün programı için revizyon önerisi. Dosya PVQuant'ta üretilir, TPYS'ye bildirim müşterinin sistemindendir.">
       {/* v2.260 (Dalga 4.13): KGÜP bildirim dosyası — D-1 15:30 öncesi koşudan saatlik program (TPYS CSV) */}
@@ -143,6 +144,8 @@ export function Kgup({ plantId }: { plantId: string }) {
               ad: <span className="kgup-adim-ad"><span className="kgup-adim-no" aria-hidden="true">{a.no}</span>{a.ad}</span>,
               durum: <DurumNoktasi ton={durumTonu(a.durum)}>{a.etiket ?? hizmetDurumu(a.durum).etiket}</DurumNoktasi>,
               not: a.notlar.length > 0 && a.notlar.map((n) => <span key={n} className="kgup-adim-not">{n}</span>) }))} /></div>}
+            {/* YH-032: eylem cümlesi Genel bakışla aynı alandan (yarin.eylem); bildirim saati geçtiyse gün içi revizyona yönlendirir */}
+            {adimlar.length > 0 && zincir?.eylem && <p className="form-not kgup-eylem" role="note"><b>Eylem:</b> {zincir.eylem}</p>}
             {/* YH-031: bildirilecek programın 24 saati — dosyayı indirmeden görülür (grafik + aşağıda tablo) */}
             <SaatlikGrafik kgup={kgup} p50={kgupKantil === "p50" ? null : kgupP50} bekliyor={kgupBekliyor} />
             <div className="dugme-grubu">
@@ -177,7 +180,7 @@ export function Kgup({ plantId }: { plantId: string }) {
             {kgupHata && <p className="t-ikincil" style={{ color: "var(--uyari-metin)", margin: "8px 0 0" }}>{kgupHata}</p>}
             {yukleMesaj && <p className="t-ikincil" role="status" style={{ margin: "8px 0 0", color: yukleMesaj.startsWith("Kaydedildi") || yukleMesaj.startsWith("Aynı") ? undefined : "var(--uyari-metin)" }}>{yukleMesaj}</p>}
             <p className="soluk t-ikincil" style={{ margin: "8px 0 0" }}>
-              {kgup.bildirim ?? "Dosya PVQuant'ta üretildi; TPYS'ye gönderim ve kabul müşterinin sisteminden yapılır — indirilen dosya teslim edilmiş sayılmaz."}
+              {kgup.bildirim ?? PROGRAM_HAZIR_NOTU}
               {kgup.sablon && ` Dosya biçimi: ${kgup.sablon.kaynak ? "müşteri dosyasından öğrenildi" : "TPYS şablonu (KGUP.csv, EAK.csv)"}.`}{kgup.sha256 && <> Dosya özeti (SHA-256): <span className="kimlik">{kgup.sha256.slice(0, 12)}…</span></>}
             </p>
             <SaatlikTablo kgup={kgup} p50={kgupKantil === "p50" ? null : kgupP50} />
@@ -302,7 +305,7 @@ export function Kgup({ plantId }: { plantId: string }) {
               : <p className="soluk t-ikincil" style={{ margin: "0 0 8px" }}>Kalan saatlerde program ile güncel beklenti arasındaki fark eşiğin altında; revizyon gerekmiyor.</p>}
             <div className="grafik-kaydir">
               <table className="veri">
-                <thead><tr><th>Saat</th><th>Program (MWh)</th><th>Güncel beklenti (MWh)</th><th>Fark (MWh)</th><th>Eşik (MWh)</th><th>Revizyon son anı</th><th></th></tr></thead>
+                <thead><tr><th>Saat</th><th>{revizyonProgramBasligi(rv.program_kaynak_kodu)} (MWh)</th><th>Güncel beklenti (MWh)</th><th>Fark (MWh)</th><th>Eşik (MWh)</th><th>Revizyon son anı</th><th></th></tr></thead>
                 <tbody className="mono">
                   {rv.saatler.map((u) => (
                     <tr key={u.saat}><td>{String(u.saat).padStart(2, "0")}:00</td><td>{sayiTr(u.program_mwh, 3)}</td><td>{u.beklenen_mwh != null ? sayiTr(u.beklenen_mwh, 3) : "—"}</td>

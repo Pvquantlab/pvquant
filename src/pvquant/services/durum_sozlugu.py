@@ -233,6 +233,10 @@ def tahmin_durumu(son_kosu, yarini_kapsar: bool | None, simdi: dt.datetime, *, s
                   etiket_kosu=None)   # hizmet sağlığı yayımlanmış koşunun etiketini (yayin | gun_ici | elle) `etiket` alanına yazar
 
 
+HAZIRLIK_INDIRILDI = "dosya indirildi (sürüm {surum})"      # YH-032: iki sayfada aynı sözcük (Genel bakış adımı = KGÜP sayfası adımı)
+HAZIRLIK_INDIRILMEDI = "program dosyası henüz indirilmedi"
+
+
 def kgup_durumu(yukumlu: bool | None, kesim_oncesi_kosu, oneri_surum: int | None, bildirilen, pencere: dict | None, *, eksik: list[str] | None = None) -> dict:
     """Program (KGÜP): beş ayrık adım — tahmin var / program hazırlandı (öneri sürümü) / bildirildiği beyan edildi (müşteri dosyası) / KABUL:
     her zaman doğrulanamadı (TPYS hiçbir kaynaktan okunmaz) / eksikler. Hazırlık başarısı bildirim başarısı sayılmaz (senaryo 3)."""
@@ -245,8 +249,11 @@ def kgup_durumu(yukumlu: bool | None, kesim_oncesi_kosu, oneri_surum: int | None
     adimlar = {
         "tahmin": _sonuc(Durum.SAGLIKLI, "kesim öncesi tahmin var", en_yeni_kayit=_iso(kesim_oncesi_kosu)) if kesim_oncesi_kosu is not None
         else _sonuc(Durum.KRITIK, "teslim kesimi öncesinde verilmiş tahmin yok"),
-        "hazirlik": _sonuc(Durum.SAGLIKLI, f"öneri sürümü {oneri_surum} üretildi", surum=oneri_surum) if oneri_surum is not None
-        else _sonuc(Durum.VERI_BEKLENIYOR if p.get("durum") in ("erken", "pencere_acik") else Durum.DIKKAT, "program dosyası henüz üretilmedi"),
+        # YH-032 (karar [b]): adım «dosya indirildi (sürüm N)» demektir — arşivde öneri sürümü ancak dosya indirilince açılır. Program tahmin
+        # varken her zaman hazırdır (KGÜP sayfası onu gösterir); burada «üretildi / üretilmedi» yazmak iki sayfayı çelişkiye düşürüyordu.
+        # Durum kodları ve hüküm DEĞİŞMEDİ; yalnız sözcük.
+        "hazirlik": _sonuc(Durum.SAGLIKLI, HAZIRLIK_INDIRILDI.format(surum=oneri_surum), surum=oneri_surum) if oneri_surum is not None
+        else _sonuc(Durum.VERI_BEKLENIYOR if p.get("durum") in ("erken", "pencere_acik") else Durum.DIKKAT, HAZIRLIK_INDIRILMEDI),
         "bildirim": _sonuc(Durum.SAGLIKLI, "bildirildiği beyan edildi (müşteri dosyası)", en_yeni_kayit=_iso(bildirilen)) if bildirilen is not None
         else _sonuc(Durum.KRITIK if p.get("durum") == "gecikti" else Durum.VERI_BEKLENIYOR, "bildirim beyanı yok" + (" ve teslim saati geçti" if p.get("durum") == "gecikti" else "")),
         "kabul": _sonuc(Durum.DOGRULANAMADI, "TEİAŞ teyidi PVQuant'tan doğrulanamaz"),   # 2-C (YH-046): «TPYS kabulü» → «TEİAŞ teyidi»; anahtar `kabul` aynı
