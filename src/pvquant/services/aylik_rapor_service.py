@@ -267,6 +267,22 @@ _URETIM_KAYNAK_SATIRI = {
 }
 
 
+# Duet D-1 (29.12.2026): raporda kalan iki sabit «SCADA» satırı (uzlaştırma notu, künye) da aynı kaynaktan. EPİAŞ Şeffaflık verili santralda
+# «tesis ölçümü değildir» ile «santral SCADA'sı» aynı raporda yazılıyordu. SCADA metinleri bayt bayt eskisiyle aynıdır.
+_KARNE_VERISI = {"scada": "SCADA tabanlı", "epias": "EPİAŞ Şeffaflık verisine dayanan"}
+_KUNYE_GERCEKLESME = {"scada": "santral SCADA'sı", "epias": "EPİAŞ Şeffaflık gerçekleşen üretim verisi", "yok": "dönemde geçerli ölçüm yok"}
+
+
+def karne_ayrim_notu(kod: str | None) -> str:
+    """Uzlaştırma notunun son cümlesi: yeniden hesabın doğruluk karnesiyle aynı veri olmadığı (v2.541, DK-367). Karnenin verisi ölçüm kaynağıdır."""
+    return f" Bu bölümdeki yeniden hesap, {_KARNE_VERISI.get(kod or '', 'ölçüme dayanan')} doğruluk karnesiyle aynı veri değildir; uzlaştırma EPİAŞ sayacına (UEVM) dayanır."
+
+
+def kunye_gerceklesme(kod: str | None) -> str:
+    """Rapor künyesindeki «Gerçekleşme: …» ifadesi; kaynak okunamadıysa uydurulmaz."""
+    return _KUNYE_GERCEKLESME.get(kod or "", "ölçüm (kaynak belirlenemedi)")
+
+
 def uretim_notu(kod: str | None) -> str:
     return _URETIM_NOTU.get(kod or "", "Üretim ölçülen değerdir (geçerli saatler); ölçüm kaynağı belirlenemedi.")
 
@@ -451,7 +467,7 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
                      + (f" Gerçekleşen üretim kaynağı: {u['uretim_kaynak']}." if u.get("uretim_kaynak") else "")
                      + (f" KÜPST katsayı kaynağı: {u['kupst_kaynak']}." if u.get("kupst_kaynak") else "")
                      + (f" {u['on_hesap']['not']}" if u.get("on_hesap") else "")
-                     + " Bu bölümdeki yeniden hesap, SCADA tabanlı doğruluk karnesiyle aynı veri değildir; uzlaştırma EPİAŞ sayacına (UEVM) dayanır."))   # v2.541 (DK-367)
+                     + karne_ayrim_notu(v["olcum_kaynagi"]["kaynak_kod"])))   # v2.541 (DK-367); Duet D-1: karnenin verisi gerçek ölçüm kaynağından
     elif u and u.get("hata"):
         bol.append(("Uzlaştırma kalemleri", f"Hesap alınamadı: {u['hata']}"))
     fi = v.get("finansal")   # v2.585 (Faz 2 F2-G)
@@ -485,7 +501,7 @@ def rapor(tenant_id, plant: dict, donem: str | None = None, bugun: date | None =
     r = rs.Rapor(baslik=f"PVQuant dönem raporu — {plant.get('name', '')}", donem=d["etiket"], santral=plant.get("name", ""), bolumler=bol)
     try:
         from pvquant.services.kaynak_service import rapor_kunye_satiri
-        r.kunye = rapor_kunye_satiri() + f" Üretim zamanı {v['uretim_zamani']}."
+        r.kunye = rapor_kunye_satiri(kunye_gerceklesme(v["olcum_kaynagi"]["kaynak_kod"])) + f" Üretim zamanı {v['uretim_zamani']}."   # Duet D-1
     except Exception:   # noqa: BLE001
         r.kunye = f"Veriler PVQuant tarafından işlenmiştir. Üretim zamanı {v['uretim_zamani']}."
     return r, v
@@ -533,12 +549,12 @@ def alicilar(plant: dict) -> list[str]:
 
 def tl_alicilari(tenant_id, kime: list[str]) -> tuple[list[str], list[str]]:
     """Rapor Faz 0, karar R4: alıcıları (TL gören, TL görmeyen) diye ayırır. TL'li raporu yalnız bu kuruluşun Editör ya da Yönetici rolündeki
-    kullanıcılarının adresleri alır; kuruluş dışı adres ve İzleyici adresi TL'siz raporu alır. Kullanıcı listesi okunamazsa kimse TL almaz
-    (güvenli taraf). Adres eşleşmesi büyük / küçük harfe duyarsızdır."""
+    AKTİF kullanıcılarının adresleri alır; kuruluş dışı adres, İzleyici adresi ve pasife alınmış kullanıcının adresi (Duet R4-2) TL'siz raporu
+    alır. Kullanıcı listesi okunamazsa kimse TL almaz (güvenli taraf). Adres eşleşmesi büyük / küçük harfe duyarsızdır."""
     from pvquant.yetki import tl_rolu
     try:
         from pvquant.services import alarm_service
-        yetkili = {str(u["email"]).strip().lower() for u in alarm_service.kullanicilar(tenant_id) if u.get("email") and tl_rolu(u.get("rol"))}
+        yetkili = {str(u["email"]).strip().lower() for u in alarm_service.kullanicilar(tenant_id, yalniz_aktif=True) if u.get("email") and tl_rolu(u.get("rol"))}
     except Exception as e:   # noqa: BLE001
         print("[rapor_gonderim][tl_alicilari]", type(e).__name__, e)
         yetkili = set()

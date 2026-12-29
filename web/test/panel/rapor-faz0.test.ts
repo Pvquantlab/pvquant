@@ -24,7 +24,11 @@ const { tlGorur, TL_KAPALI_NOTU, OLAY_KAYDI_GIRILMEDI } = await import("../../sr
 
 test("Rapor Faz 0 (R4): izleyici Finansal etki sayfasında istek atmaz ve nedenini okur; TL'li şablonlar pasif", () => {
   assert.equal(tlGorur("viewer"), false);
-  for (const r of ["editor", "admin", null, undefined]) assert.equal(tlGorur(r), true, `rol ${r}: açık (sunucu yine zorlar)`);
+  for (const r of ["editor", "admin"]) assert.equal(tlGorur(r), true, `rol ${r}: açık`);
+  // Duet R4-6: sunucuyla (pvquant/yetki.py TL_ROLLERI) AYNI kural — yalnız bilinen iki rol görür; boş / okunamayan / bilinmeyen rol görmez
+  for (const r of ["", null, undefined, "operator", "VIEWER", "Admin"]) assert.equal(tlGorur(r), false, `rol ${JSON.stringify(r)}: kapalı`);
+  assert.match(oku("../../src/lib/rol.ts"), /export const tlGorur = \(rol: string \| null \| undefined\): boolean => rol === "editor" \|\| rol === "admin";/);
+  assert.match(oku("../../../src/pvquant/yetki.py"), /TL_ROLLERI = \("editor", "admin"\)/);
   assert.equal(TL_KAPALI_NOTU, "Finansal tutarlar izleyici rolünde gösterilmez; Editör ya da Yönetici rolü görür.");
   const f = oku("../../src/features/sayfalar/FinansalEtki.tsx");
   // koşullu dönüş kancalardan ÖNCE değil, ayrı sarmalayıcıda: asıl sayfa (kancalar, istekler) izleyicide hiç kurulmaz

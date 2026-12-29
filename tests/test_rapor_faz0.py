@@ -138,10 +138,12 @@ def test_r4_servis_tl_siz_uretimde_tutar_hesaplanmaz(servis):
 def test_r4_eposta_tl_yalniz_editor_ve_yonetici_adresine(servis, monkeypatch):
     from pvquant.services import alarm_service, denetim_service, plant_service, posta_service
     ar, _ = servis
-    monkeypatch.setattr(alarm_service, "kullanicilar", lambda t: [{"id": "1", "email": "Yonetici@Firma.com", "rol": "admin"}, {"id": "2", "email": "editor@firma.com", "rol": "editor"},
-                                                                 {"id": "3", "email": "izleyici@firma.com", "rol": "viewer"}])
+    istek = []
+    monkeypatch.setattr(alarm_service, "kullanicilar", lambda t, yalniz_aktif=False: istek.append(yalniz_aktif) or [
+        {"id": "1", "email": "Yonetici@Firma.com", "rol": "admin"}, {"id": "2", "email": "editor@firma.com", "rol": "editor"}, {"id": "3", "email": "izleyici@firma.com", "rol": "viewer"}])
     kime = ["yonetici@firma.com", "izleyici@firma.com", "dis@danisman.com", "EDITOR@firma.com"]
     assert ar.tl_alicilari("t", kime) == (["yonetici@firma.com", "EDITOR@firma.com"], ["izleyici@firma.com", "dis@danisman.com"])
+    assert istek == [True], "TL alıcı ayrımı yalnız AKTİF kullanıcıları ister (Duet R4-2)"
     monkeypatch.setattr(ar, "alicilar", lambda plant: list(kime))
     monkeypatch.setattr(posta_service, "yapilandirildi", lambda: True)
     giden = []
@@ -153,7 +155,7 @@ def test_r4_eposta_tl_yalniz_editor_ve_yonetici_adresine(servis, monkeypatch):
     assert [g[0] for g in giden] == ["yonetici@firma.com, EDITOR@firma.com", "izleyici@firma.com, dis@danisman.com"]
     assert ar.TL_GIZLI_NOTU not in giden[0][1] and ar.TL_GIZLI_NOTU in giden[1][1], "TL'li gövde yalnız Editör / Yönetici adreslerine"
     # kullanıcı listesi okunamazsa kimse TL almaz (güvenli taraf)
-    monkeypatch.setattr(alarm_service, "kullanicilar", lambda t: (_ for _ in ()).throw(RuntimeError("db")))
+    monkeypatch.setattr(alarm_service, "kullanicilar", lambda t, yalniz_aktif=False: (_ for _ in ()).throw(RuntimeError("db")))
     assert ar.tl_alicilari("t", kime) == ([], kime)
     giden.clear(); s2 = ar.gonder("t", dict(SATIR), "2026-10")
     assert s2["tl_alici"] == 0 and len(giden) == 1 and ar.TL_GIZLI_NOTU in giden[0][1]
@@ -381,3 +383,70 @@ def test_r4_genel_bakis_izleyicide_finans_tutari_yok(istemci, monkeypatch):
     assert bos["finans"]["son_sonuc"] is None and bos["finans"]["hesaplanamiyor"] == "kayıtlı finansal sonuç yok" and bos["finans"]["tl_gizli"] is True
     assert gb.tl_gizle({"yarin": {}}) == {"yarin": {}}
 
+
+# ---------------------------------------------------------------- Duet şartları (29.12.2026): D-1, R4-2
+def test_d1_donem_raporunda_sabit_scada_satiri_kalmaz(servis, monkeypatch):
+    """Duet D-1: uzlaştırma notu ve rapor künyesi de gerçek ölçüm kaynağından. EPİAŞ Şeffaflık verili santralda aynı raporda «tesis ölçümü
+    değildir» ile «santral SCADA'sı» / «SCADA tabanlı doğruluk karnesi» birlikte yazılmaz; SCADA santralında iki metin bayt bayt eskisidir."""
+    from pvquant.services import kaynak_service as ks
+    ar, cagri = servis
+    monkeypatch.setattr(ks, "kullanilan_kaynaklar", lambda: ["ecmwf", "epias"])
+    satir = {"kalem": "Enerji dengesizlik tutarı", "pvquant_alacak_tl": 10.0, "pvquant_borc_tl": 4.0, "epias_alacak_tl": None, "epias_borc_tl": None}
+    monkeypatch.setattr(ar, "uzlastirma", lambda t, plant, d: {"satirlar": [satir], "nedenler": ["sayaç yok"], "guvenilirlik": "kısmi", "bildirim": None})
+    tum = lambda r: r.markdown() + ar.html(r)   # noqa: E731 — gövde + künye, iki biçimde
+
+    r, v = ar.rapor("t", dict(SATIR), "2026-10")                                                    # SCADA santralı: eski metin aynen
+    assert v["olcum_kaynagi"]["kaynak_kod"] == "scada"
+    assert " Bu bölümdeki yeniden hesap, SCADA tabanlı doğruluk karnesiyle aynı veri değildir; uzlaştırma EPİAŞ sayacına (UEVM) dayanır." in r.markdown()
+    assert " · Gerçekleşme: santral SCADA'sı · Fizik modeli: pvlib." in r.kunye and r.kunye.endswith(f" Üretim zamanı {v['uretim_zamani']}.")
+
+    cagri["kaynak"] = "epias"                                                                       # EPİAŞ Şeffaflık verili santral
+    r, v = ar.rapor("t", dict(SATIR), "2026-10")
+    metin = tum(r)
+    assert v["olcum_kaynagi"]["kaynak_kod"] == "epias" and "tesis ölçümü değildir" in metin
+    assert "SCADA" not in metin, "EPİAŞ verili santralın dönem raporunda hiçbir yerde «SCADA» yazmaz"
+    assert " Bu bölümdeki yeniden hesap, EPİAŞ Şeffaflık verisine dayanan doğruluk karnesiyle aynı veri değildir; uzlaştırma EPİAŞ sayacına (UEVM) dayanır." in r.markdown()
+    assert " · Gerçekleşme: EPİAŞ Şeffaflık gerçekleşen üretim verisi · Fizik modeli: pvlib." in r.kunye
+
+    cagri["kaynak"] = None                                                                          # kaynak okunamadı: uydurulmaz
+    r, v = ar.rapor("t", dict(SATIR), "2026-10")
+    assert v["olcum_kaynagi"]["kaynak_kod"] is None and "SCADA" not in tum(r)
+    assert "ölçüme dayanan doğruluk karnesiyle aynı veri değildir" in r.markdown() and " · Gerçekleşme: ölçüm (kaynak belirlenemedi) · " in r.kunye
+
+    monkeypatch.setattr(ar, "gunluk", lambda t, plant, bas, bit: _gunluk_df((bas.year, bas.month), olculu=False))   # dönemde ölçüm yok
+    cagri["kaynak"] = "scada"
+    r, v = ar.rapor("t", dict(SATIR), "2026-10")
+    assert v["olcum_kaynagi"]["kaynak_kod"] == "yok" and " · Gerçekleşme: dönemde geçerli ölçüm yok · " in r.kunye and "santral SCADA'sı" not in r.kunye
+
+    # künye satırı: öteki şablon raporların çağrısı (parametresiz) bayt bayt eskisi; dönem raporu kaynağı kendisi verir
+    assert " · Gerçekleşme: santral SCADA'sı · Fizik modeli: pvlib." in ks.rapor_kunye_satiri()
+    assert ks.rapor_kunye_satiri("X verisi") == ks.rapor_kunye_satiri().replace("santral SCADA'sı", "X verisi")
+    import inspect
+    k = inspect.getsource(ar.rapor)
+    assert "SCADA tabanlı doğruluk karnesi" not in k and "rapor_kunye_satiri(kunye_gerceklesme(" in k and "karne_ayrim_notu(" in k
+
+
+def test_r4_2_pasif_kullanici_adresi_tl_li_govde_almaz(servis, monkeypatch):
+    """Duet R4-2: pasife alınmış Editör / Yönetici adresi alıcı listesinde kalsa da TL'li gövdeyi almaz. Ekip listesi ucunun yanıtı değişmez."""
+    from contextlib import contextmanager
+    from types import SimpleNamespace as S
+
+    from pvquant.services import alarm_service
+    ar, _ = servis
+    satirlar = [S(id=1, email="aktif-editor@firma.com", role="editor", aktif=True), S(id=2, email="pasif-yonetici@firma.com", role="admin", aktif=False),
+                S(id=3, email="bos-editor@firma.com", role="editor", aktif=None), S(id=4, email="izleyici@firma.com", role="viewer", aktif=True)]
+    sorgu = []
+
+    @contextmanager
+    def _oturum(tenant_id):
+        yield S(execute=lambda sql, p: sorgu.append((str(sql), p)) or S(fetchall=lambda: list(satirlar)))
+    monkeypatch.setattr(alarm_service, "tenant_baglami", _oturum)
+
+    hepsi = alarm_service.kullanicilar("t")                                                          # ekip / atama listesi: eskisi gibi herkes, aynı alanlar
+    assert [u["email"] for u in hepsi] == [x.email for x in satirlar] and all(set(u) == {"id", "email", "rol"} for u in hepsi)
+    aktif = alarm_service.kullanicilar("t", yalniz_aktif=True)
+    assert [u["email"] for u in aktif] == ["aktif-editor@firma.com", "izleyici@firma.com"], "pasif ve durumu boş kullanıcı listede yok"
+    assert "aktif" in sorgu[0][0] and "tenant_id=:t" in sorgu[0][0] and sorgu[0][1] == {"t": "t"}
+
+    kime = ["aktif-editor@firma.com", "pasif-yonetici@firma.com", "bos-editor@firma.com", "izleyici@firma.com", "dis@danisman.com"]
+    assert ar.tl_alicilari("t", kime) == (["aktif-editor@firma.com"], ["pasif-yonetici@firma.com", "bos-editor@firma.com", "izleyici@firma.com", "dis@danisman.com"])

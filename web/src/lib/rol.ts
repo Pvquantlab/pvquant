@@ -20,8 +20,9 @@ export const IZLEYICI_IPUCU = "İzleyici rolü: bu işlem için Editör ya da Y�
 
 /** Rapor Faz 0, karar R4 (29.12.2026): finansal tutarı (TL) yalnız Yönetici ve Editör görür. Sunucu zorlar (Finansal etki uçları ve TL taşıyan
  *  şablon raporlar izleyiciye 403; dönem raporu, Excel ve JSON izleyicide TL'siz üretilir). Burada yalnız izleyicinin boşa istek atmaması ve
- *  neden göremediğini okuması sağlanır. Kural `yazabilir` ile aynıdır: yalnız BİLİNEN izleyici rolü kapalı görür. */
-export const tlGorur = (rol: string | null | undefined): boolean => rol !== "viewer";
+ *  neden göremediğini okuması sağlanır. Kural SUNUCUYLA aynıdır (pvquant/yetki.py TL_ROLLERI; Duet R4-6): yalnız bilinen iki rol görür —
+ *  boş, okunamayan ya da bilinmeyen rol «TL görmez» sayılır (`yazabilir`den farklı: tutar yanlış kişiye açık kalmaz). */
+export const tlGorur = (rol: string | null | undefined): boolean => rol === "editor" || rol === "admin";
 export const TL_KAPALI_NOTU = "Finansal tutarlar izleyici rolünde gösterilmez; Editör ya da Yönetici rolü görür.";
 export const TL_KAPALI_IPUCU = "İzleyici rolü: finansal tutar taşıyan rapor için Editör ya da Yönetici rolü gerekir.";
 
