@@ -219,7 +219,7 @@ function MegaPanel({ panel, adres, kapat }: { panel: Panel; adres: (hedef: strin
             <p className="vt-mega__grup-ad">{grup.ad}</p>
             {grup.ogeler.map((oge) => (
               <a key={oge.ad} className="vt-mega__oge" href={adres(oge.hedef)} onClick={kapat}>
-                <span className="vt-mega__ikon"><Ikon ad={oge.ikon} /></span>
+                <Ikon ad={oge.ikon} sinif="vt-mega__ikon" />
                 <span className="vt-mega__metin"><b>{oge.ad}</b><span>{oge.aciklama}</span></span>
               </a>
             ))}

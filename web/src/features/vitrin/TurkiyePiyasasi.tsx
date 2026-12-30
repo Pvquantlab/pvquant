@@ -1,5 +1,5 @@
 import { ALARM_VARSAYILAN, ALARM_SECILEBILIR } from "./rakamlar";
-import { IkonKaro, type IkonAdi } from "./Ikon";
+import { Ikon, type IkonAdi } from "./Ikon";
 
 /** Türkiye piyasası (/yontem#para, 29.12.2026 Solargis katmanı): beyaz zeminde bölüm başı ve giriş, altında üç sütun bej kart.
  *  Her kart bugün canlıda açık olan tek santral akışının bir yeti grubunu anlatır; illüstrasyon levhaları kalktı (raster yok).
@@ -34,7 +34,7 @@ export function TurkiyePiyasasi() {
         <div className="vt-izgara vt-izgara--5">
           {KARTLAR.map((k) => (
             <article key={k.ad} className="vt-kart">
-              <IkonKaro ad={k.ikon} sinif="vt-kart__ikon" />
+              <Ikon ad={k.ikon} sinif="vt-kart__ikon" />
               <h3 className="vt-kart__ad">{k.ad}</h3>
               <p className="vt-kart__etiket">{k.etiket}</p>
               <p className="vt-kart__metin">{k.metin}</p>

@@ -1,7 +1,7 @@
-import { IkonKaro, Ok, type IkonAdi } from "./Ikon";
+import { Ikon, Ok, type IkonAdi } from "./Ikon";
 
 /** Kullanım alanları (29.12.2026 Solargis katmanı): referansın «kullanım senaryoları» bölümü — bej bantta başlık ve giriş,
- *  altında üç sütun beyaz kart: kare rozetli simge başlığın solunda, tek paragraf, altta ok bağlantısı.
+ *  altında üç sütun beyaz kart: rozetsiz iki tonlu simge başlığın solunda, tek paragraf, altta ok bağlantısı.
  *  Altı kart da bugün canlıda açık olan tek santral akışındandır (lisanslı ve lisanssız GES). Rakam vaadi ve müşteri iması yok.
  *  Standart atfı (IEC 61724-1, ASTM E2848) yalnız teknik performans ölçütü bağlamında, operasyon kartındadır; finansman kartı
  *  ön değerlendirmeyle sınırlıdır ve bağımsız teknik danışman raporunun yerine geçmediğini söyler. */
@@ -36,7 +36,7 @@ export function KullanimAlanlari() {
           {ALANLAR.map((a) => (
             <article key={a.ad} className="vt-kart vt-kart--beyaz vt-kart--alan">
               <div className="vt-kart__ust">
-                <IkonKaro ad={a.ikon} sinif="vt-kart__ikon" />
+                <Ikon ad={a.ikon} sinif="vt-kart__ikon" />
                 <h3 className="vt-kart__ad">{a.ad}</h3>
               </div>
               <p className="vt-kart__metin">{a.metin}</p>

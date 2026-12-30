@@ -1,6 +1,6 @@
 import { BANT_UFKU_GUN } from "./ufuk";
 import { ALARM_VARSAYILAN, ALARM_SECILEBILIR, KURAL_SICILI_KAYDI } from "./rakamlar";
-import { IkonKaro, Ok, type IkonAdi } from "./Ikon";
+import { Ikon, Ok, type IkonAdi } from "./Ikon";
 
 /** «Neden PVQuant» (29.12.2026 Solargis katmanı): referansın «neden» ızgarası — beyaz zeminde üç sütun bej kart; kartta çizgi
  *  ikon, başlık, tek paragraf ve gerekiyorsa tek düğme. Sekiz kart masaüstünde 4 × 2, orta genişlikte 2 × 4 dizilir (son satırda boşluk kalmaz). Her cümle sayfanın başka yerinde de yazılı ürün gerçeğidir; sayılar
@@ -36,7 +36,7 @@ export function NedenPvquant() {
         <div className="vt-izgara vt-izgara--4">
           {KARTLAR.map((k) => (
             <article key={k.ad} className="vt-kart">
-              <IkonKaro ad={k.ikon} sinif="vt-kart__ikon" />
+              <Ikon ad={k.ikon} sinif="vt-kart__ikon" />
               <h3 className="vt-kart__ad">{k.ad}</h3>
               <p className="vt-kart__metin">{k.metin}</p>
               {k.bag && <a className="vt-dugme vt-dugme--ana vt-kart__dugme" href={k.bag[1]}>{k.bag[0]}<Ok /></a>}
