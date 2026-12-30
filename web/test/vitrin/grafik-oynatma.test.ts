@@ -87,7 +87,7 @@ test("etkin saat vurgusu: akışın başında belirir, sonunda söner, beklemede
 });
 
 test("ilk kare eksiksiz görünümdür: sunucuda ve kabukta çizilen durum (akış bitmiş, tam opak, imleç yok)", () => {
-  assert.deepEqual(TAM_DURUM, { ilerleme: 1, akis: 1, opaklik: 1, zemin: 1, evre: "bekleme", vurgu: 1, imlec: null, nabiz: 0, oynuyor: true, hareket: true, tur: 0 });
+  assert.deepEqual(TAM_DURUM, { ilerleme: 1, akis: 1, opaklik: 1, evre: "bekleme", vurgu: 1, imlec: null, nabiz: 0, oynuyor: true, hareket: true, tur: 0 });
 });
 
 test("görünürlük: ekrana girmeden kare istenmez; girince akar, çıkınca durur, dönünce KALDIĞI yerden sürer", () => {
@@ -383,25 +383,4 @@ test("sağlamlık: saat sıfırdan başlasa da, sekme arka plandan dönse de zam
   motor.dugme(); motor.taramaBasla(3);
   ilerle(500);
   assert.equal(kareler.length, adet, "bileşen kaldırıldıktan sonra durum bildirilmez");
-});
-
-test("zemin: kısık tam gün katmanı döngü boyunca (SOLMA dâhil) tamdır; yalnız görünüm perdesinde söner ve yeniden açılır", () => {
-  const { motor, ilerle } = kur();
-  motor.gorunur(true);
-  let enAz = 1, solmaGoruldu = false;
-  for (let i = 0; i < Math.ceil((DONGU_MS + 400) / 16); i++) {
-    ilerle(16);
-    const d = motor.durum();
-    enAz = Math.min(enAz, d.zemin);
-    if (d.evre === "solma" && d.opaklik < 0.5) solmaGoruldu = true;
-  }
-  assert.ok(solmaGoruldu, "parlak katman SOLMA evresinde söner");
-  assert.equal(enAz, 1, "zemin döngü boyunca hiç sönmez: tuval boş kalmaz");
-  let devraldi = false;
-  motor.gecis(() => { devraldi = true; return { adet: 15, odak: 7, sayfa: 3 }; });
-  ilerle(SURE.gecis / 2);
-  assert.ok(motor.durum().zemin < 1 && motor.durum().zemin > 0 && !devraldi, "perde kapanırken zemin de söner");
-  ilerle(SURE.gecis * 3);
-  assert.ok(devraldi);
-  assert.equal(motor.durum().zemin, 1, "perde açılınca zemin yeniden tam");
 });

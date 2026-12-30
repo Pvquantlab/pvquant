@@ -25,7 +25,7 @@ export function Basvuru() {
       <div className="vt-kap">
         <div className="vt-basvuru">
           <div className="vt-basvuru__form">
-            <h2 className="vt-h2 vt-h2--ince" id="vt-basla-baslik">Pilot ve demo talep edin</h2>
+            <h2 className="vt-h2 vt-h2--ince" id="vt-basla-baslik">Pilot ve demo talep edin.</h2>
             <p className="vt-orta">Kurumsal e-postanızı ve santral bilginizi bırakın; hesabınızı biz kuralım, tahmin ilk geceden üretilsin. Teklif pakete, santral sayısına ve kurulu güce (MW) göre hazırlanır; başvurunuza e-postayla döneriz.</p>
             <BasvuruFormu />
           </div>

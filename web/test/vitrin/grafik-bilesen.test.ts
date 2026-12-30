@@ -25,10 +25,7 @@ const oku = (ad: string) => readFileSync(new URL(ad, KOK), "utf8");
 const ciz = (model: Model, durum: Partial<Durum> = {}, kimlik = "t") =>
   renderToStaticMarkup(createElement(Tuval, { model, kimlik, canli: { durum: { ...TAM_DURUM, ...durum }, alan: { current: null }, dugme() {}, sifirla() {}, gecis() {}, olaylar: {} } as never }));
 const akista = (oran: number): Partial<Durum> => ({ evre: "akis", akis: oran, ilerleme: oran, nabiz: 0.3 });
-/** Kısık tam gün katmanı (zemin) her karede aynıdır; kare pinleri akan parlak katmanı sayar, zemin ayrıca sınanır. */
-const ZEMIN = /<g class="vt-zemin" opacity="([\d.]+)">(.*?)<\/g>/;
-const zeminsiz = (html: string) => html.replace(ZEMIN, "");
-const say = (html: string, parca: string) => zeminsiz(html).split(parca).length - 1;
+const say = (html: string, parca: string) => html.split(parca).length - 1;
 /** Etiketsiz düz metin; bütün boşluklar (bölünmez boşluk dâhil) tek boşluğa iner. */
 const duz = (s: string) => s.replace(/\s+/g, " ");
 const metin = (html: string) => duz(html.replace(/<[^>]+>/g, " "));
@@ -100,10 +97,10 @@ test("saatlik tahmin kareleri: %25'te yalnız gerçekleşen akar, %65'te «Şimd
   assert.deepEqual([ucOpakligi(0.1), ucOpakligi(0.5), ucOpakligi(0.9)], [1, 1, 1]);
   // çizgi akışın ucunda BİTER (kesik yol): son noktası uç noktasının merkezidir, uçtan ötesi yola yazılmaz.
   // Dikdörtgen kırpma dik eğride kalın çizginin yarısını ucun ötesine sızdırıyordu (noktanın altında / üstünde kıymık).
-  const cizgiSonu = (html: string, ton: string) => { const d = new RegExp(`<path class="vt-iz vt-iz--${ton}" d="([^"]+)"`).exec(zeminsiz(html))![1]; return d.slice(d.lastIndexOf(" ") + 1); };
+  const cizgiSonu = (html: string, ton: string) => { const d = new RegExp(`<path class="vt-iz vt-iz--${ton}" d="([^"]+)"`).exec(html)![1]; return d.slice(d.lastIndexOf(" ") + 1); };
   const ucMerkezi = (html: string, ton: string) => new RegExp(`<path class="vt-nokta vt-nokta--${ton}" d="M([\\d.]+,[\\d.]+) h0"`).exec(html)![1];
   for (let k = 3; k < 98; k++) {
-    const oran = k / 100 + 0.0037, html = zeminsiz(ciz(m, akista(oran))), ton = oran * 1000 <= m.simdiX ? "gercek" : "tahmin";
+    const oran = k / 100 + 0.0037, html = ciz(m, akista(oran)), ton = oran * 1000 <= m.simdiX ? "gercek" : "tahmin";
     assert.equal(cizgiSonu(html, ton), ucMerkezi(html, ton), `konum ${oran}: ${ton} çizgisi uçta biter`);
     for (const d of html.matchAll(/<path class="vt-iz vt-iz--(?:gercek|tahmin)" d="([^"]+)"/g))
       for (const s of d[1].matchAll(/([\d.]+),[\d.]+/g)) assert.ok(Number(s[1]) <= oran * 1000 + 0.06, `konum ${oran}: çizgi ucun ötesine geçmez (${s[1]})`);
@@ -174,8 +171,7 @@ test("program ve gerçekleşen kareleri: sütunlar soldan sağa dolar; eksik ve 
   const dolu = gun.filter((s) => s.program > 0 || s.gercek > 0).length;
   const k0 = ciz(m, akista(0)), k25 = ciz(m, akista(0.25)), k65 = ciz(m, akista(0.65)), k100 = ciz(m);
   const govde = (html: string) => say(html, 'class="vt-sutun"');
-  assert.equal(govde(k0), 0, "parlak katman sıfırdan başlar");
-  assert.equal(ZEMIN.exec(k0)![2].split('class="vt-sutun"').length - 1, dolu, "ama tuval boş değil: kısık zeminde günün bütün sütunları çizili");
+  assert.equal(govde(k0), 0, "akış boş tuvalden başlar");
   assert.ok(govde(k25) > 0 && govde(k25) < govde(k65) && govde(k65) <= dolu, `${govde(k25)} < ${govde(k65)} ≤ ${dolu}`);
   assert.equal(govde(k100), dolu);
   assert.equal(say(k100, 'class="vt-hedef"'), dolu, "her dolu saatte yatay program çizgisi");
@@ -215,7 +211,7 @@ test("büyüme tek harekettir: her karede program çizgisi sütunun tam üstünd
   for (let k = 0; k <= 400; k++) {
     const konum = k / 400;
     const html = ciz(m, akista(konum));
-    const gruplar = [...zeminsiz(html).matchAll(/<g>(.*?)<\/g>/g)].map((x) => x[1]);
+    const gruplar = [...html.matchAll(/<g>(.*?)<\/g>/g)].map((x) => x[1]);
     const dolular = gun.map((s, i) => ({ s, i })).filter(({ s, i }) => (s.program > 0 || s.gercek > 0) && m.dolum(i, konum) > 0);
     assert.equal(gruplar.length, dolular.length, `konum ${konum}: çizilen saat sayısı`);
     gruplar.forEach((g, n) => {
@@ -248,7 +244,7 @@ test("büyüme tek harekettir: her karede program çizgisi sütunun tam üstünd
     const beklenen = gun[aktif].yon !== "esit" && m.dolum(aktif, konum) > 0;
     assert.equal(cerceve !== null, beklenen, `konum ${konum}: çerçeve`);
     if (cerceve) {
-      const parca = new RegExp(`<rect class="vt-sutun vt-sutun--${gun[aktif].yon}" x="${cerceve[1]}" y="([\\d.]+)" width="[\\d.]+" height="([\\d.]+)"`).exec(zeminsiz(html));
+      const parca = new RegExp(`<rect class="vt-sutun vt-sutun--${gun[aktif].yon}" x="${cerceve[1]}" y="([\\d.]+)" width="[\\d.]+" height="([\\d.]+)"`).exec(html);
       assert.ok(parca && Math.abs(Number(parca[1]) - Number(cerceve[2])) < 0.02 && Math.abs(Number(parca[1]) + Number(parca[2]) - Number(cerceve[4])) < 0.02, `konum ${konum}: çerçeve fark parçasını sarar`);
     }
   }
@@ -291,8 +287,7 @@ test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin eksiks
   assert.match(kod, /if \(kullanici\) durumu\.current\.sabitlendi = true;/);
   assert.match(kod, /const \[secili, setSecili\] = useState\(0\);\s*const \[gosterilen, setGosterilen\] = useState\(0\);/, "konsol her açılışta birinci sekmeyle (Saatlik tahmin) başlar");
   assert.match(kod, /const goster = \(\) => \{ setGosterilen\(i\); return SEKMELER\[i\]\.model\(\); \};/, "yeni görünüm, motor devraldığı karede çizilir");
-  assert.match(kod, /\n    canli\.gecis\(goster\);\n/, "her sekme değişimi perdeyle: kısık zemin tuvalde durduğu için görünüm tek karede değiştirilmez");
-  assert.doesNotMatch(kod, /sifirla/);
+  assert.match(kod, /if \(kullanici\) canli\.gecis\(goster\); else canli\.sifirla\(goster\(\)\);/, "kullanıcı seçimi perdeyle, döngü sonu dönüşü (çizim sönükken) doğrudan");
   assert.match(kod, /const model = SEKMELER\[gosterilen\]\.model\(\);/);
   assert.match(kod, /aria-selected=\{i === secili\}/, "seçilen sekme hemen işaretlenir (perde beklenmez)");
   assert.match(kod, /sonrakiSekme\(durumu\.current\.secili, SEKMELER\.length, durumu\.current\.sabitlendi, tur\)/);
@@ -370,24 +365,4 @@ test("kanca sözleşmesi: görünürlük gözlemcisi, hareket azaltma tercihi, t
     for (const m of kod.matchAll(/from "([^"]+)"/g)) assert.ok(m[1] === "react" || m[1].startsWith("./"), `${ad}: dış bağımlılık ${m[1]}`);
     assert.doesNotMatch(kod, /echarts|chart\.js|recharts|d3-|<canvas/, ad);
   }
-});
-
-test("boş kare yok: üç görünüm de akışın her anında tam günün serisini kısık zeminde çizer; zemin yalnız perdeyle söner", () => {
-  const tam = (m: Model) => ZEMIN.exec(ciz(m))![2];
-  for (const m of [tahminModeli("hafta"), tahminModeli("goreli"), programModeli(), sapmaModeli()]) {
-    for (const oran of [0, 0.02, 0.25, 0.65, 1]) {
-      const z = ZEMIN.exec(ciz(m, akista(oran)));
-      assert.ok(z, `zemin katmanı çizilir (konum ${oran})`);
-      assert.equal(z[1], "0.4", "kısık ton");
-      assert.equal(z[2], tam(m), `zemin akış konumundan bağımsız, eksiksiz (konum ${oran})`);
-      assert.doesNotMatch(z[0], /clip-path/, "zemin kırpılmaz");
-    }
-    // SOLMA: parlak katman söner, zemin durur; perde (görünüm değişimi): zemin de söner
-    assert.equal(ZEMIN.exec(ciz(m, { evre: "solma", opaklik: 0 }))![1], "0.4");
-    assert.equal(ZEMIN.exec(ciz(m, { opaklik: 0, zemin: 0 }))![1], "0");
-  }
-  const t = tam(tahminModeli("hafta"));
-  for (const s of ["vt-iz--bant", "vt-iz--tahmin", "vt-iz--gercek"]) assert.equal(t.split(`${s}"`).length - 1, 1, s);
-  const p = tam(programModeli());
-  for (const s of ["vt-iz--bant", "vt-iz--basamak"]) assert.equal(p.split(`${s}"`).length - 1, 1, s);
 });

@@ -18,9 +18,9 @@ test("başlığın doğrudan çocukları: örtü, çubuk içi ve çekmece; hiçb
     .map((m) => m[1].split(/\s+/).find((s) => s.startsWith("vt-") && s !== "vt-kap"))
     .filter((s): s is string => s !== undefined);
   assert.deepEqual([...cocuklar].sort(), ["vt-cekmece", "vt-mega-ortu", "vt-ust__ic"]);
-  // pointer-events: none hiçbir kuralda yok (hero'nun süs katmanı 30.12.2026'da kaldırıldı)
+  // pointer-events: none yalnız hero'nun salt süs katmanında (tıklanacak bir şey taşımaz)
   const kapatan = [...css.matchAll(/([^{}]+)\{[^}]*pointer-events: none/g)].map((m) => m[1].trim());
-  assert.deepEqual(kapatan, []);
+  assert.deepEqual(kapatan, [".vt-hero__sus"]);
 });
 
 test("istif: başlık alt gezinmenin üstünde; açılır panel örtünün üstünde; örtü çubuğun hemen altından başlar", () => {

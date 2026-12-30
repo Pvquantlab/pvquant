@@ -81,7 +81,7 @@ export function UrunModulleri() {
               <div className="vt-satir__metin">
                 <h3 className="vt-h3 vt-h3--buyuk">{m.baslik}</h3>
                 {m.govde.map((p, j) => <p key={j}>{p}</p>)}
-                <a className="vt-ok-bag" href={m.bag[1]}>{m.bag[0]}<Ok /></a>
+                <a className="vt-dugme vt-dugme--ana" href={m.bag[1]}>{m.bag[0]}<Ok /></a>
               </div>
             </article>
           ))}

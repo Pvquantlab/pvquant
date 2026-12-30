@@ -108,7 +108,7 @@ test("standart atfı yalnız teknik performans ölçütü bağlamında; finansma
   }
   const k = yorumsuz(oku("KullanimAlanlari.tsx"));
   const kart = (ad: string) => { const b = k.indexOf(`ad: "${ad}"`); return k.slice(b, k.indexOf("bag:", b)); };
-  assert.match(kart("Operasyon nöbeti"), /Düzlem ışınımı ölçülürse performans oranı IEC\\u00a061724-\\u20601 ile hesaplanır; kapasite sınaması ASTM\\u00a0E2848 ile istek üzerine raporlanır\./);
+  assert.match(kart("Operasyon nöbeti"), /Düzlem ışınımı ölçümü olan santralde performans oranı IEC\\u00a061724-\\u20601 tanımıyla hesaplanır; kapasite sınaması ASTM\\u00a0E2848 tanımıyla, istek üzerine rapor olarak çıkar\./);
   assert.doesNotMatch(kart("Finansman ön değerlendirmesi"), atif, "finansman kartında standart atfı yok");
   assert.match(kart("Finansman ön değerlendirmesi"), /Ön değerlendirme içindir; bağımsız teknik danışman raporunun yerine geçmez\./);
   assert.equal((k.match(/61724/g) ?? []).length, 1);

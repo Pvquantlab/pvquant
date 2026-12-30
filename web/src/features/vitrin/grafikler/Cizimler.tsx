@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { TUVAL_H, TUVAL_W, noktaYolu, sikistir, yOran } from "./olcek";
 import type { OynatmaDurumu } from "./oynatma";
 import type { ProgramModeli, SapmaModeli, TahminModeli } from "./gorunum";
@@ -7,14 +7,9 @@ import type { ProgramModeli, SapmaModeli, TahminModeli } from "./gorunum";
  *  Tuval kutuya gerilir (preserveAspectRatio="none"); çizgi kalınlığı sabittir, nokta imleri sıfır uzunluklu yuvarlak uçlu
  *  çizgidir (gerilse de tam daire). Her karede değişen yalnız birkaç niteliktir: kırpma genişliği, opaklık, uç noktası,
  *  akan çizginin son (bölünmüş) parçası.
- *  Boş kare yok: her görünüm tam günün serisini kısık tonda («zemin») her karede çizer; akış onun üstünde parlak katmanı
- *  açar, etkin saat ve canlı değerler tam günün üzerinde gezer. Zemin yalnız görünüm değişirken (perde) söner.
  *  Satır içi stil yok; renkler vitrin.css'teki tuval jetonlarından gelir (mavi = tahmin ailesi, amber = yalnız gerçekleşen). */
 const KIRPMA_PAYI = 24;
 const ondalik = (v: number) => Math.round(v * 100) / 100;
-/** Kısık tam gün katmanının tonu: henüz taranmamış saatler okunur ama geri planda kalır. */
-const ZEMIN_TONU = 0.4;
-const zemin = (d: OynatmaDurumu) => ondalik(ZEMIN_TONU * d.zemin);
 
 function Kirpma({ kimlik, ilerleme }: { kimlik: string; ilerleme: number }) {
   return <clipPath id={kimlik}><rect x={0} y={-KIRPMA_PAYI} width={ondalik(ilerleme * TUVAL_W)} height={TUVAL_H + 2 * KIRPMA_PAYI} /></clipPath>;
@@ -62,11 +57,6 @@ export function TahminCizim({ model, durum, kimlik }: { model: TahminModeli; dur
       </defs>
       <rect className="vt-gelecek" x={ondalik(model.simdiX)} y={0} width={ondalik(TUVAL_W - model.simdiX)} height={TUVAL_H} />
       {model.gunAdlari.slice(1).map((ad, i) => <path key={ad} className="vt-ayrac" d={dikey((i + 1) * gunBoyu)} />)}
-      <g className="vt-zemin" opacity={zemin(durum)}>
-        <path className="vt-iz vt-iz--bant" d={model.yollar.bant} />
-        <path className="vt-iz vt-iz--tahmin" d={model.yollar.tahmin} />
-        <path className="vt-iz vt-iz--gercek" d={model.yollar.gercek} />
-      </g>
       <g clipPath={`url(#${kimlik}-kirp)`} opacity={ondalik(opaklik)}>
         <path className="vt-iz vt-iz--isik" d={model.yollar.gercekAlan} fill={`url(#${kimlik}-isik)`} />
         <path className="vt-iz vt-iz--bant" d={model.yollar.bant} />
@@ -101,10 +91,6 @@ export function ProgramCizim({ model, durum, aktif, kimlik }: { model: ProgramMo
       <defs><Kirpma kimlik={`${kimlik}-kirp`} ilerleme={durum.ilerleme} /></defs>
       <rect className="vt-aktif" x={ondalik(x0)} y={0} width={ondalik(x1 - x0)} height={TUVAL_H} opacity={vurgu(durum)} />
       <path className="vt-sinir" d={`M0,${ondalik(model.eakY)} H${TUVAL_W}`} />
-      <g className="vt-zemin" opacity={zemin(durum)}>
-        <path className="vt-iz vt-iz--bant" d={model.yollar.bant} />
-        <path className="vt-iz vt-iz--tahmin vt-iz--basamak" d={model.yollar.program} />
-      </g>
       <g clipPath={`url(#${kimlik}-kirp)`} opacity={ondalik(durum.opaklik)}>
         <path className="vt-iz vt-iz--bant" d={model.yollar.bant} />
         <path className="vt-iz vt-iz--tahmin vt-iz--basamak" d={model.yollar.program} />
@@ -129,26 +115,24 @@ export function SapmaCizim({ model, durum, aktif }: { model: SapmaModeli; durum:
   const [a0, a1] = model.dilim(aktif);
   const secili = model.saatler[aktif];
   const seciliDolum = model.dolum(aktif, durum.ilerleme);
-  const sutunlar = (oran: (i: number) => number, Sar: typeof Fragment | "g" = "g") => model.saatler.map((s, i) => {
-    const dolum = oran(i);
-    if (dolum <= 0 || (s.program <= 0 && s.gercek <= 0)) return null;
-    const [x, w] = model.sutun(i).map(ondalik);
-    const [d0, d1] = model.dilim(i);
-    const govde = Math.min(s.program, s.gercek) * dolum, ust = Math.max(s.program, s.gercek) * dolum;
-    return (
-      <Sar key={s.saat}>
-        {govde > 0 && <rect className="vt-sutun" x={x} y={ondalik(yOran(govde))} width={w} height={ondalik(govde * TUVAL_H)} />}
-        {s.yon !== "esit" && <rect className={`vt-sutun vt-sutun--${s.yon}`} x={x} y={ondalik(yOran(ust))} width={w} height={ondalik((ust - govde) * TUVAL_H)} />}
-        {s.program > 0 && <path className="vt-hedef" d={`M${ondalik(d0 + (x - d0) / 2)},${ondalik(yOran(s.program * dolum))} H${ondalik(d1 - (x - d0) / 2)}`} />}
-      </Sar>
-    );
-  });
   return (
     <Svg>
       <rect className="vt-aktif" x={ondalik(a0)} y={0} width={ondalik(a1 - a0)} height={TUVAL_H} opacity={vurgu(durum)} />
-      <g className="vt-zemin" opacity={zemin(durum)}>{sutunlar(() => 1, Fragment)}</g>
       <g opacity={ondalik(durum.opaklik)}>
-        {sutunlar((i) => model.dolum(i, durum.ilerleme))}
+        {model.saatler.map((s, i) => {
+          const dolum = model.dolum(i, durum.ilerleme);
+          if (dolum <= 0 || (s.program <= 0 && s.gercek <= 0)) return null;
+          const [x, w] = model.sutun(i).map(ondalik);
+          const [d0, d1] = model.dilim(i);
+          const govde = Math.min(s.program, s.gercek) * dolum, ust = Math.max(s.program, s.gercek) * dolum;
+          return (
+            <g key={s.saat}>
+              {govde > 0 && <rect className="vt-sutun" x={x} y={ondalik(yOran(govde))} width={w} height={ondalik(govde * TUVAL_H)} />}
+              {s.yon !== "esit" && <rect className={`vt-sutun vt-sutun--${s.yon}`} x={x} y={ondalik(yOran(ust))} width={w} height={ondalik((ust - govde) * TUVAL_H)} />}
+              {s.program > 0 && <path className="vt-hedef" d={`M${ondalik(d0 + (x - d0) / 2)},${ondalik(yOran(s.program * dolum))} H${ondalik(d1 - (x - d0) / 2)}`} />}
+            </g>
+          );
+        })}
         {secili.yon !== "esit" && seciliDolum > 0 && (
           <path className="vt-fark-cerceve" opacity={ondalik(durum.vurgu)} d={(() => {
             const [x, w] = model.sutun(aktif);

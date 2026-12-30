@@ -30,8 +30,8 @@ export function Dogruluk() {
           </dl>
         </div>
         <div className="vt-eylemler vt-bolum__son">
-          <a className="vt-dugme vt-dugme--ana" href="#basla">{CAGRI}<Ok /></a>
-          <a className="vt-dugme vt-dugme--cizgi" href="/yontem">Yöntemin tamamı<Ok /></a>
+          <a className="vt-dugme vt-dugme--ana" href="/yontem">Yöntemin tamamı<Ok /></a>
+          <a className="vt-dugme vt-dugme--cizgi" href="#basla">{CAGRI}<Ok /></a>
         </div>
         <p className="vt-dipnot">{YONTEM_KAPANIS}</p>
       </div>
