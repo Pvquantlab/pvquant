@@ -40,7 +40,7 @@ test("zaman çizelgesi: yaklaşık 6 sn akış + 2,6 sn bekleme + yumuşak solma
   assert.ok(SURE.bekleme >= 2300 && SURE.bekleme <= 2800, `bekleme ${SURE.bekleme} ms`);
   assert.equal(DONGU_MS, SURE.akis + SURE.bekleme + SURE.solma);
   assert.ok(DONGU_MS >= 9000 && DONGU_MS <= 10000, "hero sekmesi tıklanmazsa 9–10 sn'de döner");
-  assert.deepEqual(kareHesapla(0), { evre: "akis", akis: 0, opaklik: 1 });
+  assert.deepEqual(kareHesapla(0), { evre: "akis", akis: 0, opaklik: 1, vurgu: 0 });
   let once = -1;
   for (let t = 0; t < SURE.akis; t += 20) {
     const k = kareHesapla(t);
@@ -48,14 +48,46 @@ test("zaman çizelgesi: yaklaşık 6 sn akış + 2,6 sn bekleme + yumuşak solma
     once = k.akis;
   }
   assert.ok(kareHesapla(SURE.akis - 1).akis > 0.999);
-  assert.deepEqual(kareHesapla(SURE.akis + 10), { evre: "bekleme", akis: 1, opaklik: 1 });
+  assert.deepEqual({ ...kareHesapla(SURE.akis + 10), vurgu: 0 }, { evre: "bekleme", akis: 1, opaklik: 1, vurgu: 0 });
   const solma = kareHesapla(SURE.akis + SURE.bekleme + SURE.solma / 2);
   assert.ok(solma.evre === "solma" && solma.akis === 1 && solma.opaklik > 0.2 && solma.opaklik < 0.8);
   assert.ok(kareHesapla(DONGU_MS - 1).opaklik < 0.01, "döngü sonunda çizim sönmüş: baştan akış sıçramasız başlar");
 });
 
+test("etkin saat vurgusu: akışın başında belirir, sonunda söner, beklemede odak saatinde yeniden belirir; tek karede sıçrama yok", () => {
+  assert.ok(SURE.vurgu >= 160 && SURE.vurgu <= 300, `vurgu ${SURE.vurgu} ms`);
+  const v = (t: number) => kareHesapla(t).vurgu;
+  // akış: iki uçta sıfır, arada tam
+  assert.deepEqual([v(0), v(SURE.vurgu), v(SURE.akis / 2), v(SURE.akis - SURE.vurgu)], [0, 1, 1, 1]);
+  assert.ok(v(SURE.vurgu / 2) > 0.4 && v(SURE.vurgu / 2) < 0.6 && v(SURE.akis - SURE.vurgu / 2) > 0.4 && v(SURE.akis - SURE.vurgu / 2) < 0.6);
+  assert.ok(v(SURE.akis - 1) < 0.01, "akışın son karesinde vurgu sönmüş: bant son saatten odak saatine görünmeden geçer");
+  // bekleme: sıfırdan yükselir, sonra tam; solmada tamdır (seri opaklığıyla birlikte söner)
+  assert.deepEqual([v(SURE.akis), v(SURE.akis + SURE.vurgu), v(SURE.akis + SURE.bekleme - 1), v(SURE.akis + SURE.bekleme), v(DONGU_MS - 1)], [0, 1, 1, 1, 1]);
+  // süreklilik: 60 karelik akışta iki kare arasında vurgu × opaklık en çok bir küçük adım değişir (döngü dönüşü dâhil)
+  const gorunen = (t: number) => { const k = kareHesapla(t % DONGU_MS); return k.vurgu * k.opaklik; };
+  let enBuyuk = 0;
+  for (let t = 0; t < DONGU_MS + 400; t += 1000 / 60) enBuyuk = Math.max(enBuyuk, Math.abs(gorunen(t + 1000 / 60) - gorunen(t)));
+  assert.ok(enBuyuk < 0.13, `kareler arası en büyük vurgu adımı ${enBuyuk}`);
+  // motor: durumda taşınır; tarama ve duraklatma açılımında tam açıklığa çıkar (kullanıcının seçtiği saat soluk kalmaz)
+  const { motor, ilerle } = kur("bas");
+  motor.gorunur(true);
+  assert.equal(motor.durum().vurgu, 0);
+  ilerle(SURE.vurgu / 2);
+  const yari = motor.durum().vurgu;
+  assert.ok(yari > 0.3 && yari < 0.7, `yarı yolda ${yari}`);
+  motor.taramaBasla(3);
+  ilerle(SURE.acilim + 40);
+  assert.equal(motor.durum().vurgu, 1, "tararken vurgu tam");
+  motor.taramaBitir();
+  motor.dugme();
+  ilerle(SURE.acilim + 40);
+  assert.equal(motor.durum().vurgu, 1, "duraklatılmışken vurgu tam");
+  motor.hareketAzalt(true);
+  assert.equal(motor.durum().vurgu, 1, "hareket azaltmada vurgu tam");
+});
+
 test("ilk kare eksiksiz görünümdür: sunucuda ve kabukta çizilen durum (akış bitmiş, tam opak, imleç yok)", () => {
-  assert.deepEqual(TAM_DURUM, { ilerleme: 1, akis: 1, opaklik: 1, evre: "bekleme", imlec: null, nabiz: 0, oynuyor: true, hareket: true, tur: 0 });
+  assert.deepEqual(TAM_DURUM, { ilerleme: 1, akis: 1, opaklik: 1, evre: "bekleme", vurgu: 1, imlec: null, nabiz: 0, oynuyor: true, hareket: true, tur: 0 });
 });
 
 test("görünürlük: ekrana girmeden kare istenmez; girince akar, çıkınca durur, dönünce KALDIĞI yerden sürer", () => {

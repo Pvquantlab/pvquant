@@ -10,7 +10,7 @@
  *  süre üretim penceresine harcanır; motor eğrinin ne olduğunu bilmez, yalnız uygular.
  *  Görünüm değişimi (kullanıcının sekme seçimi) perdeyle yapılır: çizim kısa sürede söner, yeni görünüm sönmüş tuvalde
  *  devralır ve baştan akar — dolu grafik tek karede boş tuvale kesilmez. */
-export const SURE = { akis: 6000, bekleme: 2600, solma: 500, acilim: 280, gecis: 160, nabiz: 1800 } as const;
+export const SURE = { akis: 6000, bekleme: 2600, solma: 500, acilim: 280, gecis: 160, vurgu: 220, nabiz: 1800 } as const;
 export const DONGU_MS = SURE.akis + SURE.bekleme + SURE.solma;
 /** İlk ekran (hero) tam görünümle açılır: döngü BEKLEME evresinin sonuna yakın başlar, kısa süre sonra baştan akar. */
 const ILK_BEKLEME_MS = 1400;
@@ -27,6 +27,10 @@ export interface OynatmaDurumu {
   /** Seri katmanının opaklığı: SOLMA evresinde ve görünüm değişirken (perde) 1'den 0'a iner. */
   opaklik: number;
   evre: Evre;
+  /** Etkin saat vurgusunun (dikey bant, seçili parça, fark çerçevesi) açıklığı (0–1). Akışın başında belirir, sonunda
+   *  söner, odak saatinde yeniden belirir: bant akışın son saatinden odak saatine tek karede sıçramaz. Tarama ve
+   *  duraklatmada tamdır. */
+  vurgu: number;
   /** Kullanıcının tarama imleci (adım indeksi) ya da yok. */
   imlec: number | null;
   /** Canlı nokta halkasının evresi (0–1). */
@@ -40,18 +44,18 @@ export interface OynatmaDurumu {
 }
 
 /** Sunucuda çizilen ve hareket azaltmada kalınan kare: eksiksiz, keskin son görünüm. */
-export const TAM_DURUM: OynatmaDurumu = { ilerleme: 1, akis: 1, opaklik: 1, evre: "bekleme", imlec: null, nabiz: 0, oynuyor: true, hareket: true, tur: 0 };
+export const TAM_DURUM: OynatmaDurumu = { ilerleme: 1, akis: 1, opaklik: 1, evre: "bekleme", vurgu: 1, imlec: null, nabiz: 0, oynuyor: true, hareket: true, tur: 0 };
 
 const sikistir = (v: number) => Math.min(1, Math.max(0, v));
 const yumusak = (u: number) => u * u * (3 - 2 * u);
 /** Akış eğrisi: uçlarda hafif yumuşama, ortada sabit hız (zaman ekseni düzgün taranır). */
 const akisEgrisi = (u: number) => u + (yumusak(u) - u) * 0.45;
 
-/** Döngü zamanından (ms) evre, akış ilerlemesi ve opaklık. */
-export function kareHesapla(t: number): { evre: Evre; akis: number; opaklik: number } {
-  if (t < SURE.akis) return { evre: "akis", akis: akisEgrisi(sikistir(t / SURE.akis)), opaklik: 1 };
-  if (t < SURE.akis + SURE.bekleme) return { evre: "bekleme", akis: 1, opaklik: 1 };
-  return { evre: "solma", akis: 1, opaklik: 1 - yumusak(sikistir((t - SURE.akis - SURE.bekleme) / SURE.solma)) };
+/** Döngü zamanından (ms) evre, akış ilerlemesi, opaklık ve etkin saat vurgusunun açıklığı. */
+export function kareHesapla(t: number): { evre: Evre; akis: number; opaklik: number; vurgu: number } {
+  if (t < SURE.akis) return { evre: "akis", akis: akisEgrisi(sikistir(t / SURE.akis)), opaklik: 1, vurgu: yumusak(sikistir(Math.min(t, SURE.akis - t) / SURE.vurgu)) };
+  if (t < SURE.akis + SURE.bekleme) return { evre: "bekleme", akis: 1, opaklik: 1, vurgu: yumusak(sikistir((t - SURE.akis) / SURE.vurgu)) };
+  return { evre: "solma", akis: 1, opaklik: 1 - yumusak(sikistir((t - SURE.akis - SURE.bekleme) / SURE.solma)), vurgu: 1 };
 }
 
 export interface Ortam {
@@ -118,7 +122,7 @@ export function oynatmaMotoru(ayar: MotorAyari): Motor {
     const konum = zaman ? sikistir(zaman(k.akis)) : k.akis;
     return {
       ilerleme: konum + (1 - konum) * a, akis: konum, opaklik: (k.opaklik + (1 - k.opaklik) * a) * (1 - yumusak(perde)), evre: k.evre,
-      imlec, nabiz: (nabizMs % SURE.nabiz) / SURE.nabiz, oynuyor: !duraklatildi, hareket: true, tur,
+      vurgu: k.vurgu + (1 - k.vurgu) * a, imlec, nabiz: (nabizMs % SURE.nabiz) / SURE.nabiz, oynuyor: !duraklatildi, hareket: true, tur,
     };
   }
   function devral(g: Adimlar) {

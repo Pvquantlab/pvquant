@@ -27,21 +27,46 @@ function egimler(d: readonly Nokta[]): number[] {
   return t;
 }
 
+/** Eğrinin Bézier denetim noktaları, parça parça: [P0, P1, P2, P3]. */
+function egriDenetimleri(d: readonly Nokta[]): (readonly [Nokta, Nokta, Nokta, Nokta])[] {
+  if (d.length < 2) return [];
+  const t = egimler(d);
+  return d.slice(0, -1).map((p, i) => {
+    const q = d[i + 1], h = (q[0] - p[0]) / 3;
+    return [p, [p[0] + h, p[1] + t[i] * h], [q[0] - h, q[1] - t[i + 1] * h], q] as const;
+  });
+}
+const parca = (a: Nokta, b: Nokta, c: Nokta) => ` C${f(a[0])},${f(a[1])} ${f(b[0])},${f(b[1])} ${f(c[0])},${f(c[1])}`;
+
 /** Eğrinin «C» parçaları (başlangıç «M»si olmadan). */
 function egriParcalari(d: readonly Nokta[]): string {
-  if (d.length < 2) return "";
-  const t = egimler(d);
-  let yol = "";
-  for (let i = 0; i < d.length - 1; i++) {
-    const h = (d[i + 1][0] - d[i][0]) / 3;
-    yol += ` C${f(d[i][0] + h)},${f(d[i][1] + t[i] * h)} ${f(d[i + 1][0] - h)},${f(d[i + 1][1] - t[i + 1] * h)} ${f(d[i + 1][0])},${f(d[i + 1][1])}`;
-  }
-  return yol;
+  return egriDenetimleri(d).map(([, a, b, c]) => parca(a, b, c)).join("");
 }
 
 /** Noktalardan geçen düzgün eğri. */
 export function egriYolu(d: readonly Nokta[]): string {
   return d.length ? `M${f(d[0][0])},${f(d[0][1])}` + egriParcalari(d) : "";
+}
+
+/** Eğrinin baştan x konumuna kadarki kısmını yazan işlev (akışın ucu). Tam parçalar bir kez yazılır; x'in düştüğü parça o
+ *  noktada BÖLÜNÜR (de Casteljau), çizgi tam uçta biter ve bölünmüş parça asıl eğrinin aynısıdır. Dikdörtgen kırpma dik
+ *  eğride kalın çizginin yarısını ucun ötesine sızdırır (uç noktasının altında ya da üstünde ince kıymık); kesik yolda
+ *  uçtan ötesi hiç çizilmez. x ilk noktadan öndeyse boş yol, son noktadan sonraysa eğrinin tamamı (egriYolu ile aynı) döner. */
+export function egriKesici(d: readonly Nokta[]): (x: number) => string {
+  const denetim = egriDenetimleri(d);
+  if (denetim.length === 0) return () => "";
+  const onek = [`M${f(d[0][0])},${f(d[0][1])}`];
+  denetim.forEach(([, a, b, c], i) => onek.push(onek[i] + parca(a, b, c)));
+  const ara = (p: Nokta, q: Nokta, u: number): Nokta => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+  return (x) => {
+    if (!(x > d[0][0])) return "";
+    if (x >= d[d.length - 1][0]) return onek[denetim.length];
+    let i = 0;
+    while (d[i + 1][0] < x) i++;
+    const [p0, p1, p2, p3] = denetim[i], u = (x - p0[0]) / (p3[0] - p0[0]);
+    const q1 = ara(p0, p1, u), a = ara(p1, p2, u), b = ara(p2, p3, u), q2 = ara(q1, a, u), c = ara(a, b, u);
+    return onek[i] + parca(q1, q2, ara(q2, c, u));
+  };
 }
 
 /** Eğrinin altındaki alan (taban çizgisine kapanır). */

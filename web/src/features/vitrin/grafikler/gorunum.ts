@@ -1,5 +1,5 @@
 import { BUGUN, GORELI_ADLAR, GUN_ADLARI, SAAT_SAYISI, SIMDI_SAATI, akis, teslimGunu, uzlastirmaGunu, type ProgramSaati, type SaatDegeri, type UzlastirmaSaati } from "./temsiliVeri";
-import { TUVAL_W, bantAlani, basamakAlani, basamakYolu, egriAlani, egriDegeri, egriYolu, sikistir, sureAgirliklari, yOran, zamanEgrisi, type Basamak, type Nokta } from "./olcek";
+import { TUVAL_W, bantAlani, basamakAlani, basamakYolu, egriAlani, egriDegeri, egriKesici, egriYolu, sikistir, sureAgirliklari, yOran, zamanEgrisi, type Basamak, type Nokta } from "./olcek";
 import { aralik, puan, saatAdi, yuzde1, yuzdeYa, YOK } from "./bicim";
 import type { OynatmaDurumu } from "./oynatma";
 
@@ -42,6 +42,8 @@ export interface TahminModeli extends Taban {
   yollar: { gercek: string; gercekAlan: string; tahmin: string; bant: string };
   /** Akışın ucundaki nokta: şimdiden önce gerçekleşen eğrisinde, sonra tahmin eğrisinde. */
   uc(ilerleme: number): { x: number; y: number; ton: "gercek" | "tahmin" };
+  /** İki çizginin o açıklıkta çizilen kısmı: çizgi tam uçta biter (uçtan ötesi yola hiç yazılmaz); tam açıklıkta `yollar`. */
+  kesik(ilerleme: number): { gercek: string; tahmin: string };
 }
 
 function tahminKur(duzen: "hafta" | "goreli"): TahminModeli {
@@ -70,12 +72,19 @@ function tahminKur(duzen: "hafta" | "goreli"): TahminModeli {
     ];
     return { etiket, simdi: i === simdi, olcumler, sesli: sesli(etiket, i === simdi, olcumler) };
   };
+  const yollar = { gercek: egriYolu(gercek), gercekAlan: egriAlani(gercek), tahmin: egriYolu(tahmin), bant: bantAlani(ust, alt) };
+  const kesGercek = egriKesici(gercek), kesTahmin = egriKesici(tahmin);
   return {
     tur: "tahmin", duzen, adet, odak: simdi, sayfa: SAAT_SAYISI, degerler, simdi, simdiX: x(simdi), x,
     zaman: zamanEgrisi(sureAgirliklari(degerler.map((d) => d.iyimser > 0 || (d.gercek ?? 0) > 0))),
     gunAdlari: adlar.slice(ilkGun),
     noktalar: { gercek, tahmin },
-    yollar: { gercek: egriYolu(gercek), gercekAlan: egriAlani(gercek), tahmin: egriYolu(tahmin), bant: bantAlani(ust, alt) },
+    yollar,
+    kesik(ilerleme) {
+      if (ilerleme >= 1) return yollar;
+      const ux = sikistir(ilerleme) * TUVAL_W;
+      return { gercek: kesGercek(ux), tahmin: kesTahmin(ux) };
+    },
     uc(ilerleme) {
       const ux = sikistir(ilerleme) * TUVAL_W;
       return ux <= x(simdi) ? { x: ux, y: egriDegeri(gercek, ux), ton: "gercek" } : { x: ux, y: egriDegeri(tahmin, ux), ton: "tahmin" };
@@ -126,7 +135,8 @@ function programKur(): ProgramModeli {
  *  adet + DALGA'ya yürür; sütun i, uç [i, i + DALGA] aralığındayken büyür. */
 const DALGA = 2;
 /** Sütunun «tamamlandı» sayıldığı dalga payı: yumuşak kapanışın son yüzde üçü gözle seçilmez; şerit ve etkin saat
- *  vurgusu sütun görünürde tamamlanınca o saate geçer (geride kalmaz). */
+ *  vurgusu sütun görünürde tamamlanınca o saate geçer (geride kalmaz). Akışta etkin saat üretim saatlerinin DIŞINA
+ *  çıkmaz: ilk sütun büyürken şerit o saati okur, son sütundan sonra boş saate geçmez (şeritte boşta «%0,0» beklemez). */
 const TAMAM_PAYI = 0.7;
 /** Büyüyen sütun olmayan dalga birimlerinin (gün doğumu öncesi, gün batımı sonrası) süre ağırlığı: çizilecek bir şey yok. */
 const BOS_BIRIM = 0.06;
@@ -164,6 +174,7 @@ function sapmaKur(): SapmaModeli {
   const dolu = saatler.map((s) => s.program > 0 || s.gercek > 0);
   // dalga ucunun her birimi: o sırada büyüyen bir üretim sütunu varsa tam süre, yoksa gece hızı
   const buyuyen = Array.from({ length: birim }, (_, j) => dolu.some((d, i) => d && i <= j && j < i + DALGA));
+  const ilkDolu = Math.max(0, dolu.indexOf(true)), sonDolu = Math.max(ilkDolu, dolu.lastIndexOf(true));
   return {
     tur: "sapma", adet, odak, sayfa: 3, saatler, dilim,
     zaman: zamanEgrisi(buyuyen.map((b) => (b ? 1 : BOS_BIRIM))),
@@ -173,8 +184,8 @@ function sapmaKur(): SapmaModeli {
       return 1 - (1 - u) ** 3;
     },
     okuma,
-    // akışta şerit, büyümesi BİTEN son saati okur: yarım boyda bir sütunun yanında o saatin tam değeri yazılmaz
-    aktif: (d) => d.imlec ?? (d.evre === "akis" ? sikistir(Math.floor(d.akis * birim - DALGA * TAMAM_PAYI), 0, adet - 1) : odak),
+    // akışta şerit, büyümesi biten son üretim saatini okur; ilk sütun büyürken o saati, son sütundan sonra yine onu
+    aktif: (d) => d.imlec ?? (d.evre === "akis" ? sikistir(Math.floor(d.akis * birim - DALGA * TAMAM_PAYI), ilkDolu, sonDolu) : odak),
   };
 }
 

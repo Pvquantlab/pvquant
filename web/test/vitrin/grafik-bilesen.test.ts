@@ -79,8 +79,10 @@ test("saatlik tahmin kareleri: %25'te yalnız gerçekleşen akar, %65'te «Şimd
   assert.equal(say(k100, "vt-nokta--tahmin") + say(k100, "vt-nokta--gercek"), 0);
   assert.equal(say(k100, 'class="vt-hale vt-hale--simdi"'), 1);
   // seri sırası ve renk sınıfları: aralık ve tahmin mavi ailesi, gerçekleşen amber; her seri bir kez
+  // (tahmin çizgisi «Şimdi» geçilene kadar hiç yazılmaz: boş yolla öğe çizilmez)
   for (const html of [k25, k65, k100]) {
-    for (const s of ["vt-iz--isik", "vt-iz--bant", "vt-iz--tahmin", "vt-iz--gercek", "vt-simdi-cizgi"]) assert.equal(say(html, `${s}"`), 1, s);
+    for (const s of ["vt-iz--isik", "vt-iz--bant", "vt-iz--gercek", "vt-simdi-cizgi"]) assert.equal(say(html, `${s}"`), 1, s);
+    assert.equal(say(html, 'vt-iz--tahmin"'), html === k25 ? 0 : 1, "tahmin çizgisi");
     assert.match(html, /<span class="vt-simdi vt-simdi--hafta">Şimdi<\/span>/);
     assert.match(html, /<b>Çar 12:00<\/b>/, "akış sırasında şerit «Şimdi»de durur");
     assert.doesNotMatch(html, /NaN|undefined|Infinity/);
@@ -93,6 +95,19 @@ test("saatlik tahmin kareleri: %25'te yalnız gerçekleşen akar, %65'te «Şimd
   assert.ok(ucOpakligi(0.005) > 0.1 && ucOpakligi(0.005) < 0.4 && ucOpakligi(0.012) > ucOpakligi(0.005), `baş: ${ucOpakligi(0.005)} → ${ucOpakligi(0.012)}`);
   assert.ok(ucOpakligi(0.995) > 0.1 && ucOpakligi(0.995) < 0.4, `son: ${ucOpakligi(0.995)}`);
   assert.deepEqual([ucOpakligi(0.1), ucOpakligi(0.5), ucOpakligi(0.9)], [1, 1, 1]);
+  // çizgi akışın ucunda BİTER (kesik yol): son noktası uç noktasının merkezidir, uçtan ötesi yola yazılmaz.
+  // Dikdörtgen kırpma dik eğride kalın çizginin yarısını ucun ötesine sızdırıyordu (noktanın altında / üstünde kıymık).
+  const cizgiSonu = (html: string, ton: string) => { const d = new RegExp(`<path class="vt-iz vt-iz--${ton}" d="([^"]+)"`).exec(html)![1]; return d.slice(d.lastIndexOf(" ") + 1); };
+  const ucMerkezi = (html: string, ton: string) => new RegExp(`<path class="vt-nokta vt-nokta--${ton}" d="M([\\d.]+,[\\d.]+) h0"`).exec(html)![1];
+  for (let k = 3; k < 98; k++) {
+    const oran = k / 100 + 0.0037, html = ciz(m, akista(oran)), ton = oran * 1000 <= m.simdiX ? "gercek" : "tahmin";
+    assert.equal(cizgiSonu(html, ton), ucMerkezi(html, ton), `konum ${oran}: ${ton} çizgisi uçta biter`);
+    for (const d of html.matchAll(/<path class="vt-iz vt-iz--(?:gercek|tahmin)" d="([^"]+)"/g))
+      for (const s of d[1].matchAll(/([\d.]+),[\d.]+/g)) assert.ok(Number(s[1]) <= oran * 1000 + 0.06, `konum ${oran}: çizgi ucun ötesine geçmez (${s[1]})`);
+    if (ton === "tahmin") assert.equal(/<path class="vt-iz vt-iz--gercek" d="([^"]+)"/.exec(html)![1], m.yollar.gercek, "geçilen gerçekleşen çizgisi tamdır");
+  }
+  // tam görünümde (bekleme, duraklatma, sunucu karesi) iki çizgi de bir kez yazılmış tam yoldur
+  assert.ok(k100.includes(`<path class="vt-iz vt-iz--gercek" d="${m.yollar.gercek}"`) && k100.includes(`<path class="vt-iz vt-iz--tahmin" d="${m.yollar.tahmin}"`));
   // «Şimdi» düğümü: beyaz nokta, gerçekleşen eğrisinin bittiği ve tahmin eğrisinin başladığı TEK noktada (dilim ortası, ölçülen değer)
   const simdi = gunVerisi(BUGUN)[12];
   const nokta = /<path class="vt-nokta vt-nokta--simdi" d="M([\d.]+),([\d.]+) h0"/.exec(k100)!;
@@ -138,10 +153,16 @@ test("üretim programı kareleri: saat saat boyanır; şerit boyanan saati izler
   assert.match(ogle, /<b>Yarın 12:00<\/b>/);
   assert.match(ogle, /<rect class="vt-aktif" x="500" y="0" width="41\.67" height="300" opacity="1"/);
   assert.ok(ogle.includes(`<path class="vt-iz vt-iz--secili" d="M500,${Math.round(yOran(gun[12].program) * 100) / 100} H541.67"`), "seçili basamak 12:00–13:00 diliminde");
-  // döngü sonunda vurgu da seriyle birlikte söner; yeni döngünün başında tek karede yanmaz (ilk adımda belirir)
+  // döngü sonunda vurgu da seriyle birlikte söner; akışın başında ve sonunda motorun vurgu açıklığıyla belirir / söner:
+  // bant akışın son saatinden odak saatine (ya da boş tuvale) tek karede sıçramaz
   assert.match(ciz(m, { evre: "solma", opaklik: 0.25 }), /<rect class="vt-aktif"[^>]* opacity="0\.25"/);
-  assert.match(ciz(m, akista(0)), /<rect class="vt-aktif"[^>]* opacity="0"/);
+  assert.match(ciz(m, { ...akista(0), vurgu: 0 }), /<rect class="vt-aktif"[^>]* opacity="0"/);
+  assert.match(ciz(m, { ...akista(0.2), vurgu: 0.4 }), /<rect class="vt-aktif"[^>]* opacity="0\.4"/);
   assert.match(ciz(m, akista(0.2)), /<rect class="vt-aktif"[^>]* opacity="1"/);
+  // seçili basamak (beyaz parça ve aralık kenarları) vurguyla AYNI açıklıkta: beklemede odak saatinde tek karede yanmaz
+  assert.match(ciz(m, { vurgu: 0.3 }), /<g opacity="0\.3"><path class="vt-iz vt-iz--kenar"/);
+  assert.match(ciz(m, { vurgu: 0.5, opaklik: 0.5, evre: "solma" }), /<g opacity="0\.25"><path class="vt-iz vt-iz--kenar"/);
+  assert.match(k100, /<g opacity="1"><path class="vt-iz vt-iz--kenar"/);
 });
 
 test("program ve gerçekleşen kareleri: sütunlar soldan sağa dolar; eksik ve fazla üretim parçaları yalnız farklı saatlerde", () => {
@@ -219,7 +240,7 @@ test("büyüme tek harekettir: her karede program çizgisi sütunun tam üstünd
     assert.doesNotMatch(html, /vt-hedef"[^>]*stroke-opacity/);
     // etkin çerçeve, etkin saatin fark parçasıyla AYNI dikdörtgen (sütunla birlikte büyür)
     const aktif = m.aktif({ ...TAM_DURUM, ...akista(konum) });
-    const cerceve = /<path class="vt-fark-cerceve" d="M([\d.]+),([\d.]+) H([\d.]+) V([\d.]+) H[\d.]+ Z"/.exec(html);
+    const cerceve = /<path class="vt-fark-cerceve" opacity="1" d="M([\d.]+),([\d.]+) H([\d.]+) V([\d.]+) H[\d.]+ Z"/.exec(html);
     const beklenen = gun[aktif].yon !== "esit" && m.dolum(aktif, konum) > 0;
     assert.equal(cerceve !== null, beklenen, `konum ${konum}: çerçeve`);
     if (cerceve) {
@@ -230,8 +251,17 @@ test("büyüme tek harekettir: her karede program çizgisi sütunun tam üstünd
   assert.ok(buyuyen > 300, `büyüme kareleri sınandı: ${buyuyen}`);
   // tarama / duraklatma açılımında da (ilerleme ≠ akış) aynı kural: yarım açılmış görünümde çerçeve sütunla aynı boyda
   const yarim = ciz(m, { evre: "akis", akis: 0.3, ilerleme: 0.62, imlec: gun.findIndex((s) => s.saat === 14) });
-  const c = /<path class="vt-fark-cerceve" d="M([\d.]+),([\d.]+) H/.exec(yarim)!;
+  const c = /<path class="vt-fark-cerceve" opacity="1" d="M([\d.]+),([\d.]+) H/.exec(yarim)!;
   assert.ok(yarim.includes(`<rect class="vt-sutun vt-sutun--fazla" x="${c[1]}" y="${c[2]}"`), "çerçeve fazla üretim parçasının tepesinde");
+  // çerçeve etkin saat bandıyla AYNI açıklıkta: akış sonunda son saatten odak saatine tek karede atlamaz, beklemede belirir
+  const soluk = ciz(m, { vurgu: 0.35 });
+  assert.match(soluk, /<rect class="vt-aktif"[^>]* opacity="0\.35"/);
+  assert.match(soluk, /<path class="vt-fark-cerceve" opacity="0\.35" d="M/);
+  // akışta şerit boş saatte beklemez: ilk sütun büyürken 07:00'yi, son sütundan sonra 17:00'yi okur
+  assert.match(ciz(m, akista(0)), /<b>Dün 07:00<\/b>/);
+  assert.match(ciz(m, akista(0.02)), /<b>Dün 07:00<\/b>/);
+  assert.match(ciz(m, akista(1)), /<b>Dün 17:00<\/b>/);
+  for (let k = 0; k <= 200; k++) assert.doesNotMatch(ciz(m, akista(k / 200)), /<dt>[^<]*<i[^>]*><\/i>Program<\/dt><dd>%0,0<\/dd>/, `konum ${k / 200}: şeritte boş saat`);
 });
 
 test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin eksiksiz görünümü; temsili veri notu", () => {

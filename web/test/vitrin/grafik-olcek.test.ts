@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { register } from "node:module";
 register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);   // uzantısız göreli içe aktarmalar (.ts) çözülsün
 
-const { ESIK_AGIRLIGI, GECE_AGIRLIGI, TUVAL_H, TUVAL_W, bantAlani, basamakAlani, basamakYolu, egriAlani, egriDegeri, egriYolu, indeksBul, noktaYolu, sikistir, sureAgirliklari, yOran, zamanEgrisi } = await import("../../src/features/vitrin/grafikler/olcek.ts");
+const { ESIK_AGIRLIGI, GECE_AGIRLIGI, TUVAL_H, TUVAL_W, bantAlani, basamakAlani, basamakYolu, egriAlani, egriDegeri, egriKesici, egriYolu, indeksBul, noktaYolu, sikistir, sureAgirliklari, yOran, zamanEgrisi } = await import("../../src/features/vitrin/grafikler/olcek.ts");
 const { programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
 const { BUGUN, EAK_ORANI, SAAT_SAYISI, SIMDI_SAATI, akis, teslimGunu, uzlastirmaGunu } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
 const { aralik, puan, saatAdi, yuzde1, yuzdeYa, YOK } = await import("../../src/features/vitrin/grafikler/bicim.ts");
@@ -59,6 +59,39 @@ test("monoton eğri taşmaz: sıfırdan keskin kalkan, tavana değen ve zıplaya
   assert.equal(egriAlani([[0, 0]]), "");
   assert.equal(bantAlani([[0, 0]], [[0, 1]]), "");
   assert.ok(Number.isNaN(egriDegeri([], 3)));
+});
+
+test("kesik eğri: çizgi tam uçta biter, uçtan ötesi yola yazılmaz; kesik parça asıl eğrinin aynısıdır", () => {
+  const veri = [[0, 300], [100, 300], [180, 40], [260, 0], [340, 290], [420, 300], [500, 120]] as const;
+  const tam = egriYolu(veri), kes = egriKesici(veri);
+  const parcalar = (yol: string) => yol.split(" C");
+  const sayilar = (yol: string) => [...yol.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((s) => [Number(s[1]), Number(s[2])] as const);
+  assert.deepEqual([kes(-5), kes(0), egriKesici([])(10), egriKesici([[0, 1]])(10)], ["", "", "", ""], "ilk noktadan önce (ve boş veride) çizilecek çizgi yok");
+  assert.deepEqual([kes(500), kes(900)], [tam, tam], "son noktada ve ötesinde eğrinin tamamı (aynı yazım)");
+  for (let x = 0.5; x < 500; x += 0.73) {
+    const yol = kes(x), p = parcalar(yol), n = veri.findIndex((d) => d[0] >= x);
+    // geçilen parçalar tam yolun AYNI yazımıdır; yalnız son parça bölünür
+    assert.deepEqual(p.slice(0, -1), parcalar(tam).slice(0, n), `x=${x}: geçilen parçalar`);
+    assert.equal(p.length, n + 1, `x=${x}: parça sayısı`);
+    const s = sayilar(yol), son = s[s.length - 1];
+    assert.ok(Math.abs(son[0] - x) <= 0.051 && Math.abs(son[1] - egriDegeri(veri, x)) <= 0.051, `x=${x}: uç (${son}) eğrinin üstünde, ${egriDegeri(veri, x)}`);
+    for (const [sx, sy] of s) assert.ok(sx <= x + 0.051 && sy >= -0.051 && sy <= 300.051, `x=${x}: denetim noktası (${sx}, ${sy}) ucun ötesinde ya da tuvalin dışında`);
+  }
+  // düğüm üstünde: o düğüme kadarki parçalar, bölünme yok
+  assert.equal(kes(260), parcalar(tam).slice(0, 4).join(" C"));
+  // bölünmüş parça asıl eğriyle aynı noktalardan geçer: kesik eğrinin ara değerleri tam eğrininkilerle çakışır
+  const [, a, b, c] = sayilar(parcalar(kes(310))[4].replace(/^/, "0,0 ")), p0 = [260, 0] as const;
+  for (const u of [0.25, 0.5, 0.75]) {
+    const v = 1 - u, bx = v ** 3 * p0[0] + 3 * v * v * u * a[0] + 3 * v * u * u * b[0] + u ** 3 * c[0], by = v ** 3 * p0[1] + 3 * v * v * u * a[1] + 3 * v * u * u * b[1] + u ** 3 * c[1];
+    assert.ok(Math.abs(by - egriDegeri(veri, bx)) < 0.2, `u=${u}: (${bx}, ${by}) ≠ ${egriDegeri(veri, bx)}`);
+  }
+  // tahmin modeli: kesik çizgiler aynı kesiciyle yazılır; tam açıklıkta bir kez yazılmış yolların KENDİSİ döner
+  const m = tahminModeli("hafta");
+  assert.deepEqual(m.kesik(1), { gercek: m.yollar.gercek, tahmin: m.yollar.tahmin, gercekAlan: m.yollar.gercekAlan, bant: m.yollar.bant });
+  assert.deepEqual(m.kesik(0), { gercek: "", tahmin: "" });
+  assert.deepEqual(m.kesik(m.simdiX / TUVAL_W), { gercek: m.yollar.gercek, tahmin: "" }, "«Şimdi»de gerçekleşen tam, tahmin henüz yok");
+  assert.equal(m.kesik(0.9).gercek, m.yollar.gercek);
+  assert.ok(m.yollar.tahmin.startsWith(m.kesik(0.7).tahmin.slice(0, m.kesik(0.7).tahmin.lastIndexOf(" C"))), "kesik tahmin çizgisi tam yolun başıdır");
 });
 
 test("alan ve bant yolları kapalıdır; basamak yolu yalnız yatay ve dikey parçadan oluşur", () => {
@@ -231,14 +264,25 @@ test("program ve gerçekleşen görünümü: on beş sütun dilimin içinde; dol
     }
   }
   assert.equal(gun[m.odak].saat, 10, "bekleme sırasında şerit en büyük eksik üretim saatinde durur");
-  // akışta etkin saat, büyümesi (görünürde) BİTEN son sütundur: şeritteki değer yarım boydaki bir sütunun yanında okunmaz
+  // akışta etkin saat, büyümesi (görünürde) BİTEN son sütundur: şeritteki değer yarım boydaki bir sütunun yanında okunmaz.
+  // Etkin saat üretim saatlerinin dışına çıkmaz: şerit gün doğumu öncesinde ve gün batımı sonrasında «%0,0» okuyup
+  // beklemez — ilk sütun büyürken o saati, son sütundan sonra yine onu okur.
+  const ilkDolu = gun.findIndex((s) => s.program > 0 || s.gercek > 0), sonDolu = gun.length - 1 - [...gun].reverse().findIndex((s) => s.program > 0 || s.gercek > 0);
+  assert.deepEqual([gun[ilkDolu].saat, gun[sonDolu].saat], [7, 17]);
+  const gorulen = new Set<number>();
   for (let k = 0; k <= 400; k++) {
     const konum = k / 400, aktif = m.aktif({ ...TAM_DURUM, evre: "akis", akis: konum, ilerleme: konum });
-    assert.ok(aktif >= 0 && aktif < m.adet);
-    if (aktif > 0) assert.ok(m.dolum(aktif, konum) >= 0.97, `konum ${konum}: etkin sütun ${aktif} dolum ${m.dolum(aktif, konum)}`);
-    if (aktif < m.adet - 1) assert.ok(m.dolum(aktif + 1, konum) < 1, `konum ${konum}: sonraki sütun da bitmiş ama etkin değil`);
+    gorulen.add(aktif);
+    assert.ok(aktif >= ilkDolu && aktif <= sonDolu, `konum ${konum}: etkin saat ${gun[aktif].saat} üretim saati değil`);
+    assert.ok(gun[aktif].program > 0 || gun[aktif].gercek > 0);
+    if (aktif > ilkDolu) assert.ok(m.dolum(aktif, konum) >= 0.97, `konum ${konum}: etkin sütun ${aktif} dolum ${m.dolum(aktif, konum)}`);
+    if (aktif < sonDolu) assert.ok(m.dolum(aktif + 1, konum) < 1, `konum ${konum}: sonraki sütun da bitmiş ama etkin değil`);
   }
-  assert.equal(m.aktif({ ...TAM_DURUM, evre: "akis", akis: 1, ilerleme: 1 }), m.adet - 1);
+  assert.equal(gorulen.size, sonDolu - ilkDolu + 1, "akış her üretim saatini sırayla okur");
+  assert.equal(m.aktif({ ...TAM_DURUM, evre: "akis", akis: 0, ilerleme: 0 }), ilkDolu);
+  assert.equal(m.aktif({ ...TAM_DURUM, evre: "akis", akis: 1, ilerleme: 1 }), sonDolu);
+  // tarama ve klavye boş saatleri de okur (kullanıcı isterse 05:00'e gider)
+  assert.equal(m.aktif({ ...TAM_DURUM, evre: "akis", akis: 0.5, imlec: 0 }), 0);
   assert.equal(m.aktif(TAM_DURUM), m.odak);
   const adlar = (saat: number) => { const o = m.okuma(gun.findIndex((s) => s.saat === saat)); return [o.etiket, ...o.olcumler.map((x) => `${x.ad} ${x.deger} [${x.ton}]`)]; };
   const s10 = gun.find((s) => s.saat === 10)!, s14 = gun.find((s) => s.saat === 14)!, s12 = gun.find((s) => s.saat === 12)!;
