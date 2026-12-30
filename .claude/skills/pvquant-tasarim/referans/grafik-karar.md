@@ -36,3 +36,6 @@ legend grafiğin dışında React bileşeni; «ne YAPMA» ihlali inceleme kapıs
 
 Başlık: zaman (mono) · satırlar: renk imi + seri adı + değer (tabular, birimli) ·
 sıra: tahmin → gerçekleşen → bağlam · boş değer «—». Varsayılan beyaz kutu asla.
+
+> **Kapsam notu (30.12.2026):** Bu tablo panel ve platform grafikleri içindir. Vitrinin koyu canlı grafikleri ayrı bir tuval motorudur;
+> oradaki alan ışığı, kenarlı aralık ve plato çizimi için bkz. `emsaller.md` «Vitrin canlı grafikleri — tuval motoru».

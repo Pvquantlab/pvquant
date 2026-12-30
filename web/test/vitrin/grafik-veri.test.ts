@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ACIK_GOK, BUGUN, EAK_ORANI, GORELI_ADLAR, GUN_ADLARI, GUN_SAYISI, GUNES_OGLENI, SAAT_SAYISI, SIMDI_SAATI, TESLIM_GUNU, UZLASTIRMA_GUNU,
-  UZLASTIRMA_SAATLERI, akis, gunVerisi, teslimGunu, uzlastirmaGunu,
+  CEYREK, SIMDI_CEYREGI, UZLASTIRMA_SAATLERI, akis, ceyrekGunu, gunVerisi, teslimGunu, uzlastirmaGunu,
 } from "../../src/features/vitrin/grafikler/temsiliVeri.ts";
 
 const GECE = [0, 1, 2, 3, 4, 5, 6, 19, 20, 21, 22, 23];
@@ -147,4 +147,38 @@ test("uzlaştırma günü (program ve gerçekleşen): on beş saat; 09:00–11:0
   assert.equal(gun.reduce((a, b) => (b.program > a.program ? b : a)).saat, 12);
   // pencerenin iki ucu gece: ilk iki ve son iki dilim sıfır (gün doğumu ve batımı grafiğin içinde)
   assert.deepEqual([gun[0], gun[1], gun[13], gun[14]].map((s) => s.program + s.gercek), [0, 0, 0, 0]);
+});
+
+test("on beş dakikalık doku: 96 çeyrek; saatin dört çeyreği saatlik değere ortalanır; aralık sırası ve tavan korunur", () => {
+  assert.deepEqual([CEYREK, SIMDI_CEYREGI], [4, SIMDI_SAATI * 4 + 2]);
+  for (let gun = 0; gun < GUN_SAYISI; gun++) {
+    const c = ceyrekGunu(gun), saatlik = gunVerisi(gun);
+    assert.equal(c.length, SAAT_SAYISI * CEYREK);
+    assert.equal(c, ceyrekGunu(gun), "bellekli: her okuyan aynı diziyi görür");
+    c.forEach((d, i) => {
+      const ad = `${GUN_ADLARI[gun]} ${d.saat}:${d.dakika}`;
+      assert.deepEqual([d.gun, d.saat, d.dakika], [gun, Math.floor(i / CEYREK), (i % CEYREK) * 15], ad);
+      for (const v of [d.tahmin, d.kotumser, d.iyimser, d.tavan, d.gercek ?? 0]) assert.ok(sonlu(v) && v >= 0 && v <= EAK_ORANI, `${ad}: ${v}`);
+      assert.ok(d.kotumser <= d.tahmin && d.tahmin <= d.iyimser && d.iyimser <= d.tavan, `${ad}: ${d.kotumser} ≤ ${d.tahmin} ≤ ${d.iyimser} ≤ tavan ${d.tavan}`);
+      if (d.gercek !== null) assert.ok(d.gercek <= d.tavan, `${ad}: gerçekleşen ${d.gercek} açık gök tavanını (${d.tavan}) aşamaz`);
+      if (saatlik[d.saat].tahmin === 0) assert.deepEqual([d.tahmin, d.kotumser, d.iyimser, d.gercek ?? 0], [0, 0, 0, 0], `${ad}: gece kesin sıfır`);
+      const gecmis = gun < BUGUN || (gun === BUGUN && i <= SIMDI_CEYREGI);
+      assert.equal(d.gercek !== null, gecmis, `${ad}: gerçekleşen yalnız «Şimdi»ye kadar`);
+    });
+    for (const s of saatlik) {
+      const dort = c.slice(s.saat * CEYREK, (s.saat + 1) * CEYREK), ort = (al: (d: (typeof c)[number]) => number) => dort.reduce((a, d) => a + al(d), 0) / CEYREK;
+      const simdiSaati = gun === BUGUN && s.saat === SIMDI_SAATI;
+      if (!simdiSaati) assert.ok(Math.abs(ort((d) => d.tahmin) - s.tahmin) < 0.0011, `${GUN_ADLARI[gun]} ${s.saat}: tahmin ortalaması ${ort((d) => d.tahmin)} ≠ ${s.tahmin}`);
+      if (gun < BUGUN && s.gercek !== null && s.gercek < 0.9) assert.ok(Math.abs(ort((d) => d.gercek ?? 0) - s.gercek) < 0.0011, `${GUN_ADLARI[gun]} ${s.saat}: gerçekleşen ortalaması`);
+    }
+  }
+  // «Şimdi»de mavi eğri kehribar eğrinin bittiği noktadan başlar (kopukluk yok)
+  const simdi = ceyrekGunu(BUGUN)[SIMDI_CEYREGI];
+  assert.equal(simdi.tahmin, simdi.gercek);
+  // bulut dokusu: geçmiş günün gerçekleşeni tahmin eğrisinden ayrışır ama deterministiktir
+  const dun = ceyrekGunu(BUGUN - 1).filter((d) => d.tahmin > 0.1);
+  assert.ok(dun.filter((d) => Math.abs(d.gercek! - d.tahmin) > 0.01).length > dun.length / 3, "gerçekleşen eğrisi dokulu");
+  // aralık ileriye doğru açılır: yarının öğle aralığı bugünün «Şimdi» sonrasından geniş
+  const gen = (d: { iyimser: number; kotumser: number }) => d.iyimser - d.kotumser;
+  assert.ok(gen(ceyrekGunu(BUGUN + 1)[50]) > gen(ceyrekGunu(BUGUN)[SIMDI_CEYREGI + 1]));
 });

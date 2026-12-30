@@ -1,12 +1,12 @@
-import { CanliGrafik, FarkLejanti, ORNEK, TEMSILI_NOT } from "./grafikler/Tuval";
+import { CanliGrafik, FarkLejanti, ORNEK, PENCERE_NOTU, TEMSILI_NOT } from "./grafikler/Tuval";
 import { programModeli, sapmaModeli, tahminModeli, type TahminModeli } from "./grafikler/gorunum";
-import { saatAdi, yuzde1 } from "./grafikler/bicim";
+import { yuzde1 } from "./grafikler/bicim";
 import { GORELI_ADLAR, TESLIM_GUNU, UZLASTIRMA_GUNU, gunVerisi } from "./grafikler/temsiliVeri";
 import { Ikon } from "./Ikon";
 
 /** Ürün görselleri: referanstaki görsel kartların yerinde PVQuant'ın kendi arayüz kesitleri — saf HTML + SVG, raster ve
  *  video yok. Üç grafik panosu canlı telemetri tuvalidir (grafikler/): açık kartın içinde koyu grafik penceresi, üstünde
- *  etkin saatin değerleri; ekrana girince akar, fareyle / parmakla / klavyeyle taranır. Veri tek kaynaktan
+ *  etkin saatin değerleri; ilk kareden doludur, imleç ekrandayken akar, fareyle / parmakla / klavyeyle taranır. Veri tek kaynaktan
  *  (grafikler/temsiliVeri.ts) gelir ve TEMSİLİDİR: her pano «Örnek santral görünümü» etiketi ve «gerçek santral verisi
  *  değildir» notu taşır; TL tutarı ya da doğruluk yüzdesi yok. Bu dosya durumsuzdur (oynatma durumu CanliGrafik'te). */
 
@@ -24,7 +24,7 @@ function PanoUst({ ad, alt, cip = false }: { ad: string; alt: string; cip?: bool
 
 const BIRIM = "kurulu güce oran, %";
 
-/** Etkin saatin çevresindeki üç saat: imleç gezdikçe tablo onunla kayar, etkin satır vurgulanır. */
+/** Etkin adımın çevresindeki üç çeyrek saat: imleç gezdikçe tablo onunla kayar, etkin satır vurgulanır. */
 function OzetTablosu({ model, aktif }: { model: TahminModeli; aktif: number }) {
   const ilk = Math.min(model.adet - 3, Math.max(0, aktif - 1));
   return (
@@ -35,7 +35,7 @@ function OzetTablosu({ model, aktif }: { model: TahminModeli; aktif: number }) {
           const d = model.degerler[i];
           return (
             <tr key={i} className={i === aktif ? "vt-seri__etkin" : undefined}>
-              <th scope="row">{GORELI_ADLAR[d.gun]} {saatAdi(d.saat)}</th><td>{yuzde1(d.kotumser)}</td><td className="vt-seri__ana">{yuzde1(d.tahmin)}</td><td>{yuzde1(d.iyimser)}</td>
+              <th scope="row">{model.okuma(i).etiket}</th><td>{yuzde1(d.kotumser)}</td><td className="vt-seri__ana">{yuzde1(d.tahmin)}</td><td>{yuzde1(d.iyimser)}</td>
             </tr>
           );
         })}
@@ -44,29 +44,29 @@ function OzetTablosu({ model, aktif }: { model: TahminModeli; aktif: number }) {
   );
 }
 
-/** Tahmin ve aralık: dört günlük akış + etkin saatin üç saatlik özet tablosu. */
+/** Tahmin ve aralık: üç günlük akış + etkin adımın çevresindeki özet tablosu. */
 export function TahminGorsel() {
-  const model = tahminModeli("goreli");
+  const model = tahminModeli();
   return (
     <figure className="vt-pano">
-      <PanoUst ad="Saatlik tahmin ve aralık" alt={`Dört günlük akış · saatlik · ${BIRIM}`} />
-      <CanliGrafik model={model} kimlik="vt-urun-tahmin" alt={(aktif) => <OzetTablosu model={model} aktif={aktif} />} />
+      <PanoUst ad="Saatlik tahmin ve aralık" alt={`Üç günlük akış · on beş dakikalık · ${BIRIM}`} />
+      <CanliGrafik model={model} alt={(aktif) => <OzetTablosu model={model} aktif={aktif} />} />
       <figcaption className="vt-pano__not">{TEMSILI_NOT}</figcaption>
     </figure>
   );
 }
 
-/** Üretim programı: teslim gününün saatlik basamakları + indirilebilir dosya kartları. */
+/** Üretim programı: teslim gününün saatlik platoları + indirilebilir dosya kartları. */
 export function ProgramGorsel() {
   return (
     <figure className="vt-pano">
       <PanoUst ad="Üretim programı (KGÜP)" alt={`${GORELI_ADLAR[TESLIM_GUNU]} · teslim günü · saatlik · ${BIRIM}`} />
-      <CanliGrafik model={programModeli()} kimlik="vt-urun-program" />
+      <CanliGrafik model={programModeli()} />
       <ul className="vt-dosyalar" role="list">
         <li className="vt-dosya"><Ikon ad="disaAktar" /><span><b>KGÜP dosyası</b>saatlik TPYS CSV şablonu</span></li>
         <li className="vt-dosya"><Ikon ad="disaAktar" /><span><b>EAK dosyası</b>verilebilecek en yüksek güç, CSV</span></li>
       </ul>
-      <figcaption className="vt-pano__not">{TEMSILI_NOT}</figcaption>
+      <figcaption className="vt-pano__not">{TEMSILI_NOT} {PENCERE_NOTU}</figcaption>
     </figure>
   );
 }
@@ -77,8 +77,8 @@ export function SapmaGorsel() {
   const model = sapmaModeli();
   return (
     <figure className="vt-pano">
-      <PanoUst ad="Program ve gerçekleşen" alt={`${GORELI_ADLAR[UZLASTIRMA_GUNU]} · temsili gün · saatlik · ${BIRIM}`} />
-      <CanliGrafik model={model} kimlik="vt-urun-sapma" lejant={<FarkLejanti />} alt={(aktif) => {
+      <PanoUst ad="Program ve gerçekleşen" alt={`${GORELI_ADLAR[UZLASTIRMA_GUNU]} · temsili gün · ${BIRIM}`} />
+      <CanliGrafik model={model} lejant={<FarkLejanti />} alt={(aktif) => {
         const sinif = model.saatler[aktif].yon === "esit" ? "vt-kalem" : "vt-kalem vt-kalem--etkin";
         return (
           <dl className="vt-kalemler">

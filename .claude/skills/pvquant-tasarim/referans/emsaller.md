@@ -241,3 +241,14 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   karşılaştırma tablosu (`.vt-matris`; mobilde yana kayar, ilk sütun ve grup adı yapışık). Fiyat rakamı yazılmaz («Teklifle» / «Görüşelim»);
   seçim başvuru formuna adresle taşınır (`/#basla?paket=…&api=1`), sayfa ağ isteği yapmaz. Üst çubuk üç açılır panel taşır: 1215 px altında
   menü aralığı sıkışır ve çağrı kısa adına döner (1024–1440 arası her 4 px'te ölçüldü). Bekçi: `web/test/vitrin/fiyatlandirma.test.ts`.
+- **Vitrin canlı grafikleri — tuval motoru (30.12.2026, dal `f2-vitrin-canli-grafik`):** hero konsolunun üç sekmesi ve üç ürün panosu tek
+  bir `<canvas>` motoruyla çizilir (`web/src/features/vitrin/grafikler/`; dış kütüphane yok). Katmanlar: `temsiliVeri.ts` (saatlik model +
+  saat ortalamasını koruyan on beş dakikalık doku), `gorunum.ts` (üç model, 0–1 konum ekseni), `oynatma.ts` (saf imleç motoru: sakin akış,
+  kullanıcıya sabitleme, 1,2 sn tutma), `cizim.ts` (saf çizici: `zeminCiz` grafiğin tamamı, `imlecCiz` her karede imleç + zaman hapı),
+  `useCanliOynatma.ts` (cihaz piksel oranı, arka tuval, React yalnız adım değişince). Bu yüzeyde ESKİ SVG kuralları geçerli değildir
+  («kenarsız bant», «alanı sıfıra demirleme / gradyan yasağı», «saatlik pürüzsüz eğri / kalın sütun»): aralık dolgu + keskin sınır çizgisiyle,
+  eğrinin altı tabana eriyen ışıkla, program duvarsız platoyla, sapma sıfır eksenli çubukla çizilir. Renkler `--vt-t-*` jetonlarıyla aynı
+  değerdir (çizici ile CSS'i `tasarim.test.ts` eşler): kehribar YALNIZ gerçekleşen, mavi tahmin / program / aralık, yeşil ve kırmızı yalnız
+  sapma çubuğu. Tuval süs sayılır (`aria-hidden`); anlam şeritte ve kaydırıcının değer metnindedir. Derleme kabuğunda tuval boştur, ilk
+  betik karesinde dolar (şerit kabukta doludur). Panel ve platform grafikleri bu kalıbı KULLANMAZ (onlar `grafik/rapor.ts` kurucusuyla).
+  Bekçi: `web/test/vitrin/grafik-{veri,olcek,oynatma,bilesen}.test.ts` (çizim, çağrı kaydeden sahte bağlamla sınanır).

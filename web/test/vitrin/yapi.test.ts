@@ -54,16 +54,12 @@ test("vitrin bileşenlerinde satır içi stil yok; kullanılan her vt- sınıfı
       for (const s of m[1].split(/\s+/).filter((x) => x.startsWith("vt-"))) assert.ok(css.includes(`.${s}`), `${ad}: .${s} için stil kuralı yok`);
     }
   }
-  // şablonla üretilen sınıflar: eksen konumları, çubuk yükseklikleri, hero karoları ve canlı grafiğin ton / düzen sınıfları
-  const sablon = [".vt-y--0", ".vt-y--25", ".vt-y--50", ".vt-y--75", ".vt-y--96", ".vt-y--100", ".vt-h--0", ".vt-h--20", ".vt-karo--1", ".vt-karo--4",
-    ".vt-xeksen--4", ".vt-xeksen--5", ".vt-xeksen--15", ".vt-kol--2", ".vt-kol--5", ".vt-kol--8", ".vt-kol--11", ".vt-kol--14", ".vt-xeksen__ara", ".vt-xeksen__son", ".vt-simdi--hafta", ".vt-simdi--goreli",
-    ...["gercek", "tahmin", "bant", "sinir", "eksik", "fazla", "notr"].map((t) => `.vt-tim--${t}`),
-    ...["gercek", "tahmin", "simdi", "bant"].map((t) => `.vt-nokta--${t}`), ...["gercek", "tahmin", "simdi"].map((t) => `.vt-hale--${t}`),
-    ".vt-sutun--eksik", ".vt-sutun--fazla"];
+  // şablonla üretilen sınıflar: çubuk yükseklikleri, hero karoları, şerit imlerinin tonları ve çizim alanının görünüm sınıfı
+  const sablon = [".vt-h--0", ".vt-h--20", ".vt-karo--1", ".vt-karo--4", ...["gercek", "tahmin", "bant", "sinir", "eksik", "fazla", "notr"].map((t) => `.vt-tim--${t}`), ".vt-cizim__alan--sapma"];
   for (const s of sablon) assert.match(css, new RegExp(`\\${s}[ ,{]`), s);
   // tersi: stil dosyasında kullanılmayan (ölü) canlı grafik sınıfı kalmadı
   const kaynak = tsx.map(oku).join("\n");
-  for (const m of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.(vt-(?:tel|tuval|konsol|sekme|oynat|olcum|tim|tlejant|cizim|kilavuz|yet|iz|isik|gelecek|aktif|ayrac|simdi|imlec|sinir|nokta|hale|sutun|hedef|fark|xeksen|kol)[\w-]*)/g)) {
+  for (const m of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.(vt-(?:tel|tuval|konsol|sekme|oynat|olcum|tim|tlejant|cizim)[\w-]*)/g)) {
     const ad = m[1], onEk = /^(.*--)[\w]+$/.exec(ad)?.[1];
     assert.ok(kaynak.includes(ad) || (onEk !== undefined && kaynak.includes(`${onEk}\${`)), `kullanılmayan stil: .${ad}`);
   }
@@ -221,7 +217,10 @@ test("rakam bandı: sayılar tek kaynaktan, tarihli ve sayılmış; dipnot sayı
 });
 
 test("ürün görselleri: raster ve video yok; her pano «Örnek santral görünümü» etiketli, veri tek temsili kaynaktan", () => {
-  for (const ad of tsx) assert.doesNotMatch(oku(ad), /<img|<video|<canvas|<picture|\.png"|\.jpe?g"|\.webp"|\.mp4"|\.svg"/, `${ad}: görsel dosyası`);
+  for (const ad of tsx) assert.doesNotMatch(oku(ad), /<img|<video|<picture|\.png"|\.jpe?g"|\.webp"|\.mp4"|\.svg"/, `${ad}: görsel dosyası`);
+  // <canvas> yalnız canlı grafiğin tek tuvalidir (grafikler/Tuval.tsx); başka hiçbir bileşen tuval açmaz
+  assert.deepEqual(tsx.filter((ad) => /<canvas[ >]/.test(yorumsuz(oku(ad)))), ["grafikler/Tuval.tsx"]);
+  assert.equal((yorumsuz(oku("grafikler/Tuval.tsx")).match(/<canvas /g) ?? []).length, 1);
   assert.equal(existsSync(new URL("varlik/", KOK)), false, "varlik/ klasörü kalktı");
   // eski elle yazılmış seri ve durağan grafik kalktı: 09:00'da tepe yapan bozuk gün geri gelmez
   for (const ad of ["numuneGun.ts", "temsiliGun.ts", "egri.ts", "Grafik.tsx"]) assert.equal(existsSync(new URL(ad, KOK)), false, `${ad} kalktı`);
@@ -239,29 +238,30 @@ test("ürün görselleri: raster ve video yok; her pano «Örnek santral görün
   assert.doesNotMatch(oku("vitrin.css"), /\.vt-pano__ust \{ flex-direction: column/, "dar ekranda rozet başlığın altına yığılmaz");
   assert.deepEqual([(g.match(/<PanoUst /g) ?? []).length, (g.match(/<CanliGrafik /g) ?? []).length, (g.match(/<figure className="vt-pano/g) ?? []).length, (g.match(/ cip \/>/g) ?? []).length], [4, 3, 4, 1],
     "dört pano: üçü canlı grafik (etiket şeritte), biri dönem raporu (etiket başlıkta)");
-  assert.equal((g.match(/<figcaption className="vt-pano__not">\{TEMSILI_NOT\}<\/figcaption>/g) ?? []).length, 3, "üç canlı panoda tek kısa dipnot");
+  assert.equal((g.match(/<figcaption className="vt-pano__not">\{TEMSILI_NOT\}(?: \{PENCERE_NOTU\})?<\/figcaption>/g) ?? []).length, 3, "üç canlı panoda tek kısa dipnot");
+  assert.equal((g.match(/\{PENCERE_NOTU\}/g) ?? []).length, 1, "pencere notu yalnız üretim programı panosunda");
   // «Program ve gerçekleşen» panosu temsili günle çizilir ve bunu künyede söyler; tarihli ölçüm izlenimi vermez
   const sapmaPano = g.slice(g.indexOf("export function SapmaGorsel"), g.indexOf("export function RaporGorsel"));
-  assert.match(sapmaPano, /<PanoUst ad="Program ve gerçekleşen" alt=\{`\$\{GORELI_ADLAR\[UZLASTIRMA_GUNU\]\} · temsili gün · saatlik · \$\{BIRIM\}`\} \/>/);
+  assert.match(sapmaPano, /<PanoUst ad="Program ve gerçekleşen" alt=\{`\$\{GORELI_ADLAR\[UZLASTIRMA_GUNU\]\} · temsili gün · \$\{BIRIM\}`\} \/>/);
   assert.match(sapmaPano, /model\.saatler\[aktif\]\.yon === "esit" \? "vt-kalem" : "vt-kalem vt-kalem--etkin"/, "fark olan saatte iki kalem kartı vurgulanır");
   // veri tek kaynaktan: bileşenler yalnız grafikler/ katmanını okur; bu dosyada sayı ve tutar yazılmaz
   assert.match(g, /from "\.\/grafikler\/temsiliVeri"/);
   assert.match(g, /from "\.\/grafikler\/gorunum"/);
   assert.doesNotMatch(yorumsuz(g), /\d+[.,]\d+|TL|₺/, "panolarda elle yazılmış değer ya da tutar yok");
   assert.doesNotMatch(yorumsuz(g), /useEffect|useState|useRef/, "pano dosyası durumsuz: oynatma durumu CanliGrafik'te");
-  // çizim: SVG katmanı yardımcı teknolojiden gizli, okunur içerik şeritte ve kaydırıcının değer metninde
-  const cizim = oku("grafikler/Cizimler.tsx");
-  assert.match(cizim, /preserveAspectRatio="none" aria-hidden="true" focusable="false"/);
+  // çizim: tuval yardımcı teknolojiden gizli, okunur içerik şeritte ve kaydırıcının değer metninde
+  assert.match(tuval, /<canvas className="vt-cizim__tuval" ref=\{canli\.tuval\} aria-hidden="true" \/>/);
   assert.match(tuval, /role="slider" tabIndex=\{0\} aria-orientation="horizontal"/);
   assert.match(tuval, /aria-valuetext=\{okuma\.sesli\}/);
-  // sapma grafiği: saatlik sütun + sütun genişliğinde yatay program çizgisi; dikey bağlantı çizgisi YOK
-  const sapma = cizim.slice(cizim.indexOf("export function SapmaCizim"));
-  assert.match(sapma, /const govde = Math\.min\(s\.program, s\.gercek\) \* dolum, ust = Math\.max\(s\.program, s\.gercek\) \* dolum;/, "sütun gövdesi ikisinden küçüğü");
-  assert.match(sapma, /\{s\.yon !== "esit" && <rect className=\{`vt-sutun vt-sutun--\$\{s\.yon\}`\}/, "eksik / fazla parça yalnız fark olan saatte");
-  assert.match(sapma, /\{s\.program > 0 && <path className="vt-hedef" d=\{`M\$\{[^`]+\} H\$\{[^`]+\}`\}/, "program çizgisi her dolu saatte, yalnız yatay");
-  assert.doesNotMatch(cizim, /adimYolu|farkBloklari|<line |<polyline/, "çakışan çift basamak çizgisi geri gelmedi");
-  // hero durumsuz: oynatma durumu konsolun içinde; kabukta ve React'te ilk kare aynı (eksiksiz görünüm)
+  // sapma grafiği: saatlik program yalnız yatay platodur, sapma ayrı panelde çubuktur; eğri ile program arası boyanmaz
+  const cizim = oku("grafikler/cizim.ts");
+  const sapma = cizim.slice(cizim.indexOf("function sapmaZemin"), cizim.indexOf("/** Grafiğin tamamı"));
+  assert.match(sapma, /platolar\(c, k, m\.saatler\.map\(\(s\) => s\.program\), a\("tahmin"\)\);/);
+  assert.match(sapma, /if \(s\.yon === "esit"\) return;/, "çubuk yalnız fark olan saatte");
+  assert.match(sapma, /c\.fillStyle = RENK\[s\.yon\];\s*c\.fillRect\(x0, s\.yon === "fazla" \? sifir - boy : sifir, x1 - x0, boy\);/, "fazla eksenin üstünde, eksik altında");
+  assert.equal(existsSync(new URL("grafikler/Cizimler.tsx", KOK)), false, "eski SVG çizim dosyası kalktı");
+  // hero durumsuz: oynatma durumu konsolun içinde; kabukta ve React'te ilk kare aynı (görünümün açılış durumu)
   assert.doesNotMatch(oku("Hero.tsx"), /useEffect|useState|window\./);
   assert.match(oku("Hero.tsx"), /<HeroKonsol \/>/);
-  assert.match(oku("grafikler/useCanliOynatma.ts"), /useState<OynatmaDurumu>\(TAM_DURUM\)/, "ilk kare eksiksiz görünüm");
+  assert.match(oku("grafikler/useCanliOynatma.ts"), /durum: ilkDurum\(ayar\.model\)/, "ilk kare görünümün açılış durumu");
 });

@@ -17,6 +17,8 @@ function parlaklik(hex: string): number {
 }
 const kontrast = (a: string, b: string) => { const [x, y] = [parlaklik(a), parlaklik(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
+const cizim = readFileSync(new URL("../../src/features/vitrin/grafikler/cizim.ts", import.meta.url), "utf8");
+
 test("zemin ve mürekkep referanstan ölçülen değerlerde: beyaz + sıcak bej, lacivert mürekkep, sıcak çizgi", () => {
   assert.equal(jeton("--vt-beyaz"), "#FFFFFF");
   assert.equal(jeton("--vt-bej"), "#F5F3ED");
@@ -106,22 +108,23 @@ test("açık sayfa: koyu zemin yalnız canlı telemetri tuvalinde; cam, bulanık
   assert.deepEqual(koyu.map((k) => k.replace(/\s+/g, " ")), [".vt-dugme--ana:hover #0A1424", ".vt-karo::after #EE8A2C"]);
   const murekkepZemin = [...css.matchAll(/([^{}]+)\{[^}]*background: var\(--vt-murekkep\)/g)].map((m) => m[1].trim());
   assert.deepEqual(murekkepZemin, [".vt-atla", ".vt-dugme--ana"]);
-  // telemetri tuvali: grafik penceresinin İÇİ koyu (derin gece laciverti geçişi + ince cam kenarlık); yalnız iki kapta
-  assert.equal(jeton("--vt-t-ust"), "#112036");
-  assert.equal(jeton("--vt-t-alt"), "#0D1829");
+  // telemetri tuvali: grafik penceresinin İÇİ koyu (terminal zemini + gölgesiz bir piksellik çerçeve); yalnız iki kapta
+  assert.equal(jeton("--vt-t-ust"), "#0B1523");
+  assert.equal(jeton("--vt-t-alt"), "#111E30");
   assert.equal(jeton("--vt-t-cam"), "rgba(255, 255, 255, .08)");
   const tuvalZemin = [...css.matchAll(/([^{}]+)\{[^}]*background: linear-gradient\(180deg, var\(--vt-t-ust\) 0%, var\(--vt-t-alt\) 100%\)/g)].map((m) => m[1].trim());
   assert.deepEqual(tuvalZemin, [".vt-tuval", ".vt-konsol"], "koyu zemin yalnız ürün panosunun tuvalinde ve hero konsolunda");
-  assert.equal([...css.matchAll(/var\(--vt-t-(ust|alt)\)/g)].length, 5, "tuval zemini başka yüzeye sızmadı (iki kap × iki durak + «Şimdi» hapının yazısı)");
+  assert.equal([...css.matchAll(/var\(--vt-t-(ust|alt)\)/g)].length, 4, "tuval zemini başka yüzeye sızmadı (iki kap × iki durak)");
   for (const s of [".vt-tuval", ".vt-konsol"]) assert.match(css, new RegExp(`\\${s} \\{[^}]*border: 1px solid var\\(--vt-t-cam\\);`), `${s}: cam kenarlık`);
-  assert.match(css, /\.vt-kilavuz \{[^}]*border-top: 1px solid var\(--vt-t-kilavuz\); \}/, "fısıltı yatay kılavuz");
-  assert.doesNotMatch(css, /\.vt-kilavuz[^{]*\{[^}]*border-(left|right)/, "dikey ızgara yok");
+  // çizim tuvaldedir: ızgara, seriler ve eksen yazıları CSS'te değil cizim.ts'te (çok silik yatay ızgara: beyazın %7'si)
+  assert.match(cizim, /c\.strokeStyle = beyaz\(v === 0 \? 0\.28 : 0\.07\);\s*yatay\(c, k\.x0, k\.x1, y\);/, "fısıltı yatay kılavuz, koyu taban çizgisi");
+  assert.doesNotMatch(css, /\.vt-(kilavuz|iz|sutun|hedef|nokta|hale|xeksen|yet|simdi|imlec)\b/, "eski SVG çizim sınıfları kalktı");
   // sayfanın kendisi açık kalır
   assert.match(css, /\.vt \{[^}]*background: var\(--vt-beyaz\); color: var\(--vt-murekkep\);/);
   assert.match(css, /\.vt-pano \{[^}]*background: #FFFFFF;/, "pano kartı beyaz: koyu olan yalnız içindeki grafik penceresi");
-  // gölge yalnız ürün panosunda, hero konsolunda ve açılır menüde; düşük opaklıkta
+  // gölge yalnız ürün panosunda ve açılır menüde; düşük opaklıkta. Hero konsolu (terminal penceresi) gölgesizdir
   const golgeler = [...css.matchAll(/([^{}]+)\{[^}]*box-shadow: ([^;]+);/g)].map((m) => [m[1].trim(), m[2]] as const).filter(([, g]) => !g.startsWith("inset"));
-  assert.deepEqual(golgeler.map(([s]) => s), [".vt-mega", ".vt-pano", ".vt-konsol"]);
+  assert.deepEqual(golgeler.map(([s]) => s), [".vt-mega", ".vt-pano"]);
   for (const [, g] of golgeler) for (const a of g.matchAll(/rgba\(22, 36, 59, (\.\d+)\)/g)) assert.ok(Number(a[1]) <= 0.3, `gölge opaklığı ${a[1]}`);
 });
 
@@ -129,24 +132,26 @@ test("tuval okunurluğu: koyu zeminde yazı ≥ 4,5 : 1, seri renkleri ≥ 3 : 1
   const zeminler = [jeton("--vt-t-ust"), jeton("--vt-t-alt")];
   for (const z of zeminler) {
     for (const ad of ["--vt-t-yazi", "--vt-t-soluk"]) assert.ok(kontrast(jeton(ad), z) >= 4.5, `${ad} / ${z}: ${kontrast(jeton(ad), z).toFixed(2)}`);
-    for (const ad of ["--vt-t-gercek", "--vt-t-sutun", "--vt-t-fazla", "--vt-t-tahmin", "--vt-t-tahmin-acik", "--vt-t-eksik", "--vt-t-sinir"]) assert.ok(kontrast(jeton(ad), z) >= 3, `${ad} / ${z}: ${kontrast(jeton(ad), z).toFixed(2)}`);
+    for (const ad of ["--vt-t-gercek", "--vt-t-fazla", "--vt-t-tahmin", "--vt-t-eksik", "--vt-t-sinir"]) assert.ok(kontrast(jeton(ad), z) >= 3, `${ad} / ${z}: ${kontrast(jeton(ad), z).toFixed(2)}`);
   }
-  // sütun grafiğinde üç parça birbirinden de ayrışır: gövde (amber) ↔ fazla (açık amber) ↔ eksik (gümüş)
-  assert.ok(kontrast(jeton("--vt-t-fazla"), jeton("--vt-t-sutun")) >= 1.5);
-  assert.ok(kontrast(jeton("--vt-t-eksik"), jeton("--vt-t-sutun")) >= 1.5, "eksik üretim yalnız renk tonuyla değil parlaklıkla da ayrışır (gri tonlamada okunur)");
-  assert.ok(kontrast(jeton("--vt-t-eksik"), jeton("--vt-t-fazla")) >= 2.5);
-  // «Şimdi» hapı: beyaz zemin üstünde tuval laciverti yazı
-  assert.match(css, /\.vt-simdi \{[^}]*background: #FFFFFF;[^}]*color: var\(--vt-t-alt\);/);
-  assert.ok(kontrast("#FFFFFF", jeton("--vt-t-alt")) >= 7);
+  // sapma çubukları yalnız renkle ayrışmaz: fazla eksenin üstünde, eksik altında (grafik-bilesen testi); ikisi de zeminden net ayrışır
+  for (const ad of ["--vt-t-fazla", "--vt-t-eksik"]) assert.ok(kontrast(jeton(ad), jeton("--vt-t-alt")) >= 5, ad);
+  // tuvaldeki haplar («Şimdi», zaman hapı): beyaz zemin üstünde terminal zemini renginde yazı
+  assert.match(cizim, /zemin: "#0B1523"/);
+  assert.ok(kontrast("#FFFFFF", jeton("--vt-t-ust")) >= 7);
   // odak: sayfanın turuncu halkası koyu zeminde yetersiz kalır; tuval ve konsol içinde açık renk halka
   assert.match(css, /\.vt \.vt-konsol :focus-visible, \.vt \.vt-tuval :focus-visible \{ outline-color: var\(--vt-t-yazi\); \}/);
   // tuvaldeki bütün yazılar ≥ 12 px ve rakamlar eş genişlikli
-  for (const s of [".vt-tel__zaman", ".vt-tel__olcumler", ".vt-yet", ".vt-xeksen"]) assert.match(css, new RegExp(`\\${s} \\{[^}]*font-variant-numeric: tabular-nums;`), `${s}: tabular-nums`);
+  for (const s of [".vt-tel__zaman", ".vt-tel__olcumler"]) assert.match(css, new RegExp(`\\${s} \\{[^}]*font-variant-numeric: tabular-nums;`), `${s}: tabular-nums`);
+  // tuvaldeki yazılar: IBM Plex Sans, 12 px; rakamları zaten eş genişliklidir (aynı aile, sayfanın yazı tipi yığınıyla)
+  assert.match(cizim, /const YAZI = \(agirlik: number\) => `\$\{agirlik\} 12px "IBM Plex Sans", "IBM Plex Sans Yedek", system-ui, sans-serif`;/);
+  assert.doesNotMatch(cizim, /\b(?:[0-9]|1[01])px/, "tuvalde 12 px altında yazı yok");
   assert.match(css, /\.vt-oynat \{[^}]*min-width: 28px; min-height: 28px;/);
   assert.match(css, /\.vt \.vt-oynat \{ min-width: 44px; min-height: 44px; \}/, "dokunmatikte 44 px hedef");
   assert.match(css, /\.vt-sekme \{[^}]*min-height: 44px;/);
   for (const s of [".vt-sekme", ".vt-oynat"]) assert.match(css, new RegExp(`\\${s} \\{[^}]*touch-action: manipulation;`), `${s}: çift dokunma yakınlaştırması yok`);
-  assert.match(css, /\.vt-cizim__alan \{[^}]*touch-action: pan-y;[^}]*user-select: none; \}/, "taranırken sayfa dikey kayar, eksen yazısı seçilmez");
+  assert.match(css, /\.vt-cizim__alan \{[^}]*touch-action: pan-y;[^}]*user-select: none; \}/, "taranırken sayfa dikey kayar, yazı seçilmez");
+  assert.match(css, /\.vt-cizim__tuval \{ position: absolute; inset: 0; display: block; width: 100%; height: 100%; \}/, "tuval kabını doldurur: arabelleği cihaz piksel oranıyla büyür, yerleşimi değişmez");
   for (const s of [".vt-tuval", ".vt-konsol"]) assert.match(css, new RegExp(`\\${s} \\{[^}]*color-scheme: dark;`), `${s}: tarayıcı çizimleri koyu şemada`);
   // canlı gösterge: şerit, eksen ve lejant yazıları çift tıklamada / hızlı dokunmada seçilip mavi boyanmaz (değerler her karede değişir)
   assert.match(css, /\.vt-tuval \{[^}]*-webkit-user-select: none; user-select: none; \}/);
@@ -159,42 +164,37 @@ test("grafik renk sözleşmesi: mavi = tahmin, amber = YALNIZ gerçekleşen üre
   assert.equal(jeton("--vt-gercek"), "#C27803");
   assert.deepEqual(kullanan("--vt-tahmin"), [".vt-seri__ana"]);
   assert.deepEqual(kullanan("--vt-gercek"), [".vt-serit__cubuk"]);
-  // koyu tuval paleti: amber / altın = gerçekleşen, gök mavisi = tahmin ve program, soğuk gümüş = eksik üretim
-  assert.equal(jeton("--vt-t-gercek"), "#FBBF24");
-  assert.equal(jeton("--vt-t-sutun"), "#F59E0B");
-  assert.equal(jeton("--vt-t-fazla"), "#FDE68A");
+  // koyu tuval paleti: kehribar = gerçekleşen, gök mavisi = tahmin / program / aralık; sapma çubukları yeşil (fazla) ve kırmızı (eksik)
+  assert.equal(jeton("--vt-t-gercek"), "#F59E0B");
   assert.equal(jeton("--vt-t-tahmin"), "#38BDF8");
-  assert.equal(jeton("--vt-t-tahmin-acik"), "#BAE6FD");
-  assert.equal(jeton("--vt-t-bant"), "rgba(56, 189, 248, .24)");
-  assert.equal(jeton("--vt-t-eksik"), "#7F8FA6");
-  assert.deepEqual(kullanan("--vt-t-gercek"), [".vt-iz--gercek", ".vt-nokta--gercek, .vt-hale--gercek", ".vt-tim--gercek"], "amber yalnız gerçekleşen üretim: çizgi, uç noktası ve şerit imi");
-  assert.deepEqual(kullanan("--vt-t-sutun"), [".vt-sutun"], "gerçekleşen sütunları");
-  assert.deepEqual(kullanan("--vt-t-fazla"), [".vt-sutun--fazla", ".vt-tim--fazla"], "fazla üretim = programın üstünde kalan gerçekleşen: amber ailesi");
-  assert.deepEqual(kullanan("--vt-t-tahmin"), [".vt-hedef", ".vt-iz--tahmin", ".vt-nokta--tahmin, .vt-hale--tahmin", ".vt-tim--tahmin"], "mavi: tahmin eğrisi, program basamağı ve program çizgisi");
-  assert.deepEqual(kullanan("--vt-t-bant"), [".vt-iz--bant"]);
-  assert.deepEqual(kullanan("--vt-t-eksik"), [".vt-sutun--eksik", ".vt-tim--eksik"]);
-  assert.match(css, /\.vt-isik__ust \{ stop-color: rgba\(251, 191, 36, \.3\); \}/, "gerçekleşenin altındaki ışık: aynı amber, yarı saydam (bulanıklık yok)");
-  // yeşil / petrol yok; vurgu turuncusu ve güneş sarısı çizimde veri rengi değil
-  for (const m of css.matchAll(/\.vt-(iz|tim|nokta|hale|sutun|hedef|isik|sinir|imlec|aktif|gelecek|fark)[\w-]* \{[^}]*\}/g)) assert.doesNotMatch(m[0], /--vt-turuncu|--vt-gunes/, m[0]);
-  for (const m of css.matchAll(/--vt-t-[\w-]+: (#[0-9A-Fa-f]{6})/g)) {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(m[1].slice(i, i + 2), 16));
-    assert.ok(!(g > r + 24 && g > b + 24), `yeşil ağırlıklı tuval rengi: ${m[0]}`);
+  assert.equal(jeton("--vt-t-fazla"), "#34D399");
+  assert.equal(jeton("--vt-t-eksik"), "#F87171");
+  assert.equal(jeton("--vt-t-sinir"), "#8FA0B8");
+  // tuval çizicisi AYNI değerleri kullanır: şerit imi ile çizgi aynı renktir
+  for (const ad of ["gercek", "tahmin", "fazla", "eksik", "sinir", "yazi", "soluk"]) assert.match(cizim, new RegExp(`\\b${ad}: "${jeton(`--vt-t-${ad}`)}"`), `cizim.ts RENK.${ad} = --vt-t-${ad}`);
+  assert.deepEqual(kullanan("--vt-t-gercek"), [".vt-tim--gercek"], "kehribar yalnız gerçekleşen üretim");
+  assert.deepEqual(kullanan("--vt-t-tahmin"), [".vt-tim--tahmin"]);
+  assert.deepEqual(kullanan("--vt-t-fazla"), [".vt-tim--fazla"]);
+  assert.deepEqual(kullanan("--vt-t-eksik"), [".vt-tim--eksik"]);
+  // çizicide kehribar yalnız gerçekleşen eğrisinde, ışığında ve onun imleç noktasında; program / tahmin / aralık hep mavi
+  assert.deepEqual([...cizim.matchAll(/RENK\.gercek/g)].length, 6, "gerçekleşen: iki görünümde ışık + eğri, iki imleç noktası");
+  const programCizimi = cizim.slice(cizim.indexOf("function platolar"), cizim.indexOf("function sapmaZemin"));
+  assert.doesNotMatch(programCizimi, /RENK\.(gercek|fazla|eksik)/, "program görünümünde kehribar, yeşil ve kırmızı yok");
+  // yeşil ve kırmızı yalnız sapma çubuklarında; vurgu turuncusu ve güneş sarısı grafikte veri rengi değil
+  assert.deepEqual([...cizim.matchAll(/RENK\.(fazla|eksik)|RENK\[s\.yon\]/g)].map((m) => m[0]), ["RENK[s.yon]"], "fazla / eksik rengi tek yerde: sapma çubuğu");
+  for (const m of css.matchAll(/\.vt-(tim|tel|olcum|cizim|tlejant)[\w-]* \{[^}]*\}/g)) assert.doesNotMatch(m[0], /--vt-turuncu|--vt-gunes/, m[0]);
+  for (const m of css.matchAll(/--vt-t-([\w-]+): (#[0-9A-Fa-f]{6})/g)) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(m[2].slice(i, i + 2), 16));
+    assert.ok(m[1] === "fazla" || !(g > r + 24 && g > b + 24), `yeşil ağırlıklı tuval rengi (yalnız fazla üretim çubuğu yeşildir): ${m[0]}`);
   }
-  // jilet gibi net: çizgi kalınlığı kutu gerilse de sabit; basamak ve sütun piksel ızgarasında; kesikli çizgi ve bulanık dolgu yok
-  assert.match(css, /\.vt-iz \{ fill: none; vector-effect: non-scaling-stroke;/);
-  assert.match(css, /\.vt-iz--basamak \{ stroke-linejoin: miter; stroke-linecap: square; shape-rendering: crispEdges; \}/, "program basamağı piksel ızgarasına oturur");
-  assert.match(css, /\.vt-iz--tahmin \{ stroke: var\(--vt-t-tahmin\); stroke-width: 2\.25; \}/);
-  assert.match(css, /\.vt-iz--gercek \{ stroke: var\(--vt-t-gercek\); stroke-width: 2\.5; \}/);
-  assert.match(css, /\.vt-sutun \{ fill: var\(--vt-t-sutun\); shape-rendering: crispEdges; \}/);
-  assert.match(css, /\.vt-hedef \{ fill: none; stroke: var\(--vt-t-tahmin\); stroke-width: 2\.5; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; \}/);
-  assert.match(css, /\.vt-nokta \{ fill: none; stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; \}/, "nokta imi: yuvarlak uçlu sıfır uzunluklu çizgi (gerilen tuvalde tam daire)");
+  // jilet gibi net: kalınlıklar sabit (CSS pikseli; arabellek cihaz piksel oranıyla büyür), bulanıklık ve gölge yok
+  assert.match(cizim, /export const KALINLIK = \{ egri: 2\.25, plato: 2\.5, kenar: 1\.25 \} as const;/);
+  assert.doesNotMatch(cizim, /shadowBlur|shadowColor|c\.filter\b|globalCompositeOperation/);
   assert.doesNotMatch(css, /stroke-dasharray|dashed|fill-opacity/);
-  // «Şimdi» hapının yeri veriyle aynı: 12:00–13:00 diliminin ortası (grafik-olcek testi veriden doğrular)
-  assert.match(css, /\.vt-simdi--hafta \{ left: 50\.4167%; \}/);
-  assert.match(css, /\.vt-simdi--goreli \{ left: 38\.0208%; \}/);
-  // EAK etiketi çizginin ALTINDA durur: %96 çizgisi ile %100 kılavuzu arasına yazı sıkışmaz
-  assert.match(css, /\.vt-sinir-et \{[^}]*transform: translateY\(calc\(100% \+ 5px\)\); \}/);
-  assert.match(css, /\.vt-y--96 \{ bottom: 96%; \}/);
+  // kesikli çizgi yalnız iki yerde: EAK sınırı (4/4) ve en arkadaki noktalı açık gök tavanı
+  assert.deepEqual([...cizim.matchAll(/setLineDash\(\[([^\]]+)\]\)/g)].map((m) => m[1]), ["1.5, 4", "4, 4"]);
+  // EAK rozeti çizginin ALTINDA ve sağ kenarın içinde durur: %96 çizgisi ile tavan arasına yazı sıkışmaz, kırpılmaz
+  assert.match(cizim, /x = Math\.floor\(k\.x1 - gen - 4\) \+ 0\.5;\s*c\.fillStyle = RENK\.zemin; c\.fillRect\(x, y \+ 6, gen, 20\);/);
 });
 
 test("duyarlı düzen: 1215 / 1023 / 767 / 479 px kırılımları; dar ekranda tek sütun ve yapışık üst çubuk", () => {

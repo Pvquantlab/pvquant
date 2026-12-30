@@ -164,3 +164,83 @@ export function uzlastirmaGunu(): readonly UzlastirmaSaati[] {
       return { saat: d.saat, program: d.tahmin, gercek, fark, yon: fark < 0 ? "eksik" : fark > 0 ? "fazla" : "esit" };
     });
 }
+
+/* ── on beş dakikalık doku (30.12.2026, tuval motoru) ──
+   Saatlik değerler yukarıdaki modelden gelir ve DEĞİŞMEZ; çeyrek saatlik seri aynı güneş geometrisinin anlık değerinden
+   türetilir ve her saatin dört çeyreği o saatin saatlik değerine ortalanır (saatlik program, tablo ve sapma aynı sayıları
+   okur). Gerçekleşen eğrisine bulut geçişi dokusu eklenir: sabit katsayılı sinüs toplamı, rastgelelik yok. */
+export const CEYREK = 4;
+/** Canlı akışın günleri: Dün · Bugün · Yarın. */
+export const AKIS_GUNLERI = [BUGUN - 1, BUGUN, BUGUN + 1] as const;
+/** «Şimdi»nin çeyrek sırası (gün içinde): 12:30. */
+export const SIMDI_CEYREGI = SIMDI_SAATI * CEYREK + 2;
+
+export interface CeyrekDegeri {
+  gun: number; saat: number; dakika: number;
+  tahmin: number; kotumser: number; iyimser: number;
+  gercek: number | null;
+  /** Kuramsal açık gök tavanının o andaki değeri (en arkadaki noktalı yay); o çeyrekte hiçbir seri bunu aşamaz. */
+  tavan: number;
+}
+
+/** Bulut geçişi dokusu (gün ve ondalık saatten): küçük dalgalanma + ara sıra kısa gölge. Ortalaması saatlik değere çekilir. */
+const doku = (gun: number, t: number) =>
+  0.05 * Math.sin(2.9 * t + gun) + 0.03 * Math.sin(5.3 * t + 2.3 * gun) - 0.16 * Math.max(0, Math.sin(1.9 * t + 1.7 * gun)) ** 6;
+
+/** Saat merkezleri arasında doğrusal ara değer (oran dizisi 24 saatlik). */
+function araOran(oranlar: readonly number[], t: number): number {
+  const u = Math.min(SAAT_SAYISI - 1, Math.max(0, t - 0.5)), i = Math.min(SAAT_SAYISI - 2, Math.floor(u));
+  return oranlar[i] + (oranlar[i + 1] - oranlar[i]) * (u - i);
+}
+
+/** Dört çeyreği tavanlarının altına sığdırır; tavana takılanın eksiği boş payı olan çeyreklere dağıtılır: saat ortalaması korunur. */
+function sigdir(ham: readonly number[], tavan: readonly number[], hedef: number): number[] {
+  const toplam = ham.reduce((a, v) => a + v, 0);
+  let v = ham.map((h) => (toplam > 0 ? (hedef * CEYREK * h) / toplam : 0));
+  for (let tur = 0; tur < CEYREK; tur++) {
+    v = v.map((x, k) => Math.min(x, tavan[k]));
+    const eksik = hedef * CEYREK - v.reduce((a, x) => a + x, 0), pay = v.reduce((a, x, k) => a + tavan[k] - x, 0);
+    if (eksik < 1e-9 || pay < 1e-9) break;
+    v = v.map((x, k) => x + (Math.min(eksik, pay) * (tavan[k] - x)) / pay);
+  }
+  return v;
+}
+
+function ceyrekHesapla(gun: number): readonly CeyrekDegeri[] {
+  const saatlik = gunVerisi(gun);
+  const oran = (al: (d: SaatDegeri) => number, payda: (d: SaatDegeri) => number) => saatlik.map((d) => (payda(d) > 0 ? al(d) / payda(d) : 1));
+  const altOran = oran((d) => d.kotumser, (d) => d.tahmin), ustOran = oran((d) => d.iyimser, (d) => d.tahmin);
+  const cikti: CeyrekDegeri[] = [];
+  for (const d of saatlik) {
+    const an = Array.from({ length: CEYREK }, (_, k) => d.saat + (k + 0.5) / CEYREK);
+    const guc = an.map(anlikGuc);
+    // o anın kuramsal açık gök tavanı (en berrak gün): hiçbir seri bunu aşamaz
+    const tavanlar = guc.map((g) => Math.min(EAK_ORANI, bindeBir(esik(g * olcek))));
+    const tahminler = sigdir(guc, tavanlar, d.tahmin);
+    const gercekler = d.gercek === null ? null : sigdir(an.map((t, k) => guc[k] * Math.max(0.2, 1 + doku(gun, t))), tavanlar, d.gercek);
+    an.forEach((t, k) => {
+      const tavan = tavanlar[k];
+      const ceyrek = d.saat * CEYREK + k;
+      const gecmis = gun < BUGUN || (gun === BUGUN && ceyrek <= SIMDI_CEYREGI);
+      const gercek = gecmis && gercekler ? Math.min(tavan, bindeBir(gercekler[k])) : null;
+      const simdi = gun === BUGUN && ceyrek === SIMDI_CEYREGI;
+      const tahmin = simdi && gercek !== null ? gercek : Math.min(tavan, bindeBir(tahminler[k]));
+      cikti.push({
+        gun, saat: d.saat, dakika: (k * 60) / CEYREK, tahmin, gercek,
+        kotumser: bindeBir(tahmin * Math.min(1, araOran(altOran, t))),
+        iyimser: bindeBir(Math.max(tahmin, Math.min(tavan, tahmin * Math.max(1, araOran(ustOran, t))))),
+        tavan,
+      });
+    });
+  }
+  return cikti;
+}
+
+const CEYREKLER = new Map<number, readonly CeyrekDegeri[]>();
+/** Bir günün 96 çeyreği. */
+export function ceyrekGunu(gun: number): readonly CeyrekDegeri[] {
+  if (!CEYREKLER.has(gun)) CEYREKLER.set(gun, ceyrekHesapla(gun));
+  return CEYREKLER.get(gun)!;
+}
+/** Üretim penceresi: program ve uzlaştırma grafiklerinin ekseni (05:00–20:00, on beş saat dilimi). */
+export const PENCERE = UZLASTIRMA_SAATLERI;

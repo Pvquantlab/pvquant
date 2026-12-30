@@ -145,13 +145,13 @@ test("hafiflik: vitrinde video, raster ve illüstrasyon yok; ilk ekran durumsuz;
   assert.ok(fontBoy < 90_000, `ilk ekran için ön yüklenen altı yazı tipi dosyası ${fontBoy} bayt`);
   assert.equal(existsSync(new URL("../../public/vitrin/og.png", import.meta.url)), true);
   // hero, rakam bandı ve pano dosyaları durumsuz: kabuk (derlemede HTML) ile React aynı çizer
-  for (const ad of ["Hero.tsx", "RakamBandi.tsx", "UrunGorselleri.tsx", "grafikler/Cizimler.tsx"]) assert.doesNotMatch(oku(`../../src/features/vitrin/${ad}`), /useEffect|useState|useRef|window\.|document\./, `${ad}: durum ya da tarayıcı nesnesi`);
-  // canlı grafiklerin durumu tek kancada toplanır; ilk karesi eksiksiz görünümdür (kabuk = React'in ilk karesi) ve tarayıcı
-  // nesnelerine yalnız etki içinde dokunur (sunucuda çizilebilir). Çizim ve model dosyaları saf kalır.
+  for (const ad of ["Hero.tsx", "RakamBandi.tsx", "UrunGorselleri.tsx"]) assert.doesNotMatch(oku(`../../src/features/vitrin/${ad}`), /useEffect|useState|useRef|window\.|document\./, `${ad}: durum ya da tarayıcı nesnesi`);
+  // canlı grafiklerin durumu tek kancada toplanır; ilk karesi görünümün açılış durumudur (kabuk = React'in ilk karesi) ve tarayıcı
+  // nesnelerine yalnız etki içinde dokunur (sunucuda çizilebilir). Tuval çizicisi ve model dosyaları saf kalır.
   const kanca = oku("../../src/features/vitrin/grafikler/useCanliOynatma.ts");
-  assert.match(kanca, /useState<OynatmaDurumu>\(TAM_DURUM\)/);
+  assert.match(kanca, /useState<\{ model: GorunumModeli; durum: OynatmaDurumu \}>\(\(\) => \(\{ model: ayar\.model, durum: ilkDurum\(ayar\.model\) \}\)\)/);
   assert.match(kanca, /useLayoutEffect\(\(\) => \{/);
-  for (const ad of ["gorunum.ts", "olcek.ts", "oynatma.ts", "temsiliVeri.ts", "bicim.ts"]) assert.doesNotMatch(oku(`../../src/features/vitrin/grafikler/${ad}`), /window\.|document\.|requestAnimationFrame|from "react"/, `${ad}: saf modül`);
+  for (const ad of ["cizim.ts", "gorunum.ts", "olcek.ts", "oynatma.ts", "temsiliVeri.ts", "bicim.ts"]) assert.doesNotMatch(oku(`../../src/features/vitrin/grafikler/${ad}`), /window\.|document\.|requestAnimationFrame|from "react"/, `${ad}: saf modül`);
   assert.equal((oku("../../src/features/vitrin/grafikler/Tuval.tsx").match(/useCanliOynatma\(/g) ?? []).length + (oku("../../src/features/vitrin/grafikler/HeroKonsol.tsx").match(/useCanliOynatma\(/g) ?? []).length, 2, "kanca iki yerde: ürün panosu ve hero konsolu");
   // CSS canlandırması yok: içerik hiçbir koşulda gizli başlamaz; grafiğin hareketi tek requestAnimationFrame saatindedir
   // (ekran dışında durur, hareket azaltma tercihinde hiç çalışmaz — grafik-oynatma testi)

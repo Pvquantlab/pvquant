@@ -1,19 +1,7 @@
-/** Canlı grafiklerin ortak ölçek ve yol yardımcıları. Saf işlevler: veri üretmez, yalnız verilen noktaları tuval
- *  koordinatına çevirir ve SVG yolu yazar. Tuval sabit 1000 × 300 birimdir; SVG preserveAspectRatio="none" ile kutuya
- *  gerilir, çizgi kalınlığı vector-effect ile sabit kalır (her genişlikte keskin).
- *  Eğri monoton kübiktir (Fritsch–Carlson): noktalardan AYNEN geçer ve iki komşu değerin dışına çıkamaz — sıfırın altına
- *  ya da tavanın üstüne taşan «dalga» üretmez (bekçi: test/vitrin/grafik-olcek.test.ts). */
-export const TUVAL_W = 1000;
-export const TUVAL_H = 300;
-
+/** Canlı grafiklerin ortak ölçek yardımcıları. Saf işlevler: veri üretmez, çizim yapmaz (çizim cizim.ts'te, tuvalde). */
 export type Nokta = readonly [x: number, y: number];
 
-const f = (v: number) => (Math.round(v * 10) / 10).toString();
 export const sikistir = (v: number, alt = 0, ust = 1) => Math.min(ust, Math.max(alt, v));
-
-/** Dikey ölçek: kurulu güce oran (0–1) → tuval y'si (0 tabanda, 1 tavanda). */
-export const yOran = (oran: number) => (1 - oran) * TUVAL_H;
-
 /** Monoton kübik eğrinin düğüm eğimleri. */
 function egimler(d: readonly Nokta[]): number[] {
   const n = d.length;
@@ -27,61 +15,7 @@ function egimler(d: readonly Nokta[]): number[] {
   return t;
 }
 
-/** Eğrinin Bézier denetim noktaları, parça parça: [P0, P1, P2, P3]. */
-function egriDenetimleri(d: readonly Nokta[]): (readonly [Nokta, Nokta, Nokta, Nokta])[] {
-  if (d.length < 2) return [];
-  const t = egimler(d);
-  return d.slice(0, -1).map((p, i) => {
-    const q = d[i + 1], h = (q[0] - p[0]) / 3;
-    return [p, [p[0] + h, p[1] + t[i] * h], [q[0] - h, q[1] - t[i + 1] * h], q] as const;
-  });
-}
-const parca = (a: Nokta, b: Nokta, c: Nokta) => ` C${f(a[0])},${f(a[1])} ${f(b[0])},${f(b[1])} ${f(c[0])},${f(c[1])}`;
-
-/** Eğrinin «C» parçaları (başlangıç «M»si olmadan). */
-function egriParcalari(d: readonly Nokta[]): string {
-  return egriDenetimleri(d).map(([, a, b, c]) => parca(a, b, c)).join("");
-}
-
-/** Noktalardan geçen düzgün eğri. */
-export function egriYolu(d: readonly Nokta[]): string {
-  return d.length ? `M${f(d[0][0])},${f(d[0][1])}` + egriParcalari(d) : "";
-}
-
-/** Eğrinin baştan x konumuna kadarki kısmını yazan işlev (akışın ucu). Tam parçalar bir kez yazılır; x'in düştüğü parça o
- *  noktada BÖLÜNÜR (de Casteljau), çizgi tam uçta biter ve bölünmüş parça asıl eğrinin aynısıdır. Dikdörtgen kırpma dik
- *  eğride kalın çizginin yarısını ucun ötesine sızdırır (uç noktasının altında ya da üstünde ince kıymık); kesik yolda
- *  uçtan ötesi hiç çizilmez. x ilk noktadan öndeyse boş yol, son noktadan sonraysa eğrinin tamamı (egriYolu ile aynı) döner. */
-export function egriKesici(d: readonly Nokta[]): (x: number) => string {
-  const denetim = egriDenetimleri(d);
-  if (denetim.length === 0) return () => "";
-  const onek = [`M${f(d[0][0])},${f(d[0][1])}`];
-  denetim.forEach(([, a, b, c], i) => onek.push(onek[i] + parca(a, b, c)));
-  const ara = (p: Nokta, q: Nokta, u: number): Nokta => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
-  return (x) => {
-    if (!(x > d[0][0])) return "";
-    if (x >= d[d.length - 1][0]) return onek[denetim.length];
-    let i = 0;
-    while (d[i + 1][0] < x) i++;
-    const [p0, p1, p2, p3] = denetim[i], u = (x - p0[0]) / (p3[0] - p0[0]);
-    const q1 = ara(p0, p1, u), a = ara(p1, p2, u), b = ara(p2, p3, u), q2 = ara(q1, a, u), c = ara(a, b, u);
-    return onek[i] + parca(q1, q2, ara(q2, c, u));
-  };
-}
-
-/** Eğrinin altındaki alan (taban çizgisine kapanır). */
-export function egriAlani(d: readonly Nokta[], taban = TUVAL_H): string {
-  return d.length < 2 ? "" : `${egriYolu(d)} L${f(d[d.length - 1][0])},${f(taban)} L${f(d[0][0])},${f(taban)} Z`;
-}
-
-/** İki eğri arasındaki kapalı bant (üst sınır → alt sınır geri dönüş). */
-export function bantAlani(ust: readonly Nokta[], alt: readonly Nokta[]): string {
-  if (ust.length < 2 || alt.length < 2) return "";
-  const geri = [...alt].reverse();
-  return `${egriYolu(ust)} L${f(geri[0][0])},${f(geri[0][1])}${egriParcalari(geri)} Z`;
-}
-
-/** Çizilen eğrinin x konumundaki y değeri (aynı kübik; öncü nokta ve imleç eğrinin TAM üstünde durur). */
+/** Düğümlerden geçen monoton kübiğin x konumundaki değeri (komşu iki değerin dışına çıkmaz). */
 export function egriDegeri(d: readonly Nokta[], x: number): number {
   if (d.length === 0) return Number.NaN;
   if (x <= d[0][0]) return d[0][1];
@@ -94,33 +28,8 @@ export function egriDegeri(d: readonly Nokta[], x: number): number {
   return (2 * u3 - 3 * u2 + 1) * d[i][1] + (u3 - 2 * u2 + u) * h * t[i] + (-2 * u3 + 3 * u2) * d[i + 1][1] + (u3 - u2) * h * t[i + 1];
 }
 
-export type Basamak = readonly [x0: number, x1: number, y: number];
-
-/** Saatlik basamak çizgisi: her dilim boyunca yatay, dilim sınırında dikey geçiş (eğik parça yok). */
-export function basamakYolu(b: readonly Basamak[]): string {
-  let yol = "";
-  b.forEach(([x0, x1, y], i) => {
-    yol += i === 0 ? `M${f(x0)},${f(y)}` : ` V${f(y)}`;
-    yol += ` H${f(x1)}`;
-  });
-  return yol;
-}
-
-/** Basamaklı bant: her dilimde üst ve alt sınır arası dikdörtgen. Basamak çizgisi aynı dilim sınırlarını kullandığı için
- *  bandın dışına taşamaz (eğri bant + basamak çizgisi köşelerde taşıyordu). */
-export function basamakAlani(ust: readonly Basamak[], alt: readonly Basamak[]): string {
-  if (ust.length === 0 || ust.length !== alt.length) return "";
-  let yol = "";
-  ust.forEach(([x0, x1, y], i) => { yol += (i === 0 ? `M${f(x0)},${f(y)}` : ` V${f(y)}`) + ` H${f(x1)}`; });
-  for (let i = alt.length - 1; i >= 0; i--) yol += ` V${f(alt[i][2])} H${f(alt[i][0])}`;
-  return yol + " Z";
-}
-
-/** Sıfır uzunluklu çizgi: yuvarlak uçla ve sabit kalınlıkla çizilince, tuval gerilse de TAM daire olur (nokta imi). */
-export const noktaYolu = (x: number, y: number) => `M${f(x)},${f(y)} h0`;
-
 /** Yatay konum oranından (0–1) saat dilimi indeksi. Her adım bir DİLİMDİR ([s:00, s+1:00)): imleç dilimin neresinde
- *  olursa olsun o saat seçilir — eğri, basamak ve sütun grafiklerinde aynı kural. */
+ *  olursa olsun o dilim seçilir — üç grafikte aynı kural. */
 export function indeksBul(oran: number, adet: number): number {
   return sikistir(Math.floor(oran * adet), 0, adet - 1);
 }
@@ -152,4 +61,19 @@ export function zamanEgrisi(agirliklar: readonly number[]): (u: number) => numbe
     const v = sikistir(u) * TABLO, k = Math.min(TABLO - 1, Math.floor(v));
     return tablo[k] + (tablo[k + 1] - tablo[k]) * (v - k);
   };
+}
+
+/** Tekdüze artan f'nin tersi (0–1 → 0–1), ikiye bölerek: imlecin bırakıldığı konumdan akışın süreceği zamanı bulur. */
+export function ters(f: (u: number) => number, hedef: number): number {
+  let a = 0, b = 1;
+  for (let i = 0; i < 24; i++) { const o = (a + b) / 2; if (f(o) < hedef) a = o; else b = o; }
+  return (a + b) / 2;
+}
+
+/** Adım merkezlerine yazılmış dizinin (i → (i + 0,5) / adet) yatay konumdaki değeri: komşu iki nokta arasında doğrusal.
+ *  Çizgi de aynı noktalar arasında düz çizilir; imleç noktası çizginin TAM üstünde durur. Boş (null) komşuda öteki değer. */
+export function araDeger(dizi: readonly (number | null)[], konum: number): number | null {
+  const u = sikistir(konum * dizi.length - 0.5, 0, dizi.length - 1), i = Math.min(dizi.length - 2, Math.floor(u));
+  const a = dizi[i], b = dizi[i + 1];
+  return a === null ? (u - i > 0.5 ? b : null) : b === null ? a : a + (b - a) * (u - i);
 }

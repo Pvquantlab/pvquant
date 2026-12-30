@@ -211,7 +211,7 @@ test("canlı grafikler: temsili veri her yüzeyde söylenir; doğruluk iddiası,
   assert.match(tuval, /export const TEMSILI_NOT = "Temsili gündür; gerçek santral verisi değildir\.";/);
   assert.match(tuval, /<span className="vt-tel__cip">\{ORNEK\}<\/span>/);
   assert.match(tuval, /aria-label=\{`\$\{ANLATIM\[model\.tur\]\} \$\{KULLANIM\} \$\{TEMSILI_NOT\}`\}/);
-  assert.match(oku("grafikler/HeroKonsol.tsx"), /<figcaption className="vt-konsol__not">Saatlik değerler, kurulu güce oran\. \{TEMSILI_NOT\}<\/figcaption>/);
+  assert.match(oku("grafikler/HeroKonsol.tsx"), /<figcaption className="vt-konsol__not">Saatlik değerler, kurulu güce oran\. \{TEMSILI_NOT\}\{model\.tur === "program" && ` \$\{PENCERE_NOTU\}`\}<\/figcaption>/);
   // veri motoru kendini temsili olarak tanıtır ve dış kaynak okumaz (ağ isteği, dosya, tarih damgası yok)
   const veri = oku("grafikler/temsiliVeri.ts");
   assert.match(veri, /temsili/i);

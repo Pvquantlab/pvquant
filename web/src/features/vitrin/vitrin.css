@@ -12,9 +12,8 @@
   --vt-cizgi: #E0DDD1; --vt-cizgi-koyu: #CCCED0; --vt-kontrol: #808A9B;
   --vt-turuncu: #B8420B; --vt-turuncu-koyu: #963508; --vt-gunes: #F5A524;
   --vt-tahmin: #1F5FAE; --vt-gercek: #C27803;
-  --vt-t-ust: #112036; --vt-t-alt: #0D1829; --vt-t-cam: rgba(255, 255, 255, .08); --vt-t-yazi: #F4F7FB; --vt-t-soluk: #A9B7CB;
-  --vt-t-kilavuz: rgba(255, 255, 255, .07); --vt-t-taban: rgba(255, 255, 255, .28);
-  --vt-t-gercek: #FBBF24; --vt-t-sutun: #F59E0B; --vt-t-fazla: #FDE68A; --vt-t-tahmin: #38BDF8; --vt-t-tahmin-acik: #BAE6FD; --vt-t-bant: rgba(56, 189, 248, .24); --vt-t-eksik: #7F8FA6; --vt-t-sinir: #8FA0B8;
+  --vt-t-ust: #0B1523; --vt-t-alt: #111E30; --vt-t-cam: rgba(255, 255, 255, .08); --vt-t-yazi: #F4F7FB; --vt-t-soluk: #A9B7CB;
+  --vt-t-gercek: #F59E0B; --vt-t-tahmin: #38BDF8; --vt-t-fazla: #34D399; --vt-t-eksik: #F87171; --vt-t-sinir: #8FA0B8;
   --vt-sans: 'IBM Plex Sans', 'IBM Plex Sans Yedek', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --vt-kap: 1168px; --vt-kenar: 24px;
   min-height: 100vh; background: var(--vt-beyaz); color: var(--vt-murekkep);
@@ -160,12 +159,12 @@
 .vt-pano__not { margin-top: 12px; font-size: 12.5px; line-height: 18px; color: var(--vt-ikincil); }
 
 /* ─── canlı telemetri tuvali (grafikler/) ───
-   Sayfa açık kalır; yalnız grafik penceresi koyudur: derin gece laciverti zemin, ince cam kenarlık, fısıltı kılavuz çizgileri.
-   Renk sözleşmesi aynen: mavi ailesi = tahmin / program / aralık, amber = YALNIZ gerçekleşen üretim; eksik üretim soğuk gümüş,
-   fazla üretim (programın üstünde kalan gerçekleşen) açık amber. Parıltı bulanıklıkla değil yarı saydam halkayla verilir
-   (filter / blur yok). Canlandırma CSS'te değil: tek saat requestAnimationFrame (useCanliOynatma); bu dosyada kare tanımı yok. */
+   Sayfa açık kalır; yalnız grafik penceresi koyudur: terminal zemini, gölgesiz bir piksellik çerçeve. Çizim tek bir <canvas>
+   öğesidir (grafikler/cizim.ts): seri renkleri aşağıdaki jetonlarla AYNI değerlerdir ve şeritteki imler bu jetonları okur.
+   Renk sözleşmesi: mavi ailesi = tahmin / program / aralık, kehribar = YALNIZ gerçekleşen üretim; sapma çubuklarında fazla
+   üretim yeşil, eksik üretim kırmızı. Canlandırma CSS'te değil: tek saat requestAnimationFrame (useCanliOynatma). */
 .vt-tuval { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--vt-t-cam); border-radius: 8px; background: linear-gradient(180deg, var(--vt-t-ust) 0%, var(--vt-t-alt) 100%); color: var(--vt-t-yazi); color-scheme: dark; container-type: inline-size; -webkit-user-select: none; user-select: none; }
-.vt-konsol { position: relative; z-index: 1; overflow: hidden; border: 1px solid var(--vt-t-cam); border-radius: 10px; background: linear-gradient(180deg, var(--vt-t-ust) 0%, var(--vt-t-alt) 100%); color: var(--vt-t-yazi); box-shadow: 0 1px 2px rgba(22, 36, 59, .05), 0 22px 44px -24px rgba(22, 36, 59, .3); color-scheme: dark; container-type: inline-size; }
+.vt-konsol { position: relative; z-index: 1; overflow: hidden; border: 1px solid var(--vt-t-cam); border-radius: 10px; background: linear-gradient(180deg, var(--vt-t-ust) 0%, var(--vt-t-alt) 100%); color: var(--vt-t-yazi); color-scheme: dark; container-type: inline-size; }
 .vt-konsol .vt-tuval { margin-top: 0; padding: 14px 16px 10px; border: 0; border-radius: 0; background: none; }
 .vt-konsol__pano { min-width: 0; }
 .vt-konsol__not { padding: 0 16px 14px; font-size: 12.5px; line-height: 18px; color: var(--vt-t-soluk); }
@@ -185,69 +184,26 @@
 .vt-oynat:hover { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .34); }
 .vt-oynat__im { flex: none; width: 12px; height: 12px; fill: currentColor; }
 .vt-tel__olcumler { grid-area: olcum; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 12px; padding-top: 8px; border-top: 1px solid var(--vt-t-cam); font-variant-numeric: tabular-nums; }
-.vt-olcum { min-width: 0; }
+.vt-olcum { min-width: 0; cursor: default; }
 .vt-olcum dt { display: flex; align-items: center; gap: 6px; font-size: 12.5px; line-height: 18px; color: var(--vt-t-soluk); white-space: nowrap; }
 .vt-olcum dd { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--vt-t-yazi); white-space: nowrap; }
 .vt-tim { display: inline-block; flex: none; width: 14px; height: 0; border-top: 3px solid; border-radius: 2px; }
 .vt-tim--gercek { border-color: var(--vt-t-gercek); }
 .vt-tim--tahmin { border-color: var(--vt-t-tahmin); }
 .vt-tim--sinir { border-top-width: 1px; border-radius: 0; border-color: var(--vt-t-sinir); }
-.vt-tim--bant { width: 12px; height: 10px; border: 0; background: rgba(56, 189, 248, .42); }
+.vt-tim--bant { width: 12px; height: 10px; border: 1px solid rgba(56, 189, 248, .55); border-radius: 0; background: rgba(56, 189, 248, .18); }
 .vt-tim--eksik { width: 12px; height: 10px; border: 0; border-radius: 0; background: var(--vt-t-eksik); }
 .vt-tim--fazla { width: 12px; height: 10px; border: 0; border-radius: 0; background: var(--vt-t-fazla); }
 .vt-tim--notr { width: 12px; height: 10px; border: 1px solid var(--vt-t-soluk); border-radius: 0; }
-.vt-tlejant { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin-top: 8px; padding-left: 30px; font-size: 12.5px; line-height: 18px; color: var(--vt-t-soluk); }
+.vt-tlejant { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin-top: 6px; padding-left: 34px; font-size: 12.5px; line-height: 18px; color: var(--vt-t-soluk); }
 .vt-tlejant li { display: inline-flex; align-items: center; gap: 7px; }
-.vt-cizim { position: relative; margin-top: 10px; padding: 24px 2px 0 30px; }
-.vt-cizim__birim { position: absolute; left: 0; top: 0; width: 24px; text-align: right; font-size: 12px; line-height: 12px; color: var(--vt-t-soluk); }
-.vt-cizim__alan { position: relative; height: 224px; border-radius: 2px; cursor: crosshair; touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-.vt-pano .vt-cizim__alan { height: 176px; }
-.vt-cizim__alan:focus-visible { outline-offset: 5px; }
-.vt-kilavuz { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--vt-t-kilavuz); }
-.vt-kilavuz.vt-y--0 { border-top-color: var(--vt-t-taban); }
-.vt-yet { position: absolute; left: -30px; width: 24px; text-align: right; font-size: 12px; line-height: 12px; color: var(--vt-t-soluk); font-variant-numeric: tabular-nums; transform: translateY(50%); }
-.vt-y--0 { bottom: 0; } .vt-y--25 { bottom: 25%; } .vt-y--50 { bottom: 50%; } .vt-y--75 { bottom: 75%; } .vt-y--96 { bottom: 96%; } .vt-y--100 { bottom: 100%; }
-.vt-cizim__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.vt-iz { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
-.vt-iz--gercek { stroke: var(--vt-t-gercek); stroke-width: 2.5; }
-.vt-iz--tahmin { stroke: var(--vt-t-tahmin); stroke-width: 2.25; }
-.vt-iz--bant { fill: var(--vt-t-bant); }
-.vt-iz--isik { stroke: none; }
-.vt-isik__ust { stop-color: rgba(251, 191, 36, .3); }
-.vt-isik__alt { stop-color: rgba(251, 191, 36, 0); }
-.vt-iz--basamak { stroke-linejoin: miter; stroke-linecap: square; shape-rendering: crispEdges; }
-.vt-iz--kenar { stroke: var(--vt-t-tahmin-acik); stroke-width: 1.5; stroke-linecap: butt; shape-rendering: crispEdges; }
-.vt-iz--secili { stroke: #FFFFFF; stroke-width: 3.5; stroke-linecap: butt; shape-rendering: crispEdges; }
-.vt-gelecek { fill: rgba(255, 255, 255, .03); }
-.vt-aktif { fill: rgba(255, 255, 255, .075); }
-.vt-ayrac { fill: none; stroke: rgba(255, 255, 255, .07); stroke-width: 1; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
-.vt-simdi-cizgi { fill: none; stroke: rgba(255, 255, 255, .78); stroke-width: 1; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
-.vt-imlec { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 1; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
-.vt-sinir { fill: none; stroke: var(--vt-t-sinir); stroke-width: 1; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
-.vt-nokta { fill: none; stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.vt-hale { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.vt-nokta--gercek, .vt-hale--gercek { stroke: var(--vt-t-gercek); }
-.vt-nokta--tahmin, .vt-hale--tahmin { stroke: var(--vt-t-tahmin); }
-.vt-nokta--simdi, .vt-hale--simdi { stroke: #FFFFFF; }
-.vt-nokta--simdi { stroke-width: 8; }
-.vt-nokta--bant { stroke: var(--vt-t-tahmin-acik); stroke-width: 5; }
-.vt-sutun { fill: var(--vt-t-sutun); shape-rendering: crispEdges; }
-.vt-sutun--eksik { fill: var(--vt-t-eksik); }
-.vt-sutun--fazla { fill: var(--vt-t-fazla); }
-.vt-hedef { fill: none; stroke: var(--vt-t-tahmin); stroke-width: 2.5; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
-.vt-fark-cerceve { fill: none; stroke: #FFFFFF; stroke-width: 1.5; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
-.vt-simdi { position: absolute; bottom: 100%; padding: 1px 9px; border-radius: 999px; background: #FFFFFF; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--vt-t-alt); white-space: nowrap; transform: translateX(-50%); }
-.vt-simdi--hafta { left: 50.4167%; }
-.vt-simdi--goreli { left: 38.0208%; }
-.vt-sinir-et { position: absolute; right: 4px; font-size: 12px; line-height: 12px; color: var(--vt-t-soluk); transform: translateY(calc(100% + 5px)); }
-.vt-xeksen { display: grid; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--vt-t-soluk); font-variant-numeric: tabular-nums; }
-.vt-xeksen span { position: relative; padding: 9px 0 0 6px; white-space: nowrap; }
-.vt-xeksen span::before { content: ""; position: absolute; left: 0; top: 2px; height: 6px; border-left: 1px solid var(--vt-t-taban); }
-.vt-xeksen--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.vt-xeksen--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.vt-xeksen--15 { grid-template-columns: repeat(15, minmax(0, 1fr)); }
-.vt-xeksen--15 span { grid-row: 1; }
-.vt-kol--2 { grid-column: 2; } .vt-kol--5 { grid-column: 5; } .vt-kol--8 { grid-column: 8; } .vt-kol--11 { grid-column: 11; } .vt-kol--14 { grid-column: 14; }
+.vt-cizim__alan { position: relative; height: 286px; margin-top: 8px; border-radius: 2px; cursor: crosshair; touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.vt-cizim__alan--sapma { height: 318px; }
+.vt-pano .vt-cizim__alan { height: 238px; }
+.vt-pano .vt-cizim__alan--sapma { height: 286px; }
+.vt-konsol .vt-cizim__alan { height: 304px; }
+.vt-cizim__alan:focus-visible { outline-offset: 3px; }
+.vt-cizim__tuval { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .vt-seri { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .vt-seri :where(th, td) { padding: 6px 8px; text-align: right; font-weight: 400; }
 .vt-seri :where(th:first-child) { text-align: left; }
@@ -539,9 +495,10 @@
   .vt .vt-pano { padding: 16px 14px 14px; }
   .vt .vt-tuval { padding: 12px 12px 10px; }
   .vt .vt-konsol .vt-tuval { padding: 12px 14px 8px; }
-  .vt .vt-konsol__not { padding: 0 14px 12px; }
-  .vt .vt-cizim__alan { height: 188px; }
-  .vt .vt-pano .vt-cizim__alan { height: 156px; }
+  .vt .vt-konsol__not { min-height: 66px; padding: 0 14px 12px; }
+  .vt .vt-cizim__alan, .vt .vt-pano .vt-cizim__alan { height: 232px; }
+  .vt .vt-cizim__alan--sapma, .vt .vt-pano .vt-cizim__alan--sapma { height: 280px; }
+  .vt .vt-konsol .vt-cizim__alan { height: 256px; }
   .vt .vt-oynat { min-width: 44px; min-height: 44px; }
   .vt .vt-rakamlar { padding-bottom: 56px; }
   .vt .vt-rakamlar__izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
@@ -604,12 +561,7 @@
   .vt .vt-oynat { padding: 3px; }
   .vt .vt-oynat__ad { display: none; }
 }
-@container (max-width: 250px) {
-  .vt .vt-xeksen__son { visibility: hidden; }
-  .vt .vt-xeksen__son::before { visibility: visible; }
-}
 @container (max-width: 350px) {
-  .vt .vt-xeksen__ara { display: none; }
   .vt .vt-tel__olcumler { grid-template-columns: minmax(0, 1fr); }
   .vt .vt-olcum { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
   .vt .vt-olcum dt { line-height: 20px; }
