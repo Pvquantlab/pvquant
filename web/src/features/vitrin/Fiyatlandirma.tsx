@@ -136,21 +136,21 @@ const ADIMLAR: readonly (readonly [string, string])[] = [
 
 const SORULAR: readonly (readonly [string, ReactNode])[] = [
   ["Fiyat neye göre belirlenir?",
-   "Seçtiğiniz pakete, santral sayınıza ve santrallerinizin kurulu gücüne göre. Bu sayfada fiyat rakamı yazmaz; teklifimiz başvurunuzun ardından kurumsal e-posta adresinize iletilir."],
+   "Abonelik aylıktır; teklif seçtiğiniz pakete, santral sayınıza ve toplam kurulu gücünüze (MW) göre hazırlanır. API erişimi eklenti olarak, finansman ön değerlendirmesi ise iş başına ayrı tekliflendirilir; teklifimiz başvurunuzun ardından kurumsal e-posta adresinize iletilir."],
   ["Panelden satın alabilir miyim?",
-   "Hayır. Abonelik teklif ve sözleşmeyle başlar; ödeme ve faturalama panel dışında yürütülür."],
+   "Hayır. Çevrim içi kayıt ve panel içi ödeme yoktur; abonelik teklif ve sözleşmeyle başlar, hesabınız ekibimizce açılır. Ödeme ve faturalama panel dışında yürütülür."],
   ["Pilotun süresi ve koşulları nedir?",
-   "Pilot, sizinle belirlenen santralle başlar; süresi ve koşulları başvurunuzun ardından birlikte belirlenir ve teklifte yazılır. Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları."],
+   "Pilot, sizinle belirlenen santralle başlar; sahada donanım kurulmaz, süre ve koşullar başvurunuzun ardından birlikte belirlenir. Pilot kapsamı saatlik tahmin ve aralık, üretim programı dosyaları, gerçekleşen üretim geldikçe oluşan doğruluk sonuçları ve temel alarm kurallarıdır; uzlaştırma kalemleri, aylık dönem raporu ve API erişimi abonelik paketlerindedir."],
   ["Lisanssız santralim var; hangi paket uygun?",
-   <>{paketAdi("izleme")}. Dağıtıma bağlı lisanssız santralde dengesizlik kalemleri görevli tedarik şirketine yansır; bu paket saatlik üretim beklentisi, doğruluk takibi ve performans izleme sağlar. Mahsuplaşma, öz tüketim ve fatura hesabı yapılmaz.</>],
+   <>{paketAdi("izleme")}. Dağıtıma bağlı lisanssız santralde dengesizlik kalemleri görevli tedarik şirketine yansır; bu paket saatlik üretim beklentisi, yüklediğiniz üretim verisiyle doğruluk takibi ve düzlem içi ışınım ölçümü olan santralde performans oranı hesabı sağlar. Mahsuplaşma, öz tüketim ve fatura hesabı yapılmaz.</>],
   ["Işınım sensörüm yok; neyi kullanamam?",
-   "Performans oranı ve kirlenme göstergesi düzlem içi ışınım ölçümü ister. Tahmin, doğruluk kaydı ve program dosyaları sensörsüz çalışır."],
+   "Performans oranı ve kirlenme göstergesi düzlem içi ışınım ölçümü ister; istek üzerine alınan kapasite sınaması raporu ise ayrıca hava sıcaklığı ve rüzgâr ölçümü gerektirir. Saatlik tahmin, doğruluk kaydı, program dosyaları ve uzlaştırma kalemleri sensörsüz çalışır."],
   ["Birden çok santral için tek program dosyası üretilir mi?",
-   <>{paketAdi("kurumsal")} paketi santrallerin tahminini, sapmasını ve uzlaştırma kalemlerini tek görünümde toplar. Program dosyası her santral için ayrı üretilir; santralleri tek dosyada birleştirme ve kuruluşlar arası paylaştırma bu pakette yoktur; ayrıntı <a className="vt-metin-bag" href="/#sss">ana sayfadaki sık sorulan sorularda</a>.</>],
+   <>Hayır. {paketAdi("kurumsal")} paketi santrallerin tahminini, sapmasını ve uzlaştırma kalemlerini tek görünümde toplar, ancak program dosyası her santral için ayrı üretilir. Santralleri tek program dosyasında birleştirme ve santral bazlı kullanıcı yetkisi bu pakette yoktur; kuruluşlar arası paylaşım ise yalnız günlük özetlerle sınırlıdır. Ayrıntı <a className="vt-metin-bag" href="/#sss">ana sayfadaki sık sorulan sorularda</a>.</>],
   ["Paketi sonradan değiştirebilir miyim?",
-   "Evet. Talebinizi panelde Ayarlar › Aboneliğiniz bölümünden iletirsiniz; yeni kapsam teklifle belirlenir."],
+   "Evet. Paket değişikliği, yeni santral ekleme ya da API erişimi eklentisi talebinizi panelde Ayarlar › Aboneliğiniz bölümünden iletirsiniz; yeni kapsam teklifle belirlenir ve ekibimizce tanımlanır."],
   ["Programı piyasa sistemine PVQuant mı iletir?",
-   "Hayır. PVQuant dosyayı hazırlar; piyasa sistemine (TPYS) siz yüklersiniz. Panelde gördüğünüz uzlaştırma tutarı yeniden hesaptır; resmî uzlaştırma sonucunun yerine geçmez."],
+   "Hayır. PVQuant saatlik program (KGÜP ve EAK) dosyalarını hazırlar; piyasa sistemine (TPYS) siz yüklersiniz. Gün içi düzeltme önerileri panelde gösterilir, revize dosya üretilmez. Panelde gördüğünüz uzlaştırma tutarı yeniden hesaptır; resmî uzlaştırma sonucunun yerine geçmez."],
 ];
 
 const SECICI_SORULARI = [
