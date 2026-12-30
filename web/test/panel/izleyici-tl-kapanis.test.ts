@@ -49,6 +49,9 @@ test("karma ekranlar: tutar kutusu / sütunu / cümlesi yalnız tlGorur açıkke
   assert.match(z, /açık \$\{sayiTr\(ku\.sozlesme\.acik_puan \* 100, 1\)\} puan ≈ \$\{sayiTr\(ku\.sozlesme\.acik_kwh \/ 1000, 1\)\} MWh/, "puan ve MWh koşulsuz");
   assert.match(z, /\{!tlAcik \? <p className="form-not satir-tam">\{tarifeVar == null \? "Tarife bilgisi yükleniyor…" : tarifeVar \? `Tarife türü: /, "izleyici tarifenin yalnız türünü okur");
   assert.doesNotMatch(z, /rol(um\(\))? !== "viewer"[^\n]*tl/i, "tutar kararı tek yardımcıdan");
+  // çapraz denetim O-1: işletme ayarlarındaki temizlik maliyeti (TL) girdisi izleyicide çizilmez; sunucu da /eak yanıtından alanı düşer
+  assert.match(z, /\{tlAcik && <label className="girdi-etiket" title="Santralın tamamı için BİR temizlik işleminin toplam bedeli[^"]*">Santral temizlik maliyeti \(TL, bir temizlik; isteğe bağlı\)\s*<input className="girdi" inputMode="decimal" placeholder="ör\. 45\.000" value=\{temizlikTl\}[\s\S]{0,140}\/><\/label>\}/);
+  assert.equal((z.match(/Santral temizlik maliyeti \(TL, bir temizlik; isteğe bağlı\)/g) ?? []).length, 1, "koşulsuz ikinci girdi yok");
 });
 
 test("tutar uçları: izleyici YEKDEM ve netleşme isteği atmaz; iskelette de kart yok", () => {

@@ -149,6 +149,15 @@ def portfoy_gecmis_kaydi(govde: Any) -> Any:
     return portfoy(govde)
 
 
+def eak(govde: Any) -> Any:
+    """`/eak` (işletme ayarları; Santralim formunu ön doldurur) — bir temizlik işleminin bedeli (`temizlik_maliyeti_tl`) yanıttan ÇIKAR; EAK,
+    KÜPST ayarları, sözleşme eşiği, bütçe (kWh), referans PR ve son temizlik TARİHİ aynen (çapraz denetim O-1: `/kirlenme` karşılaştırması
+    kapanmışken aynı tutar bu uçtan okunuyordu)."""
+    if not _sozluk(govde):
+        return govde
+    return {**{k: v for k, v in govde.items() if k != "temizlik_maliyeti_tl"}, TL_GIZLI: True}
+
+
 def uygula(tl_gorur: bool, govde: Any, dusur: Callable[[Any], Any]) -> Any:
     """Rota yardımcısı: TL gören role gövde AYNEN (önbellekteki nesne), görmeyene `dusur`un kopyası."""
     return govde if tl_gorur else dusur(govde)

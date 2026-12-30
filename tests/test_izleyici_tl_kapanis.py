@@ -366,3 +366,34 @@ def test_portfoy_uyeler_ve_gecmis_izleyicide_ayar_ve_tutar_tasimaz(pf):
         assert inspect.getsource(getattr(api_main, ad)).count("_pf_tl(claims, ") == 1, ad
     assert "_tl_dusum.portfoy_gecmis_kaydi" in inspect.getsource(api_main.portfoy_gecmis_kayit) and "_tl_dusum.portfoy_program" in inspect.getsource(api_main.portfoy_alan_program)
     assert "obj if tl_gorur(claims) else" in inspect.getsource(api_main._pf_tl)
+
+
+# ---------------------------------------------------------------- çapraz denetim O-1: /eak (işletme ayarları) temizlik maliyeti
+def test_eak_izleyicide_temizlik_maliyeti_yok_editor_ve_yoneticide_var(monkeypatch):
+    from pvquant.services import dengesizlik_service, kgup_service, plant_service
+    ayar = {"eak_kw": 750.0, "kupst_n": 3, "kullanilabilirlik_sozlesme": 0.99, "butce_kwh_yil": 1650000.0, "pr_referans": 0.84, "temizlik_maliyeti_tl": 457711.0, "son_temizlik_tarihi": "2026-10-12"}
+    kayit = dict(SATIR, params_json=ayar)   # servis her istekte AYNI satırı / AYNI ayar sözlüğünü döndürür (süreç içi önbellek gibi)
+    monkeypatch.setattr(plant_service, "getir", lambda t, p: kayit)
+    monkeypatch.setattr(kgup_service, "eak_etkin", lambda row, gun: {"kw": 750.0, "kaynak": "ayar"})
+    monkeypatch.setattr(dengesizlik_service, "pozisyon_ayari", lambda pj: {"tur": "uretim"})
+    durum = {"rol": "viewer"}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u1", "tenant_id": "t", "role": durum["rol"], "exp": 0}
+    try:
+        c = TestClient(api_main.app)
+        al = lambda: c.get(f"/v1/plants/{PLANT}/eak")   # noqa: E731
+        y = al(); assert y.status_code == 200, "ayar okuma ucu izleyiciye 403 dönmez (form onunla açılır)"
+        v = y.json()
+        assert "temizlik_maliyeti_tl" not in v and v["tl_gizli"] is True and _tutar_yok(v)
+        assert (v["eak_kw"], v["kupst_n"], v["kullanilabilirlik_sozlesme"], v["butce_kwh_yil"], v["pr_referans"], v["son_temizlik_tarihi"]) == (750.0, 3, 0.99, 1650000.0, 0.84, "2026-10-12")
+        for rol in ("editor", "admin"):                                   # izleyiciden SONRA: tam yanıt
+            durum["rol"] = rol
+            tam = al().json()
+            assert tam["temizlik_maliyeti_tl"] == 457711.0 and "tl_gizli" not in tam and set(tam) == set(v) - {"tl_gizli"} | {"temizlik_maliyeti_tl"}
+        for rol in ("viewer", "", "operator", None):
+            durum["rol"] = rol
+            assert "temizlik_maliyeti_tl" not in al().json(), rol
+        assert ayar["temizlik_maliyeti_tl"] == 457711.0, "kayıtlı ayar değişmedi"
+    finally:
+        api_main.app.dependency_overrides.pop(gecerli_kullanici, None)
+    assert "_tl_dusum.uygula(tl_gorur(claims), _eak_yaniti(row, pj), _tl_dusum.eak)" in inspect.getsource(api_main.eak_oku)
+    assert tl_dusum.eak({"eak_kw": 1.0}) == {"eak_kw": 1.0, "tl_gizli": True} and tl_dusum.eak(None) is None

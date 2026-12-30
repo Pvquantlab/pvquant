@@ -2586,7 +2586,7 @@ def eak_oku(plant_id: str, claims=Depends(gecerli_kullanici)):
         import json as _j
         pj = _j.loads(pj)
     row["params_json"] = pj   # inceleme: eak_etkin satırdaki ham metni değil sözlüğü okusun
-    return _eak_yaniti(row, pj)
+    return _tl_dusum.uygula(tl_gorur(claims), _eak_yaniti(row, pj), _tl_dusum.eak)   # R4 (çapraz denetim O-1): temizlik maliyeti (TL) izleyicide yok; yazma ucu (PUT) Editör / Yönetici
 
 
 @app.put("/v1/plants/{plant_id}/eak")
