@@ -163,7 +163,7 @@
    Renk sözleşmesi aynen: mavi ailesi = tahmin / program / aralık, amber = YALNIZ gerçekleşen üretim; eksik üretim soğuk gümüş,
    fazla üretim (programın üstünde kalan gerçekleşen) açık amber. Parıltı bulanıklıkla değil yarı saydam halkayla verilir
    (filter / blur yok). Canlandırma CSS'te değil: tek saat requestAnimationFrame (useCanliOynatma); bu dosyada kare tanımı yok. */
-.vt-tuval { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--vt-t-cam); border-radius: 8px; background: linear-gradient(180deg, var(--vt-t-ust) 0%, var(--vt-t-alt) 100%); color: var(--vt-t-yazi); color-scheme: dark; container-type: inline-size; }
+.vt-tuval { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--vt-t-cam); border-radius: 8px; background: linear-gradient(180deg, var(--vt-t-ust) 0%, var(--vt-t-alt) 100%); color: var(--vt-t-yazi); color-scheme: dark; container-type: inline-size; -webkit-user-select: none; user-select: none; }
 .vt-konsol { position: relative; z-index: 1; overflow: hidden; border: 1px solid var(--vt-t-cam); border-radius: 10px; background: linear-gradient(180deg, var(--vt-t-ust) 0%, var(--vt-t-alt) 100%); color: var(--vt-t-yazi); box-shadow: 0 1px 2px rgba(22, 36, 59, .05), 0 22px 44px -24px rgba(22, 36, 59, .3); color-scheme: dark; container-type: inline-size; }
 .vt-konsol .vt-tuval { margin-top: 0; padding: 14px 16px 10px; border: 0; border-radius: 0; background: none; }
 .vt-konsol__pano { min-width: 0; }
@@ -205,7 +205,7 @@
 .vt-kilavuz { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--vt-t-kilavuz); }
 .vt-kilavuz.vt-y--0 { border-top-color: var(--vt-t-taban); }
 .vt-yet { position: absolute; left: -30px; width: 24px; text-align: right; font-size: 12px; line-height: 12px; color: var(--vt-t-soluk); font-variant-numeric: tabular-nums; transform: translateY(50%); }
-.vt-y--0 { bottom: 0; } .vt-y--25 { bottom: 25%; } .vt-y--50 { bottom: 50%; } .vt-y--75 { bottom: 75%; } .vt-y--90 { bottom: 90%; } .vt-y--100 { bottom: 100%; }
+.vt-y--0 { bottom: 0; } .vt-y--25 { bottom: 25%; } .vt-y--50 { bottom: 50%; } .vt-y--75 { bottom: 75%; } .vt-y--96 { bottom: 96%; } .vt-y--100 { bottom: 100%; }
 .vt-cizim__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .vt-iz { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .vt-iz--gercek { stroke: var(--vt-t-gercek); stroke-width: 2.5; }
@@ -236,17 +236,16 @@
 .vt-hedef { fill: none; stroke: var(--vt-t-tahmin); stroke-width: 2.5; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
 .vt-fark-cerceve { fill: none; stroke: #FFFFFF; stroke-width: 1.5; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
 .vt-simdi { position: absolute; bottom: 100%; padding: 1px 9px; border-radius: 999px; background: #FFFFFF; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--vt-t-alt); white-space: nowrap; transform: translateX(-50%); }
-.vt-simdi--hafta { left: 50%; }
-.vt-simdi--goreli { left: 37.5%; }
-.vt-sinir-et { position: absolute; right: 4px; margin-bottom: 4px; font-size: 12px; line-height: 12px; color: var(--vt-t-soluk); }
+.vt-simdi--hafta { left: 50.4167%; }
+.vt-simdi--goreli { left: 38.0208%; }
+.vt-sinir-et { position: absolute; right: 4px; font-size: 12px; line-height: 12px; color: var(--vt-t-soluk); transform: translateY(calc(100% + 5px)); }
 .vt-xeksen { display: grid; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--vt-t-soluk); font-variant-numeric: tabular-nums; }
 .vt-xeksen span { position: relative; padding: 9px 0 0 6px; white-space: nowrap; }
 .vt-xeksen span::before { content: ""; position: absolute; left: 0; top: 2px; height: 6px; border-left: 1px solid var(--vt-t-taban); }
 .vt-xeksen--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .vt-xeksen--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .vt-xeksen--15 { grid-template-columns: repeat(15, minmax(0, 1fr)); }
-.vt-xeksen--15 span { grid-row: 1; justify-self: center; padding-left: 0; }
-.vt-xeksen--15 span::before { left: 50%; }
+.vt-xeksen--15 span { grid-row: 1; }
 .vt-kol--2 { grid-column: 2; } .vt-kol--5 { grid-column: 5; } .vt-kol--8 { grid-column: 8; } .vt-kol--11 { grid-column: 11; } .vt-kol--14 { grid-column: 14; }
 .vt-seri { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .vt-seri :where(th, td) { padding: 6px 8px; text-align: right; font-weight: 400; }
@@ -263,11 +262,11 @@
 .vt-dosya span { display: flex; flex-direction: column; color: var(--vt-ikincil); }
 .vt-dosya b { color: var(--vt-murekkep); }
 .vt-kalemler { display: grid; gap: 8px; margin-top: 14px; }
-.vt-kalem { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--vt-cizgi); border-radius: 6px; background: #FBFAF7; transition: background-color .2s ease, border-color .2s ease; }
+.vt-kalem { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--vt-cizgi); border-radius: 6px; background: #FBFAF7; }
 .vt-kalem--etkin { border-color: var(--vt-murekkep); background: var(--vt-bej); }
 .vt-kalem dt { flex: none; width: 56px; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--vt-turuncu); }
 .vt-kalem dd { font-size: 14px; line-height: 20px; font-weight: 600; }
-.vt-kalem dd span { display: block; font-size: 12.5px; line-height: 18px; font-weight: 400; color: var(--vt-ikincil); }
+.vt-kalem dd span { display: block; font-size: 12.5px; line-height: 18px; font-weight: 400; color: var(--vt-ikincil); text-wrap: balance; }
 .vt-serit { display: flex; align-items: flex-end; gap: 6px; height: 92px; margin-top: 16px; padding: 0 2px; border-bottom: 1px solid #9099A9; }
 .vt-serit__cubuk { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: var(--vt-gercek); }
 .vt-h--0 { height: 0%; } .vt-h--1 { height: 5%; } .vt-h--2 { height: 10%; } .vt-h--3 { height: 15%; } .vt-h--4 { height: 20%; } .vt-h--5 { height: 25%; } .vt-h--6 { height: 30%; }
@@ -499,7 +498,12 @@
   .vt .vt-oynat { padding: 3px; }
   .vt .vt-oynat__ad { display: none; }
 }
+@container (max-width: 250px) {
+  .vt .vt-xeksen__son { visibility: hidden; }
+  .vt .vt-xeksen__son::before { visibility: visible; }
+}
 @container (max-width: 350px) {
+  .vt .vt-xeksen__ara { display: none; }
   .vt .vt-tel__olcumler { grid-template-columns: minmax(0, 1fr); }
   .vt .vt-olcum { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
   .vt .vt-olcum dt { line-height: 20px; }

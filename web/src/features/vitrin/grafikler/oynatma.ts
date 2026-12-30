@@ -5,8 +5,12 @@
  *   - ekrandan çıkınca durur (işlemci ve pil harcamaz), dönünce kaldığı yerden sürer;
  *   - kullanıcı «Duraklat»a basınca ya da grafiği tararken (fare, parmak, klavye) zaman donar ve grafik tam görünüme açılır;
  *     tarama bitince açılım yumuşakça geri çekilir, akış KALDIĞI YERDEN sürer;
- *   - hareket azaltma tercihi açıkken hiç kare istenmez: grafik eksiksiz son karededir, tarama yine çalışır. */
-export const SURE = { akis: 6000, bekleme: 2600, solma: 500, acilim: 280, nabiz: 1800 } as const;
+ *   - hareket azaltma tercihi açıkken hiç kare istenmez: grafik eksiksiz son karededir, tarama yine çalışır.
+ *  Akış zamanı ile tuval konumu ayrıdır: görünüm bir zaman eğrisi verirse (gorunum.ts) gece adımları hızlı geçilir,
+ *  süre üretim penceresine harcanır; motor eğrinin ne olduğunu bilmez, yalnız uygular.
+ *  Görünüm değişimi (kullanıcının sekme seçimi) perdeyle yapılır: çizim kısa sürede söner, yeni görünüm sönmüş tuvalde
+ *  devralır ve baştan akar — dolu grafik tek karede boş tuvale kesilmez. */
+export const SURE = { akis: 6000, bekleme: 2600, solma: 500, acilim: 280, gecis: 160, nabiz: 1800 } as const;
 export const DONGU_MS = SURE.akis + SURE.bekleme + SURE.solma;
 /** İlk ekran (hero) tam görünümle açılır: döngü BEKLEME evresinin sonuna yakın başlar, kısa süre sonra baştan akar. */
 const ILK_BEKLEME_MS = 1400;
@@ -16,11 +20,11 @@ const EN_UZUN_KARE_MS = 100;
 export type Evre = "akis" | "bekleme" | "solma";
 
 export interface OynatmaDurumu {
-  /** Görünür açıklık (0–1): akış ilerlemesi + tarama / duraklatma açılımı. */
+  /** Görünür açıklık (0–1): akış konumu + tarama / duraklatma açılımı. */
   ilerleme: number;
-  /** Ham akış ilerlemesi (0–1): öncü nokta ve «aktif saat» bundan okunur. */
+  /** Akışın tuvaldeki konumu (0–1, zaman eğrisinden geçmiş): öncü nokta ve «aktif saat» bundan okunur. */
   akis: number;
-  /** Seri katmanının opaklığı (yalnız SOLMA evresinde 1'den 0'a iner). */
+  /** Seri katmanının opaklığı: SOLMA evresinde ve görünüm değişirken (perde) 1'den 0'a iner. */
   opaklik: number;
   evre: Evre;
   /** Kullanıcının tarama imleci (adım indeksi) ya da yok. */
@@ -56,13 +60,19 @@ export interface Ortam {
   kareIptal(kimlik: number): void;
 }
 
-export interface MotorAyari {
-  /** «bas»: boş tuvalden akar (ekrana girince); «bekleme»: tam görünümle açılır, kısa bekleyip baştan akar. */
-  baslangic: "bas" | "bekleme";
+/** Bir görünümün motora verdiği bilgiler (gorunum.ts modelleri bu biçimdedir). */
+export interface Adimlar {
   adet: number;
   odak: number;
   /** Sayfa tuşlarının adımı (çok günlü akışta bir gün, tek günde altı saat). */
   sayfa: number;
+  /** Akış zamanı (0–1) → tuval konumu (0–1); verilmezse zaman konuma eşittir. Tekdüze artmalı, 0'da 0 ve 1'de 1 olmalı. */
+  zaman?(u: number): number;
+}
+
+export interface MotorAyari extends Adimlar {
+  /** «bas»: boş tuvalden akar (ekrana girince); «bekleme»: tam görünümle açılır, kısa bekleyip baştan akar. */
+  baslangic: "bas" | "bekleme";
   ortam: Ortam;
   bildir(durum: OynatmaDurumu): void;
   /** Bir döngü tamamlandığında (sekme döndürme buradan tetiklenir). */
@@ -79,31 +89,41 @@ export interface Motor {
   taramaBitir(): void;
   /** Klavye: işlenen tuşta true döner. */
   tus(ad: string): boolean;
-  /** Yeni görünüm (sekme değişimi): akış sıfırdan başlar. */
-  sifirla(adet: number, odak: number, sayfa: number): void;
+  /** Yeni görünüm hemen devralır: akış sıfırdan başlar (döngü sonundaki kendiliğinden sekme dönüşü; çizim zaten sönüktür). */
+  sifirla(gorunum: Adimlar): void;
+  /** Yeni görünüme perdeyle geçiş (kullanıcının sekme seçimi): çizim söner, `uygula` sönmüş tuvalde çağrılır ve yeni
+   *  görünümü döndürür, akış sıfırdan başlar. Kare akmıyorsa (ekran dışı, hareket azaltma) hemen uygulanır. */
+  gecis(uygula: () => Adimlar): void;
   yokEt(): void;
 }
 
 export function oynatmaMotoru(ayar: MotorAyari): Motor {
   const { ortam } = ayar;
-  let adet = ayar.adet, odak = ayar.odak, sayfa = ayar.sayfa;
+  let adet = ayar.adet, odak = ayar.odak, sayfa = ayar.sayfa, zaman = ayar.zaman;
   let t = ayar.baslangic === "bas" ? 0 : SURE.akis + SURE.bekleme - ILK_BEKLEME_MS;
-  let tur = 0, acik = 0, nabizMs = 0;
+  let tur = 0, acik = 0, perde = 0, nabizMs = 0;
   let gorunur = false, azalt = false, duraklatildi = false, bitti = false;
   let imlec: number | null = null;
+  let bekleyen: (() => Adimlar) | null = null;
   let kare: number | null = null, sonAn: number | null = null;
 
   const acikHedef = () => (duraklatildi || imlec !== null ? 1 : 0);
+  const perdeHedef = () => (bekleyen ? 1 : 0);
   const akiyor = () => !duraklatildi && imlec === null;
-  const calismali = () => !bitti && gorunur && !azalt && (akiyor() || acik !== acikHedef());
+  const calismali = () => !bitti && gorunur && !azalt && (akiyor() || acik !== acikHedef() || perde !== perdeHedef());
 
   function durum(): OynatmaDurumu {
     if (azalt) return { ...TAM_DURUM, imlec, hareket: false, oynuyor: false, tur };
     const k = kareHesapla(t), a = yumusak(acik);
+    const konum = zaman ? sikistir(zaman(k.akis)) : k.akis;
     return {
-      ilerleme: k.akis + (1 - k.akis) * a, akis: k.akis, opaklik: k.opaklik + (1 - k.opaklik) * a, evre: k.evre,
+      ilerleme: konum + (1 - konum) * a, akis: konum, opaklik: (k.opaklik + (1 - k.opaklik) * a) * (1 - yumusak(perde)), evre: k.evre,
       imlec, nabiz: (nabizMs % SURE.nabiz) / SURE.nabiz, oynuyor: !duraklatildi, hareket: true, tur,
     };
+  }
+  function devral(g: Adimlar) {
+    adet = g.adet; odak = g.odak; sayfa = g.sayfa; zaman = g.zaman;
+    t = 0; acik = duraklatildi ? 1 : 0; imlec = null;
   }
   const bildir = () => { if (!bitti) ayar.bildir(durum()); };
 
@@ -113,6 +133,11 @@ export function oynatmaMotoru(ayar: MotorAyari): Motor {
     sonAn = an;
     const hedef = acikHedef();
     if (acik !== hedef) acik = hedef > acik ? Math.min(hedef, acik + dt / SURE.acilim) : Math.max(hedef, acik - dt / SURE.acilim);
+    if (bekleyen) {
+      perde = Math.min(1, perde + dt / SURE.gecis);
+      // perde kapandı: yeni görünüm sönmüş tuvalde devralır; perde bundan sonra açılır
+      if (perde >= 1) { const uygula = bekleyen; bekleyen = null; devral(uygula()); }
+    } else if (perde > 0) perde = Math.max(0, perde - dt / SURE.gecis);
     if (akiyor()) {
       t += dt; nabizMs += dt;
       if (t >= DONGU_MS) { t -= DONGU_MS; tur++; ayar.dongu?.(tur); }
@@ -138,7 +163,16 @@ export function oynatmaMotoru(ayar: MotorAyari): Motor {
   return {
     durum,
     gorunur(evet) { if (gorunur === evet) return; gorunur = evet; if (!evet) durdur(); guncelle(); },
-    hareketAzalt(evet) { if (azalt === evet) return; azalt = evet; if (evet) { durdur(); acik = acikHedef(); } guncelle(); },
+    hareketAzalt(evet) {
+      if (azalt === evet) return;
+      azalt = evet;
+      if (evet) {
+        durdur();
+        if (bekleyen) { const uygula = bekleyen; bekleyen = null; devral(uygula()); }
+        acik = acikHedef(); perde = 0;
+      }
+      guncelle();
+    },
     dugme() { duraklatildi = !duraklatildi; guncelle(); },
     taramaBasla(indeks) {
       const yeni = Math.min(adet - 1, Math.max(0, Math.round(indeks)));
@@ -155,12 +189,13 @@ export function oynatmaMotoru(ayar: MotorAyari): Motor {
       imlec = Math.min(adet - 1, Math.max(0, yeni)); guncelle();
       return true;
     },
-    sifirla(yeniAdet, yeniOdak, yeniSayfa) {
-      adet = yeniAdet; odak = yeniOdak; sayfa = yeniSayfa;
-      t = 0; acik = duraklatildi ? 1 : 0; imlec = null;
+    sifirla(g) { bekleyen = null; devral(g); guncelle(); },
+    gecis(uygula) {
+      if (bitti) return;
+      if (azalt || !gorunur) { bekleyen = null; perde = 0; devral(uygula()); } else bekleyen = uygula;
       guncelle();
     },
-    yokEt() { bitti = true; durdur(); },
+    yokEt() { bitti = true; bekleyen = null; durdur(); },
   };
 }
 

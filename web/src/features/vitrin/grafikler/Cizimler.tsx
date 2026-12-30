@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TUVAL_H, TUVAL_W, noktaYolu, yOran } from "./olcek";
+import { TUVAL_H, TUVAL_W, noktaYolu, sikistir, yOran } from "./olcek";
 import type { OynatmaDurumu } from "./oynatma";
 import type { ProgramModeli, SapmaModeli, TahminModeli } from "./gorunum";
 
@@ -26,6 +26,8 @@ function Nokta({ x, y, ton, nabiz }: { x: number; y: number; ton: string; nabiz?
 }
 
 const dikey = (x: number) => `M${ondalik(x)},0 V${TUVAL_H}`;
+/** Etkin saat vurgusunun opaklığı: seri katmanıyla birlikte söner; akış başında ilk adımda belirir (tek karede yanmaz). */
+const vurgu = (d: OynatmaDurumu) => ondalik(d.opaklik * (d.evre === "akis" && d.imlec === null ? sikistir(d.akis * 16) : 1));
 const Svg = ({ children }: { children: ReactNode }) => (
   <svg className="vt-cizim__svg" viewBox={`0 0 ${TUVAL_W} ${TUVAL_H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">{children}</svg>
 );
@@ -36,7 +38,9 @@ export function TahminCizim({ model, durum, kimlik }: { model: TahminModeli; dur
   const gunBoyu = TUVAL_W / model.gunAdlari.length;
   const simdiDegeri = model.degerler[model.simdi];
   const simdiGorunur = ilerleme * TUVAL_W >= model.simdiX;
-  const uc = durum.evre === "akis" && durum.oynuyor && imlec === null && ilerleme < 0.995 ? model.uc(ilerleme) : null;
+  // akışın ucu iki kenarda (gece) yumuşakça belirir ve söner: döngü başında ve sonunda nokta tek karede yanıp sönmez
+  const ucOpaklik = durum.evre === "akis" && durum.oynuyor && imlec === null ? sikistir(Math.min(ilerleme, 1 - ilerleme) * 40) * opaklik : 0;
+  const uc = ucOpaklik > 0 ? model.uc(ilerleme) : null;
   const secili = imlec === null ? null : model.degerler[imlec];
   const canli = durum.hareket && durum.oynuyor ? nabiz : undefined;
   return (
@@ -59,7 +63,7 @@ export function TahminCizim({ model, durum, kimlik }: { model: TahminModeli; dur
       {simdiGorunur && simdiDegeri.gercek !== null && (
         <g opacity={ondalik(opaklik)}><Nokta x={model.simdiX} y={yOran(simdiDegeri.gercek)} ton="simdi" nabiz={uc === null && imlec === null ? canli : undefined} /></g>
       )}
-      {uc && <Nokta x={uc.x} y={uc.y} ton={uc.ton} nabiz={canli} />}
+      {uc && <g opacity={ondalik(ucOpaklik)}><Nokta x={uc.x} y={uc.y} ton={uc.ton} nabiz={canli} /></g>}
       {secili && imlec !== null && (
         <>
           <path className="vt-imlec" d={dikey(model.x(imlec))} />
@@ -81,7 +85,7 @@ export function ProgramCizim({ model, durum, aktif, kimlik }: { model: ProgramMo
   return (
     <Svg>
       <defs><Kirpma kimlik={`${kimlik}-kirp`} ilerleme={durum.ilerleme} /></defs>
-      <rect className="vt-aktif" x={ondalik(x0)} y={0} width={ondalik(x1 - x0)} height={TUVAL_H} />
+      <rect className="vt-aktif" x={ondalik(x0)} y={0} width={ondalik(x1 - x0)} height={TUVAL_H} opacity={vurgu(durum)} />
       <path className="vt-sinir" d={`M0,${ondalik(model.eakY)} H${TUVAL_W}`} />
       <g clipPath={`url(#${kimlik}-kirp)`} opacity={ondalik(durum.opaklik)}>
         <path className="vt-iz vt-iz--bant" d={model.yollar.bant} />
@@ -99,13 +103,17 @@ export function ProgramCizim({ model, durum, aktif, kimlik }: { model: ProgramMo
 
 /** Program ve gerçekleşen: her saat bir sütun (gerçekleşen), sütunun üstünde o saatin yatay program çizgisi.
  *  Dikey bağlantı çizgisi YOK — hiçbir çizgi üst üste binmez. Fark yalnız belirgin olduğu saatlerde çizilir: eksik
- *  üretimde sütun tepesi ile program çizgisi arası gümüş, fazla üretimde çizginin üstünde kalan kısım parlak amber. */
+ *  üretimde sütun tepesi ile program çizgisi arası gümüş, fazla üretimde çizginin üstünde kalan kısım parlak amber.
+ *  Büyüme TEK harekettir: saatin sütunu, fark parçası, program çizgisi ve etkin çerçevesi aynı oranla tabandan yükselir.
+ *  Bu yüzden her karede program çizgisi sütunun tam üstündedir (havada asılı çizgi yok), eksik üretim parçası çizginin
+ *  altında, fazla üretim parçası çizginin üstündedir; oranlar büyüme boyunca korunur. */
 export function SapmaCizim({ model, durum, aktif }: { model: SapmaModeli; durum: OynatmaDurumu; aktif: number }) {
   const [a0, a1] = model.dilim(aktif);
   const secili = model.saatler[aktif];
+  const seciliDolum = model.dolum(aktif, durum.ilerleme);
   return (
     <Svg>
-      <rect className="vt-aktif" x={ondalik(a0)} y={0} width={ondalik(a1 - a0)} height={TUVAL_H} />
+      <rect className="vt-aktif" x={ondalik(a0)} y={0} width={ondalik(a1 - a0)} height={TUVAL_H} opacity={vurgu(durum)} />
       <g opacity={ondalik(durum.opaklik)}>
         {model.saatler.map((s, i) => {
           const dolum = model.dolum(i, durum.ilerleme);
@@ -117,18 +125,18 @@ export function SapmaCizim({ model, durum, aktif }: { model: SapmaModeli; durum:
             <g key={s.saat}>
               {govde > 0 && <rect className="vt-sutun" x={x} y={ondalik(yOran(govde))} width={w} height={ondalik(govde * TUVAL_H)} />}
               {s.yon !== "esit" && <rect className={`vt-sutun vt-sutun--${s.yon}`} x={x} y={ondalik(yOran(ust))} width={w} height={ondalik((ust - govde) * TUVAL_H)} />}
-              {s.program > 0 && <path className="vt-hedef" d={`M${ondalik(d0 + (x - d0) / 2)},${ondalik(yOran(s.program))} H${ondalik(d1 - (x - d0) / 2)}`} strokeOpacity={ondalik(Math.min(1, dolum * 1.8))} />}
+              {s.program > 0 && <path className="vt-hedef" d={`M${ondalik(d0 + (x - d0) / 2)},${ondalik(yOran(s.program * dolum))} H${ondalik(d1 - (x - d0) / 2)}`} />}
             </g>
           );
         })}
+        {secili.yon !== "esit" && seciliDolum > 0 && (
+          <path className="vt-fark-cerceve" d={(() => {
+            const [x, w] = model.sutun(aktif);
+            const y0 = yOran(Math.max(secili.program, secili.gercek) * seciliDolum), y1 = yOran(Math.min(secili.program, secili.gercek) * seciliDolum);
+            return `M${ondalik(x)},${ondalik(y0)} H${ondalik(x + w)} V${ondalik(y1)} H${ondalik(x)} Z`;
+          })()} />
+        )}
       </g>
-      {secili.yon !== "esit" && model.dolum(aktif, durum.ilerleme) > 0.98 && (
-        <path className="vt-fark-cerceve" d={(() => {
-          const [x, w] = model.sutun(aktif);
-          const y0 = yOran(Math.max(secili.program, secili.gercek)), y1 = yOran(Math.min(secili.program, secili.gercek));
-          return `M${ondalik(x)},${ondalik(y0)} H${ondalik(x + w)} V${ondalik(y1)} H${ondalik(x)} Z`;
-        })()} opacity={ondalik(durum.opaklik)} />
-      )}
     </Svg>
   );
 }

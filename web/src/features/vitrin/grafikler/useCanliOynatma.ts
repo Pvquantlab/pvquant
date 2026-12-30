@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from "react";
-import { TAM_DURUM, oynatmaMotoru, type Motor, type OynatmaDurumu } from "./oynatma";
+import { TAM_DURUM, oynatmaMotoru, type Adimlar, type Motor, type OynatmaDurumu } from "./oynatma";
 import { indeksBul } from "./olcek";
 
 /** Canlı oynatma kancası: saf motoru (oynatma.ts) tarayıcıya bağlar.
@@ -7,14 +7,12 @@ import { indeksBul } from "./olcek";
  *   - requestAnimationFrame: akışın tek saati (CSS canlandırması yok);
  *   - prefers-reduced-motion: açıkken hiç kare istenmez, grafik eksiksiz son karede kalır (tercih değişirse izlenir);
  *   - yazdırma: baskı öncesinde eksiksiz son kareye geçer (ekrana girmemiş grafik boş basılmaz);
- *   - tarama: fare üstündeyken, parmak basılıyken ya da klavye odağındayken akış durur, imleç en yakın saate kilitlenir.
+ *   - tarama: fare üstündeyken, parmak basılıyken ya da klavye odağındayken akış durur, imleç altındaki saat dilimine
+ *     kilitlenir (üç görünümde aynı kural: yatay konum → [s:00, s+1:00) dilimi).
  *  Sunucuda (derlemede HTML'e dökülen kabuk) etki çalışmaz: ilk kare her yerde TAM_DURUM'dur, React devraldığında değişmez. */
 export interface CanliAyar {
-  adet: number;
-  odak: number;
-  sayfa: number;
-  /** true: adımlar saat DİLİMİDİR (sütun, basamak); false: saat NOKTASIDIR (eğri). */
-  ortala: boolean;
+  /** Çizilen görünüm (gorunum.ts modeli): adım sayısı, odak saati, sayfa adımı ve zaman eğrisi. */
+  gorunum: Adimlar;
   baslangic: "bas" | "bekleme";
   dongu?: (tur: number) => void;
 }
@@ -30,7 +28,7 @@ export function useCanliOynatma(ayar: CanliAyar) {
   useLayoutEffect(() => {
     const ilk = guncel.current;
     const m = oynatmaMotoru({
-      baslangic: ilk.baslangic, adet: ilk.adet, odak: ilk.odak, sayfa: ilk.sayfa, bildir: setDurum,
+      baslangic: ilk.baslangic, adet: ilk.gorunum.adet, odak: ilk.gorunum.odak, sayfa: ilk.gorunum.sayfa, zaman: ilk.gorunum.zaman, bildir: setDurum,
       dongu: (tur) => guncel.current.dongu?.(tur),
       ortam: { simdi: () => performance.now(), kareIste: (geri) => requestAnimationFrame(geri), kareIptal: (k) => cancelAnimationFrame(k) },
     });
@@ -63,7 +61,7 @@ export function useCanliOynatma(ayar: CanliAyar) {
   const sabit = useMemo(() => {
     const konum = (e: PointerEvent<HTMLDivElement>) => {
       const k = e.currentTarget.getBoundingClientRect();
-      return indeksBul(k.width > 0 ? (e.clientX - k.left) / k.width : 0, guncel.current.adet, guncel.current.ortala);
+      return indeksBul(k.width > 0 ? (e.clientX - k.left) / k.width : 0, guncel.current.gorunum.adet);
     };
     const birak = (e: PointerEvent<HTMLDivElement>) => {
       if (e.pointerType === "mouse") return;
@@ -73,7 +71,8 @@ export function useCanliOynatma(ayar: CanliAyar) {
     return {
       alan,
       dugme: () => motor.current?.dugme(),
-      sifirla: (adet: number, odak: number, sayfa: number) => motor.current?.sifirla(adet, odak, sayfa),
+      sifirla: (gorunum: Adimlar) => motor.current?.sifirla(gorunum),
+      gecis: (uygula: () => Adimlar) => motor.current?.gecis(uygula),
       olaylar: {
         onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
           if (e.pointerType !== "mouse") parmak.current = true;
@@ -85,7 +84,7 @@ export function useCanliOynatma(ayar: CanliAyar) {
         onPointerUp: birak,
         onPointerCancel: birak,
         onPointerLeave: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType === "mouse") motor.current?.taramaBitir(); },
-        onFocus: (e: FocusEvent<HTMLDivElement>) => { if (e.currentTarget.matches(":focus-visible")) motor.current?.taramaBasla(guncel.current.odak); },
+        onFocus: (e: FocusEvent<HTMLDivElement>) => { if (e.currentTarget.matches(":focus-visible")) motor.current?.taramaBasla(guncel.current.gorunum.odak); },
         onBlur: () => motor.current?.taramaBitir(),
         onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => { if (motor.current?.tus(e.key)) e.preventDefault(); },
       },

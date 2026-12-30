@@ -1,10 +1,13 @@
 import { BUGUN, GORELI_ADLAR, GUN_ADLARI, SAAT_SAYISI, SIMDI_SAATI, akis, teslimGunu, uzlastirmaGunu, type ProgramSaati, type SaatDegeri, type UzlastirmaSaati } from "./temsiliVeri";
-import { TUVAL_W, bantAlani, basamakAlani, basamakYolu, egriAlani, egriDegeri, egriYolu, sikistir, yOran, type Basamak, type Nokta } from "./olcek";
+import { TUVAL_W, bantAlani, basamakAlani, basamakYolu, egriAlani, egriDegeri, egriYolu, sikistir, sureAgirliklari, yOran, zamanEgrisi, type Basamak, type Nokta } from "./olcek";
 import { aralik, puan, saatAdi, yuzde1, yuzdeYa, YOK } from "./bicim";
 import type { OynatmaDurumu } from "./oynatma";
 
 /** Üç görünümün modeli: veri motorundaki günleri tuval geometrisine ve şerit okumasına çevirir. Saf ve belleklidir
  *  (çizim bileşenleri her karede yalnız ilerlemeye bağlı birkaç niteliği değiştirir; yollar bir kez yazılır).
+ *  Saat dilimi hizası üç görünümde AYNIDIR: adım i, tuvalin [i / adet, (i + 1) / adet) yatay dilimidir ve [s:00, s+1:00)
+ *  saatini taşır. Basamak ve sütun dilimi doldurur; eğrinin noktası, imleç çizgisi ve «Şimdi» çizgisi dilimin ORTASINDADIR
+ *  (saatlik ortalama dilimin ortasına yazılır); eksen işareti dilimin başlangıç sınırıdır. Yarım saatlik kayma yoktur.
  *  Renk tonu sözleşmesi: «tahmin» mavi ailesi (tahmin, program, aralık), «gercek» amber (YALNIZ gerçekleşen üretim). */
 export type Ton = "gercek" | "tahmin" | "bant" | "sinir" | "eksik" | "fazla" | "notr";
 export interface Olcum { ad: string; deger: string; ton: Ton }
@@ -15,7 +18,8 @@ interface Taban {
   /** Akış beklerken ve klavye odağında okunan saat. */
   odak: number;
   sayfa: number;
-  ortala: boolean;
+  /** Akış zamanı (0–1) → tuval konumu (0–1): gece adımları hızlı geçilir, süre üretim penceresine harcanır. */
+  zaman(u: number): number;
   okuma(i: number): Okuma;
   /** Şeritte ve vurguda geçerli olan saat: tarama imleci, yoksa akışın ucu, o da yoksa odak saati. */
   aktif(d: OynatmaDurumu): number;
@@ -46,13 +50,16 @@ function tahminKur(duzen: "hafta" | "goreli"): TahminModeli {
   const degerler = akis().filter((d) => d.gun >= ilkGun);
   const adet = degerler.length;
   const simdi = (BUGUN - ilkGun) * SAAT_SAYISI + SIMDI_SAATI;
-  const x = (i: number) => (i / adet) * TUVAL_W;
+  /** Adımın tuvaldeki yeri: saat diliminin ortası. */
+  const x = (i: number) => ((i + 0.5) / adet) * TUVAL_W;
   const gercek: Nokta[] = [], tahmin: Nokta[] = [], ust: Nokta[] = [], alt: Nokta[] = [];
   degerler.forEach((d, i) => {
     if (d.gercek !== null) gercek.push([x(i), yOran(d.gercek)]);
     if (i >= simdi) { tahmin.push([x(i), yOran(d.tahmin)]); ust.push([x(i), yOran(d.iyimser)]); alt.push([x(i), yOran(d.kotumser)]); }
   });
-  const sonX = x(adet - 1);
+  // ilk ve son yarım dilim (gece): çizgi tuvalin iki kenarına düz uzanır, kenarda boşluk kalmaz
+  gercek.unshift([0, gercek[0][1]]);
+  for (const dizi of [tahmin, ust, alt]) dizi.push([TUVAL_W, dizi[dizi.length - 1][1]]);
   const okuma = (i: number): Okuma => {
     const d = degerler[i];
     const etiket = `${adlar[d.gun]} ${saatAdi(d.saat)}`;
@@ -64,12 +71,13 @@ function tahminKur(duzen: "hafta" | "goreli"): TahminModeli {
     return { etiket, simdi: i === simdi, olcumler, sesli: sesli(etiket, i === simdi, olcumler) };
   };
   return {
-    tur: "tahmin", duzen, adet, odak: simdi, sayfa: SAAT_SAYISI, ortala: false, degerler, simdi, simdiX: x(simdi), x,
+    tur: "tahmin", duzen, adet, odak: simdi, sayfa: SAAT_SAYISI, degerler, simdi, simdiX: x(simdi), x,
+    zaman: zamanEgrisi(sureAgirliklari(degerler.map((d) => d.iyimser > 0 || (d.gercek ?? 0) > 0))),
     gunAdlari: adlar.slice(ilkGun),
     noktalar: { gercek, tahmin },
     yollar: { gercek: egriYolu(gercek), gercekAlan: egriAlani(gercek), tahmin: egriYolu(tahmin), bant: bantAlani(ust, alt) },
     uc(ilerleme) {
-      const ux = Math.min(sonX, ilerleme * TUVAL_W);
+      const ux = sikistir(ilerleme) * TUVAL_W;
       return ux <= x(simdi) ? { x: ux, y: egriDegeri(gercek, ux), ton: "gercek" } : { x: ux, y: egriDegeri(tahmin, ux), ton: "tahmin" };
     },
     okuma,
@@ -104,7 +112,8 @@ function programKur(): ProgramModeli {
   };
   const odak = saatler.reduce((en, s, i) => (s.program > saatler[en].program ? i : en), 0);
   return {
-    tur: "program", adet, odak, sayfa: 6, ortala: true, saatler, dilim,
+    tur: "program", adet, odak, sayfa: 6, saatler, dilim,
+    zaman: zamanEgrisi(sureAgirliklari(saatler.map((s) => s.iyimser > 0))),
     yollar: { program: basamakYolu(basamak("program")), bant: basamakAlani(basamak("iyimser"), basamak("kotumser")) },
     eakY: yOran(saatler[0].eak),
     okuma,
@@ -113,8 +122,14 @@ function programKur(): ProgramModeli {
 }
 
 /* ── program ve gerçekleşen (uzlaştırma günü, saatlik sütun + yatay program çizgisi) ── */
-/** Zaman dalgasının genişliği (sütun): dalga ucu geçerken sütunlar bu kadar adımda dolar. */
-const DALGA = 2.6;
+/** Zaman dalgasının genişliği (sütun): dalga ucu geçerken her sütun bu kadar adımda dolar. Dalga ucu 0'dan
+ *  adet + DALGA'ya yürür; sütun i, uç [i, i + DALGA] aralığındayken büyür. */
+const DALGA = 2;
+/** Sütunun «tamamlandı» sayıldığı dalga payı: yumuşak kapanışın son yüzde üçü gözle seçilmez; şerit ve etkin saat
+ *  vurgusu sütun görünürde tamamlanınca o saate geçer (geride kalmaz). */
+const TAMAM_PAYI = 0.7;
+/** Büyüyen sütun olmayan dalga birimlerinin (gün doğumu öncesi, gün batımı sonrası) süre ağırlığı: çizilecek bir şey yok. */
+const BOS_BIRIM = 0.06;
 /** Sütunun dilim içindeki kenar payı (dilim genişliğine oran): sütunlar arasında nefes. */
 const SUTUN_PAYI = 0.09;
 
@@ -123,7 +138,8 @@ export interface SapmaModeli extends Taban {
   saatler: readonly UzlastirmaSaati[];
   dilim(i: number): readonly [x0: number, x1: number];
   sutun(i: number): readonly [x: number, genislik: number];
-  /** Dalga geçerken sütunun dolma oranı (0–1). */
+  /** Dalga geçerken saatin büyüme oranı (0–1). Sütun, program çizgisi ve fark parçası AYNI oranla ölçeklenir:
+   *  her karede program çizgisi sütunun üstünde, fazla üretim parçası çizginin üstünde kalır. */
   dolum(i: number, ilerleme: number): number;
 }
 
@@ -144,15 +160,21 @@ function sapmaKur(): SapmaModeli {
     return { etiket, simdi: false, olcumler, sesli: sesli(etiket, false, olcumler) };
   };
   const odak = saatler.reduce((en, s, i) => (s.fark < saatler[en].fark ? i : en), 0);
+  const birim = adet + DALGA;
+  const dolu = saatler.map((s) => s.program > 0 || s.gercek > 0);
+  // dalga ucunun her birimi: o sırada büyüyen bir üretim sütunu varsa tam süre, yoksa gece hızı
+  const buyuyen = Array.from({ length: birim }, (_, j) => dolu.some((d, i) => d && i <= j && j < i + DALGA));
   return {
-    tur: "sapma", adet, odak, sayfa: 3, ortala: true, saatler, dilim,
+    tur: "sapma", adet, odak, sayfa: 3, saatler, dilim,
+    zaman: zamanEgrisi(buyuyen.map((b) => (b ? 1 : BOS_BIRIM))),
     sutun: (i) => [(i + SUTUN_PAYI) * g, (1 - 2 * SUTUN_PAYI) * g] as const,
     dolum(i, ilerleme) {
-      const u = sikistir((ilerleme * (adet + DALGA) - i) / DALGA);
+      const u = sikistir((ilerleme * birim - i) / DALGA);
       return 1 - (1 - u) ** 3;
     },
     okuma,
-    aktif: (d) => d.imlec ?? (d.evre === "akis" ? sikistir(Math.floor(d.akis * (adet + DALGA) - DALGA / 2), 0, adet - 1) : odak),
+    // akışta şerit, büyümesi BİTEN son saati okur: yarım boyda bir sütunun yanında o saatin tam değeri yazılmaz
+    aktif: (d) => d.imlec ?? (d.evre === "akis" ? sikistir(Math.floor(d.akis * birim - DALGA * TAMAM_PAYI), 0, adet - 1) : odak),
   };
 }
 

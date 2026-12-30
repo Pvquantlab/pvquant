@@ -148,6 +148,8 @@ test("tuval okunurluğu: koyu zeminde yazı ≥ 4,5 : 1, seri renkleri ≥ 3 : 1
   for (const s of [".vt-sekme", ".vt-oynat"]) assert.match(css, new RegExp(`\\${s} \\{[^}]*touch-action: manipulation;`), `${s}: çift dokunma yakınlaştırması yok`);
   assert.match(css, /\.vt-cizim__alan \{[^}]*touch-action: pan-y;[^}]*user-select: none; \}/, "taranırken sayfa dikey kayar, eksen yazısı seçilmez");
   for (const s of [".vt-tuval", ".vt-konsol"]) assert.match(css, new RegExp(`\\${s} \\{[^}]*color-scheme: dark;`), `${s}: tarayıcı çizimleri koyu şemada`);
+  // canlı gösterge: şerit, eksen ve lejant yazıları çift tıklamada / hızlı dokunmada seçilip mavi boyanmaz (değerler her karede değişir)
+  assert.match(css, /\.vt-tuval \{[^}]*-webkit-user-select: none; user-select: none; \}/);
 });
 
 test("grafik renk sözleşmesi: mavi = tahmin, amber = YALNIZ gerçekleşen üretim; vurgu turuncusu grafikte veri rengi değil", () => {
@@ -187,9 +189,12 @@ test("grafik renk sözleşmesi: mavi = tahmin, amber = YALNIZ gerçekleşen üre
   assert.match(css, /\.vt-hedef \{ fill: none; stroke: var\(--vt-t-tahmin\); stroke-width: 2\.5; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; \}/);
   assert.match(css, /\.vt-nokta \{ fill: none; stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; \}/, "nokta imi: yuvarlak uçlu sıfır uzunluklu çizgi (gerilen tuvalde tam daire)");
   assert.doesNotMatch(css, /stroke-dasharray|dashed|fill-opacity/);
-  // «Şimdi» hapının yeri veriyle aynı: hafta düzeninde %50, göreli düzende %37,5 (grafik-olcek testi veriden doğrular)
-  assert.match(css, /\.vt-simdi--hafta \{ left: 50%; \}/);
-  assert.match(css, /\.vt-simdi--goreli \{ left: 37\.5%; \}/);
+  // «Şimdi» hapının yeri veriyle aynı: 12:00–13:00 diliminin ortası (grafik-olcek testi veriden doğrular)
+  assert.match(css, /\.vt-simdi--hafta \{ left: 50\.4167%; \}/);
+  assert.match(css, /\.vt-simdi--goreli \{ left: 38\.0208%; \}/);
+  // EAK etiketi çizginin ALTINDA durur: %96 çizgisi ile %100 kılavuzu arasına yazı sıkışmaz
+  assert.match(css, /\.vt-sinir-et \{[^}]*transform: translateY\(calc\(100% \+ 5px\)\); \}/);
+  assert.match(css, /\.vt-y--96 \{ bottom: 96%; \}/);
 });
 
 test("duyarlı düzen: 1215 / 1023 / 767 / 479 px kırılımları; dar ekranda tek sütun ve yapışık üst çubuk", () => {

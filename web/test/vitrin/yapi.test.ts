@@ -51,8 +51,8 @@ test("vitrin bileşenlerinde satır içi stil yok; kullanılan her vt- sınıfı
     }
   }
   // şablonla üretilen sınıflar: eksen konumları, çubuk yükseklikleri, hero karoları ve canlı grafiğin ton / düzen sınıfları
-  const sablon = [".vt-y--0", ".vt-y--25", ".vt-y--50", ".vt-y--75", ".vt-y--90", ".vt-y--100", ".vt-h--0", ".vt-h--20", ".vt-karo--1", ".vt-karo--4",
-    ".vt-xeksen--4", ".vt-xeksen--5", ".vt-xeksen--15", ".vt-kol--2", ".vt-kol--5", ".vt-kol--8", ".vt-kol--11", ".vt-kol--14", ".vt-simdi--hafta", ".vt-simdi--goreli",
+  const sablon = [".vt-y--0", ".vt-y--25", ".vt-y--50", ".vt-y--75", ".vt-y--96", ".vt-y--100", ".vt-h--0", ".vt-h--20", ".vt-karo--1", ".vt-karo--4",
+    ".vt-xeksen--4", ".vt-xeksen--5", ".vt-xeksen--15", ".vt-kol--2", ".vt-kol--5", ".vt-kol--8", ".vt-kol--11", ".vt-kol--14", ".vt-xeksen__ara", ".vt-xeksen__son", ".vt-simdi--hafta", ".vt-simdi--goreli",
     ...["gercek", "tahmin", "bant", "sinir", "eksik", "fazla", "notr"].map((t) => `.vt-tim--${t}`),
     ...["gercek", "tahmin", "simdi", "bant"].map((t) => `.vt-nokta--${t}`), ...["gercek", "tahmin", "simdi"].map((t) => `.vt-hale--${t}`),
     ".vt-sutun--eksik", ".vt-sutun--fazla"];

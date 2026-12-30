@@ -11,8 +11,11 @@
  *      belirgindir (en az dört yüzde puanı) — bir iki piksellik kırıntı fark üretilmez.
  *   3) İyimser–kötümser aralık tahmin ufkuyla genişler (şimdi anında dar, iki gün sonra geniş) ve bulutlu saatte büyür;
  *      iyimser sınır açık gök tavanını geçemez.
+ *  Saat dilimi sözleşmesi: «saat s» her yerde [s:00, s+1:00) uzlaştırma dilimidir (saatlik program ve uzlaştırma böyle
+ *  işler); değer o dilimin ortalamasıdır. Çizimde basamak ve sütun dilimi doldurur, eğri noktası dilimin ortasındadır.
  *  Değerler kurulu güce orandır (0–1), binde bire yuvarlanır. Değişmezler test/vitrin/grafik-veri.test.ts'te bekçilenir:
- *  gece sıfır, tepe 12:00–13:00 diliminde, her saatte 0 ≤ kötümser ≤ tahmin ≤ iyimser ≤ tavan ≤ 1, NaN yok. */
+ *  gece sıfır; HER seride (tahmin, kötümser, iyimser, gerçekleşen) tepe 12:00–13:00 diliminde; her saatte
+ *  0 ≤ kötümser ≤ tahmin ≤ iyimser ≤ açık gök tavanı ≤ EAK ≤ 1; gece aralık genişliği sıfır; NaN yok. */
 
 export interface SaatDegeri {
   /** Gün sırası (0 = Pzt … 4 = Cum). */
@@ -38,8 +41,10 @@ export const TESLIM_GUNU = BUGUN + 1;
 export const UZLASTIRMA_GUNU = BUGUN - 1;
 export const GUN_ADLARI = ["Pzt", "Sal", "Çar", "Per", "Cum"] as const;
 export const GORELI_ADLAR = ["Önceki gün", "Dün", "Bugün", "Yarın", "+2. gün"] as const;
-/** Verilebilecek en yüksek güç (EAK): örnek santralde gün boyu sabit sınır; program ≤ EAK ≤ kurulu güç. */
-export const EAK_ORANI = 0.9;
+/** Emre amade kapasite (EAK): santralin o saatte verebileceği en yüksek güç. Örnek santral temiz ve eksiksiz çalışır
+ *  durumdadır: gün boyu sabit, kurulu gücün hemen altında (bir iki dizi bakımda). Hava durumundan bağımsızdır; açık gök
+ *  tavanı, dolayısıyla iyimser sınır ve program hiçbir saatte bunu aşamaz. */
+export const EAK_ORANI = 0.96;
 
 /* ── güneş geometrisi ── */
 const RAD = Math.PI / 180;
@@ -86,14 +91,16 @@ interface GunTarifi { berraklik: number; tahmin: number; tahminSaat?: Carpanlar;
 const GUNLER: readonly GunTarifi[] = [
   // Pzt — hafif puslu açık gün; sabah pus beklenenden kalın, öğleden sonra beklenen bulut gelmedi
   { berraklik: 0.96, tahmin: 0.97, tahminSaat: { 15: 0.87 }, gercekSaat: { 9: 0.86, 10: 0.89, 15: 0.97 } },
-  // Sal («Dün», uzlaştırma günü) — öğleye doğru kısa bulut geçişi (eksik üretim), öğleden sonra beklenen bulut gelmedi (fazla üretim)
-  { berraklik: 1, tahmin: 0.99, tahminSaat: { 14: 0.9, 15: 0.89 }, gercekSaat: { 11: 0.9, 12: 0.87, 14: 0.985, 15: 0.97 } },
-  // Çar («Bugün») — sabah sisi erken dağıldı, ardından ince bulut; öğleden sonra parçalı bulut bekleniyor
-  { berraklik: 0.97, tahmin: 0.99, tahminSaat: { 8: 0.84, 14: 0.95, 15: 0.93, 16: 0.93 }, gercekSaat: { 8: 0.98, 10: 0.9 } },
+  // Sal («Dün», uzlaştırma günü) — sabah pusu beklenenden geç dağıldı (eksik üretim), öğleden sonra beklenen bulut gelmedi
+  // (fazla üretim). Sapmalar öğlen diliminin iki yanındadır: gerçekleşenin tepesi de 12:00–13:00 diliminde kalır.
+  { berraklik: 1, tahmin: 0.99, tahminSaat: { 14: 0.9, 15: 0.89 }, gercekSaat: { 9: 0.88, 10: 0.87, 14: 0.985, 15: 0.97 } },
+  // Çar («Bugün») — sabah sisi erken dağıldı, ardından iki saat ince bulut (yükseliş kırılmadan, biraz geriden gelir);
+  // öğleden sonra parçalı bulut bekleniyor
+  { berraklik: 0.97, tahmin: 0.99, tahminSaat: { 8: 0.84, 14: 0.95, 15: 0.93, 16: 0.93 }, gercekSaat: { 8: 0.98, 9: 0.9, 10: 0.92 } },
   // Per («Yarın», teslim günü) — açık gün; ince yüksek bulut olasılığı tahmini tavanın biraz altında tutar (aralık iki yöne de açılır)
   { berraklik: 1, tahmin: 0.95 },
   // Cum — bulutlu gün
-  { berraklik: 0.98, tahmin: 0.75, tahminSaat: { 7: 0.62, 8: 0.66, 9: 0.72, 10: 0.78, 11: 0.76, 13: 0.77, 14: 0.72, 15: 0.68, 16: 0.7, 17: 0.66 } },
+  { berraklik: 0.98, tahmin: 0.75, tahminSaat: { 7: 0.62, 8: 0.66, 9: 0.72, 10: 0.78, 11: 0.76, 13: 0.74, 14: 0.72, 15: 0.68, 16: 0.7, 17: 0.66 } },
 ];
 
 /** Aralık modeli: taban belirsizlik + ufuk başına artış + bulutluluk payı (hepsi tahmine oran). */
@@ -143,7 +150,8 @@ export function teslimGunu(): readonly ProgramSaati[] {
 export type FarkYonu = "eksik" | "fazla" | "esit";
 export interface UzlastirmaSaati { saat: number; program: number; gercek: number; fark: number; yon: FarkYonu }
 
-/** Uzlaştırma panosunun saat aralığı: 05:00–20:00 (on beş saat dilimi; gün doğumu ve batımı içeride). */
+/** Uzlaştırma panosunun saat aralığı: 05:00–20:00 (on beş saat dilimi; gün doğumu ve batımı içeride). Dilimler üçer
+ *  saatlik eksen işaretlerine (06 · 09 · 12 · 15 · 18) oturur: her işaret bir dilimin BAŞLANGIÇ sınırıdır. */
 export const UZLASTIRMA_SAATLERI = [5, 19] as const;
 
 /** Uzlaştırma günü («Dün»): saatlik program (bir gün önceden verilmiş tahmin) ve gerçekleşen; fark yüzde puanıdır. */

@@ -8,7 +8,9 @@ import { useCanliOynatma } from "./useCanliOynatma";
  *  Sunucuda ve ilk karede birinci sekme tam görünümle çizilir (derlemede HTML'e dökülen kabuk = React'in ilk karesi);
  *  ardından akış baştan oynar. Kullanıcı dokunmazsa sekmeler her döngünün sonunda sırayla döner; bir sekmeye
  *  tıklanınca konsol o sekmede kilitlenir ve akış o sekmede sıfırdan başlar. Duraklatılmış ya da taranan konsol dönmez;
- *  klavye odağı konsola girdiğinde de döndürme durur. */
+ *  klavye odağı konsola girdiğinde de döndürme durur.
+ *  Sekme geçişi zıplamaz: seçilen sekme hemen işaretlenir, çizim kısa bir perdeyle söner ve yeni görünüm sönmüş tuvalde
+ *  devralır (`gosterilen`). Döngü sonundaki kendiliğinden dönüşte çizim zaten sönüktür, perde gerekmez. */
 const SEKMELER: readonly { kimlik: string; ad: string; kisa: string; model: () => GorunumModeli }[] = [
   { kimlik: "tahmin", ad: "Saatlik tahmin", kisa: "Tahmin", model: () => tahminModeli("hafta") },
   { kimlik: "program", ad: "Üretim programı (KGÜP)", kisa: "KGÜP", model: programModeli },
@@ -17,11 +19,12 @@ const SEKMELER: readonly { kimlik: string; ad: string; kisa: string; model: () =
 
 export function HeroKonsol() {
   const [secili, setSecili] = useState(0);
+  const [gosterilen, setGosterilen] = useState(0);
   const durumu = useRef({ secili: 0, sabitlendi: false });
   const dugmeler = useRef<(HTMLButtonElement | null)[]>([]);
-  const model = SEKMELER[secili].model();
+  const model = SEKMELER[gosterilen].model();
   const canli = useCanliOynatma({
-    adet: model.adet, odak: model.odak, sayfa: model.sayfa, ortala: model.ortala, baslangic: "bekleme",
+    gorunum: model, baslangic: "bekleme",
     dongu: (tur) => {
       const yeni = sonrakiSekme(durumu.current.secili, SEKMELER.length, durumu.current.sabitlendi, tur);
       if (yeni !== null) sec(yeni, false);
@@ -30,9 +33,9 @@ export function HeroKonsol() {
   function sec(i: number, kullanici: boolean) {
     if (kullanici) durumu.current.sabitlendi = true;
     durumu.current.secili = i;
-    const m = SEKMELER[i].model();
     setSecili(i);
-    canli.sifirla(m.adet, m.odak, m.sayfa);
+    const goster = () => { setGosterilen(i); return SEKMELER[i].model(); };
+    if (kullanici) canli.gecis(goster); else canli.sifirla(goster());
   }
   /** Klavye odağı konsola girince kendiliğinden döndürme durur: okunan sekme kullanıcının altından değişmez. */
   const klavyeOdagi = (e: FocusEvent<HTMLElement>) => { if (e.target.matches(":focus-visible")) durumu.current.sabitlendi = true; };
@@ -55,7 +58,7 @@ export function HeroKonsol() {
         ))}
       </div>
       <div className="vt-konsol__pano" role="tabpanel" id="vt-konsol-pano" aria-labelledby={`vt-sekme-${SEKMELER[secili].kimlik}`}>
-        <Tuval model={model} canli={canli} kimlik={`vt-hero-${SEKMELER[secili].kimlik}`} />
+        <Tuval model={model} canli={canli} kimlik={`vt-hero-${SEKMELER[gosterilen].kimlik}`} />
       </div>
       <figcaption className="vt-konsol__not">Saatlik değerler, kurulu güce oran. {TEMSILI_NOT}</figcaption>
     </figure>

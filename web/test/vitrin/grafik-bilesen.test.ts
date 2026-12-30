@@ -14,7 +14,8 @@ const { HeroKonsol } = await import("../../src/features/vitrin/grafikler/HeroKon
 const { TahminGorsel, ProgramGorsel, SapmaGorsel, RaporGorsel } = await import("../../src/features/vitrin/UrunGorselleri.tsx");
 const { programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
 const { TAM_DURUM } = await import("../../src/features/vitrin/grafikler/oynatma.ts");
-const { BUGUN, gunVerisi, teslimGunu, uzlastirmaGunu } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
+const { BUGUN, EAK_ORANI, gunVerisi, teslimGunu, uzlastirmaGunu } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
+const { TUVAL_H, yOran } = await import("../../src/features/vitrin/grafikler/olcek.ts");
 const { aralik, puan, yuzde1 } = await import("../../src/features/vitrin/grafikler/bicim.ts");
 
 type Durum = typeof TAM_DURUM;
@@ -22,7 +23,7 @@ type Model = ReturnType<typeof tahminModeli> | ReturnType<typeof programModeli> 
 const KOK = new URL("../../src/features/vitrin/", import.meta.url);
 const oku = (ad: string) => readFileSync(new URL(ad, KOK), "utf8");
 const ciz = (model: Model, durum: Partial<Durum> = {}, kimlik = "t") =>
-  renderToStaticMarkup(createElement(Tuval, { model, kimlik, canli: { durum: { ...TAM_DURUM, ...durum }, alan: { current: null }, dugme() {}, sifirla() {}, olaylar: {} } as never }));
+  renderToStaticMarkup(createElement(Tuval, { model, kimlik, canli: { durum: { ...TAM_DURUM, ...durum }, alan: { current: null }, dugme() {}, sifirla() {}, gecis() {}, olaylar: {} } as never }));
 const akista = (oran: number): Partial<Durum> => ({ evre: "akis", akis: oran, ilerleme: oran, nabiz: 0.3 });
 const say = (html: string, parca: string) => html.split(parca).length - 1;
 /** Etiketsiz düz metin; bütün boşluklar (bölünmez boşluk dâhil) tek boşluğa iner. */
@@ -86,6 +87,18 @@ test("saatlik tahmin kareleri: %25'te yalnız gerçekleşen akar, %65'te «Şimd
   }
   // duraklatılmış karede nabız durur
   assert.equal(say(ciz(m, { oynuyor: false }), "vt-hale"), 0);
+  // akışın ucu döngü başında ve sonunda tek karede yanıp sönmez: iki kenarda opaklığı sıfırdan yükselir / sıfıra iner
+  const ucOpakligi = (oran: number) => { const g = /<g opacity="([\d.]+)"><path class="vt-hale vt-hale--(?:gercek|tahmin)"/.exec(ciz(m, akista(oran))); return g ? Number(g[1]) : 0; };
+  assert.deepEqual([ucOpakligi(0), ucOpakligi(1)], [0, 0]);
+  assert.ok(ucOpakligi(0.005) > 0.1 && ucOpakligi(0.005) < 0.4 && ucOpakligi(0.012) > ucOpakligi(0.005), `baş: ${ucOpakligi(0.005)} → ${ucOpakligi(0.012)}`);
+  assert.ok(ucOpakligi(0.995) > 0.1 && ucOpakligi(0.995) < 0.4, `son: ${ucOpakligi(0.995)}`);
+  assert.deepEqual([ucOpakligi(0.1), ucOpakligi(0.5), ucOpakligi(0.9)], [1, 1, 1]);
+  // «Şimdi» düğümü: beyaz nokta, gerçekleşen eğrisinin bittiği ve tahmin eğrisinin başladığı TEK noktada (dilim ortası, ölçülen değer)
+  const simdi = gunVerisi(BUGUN)[12];
+  const nokta = /<path class="vt-nokta vt-nokta--simdi" d="M([\d.]+),([\d.]+) h0"/.exec(k100)!;
+  assert.deepEqual([Number(nokta[1]), Number(nokta[2])], [Math.round(m.simdiX * 10) / 10, Math.round(yOran(simdi.gercek as number) * 10) / 10]);
+  assert.ok(k100.includes(`<path class="vt-simdi-cizgi" d="M${Math.round(m.simdiX * 100) / 100},0 V300"`), "«Şimdi» çizgisi aynı x'te");
+  assert.ok(m.yollar.gercek.endsWith(`${nokta[1]},${nokta[2]}`) && m.yollar.tahmin.startsWith(`M${nokta[1]},${nokta[2]} `), "iki eğri bu noktada buluşur");
 });
 
 test("tarama: imleç çizgisi ve vurgulu noktalar etkin saatte; şerit o saatin değerlerine geçer", () => {
@@ -108,10 +121,11 @@ test("üretim programı kareleri: saat saat boyanır; şerit boyanan saati izler
   assert.match(k25, /<b>Yarın 06:00<\/b>/);
   assert.match(k65, /<b>Yarın 15:00<\/b>/);
   assert.match(k100, /<b>Yarın 12:00<\/b>/);
-  assert.ok(metin(k100).includes(`Program ${yuzde1(gun[12].program)} Kötümser–iyimser ${aralik(gun[12].kotumser, gun[12].iyimser)} EAK %90,0`), metin(k100));
+  assert.ok(metin(k100).includes(`Program ${yuzde1(gun[12].program)} Kötümser–iyimser ${aralik(gun[12].kotumser, gun[12].iyimser)} EAK ${yuzde1(EAK_ORANI)}`), metin(k100));
   for (const html of [k25, k65, k100]) {
     for (const s of ["vt-aktif", "vt-sinir", "vt-iz--bant", "vt-iz--basamak"]) assert.equal(say(html, `${s}"`), 1, s);
-    assert.match(html, /<span class="vt-sinir-et vt-y--90">EAK<\/span>/);
+    assert.match(html, new RegExp(`<span class="vt-sinir-et vt-y--${Math.round(EAK_ORANI * 100)}">EAK</span>`), "EAK etiketi çizgiyle aynı yükseklikte (veriden)");
+    assert.ok(html.includes(`<path class="vt-sinir" d="M0,${Math.round(yOran(EAK_ORANI) * 100) / 100} H1000"`), "EAK çizgisi verideki değerde");
     assert.match(html, /<div class="vt-xeksen vt-xeksen--4" aria-hidden="true"><span>00:00<\/span><span>06:00<\/span><span>12:00<\/span><span>18:00<\/span><\/div>/);
   }
   // etkin saat vurgusu yalnız boyanmış saatte ve üretim varken çizilir (gece saatinde boş vurgu yok)
@@ -119,6 +133,15 @@ test("üretim programı kareleri: saat saat boyanır; şerit boyanan saati izler
   assert.equal(say(ciz(m, akista(0.3)), "vt-iz--secili"), 0, "boyanmakta olan saat henüz vurgulanmaz");
   assert.equal(say(ciz(m, { imlec: 2 }), "vt-iz--secili"), 0);
   assert.match(ciz(m, { imlec: 9 }), /<b>Yarın 09:00<\/b>/);
+  // saat dilimi hizası: etkin saat vurgusu, seçili basamak ve şeritteki saat AYNI dilimi gösterir (12:00 → x 500–541,67)
+  const ogle = ciz(m, { imlec: 12 });
+  assert.match(ogle, /<b>Yarın 12:00<\/b>/);
+  assert.match(ogle, /<rect class="vt-aktif" x="500" y="0" width="41\.67" height="300" opacity="1"/);
+  assert.ok(ogle.includes(`<path class="vt-iz vt-iz--secili" d="M500,${Math.round(yOran(gun[12].program) * 100) / 100} H541.67"`), "seçili basamak 12:00–13:00 diliminde");
+  // döngü sonunda vurgu da seriyle birlikte söner; yeni döngünün başında tek karede yanmaz (ilk adımda belirir)
+  assert.match(ciz(m, { evre: "solma", opaklik: 0.25 }), /<rect class="vt-aktif"[^>]* opacity="0\.25"/);
+  assert.match(ciz(m, akista(0)), /<rect class="vt-aktif"[^>]* opacity="0"/);
+  assert.match(ciz(m, akista(0.2)), /<rect class="vt-aktif"[^>]* opacity="1"/);
 });
 
 test("program ve gerçekleşen kareleri: sütunlar soldan sağa dolar; eksik ve fazla üretim parçaları yalnız farklı saatlerde", () => {
@@ -135,19 +158,80 @@ test("program ve gerçekleşen kareleri: sütunlar soldan sağa dolar; eksik ve 
   for (const h of k100.matchAll(/<path class="vt-hedef" d="([^"]+)"/g)) assert.match(h[1], /^M[\d.]+,[\d.]+ H[\d.]+$/, "program çizgisi yalnız yatay: dikey bağlantı yok, çizgiler üst üste binmez");
   assert.doesNotMatch(k100, /<line|<polyline/);
   // bekleme: şerit en büyük eksik üretim saatinde; fark çerçevesi o sütunda
-  const s12 = gun.find((s) => s.saat === 12)!;
-  assert.match(k100, /<b>Dün 12:00<\/b>/);
-  assert.ok(metin(k100).includes(`Gerçekleşen ${yuzde1(s12.gercek)} Program ${yuzde1(s12.program)} Eksik üretim ${duz(puan(s12.fark))}`), metin(k100));
+  const s10 = gun.find((s) => s.saat === 10)!;
+  assert.match(k100, /<b>Dün 10:00<\/b>/);
+  assert.ok(metin(k100).includes(`Gerçekleşen ${yuzde1(s10.gercek)} Program ${yuzde1(s10.program)} Eksik üretim ${duz(puan(s10.fark))}`), metin(k100));
   assert.equal(say(k100, 'class="vt-fark-cerceve"'), 1);
   // tarama: fazla üretim saatinde ad ve renk değişir; farksız saatte çerçeve çizilmez
   const fazla = ciz(m, { imlec: gun.findIndex((s) => s.saat === 14) });
   assert.match(fazla, /<i class="vt-tim vt-tim--fazla" aria-hidden="true"><\/i>Fazla üretim<\/dt><dd>\+[\d,]+\u00A0puan<\/dd>/);
   assert.equal(say(fazla, "vt-fark-cerceve"), 1);
-  const esit = ciz(m, { imlec: gun.findIndex((s) => s.saat === 9) });
+  const esit = ciz(m, { imlec: gun.findIndex((s) => s.saat === 12) });
   assert.match(esit, /<i class="vt-tim vt-tim--notr" aria-hidden="true"><\/i>Fark<\/dt><dd>0,0\u00A0puan<\/dd>/);
   assert.equal(say(esit, "vt-fark-cerceve"), 0);
-  // eksen: üç saatte bir etiket, sütunların ortasında
-  assert.deepEqual([...k100.matchAll(/<span class="vt-kol--(\d+)">(\d\d:00)<\/span>/g)].map((x) => `${x[1]}:${x[2]}`), ["2:06:00", "5:09:00", "8:12:00", "11:15:00", "14:18:00"]);
+  // eksen: üç saatte bir işaret, adını taşıyan dilimin BAŞLANGIÇ sınırında (ızgara sütununun sol kenarı; program grafiğiyle aynı kural)
+  assert.deepEqual([...k100.matchAll(/<span class="vt-kol--(\d+)(?: vt-xeksen__(ara|son))?">(\d\d:00)<\/span>/g)].map((x) => `${x[1]}:${x[3]}${x[2] ? ` (${x[2]})` : ""}`),
+    ["2:06:00", "5:09:00 (ara)", "8:12:00", "11:15:00 (ara)", "14:18:00 (son)"]);
+  // dar tuvalde ara işaretler kalkar; en dar tuvalde son işaretin yazısı gizlenir ama çizgisi kalır (yazı tuvalden taşmaz)
+  assert.match(oku("vitrin.css"), /@container \(max-width: 250px\) \{\s*\.vt \.vt-xeksen__son \{ visibility: hidden; \}\s*\.vt \.vt-xeksen__son::before \{ visibility: visible; \}/);
+  assert.match(oku("vitrin.css"), /@container \(max-width: 350px\) \{\s*\.vt \.vt-xeksen__ara \{ display: none; \}/);
+  for (const saat of [6, 9, 12, 15, 18]) assert.equal(gun[saat - gun[0].saat].saat, saat, "ızgara sütunu = dilim sırası + 1");
+  const css = oku("vitrin.css");
+  assert.match(css, /\.vt-xeksen--15 span \{ grid-row: 1; \}/);
+  assert.doesNotMatch(css, /\.vt-xeksen--15 span[^{]*\{[^}]*(justify-self: center|left: 50%)/, "işaret sütunun ortasında değil, dilim sınırında");
+  assert.match(css, /\.vt-xeksen span::before \{ content: ""; position: absolute; left: 0;/, "işaret çizgisi dilimin sol kenarında");
+});
+
+test("büyüme tek harekettir: her karede program çizgisi sütunun tam üstünde, eksik parça çizginin altında, fazla parça çizginin üstünde", () => {
+  const m = sapmaModeli();
+  const gun = uzlastirmaGunu();
+  const sayi = (parca: string, ad: string) => Number(new RegExp(` ${ad}="([\\d.]+)"`).exec(parca)?.[1]);
+  let buyuyen = 0;
+  for (let k = 0; k <= 400; k++) {
+    const konum = k / 400;
+    const html = ciz(m, akista(konum));
+    const gruplar = [...html.matchAll(/<g>(.*?)<\/g>/g)].map((x) => x[1]);
+    const dolular = gun.map((s, i) => ({ s, i })).filter(({ s, i }) => (s.program > 0 || s.gercek > 0) && m.dolum(i, konum) > 0);
+    assert.equal(gruplar.length, dolular.length, `konum ${konum}: çizilen saat sayısı`);
+    gruplar.forEach((g, n) => {
+      const { s, i } = dolular[n], dolum = m.dolum(i, konum), ad = `konum ${konum}, saat ${s.saat}`;
+      if (dolum < 1) buyuyen++;
+      const govde = /<rect class="vt-sutun" [^>]*>/.exec(g)?.[0] ?? "", fark = /<rect class="vt-sutun vt-sutun--(eksik|fazla)" [^>]*>/.exec(g);
+      const hedef = /<path class="vt-hedef" d="M([\d.]+),([\d.]+) H([\d.]+)">/.exec(g);
+      assert.ok(govde && hedef, `${ad}: sütun ve program çizgisi birlikte çizilir`);
+      const tepe = sayi(govde, "y"), taban = tepe + sayi(govde, "height"), cizgi = Number(hedef![2]);
+      assert.ok(Math.abs(taban - TUVAL_H) < 0.02, `${ad}: sütun tabana oturur`);
+      assert.ok(Math.abs(cizgi - yOran(s.program * dolum)) < 0.011, `${ad}: çizgi programın ölçekli değerinde`);
+      // çizgi sütunun genişliğini kaplar, dilimin dışına taşmaz
+      const [d0, d1] = m.dilim(i), [x, w] = m.sutun(i);
+      assert.ok(Number(hedef![1]) >= d0 && Number(hedef![3]) <= d1 && Number(hedef![1]) < x && Number(hedef![3]) > x + w, `${ad}: çizgi genişliği`);
+      assert.equal(fark?.[1], s.yon === "esit" ? undefined : s.yon, `${ad}: fark parçası yalnız fark olan saatte, doğru renkte`);
+      if (!fark) return assert.ok(Math.abs(cizgi - tepe) < 0.02, `${ad}: çizgi sütun tepesinde (asılı değil): ${cizgi} / ${tepe}`);
+      const ust = sayi(fark[0], "y"), alt = ust + sayi(fark[0], "height");
+      assert.ok(Math.abs(alt - tepe) < 0.02, `${ad}: fark parçası sütunun hemen üstünde`);
+      if (s.yon === "eksik") assert.ok(Math.abs(cizgi - ust) < 0.02 && cizgi < tepe, `${ad}: eksik parça çizginin ALTINDA, çizgi parçanın tepesinde`);
+      else assert.ok(Math.abs(cizgi - alt) < 0.02 && ust < cizgi, `${ad}: fazla parça çizginin ÜSTÜNDE (${ust} < ${cizgi})`);
+      // oran büyüme boyunca korunur: gerçekleşen / program = çizilen yükseklikler oranı
+      const gercekY = s.yon === "fazla" ? ust : tepe;
+      if (dolum > 0.2) assert.ok(Math.abs((TUVAL_H - gercekY) / (TUVAL_H - cizgi) - s.gercek / s.program) < 0.01, `${ad}: oran`);
+    });
+    // program çizgisinde saydamlık oyunu yok: çizgi ya yerindedir ya hiç yoktur (soluk «hayalet» çizgi kalmadı)
+    assert.doesNotMatch(html, /vt-hedef"[^>]*stroke-opacity/);
+    // etkin çerçeve, etkin saatin fark parçasıyla AYNI dikdörtgen (sütunla birlikte büyür)
+    const aktif = m.aktif({ ...TAM_DURUM, ...akista(konum) });
+    const cerceve = /<path class="vt-fark-cerceve" d="M([\d.]+),([\d.]+) H([\d.]+) V([\d.]+) H[\d.]+ Z"/.exec(html);
+    const beklenen = gun[aktif].yon !== "esit" && m.dolum(aktif, konum) > 0;
+    assert.equal(cerceve !== null, beklenen, `konum ${konum}: çerçeve`);
+    if (cerceve) {
+      const parca = new RegExp(`<rect class="vt-sutun vt-sutun--${gun[aktif].yon}" x="${cerceve[1]}" y="([\\d.]+)" width="[\\d.]+" height="([\\d.]+)"`).exec(html);
+      assert.ok(parca && Math.abs(Number(parca[1]) - Number(cerceve[2])) < 0.02 && Math.abs(Number(parca[1]) + Number(parca[2]) - Number(cerceve[4])) < 0.02, `konum ${konum}: çerçeve fark parçasını sarar`);
+    }
+  }
+  assert.ok(buyuyen > 300, `büyüme kareleri sınandı: ${buyuyen}`);
+  // tarama / duraklatma açılımında da (ilerleme ≠ akış) aynı kural: yarım açılmış görünümde çerçeve sütunla aynı boyda
+  const yarim = ciz(m, { evre: "akis", akis: 0.3, ilerleme: 0.62, imlec: gun.findIndex((s) => s.saat === 14) });
+  const c = /<path class="vt-fark-cerceve" d="M([\d.]+),([\d.]+) H/.exec(yarim)!;
+  assert.ok(yarim.includes(`<rect class="vt-sutun vt-sutun--fazla" x="${c[1]}" y="${c[2]}"`), "çerçeve fazla üretim parçasının tepesinde");
 });
 
 test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin eksiksiz görünümü; temsili veri notu", () => {
@@ -162,6 +246,7 @@ test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin eksiks
   assert.match(html, /<div class="vt-konsol__pano" role="tabpanel" id="vt-konsol-pano" aria-labelledby="vt-sekme-tahmin">/);
   assert.equal(kirpma(html), 1000, "sunucu karesi eksiksiz: kabuk ile React'in ilk karesi aynı");
   assert.match(html, /<b>Çar 12:00<\/b><span class="vt-tel__simdi">şimdi<\/span>/);
+  assert.match(html, /<button type="button" class="vt-oynat" aria-label="Akışı duraklat">.*<span class="vt-oynat__ad">Duraklat<\/span><\/button>/, "ilk karede (kabukta) Duraklat düğmesi yerinde: sonradan belirmez");
   assert.match(html, /<div class="vt-xeksen vt-xeksen--5" aria-hidden="true"><span>Pzt<\/span><span>Sal<\/span><span>Çar<\/span><span>Per<\/span><span>Cum<\/span><\/div>/);
   assert.equal(say(html, ORNEK), 1);
   assert.match(html, new RegExp(`<figcaption class="vt-konsol__not">Saatlik değerler, kurulu güce oran\\. ${TEMSILI_NOT.replace(".", "\\.")}</figcaption></figure>$`));
@@ -170,7 +255,11 @@ test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin eksiks
   const kod = oku("grafikler/HeroKonsol.tsx");
   assert.match(kod, /onClick=\{\(\) => sec\(i, true\)\}/);
   assert.match(kod, /if \(kullanici\) durumu\.current\.sabitlendi = true;/);
-  assert.match(kod, /canli\.sifirla\(m\.adet, m\.odak, m\.sayfa\);/, "sekme değişince akış sıfırdan başlar");
+  assert.match(kod, /const \[secili, setSecili\] = useState\(0\);\s*const \[gosterilen, setGosterilen\] = useState\(0\);/, "konsol her açılışta birinci sekmeyle (Saatlik tahmin) başlar");
+  assert.match(kod, /const goster = \(\) => \{ setGosterilen\(i\); return SEKMELER\[i\]\.model\(\); \};/, "yeni görünüm, motor devraldığı karede çizilir");
+  assert.match(kod, /if \(kullanici\) canli\.gecis\(goster\); else canli\.sifirla\(goster\(\)\);/, "kullanıcı seçimi perdeyle, döngü sonu dönüşü (çizim sönükken) doğrudan");
+  assert.match(kod, /const model = SEKMELER\[gosterilen\]\.model\(\);/);
+  assert.match(kod, /aria-selected=\{i === secili\}/, "seçilen sekme hemen işaretlenir (perde beklenmez)");
   assert.match(kod, /sonrakiSekme\(durumu\.current\.secili, SEKMELER\.length, durumu\.current\.sabitlendi, tur\)/);
   assert.match(kod, /e\.key === "ArrowRight" \? \(secili \+ 1\) % n : e\.key === "ArrowLeft" \? \(secili \+ n - 1\) % n : e\.key === "Home" \? 0 : e\.key === "End" \? n - 1 : -1/);
   assert.match(kod, /baslangic: "bekleme"/);
@@ -204,8 +293,17 @@ test("ürün panoları: her panoda «Örnek santral görünümü» ve temsili ve
   // program panosu: dosya kartları korunur
   assert.match(program, /<b>KGÜP dosyası<\/b>saatlik TPYS CSV şablonu/);
   assert.match(program, /<b>EAK dosyası<\/b>verilebilecek en yüksek güç, CSV/);
-  // uzlaştırma panosu: bekleme saatinde (12:00, eksik üretim) iki kalem kartı da vurgulu; lejant iki yönü adlandırır
+  // uzlaştırma panosu: bekleme saatinde (10:00, eksik üretim) iki kalem kartı da vurgulu; lejant iki yönü adlandırır
   assert.equal(say(sapma, 'class="vt-kalem vt-kalem--etkin"'), 2);
+  assert.match(sapma, /<b>Dün 10:00<\/b>/);
+  assert.match(sapma, /<i class="vt-tim vt-tim--eksik" aria-hidden="true"><\/i>Eksik üretim<\/dt>/, "şerit, kart vurgusu ve sütun rengi aynı saatin aynı yönünü gösterir");
+  // kart vurgusu şeritle AYNI karede değişir: geçiş canlandırması yok (şerit «fark yok» derken kart vurgulu kalmaz)
+  assert.doesNotMatch(/\.vt-kalem \{[^}]*\}/.exec(oku("vitrin.css"))![0], /transition/);
+  // lejant, şerit imi ve sütun parçası aynı jetonu okur: eksik = gümüş, fazla = açık amber
+  for (const yon of ["eksik", "fazla"]) {
+    assert.match(oku("vitrin.css"), new RegExp(`\\.vt-tim--${yon} \\{[^}]*background: var\\(--vt-t-${yon}\\);`));
+    assert.match(oku("vitrin.css"), new RegExp(`\\.vt-sutun--${yon} \\{ fill: var\\(--vt-t-${yon}\\); \\}`));
+  }
   assert.match(sapma, /<dt>EDT<\/dt><dd>Enerji dengesizlik tutarı/);
   assert.match(sapma, /<dt>KÜPST<\/dt><dd>KGÜP sapma tutarı/);
   assert.match(sapma, /<ul class="vt-tlejant" role="list"><li><i class="vt-tim vt-tim--eksik" aria-hidden="true"><\/i>Eksik üretim<\/li><li><i class="vt-tim vt-tim--fazla" aria-hidden="true"><\/i>Fazla üretim<\/li><\/ul>/);
@@ -228,6 +326,8 @@ test("kanca sözleşmesi: görünürlük gözlemcisi, hareket azaltma tercihi, t
   assert.match(kanca, /window\.addEventListener\("beforeprint", baski\);/, "baskıda grafik eksiksiz son karesiyle çıkar");
   assert.match(kanca, /window\.removeEventListener\("beforeprint", baski\);/);
   assert.match(kanca, /gozlemci\?\.disconnect\(\);\s*m\.yokEt\(\);/, "bileşen kalkınca gözlemci ve kare bırakılır");
+  assert.match(kanca, /indeksBul\(k\.width > 0 \? \(e\.clientX - k\.left\) \/ k\.width : 0, guncel\.current\.gorunum\.adet\)/, "imleç → saat dilimi (üç görünümde aynı kural)");
+  assert.match(kanca, /zaman: ilk\.gorunum\.zaman/, "görünümün zaman eğrisi motora verilir");
   for (const olay of ["onPointerDown", "onPointerMove", "onPointerUp", "onPointerCancel", "onPointerLeave", "onFocus", "onBlur", "onKeyDown"]) assert.ok(kanca.includes(`${olay}:`), olay);
   assert.match(kanca, /if \(motor\.current\?\.tus\(e\.key\)\) e\.preventDefault\(\);/, "yalnız işlenen tuş sayfadan alınır");
   for (const ad of ["Cizimler.tsx", "Tuval.tsx", "HeroKonsol.tsx", "gorunum.ts", "olcek.ts", "oynatma.ts", "temsiliVeri.ts", "bicim.ts", "useCanliOynatma.ts"]) {

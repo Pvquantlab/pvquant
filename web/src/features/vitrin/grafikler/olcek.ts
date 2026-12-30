@@ -94,8 +94,37 @@ export function basamakAlani(ust: readonly Basamak[], alt: readonly Basamak[]): 
 /** Sıfır uzunluklu çizgi: yuvarlak uçla ve sabit kalınlıkla çizilince, tuval gerilse de TAM daire olur (nokta imi). */
 export const noktaYolu = (x: number, y: number) => `M${f(x)},${f(y)} h0`;
 
-/** Yatay konum oranından (0–1) en yakın adım indeksi. */
-export function indeksBul(oran: number, adet: number, ortala: boolean): number {
-  const v = ortala ? Math.floor(oran * adet) : Math.round(oran * (adet - 1));
-  return sikistir(v, 0, adet - 1);
+/** Yatay konum oranından (0–1) saat dilimi indeksi. Her adım bir DİLİMDİR ([s:00, s+1:00)): imleç dilimin neresinde
+ *  olursa olsun o saat seçilir — eğri, basamak ve sütun grafiklerinde aynı kural. */
+export function indeksBul(oran: number, adet: number): number {
+  return sikistir(Math.floor(oran * adet), 0, adet - 1);
+}
+
+/* ── zaman eğrisi: akış süresinin tuvaldeki konuma dönüşümü ── */
+/** Üretim olmayan (gece) adımın akıştaki süre payı, üretim adımına oranla; gün doğumu ve batımı komşusu ara değer alır. */
+export const GECE_AGIRLIGI = 0.1;
+export const ESIK_AGIRLIGI = 0.4;
+
+/** Adım başına süre ağırlığı: üretim olan adım 1, üretime komşu boş adım yarım, kalan gece adımları GECE_AGIRLIGI. */
+export function sureAgirliklari(uretim: readonly boolean[]): number[] {
+  return uretim.map((dolu, i) => (dolu ? 1 : uretim[i - 1] || uretim[i + 1] ? ESIK_AGIRLIGI : GECE_AGIRLIGI));
+}
+
+const TABLO = 512;
+/** Akış zamanı (0–1) → tuval konumu (0–1). Her adım ağırlığı kadar süre alır: gece saatleri hızla geçilir, akışın
+ *  ağırlığı üretim penceresinde kalır. Düğümlerden monoton kübik geçer: hız, gece ile gündüz arasında basamak yapmaz,
+ *  yumuşakça değişir; eğri hiçbir yerde geri gitmez, 0'da 0 ve 1'de 1'dir. Değerler bir kez tabloya yazılır (her karede
+ *  yalnız bir doğrusal ara değer). */
+export function zamanEgrisi(agirliklar: readonly number[]): (u: number) => number {
+  const n = agirliklar.length;
+  const toplam = agirliklar.reduce((a, b) => a + b, 0);
+  if (n === 0 || !agirliklar.every((a) => a > 0)) return (u) => sikistir(u);
+  const dugumler: Nokta[] = [[0, 0]];
+  let birikim = 0;
+  agirliklar.forEach((a, i) => { birikim += a; dugumler.push([i === n - 1 ? 1 : birikim / toplam, (i + 1) / n]); });
+  const tablo = Array.from({ length: TABLO + 1 }, (_, k) => sikistir(egriDegeri(dugumler, k / TABLO)));
+  return (u) => {
+    const v = sikistir(u) * TABLO, k = Math.min(TABLO - 1, Math.floor(v));
+    return tablo[k] + (tablo[k + 1] - tablo[k]) * (v - k);
+  };
 }

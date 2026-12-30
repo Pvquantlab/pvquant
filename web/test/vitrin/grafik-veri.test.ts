@@ -25,7 +25,7 @@ test("güneş geometrisi: 1 Ekim Türkiye'sinde güneş öğleni 12:00–13:00 d
   for (const s of [7, 17]) assert.ok(ACIK_GOK[s] >= 0.1 && ACIK_GOK[s] <= 0.2, `saat ${s}: ${ACIK_GOK[s]}`);
 });
 
-test("zorunlu invaryant: her saatte 0 ≤ kötümser ≤ tahmin ≤ iyimser ≤ açık gök tavanı ≤ 1; NaN ve negatif yok", () => {
+test("zorunlu invaryant: her saatte 0 ≤ kötümser ≤ tahmin ≤ iyimser ≤ açık gök tavanı ≤ EAK ≤ 1; NaN ve negatif yok", () => {
   const veri = akis();
   assert.equal(veri.length, GUN_SAYISI * SAAT_SAYISI);
   assert.deepEqual([GUN_ADLARI.length, GORELI_ADLAR.length], [GUN_SAYISI, GUN_SAYISI]);
@@ -33,18 +33,23 @@ test("zorunlu invaryant: her saatte 0 ≤ kötümser ≤ tahmin ≤ iyimser ≤ 
     const ad = `${GUN_ADLARI[d.gun]} ${d.saat}`;
     assert.deepEqual([d.gun, d.saat], [Math.floor(i / SAAT_SAYISI), i % SAAT_SAYISI], ad);
     for (const v of [d.tahmin, d.kotumser, d.iyimser, d.tavan]) assert.ok(sonlu(v), `${ad}: sonlu değil`);
-    assert.ok(0 <= d.kotumser && d.kotumser <= d.tahmin && d.tahmin <= d.iyimser && d.iyimser <= d.tavan && d.tavan <= 1, `${ad}: ${d.kotumser} ≤ ${d.tahmin} ≤ ${d.iyimser} ≤ ${d.tavan}`);
+    assert.ok(0 <= d.kotumser && d.kotumser <= d.tahmin && d.tahmin <= d.iyimser && d.iyimser <= d.tavan && d.tavan <= EAK_ORANI && EAK_ORANI <= 1,
+      `${ad}: 0 ≤ ${d.kotumser} ≤ ${d.tahmin} ≤ ${d.iyimser} ≤ ${d.tavan} ≤ ${EAK_ORANI} ≤ 1`);
     if (d.gercek !== null) assert.ok(sonlu(d.gercek) && d.gercek >= 0 && d.gercek <= d.tavan, `${ad}: gerçekleşen ${d.gercek}`);
     // binde bir çözünürlük: şeritte ve tabloda aynı ondalık okunur
     for (const v of [d.tahmin, d.kotumser, d.iyimser, d.gercek ?? 0]) assert.ok(Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9, `${ad}: ${v}`);
   });
 });
 
-test("gece kesin sıfır: 00:00–06:00 ve 19:00–23:00 saatlerinde her gün her seri %0", () => {
+test("gece kesin sıfır: 00:00–06:00 ve 19:00–23:00 saatlerinde her gün her seri %0; gece aralık genişliği kesin sıfır", () => {
   for (const d of akis()) {
     if (!GECE.includes(d.saat)) continue;
-    assert.deepEqual([d.tahmin, d.kotumser, d.iyimser, d.gercek ?? 0], [0, 0, 0, 0], `${GUN_ADLARI[d.gun]} ${d.saat}`);
+    assert.deepEqual([d.tahmin, d.kotumser, d.iyimser, d.gercek ?? 0, d.tavan], [0, 0, 0, 0, 0], `${GUN_ADLARI[d.gun]} ${d.saat}`);
   }
+  // üretim olmayan HER saatte (gün batımı dilimi dâhil) aralık kapanır: sıfırın üstünde asılı bant yok
+  for (const d of akis()) if (d.tahmin === 0) assert.equal(d.iyimser - d.kotumser, 0, `${GUN_ADLARI[d.gun]} ${d.saat}: gece bandı açık`);
+  // üretim penceresi 07:00–18:00 dilimleri: gün doğumu ≈ 06:50 ve gün batımı ≈ 18:20 (ufka yakın güneş eviriciyi çalıştırmaz)
+  for (let g = 0; g < GUN_SAYISI; g++) assert.deepEqual(gunVerisi(g).filter((d) => d.tahmin > 0).map((d) => d.saat), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], GUN_ADLARI[g]);
 });
 
 test("öğlen zirvesi: her gün tepe 12:00–13:00 diliminde; açık günde %76–84, bulutlu günde %58–68", () => {
@@ -57,6 +62,24 @@ test("öğlen zirvesi: her gün tepe 12:00–13:00 diliminde; açık günde %76�
     const gun = gunVerisi(g);
     for (let s = 6; s < 12; s++) assert.ok(gun[s + 1].tahmin > gun[s].tahmin, `${GUN_ADLARI[g]} ${s}`);
     for (let s = 12; s < 18; s++) assert.ok(gun[s + 1].tahmin < gun[s].tahmin, `${GUN_ADLARI[g]} ${s}`);
+  }
+});
+
+test("zirve HER seride 12:00–13:00 diliminde: tahmin, kötümser, iyimser ve gerçekleşen; gerçekleşen de tek tepeli", () => {
+  const tepeSaati = (dizi: readonly number[]) => dizi.indexOf(Math.max(...dizi));
+  for (let g = 0; g < GUN_SAYISI; g++) {
+    const gun = gunVerisi(g);
+    for (const alan of ["tahmin", "kotumser", "iyimser", "tavan"] as const) {
+      const dizi = gun.map((d) => d[alan]);
+      assert.equal(tepeSaati(dizi), 12, `${GUN_ADLARI[g]} ${alan}: tepe saati ${tepeSaati(dizi)}`);
+      assert.equal(dizi.filter((v) => v === dizi[12]).length, 1, `${GUN_ADLARI[g]} ${alan}: tepe tek saatte`);
+    }
+    if (g > BUGUN) continue;
+    // gerçekleşen: bulut sapması olsa da tepe öğlen diliminde; sabah artar, öğleden sonra azalır (çizgide kulak / çift tepe yok)
+    const gercek = gun.filter((d) => d.gercek !== null).map((d) => d.gercek as number);
+    assert.equal(tepeSaati(gercek), 12, `${GUN_ADLARI[g]} gerçekleşen: tepe saati ${tepeSaati(gercek)}`);
+    for (let s = 6; s < 12; s++) assert.ok(gercek[s + 1] > gercek[s], `${GUN_ADLARI[g]} gerçekleşen ${s}`);
+    for (let s = 12; s < gercek.length - 1 && s < 18; s++) assert.ok(gercek[s + 1] < gercek[s], `${GUN_ADLARI[g]} gerçekleşen ${s}`);
   }
 });
 
@@ -86,7 +109,7 @@ test("sapmalar gerçekçi ve iki yönlü: kırıntı fark yok (ya eşit ya en az
   }
 });
 
-test("teslim günü (üretim programı): 24 saat; program aralığın içinde ve EAK'ın altında", () => {
+test("teslim günü (üretim programı): 24 saat; program aralığın içinde ve EAK'ın altında; EAK temiz santral düzeyinde (%95–100)", () => {
   const gun = teslimGunu();
   assert.equal(TESLIM_GUNU, BUGUN + 1);
   assert.deepEqual(gun.map((s) => s.saat), Array.from({ length: 24 }, (_, i) => i));
@@ -97,12 +120,16 @@ test("teslim günü (üretim programı): 24 saat; program aralığın içinde ve
     assert.equal(s.eak, EAK_ORANI);
   });
   assert.ok(EAK_ORANI > Math.max(...gun.map((s) => s.iyimser)) && EAK_ORANI <= 1, "EAK tek düz sınır: programın üstünde, kurulu gücün altında");
+  assert.ok(EAK_ORANI >= 0.95, `EAK ${EAK_ORANI}: eksiksiz çalışan santralde emre amade kapasite kurulu gücün hemen altındadır`);
+  assert.ok(EAK_ORANI > Math.max(...ACIK_GOK), "en berrak günün açık gök tavanı da EAK'ın altında: iyimser sınır hiçbir gün EAK'ı aşamaz");
+  // EAK hava durumundan bağımsız: gece saatinde de aynı değer (program sıfır olsa da santral emre amade)
+  assert.equal(new Set(gun.map((s) => s.eak)).size, 1);
   // aralık iki yöne de açık: tepe saatinde program hem alt hem üst sınırdan ayrışır
   const tepe = gun[12];
   assert.ok(tepe.program - tepe.kotumser >= 0.04 && tepe.iyimser - tepe.program >= 0.03, `${tepe.kotumser} / ${tepe.program} / ${tepe.iyimser}`);
 });
 
-test("uzlaştırma günü (program ve gerçekleşen): on beş saat; 11:00–13:00 eksik, 14:00–16:00 fazla üretim; fark = gerçekleşen − program", () => {
+test("uzlaştırma günü (program ve gerçekleşen): on beş saat; 09:00–11:00 eksik, 14:00–16:00 fazla üretim; fark = gerçekleşen − program", () => {
   const gun = uzlastirmaGunu();
   assert.equal(UZLASTIRMA_GUNU, BUGUN - 1);
   assert.deepEqual(gun.map((s) => s.saat), Array.from({ length: 15 }, (_, i) => i + UZLASTIRMA_SAATLERI[0]));
@@ -110,9 +137,14 @@ test("uzlaştırma günü (program ve gerçekleşen): on beş saat; 11:00–13:0
     assert.ok(Math.abs(s.fark - (s.gercek - s.program)) < 1e-9, `saat ${s.saat}`);
     assert.equal(s.yon, s.fark < 0 ? "eksik" : s.fark > 0 ? "fazla" : "esit", `saat ${s.saat}`);
   }
-  assert.deepEqual(gun.filter((s) => s.yon === "eksik").map((s) => s.saat), [11, 12]);
+  assert.deepEqual(gun.filter((s) => s.yon === "eksik").map((s) => s.saat), [9, 10]);
   assert.deepEqual(gun.filter((s) => s.yon === "fazla").map((s) => s.saat), [14, 15]);
   for (const s of gun.filter((x) => x.yon !== "esit")) assert.ok(Math.abs(s.fark) >= 0.04, `saat ${s.saat}: fark çizimde seçilir (${s.fark})`);
-  // en büyük eksik üretim öğlen diliminde: bekleme sırasında şeridin ve kalem kartlarının durduğu saat
-  assert.equal(gun.reduce((a, b) => (b.fark < a.fark ? b : a)).saat, 12);
+  // en büyük eksik üretim 10:00 diliminde: bekleme sırasında şeridin ve kalem kartlarının durduğu saat
+  assert.equal(gun.reduce((a, b) => (b.fark < a.fark ? b : a)).saat, 10);
+  // sapmalar öğlen diliminin iki yanında: programın da gerçekleşenin de tepesi 12:00 sütunu
+  assert.equal(gun.reduce((a, b) => (b.gercek > a.gercek ? b : a)).saat, 12);
+  assert.equal(gun.reduce((a, b) => (b.program > a.program ? b : a)).saat, 12);
+  // pencerenin iki ucu gece: ilk iki ve son iki dilim sıfır (gün doğumu ve batımı grafiğin içinde)
+  assert.deepEqual([gun[0], gun[1], gun[13], gun[14]].map((s) => s.program + s.gercek), [0, 0, 0, 0]);
 });

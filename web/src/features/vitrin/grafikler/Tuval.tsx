@@ -14,8 +14,12 @@ export const ORNEK = "Örnek santral görünümü";
 export const TEMSILI_NOT = "Temsili gündür; gerçek santral verisi değildir.";
 
 const Y_ISARET = [0, 25, 50, 75, 100] as const;
+/** Eksen işaretleri saat diliminin başlangıç sınırıdır: «12:00» işareti [12:00, 13:00) diliminin sol kenarındadır. */
 const PROGRAM_SAATLERI = [0, 6, 12, 18] as const;
 const SAPMA_SAATLERI = [6, 9, 12, 15, 18] as const;
+/** Dar tuvalde gizlenen ara işaretler (06 · 12 · 18 kalır); en dar tuvalde son işaretin yazısı da sığmaz, çizgisi kalır. */
+const SAPMA_ARA = new Set<number>([9, 15]);
+const SAPMA_SON = SAPMA_SAATLERI[SAPMA_SAATLERI.length - 1];
 
 const ANLATIM: Record<GorunumModeli["tur"], string> = {
   tahmin: "Saatlik tahmin ve aralık grafiği. Şimdi çizgisinin solunda gerçekleşen üretim, sağında tahmin ve iyimser–kötümser aralık çizilir.",
@@ -56,8 +60,9 @@ function Eksen({ model }: { model: GorunumModeli }) {
   if (model.tur === "program") {
     return <div className="vt-xeksen vt-xeksen--4" aria-hidden="true">{PROGRAM_SAATLERI.map((s) => <span key={s}>{saatAdi(s)}</span>)}</div>;
   }
+  // her işaret, adını taşıyan saat diliminin BAŞLANGIÇ sınırındadır (program grafiğiyle aynı kural): 12:00 işareti 12:00–13:00 sütununun sol kenarı
   const ilk = model.saatler[0].saat;
-  return <div className="vt-xeksen vt-xeksen--15" aria-hidden="true">{SAPMA_SAATLERI.map((s) => <span key={s} className={`vt-kol--${s - ilk + 1}`}>{saatAdi(s)}</span>)}</div>;
+  return <div className="vt-xeksen vt-xeksen--15" aria-hidden="true">{SAPMA_SAATLERI.map((s) => <span key={s} className={`vt-kol--${s - ilk + 1}${SAPMA_ARA.has(s) ? " vt-xeksen__ara" : s === SAPMA_SON ? " vt-xeksen__son" : ""}`}>{saatAdi(s)}</span>)}</div>;
 }
 
 /** Sütun grafiğinin iki fark rengi (şeritte yalnız etkin saatin farkı görünür; lejant iki yönü de adlandırır). */
@@ -90,7 +95,7 @@ export function Tuval({ model, canli, kimlik, lejant }: { model: GorunumModeli; 
           {model.tur === "program" && <ProgramCizim model={model} durum={durum} aktif={aktif} kimlik={kimlik} />}
           {model.tur === "sapma" && <SapmaCizim model={model} durum={durum} aktif={aktif} />}
           {model.tur === "tahmin" && <span className={`vt-simdi vt-simdi--${model.duzen}`}>Şimdi</span>}
-          {model.tur === "program" && <span className="vt-sinir-et vt-y--90">EAK</span>}
+          {model.tur === "program" && <span className="vt-sinir-et vt-y--96">EAK</span>}
         </div>
         <Eksen model={model} />
       </div>
@@ -102,7 +107,7 @@ export function Tuval({ model, canli, kimlik, lejant }: { model: GorunumModeli; 
 /** Ürün panosundaki canlı grafik: ekrana girince boş tuvalden akar. `alt`, etkin saate bağlı pano içeriğidir
  *  (özet tablosu, kalem kartları): etkin saat ve taranıp taranmadığı verilir. */
 export function CanliGrafik({ model, kimlik, lejant, alt }: { model: GorunumModeli; kimlik: string; lejant?: ReactNode; alt?: (aktif: number, durum: OynatmaDurumu) => ReactNode }) {
-  const canli = useCanliOynatma({ adet: model.adet, odak: model.odak, sayfa: model.sayfa, ortala: model.ortala, baslangic: "bas" });
+  const canli = useCanliOynatma({ gorunum: model, baslangic: "bas" });
   return (
     <>
       <Tuval model={model} canli={canli} kimlik={kimlik} lejant={lejant} />
