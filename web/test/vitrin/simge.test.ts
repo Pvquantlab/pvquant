@@ -1,7 +1,9 @@
-// Vitrin simge dili (Ikon.tsx): tek modül, 24 birim ızgara, her boyda 1,5 px çizgi, tek tonlu yüzey, kare rozet.
-// GERÇEK bileşenler Node'da çizilir; kalınlık ve renk yalnız CSS'ten gelir, klişe metaforlar geri dönemez.
+// Vitrin simge dili (Ikon.tsx): tek aile (Tabler Icons 3.64.0, MIT), tek ızgara, tek ağırlık, nötr kare rozet.
+// GERÇEK bileşenler Node'da çizilir. Yol verisi resmî dosyalardan alınmıştır; aşağıdaki özetler o dosyalardan hesaplandı:
+// bir yol elle değiştirilirse ya da aile dışından simge eklenirse test kırılır.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { register } from "node:module";
 register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);
@@ -17,11 +19,24 @@ const { Hero } = await import("../../src/features/vitrin/Hero.tsx");
 const KOK = new URL("../../src/features/vitrin/", import.meta.url);
 const oku = (ad: string) => readFileSync(new URL(ad, KOK), "utf8");
 const css = oku("vitrin.css").replace(/\/\*[\s\S]*?\*\//g, "");
+const kaynak = oku("Ikon.tsx");
 type IkonAdi = Parameters<typeof Ikon>[0]["ad"];
 /** Modüldeki simge adları: çizim tablosunun anahtarları (kaynaktan okunur; bileşen dosyası yalnız bileşen dışa verir). */
-const IKON_ADLARI = [...oku("Ikon.tsx").matchAll(/^ {2}(\w+): </gm)].map((m) => m[1]) as IkonAdi[];
+const IKON_ADLARI = [...kaynak.matchAll(/^ {2}(\w+): \[/gm)].map((m) => m[1]) as IkonAdi[];
 const ciz = (ad: IkonAdi) => renderToStaticMarkup(createElement(Ikon, { ad }));
+const yollar = (ad: IkonAdi) => [...ciz(ad).matchAll(/<path d="([^"]+)"><\/path>/g)].map((m) => m[1]);
 const say = (html: string, parca: string) => html.split(parca).length - 1;
+
+/** Simge → [özgün Tabler adı, resmî yol verisinin özeti (sha256, ilk 16 hane; yollar «|» ile birleştirilir), yol sayısı]. */
+const RESMI: Record<string, [string, string, number]> = {
+  tahmin: ["chart-line", "92b0f9fc843f70de", 2], aralik: ["arrows-vertical", "215c715c39ae9496", 3], program: ["calendar-event", "2758a4597ec0ad77", 5],
+  uzlastirma: ["scale", "06c701616acf8c24", 5], rapor: ["file-text", "8cb0ddc118759496", 5], kalibrasyon: ["gauge", "8e4096c8e0674c40", 4],
+  kayit: ["clipboard-list", "147d08547cf2e595", 6], kural: ["gavel", "63916a368a2811fd", 5], alarm: ["bell", "08d55a85f7872b14", 2],
+  kurulum: ["plug", "1d9f66da88053d49", 4], veri: ["lock", "b171ff8532640571", 3], disaAktar: ["download", "0d3101bf98bc6fcc", 3],
+  guncelleme: ["refresh", "edc4e013022118ea", 2], teslim: ["file-check", "d4adcd1efdd6947f", 3], seviye: ["adjustments-horizontal", "25daa7e944328362", 9],
+  nobet: ["activity", "406523de6f6794c5", 1], finans: ["chart-bar", "c3093dad48f84688", 4], lisansli: ["solar-panel", "9d9eabbcf36559c5", 6],
+  lisanssiz: ["building-factory-2", "d058d48a4e5ba71f", 5], gunes: ["sun", "b69401282095eb7d", 2], asagi: ["chevron-down", "45c0952a29df0533", 1],
+};
 
 /** Yolun ÜSTÜNDEKİ noktalar (mutlak koordinat): doğru parçalarının uçları, eğri ve yayların sık örnekleri. */
 function yolNoktalari(d: string): [number, number][] {
@@ -68,121 +83,120 @@ function yolNoktalari(d: string): [number, number][] {
   return noktalar;
 }
 
-test("simge modülü: yirmi simge tek ızgarada; süs olarak işaretli; kalınlık, renk ve stil çizimde yazılmaz", () => {
-  assert.equal(IKON_ADLARI.length, 20);
-  assert.equal(new Set(IKON_ADLARI).size, 20);
+test("simge modülü: 21 simge tek aileden; yol verisi resmî dosyayla aynı; kalınlık, renk ve stil çizimde yazılmaz", () => {
+  assert.deepEqual([...IKON_ADLARI].sort(), Object.keys(RESMI).sort());
+  assert.equal(new Set(IKON_ADLARI).size, 21);
   for (const ad of IKON_ADLARI) {
-    const html = ciz(ad);
-    assert.match(html, /^<svg class="vt-ikon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">/, ad);
-    assert.doesNotMatch(html, /style=|stroke-width|stroke=|fill=|opacity=|transform=|<line |<polyline|<polygon|<g[ >]|<defs|<title/, `${ad}: görünüm yalnız CSS'ten gelir`);
+    const html = ciz(ad), [tabler, ozet, adet] = RESMI[ad];
+    // kök: süs olarak işaretli, 24 birim ızgara; içerik yalnız yol (ek nitelik, grup, başlık, satır içi stil yok)
+    assert.match(html, /^<svg class="vt-ikon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">(?:<path d="[^"]+"><\/path>)+<\/svg>$/, ad);
     assert.doesNotMatch(html, /NaN|undefined/, ad);
-    // sınıflar: yalnız ton yüzeyi ve dolu nokta
-    for (const s of html.matchAll(/class="([^"]+)"/g)) assert.ok(["vt-ikon", "vt-ikon__ton", "vt-ikon__dolu"].includes(s[1]), `${ad}: ${s[1]}`);
-    // iki ton: anlamı taşıyan yüzey çizgiden ÖNCE çizilir (çizgi üstte kalır); yön oku tek çizgidir
-    const ton = say(html, 'class="vt-ikon__ton"');
-    if (ad === "asagi") assert.equal(ton, 0);
-    else {
-      assert.ok(ton >= 1, `${ad}: ton yüzeyi yok`);
-      assert.match(html, /^<svg[^>]*><(?:path|rect|circle) class="vt-ikon__ton"/, `${ad}: ton yüzeyi ilk öğe`);
-      const sonTon = html.lastIndexOf('class="vt-ikon__ton"'), ilkCizgi = html.search(/<(?:path|rect|circle) (?!class="vt-ikon__ton")/);
-      assert.ok(sonTon < ilkCizgi, `${ad}: ton yüzeyleri çizgilerden önce`);
-    }
-    // ızgara: bütün noktalar 2 birim güvenli kenarın içinde, en ince adım çeyrek birim (0,05 hassasiyet: yay uçları)
-    const noktalar: [number, number][] = [];
-    for (const y of html.matchAll(/ d="([^"]+)"/g)) noktalar.push(...yolNoktalari(y[1]));
-    for (const r of html.matchAll(/<rect[^>]* x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)) noktalar.push([+r[1], +r[2]], [+r[1] + +r[3], +r[2] + +r[4]]);
-    for (const c of html.matchAll(/cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)) noktalar.push([+c[1] - +c[3], +c[2] - +c[3]], [+c[1] + +c[3], +c[2] + +c[3]]);
-    assert.ok(noktalar.length >= 3, `${ad}: çizim boş`);
-    for (const [x, y] of noktalar) assert.ok(x >= 2 - 1e-6 && x <= 22 + 1e-6 && y >= 2 - 1e-6 && y <= 22 + 1e-6, `${ad}: (${x}, ${y}) güvenli alanın dışında`);
-    // optik denge: çizim ızgaranın ortasında durur ve alanın çoğunu kullanır
+    // resmî yol: sayısı ve özeti dosyadakiyle aynı (elle düzeltme, kırpma, birleştirme yok)
+    const d = yollar(ad);
+    assert.equal(d.length, adet, `${ad}: yol sayısı`);
+    assert.equal(createHash("sha256").update(d.join("|")).digest("hex").slice(0, 16), ozet, `${ad}: yol verisi Tabler «${tabler}» dosyasından farklı`);
+    assert.ok(new RegExp(`Tabler \`${tabler}\`\\. \\*/\\n {2}${ad}: \\[`).test(kaynak), `${ad}: özgün ad (${tabler}) yorumda yazılı`);
+    // ızgara: çizim 24 birimlik karenin içinde ve ortasında, alanın çoğunu kullanır
+    const noktalar = d.flatMap(yolNoktalari);
     const xs = noktalar.map((n) => n[0]), ys = noktalar.map((n) => n[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    assert.ok(x0 >= 2 - 1e-6 && x1 <= 22 + 1e-6 && y0 >= 2 - 1e-6 && y1 <= 22 + 1e-6, `${ad}: (${x0}–${x1}, ${y0}–${y1}) güvenli alanın dışında`);
     if (ad !== "asagi") {
-      assert.ok(Math.abs((x0 + x1) / 2 - 12) <= 1 && Math.abs((y0 + y1) / 2 - 12) <= 1, `${ad}: merkez (${(x0 + x1) / 2}, ${(y0 + y1) / 2})`);
+      assert.ok(Math.abs((x0 + x1) / 2 - 12) <= 1 && Math.abs((y0 + y1) / 2 - 12) <= 1.5, `${ad}: merkez (${(x0 + x1) / 2}, ${(y0 + y1) / 2})`);
       assert.ok(Math.max(x1 - x0, y1 - y0) >= 16, `${ad}: çizim küçük (${x1 - x0} × ${y1 - y0})`);
     }
   }
+  // aynı çizim iki ada verilmez
+  assert.equal(new Set(IKON_ADLARI.map((ad) => yollar(ad).join("|"))).size, 21);
 });
 
-test("çizgi ağırlığı tek yerde: her boyda 1,5 px; başka hiçbir simge kuralı kalınlık yazmaz", () => {
-  assert.match(css, /\.vt-ikon \{ width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1\.5; stroke-linecap: round; stroke-linejoin: round; \}/);
-  assert.match(css, /\.vt-ikon \* \{ vector-effect: non-scaling-stroke; \}/, "kalınlık ölçekle değişmez: 18, 20, 24 ve 28 px'te aynı ağırlık");
-  assert.match(css, /\.vt-ikon__ton \{ fill: currentColor; stroke: none; opacity: \.26; \}/);
-  assert.match(css, /\.vt-ikon__dolu \{ fill: currentColor; stroke: none; \}/);
+test("kaynak ve lisans: aile, sürüm ve MIT bildirimi modülde yazılı; elle çizim katmanı kalmadı", () => {
+  assert.match(kaynak, /Tabler Icons ailesindendir \(sürüm 3\.64\.0, «outline» takımı\)/);
+  assert.match(kaynak, /Tabler Icons — MIT License — Copyright \(c\) 2020-2026 Paweł Kuna/);
+  assert.match(kaynak, /The above copyright notice\s+\*?\s*and this permission notice shall be included in all copies or substantial portions of the Software\./);
+  // önceki turun elle çizilmiş iki tonlu katmanı ve şekil öğeleri geri gelmez
+  assert.doesNotMatch(kaynak, /vt-ikon__ton|vt-ikon__dolu|<circle|<rect|<line|<polyline|<polygon/);
+  assert.doesNotMatch(css, /vt-ikon__ton|vt-ikon__dolu|--vt-gunes-acik|#FCEBD0/i, "tonlu dolgu ve şeftali rozet zemini kaldırıldı");
+  for (const [ne, eski] of [
+    ["elle çizilmiş dosya + basamak + mühür", "v-2.25h2.25V9h2.5v3.25h1.25"], ["elle çizilmiş bant + hedef halkası", "M3 5h18M3 19h18"],
+    ["elle çizilmiş dağılım eğrisi", "M8 10.5v9.75M12 5v15.25"], ["panel + iletim direği", "M19 3l-2 17.5"], ["çatı modüllü yapı", "M5.5 10.5 7.25 6h4L9.5 10.5"],
+    ["ev", "M3 11 12 3l9 8"], ["dört ince çubuk", "M4 21V10M10 21V4M16 21v-8"], ["borsa oku", "M3 17 9 11l4 4 8-8"],
+  ] as const) assert.ok(!kaynak.includes(eski), `${ne} çizimi geri gelmiş`);
+  // çalışma zamanı bağımlılığı eklenmedi: simge ailesi paket olarak yüklenmez
+  const paket = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  for (const ad of Object.keys({ ...paket.dependencies, ...paket.devDependencies })) assert.doesNotMatch(ad, /tabler|phosphor|lucide|carbon\/icons|heroicons|react-icons/, ad);
+});
+
+test("çizgi ağırlığı tek yerde: ailenin kendi ölçüsü (24 birimde 2); başka hiçbir simge kuralı kalınlık yazmaz", () => {
+  assert.match(css, /\.vt-ikon \{ width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; \}/);
   for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
     const secici = m[1].trim();
-    if (secici === ".vt-ikon" || secici === ".vt-ikon *" || !/ikon|karo|simge|__ok\b|vt-dosya/.test(secici)) continue;
-    assert.doesNotMatch(m[2], /stroke-width|vector-effect|stroke: (?!none)/, `${secici}: simge kalınlığı ve rengi yalnız .vt-ikon'da`);
+    if (secici === ".vt-ikon" || !/ikon|karo|simge|__ok\b|vt-dosya/.test(secici)) continue;
+    assert.doesNotMatch(m[2], /stroke-width|vector-effect|stroke: (?!none)/, `${secici}: simge kalınlığı ve çizgi rengi yalnız .vt-ikon'da; çizim ailenin oranıyla ölçeklenir`);
   }
-  // çizimi kendi kalınlığıyla gelen tek simge yok: boyut değiştiren kurallar yalnız genişlik / yükseklik yazar
+  // okuma boyutları: menü ve hero 24 px (çizgi tam 2 px), kart rozeti 28 px, dosya satırı ve SSS oku 20 px, menü oku 16 px
   assert.match(css, /\.vt-simge-karo \.vt-ikon \{ width: 28px; height: 28px; \}/);
-  assert.match(css, /\.vt-mega__ikon \.vt-ikon \{ width: 20px; height: 20px; \}/);
-  assert.doesNotMatch(css, /\.vt-karo \.vt-ikon/, "hero karosunda simge 24 px (1 : 1) çizilir");
+  assert.doesNotMatch(css, /\.vt-mega__ikon \.vt-ikon|\.vt-karo \.vt-ikon/, "menü rozetinde ve hero karosunda simge 24 px (1 : 1) çizilir");
+  assert.match(css, /\.vt-dosya \.vt-ikon \{ flex: none; width: 20px; height: 20px; color: var\(--vt-murekkep\); \}/);
+  assert.match(css, /\.vt-sss__ok \{ flex: none; width: 20px; height: 20px; color: var\(--vt-turuncu\);/);
+  assert.match(css, /\.vt-nav__ok \{ width: 16px; height: 16px;/);
+  // 20 px altında simge yok (menü oku hariç): küçük boyutta ayrıntı birbirine girmez
+  for (const m of css.matchAll(/([^{}]+\.vt-ikon)\s*\{[^}]*width: (\d+)px/g)) assert.ok(Number(m[2]) >= 20, `${m[1].trim()}: ${m[2]} px`);
 });
 
-test("kare rozet: 44 × 44 sıcak tonlu karo, köşe 8; menü rozeti aynı dilin küçüğü; simge rengi rozette okunur", () => {
-  assert.match(css, /\.vt-simge-karo \{ flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var\(--vt-gunes-acik\); color: var\(--vt-turuncu\); \}/);
-  assert.match(css, /\.vt-mega__ikon \{[^}]*width: 32px; height: 32px; border-radius: 6px; background: var\(--vt-gunes-acik\); color: var\(--vt-turuncu\); \}/);
-  assert.match(css, /\.vt-karo \{[^}]*width: 44px; height: 44px; border-radius: 8px;/, "hero karosu aynı ölçü ve köşe");
+test("rozet: koyu lacivert simge, nötr zeminli ince kenarlı kare; şeftali zemin ve turuncu simge yok; kontrast ölçülü", () => {
+  assert.match(css, /\.vt-simge-karo \{ flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var\(--vt-cizgi\); border-radius: 8px; background: var\(--vt-beyaz\); color: var\(--vt-murekkep\); \}/);
+  assert.match(css, /\.vt-kart--beyaz \.vt-simge-karo \{ background: var\(--vt-bej\); \}/, "beyaz kartta rozet taş rengi, taş rengi kartta beyaz");
+  assert.match(css, /\.vt-mega__ikon \{ flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var\(--vt-cizgi\); border-radius: 6px; background: var\(--vt-bej\); color: var\(--vt-murekkep\); \}/);
+  assert.match(css, /\.vt-mega__oge:hover \.vt-mega__ikon \{ background: var\(--vt-beyaz\); \}/, "üzerine gelince satır taş rengi, rozet beyaz: rozet kaybolmaz");
+  assert.match(css, /\.vt-karo \{[^}]*width: 44px; height: 44px; border-radius: 8px; background: linear-gradient\(135deg, #F7A823 0%, #E8590C 100%\); color: var\(--vt-murekkep\); \}/, "hero karosunda simge lacivert");
   const jeton = (ad: string) => new RegExp(`${ad}: (#[0-9A-Fa-f]{6})`).exec(css)![1];
   const isik = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const kontrast = (a: string, b: string) => { const [u, v] = [isik(a), isik(b)].sort((p, q) => q - p); return (u + 0.05) / (v + 0.05); };
-  assert.ok(kontrast(jeton("--vt-turuncu"), jeton("--vt-gunes-acik")) >= 4.5, `simge / rozet ${kontrast(jeton("--vt-turuncu"), jeton("--vt-gunes-acik"))}`);
+  const simge = jeton("--vt-murekkep");
+  // içerik rozetleri: metin ölçütü (4,5 : 1) fazlasıyla; hero karosu: gradyanın iki ucunda da grafik ölçütünün (3 : 1) üstünde
+  for (const zemin of [jeton("--vt-beyaz"), jeton("--vt-bej")]) assert.ok(kontrast(simge, zemin) >= 7, `simge / rozet ${kontrast(simge, zemin)}`);
+  for (const zemin of ["#F7A823", "#E8590C"]) {
+    assert.ok(kontrast(simge, zemin) >= 4, `simge / hero karosu ${zemin}: ${kontrast(simge, zemin)}`);
+    assert.ok(kontrast("#FFFFFF", zemin) < kontrast(simge, zemin), "beyaz simge aynı zeminde daha zayıftı");
+  }
   const html = renderToStaticMarkup(createElement(IkonKaro, { ad: "nobet", sinif: "vt-kart__ikon" }));
   assert.match(html, /^<span class="vt-simge-karo vt-kart__ikon"><svg class="vt-ikon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">/);
 });
 
-test("kullanım alanları: altı kart, altı ayrı enerji simgesi, her biri rozet içinde ve başlığın solunda", () => {
+test("kullanım alanları: altı kart, altı ayrı tek silüet; rozet içinde ve başlığın solunda; menü aynı simgeleri kullanır", () => {
   const html = renderToStaticMarkup(createElement(KullanimAlanlari));
-  const kaynak = oku("KullanimAlanlari.tsx");
   const beklenen = [["teslim", "Program teslimi"], ["seviye", "Gün öncesi seviye seçimi"], ["nobet", "Operasyon nöbeti"], ["finans", "Finansman ön değerlendirmesi"], ["lisansli", "Lisanslı GES"], ["lisanssiz", "Lisanssız GES"]] as const;
-  assert.deepEqual([...kaynak.matchAll(/^\s*\{ ikon: "(\w+)", ad: "([^"]+)"/gm)].map((m) => [m[1], m[2]]), beklenen);
+  assert.deepEqual([...oku("KullanimAlanlari.tsx").matchAll(/^\s*\{ ikon: "(\w+)", ad: "([^"]+)"/gm)].map((m) => [m[1], m[2]]), beklenen);
   assert.equal(say(html, '<div class="vt-kart__ust"><span class="vt-simge-karo vt-kart__ikon"><svg class="vt-ikon"'), 6);
   for (const [ikon, ad] of beklenen) {
     const svg = ciz(ikon).replace(/^<svg[^>]*>/, "");
     assert.ok(html.includes(`${svg}</span><h3 class="vt-kart__ad">${ad}</h3>`), `${ad}: ${ikon} simgesi başlığın solunda`);
   }
-  // altı simge birbirinden ve genel amaçlı simgelerden farklıdır
-  assert.equal(new Set(beklenen.map(([ikon]) => ciz(ikon))).size, 6);
-});
-
-test("klişe metaforlar geri dönmez: ev, boş saat, dört ince çubuk, borsa oku çizimleri modülde yok", () => {
-  const kaynak = oku("Ikon.tsx");
-  for (const [ne, eski] of [
-    ["ev (lisanssız GES)", "M3 11 12 3l9 8"], ["boş saat (operasyon nöbeti)", 'r="9"'], ["saat akrebi", "M12 7v5l3.5 2"],
-    ["dört ince çubuk (finansman)", "M4 21V10M10 21V4M16 21v-8"], ["borsa oku (seviye seçimi)", "M3 17 9 11l4 4 8-8"], ["aralık çubukları", "M7 13v4M11 7v7M15 4v7M19 9v6"],
-  ] as const) assert.ok(!kaynak.includes(eski), `${ne} çizimi geri gelmiş`);
-  // yeni metaforların ayırt edici parçaları yerinde
-  const parca = (ad: IkonAdi, d: string, ne: string) => assert.ok(ciz(ad).includes(d), `${ad}: ${ne}`);
-  parca("teslim", "v-2.25h2.25V9h2.5v3.25h1.25", "saatlik basamak");
-  parca("teslim", "m15.5 17.5 1.5 1.5 2.5-2.5", "onay imi");
-  parca("seviye", "M3 5h18M3 19h18", "üst ve alt sınır");
-  parca("seviye", '<circle cx="12" cy="10" r="3">', "hedef halkası");
-  parca("nobet", "M8 12h1.75l1.5-3 1.75 5.5 1.25-2.5H16", "izleme nabzı");
-  parca("finans", "M8 10.5v9.75M12 5v15.25", "P90 ve P50 çizgileri");
-  parca("lisansli", "M19 3l-2 17.5M19 3l2 17.5M16 7.5h6M16.5 12h5", "iletim direği");
-  parca("lisanssiz", "M5.5 10.5 7.25 6h4L9.5 10.5", "çatıdaki PV modülü");
+  // hedef yön: onaylı dosya, yatay kaydırıcı, izleme nabzı, sütun grafiği, tek güneş paneli, sanayi tesisi
+  assert.deepEqual(beklenen.map(([ikon]) => RESMI[ikon][0]), ["file-check", "adjustments-horizontal", "activity", "chart-bar", "solar-panel", "building-factory-2"]);
+  const ust = oku("UstCubuk.tsx");
+  for (const [ikon, ad] of beklenen) assert.match(ust, new RegExp(`ad: "${ad}"[^}]*ikon: "${ikon}"`), ad);
 });
 
 test("dil birliği: bütün kart simgeleri rozetten geçer; hero karoları ve menü aynı modülü kullanır; başka SVG simgesi yok", () => {
   for (const [Bilesen, adet] of [[NedenPvquant, 8], [TurkiyePiyasasi, 5]] as const) {
     const html = renderToStaticMarkup(createElement(Bilesen));
     assert.equal(say(html, '<span class="vt-simge-karo vt-kart__ikon"><svg class="vt-ikon"'), adet);
+    // bir bölümde aynı simge iki kartta kullanılmaz
+    assert.equal(new Set([...html.matchAll(/<span class="vt-simge-karo vt-kart__ikon">(<svg.*?<\/svg>)/g)].map((m) => m[1])).size, adet);
   }
+  assert.match(oku("TurkiyePiyasasi.tsx"), /\{ ikon: "guncelleme", ad: "Gün içi güncelleme"/);
   const hero = renderToStaticMarkup(createElement(Hero));
   assert.equal([...hero.matchAll(/<span class="vt-karo vt-karo--\d"><svg class="vt-ikon" viewBox="0 0 24 24"/g)].length, 4);
-  const ust = oku("UstCubuk.tsx");
-  assert.match(ust, /ad: "Program teslimi"[^}]*ikon: "teslim"/);
-  for (const [ad, ikon] of [["Gün öncesi seviye seçimi", "seviye"], ["Operasyon nöbeti", "nobet"], ["Finansman ön değerlendirmesi", "finans"], ["Lisanslı GES", "lisansli"], ["Lisanssız GES", "lisanssiz"]])
-    assert.match(ust, new RegExp(`ad: "${ad}"[^}]*ikon: "${ikon}"`), ad);
   // çıplak kart simgesi kalmadı; simge çizimi yalnız Ikon.tsx'te (grafik tuvali ve marka işareti ayrı katmandır)
   for (const ad of readdirSync(KOK).filter((d) => d.endsWith(".tsx"))) {
-    const kaynak = oku(ad);
-    assert.doesNotMatch(kaynak, /<Ikon [^>]*sinif="vt-kart__ikon"/, `${ad}: rozetsiz kart simgesi`);
-    if (ad !== "Ikon.tsx" && ad !== "GunesLogo.tsx") assert.doesNotMatch(kaynak, /<svg|<path /, `${ad}: modül dışında simge çizimi`);
+    const dosya = oku(ad);
+    assert.doesNotMatch(dosya, /<Ikon [^>]*sinif="vt-kart__ikon"/, `${ad}: rozetsiz kart simgesi`);
+    if (ad !== "Ikon.tsx" && ad !== "GunesLogo.tsx") assert.doesNotMatch(dosya, /<svg|<path /, `${ad}: modül dışında simge çizimi`);
   }
   // kullanılmayan simge yok: modüldeki her ad bir bileşende geçer
   const hepsi = readdirSync(KOK).filter((d) => d.endsWith(".tsx") && d !== "Ikon.tsx").map(oku).join("\n");

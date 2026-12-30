@@ -20,7 +20,7 @@ const KARTLAR: readonly { ikon: IkonAdi; ad: string; etiket: string; metin: stri
   { ikon: "alarm", ad: "Alarm kuralları", etiket: "Gece ve gündüz",
     metin: `Gece ekran başında kimse yokken kurallar izler: ${ALARM_VARSAYILAN} kural varsayılan, ${ALARM_SECILEBILIR} kural santralinize göre açılır. Sabah açık alarmlar ve günün doğruluk sonucu hazırdır.`,
     kunye: ["veri", "program hazırlığı", "performans"] },
-  { ikon: "aralik", ad: "Gün içi güncelleme", etiket: "Sabah hesabından itibaren",
+  { ikon: "guncelleme", ad: "Gün içi güncelleme", etiket: "Sabah hesabından itibaren",
     metin: "İyimser–kötümser aralık gün içinde güncellendikçe önceki hâlleri kayıtta kalır; gün içi piyasa revizyon penceresi panelde gösterilir.",
     kunye: ["iyimser–kötümser", "gün içi güncelleme", "önceki hâller kayıtta"] },
 ];
