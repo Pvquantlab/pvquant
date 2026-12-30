@@ -37,7 +37,7 @@ const PANELLER: readonly Panel[] = [
   {
     ad: "Kullanım alanları", alt: ["Kullanım alanlarının tamamı", "#kullanim"], gruplar: [
       { ad: "İşe göre", ogeler: [
-        { ad: "Program teslimi", aciklama: "KGÜP ve EAK bildirimi bir gün önce hazır", hedef: "#kullanim", ikon: "program" },
+        { ad: "Program teslimi", aciklama: "KGÜP ve EAK bildirimi bir gün önce hazır", hedef: "#kullanim", ikon: "teslim" },
         { ad: "Gün öncesi seviye seçimi", aciklama: "Seviyeyi iyimser–kötümser aralıktan siz seçersiniz", hedef: "#kullanim", ikon: "seviye" },
         { ad: "Operasyon nöbeti", aciklama: "Gece kurallar izler; sabah alarmlar ve sonuç hazır", hedef: "#kullanim", ikon: "nobet" },
         { ad: "Finansman ön değerlendirmesi", aciklama: "Uzun dönem P50 / P90 üretim, belirsizlik kalemleriyle", hedef: "#kullanim", ikon: "finans" },
