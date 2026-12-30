@@ -47,7 +47,9 @@ def test_openmeteo_hatasi_jobs_log_error_ve_uyari_sinyali(monkeypatch):
     k = _Kayit()
     monkeypatch.setattr(w, "_tum_santraller", lambda: [PLANT])
     monkeypatch.setattr(w, "sistem_baglami", _baglam(k))
-    monkeypatch.setattr(ingest_service, "veri_ozeti", lambda t, p: {"son_ts": (SIMDI - dt.timedelta(days=2)).isoformat()})
+    # son ölçüm GERÇEK saate göre iki gün önce: iş tazelik eşiğini (60 gün) gerçek saatle sınar. Sabit SIMDI (01.11.2026) ile 30.12.2026'dan
+    # itibaren ölçüm 61 günlük sayılıp iş «atlandı» yazıyor, hata yoluna hiç girmiyordu (test tarihe bağlı kırılıyordu).
+    monkeypatch.setattr(ingest_service, "veri_ozeti", lambda t, p: {"son_ts": (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=2)).isoformat()})
 
     def _patla(t, p, hibrit=True):
         raise OpenMeteoError("archive-api 400: tarih aralığı arşivde yok")
