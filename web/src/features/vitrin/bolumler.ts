@@ -17,3 +17,13 @@ export const YONTEM_BOLUMLERI = [
   ["para", "Türkiye piyasası"],
   ["kvkk", "Veri güvenliği ve KVKK"],
 ] as const;
+
+/** /fiyatlandirma sayfasının çapaları (aynı kural). */
+export const FIYAT_BOLUMLERI = [
+  ["paketler", "Paketler"],
+  ["ek", "Eklenti ve hizmet"],
+  ["secici", "Paket seçici"],
+  ["karsilastirma", "Karşılaştırma"],
+  ["pilot", "Pilot"],
+  ["fiyat-sss", "Sorular"],
+] as const;

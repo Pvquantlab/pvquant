@@ -32,7 +32,7 @@ test("rapor vaadi: sayfa sayılı ya da PDF sözü yok; yalnız «Aylık dönem 
     assert.doesNotMatch(metin, /\d+ sayfa(lık)?/i, `${ad}: sayfa sayısı vaadi`);
   }
   assert.match(oku("UrunModulleri.tsx"), /"Aylık dönem raporu ve Excel \/ JSON çalışma dosyası"/);
-  assert.match(oku("UrunModulleri.tsx"), /Aylık dönem raporu panelden iner; saatlik seriler Excel ve JSON çalışma dosyası olarak dışa aktarılır\./);
+  assert.match(oku("UrunModulleri.tsx"), /Aylık dönem raporu panelden web sayfası olarak iner; saatlik seriler Excel ve JSON çalışma dosyası olarak dışa aktarılır\./);
 });
 
 /** Kapalı paketin işleri. JS /i Türkçe büyük harfi güvenle katlamaz: baş harfler açıkça yazılır. */
@@ -87,7 +87,7 @@ test("açık karne kapalı: yayın vaadi, gün sayacı, kimliksiz veri ucu, kili
   assert.match(d, /from "\.\/yontem-metni"/);
   assert.match(d, /\{KISA_TANIMLAR\.map\(/);
   assert.doesNotMatch(yorumsuz(d), /%|<table|durum\b/);
-  assert.match(d, /Doğruluk sonuçlarınız panelde, kendi santralinizin verisiyle ilk gece sınavından itibaren birikir\./);
+  assert.match(d, /Doğruluk sonuçlarınız panelde, kendi santralinizin verisiyle, gerçekleşen üretim geldikçe birikir\./);
 });
 
 test("bülten sınaması kayıttaki gibi: iki günlük bülten, 45 saatlik birim fiyat, en büyük fark 0,0043 TL", () => {
@@ -108,7 +108,7 @@ test("standart atfı yalnız teknik performans ölçütü bağlamında; finansma
   }
   const k = yorumsuz(oku("KullanimAlanlari.tsx"));
   const kart = (ad: string) => { const b = k.indexOf(`ad: "${ad}"`); return k.slice(b, k.indexOf("bag:", b)); };
-  assert.match(kart("Operasyon nöbeti"), /Performans oranı IEC\\u00a061724-\\u20601, kapasite sınaması ASTM\\u00a0E2848 tanımlarıyla izlenir\./);
+  assert.match(kart("Operasyon nöbeti"), /Düzlem ışınımı ölçümü olan santralde performans oranı IEC\\u00a061724-\\u20601 tanımıyla hesaplanır; kapasite sınaması ASTM\\u00a0E2848 tanımıyla, istek üzerine rapor olarak çıkar\./);
   assert.doesNotMatch(kart("Finansman ön değerlendirmesi"), atif, "finansman kartında standart atfı yok");
   assert.match(kart("Finansman ön değerlendirmesi"), /Ön değerlendirme içindir; bağımsız teknik danışman raporunun yerine geçmez\./);
   assert.equal((k.match(/61724/g) ?? []).length, 1);

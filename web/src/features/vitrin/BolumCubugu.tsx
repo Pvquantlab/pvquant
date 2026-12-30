@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { BOLUMLER, YONTEM_BOLUMLERI } from "./bolumler";
+import { BOLUMLER, YONTEM_BOLUMLERI, FIYAT_BOLUMLERI } from "./bolumler";
 import { CAGRI_KISA } from "./eylem";
+import type { Kip } from "./UstCubuk";
+
+/** Kipe göre çubuk: çapa listesi, künye adı ve künyenin hedefi. */
+const CUBUK = {
+  ana: { bolumler: BOLUMLER, ad: "Üretim tahmini", kunye: "#icerik" },
+  yontem: { bolumler: YONTEM_BOLUMLERI, ad: "Yöntem", kunye: "/yontem" },
+  fiyatlandirma: { bolumler: FIYAT_BOLUMLERI, ad: "Fiyatlandırma", kunye: "/fiyatlandirma" },
+} as const satisfies Record<Kip, { bolumler: readonly (readonly [string, string])[]; ad: string; kunye: string }>;
 
 /** Alt gezinme çubuğu (29.12.2026 Solargis katmanı): referansın ürün sayfalarındaki ikinci çubuk — beyaz, 52 px, altında
  *  1 px çizgi; solda sayfa künyesi (marka ve sayfa adı tek taban çizgisinde, bağlantılarla aynı dikey eksende), sağda bölüm çapaları ve çağrı. Üst çubuk kaydırınca gider; bu çubuk sayfanın üstüne
  *  yapışır (≥ 1024 px). Dar ekranda gizlenir: orada üst çubuk yapışıktır ve çapalar çekmecededir.
  *  Scroll-spy aktif bölümü turuncu işaretler. IO yoksa işaretleme yapılmaz ve çubuk düz bağlantı listesi gibi davranır. */
-export function BolumCubugu({ kip }: { kip: "ana" | "yontem" }) {
-  const bolumler = kip === "ana" ? BOLUMLER : YONTEM_BOLUMLERI;
+export function BolumCubugu({ kip }: { kip: Kip }) {
+  const { bolumler, ad, kunye } = CUBUK[kip];
   const [aktif, setAktif] = useState<string | null>(null);
   const kutu = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -35,14 +43,14 @@ export function BolumCubugu({ kip }: { kip: "ana" | "yontem" }) {
   return (
     <nav ref={kutu} className="vt-altnav" aria-label="Sayfa bölümleri">
       <div className="vt-kap vt-altnav__ic">
-        <a className="vt-altnav__kunye" href={kip === "ana" ? "#icerik" : "/yontem"}>
+        <a className="vt-altnav__kunye" href={kunye}>
           <span className="vt-altnav__ust">PVQuant</span>
-          <span className="vt-altnav__ad">{kip === "ana" ? "Üretim tahmini" : "Yöntem"}</span>
+          <span className="vt-altnav__ad">{ad}</span>
         </a>
         <ul role="list" className="vt-altnav__liste">
-          {bolumler.map(([id, ad]) => (
+          {bolumler.map(([id, bolumAdi]) => (
             <li key={id}>
-              <a className="vt-altnav__bag" href={`#${id}`} aria-current={aktif === id ? "true" : undefined}>{ad}</a>
+              <a className="vt-altnav__bag" href={`#${id}`} aria-current={aktif === id ? "true" : undefined}>{bolumAdi}</a>
             </li>
           ))}
           <li><a className="vt-altnav__bag vt-altnav__bag--eylem" href={kip === "ana" ? "#basla" : "/#basla"}>{CAGRI_KISA}</a></li>

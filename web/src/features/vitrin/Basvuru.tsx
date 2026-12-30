@@ -1,18 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { CAGRI } from "./eylem";
 import { ROLLER, olcekCoz } from "./basvuruAlan";
 import { Onay } from "./Ikon";
+import { kapsamCoz, kapsamEtiketleri, type Kapsam } from "./paket";
 
 /** Başvuru (29.12.2026 Solargis katmanı): referansın form bloğu — beyaz zeminde dar form sütunu (etiket üstte, tam genişlik
  *  girdi, ince çerçeve), sağda bej kartta «Başvurunca» listesi. Uç, bal küpü, alanlar ve durumlar değişmedi:
  *  /v1/vitrin/basvuru; dört alan (kurumsal e-posta, kuruluş adı, rol, santral sayısı / toplam MW); yeni alanlar isteğe bağlıdır.
- *  Liste yeni vaat taşımaz: beş madde de sayfada zaten yazılıdır (SSS, «Neden PVQuant», form notu). */
+ *  Liste yeni vaat taşımaz: beş madde de sayfada zaten yazılıdır (SSS, «Neden PVQuant», form notu).
+ *  30.12.2026: fiyatlandırma sayfasından gelen seçim adresle taşınır («#basla?paket=program&api=1»; paket.ts). Seçim varsa formun
+ *  üstünde tek bilgi satırı çıkar («Temizle» ile kalkar) ve gönderime eklenir; seçim yoksa form ve gövde eskisiyle aynıdır. */
 const BASVURUNCA: readonly string[] = [
   "Hesabınızı biz kurarız; sahada donanım kurulmaz",
   "Piyasa sistemlerindeki kurum şifreniz istenmez",
   "Başvuru için veri yüklemeniz gerekmez",
-  "Tahmin ilk geceden üretilir; doğruluk sonuçlarınız panelde birikir",
+  "Tahmin ilk geceden üretilir; gerçekleşen üretim geldikçe doğruluk sonuçlarınız birikir",
   "Verinizi dilediğiniz an dışa aktarırsınız",
 ];
 
@@ -23,7 +26,7 @@ export function Basvuru() {
         <div className="vt-basvuru">
           <div className="vt-basvuru__form">
             <h2 className="vt-h2 vt-h2--ince" id="vt-basla-baslik">Pilot ve demo talep edin.</h2>
-            <p className="vt-orta">Kurumsal e-postanızı ve santral bilginizi bırakın; hesabınızı biz kuralım, tahmin ilk geceden üretilsin. Teklif kurulu güce (MW) göre hazırlanır; başvurunuza e-postayla döneriz.</p>
+            <p className="vt-orta">Kurumsal e-postanızı ve santral bilginizi bırakın; hesabınızı biz kuralım, tahmin ilk geceden üretilsin. Teklif pakete, santral sayısına ve kurulu güce (MW) göre hazırlanır; başvurunuza e-postayla döneriz.</p>
             <BasvuruFormu />
           </div>
           <aside className="vt-basvuru__yan" aria-labelledby="vt-basvurunca">
@@ -44,6 +47,21 @@ function BasvuruFormu() {
   const [web, setWeb] = useState("");            // bal küpü — görünmez
   const [durum, setDurum] = useState<"bos" | "gidiyor" | "tamam" | string>("bos");
   const [teyit, setTeyit] = useState(false);     // onay e-postası gitti mi
+  const [kapsam, setKapsam] = useState<Kapsam>(() => (typeof window === "undefined" ? {} : kapsamCoz(window.location.hash, window.location.search)));
+  useEffect(() => {
+    // sayfa içinde yeni bir seçimle gelinirse (adres değişti) satır güncellenir; seçim taşımayan çapa mevcut seçimi silmez
+    const oku = () => { const k = kapsamCoz(window.location.hash); if (kapsamEtiketleri(k).length > 0) setKapsam(k); };
+    window.addEventListener("hashchange", oku);
+    return () => window.removeEventListener("hashchange", oku);
+  }, []);
+  const secili = kapsamEtiketleri(kapsam);
+  const temizle = () => {
+    setKapsam({});
+    const p = new URLSearchParams(window.location.search);
+    for (const a of ["paket", "tur", "api"]) p.delete(a);
+    const sorgu = p.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${sorgu ? `?${sorgu}` : ""}#basla`);
+  };
   if (durum === "tamam") {
     return (
       <div className="vt-basari" role="status">
@@ -64,11 +82,19 @@ function BasvuruFormu() {
         const r = await api.vitrinBasvuru({ eposta,
           kurulus_adi: kurulus.trim() || undefined, rol: rol || undefined, santral_sayisi: santral,
           kurulu_guc_kwp: mw === undefined ? undefined : mw * 1000,   // MW → kWp
+          ...(secili.length > 0 ? { paket: kapsam.paket, santral_turu: kapsam.tur, api_ihtiyaci: kapsam.api, kaynak: "fiyatlandirma" } : {}),
           ...(web ? { web } : {}) } as Parameters<typeof api.vitrinBasvuru>[0]);
         setTeyit(!!r.teyit);
         setDurum(r.tamam ? "tamam" : (r.neden ?? "Gönderilemedi — yeniden deneyin."));
       })();
     }}>
+      {secili.length > 0 && (
+        <p className="vt-secili">
+          <span className="vt-secili__ad">Seçili kapsam</span>
+          <span className="vt-secili__deger">{secili.join(" · ")}</span>
+          <button type="button" className="vt-secili__temizle" onClick={temizle}>Temizle</button>
+        </p>
+      )}
       <div className="vt-form__alanlar">
         <label className="vt-etiket">Kurumsal e-posta *
           <input className="vt-girdi" type="email" name="eposta" required autoComplete="email" spellCheck={false}

@@ -9,8 +9,8 @@ import { Ikon, type IkonAdi } from "./Ikon";
  *  en büyük fark 0,0043 TL). «Ön hesap» etiketi panel sözleşmesiyle aynı sözcüklerle (lib/onHesap.ts). */
 const KARTLAR: readonly { ikon: IkonAdi; ad: string; etiket: string; metin: string; kunye: readonly string[] }[] = [
   { ikon: "program", ad: "Teslim programı", etiket: "Bir gün önce, teslim saati",
-    metin: "Yarının saatlik programı ve verilebilecek en yüksek güç (EAK) bildirimi teslim saatinden önce hazırdır; bir gecikme olursa alarm sizi uyarır.",
-    kunye: ["saatlik", "EAK", "alarm uyarısı"] },
+    metin: "Yarının saatlik programı ve verilebilecek en yüksek güç (EAK) bildirimi teslim saatinden önce hazırdır. Teslim saati için alarm kuralı açılabilir; kural açıkken program hazırlanamadıysa ya da bildirdiğiniz dosya panele yüklenmediyse uyarılırsınız.",
+    kunye: ["saatlik", "EAK", "açılabilir teslim alarmı"] },
   { ikon: "uzlastirma", ad: "Uzlaştırma kalemleri", etiket: "Ay boyunca, gün gün",
     metin: "Dengesizlik tutarı (EDT) ve KGÜP sapması (KÜPST) ayrı kalem olarak izlenir; hesap yürürlükteki formülle, fiyat kaynağı ve kural sürümü etiketiyle yapılır; birim fiyat hesabı, piyasa işletmecisinin iki günlük bülteniyle 45 saatte karşılaştırılmıştır (en büyük fark 0,0043 TL). 1 Ocak 2027 sonrası teslim saatlerinin dengesizlik tutarı, kurum teyidi gelene dek «Ön hesap — kurum teyidi bekliyor» etiketiyle ayrılır ve kesin toplama katılmaz.",
     kunye: ["EDT ve KÜPST ayrı", "kural ve kaynak etiketi", "2027: ön hesap ayrı"] },

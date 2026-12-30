@@ -93,7 +93,7 @@ test("kabuk «Menü»sü React gelmeden çekmeceyi açar/kapatır, durumu window
 });
 
 test("kabuk silinen yollarda (oturumlu kök, /yontem) menü dinleyicisi takılmaz", () => {
-  for (const [yol, jeton] of [["/", "j"], ["/yontem", null]] as const) {
+  for (const [yol, jeton] of [["/", "j"], ["/yontem", null], ["/fiyatlandirma", null]] as const) {
     const k = calistir(yol, jeton);
     assert.equal(k.olay.kokTemizlendi, true, yol);
     assert.equal(k.dugme.dinleyiciler.length + k.baslik.dinleyiciler.length, 0, yol);

@@ -235,3 +235,9 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   (`UrunModulleri.tsx › .vt-satir`), üç sütun bej kart (`NedenPvquant.tsx`), ikon solda beyaz kart (`KullanimAlanlari.tsx › .vt-kart--alan`),
   rakam satırı (`RakamBandi.tsx`), tanım sözlüğü (`Yontem.tsx › .vt-sozluk`). Ürün görselleri raster değil: `UrunGorselleri.tsx` + `Grafik.tsx`
   (örnek gün verisi, «Örnek santral görünümü» etiketi). Yeni vitrin bölümü bu kalıplardan kurulur; jetonlar: jetonlar.md son bölüm.
+- **Vitrin fiyatlandırma sayfası (30.12.2026, dal `f2-vitrin-canli-grafik`):** `web/src/features/vitrin/Fiyatlandirma.tsx` + `paket.ts`. Kalıplar:
+  paket kartı (`.vt-paket`: üstte 3 px çizgi, öne çıkan pakette `--vt-turuncu` + küçük etiket; koyu zemin ve gölge YOK), çerçevesiz kapsam
+  özeti (`.vt-kapsam`, ad · değer), yerel radyolu üç soruluk seçici (`.vt-secici` / `.vt-secim`; seçili durum bej zemin + iç çizgi), gruplu
+  karşılaştırma tablosu (`.vt-matris`; mobilde yana kayar, ilk sütun ve grup adı yapışık). Fiyat rakamı yazılmaz («Teklifle» / «Görüşelim»);
+  seçim başvuru formuna adresle taşınır (`/#basla?paket=…&api=1`), sayfa ağ isteği yapmaz. Üst çubuk üç açılır panel taşır: 1215 px altında
+  menü aralığı sıkışır ve çağrı kısa adına döner (1024–1440 arası her 4 px'te ölçüldü). Bekçi: `web/test/vitrin/fiyatlandirma.test.ts`.

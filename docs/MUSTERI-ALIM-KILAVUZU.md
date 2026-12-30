@@ -20,12 +20,12 @@ yeni mekanizma icat edilmez. Üretimde her yazma işlemi yetki ve iz (denetim iz
   `panel_tech` (mono | bifacial; eski kayıtlarda `monofacial` → `mono` eşlenir), devreye alma / kabul tarihi (DSG lisans eşikleri, R-4).
 - Hazır ölçütü: künye tamam; `santral_kunye` ve PlantSpec doğrulaması hatasız (yanlış teknoloji adı kalibrasyonu 2 ay sessizce engelledi — 01.10 vakası).
 
-## 3. Veri (üç yol; biri yeter)
+## 3. Veri (tahmini besleyen yollar: dosya ve canlı; bulut bağlayıcı bugün yalnız kıyas içindir)
 | Yol | Araç | Not |
 |---|---|---|
 | Dosya (CSV/XLSX) | **Santralim → Veri yükle** → önizleme (`preview_file`: kodlama, ayraç, başlık satırı, sütun eşleme, zaman damgası konvansiyonu) → onay → kayıt (`yukle_ve_kaydet`) | Şablon: `Time, Active Power(kW), [POA Irradiance(W/m2)], [Ambient Temperature(°C)], [Wind Speed(m/s)]`; kaynak saat dilimi ve damga tipi (aralık başı/sonu) sorulur; 5/15 dk veri saate toplanır (`kapsama_dk`) |
-| Bulut bağlayıcı | FusionSolar, Sungrow iSolarCloud, SolarEdge (OAuth), Growatt, Solis — `bulut_kimlik` (sırlar kasada, KEK) → saatlik çekim işi | Hesap yetkisi müşteriden; ilk çekimde geçmiş pencere |
-| Canlı (edge) | Modbus TCP / SunSpec / IEC 60870-5-104 — `edge_toplayici` + profil | Sahada toplayıcı kurulumu ister |
+| Bulut bağlayıcı (**tahmini beslemez**) | FusionSolar, Sungrow iSolarCloud, SolarEdge (OAuth), Growatt, Solis — `bulut_kimlik` (sırlar kasada, KEK) → saatlik çekim işi | **Gerçek hesapla doğrulanmadı** (beş bağlayıcının sicil durumu `uygulandi_dogrulanmadi`, `io/bulut/temel.py`). Çekim yalnız ham tabloya (`bulut_saatlik_ham`) ve «birim doğrulandı» işaretinden sonra gölge tabloya (`kaynak_saatlik`) yazar; `scada_hourly`'ye YAZMAZ: tahmin, doğruluk ve kalibrasyon bu veriyi okumaz, müşteri yalnız «Kaynak kıyası» kartını görür (`bulut_cekis_service.py` belge dizesi). Geçmiş doldurma yok: her çekim bugün ve dünü ister. Müşteriye veri yolu olarak ÖNERİLMEZ; alımda dosya yolu kullanılır |
+| Canlı (edge) | Modbus TCP / SunSpec / IEC 60870-5-104 — `edge_toplayici` + profil | Sahada toplayıcı kurulumu ister; tam saatler `scada_hourly`'ye yazılır. Kurulum paketi ve imzalı güncelleme yok (referans betik); gerçek sahada doğrulanmadı |
 - Hazır ölçütü: `veri_ozeti` → ≥ 60 gün ölçüm, son ölçüm ≤ 30 gün (tazelik), sayaç/EPİAŞ varsa uzlaştırma serisiyle tutarlı. Kalibrasyon örneklemi
   (13.12 K-1 düzeltmesi; eski metin «≥500 temiz gündüz saati (Mod B kapısı)» diyordu, 500 Mod C/hibrit eşiğidir):
   - **Mod B (fizik kalibrasyonu, `calib_service.mod_b_kapisi`):** ≥ **100** temizlenmiş gündüz saati (`MOD_B_ASGARI_SAAT`) **ve** örneklem dışı holdout

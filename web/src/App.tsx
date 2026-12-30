@@ -31,6 +31,8 @@ const Giris = lazy(() => Promise.all([import("./features/giris/Giris"), girisFon
 const ParolaYenile = lazy(() => import("./features/giris/ParolaYenile").then((m) => ({ default: m.ParolaYenile })));
 // 24.10 Faz 2: platform yönetimi — ayrı yol, ayrı jeton, ayrı kabuk; müşteri paneline dokunmaz
 const Yonetim = lazy(() => import("./features/yonetim/Yonetim").then((m) => ({ default: m.Yonetim })));
+// 30.12.2026: fiyatlandırma sayfası ayrı parçadır — yalnız /fiyatlandirma ziyaretçisi indirir (ana paket ve panel büyümez)
+const Fiyatlandirma = lazy(() => import("./features/vitrin/Fiyatlandirma").then((m) => ({ default: m.Fiyatlandirma })));
 /** 16.10 hız turu 4: önceden indirilebilen tembel bileşen. React.lazy, modül zaten inmiş olsa bile ilk çizimde bir
  *  mikro görev askıya alır; panelin ilk girişinde yeni kurulan iç Suspense bu arada boş içerik alanını gösteriyordu
  *  (3G kare kaydı: yan menü var, içerik ~3 kare boş). Modül önceden indiyse bileşen doğrudan çizilir; seçim bir
@@ -127,7 +129,7 @@ function SantralYok() {
 /** T4.5: müşteri panelini çizmeyen yollar (App'in alt kısmındaki dallarla aynı liste). */
 function ozelYol(): boolean {
   const y = window.location.pathname;
-  return y === "/yonetim" || y.startsWith("/yonetim/") || y === "/yontem" || y === "/parola-yenile" || new URLSearchParams(window.location.search).has("vitrin");
+  return y === "/yonetim" || y.startsWith("/yonetim/") || y === "/yontem" || y === "/fiyatlandirma" || y === "/parola-yenile" || new URLSearchParams(window.location.search).has("vitrin");
 }
 
 const SAYFA_KIMLIKLERI: readonly SayfaId[] = SAYFALAR.map((s) => s.id);
@@ -295,6 +297,9 @@ export default function App() {
     icerik = <Yonetim />;
   else if (window.location.pathname === "/yontem")
     icerik = <Yontem />;
+  // 30.12.2026: /fiyatlandirma — kamuya açık paket ve teklif sayfası (ağ isteği yapmaz; seçim başvuru formuna adresle taşınır)
+  else if (window.location.pathname === "/fiyatlandirma")
+    icerik = <Fiyatlandirma />;
   // v2.335: e-postadaki sıfırlama bağlantısı — kimliksiz kamu sayfası
   else if (window.location.pathname === "/parola-yenile")
     icerik = <ParolaYenile />;

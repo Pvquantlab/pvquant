@@ -4,7 +4,7 @@ import { Kunye } from "./Kunye";
 
 /** Altbilgi (29.12.2026 Solargis katmanı): bej zemin, solda logo ve tek cümlelik tanım, sağda üç bağlantı sütunu; altta ince
  *  çizgiyle ayrılan satır (künye + iki bağlantı). Yalnız bugün var olan yüzeylere bağ verilir.
- *  onPanel yoksa (/yontem) «Panele giriş» çıkmaz, çapalar ana sayfaya (/#…) gider.
+ *  onPanel yoksa (/yontem, /fiyatlandirma) «Panele giriş» çıkmaz, çapalar ana sayfaya (/#…) gider.
  *  Alt satırın solu künye yuvasıdır (Kunye.tsx ← kurumsal.ts): unvan, adres ve iletişim ürün sahibinden gelince orada çizilir;
  *  yuva boşken yer tutucu cümle basılmaz. */
 const SUTUNLAR: readonly { ad: string; baglar: readonly (readonly [string, string])[] }[] = [
@@ -22,6 +22,7 @@ const SUTUNLAR: readonly { ad: string; baglar: readonly (readonly [string, strin
     ["Aralık ve kayıt disiplini", "/yontem#yt-disiplin"],
   ] },
   { ad: "Kurumsal", baglar: [
+    ["Fiyatlandırma", "/fiyatlandirma"],
     [CAGRI, "#basla"],
     ["Sık sorulan sorular", "#sss"],
     ["Veri güvenliği ve KVKK", "/yontem#kvkk"],

@@ -8,11 +8,11 @@ import { Ikon } from "./Ikon";
  *  sayı yalnız mevzuat değeri (tarih, karar no). «Ön hesap» etiketi panel sözleşmesiyle aynı sözcüklerle (lib/onHesap.ts). */
 const SORULAR = [
   ["Kurulum gerekir mi?",
-   "Gerekmez. Hesabınızı biz açarız; sahada donanım kurulmaz ve mevcut sistemlerinize müdahale edilmez. Piyasa kimliği olan lisanslı santralde gerçekleşen üretim, kamuya açık üretim kaydından kendiliğinden akar; üretim (SCADA) verilerinizi dilediğiniz zaman panelden yükleyebilirsiniz."],
+   "Gerekmez. Hesabınızı biz açarız; sahada donanım kurulmaz ve mevcut sistemlerinize müdahale edilmez. Lisanslı santralde gerçekleşen üretim, santraliniz bir kez eşlendikten sonra kamuya açık üretim kaydından her gece alınır; üretim (SCADA) verilerinizi dilediğiniz zaman panelden yükleyebilirsiniz."],
   ["SCADA verisi olmadan çalışır mı?",
-   "Evet. Santralin temel bilgileriyle (konum, kurulu güç, panel yerleşimi) tahmin üretilir. Üretim verileriniz yüklendikçe tahmin, aylık periyodik kalibrasyonla santralinize özel olarak ayarlanır ve doğruluk sonuçlarınız panelde birikmeye başlar."],
+   "Evet. Santralin temel bilgileriyle (konum, kurulu güç, panel yerleşimi) tahmin üretilir. Üretim verileriniz yüklendikçe tahmin, aylık periyodik kalibrasyonla santralinize özel olarak ayarlanır; gerçekleşen üretim geldikçe doğruluk sonuçlarınız panelde birikir."],
   ["Fiyatlandırma nasıl belirleniyor?",
-   "Süreç pilotla başlar. Fiyat, kurulu güç (MW) başına aylık aboneliktir. Başvuru formunu doldurmanızın ardından teklifimiz kurumsal e-posta adresinize iletilir."],
+   "Süreç pilotla başlar. Abonelik aylıktır; teklif, seçtiğiniz pakete, santral sayınıza ve santrallerinizin kurulu gücüne (MW) göre hazırlanır. Sayfada fiyat rakamı yazmaz; başvurunuzun ardından teklifimiz kurumsal e-posta adresinize iletilir."],
   ["Doğruluk değerleri neye dayanıyor?",
    <>Tüm doğruluk değerleri ölçüme dayanır: tahminler her gece, gerçekleşen üretimle aynı yöntemle karşılaştırılır; sonuçlar panelde birikir ve geçmiş kayıtlar değiştirilemez. Kullanılan yöntem ve ölçüt tanımları <a className="vt-metin-bag" href="#dogruluk">bu sayfadaki doğruluk bölümünde</a> ve Yöntem sayfasında yer alır.</>],
   ["Tahminlerinize neden güvenelim?",
@@ -26,7 +26,7 @@ const SORULAR = [
   ["1 Ocak 2027 kuralları hesaba nasıl yansıyor?",
    "Kural motoru tarihlidir: her teslim saati, o tarihte yürürlükte olan kuralla hesaplanır; 1 Ocak 2027'den itibaren geçerli kurallar (Karar 15046) kural sicilinde yer alır. 2027 teslim saatlerinin enerji dengesizlik tutarı için kurum teyidi beklenmektedir; bu tutarlar «Ön hesap — kurum teyidi bekliyor» etiketiyle ayrı gösterilir ve kesin toplama katılmaz. 15 dakikalık uzlaştırma, DUY geçici madde 40 uyarınca 1 Ocak 2028'den önce başlamaz; program dosyaları saatliktir."],
   ["Pilot nasıl işliyor, neyi kapsıyor?",
-   "Pilot, başvurunuzun ardından sizinle belirlenen santralle başlar: hesabınızı biz açarız, tahmin ilk geceden üretilir ve doğruluk sonuçlarınız birikmeye başlar. Pilot, bugün canlıda açık olan santral akışını kapsar: saatlik tahmin ve aralık, üretim programı dosyaları, uzlaştırma kalemleri, alarmlar ve aylık dönem raporu."],
+   "Pilot, başvurunuzun ardından sizinle belirlenen santralle başlar: hesabınızı biz açarız, tahmin ilk geceden üretilir ve gerçekleşen üretiminiz geldikçe doğruluk sonuçlarınız birikir. Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları. Uzlaştırma kalemleri, aylık dönem raporu ve API erişimi abonelik paketlerindedir. Pilotun süresi ve koşulları teklifte yazılır."],
   ["Toplayıcı ya da DSG portföy işlemleri panelde var mı?",
    "Bu sayfa yalnız bugün canlıda açık olan santral akışını anlatır. Toplu program dosyaları, üye dağılımı, uzlaştırma belgesi kıyası ve aylık portföy raporu canlı panelde açık değildir. Portföy ihtiyacınızı başvuru formunda belirtirseniz kapsamı sizinle ayrıca değerlendiririz."],
 ] as const satisfies readonly (readonly [string, ReactNode])[];

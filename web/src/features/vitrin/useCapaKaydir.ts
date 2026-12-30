@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { capaKimligi } from "./paket";
 
 /** Kullanıcının sayfayı kendisi oynattığını gösteren girdiler. `scroll` olayı yetmez: kendi scrollIntoView'umuz ve
  *  tarayıcının kaydırma çapalaması (scroll anchoring, içerik yüksekliği değişince) da scrollY'yi oynatır. */
@@ -10,7 +11,9 @@ const GIRDILER = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
  *  geçiş bölüm yüksekliklerini değiştirir. Üst çubuk payı .vt [id] üzerindeki scroll-margin-top'tan.
  *  17.10 denetimi: geç gelen yanıt, kullanıcı çoktan kaydırmışken onu çapaya geri çekiyordu (/yontem çekmece →
  *  «Açık karne» → /#karne, hemen kaydır). Son çapa sıçramasından beri kullanıcı kaydırdı, dokundu ya da tuşa
- *  bastıysa yeniden kaydırılmaz. Sayfa içi çapa tıkı (hashchange) yeni sıçramadır: izleme orada sıfırlanır. */
+ *  bastıysa yeniden kaydırılmaz. Sayfa içi çapa tıkı (hashchange) yeni sıçramadır: izleme orada sıfırlanır.
+ *  30.12.2026: çapa sorgu parçası taşıyabilir («#basla?paket=program»; fiyatlandırma sayfasından gelen seçim) — tarayıcı böyle
+ *  bir kimlik bulamaz; hedef yalnız soru işaretinden önceki parçadır (paket.ts › capaKimligi). */
 export function useCapaKaydir(tetik?: unknown) {
   const oynadi = useRef(false);
   useEffect(() => {
@@ -27,7 +30,7 @@ export function useCapaKaydir(tetik?: unknown) {
     const h = window.location.hash;
     if (!h || oynadi.current) return;
     const kare = requestAnimationFrame(() => {
-      if (!oynadi.current) document.getElementById(decodeURIComponent(h.slice(1)))?.scrollIntoView();
+      if (!oynadi.current) document.getElementById(capaKimligi(h))?.scrollIntoView();
     });
     return () => cancelAnimationFrame(kare);
   }, [tetik]);

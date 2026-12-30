@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { BOLUMLER, YONTEM_BOLUMLERI } from "../../src/features/vitrin/bolumler.ts";
+import { BOLUMLER, YONTEM_BOLUMLERI, FIYAT_BOLUMLERI } from "../../src/features/vitrin/bolumler.ts";
+import { PAKETLER, basvuruHedefi, capaKimligi } from "../../src/features/vitrin/paket.ts";
 import { CAGRI, CAGRI_KISA } from "../../src/features/vitrin/eylem.ts";
 import { SAYIM_TARIHI, TEST_MOTOR, TEST_ARAYUZ, ALARM_VARSAYILAN, ALARM_SECILEBILIR, KURAL_SICILI_KAYDI } from "../../src/features/vitrin/rakamlar.ts";
 
@@ -15,6 +16,9 @@ const GRAFIK = readdirSync(new URL("grafikler/", KOK)).filter((a) => a.endsWith(
 const tsx = [...readdirSync(KOK).filter((a) => a.endsWith(".tsx")), ...GRAFIK];
 const ANA = ["UstCubuk.tsx", "BolumCubugu.tsx", "Hero.tsx", "RakamBandi.tsx", "UrunModulleri.tsx", "NedenPvquant.tsx", "KullanimAlanlari.tsx", "Dogruluk.tsx", "Sss.tsx", "Basvuru.tsx", "Altbilgi.tsx", "UrunGorselleri.tsx", ...GRAFIK, "Kunye.tsx"];
 const YONTEM = ["Yontem.tsx", "TurkiyePiyasasi.tsx", "KvkkAydinlatma.tsx", "UstCubuk.tsx", "BolumCubugu.tsx", "Altbilgi.tsx", "Kunye.tsx"];
+const FIYAT = ["Fiyatlandirma.tsx", "UstCubuk.tsx", "BolumCubugu.tsx", "Altbilgi.tsx", "Kunye.tsx"];
+/** Yalnız tek sayfada çizilen dosyalar: yalın «#çapa» bu sayfanın kimliklerine bakar (ortak parçalar çapayı ana sayfaya çevirir). */
+const SAYFA_ICI: Record<string, "yontem" | "fiyatlandirma"> = { "Yontem.tsx": "yontem", "TurkiyePiyasasi.tsx": "yontem", "KvkkAydinlatma.tsx": "yontem", "Fiyatlandirma.tsx": "fiyatlandirma" };
 
 /** Seçici listesini yalnız üst düzey virgüllerden böler: `:where(h1, h2)` içindeki virgüller bölünmez. */
 function ustDuzeyBol(liste: string): string[] {
@@ -111,27 +115,48 @@ test("alt gezinme çapaları gerçek bölümlere, sayfadaki sırayla işaret ede
   assert.ok(yerler.every((y) => y > 0), "yöntem çapası eksik");
   assert.deepEqual([...yerler].sort((a, b) => a - b), yerler, "yöntem çapaları sayfa sırasında değil");
   assert.match(oku("TurkiyePiyasasi.tsx"), /id="para"/);
+  // /fiyatlandirma: çubuktaki her çapa sayfada bir kez ve çubuk sırasıyla
+  const fiyat = oku("Fiyatlandirma.tsx");
+  const fiyatYerleri = FIYAT_BOLUMLERI.map(([id]) => { assert.equal(fiyat.split(`id="${id}"`).length - 1, 1, `#${id} sayfada tam bir kez`); return fiyat.indexOf(`id="${id}"`); });
+  assert.deepEqual([...fiyatYerleri].sort((a, b) => a - b), fiyatYerleri, "fiyatlandırma çapaları sayfa sırasında değil");
 });
 
 test("bağlantı bütünlüğü: vitrindeki her iç bağlantı var olan bir bölüme gider (başvuru ve giriş dâhil)", () => {
   const kimlikler = (dosyalar: string[]) => new Set(dosyalar.flatMap((d) => [...oku(d).matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1])));
-  const ana = kimlikler(ANA), yontem = kimlikler(YONTEM);
-  ana.add("icerik"); yontem.add("icerik");
+  const ana = kimlikler(ANA), yontem = kimlikler(YONTEM), fiyat = kimlikler(FIYAT);
+  ana.add("icerik"); yontem.add("icerik"); fiyat.add("icerik");
+  const sayfalar = { "": ana, "/": ana, "/yontem": yontem, "/fiyatlandirma": fiyat } as const;
   let sayilan = 0;
-  for (const ad of tsx) {
+  // kök dizindeki .ts dosyaları da taranır (paket.ts başvuru adresini orada kurar); kalıp üç sayfayı ve yalın çapayı tanır,
+  // çapanın ardındaki sorgu parçasını («/#basla?paket=…») da yakalar
+  for (const ad of [...tsx, ...readdirSync(KOK).filter((a) => a.endsWith(".ts"))]) {
     const kod = yorumsuz(oku(ad));
-    for (const m of kod.matchAll(/"((?:\/yontem|\/)?#[\w-]+|\/yontem|\/)"/g)) {
+    for (const m of kod.matchAll(/["`]((?:\/yontem|\/fiyatlandirma|\/)?#[\w-]+(?:\?[^"`]*)?|\/yontem|\/fiyatlandirma|\/)["`]/g)) {
       const hedef = m[1];
       sayilan++;
-      if (hedef === "/" || hedef === "/yontem") continue;
-      const [yol, capa] = hedef.split("#");
-      if (yol === "/yontem") assert.ok(yontem.has(capa), `${ad}: ${hedef} — /yontem'de #${capa} yok`);
-      else assert.ok(ana.has(capa), `${ad}: ${hedef} — ana sayfada #${capa} yok`);
+      if (!hedef.includes("#")) continue;
+      const [yol, kuyruk] = hedef.split("#");
+      const capa = capaKimligi(`#${kuyruk}`);
+      // yalın çapa: tek sayfaya ait dosyada o sayfanın, ortak parçada (adres() ana sayfaya çevirir) ana sayfanın kimliği
+      const sayfa = yol === "" && SAYFA_ICI[ad] ? `/${SAYFA_ICI[ad]}` : yol;
+      assert.ok(sayfa in sayfalar, `${ad}: ${hedef} — tanınmayan sayfa`);
+      assert.ok(sayfalar[sayfa as keyof typeof sayfalar].has(capa), `${ad}: ${hedef} — ${sayfa || "ana sayfa"} üzerinde #${capa} yok`);
     }
+    // kalıbın dışında kalan iç adres olmasın (kör nokta bırakılmaz): tırnak içinde «/» ile başlayan her yol tanınan üç sayfadan biridir
+    for (const m of kod.matchAll(/(?:href|hedef)[=:]\s*\{?["`](\/[^"`]*)["`]/g))
+      assert.match(m[1], /^\/(?:yontem|fiyatlandirma)?(?:#[\w-]+(?:\?.*)?)?$/, `${ad}: tanınmayan iç adres ${m[1]}`);
   }
+  // kodla kurulan başvuru adresleri (paket.ts › basvuruHedefi): her paket ve eklenti birleşimi ana sayfadaki başvuru bölümüne gider
+  for (const [kod] of PAKETLER) for (const api of [undefined, true] as const) {
+    const hedef = basvuruHedefi({ paket: kod, api });
+    assert.ok(hedef.startsWith("/#") && ana.has(capaKimligi(hedef.slice(1))), hedef);
+  }
+  assert.equal(capaKimligi(basvuruHedefi().slice(1)), "basla");
+  assert.match(oku("useCapaKaydir.ts"), /document\.getElementById\(capaKimligi\(h\)\)\?\.scrollIntoView\(\)/, "sorgu parçalı çapa da bölüme kaydırılır");
   assert.ok(sayilan > 40, `taranan bağlantı ${sayilan}`);
   // dönüşüm yolu: başvuru bölümü ve form; giriş bağlantıları
-  for (const ad of ["Hero.tsx", "UstCubuk.tsx", "BolumCubugu.tsx", "Dogruluk.tsx", "Altbilgi.tsx", "Yontem.tsx"]) assert.match(oku(ad), /#basla/, `${ad}: başvuruya bağ yok`);
+  for (const ad of ["Hero.tsx", "UstCubuk.tsx", "BolumCubugu.tsx", "Dogruluk.tsx", "Altbilgi.tsx", "Yontem.tsx", "paket.ts"]) assert.match(oku(ad), /#basla/, `${ad}: başvuruya bağ yok`);
+  assert.ok((oku("Fiyatlandirma.tsx").match(/href=\{basvuruHedefi\(/g) ?? []).length >= 6, "fiyatlandırma sayfasının çağrıları başvuru bölümüne gider");
   assert.match(oku("Basvuru.tsx"), /<section className="vt-bolum" id="basla"/);
   assert.match(oku("UstCubuk.tsx"), /onClick=\{onPanel\}>Panele giriş<\/button>/);
   assert.match(oku("UstCubuk.tsx"), /onClick=\{\(\) => \{ setAcik\(false\); onPanel\(\); \}\}>Panele giriş<\/button>/);
@@ -146,7 +171,7 @@ test("bağlantı bütünlüğü: vitrindeki her iç bağlantı var olan bir böl
 test("eylem sözlüğü: birincil çağrı her yüzeyde tek ad; üst çubukta uzun ve kısa biçim", () => {
   assert.equal(CAGRI, "Pilot ve demo talep et");
   assert.equal(CAGRI_KISA, "Pilot talep et");
-  for (const ad of ["UstCubuk.tsx", "Hero.tsx", "Dogruluk.tsx", "Basvuru.tsx", "Altbilgi.tsx", "Yontem.tsx", "BolumCubugu.tsx"]) assert.match(oku(ad), /from "\.\/eylem"/, `${ad} çağrı adını sözlükten almıyor`);
+  for (const ad of ["UstCubuk.tsx", "Hero.tsx", "Dogruluk.tsx", "Basvuru.tsx", "Altbilgi.tsx", "Yontem.tsx", "BolumCubugu.tsx", "Fiyatlandirma.tsx"]) assert.match(oku(ad), /from "\.\/eylem"/, `${ad} çağrı adını sözlükten almıyor`);
   assert.match(oku("UstCubuk.tsx"), /<span className="vt-cagri__uzun">\{CAGRI\}<\/span><span className="vt-cagri__kisa">\{CAGRI_KISA\}<\/span>/);
   assert.match(oku("vitrin.css"), /\.vt-cagri__kisa \{ display: none; \}/);
   assert.match(oku("vitrin.css"), /\.vt \.vt-cagri__uzun \{ display: none; \}\n\s*\.vt \.vt-cagri__kisa \{ display: inline; \}/);

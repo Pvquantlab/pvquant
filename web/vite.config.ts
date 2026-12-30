@@ -105,7 +105,7 @@ function vitrinKabugu(): Plugin {
           // kendi ağacını koyunca onlarla birlikte giderler. Son durum window.__pvqMenu'de; UstCubuk ilk çiziminde bir kez okur.
           // Kaydırma kilidi burada YOK (React'in kilidi html'in eski stilini saklayıp geri yükler).
           const betik = '<script>(function(){try{var p=location.pathname,t=localStorage.getItem("pvq_token"),v=/[?&]vitrin(=|&|$)/.test(location.search);' +
-            'if(!(p==="/"&&(!t||v))){var r=document.getElementById("root");if(r)r.textContent="";if(p==="/yontem")document.documentElement.classList.add("vt-sayfa")}' +
+            'if(!(p==="/"&&(!t||v))){var r=document.getElementById("root");if(r)r.textContent="";if(p==="/yontem"||p==="/fiyatlandirma")document.documentElement.classList.add("vt-sayfa")}' +
             'else{var d=document.querySelector(".vt-ust .vt-menu-dugme"),c=document.getElementById("vt-cekmece");if(d&&c){' +
             'var m=function(a){window.__pvqMenu=a;c.hidden=!a;d.setAttribute("aria-expanded",a?"true":"false");d.textContent=a?"Kapat":"Menü"};' +
             'd.addEventListener("click",function(){m(c.hidden)});' +
@@ -117,7 +117,7 @@ function vitrinKabugu(): Plugin {
           // .vt-sayfa) konur; satır içi kural yalnız [data-kabuk]'ı (VitrinKabugu kökü; React ağacında yok) gizler.
           // Vitrin dalında sınıf eklenmez, kural hiçbir öğeye uymaz.
           const bas = '<script>(function(){try{var p=location.pathname,t=localStorage.getItem("pvq_token"),v=/[?&]vitrin(=|&|$)/.test(location.search);' +
-            'if(!(p==="/"&&(!t||v))){var h=document.documentElement.classList;h.add("vt-kabuksuz");if(p==="/yontem")h.add("vt-sayfa")}}catch(e){}})()</script>'
+            'if(!(p==="/"&&(!t||v))){var h=document.documentElement.classList;h.add("vt-kabuksuz");if(p==="/yontem"||p==="/fiyatlandirma")h.add("vt-sayfa")}}catch(e){}})()</script>'
           const basStil = '<style>html.vt-kabuksuz #root>[data-kabuk]{display:none}</style>'
           if (!sonuc.includes('<meta charset="UTF-8" />')) throw new Error('index.html: charset meta bulunamadı')
           sonuc = sonuc.replace('<meta charset="UTF-8" />', () => `<meta charset="UTF-8" />\n    ${bas}\n    ${basStil}`)

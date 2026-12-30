@@ -54,7 +54,7 @@ test("kabuk betiği: vitrin dalında kabuk kalır, hiçbir şey ön yüklenmez v
     assert.equal(o.onyukleme.length + o.istek.length, 0, "ilk ekran için görsel ya da veri istenmez");
   }
   assert.doesNotMatch(yapiKod, /santral-poster|rel="preload";l\.as="image"|__pvqDogr|v1\/dogrulama|ayniKoken/, "poster ön yüklemesi ve erken doğrulama isteği derleme betiğinden kalktı");
-  for (const [yol, arama, jeton, sinif] of [["/", "", "j", false], ["/yontem", "", null, true], ["/parola-yenile", "", null, false], ["/baska", "", null, false]] as const) {
+  for (const [yol, arama, jeton, sinif] of [["/", "", "j", false], ["/yontem", "", null, true], ["/fiyatlandirma", "", null, true], ["/fiyatlandirma", "", "j", true], ["/parola-yenile", "", null, false], ["/baska", "", null, false]] as const) {
     const o = calistir(govde, yol, arama, jeton);
     assert.equal(o.kokTemizlendi, true, `${yol}`);
     assert.equal(o.onyukleme.length + o.istek.length, 0);
@@ -66,19 +66,20 @@ test("kabuk betiği: vitrin dalında kabuk kalır, hiçbir şey ön yüklenmez v
 test("baş betiği: kabuksuz yollarda kabuk ilk boyamadan önce gizlenir (yanlış rota karesi yok); vitrin dalına dokunmaz", () => {
   const { bas, govde } = betikler();
   const durumlar = [["/", "", null], ["/", "?vitrin", "j"], ["/", "?a=1&vitrin", "j"], ["/", "?vitrin=1", "j"], ["/", "?vitrinx", "j"], ["/", "", "j"],
-    ["/yontem", "", null], ["/yontem", "", "j"], ["/yontem/", "", null], ["/parola-yenile", "", null], ["/baska", "", null]] as const;
+    ["/yontem", "", null], ["/yontem", "", "j"], ["/yontem/", "", null], ["/fiyatlandirma", "", null], ["/fiyatlandirma", "", "j"], ["/fiyatlandirma/", "", null],
+    ["/parola-yenile", "", null], ["/baska", "", null]] as const;
   for (const [yol, arama, jeton] of durumlar) {
     const b = calistir(bas, yol, arama, jeton);
     const g = calistir(govde, yol, arama, jeton);
     // iki betik aynı kararı verir: gizlenen kabuk gövde betiğinde silinir; korunan kabuk hiç gizlenmez
     assert.equal(b.sinif.includes("vt-kabuksuz"), g.kokTemizlendi, `${yol}${arama} jeton=${jeton}`);
-    assert.deepEqual(b.sinif, !g.kokTemizlendi ? [] : yol === "/yontem" ? ["vt-kabuksuz", "vt-sayfa"] : ["vt-kabuksuz"]);
+    assert.deepEqual(b.sinif, !g.kokTemizlendi ? [] : yol === "/yontem" || yol === "/fiyatlandirma" ? ["vt-kabuksuz", "vt-sayfa"] : ["vt-kabuksuz"]);
     assert.equal(b.onyukleme.length + b.istek.length, 0, "baş betiği yalnız sınıf koyar");
   }
   assert.match(yapi, /const basStil = '<style>html\.vt-kabuksuz #root>\[data-kabuk\]\{display:none\}<\/style>'/);
   assert.ok(yapi.includes("`<meta charset=\"UTF-8\" />\\n    ${bas}\\n    ${basStil}`"), "baş betiği ve kuralı <head>'in başında, her derlemede");
   assert.ok(oku("../../src/features/vitrin/VitrinKabugu.tsx").includes('<div className="vt" data-kabuk="">'));
-  for (const d of ["Vitrin.tsx", "Yontem.tsx"]) {
+  for (const d of ["Vitrin.tsx", "Yontem.tsx", "Fiyatlandirma.tsx"]) {
     assert.ok(!oku(`../../src/features/vitrin/${d}`).includes("data-kabuk"), `${d}: React ağacında data-kabuk olmamalı`);
     assert.ok(oku(`../../src/features/vitrin/${d}`).includes('<div className="vt">'), `${d}: kök sınıfı kabukla aynı`);
   }
@@ -165,7 +166,7 @@ test("hafiflik: vitrinde video, raster ve illüstrasyon yok; ilk ekran durumsuz;
 });
 
 test("çapalı açılış: sayfalar arası çapa düzeltmesi iki sayfada da kurulu", () => {
-  for (const d of ["Vitrin.tsx", "Yontem.tsx"]) assert.match(oku(`../../src/features/vitrin/${d}`), /useCapaKaydir\(\);/, d);
+  for (const d of ["Vitrin.tsx", "Yontem.tsx", "Fiyatlandirma.tsx"]) assert.match(oku(`../../src/features/vitrin/${d}`), /useCapaKaydir\(\);/, d);
   assert.match(oku("../../src/features/vitrin/vitrin.css"), /\.vt \[id\] \{ scroll-margin-top: 76px; \}/);
 });
 

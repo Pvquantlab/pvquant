@@ -65,5 +65,5 @@ test("robots.txt geçerli, kamu sayfaları taranabilir, Sitemap yalnız var olan
       .sort((a, b) => b.desen.length - a.desen.length || Number(b.izin) - Number(a.izin))[0];
     return !en || en.izin;
   };
-  for (const yol of ["/", "/yontem"]) assert.ok(izinli(yol), `kamu sayfası taramaya kapalı: ${yol}`);
+  for (const yol of ["/", "/yontem", "/fiyatlandirma"]) assert.ok(izinli(yol), `kamu sayfası taramaya kapalı: ${yol}`);
 });

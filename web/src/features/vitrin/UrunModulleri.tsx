@@ -30,7 +30,7 @@ const MODULLER: readonly { baslik: string; govde: readonly ReactNode[]; bag: rea
     baslik: "Üretim programınız teslim saatinden önce hazır",
     govde: [
       "Yarının saatlik üretim programı (KGÜP) ve verilebilecek en yüksek güç (EAK) panelden dosya olarak iner: saatlik TPYS CSV şablonu düzeninde.",
-      "Teslim penceresi izlenir; gecikme olursa alarm uyarır. Dosyayı piyasa sistemine siz yüklersiniz; PVQuant TPYS'ye otomatik gönderim yapmaz.",
+      "Teslim saati için alarm kuralı açılabilir; kural açıkken program hazırlanamadıysa ya da bildirdiğiniz dosya panele yüklenmediyse uyarılırsınız. Dosyayı piyasa sistemine siz yüklersiniz; PVQuant TPYS'ye otomatik gönderim yapmaz.",
     ],
     bag: ["Türkiye piyasası akışı", "/yontem#para"],
     gorsel: <ProgramGorsel />,
@@ -47,7 +47,7 @@ const MODULLER: readonly { baslik: string; govde: readonly ReactNode[]; bag: rea
   {
     baslik: "Aylık dönem raporu ve Excel\u00a0/\u00a0JSON çalışma dosyası",
     govde: [
-      "Aylık dönem raporu panelden iner; saatlik seriler Excel ve JSON çalışma dosyası olarak dışa aktarılır.",
+      "Aylık dönem raporu panelden web sayfası olarak iner; saatlik seriler Excel ve JSON çalışma dosyası olarak dışa aktarılır.",
       "İsterseniz aynı veri API anahtarıyla doğrudan sisteminize akar. Veriniz sizindir: dilediğiniz an dışa aktarırsınız.",
     ],
     bag: ["Veri güvenliği ve KVKK", "/yontem#kvkk"],

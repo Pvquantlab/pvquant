@@ -1602,6 +1602,11 @@ class BasvuruIstek(BaseModel):
     kurulus_adi: str | None = None
     rol: str | None = None             # basvuru_service.ROLLER anahtarı
     santral_sayisi: int | None = None
+    # 30.12.2026: fiyatlandırma sayfasından taşınan seçim — dördü de isteğe bağlı; değerler serviste kesin sözlükle doğrulanır (göç yok)
+    paket: str | None = None           # basvuru_service.PAKETLER anahtarı
+    santral_turu: str | None = None    # basvuru_service.SANTRAL_TURLERI anahtarı
+    api_ihtiyaci: bool | None = None
+    kaynak: str | None = None          # basvuru_service.BASVURU_KAYNAKLARI
 
 
 @app.post("/v1/vitrin/basvuru")
@@ -1611,7 +1616,8 @@ def vitrin_basvuru(request: Request, g: BasvuruIstek):
     panelde yönetici görür; e-posta altyapısı bilerek yok (insan döner)."""
     from pvquant.services import basvuru_service
     r = basvuru_service.kaydet(g.eposta, g.santral_adi, g.kurulu_guc_kwp, g.web,
-                               kurulus_adi=g.kurulus_adi, rol=g.rol, santral_sayisi=g.santral_sayisi)
+                               kurulus_adi=g.kurulus_adi, rol=g.rol, santral_sayisi=g.santral_sayisi,
+                               paket=g.paket, santral_turu=g.santral_turu, api_ihtiyaci=g.api_ihtiyaci, kaynak=g.kaynak)
     if not r["tamam"]:
         raise HTTPException(422, r.get("neden") or "geçersiz")
     # v2.334: teyit = başvurana onay e-postası gerçekten gönderildi mi (SMTP

@@ -17,7 +17,7 @@ export function Dogruluk() {
         <div className="vt-ikili">
           <div className="vt-ikili__sol">
             <h2 className="vt-h2" id="vt-dogruluk-baslik">Doğruluk nasıl ölçülür</h2>
-            <p className="vt-orta">Her gece günün tahmini, gerçekleşen üretimle aynı kuralla karşılaştırılır. Doğruluk sonuçlarınız panelde, kendi santralinizin verisiyle ilk gece sınavından itibaren birikir.</p>
+            <p className="vt-orta">Her gece günün tahmini, gerçekleşen üretimle aynı kuralla karşılaştırılır. Doğruluk sonuçlarınız panelde, kendi santralinizin verisiyle, gerçekleşen üretim geldikçe birikir.</p>
             <h3 className="vt-liste-bas" id="vt-karsi">Neye karşı ölçülür</h3>
             <ul className="vt-onay" role="list" aria-labelledby="vt-karsi">{KARSI.map((m) => <li key={m}><Onay />{m}</li>)}</ul>
             <h3 className="vt-liste-bas" id="vt-kayit">Kayıt disiplini</h3>

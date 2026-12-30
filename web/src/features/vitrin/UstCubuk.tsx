@@ -48,11 +48,29 @@ const PANELLER: readonly Panel[] = [
       ] },
     ],
   },
+  {
+    ad: "Fiyatlandırma", alt: ["Paketlerin tamamı", "/fiyatlandirma"], gruplar: [
+      { ad: "Abonelik paketleri", ogeler: [
+        { ad: "İzleme ve Tahmin", aciklama: `Saatlik tahmin ${UFUK_TAHMIN}, gece doğruluk kaydı, alarm kuralları`, hedef: "/fiyatlandirma#paketler", ikon: "tahmin" },
+        { ad: "Program ve Uzlaştırma", aciklama: "KGÜP ve EAK dosyası; EDT ve KÜPST yürürlükteki kuralla", hedef: "/fiyatlandirma#paketler", ikon: "program" },
+        { ad: "Çoklu Santral ve Kurumsal", aciklama: "Santraller tek görünümde; roller ve denetim izi", hedef: "/fiyatlandirma#paketler", ikon: "kayit" },
+      ] },
+      { ad: "Eklenti ve hizmetler", ogeler: [
+        { ad: "Pilot", aciklama: "Sizinle belirlenen santralde, canlıdaki santral akışıyla", hedef: "/fiyatlandirma#pilot", ikon: "teslim" },
+        { ad: "API erişimi", aciklama: "Tahmin, program ve gerçekleşen üretim anahtarla sisteminize", hedef: "/fiyatlandirma#ek", ikon: "disaAktar" },
+        { ad: "Finansman ön değerlendirmesi", aciklama: "Uzun dönem P50 / P90 üretim; tek seferlik hizmet", hedef: "/fiyatlandirma#ek", ikon: "finans" },
+      ] },
+    ],
+  },
 ] as const;
 
-/** Üst çubuk sırası: iki açılır + üç düz bağlantı. */
+/** Sayfa kipi: çapaların ve «şimdiki sayfa» işaretinin hangi sayfaya göre kurulacağını söyler. */
+export type Kip = "ana" | "yontem" | "fiyatlandirma";
+const KIP_YOLU: Record<Kip, string> = { ana: "/", yontem: "/yontem", fiyatlandirma: "/fiyatlandirma" };
+
+/** Üst çubuk sırası: üç açılır + üç düz bağlantı. */
 const SIRA: readonly (Panel | readonly [string, string])[] = [
-  PANELLER[0], PANELLER[1], ["Türkiye piyasası", "/yontem#para"], ["Yöntem", "/yontem"], ["SSS", "#sss"],
+  PANELLER[0], PANELLER[1], PANELLER[2], ["Türkiye piyasası", "/yontem#para"], ["Yöntem", "/yontem"], ["SSS", "#sss"],
 ];
 
 const CEKMECE = [
@@ -61,6 +79,7 @@ const CEKMECE = [
   ["Neden PVQuant", "#neden"],
   ["Kullanım alanları", "#kullanim"],
   ["Doğruluk", "#dogruluk"],
+  ["Fiyatlandırma", "/fiyatlandirma"],
   ["Türkiye piyasası", "/yontem#para"],
   ["Yöntem", "/yontem"],
   ["SSS", "#sss"],
@@ -69,8 +88,8 @@ const CEKMECE = [
 /** Üst çubuk (29.12.2026 Solargis katmanı): bej, 66 px, altında 1 px çizgi; solda logo, ortada menü, sağda giriş bağlantısı
  *  ve birincil çağrı. ≥ 1024 px: açılır menü tam genişlik beyaz panel olarak çubuğun altına iner (Esc, dış tık ve ikinci tık
  *  kapatır; tek panel açık kalır; sayfa hafif kararır). < 1024 px: çubuk üstte yapışık kalır, «Menü» tam ekran çekmeceyi açar.
- *  kip="yontem": App.tsx onPanel vermez → çapalar ana sayfaya (/#…) gider. */
-export function UstCubuk({ onPanel, kip }: { onPanel?: () => void; kip: "ana" | "yontem" }) {
+ *  kip="yontem" | "fiyatlandirma": App.tsx onPanel vermez → çapalar ana sayfaya (/#…) gider. */
+export function UstCubuk({ onPanel, kip }: { onPanel?: () => void; kip: Kip }) {
   // mobil çekmece; kabukta React gelmeden «Menü»ye basıldıysa açık başlar. Kabuk derlemede Node'da çizilir: window yok
   const [acik, setAcik] = useState(() => typeof window !== "undefined" && window.__pvqMenu === true);
   const [panel, setPanel] = useState<string | null>(null); // açık panel adı
@@ -78,8 +97,8 @@ export function UstCubuk({ onPanel, kip }: { onPanel?: () => void; kip: "ana" | 
   const cekmece = useRef<HTMLDivElement>(null);
   const navKutu = useRef<HTMLElement>(null);
   const panelDugmeleri = useRef(new Map<string, HTMLButtonElement>());
-  const adres = (hedef: string) => (kip === "yontem" && hedef.startsWith("#") ? `/${hedef}` : hedef);
-  const simdiki = (hedef: string) => (kip === "yontem" && hedef === "/yontem" ? "page" : undefined);
+  const adres = (hedef: string) => (kip !== "ana" && hedef.startsWith("#") ? `/${hedef}` : hedef);
+  const simdiki = (hedef: string) => (kip !== "ana" && hedef === KIP_YOLU[kip] ? "page" : undefined);
 
   // kabuk durumu sayfa başına bir kez: vitrin sonradan yeniden takılırsa (giriş → çıkış) çekmece kapalı başlar
   useEffect(() => { delete window.__pvqMenu; }, []);

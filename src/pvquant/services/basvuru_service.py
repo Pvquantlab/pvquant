@@ -24,25 +24,64 @@ _EPOSTA = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$")
 # MKT01 (24.12.2026): vitrin formundaki rol seçenekleri — kod → görünen ad (arayüzdeki sözlükle aynı: web/src/features/vitrin/basvuruAlan.ts)
 ROLLER = {"toplayici": "Toplayıcı", "dsg": "DSG", "santral_sahibi": "Santral sahibi"}
 AZAMI_SANTRAL = 100_000   # akıl dışı santral adedi yok sayılır (kurulu güçteki 5 GW tavanıyla aynı yaklaşım)
+# 30.12.2026: fiyatlandırma sayfasından taşınan seçim — kod → görünen ad (arayüzdeki sözlükle aynı: web/src/features/vitrin/paket.ts)
+PAKETLER = {"izleme": "İzleme ve Tahmin", "program": "Program ve Uzlaştırma", "kurumsal": "Çoklu Santral ve Kurumsal",
+            "pilot": "Pilot", "finansman": "Finansman ön değerlendirmesi"}
+# sütuna yazılan kısa etiket: 120 karakterlik tavanda seçim kırpılmasın diye uzun ad değil bu yazılır
+PAKET_KISA = {"izleme": "İzleme", "program": "Program", "kurumsal": "Kurumsal", "pilot": "Pilot", "finansman": "Finansman"}
+SANTRAL_TURLERI = {"lisansli": "Lisanslı", "lisanssiz": "Lisanssız"}
+BASVURU_KAYNAKLARI = ("vitrin", "fiyatlandirma")   # kamuya açık formun yazabildiği kaynaklar (yükseltme / Sanayi GES yalnız panelden)
+SUTUN_TAVANI = 120
+
+
+def secim_etiketi(paket: str | None = None, santral_turu: str | None = None, api_ihtiyaci: bool | None = None) -> str | None:
+    """SAF. Seçimin sütuna yazılan kısa özeti: «Paket: Program + API · Lisanslı». Sözlükte olmayan değer metne sızmaz;
+    seçim yoksa None. En uzun çıktı 33 karakterdir (sütun tavanının çok altında)."""
+    bas = PAKET_KISA.get(paket or "")
+    parca = [p for p in (f"Paket: {bas}" if bas else None, "API" if api_ihtiyaci else None) if p]
+    govde = " + ".join(parca) if bas else ("Eklenti: API" if api_ihtiyaci else "")
+    tur = SANTRAL_TURLERI.get(santral_turu or "")
+    return " · ".join(p for p in (govde, tur) if p) or None
 
 
 def kayit_adi(santral_adi: str | None, kurulus_adi: str | None = None, rol: str | None = None,
-              santral_sayisi: int | None = None) -> str | None:
+              santral_sayisi: int | None = None, *, paket: str | None = None, santral_turu: str | None = None,
+              api_ihtiyaci: bool | None = None) -> str | None:
     """SAF (MKT01). Başvurunun `santral_adi` sütununa yazılacak metin. Şema değişmez (göç yok): kurumsal alanlar bu sütuna
     «Kuruluş · Santral · Rol · N santral» olarak işlenir (`talep_kaydet` ile aynı idiom; platform Başvurular'da aynen görünür).
-    Yeni alanların hiçbiri yoksa çıktı eski davranışla birebir aynıdır (kırpılmış santral adı ya da None). 120 karakter tavanı sütunla aynı."""
-    ad = (santral_adi or "").strip()[:120] or None
+    Yeni alanların hiçbiri yoksa çıktı eski davranışla birebir aynıdır (kırpılmış santral adı ya da None). 120 karakter tavanı sütunla aynı.
+    30.12.2026: seçim (paket / API / santral türü) EN BAŞA yazılır ve hiç kırpılmaz; tavan aşılırsa önce serbest metin (santral adı,
+    sonra kuruluş adı) kısalır, rol ve santral adedi korunur. Seçim yokken birleştirme ve kırpma eskisiyle aynıdır."""
+    ad = (santral_adi or "").strip()[:SUTUN_TAVANI] or None
     kurulus = (kurulus_adi or "").strip()[:80] or None
-    parca = [p for p in (kurulus, ad, ROLLER.get(rol or ""), f"{santral_sayisi} santral" if santral_sayisi else None) if p]
-    return " · ".join(parca)[:120] or None
+    rol_adi = ROLLER.get(rol or "")
+    adet = f"{santral_sayisi} santral" if santral_sayisi else None
+    secim = secim_etiketi(paket, santral_turu, api_ihtiyaci)
+    if secim is None:
+        parca = [p for p in (kurulus, ad, rol_adi, adet) if p]
+        return " · ".join(parca)[:SUTUN_TAVANI] or None
+    ayrac = " · "
+    sabit = [p for p in (secim, rol_adi, adet) if p]          # kırpılmayan parçalar
+    serbest = [p for p in (kurulus, ad) if p]                 # kırpılabilen parçalar (kuruluş önce yazılır, santral adı önce kısalır)
+    pay = SUTUN_TAVANI - len(ayrac.join(sabit)) - len(ayrac) * len(serbest)
+    kisa: list[str] = []
+    for p in serbest:                                         # kuruluş kalan payı önce alır, santral adına artan düşer
+        k = p[:max(0, pay)]
+        pay -= len(k)
+        if k.strip():
+            kisa.append(k.strip())
+    return ayrac.join([secim, *kisa, *[p for p in (rol_adi, adet) if p]])[:SUTUN_TAVANI]
 
 
 def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
            balkupu: str | None = None, *, kurulus_adi: str | None = None, rol: str | None = None,
-           santral_sayisi: int | None = None) -> dict:
+           santral_sayisi: int | None = None, paket: str | None = None, santral_turu: str | None = None,
+           api_ihtiyaci: bool | None = None, kaynak: str | None = None) -> dict:
     """dönen: {"tamam": bool, "neden": str|None}. Bot reddi de 'tamam' görünür —
     saldırgana sinyal verilmez; yalnız gerçek doğrulama hatası kullanıcıya söylenir.
-    MKT01: `kurulus_adi`, `rol`, `santral_sayisi` isteğe bağlı (yalnız anahtar sözcükle); verilmezse davranış değişmez."""
+    MKT01: `kurulus_adi`, `rol`, `santral_sayisi` isteğe bağlı (yalnız anahtar sözcükle); verilmezse davranış değişmez.
+    30.12.2026: `paket`, `santral_turu`, `api_ihtiyaci`, `kaynak` isteğe bağlı ve kesin sözlükle doğrulanır (tanımsız değer 422,
+    kayıt düşmez). Hiçbiri yoksa INSERT eskisiyle birebir aynıdır; `kaynak='fiyatlandirma'` yalnız o zaman sütuna yazılır."""
     if balkupu:                        # bal küpü dolduysa bot: sessizce yut
         return {"tamam": True}
     eposta = (eposta or "").strip().lower()[:255]
@@ -51,6 +90,17 @@ def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
     rol = (rol or "").strip() or None
     if rol is not None and rol not in ROLLER:
         return {"tamam": False, "neden": "Rol tanımsız."}
+    paket = (paket or "").strip() or None
+    if paket is not None and paket not in PAKETLER:
+        return {"tamam": False, "neden": "Paket tanımsız."}
+    santral_turu = (santral_turu or "").strip() or None
+    if santral_turu is not None and santral_turu not in SANTRAL_TURLERI:
+        return {"tamam": False, "neden": "Santral türü tanımsız."}
+    kaynak = (kaynak or "").strip() or "vitrin"
+    if kaynak not in BASVURU_KAYNAKLARI:
+        return {"tamam": False, "neden": "Kaynak tanımsız."}
+    api = api_ihtiyaci is True
+    secim = secim_etiketi(paket, santral_turu, api)
     adet = None
     if santral_sayisi is not None:
         try:
@@ -60,7 +110,7 @@ def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
         except (TypeError, ValueError):
             adet = None
     kurulus = (kurulus_adi or "").strip()[:80] or None
-    ad = kayit_adi(santral_adi, kurulus, rol, adet)
+    ad = kayit_adi(santral_adi, kurulus, rol, adet, paket=paket, santral_turu=santral_turu, api_ihtiyaci=api)
     kwp = None
     if kurulu_guc_kwp is not None:
         try:
@@ -70,9 +120,16 @@ def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
         except (TypeError, ValueError):
             kwp = None
     with sistem_baglami() as s:
-        s.execute(text(
-            "INSERT INTO vitrin_basvurulari (eposta, santral_adi, kurulu_guc_kwp) "
-            "VALUES (:e, :a, :k)"), {"e": eposta, "a": ad, "k": kwp})
+        if kaynak == "vitrin":                 # eski yol: sütun ve parametre kümesi değişmedi (kaynak sütunu varsayılanını alır)
+            s.execute(text(
+                "INSERT INTO vitrin_basvurulari (eposta, santral_adi, kurulu_guc_kwp) "
+                "VALUES (:e, :a, :k)"), {"e": eposta, "a": ad, "k": kwp})
+        else:                                  # fiyatlandırma sayfasından gelen başvuru: kaynak sütunu açıkça yazılır (sütun v2.609'dan beri var)
+            s.execute(text(
+                "INSERT INTO vitrin_basvurulari (eposta, santral_adi, kurulu_guc_kwp, kaynak) "
+                "VALUES (:e, :a, :k, :s)"), {"e": eposta, "a": ad, "k": kwp, "s": kaynak})
+    secim_satiri = (f"Paket: {PAKETLER[paket]}\n" if paket else "") + ("API erişimi: istendi\n" if api else "") \
+        + (f"Santral türü: {SANTRAL_TURLERI[santral_turu]}\n" if santral_turu else "")
     santral = (santral_adi or "").strip()[:120] or None
     teyit = posta_service.gonder(
         eposta, "PVQuant — başvurunuz alındı",
@@ -84,15 +141,18 @@ def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
         + (f"Santral: {santral}\n" if santral else "")
         + (f"Santral sayısı: {adet}\n" if adet else "")
         + (f"Kurulu güç: {kwp/1000:.1f} MW\n" if kwp else "")
+        + secim_satiri
         + "\nBu iletiye yanıt vermenize gerek yoktur.\n\nPVQuant")
     sahip = os.environ.get("PVQ_BILDIRIM_EPOSTA")
     if sahip:
         posta_service.gonder(
-            sahip, "[PVQuant] Yeni vitrin başvurusu",
+            sahip, "[PVQuant] Yeni vitrin başvurusu" + (f" — {secim}" if secim else ""),
             f"E-posta: {eposta}\n"
             f"Santral: {ad or '—'}\n"
             + (f"Rol: {ROLLER[rol]}\n" if rol else "")
             + (f"Santral sayısı: {adet}\n" if adet else "")
+            + secim_satiri
+            + (f"Kaynak: {KAYNAK_ETIKET[kaynak]}\n" if kaynak != "vitrin" else "")
             + f"Kurulu güç (kWp): {kwp if kwp is not None else '—'}\n\n"
             "Ayrıntı: pvquant.com/yonetim → Başvurular")
     return {"tamam": True, "teyit": teyit}
@@ -100,7 +160,7 @@ def kaydet(eposta: str, santral_adi: str | None, kurulu_guc_kwp: float | None,
 
 TALEP_TURLERI = ("plan", "modul", "sanayi_ges", "diger")   # v2.609 (Faz 6 F6-D): müşteri paneli teklif / yükseltme talebi
 TALEP_KAYNAK = {"plan": "yukseltme", "modul": "yukseltme", "sanayi_ges": "sanayi_ges", "diger": "yukseltme"}
-KAYNAK_ETIKET = {"vitrin": "vitrin", "yukseltme": "yükseltme talebi", "sanayi_ges": "Sanayi GES talebi"}
+KAYNAK_ETIKET = {"vitrin": "vitrin", "fiyatlandirma": "fiyatlandırma sayfası", "yukseltme": "yükseltme talebi", "sanayi_ges": "Sanayi GES talebi"}
 
 
 def talep_kaydet(tenant_id, user_id, tur: str, hedef: str | None = None, mesaj: str | None = None) -> dict:

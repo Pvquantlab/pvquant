@@ -11,7 +11,7 @@ const RAKAMLAR: readonly (readonly [deger: string, anlam: string])[] = [
   [`${TAHMIN_UFKU_GUN} gün`, `Saatlik tahmin ufku: her saat için beklenen üretim ${UFUK_TAHMIN}`],
   [`${BANT_UFKU_GUN} gün`, `İyimser–kötümser aralık ${UFUK_BANT} için her saate eklenir`],
   [`${ALARM_VARSAYILAN} + ${ALARM_SECILEBILIR}`, "Alarm kuralı: ikisi varsayılan izler, on dördü santrale göre açılır"],
-  [String(KURAL_SICILI_KAYDI), "Tarihli mevzuat kuralı; her biri yürürlük tarihi ve dayanağıyla kural sicilinde"],
+  [String(KURAL_SICILI_KAYDI), "Tarihli kayıt; her biri yürürlük tarihi ve dayanağıyla mevzuat kural sicilinde"],
   [TEST_YUVARLAK, "Otomatik test; tamamı her sürümde baştan sona koşar"],
 ];
 

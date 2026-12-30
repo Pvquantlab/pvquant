@@ -1163,7 +1163,8 @@ export const api = {
     } catch { return { tamam: false, neden: "Sunucuya ulaşılamadı." }; }
   },
   vitrinBasvuru: async (g: { eposta: string; santral_adi?: string; kurulu_guc_kwp?: number;
-    /** MKT01: toplayıcı / DSG / santral sahibi başvurusu — isteğe bağlı; eski gövde geçerli kalır */ kurulus_adi?: string; rol?: string; santral_sayisi?: number }): Promise<{ tamam: boolean; neden?: string; teyit?: boolean }> => {
+    /** MKT01: toplayıcı / DSG / santral sahibi başvurusu — isteğe bağlı; eski gövde geçerli kalır */ kurulus_adi?: string; rol?: string; santral_sayisi?: number;
+    /** 30.12.2026: fiyatlandırma sayfasından taşınan seçim — isteğe bağlı; sunucu sözlükle doğrular */ paket?: string; santral_turu?: string; api_ihtiyaci?: boolean; kaynak?: "fiyatlandirma" }): Promise<{ tamam: boolean; neden?: string; teyit?: boolean }> => {
     if (TABAN == null) return { tamam: true };
     try {
       const y = await fetch(`${TABAN}/v1/vitrin/basvuru`, { method: "POST",
