@@ -32,9 +32,10 @@ test("müşteri panelinde ve platformda yerel <select> kalmadı (features/ ve sh
   const ihlal = musteri.filter((y) => /<select\b/.test(yorumsuz(readFileSync(y, "utf8"))));
   assert.deepEqual(ihlal.map((y) => y.slice(kok.length)), [], "yerel select kaldı");
   assert.ok(musteri.length > 40, `taranan dosya: ${musteri.length}`);
-  // vitrin / giriş dokunulmadı: kendi yerel select'leri durur. Platform 26.12.2026'da taşındı: features/yonetim altında yerel select 0 (ayrıntılı bekçi: platform-solargis.test.ts)
-  const sabit = hepsi.filter((y) => /features\/(vitrin|giris)\//.test(y) && /<select\b/.test(readFileSync(y, "utf8")));
-  assert.ok(sabit.length >= 1, "vitrin / giriş yerel select'leri kapsam dışında");
+  // vitrin / giriş Secici kullanmaz (kabuğun dışında), ama yerel select'leri de kalmadı: vitrinin son açılır listesi (başvuru «Rol») 30.12.2026'da
+  // düğme grubuna çevrildi. Platform 26.12.2026'da taşındı: features/yonetim altında yerel select 0 (ayrıntılı bekçi: platform-solargis.test.ts)
+  const sabit = hepsi.filter((y) => /features\/(vitrin|giris)\//.test(y) && /<select\b/.test(yorumsuz(readFileSync(y, "utf8"))));
+  assert.deepEqual(sabit.map((y) => y.slice(kok.length)), [], "vitrin / girişte yerel select kaldı");
   assert.deepEqual(hepsi.filter((y) => /features\/yonetim\//.test(y) && /<select\b/.test(yorumsuz(readFileSync(y, "utf8")))).map((y) => y.slice(kok.length)), [], "platformda yerel select kaldı");
   // 62 dönüşüm: her ekranda Secici src/ui'den gelir
   const secici = musteri.filter((y) => /<Secici\b/.test(readFileSync(y, "utf8")));

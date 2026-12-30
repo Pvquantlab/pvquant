@@ -181,9 +181,13 @@ test("eylem sözlüğü: birincil çağrı her yüzeyde tek ad; üst çubukta uz
 test("başvuru: dört alan, bal küpü yerinde, uç aynı; gönder düğmesi sözlükteki adı taşır", () => {
   const b = oku("Basvuru.tsx");
   assert.match(b, /Pilot ve demo talep edin\./);
-  const etiketler = [...b.matchAll(/<label className="vt-etiket">([^\n<]+)/g)].map((m) => m[1].trim());
+  // rol alanı düğme grubudur: etiketi <label> değil, grubun adını veren öğedir (dört alan pini aynı)
+  const etiketler = [...b.matchAll(/<(?:label className="vt-etiket"|div className="vt-etiket" role="group" aria-labelledby="vt-rol-ad")>(?:<span id="vt-rol-ad">)?([^\n<]+)/g)].map((m) => m[1].trim());
   assert.deepEqual(etiketler, ["Kurumsal e-posta *", "Kuruluş adı", "Rol", "Santral sayısı / Toplam MW"]);
   assert.match(b, /kurulus_adi: kurulus\.trim\(\) \|\| undefined, rol: rol \|\| undefined, santral_sayisi: santral,/);
+  assert.doesNotMatch(b, /<select|<option/, "yerel açılır liste yok (işletim sistemi yazı tipiyle açılır)");
+  assert.match(b, /\{ROLLER\.map\(\(\[kod, ad\]\) => \(\s*<button key=\{kod\} type="button" className="vt-secim__ad" aria-pressed=\{rol === kod\}\s*onClick=\{\(\) => setRol\(rol === kod \? "" : kod\)\}>\{ad\}<\/button>/, "rol: sözlükten üç düğme; seçili olana yeniden basınca boşalır");
+  assert.match(oku("vitrin.css"), /\.vt-rol \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 8px; \}/);
   assert.match(b, /className="vt-bal" tabIndex=\{-1\} aria-hidden="true"/);
   assert.match(b, /api\.vitrinBasvuru\(/);
   assert.match(b, /\{durum === "gidiyor" \? "Gönderiliyor…" : CAGRI\}/);

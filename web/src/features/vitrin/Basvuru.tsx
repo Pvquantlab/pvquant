@@ -104,12 +104,15 @@ function BasvuruFormu() {
           <input className="vt-girdi" name="kurulus" maxLength={80} autoComplete="organization"
             value={kurulus} onChange={(e) => setKurulus(e.target.value)} />
         </label>
-        <label className="vt-etiket">Rol
-          <select className="vt-girdi vt-girdi--secim" name="rol" value={rol} onChange={(e) => setRol(e.target.value)}>
-            <option value="">Seçin</option>
-            {ROLLER.map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}
-          </select>
-        </label>
+        {/* üç seçenek: yerel açılır liste yerine basılı düğme grubu (sayfanın yazı tipiyle çizilir). İsteğe bağlı: seçili düğme yeniden basılınca boşalır */}
+        <div className="vt-etiket" role="group" aria-labelledby="vt-rol-ad"><span id="vt-rol-ad">Rol</span>
+          <div className="vt-rol">
+            {ROLLER.map(([kod, ad]) => (
+              <button key={kod} type="button" className="vt-secim__ad" aria-pressed={rol === kod}
+                onClick={() => setRol(rol === kod ? "" : kod)}>{ad}</button>
+            ))}
+          </div>
+        </div>
         <label className="vt-etiket">Santral sayısı / Toplam MW
           <input className="vt-girdi" name="olcek" maxLength={40} inputMode="text" autoComplete="off" placeholder="1 / 4,5…"
             value={olcek} onChange={(e) => setOlcek(e.target.value)} />
