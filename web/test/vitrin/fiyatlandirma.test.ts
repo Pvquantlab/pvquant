@@ -87,7 +87,7 @@ test("fiyat ve pilot dürüstlüğü: rakam, para birimi, süre ve ücret sözü
   assert.match(sayfa, /fiyat: "Görüşelim"/);
   assert.match(sayfa, /const FIYAT_ESASI = "Pakete, santral sayısına ve kurulu güce göre";/);
   assert.match(sayfa, /Mahsuplaşma, öz tüketim ve fatura hesabı yapılmaz\./, "lisanssız santralde kapsam dışı olan açıkça yazılı");
-  assert.match(sayfa, /Dengesizlik kalemlerini taşımayan, üretim beklentisi ve doğruluk izlemek isteyen santraller için\./);
+  assert.match(sayfa, /Dengesizlik taşımayan, üretim beklentisi ve doğruluk izlemek isteyen santraller için\./);
   assert.match(sayfa, /Sahada donanım kurulmaz/);
   assert.match(sayfa, /Pilotun süresi ve koşulları başvurunuzun ardından sizinle belirlenir ve teklifte yazılır\./);
   assert.match(sayfa, /Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları\. Uzlaştırma kalemleri, aylık dönem raporu ve API erişimi abonelik paketlerindedir\./);

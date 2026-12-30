@@ -401,13 +401,14 @@
 .vt-paket__etiket { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--vt-ikincil); }
 .vt-paket--one .vt-paket__etiket { color: var(--vt-turuncu); }
 .vt-paket__ad { margin-top: 6px; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.004em; }
-.vt-paket__kim { margin-top: 12px; min-height: 72px; font-size: 15px; line-height: 24px; }
+.vt-paket__kim { margin-top: 12px; min-height: 48px; font-size: 15px; line-height: 24px; }
 .vt-paket__fiyat { display: grid; gap: 2px; width: 100%; margin-top: 20px; padding: 16px 0; border-top: 1px solid var(--vt-cizgi); border-bottom: 1px solid var(--vt-cizgi); }
 .vt-paket__fiyat b { font-size: 22px; line-height: 28px; font-weight: 700; }
 .vt-paket__fiyat span { font-size: 13px; line-height: 18px; color: var(--vt-ikincil); }
 .vt-paket .vt-onay { margin-top: 20px; }
 .vt-paket .vt-onay { margin-bottom: 24px; }
-.vt-paket .vt-kapsam { margin-top: auto; }
+/* teknik özet: kart içinde kart değil, çerçevesiz ve gölgesiz tek parça bej şerit (üst çizgi yok) */
+.vt-paket .vt-kapsam { margin-top: auto; padding: 10px 14px; border-top: 0; border-radius: 4px; background: var(--vt-bej); }
 .vt-paket__son { width: 100%; padding-top: 28px; }
 .vt-paket__son .vt-dugme { width: 100%; min-height: 44px; }
 .vt-kapsam { width: 100%; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--vt-cizgi); }
@@ -477,6 +478,8 @@
   .vt .vt-mega__ic { padding-left: calc(var(--vt-kenar) + 120px); }
   .vt .vt-izgara--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; }
   .vt .vt-izgara--4 .vt-kart { padding: 32px; }
+  .vt .vt-paket__ad { min-height: 60px; }
+  .vt .vt-paket__kim { min-height: 72px; }
   .vt .vt-secici { column-gap: 48px; padding: 32px; }
   .vt .vt-secici__sonuc { padding-left: 48px; }
 }
@@ -509,7 +512,7 @@
   .vt .vt-alt__son { margin-left: 0; }
   .vt .vt-secici { grid-template-columns: minmax(0, 1fr); row-gap: 32px; }
   .vt .vt-secici__sonuc { padding: 28px 0 0; border-left: 0; border-top: 1px solid var(--vt-cizgi); }
-  .vt .vt-paket__kim { min-height: 0; }
+  .vt .vt-paket__ad, .vt .vt-paket__kim { min-height: 0; }
 }
 @media (max-width: 767px) {
   .vt { --vt-kenar: 20px; }

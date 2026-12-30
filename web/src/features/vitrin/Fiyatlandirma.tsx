@@ -28,7 +28,7 @@ const FIYAT_ESASI = "Pakete, santral sayısına ve kurulu güce göre";
 
 const KARTLAR: readonly PaketKarti[] = [
   { kod: "izleme", etiket: "Lisanssız ve tekil santral", fiyat: "Teklifle",
-    kim: "Dengesizlik kalemlerini taşımayan, üretim beklentisi ve doğruluk izlemek isteyen santraller için.",
+    kim: "Dengesizlik taşımayan, üretim beklentisi ve doğruluk izlemek isteyen santraller için.",
     maddeler: [
       `Saatlik tahmin, ${UFUK_TAHMIN}`,
       `İyimser–kötümser aralık, ${UFUK_BANT}`,
