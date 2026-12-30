@@ -88,7 +88,8 @@ const CEKMECE = [
 /** Üst çubuk (29.12.2026 Solargis katmanı): bej, 66 px, altında 1 px çizgi; solda logo, ortada menü, sağda giriş bağlantısı
  *  ve birincil çağrı. ≥ 1024 px: açılır menü tam genişlik beyaz panel olarak çubuğun altına iner (Esc, dış tık ve ikinci tık
  *  kapatır; tek panel açık kalır; sayfa hafif kararır). < 1024 px: çubuk üstte yapışık kalır, «Menü» tam ekran çekmeceyi açar.
- *  kip="yontem" | "fiyatlandirma": App.tsx onPanel vermez → çapalar ana sayfaya (/#…) gider. */
+ *  kip="yontem" | "fiyatlandirma": çapalar ana sayfaya (/#…) gider (kipe bakılır, onPanel'e değil). /yontem'de onPanel yoktur
+ *  («Ana sayfa» bağlantısı); /fiyatlandirma'da App.tsx onPanel verir («Panele giriş», 30.12.2026). */
 export function UstCubuk({ onPanel, kip }: { onPanel?: () => void; kip: Kip }) {
   // mobil çekmece; kabukta React gelmeden «Menü»ye basıldıysa açık başlar. Kabuk derlemede Node'da çizilir: window yok
   const [acik, setAcik] = useState(() => typeof window !== "undefined" && window.__pvqMenu === true);

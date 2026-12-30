@@ -130,7 +130,7 @@ const MATRIS: readonly (readonly [grup: string, satirlar: readonly MatrisSatiri[
 const ADIMLAR: readonly (readonly [string, string])[] = [
   ["Başvuru", "Santralinizi ve ölçeğinizi yazarsınız; kurumsal e-posta adresinize biz döneriz."],
   ["Hesap", "Hesabınızı biz açarız; santral bilgileri sizinle birlikte girilir."],
-  ["Veri", "Geçmiş üretim dosyanızı panelden yüklersiniz. Lisanslı santralde gerçekleşen üretim, santraliniz bir kez eşlendikten sonra kamuya açık üretim kaydından her gece alınır."],
+  ["Veri", "Geçmiş üretim dosyanızı yüklersiniz. Lisanslı santralde gerçekleşen üretim, bir kez eşlenince her gece kayıttan alınır."],
   ["İlk gece", "Tahmin üretilir; gerçekleşen üretim geldikçe doğruluk sonuçlarınız birikir."],
 ];
 
@@ -218,7 +218,8 @@ function PaketSecici() {
   );
 }
 
-export function Fiyatlandirma() {
+/** onPanel: üst çubuktaki «Panele giriş» (App.tsx verir). Altbilgiye geçirilmez: oradaki çapalar ana sayfaya gitmeyi sürdürür. */
+export function Fiyatlandirma({ onPanel }: { onPanel?: () => void }) {
   useCapaKaydir();
   useEffect(() => {
     const eski = document.title;
@@ -228,13 +229,13 @@ export function Fiyatlandirma() {
   return (
     <div className="vt">
       <a className="vt-atla" href="#icerik">İçeriğe geç</a>
-      <UstCubuk kip="fiyatlandirma" />
+      <UstCubuk onPanel={onPanel} kip="fiyatlandirma" />
       <BolumCubugu kip="fiyatlandirma" />
       <main id="icerik">
         <section className="vt-sayfa-bas">
           <div className="vt-kap">
             <nav className="vt-kirinti" aria-label="Kırıntı"><a href="/">Ana sayfa</a><span aria-hidden="true">/</span><span aria-current="page">Fiyatlandırma</span></nav>
-            <h1 className="vt-h1 vt-h1--sayfa">Paketler ve teklif.</h1>
+            <h1 className="vt-h1 vt-h1--sayfa">Paketler ve teklif</h1>
             <p className="vt-giris vt-sayfa-bas__giris">Üç abonelik paketi, bir eklenti ve bir tek seferlik hizmet. Her satır canlıda açık olan bir işi anlatır; koşulu olan satırda koşul yazılıdır. Fiyat pakete, santral sayısına ve kurulu güce göre teklifle belirlenir.</p>
             <div className="vt-eylemler">
               <a className="vt-dugme vt-dugme--ana vt-dugme--buyuk" href={basvuruHedefi()}>{CAGRI}<Ok /></a>
@@ -361,7 +362,7 @@ export function Fiyatlandirma() {
               ))}
             </div>
             <div className="vt-kapanis">
-              <h2 className="vt-h3 vt-h3--buyuk">Santralinizi ve ölçeğinizi yazın.</h2>
+              <h2 className="vt-h3 vt-h3--buyuk">Santralinizi ve ölçeğinizi yazın</h2>
               <p className="vt-orta">Paket önerimizle birlikte teklifimizi kurumsal e-posta adresinize iletelim.</p>
               <div className="vt-eylemler">
                 <a className="vt-dugme vt-dugme--ana vt-dugme--buyuk" href={basvuruHedefi()}>{CAGRI}<Ok /></a>

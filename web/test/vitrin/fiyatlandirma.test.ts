@@ -60,7 +60,7 @@ test("paket seçici: üç yanıtın sekiz birleşimi tek öneriye gider", () => 
 test("fiyatlandırma sayfası: tek h1, altı çapalı bölüm, her çağrı sözlükten ve başvuru bölümüne; ağ isteği yok", () => {
   assert.equal((sayfa.match(/<h1\b/g) ?? []).length, 1);
   assert.match(sayfa, /<nav className="vt-kirinti" aria-label="Kırıntı"><a href="\/">Ana sayfa<\/a>/);
-  assert.match(sayfa, /<UstCubuk kip="fiyatlandirma" \/>\s*<BolumCubugu kip="fiyatlandirma" \/>\s*<main id="icerik">/);
+  assert.match(sayfa, /<UstCubuk onPanel=\{onPanel\} kip="fiyatlandirma" \/>\s*<BolumCubugu kip="fiyatlandirma" \/>\s*<main id="icerik">/);
   assert.match(sayfa, /<\/main>\s*<Altbilgi \/>/);
   assert.match(sayfa, /document\.title = "PVQuant — Fiyatlandırma";/);
   assert.deepEqual(FIYAT_BOLUMLERI.map(([id]) => id), ["paketler", "ek", "secici", "karsilastirma", "pilot", "fiyat-sss"]);
@@ -153,7 +153,20 @@ test("menü: «Fiyatlandırma» üçüncü açılır panel; iki sütun, altta sa
 test("yol: /fiyatlandirma özel yoldur (müşteri paneli çizilmez), kabuksuz boyanır ve taramaya açıktır", () => {
   const app = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
   assert.match(app, /y === "\/yontem" \|\| y === "\/fiyatlandirma" \|\| y === "\/parola-yenile"/);
-  assert.match(app, /else if \(window\.location\.pathname === "\/fiyatlandirma"\)\s*icerik = <Fiyatlandirma \/>;/);
+  assert.match(app, /else if \(window\.location\.pathname === "\/fiyatlandirma"\)\s*icerik = <Fiyatlandirma onPanel=\{fiyattanPanele\} \/>;/);
+  // «Panele giriş»: oturum varsa kök adres (panel), yoksa geçmişe kayıt düşen giriş ekranı; sayfa zemini sınıfı taşınmaz
+  assert.match(app, /const fiyattanPanele = \(\) => \{\s*if \(localStorage\.getItem\("pvq_token"\)\) \{ window\.location\.assign\("\/"\); return; \}\s*history\.pushState\(\{ pvqGorunum: "giris" \}, "", "\/"\);\s*document\.documentElement\.classList\.remove\("vt-sayfa"\);/);
+  assert.match(sayfa, /<Altbilgi \/>/, "altbilgi çapaları ana sayfaya gitmeyi sürdürür");
+  assert.match(sayfa, /<h1 className="vt-h1 vt-h1--sayfa">Paketler ve teklif<\/h1>/);
+  assert.match(sayfa, /<h2 className="vt-h3 vt-h3--buyuk">Santralinizi ve ölçeğinizi yazın<\/h2>/);
+  assert.doesNotMatch(sayfa, /<h[1-3][^>]*>[^<{]*\.<\/h[1-3]>/, "başlıklar noktasız");
+  // karşılaştırma başlığı: masaüstünde bölüm çubuğunun altında yapışık, gölgesiz; mobilde yatay kaydırma sürer
+  const css = oku("vitrin.css");
+  assert.match(css, /\.vt-matris thead th \{ position: sticky; top: 53px; z-index: 5; background: var\(--vt-beyaz\);/);
+  assert.match(css, /\.vt-altnav \{ position: sticky; top: 0; z-index: 30;/);
+  assert.match(css, /\.vt-altnav__ic \{[^}]*height: 52px;/);
+  assert.doesNotMatch(css.match(/^\.vt-matris-kap \{[^}]*\}/m)![0], /overflow/);
+  assert.match(css, /  \.vt \.vt-matris-kap \{ overflow-x: auto; \}\n  \.vt \.vt-matris thead th \{ top: auto; z-index: auto; width: auto; \}/);
   const yapi = readFileSync(new URL("../../vite.config.ts", import.meta.url), "utf8");
   assert.equal((yapi.match(/p==="\/yontem"\|\|p==="\/fiyatlandirma"/g) ?? []).length, 2, "baş ve gövde betiği aynı kararı verir");
 });

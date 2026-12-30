@@ -210,6 +210,15 @@ export default function App() {
     history.pushState({ pvqGorunum: "giris" }, "");
     startTransition(() => setGorunum("giris"));
   };
+  // 30.12.2026: /fiyatlandirma'daki «Panele giriş». Oturum varsa kök adres paneli açar (tam yükleme: santral listesi özel yolda
+  // çekilmedi). Oturum yoksa ana sayfadaki kalıbın aynısı: geçmişe bir kayıt düşer ve giriş ekranı çizilir; Geri tuşu
+  // fiyatlandırma sayfasına döner. Sayfa zemini sınıfı (vt-sayfa) giriş ekranına taşınmaz.
+  const fiyattanPanele = () => {
+    if (localStorage.getItem("pvq_token")) { window.location.assign("/"); return; }
+    history.pushState({ pvqGorunum: "giris" }, "", "/");
+    document.documentElement.classList.remove("vt-sayfa");
+    startTransition(() => { setGorunum("giris"); setGirisNo((n) => n + 1); });
+  };
   useEffect(() => {
     const gezin = (e: PopStateEvent) =>
       startTransition(() => setGorunum(e.state?.pvqGorunum === "giris" ? "giris" : "vitrin"));
@@ -299,7 +308,7 @@ export default function App() {
     icerik = <Yontem />;
   // 30.12.2026: /fiyatlandirma — kamuya açık paket ve teklif sayfası (ağ isteği yapmaz; seçim başvuru formuna adresle taşınır)
   else if (window.location.pathname === "/fiyatlandirma")
-    icerik = <Fiyatlandirma />;
+    icerik = <Fiyatlandirma onPanel={fiyattanPanele} />;
   // v2.335: e-postadaki sıfırlama bağlantısı — kimliksiz kamu sayfası
   else if (window.location.pathname === "/parola-yenile")
     icerik = <ParolaYenile />;
