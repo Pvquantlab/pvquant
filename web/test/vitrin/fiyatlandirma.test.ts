@@ -67,7 +67,7 @@ test("fiyatlandırma sayfası: tek h1, altı çapalı bölüm, her çağrı söz
   for (const [id] of FIYAT_BOLUMLERI) assert.match(sayfa, new RegExp(`<section className="vt-bolum[^"]*" id="${id}" aria-labelledby="vt-`), id);
   // düğme adı tek sözlükten: sayfada «talep et» elle yazılmaz
   assert.doesNotMatch(sayfa, /talep et/i);
-  assert.ok((sayfa.match(/\{CAGRI\}<Ok \/>/g) ?? []).length >= 7);
+  assert.equal((sayfa.match(/\{CAGRI\}<Ok \/>/g) ?? []).length + (sayfa.match(/\{CAGRI_KISA\}<Ok \/>/g) ?? []).length, 7, "altı uzun adlı çağrı + tablo altındaki kısa adlı çağrı");
   // aynı adlı düğmeler ekran okuyucuda paket adıyla ayrışır
   assert.ok((sayfa.match(/aria-label=\{`\$\{CAGRI\}: /g) ?? []).length >= 3);
   assert.doesNotMatch(sayfa, /api\/client|fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage/, "sayfa ağ isteği yapmaz, yanıt saklamaz");
@@ -118,6 +118,19 @@ test("paket kartları ve karşılaştırma: üç paket aynı sırayla; öne çı
   assert.match(sayfa, /<Onay \/><span className="vt-gizli">Dâhil<\/span>/);
   assert.match(sayfa, /<span className="vt-gizli">Dâhil değil<\/span>/);
   assert.match(sayfa, /<div className="vt-matris-kap" role="region" aria-labelledby="vt-karsilastirma-baslik" tabIndex=\{0\}>/, "yana kayan tablo klavyeyle kaydırılır");
+  // tablo altı: her paket sütununda fiyat esası ve o paketi taşıyan başvuru bağlantısı; düğme adı sözlükten (dar sütunda kısa ad)
+  const alt = sayfa.slice(sayfa.indexOf("<tfoot>"), sayfa.indexOf("</tfoot>"));
+  assert.match(alt, /<th scope="row"><a className="vt-ok-bag" href="#secici">Paket seçiciye dönün<\/a><\/th>/);
+  assert.match(alt, /<span className="vt-matris__esas">\{k\.fiyat\}<\/span>\s*<a className=\{k\.one \? "vt-dugme vt-dugme--ana" : "vt-dugme vt-dugme--cizgi"\} href=\{basvuruHedefi\(\{ paket: k\.kod \}\)\}\s*aria-label=\{`\$\{CAGRI\}: \$\{paketAdi\(k\.kod\)\}`\}>\{CAGRI_KISA\}<Ok \/><\/a>/);
+  assert.doesNotMatch(sayfa.slice(sayfa.indexOf("</table>"), sayfa.indexOf('id="pilot"')), /vt-dugme/, "tablonun altında ayrı genel düğme yok");
+  // önerilen sütun: baştan sona ince yan çizgi; koyu zemin ve gölge yok. Değerlerde yalın ton ayrımı (hap yok)
+  assert.match(sayfa, /<td key=\{KARTLAR\[i\]\.kod\} className=\{KARTLAR\[i\]\.one \? "vt-matris__one" : undefined\}>/);
+  const stil = oku("vitrin.css");
+  assert.match(stil, /\.vt-matris \.vt-matris__one \{ border-left: 1px solid var\(--vt-cizgi\); border-right: 1px solid var\(--vt-cizgi\); \}/);
+  assert.match(stil, /\.vt-matris__dahil \{ font-weight: 600; color: var\(--vt-murekkep\); \}/);
+  assert.match(stil, /\.vt-matris__kosul \{ font-weight: 400; color: var\(--vt-ikincil\); \}/);
+  assert.match(sayfa, /const KOSULLU: readonly string\[\] = \["Eklenti", ISINIM, TEKLIFTE\];/);
+  for (const k of stil.match(/\.vt-matris__(?:dahil|kosul|esas)[^{]*\{[^}]*\}/g)!) assert.doesNotMatch(k, /background|border-radius|box-shadow/, "değer etiketi hap değil");
 });
 
 test("paket seçici erişilebilir: yerel radyo grubu, legend'lı alan kümesi, canlı sonuç bölgesi", () => {

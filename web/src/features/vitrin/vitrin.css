@@ -441,11 +441,18 @@
 .vt-matris-kap { position: relative; border-top: 1px solid var(--vt-cizgi-koyu); border-bottom: 1px solid var(--vt-cizgi-koyu); }
 .vt-matris { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .vt-matris :where(th, td) { padding: 12px 16px; border-bottom: 1px solid var(--vt-cizgi); text-align: left; vertical-align: top; font-weight: 400; }
-.vt-matris tbody:last-child tr:last-child :where(th, td) { border-bottom: 0; }
 /* sütun başlıkları yapışık bölüm çubuğunun (52 px + 1 px çizgi) hemen altında durur; kap yatay kaymadığı için taşma görünür kalır */
 .vt-matris thead th { position: sticky; top: 53px; z-index: 5; background: var(--vt-beyaz); width: 20%; padding-top: 18px; padding-bottom: 14px; border-bottom-color: var(--vt-cizgi-koyu); font-size: 15px; line-height: 20px; font-weight: 700; vertical-align: bottom; }
 .vt-matris thead th:first-child { width: 40%; color: var(--vt-ikincil); font-weight: 600; }
 .vt-matris thead .vt-matris__one { box-shadow: inset 0 3px 0 var(--vt-turuncu); }
+/* önerilen sütun uzun tabloda kaybolmasın: baştan sona ince yan çizgi (zemin ya da gölge yok); grup satırları tam genişlikte kalır */
+.vt-matris .vt-matris__one { border-left: 1px solid var(--vt-cizgi); border-right: 1px solid var(--vt-cizgi); }
+.vt-matris__dahil { font-weight: 600; color: var(--vt-murekkep); }
+.vt-matris__kosul { font-weight: 400; color: var(--vt-ikincil); }
+.vt-matris tfoot :where(th, td) { padding-top: 18px; padding-bottom: 20px; border-bottom: 0; vertical-align: bottom; }
+.vt-matris tfoot .vt-ok-bag { min-height: 44px; }
+.vt-matris__esas { display: block; margin-bottom: 10px; font-size: 16px; line-height: 22px; font-weight: 700; }
+.vt-matris tfoot .vt-dugme { width: 100%; min-height: 44px; }
 .vt-matris__grup th { padding-top: 10px; padding-bottom: 10px; background: var(--vt-bej); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--vt-ikincil); }
 .vt-matris__grup-ad { display: inline-block; }
 .vt-matris tbody th[scope="row"] { font-weight: 500; }
@@ -561,8 +568,10 @@
   .vt .vt-matris-ipucu { display: block; }
   .vt .vt-matris { min-width: 566px; table-layout: fixed; }
   .vt .vt-matris :where(th, td) { padding: 10px 12px; }
-  .vt .vt-matris :where(thead th:first-child, tbody th[scope="row"]) { position: sticky; left: 0; background: #FFFFFF; box-shadow: inset -1px 0 0 var(--vt-cizgi); }
+  .vt .vt-matris :where(thead th:first-child, tbody th[scope="row"], tfoot th) { position: sticky; left: 0; background: #FFFFFF; box-shadow: inset -1px 0 0 var(--vt-cizgi); }
   .vt .vt-matris__grup-ad { position: sticky; left: 12px; }
+  .vt .vt-matris tfoot .vt-dugme { padding: 6px 8px; }
+  .vt .vt-matris tfoot .vt-dugme .vt-ok { display: none; }
   .vt .vt-matris-kap { overflow-x: auto; }
   .vt .vt-matris thead th { top: auto; z-index: auto; width: auto; }
   .vt .vt-matris thead th:first-child { width: 170px; }

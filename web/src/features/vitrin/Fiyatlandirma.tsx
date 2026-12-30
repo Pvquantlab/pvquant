@@ -5,7 +5,7 @@ import { UstCubuk } from "./UstCubuk";
 import { BolumCubugu } from "./BolumCubugu";
 import { Altbilgi } from "./Altbilgi";
 import { useCapaKaydir } from "./useCapaKaydir";
-import { CAGRI } from "./eylem";
+import { CAGRI, CAGRI_KISA } from "./eylem";
 import { Ikon, Ok, Onay, type IkonAdi } from "./Ikon";
 import { TAHMIN_UFKU_GUN, BANT_UFKU_GUN, UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
 import { ALARM_VARSAYILAN, ALARM_SECILEBILIR, KURAL_SICILI_KAYDI } from "./rakamlar";
@@ -85,6 +85,7 @@ type MatrisSatiri = readonly [ad: string, not: string | null, izleme: Hucre, pro
 
 const ISINIM = "Işınım ölçümüyle";
 const TEKLIFTE = "Teklifte yazılır";
+const KOSULLU: readonly string[] = ["Eklenti", ISINIM, TEKLIFTE];
 
 const MATRIS: readonly (readonly [grup: string, satirlar: readonly MatrisSatiri[]])[] = [
   ["Tahmin", [
@@ -163,6 +164,9 @@ type SoruKodu = (typeof SECICI_SORULARI)[number][0];
 function Hucre({ deger }: { deger: Hucre }) {
   if (deger === true) return <><Onay /><span className="vt-gizli">Dâhil</span></>;
   if (deger === false) return <><span aria-hidden="true">—</span><span className="vt-gizli">Dâhil değil</span></>;
+  // yalın tipografik ayrım (renkli hap yok): pakete dâhil olan koyu, koşula ya da ayrı teklife bağlı olan ikincil tonda
+  if (deger === "Dâhil") return <span className="vt-matris__dahil">{deger}</span>;
+  if (KOSULLU.includes(deger)) return <span className="vt-matris__kosul">{deger}</span>;
   return <>{deger}</>;
 }
 
@@ -316,16 +320,24 @@ export function Fiyatlandirma({ onPanel }: { onPanel?: () => void }) {
                     {satirlar.map(([ad, not, ...hucreler]) => (
                       <tr key={ad}>
                         <th scope="row">{ad}{not && <span className="vt-matris__not">{not}</span>}</th>
-                        {hucreler.map((h, i) => <td key={KARTLAR[i].kod}><Hucre deger={h} /></td>)}
+                        {hucreler.map((h, i) => <td key={KARTLAR[i].kod} className={KARTLAR[i].one ? "vt-matris__one" : undefined}><Hucre deger={h} /></td>)}
                       </tr>
                     ))}
                   </tbody>
                 ))}
+                <tfoot>
+                  <tr>
+                    <th scope="row"><a className="vt-ok-bag" href="#secici">Paket seçiciye dönün</a></th>
+                    {KARTLAR.map((k) => (
+                      <td key={k.kod} className={k.one ? "vt-matris__one" : undefined}>
+                        <span className="vt-matris__esas">{k.fiyat}</span>
+                        <a className={k.one ? "vt-dugme vt-dugme--ana" : "vt-dugme vt-dugme--cizgi"} href={basvuruHedefi({ paket: k.kod })}
+                          aria-label={`${CAGRI}: ${paketAdi(k.kod)}`}>{CAGRI_KISA}<Ok /></a>
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
               </table>
-            </div>
-            <div className="vt-eylemler vt-bolum__son">
-              <a className="vt-dugme vt-dugme--ana vt-dugme--buyuk" href={basvuruHedefi()}>{CAGRI}<Ok /></a>
-              <a className="vt-dugme vt-dugme--cizgi vt-dugme--buyuk" href="#secici">Paket seçiciye dönün</a>
             </div>
           </div>
         </section>
