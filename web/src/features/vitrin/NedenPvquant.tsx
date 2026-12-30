@@ -39,7 +39,7 @@ export function NedenPvquant() {
               <Ikon ad={k.ikon} sinif="vt-kart__ikon" />
               <h3 className="vt-kart__ad">{k.ad}</h3>
               <p className="vt-kart__metin">{k.metin}</p>
-              {k.bag && <a className="vt-dugme vt-dugme--ana vt-kart__dugme" href={k.bag[1]}>{k.bag[0]}<Ok /></a>}
+              {k.bag && <a className="vt-ok-bag vt-kart__dugme" href={k.bag[1]}>{k.bag[0]}<Ok /></a>}
             </article>
           ))}
         </div>

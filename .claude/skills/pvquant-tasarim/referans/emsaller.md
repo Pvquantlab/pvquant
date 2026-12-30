@@ -241,3 +241,7 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   karşılaştırma tablosu (`.vt-matris`; mobilde yana kayar, ilk sütun ve grup adı yapışık). Fiyat rakamı yazılmaz («Teklifle» / «Görüşelim»);
   seçim başvuru formuna adresle taşınır (`/#basla?paket=…&api=1`), sayfa ağ isteği yapmaz. Üst çubuk üç açılır panel taşır: 1215 px altında
   menü aralığı sıkışır ve çağrı kısa adına döner (1024–1440 arası her 4 px'te ölçüldü). Bekçi: `web/test/vitrin/fiyatlandirma.test.ts`.
+- **Vitrin canlı grafik: boş kare yok (30.12.2026)** → `web/src/features/vitrin/grafikler/Cizimler.tsx` + `oynatma.ts`. Üç koyu grafik tam günün
+  serisini her karede kısık tonda çizer (`.vt-zemin`, ton 0,4); akış onun üstünde parlak katmanı açar. Zemin yalnız sekme perdesinde söner
+  (`durum.zemin`). Hero'da konsolun çevresinde süs yok (karo, disk, doku kaldırıldı). Dolu lacivert düğme yalnız dönüşüm çağrısında; bilgi
+  bağlantıları `.vt-ok-bag`. Bekçi: `web/test/vitrin/grafik-bilesen.test.ts`, `grafik-oynatma.test.ts`, `simge.test.ts`.

@@ -10,7 +10,8 @@ import { useCanliOynatma } from "./useCanliOynatma";
  *  tıklanınca konsol o sekmede kilitlenir ve akış o sekmede sıfırdan başlar. Duraklatılmış ya da taranan konsol dönmez;
  *  klavye odağı konsola girdiğinde de döndürme durur.
  *  Sekme geçişi zıplamaz: seçilen sekme hemen işaretlenir, çizim kısa bir perdeyle söner ve yeni görünüm sönmüş tuvalde
- *  devralır (`gosterilen`). Döngü sonundaki kendiliğinden dönüşte çizim zaten sönüktür, perde gerekmez. */
+ *  devralır (`gosterilen`). Döngü sonundaki kendiliğinden dönüş de perdeyle yapılır: kısık tam gün zemini tuvalde durduğu
+ *  için görünüm tek karede değiştirilmez. */
 const SEKMELER: readonly { kimlik: string; ad: string; kisa: string; model: () => GorunumModeli }[] = [
   { kimlik: "tahmin", ad: "Saatlik tahmin", kisa: "Tahmin", model: () => tahminModeli("hafta") },
   { kimlik: "program", ad: "Üretim programı (KGÜP)", kisa: "KGÜP", model: programModeli },
@@ -35,7 +36,7 @@ export function HeroKonsol() {
     durumu.current.secili = i;
     setSecili(i);
     const goster = () => { setGosterilen(i); return SEKMELER[i].model(); };
-    if (kullanici) canli.gecis(goster); else canli.sifirla(goster());
+    canli.gecis(goster);
   }
   /** Klavye odağı konsola girince kendiliğinden döndürme durur: okunan sekme kullanıcının altından değişmez. */
   const klavyeOdagi = (e: FocusEvent<HTMLElement>) => { if (e.target.matches(":focus-visible")) durumu.current.sabitlendi = true; };

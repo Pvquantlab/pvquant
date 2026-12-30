@@ -1,6 +1,8 @@
 /** Canlı oynatma motoru — saf mantık (React ve tarayıcı nesnesi yok; saat ve kare isteği dışarıdan verilir, bu yüzden
  *  node:test içinde sahte saatle sınanır: test/vitrin/grafik-oynatma.test.ts).
- *  Döngü: AKIŞ (soldan sağa çizim) → BEKLEME (tam görünüm) → SOLMA (yumuşak kapanış) → baştan.
+ *  Döngü: AKIŞ (soldan sağa tarama) → BEKLEME (tam görünüm) → SOLMA (parlak katman söner) → baştan.
+ *  Tuval hiçbir karede boş değildir: tam günün serisi kısık tonda («zemin» katmanı) her zaman çizilidir; akış onun üstünde
+ *  parlak katmanı soldan sağa açar. Zemin yalnız görünüm değişirken (perde) söner.
  *  Motor yalnız ekrandayken ve kullanıcı izin veriyorken kare ister:
  *   - ekrandan çıkınca durur (işlemci ve pil harcamaz), dönünce kaldığı yerden sürer;
  *   - kullanıcı «Duraklat»a basınca ya da grafiği tararken (fare, parmak, klavye) zaman donar ve grafik tam görünüme açılır;
@@ -26,6 +28,8 @@ export interface OynatmaDurumu {
   akis: number;
   /** Seri katmanının opaklığı: SOLMA evresinde ve görünüm değişirken (perde) 1'den 0'a iner. */
   opaklik: number;
+  /** Kısık tam gün katmanının açıklığı (0–1): yalnız görünüm değişirken (perde) iner; döngünün SOLMA evresinde 1 kalır. */
+  zemin: number;
   evre: Evre;
   /** Etkin saat vurgusunun (dikey bant, seçili parça, fark çerçevesi) açıklığı (0–1). Akışın başında belirir, sonunda
    *  söner, odak saatinde yeniden belirir: bant akışın son saatinden odak saatine tek karede sıçramaz. Tarama ve
@@ -44,7 +48,7 @@ export interface OynatmaDurumu {
 }
 
 /** Sunucuda çizilen ve hareket azaltmada kalınan kare: eksiksiz, keskin son görünüm. */
-export const TAM_DURUM: OynatmaDurumu = { ilerleme: 1, akis: 1, opaklik: 1, evre: "bekleme", vurgu: 1, imlec: null, nabiz: 0, oynuyor: true, hareket: true, tur: 0 };
+export const TAM_DURUM: OynatmaDurumu = { ilerleme: 1, akis: 1, opaklik: 1, zemin: 1, evre: "bekleme", vurgu: 1, imlec: null, nabiz: 0, oynuyor: true, hareket: true, tur: 0 };
 
 const sikistir = (v: number) => Math.min(1, Math.max(0, v));
 const yumusak = (u: number) => u * u * (3 - 2 * u);
@@ -93,7 +97,7 @@ export interface Motor {
   taramaBitir(): void;
   /** Klavye: işlenen tuşta true döner. */
   tus(ad: string): boolean;
-  /** Yeni görünüm hemen devralır: akış sıfırdan başlar (döngü sonundaki kendiliğinden sekme dönüşü; çizim zaten sönüktür). */
+  /** Yeni görünüm hemen devralır: akış sıfırdan başlar (perdesiz; kısık zemin tek karede değişir). */
   sifirla(gorunum: Adimlar): void;
   /** Yeni görünüme perdeyle geçiş (kullanıcının sekme seçimi): çizim söner, `uygula` sönmüş tuvalde çağrılır ve yeni
    *  görünümü döndürür, akış sıfırdan başlar. Kare akmıyorsa (ekran dışı, hareket azaltma) hemen uygulanır. */
@@ -121,7 +125,7 @@ export function oynatmaMotoru(ayar: MotorAyari): Motor {
     const k = kareHesapla(t), a = yumusak(acik);
     const konum = zaman ? sikistir(zaman(k.akis)) : k.akis;
     return {
-      ilerleme: konum + (1 - konum) * a, akis: konum, opaklik: (k.opaklik + (1 - k.opaklik) * a) * (1 - yumusak(perde)), evre: k.evre,
+      ilerleme: konum + (1 - konum) * a, akis: konum, opaklik: (k.opaklik + (1 - k.opaklik) * a) * (1 - yumusak(perde)), zemin: 1 - yumusak(perde), evre: k.evre,
       vurgu: k.vurgu + (1 - k.vurgu) * a, imlec, nabiz: (nabizMs % SURE.nabiz) / SURE.nabiz, oynuyor: !duraklatildi, hareket: true, tur,
     };
   }

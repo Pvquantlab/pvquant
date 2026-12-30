@@ -103,7 +103,7 @@ test("açık sayfa: koyu zemin yalnız canlı telemetri tuvalinde; cam, bulanık
   for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
     for (const z of m[2].matchAll(/background(?:-color)?: (#[0-9A-Fa-f]{6})\b/g)) if (parlaklik(z[1]) < 0.5) koyu.push(`${m[1].trim()} ${z[1]}`);
   }
-  assert.deepEqual(koyu.map((k) => k.replace(/\s+/g, " ")), [".vt-dugme--ana:hover #0A1424", ".vt-karo::after #EE8A2C"]);
+  assert.deepEqual(koyu.map((k) => k.replace(/\s+/g, " ")), [".vt-dugme--ana:hover #0A1424"]);
   const murekkepZemin = [...css.matchAll(/([^{}]+)\{[^}]*background: var\(--vt-murekkep\)/g)].map((m) => m[1].trim());
   assert.deepEqual(murekkepZemin, [".vt-atla", ".vt-dugme--ana"]);
   // telemetri tuvali: grafik penceresinin İÇİ koyu (derin gece laciverti geçişi + ince cam kenarlık); yalnız iki kapta

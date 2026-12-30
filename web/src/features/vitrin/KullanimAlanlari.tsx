@@ -13,7 +13,7 @@ const ALANLAR: readonly { ikon: IkonAdi; ad: string; metin: string; bag: readonl
     metin: "Program seviyenizi iyimser–kötümser aralıktan siz seçersiniz; gerçekleşmeyle farkı her sabah görürsünüz.",
     bag: ["Ürün modülleri", "#urun"] },
   { ikon: "nobet", ad: "Operasyon nöbeti",
-    metin: "Gece ekran başında kimse yokken kurallar izler; sabah açık alarmlar ve günün doğruluk sonucu hazırdır. Düzlem ışınımı ölçümü olan santralde performans oranı IEC\u00a061724-\u20601 tanımıyla hesaplanır; kapasite sınaması ASTM\u00a0E2848 tanımıyla, istek üzerine rapor olarak çıkar.",
+    metin: "Gece kurallar izler; sabah açık alarmlar ve doğruluk sonucu hazırdır. Düzlem ışınımı ölçülürse performans oranı IEC\u00a061724-\u20601 ile hesaplanır; kapasite sınaması ASTM\u00a0E2848 ile istek üzerine raporlanır.",
     bag: ["Doğruluk nasıl ölçülür", "#dogruluk"] },
   { ikon: "finans", ad: "Finansman ön değerlendirmesi",
     metin: "Uzun dönem beklenen (P50) ve güvenli (P90) üretim, belirsizlik kalemleri ayrı ayrı gösterilerek hesaplanır. Ön değerlendirme içindir; bağımsız teknik danışman raporunun yerine geçmez.",
