@@ -123,7 +123,7 @@ import type { EpiasUretim } from "../../api/types";
 import { IsiMatrisi, KpiSeridi, Parcali, SantralBasligi, SekmeCubugu, VeriDefteri, type KpiHucresi } from "./KokpitParcalari";
 import { SEKMELER, aylikDenetle, aylikOlcek, gunGerceklesenKwh, gunPenceresi, profilDenetle, sekmeAdresi, sekmeOku, seriDenetle, veriDefteri, type IsiKipi, type SantralSekme } from "./kokpitHesap";
 import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
-import { aliciGizliMetni } from "../../lib/rol";   // YH-033
+import { aliciGizliMetni, TL_KAPALI_NOTU, tlGorur } from "../../lib/rol";   // YH-033; R4 (kalan izleyici TL yüzeyleri)
 /** UI03: sekme paneli kimliği (sekme düğmeleri aria-controls ile buna bağlanır). */
 const PANEL_ID = "snt-panel";
 
@@ -134,6 +134,8 @@ const PANEL_ID = "snt-panel";
 // v2.640: EAK kaynağı müşteri etiketi (iç kod «kurulu_guc» mesaja sızıyordu) ve MW altı güçte kW gösterimi («0,00 MW» yerine «2 kW»)
 const EAK_KAYNAK_ETIKET: Record<string, string> = { kurulu_guc: "kurulu güç", ac_tavani: "AC sınırı", eak_alani: "EAK alanı", gecici: "geçici kısıt", olay: "olay kaydı" };
 const PILOT_ALAN_ETIKET: Record<string, string> = { panel_tipi: "Panel tipi", bifasiyal: "Bifasiyal", izleyici: "İzleyici", ac_siniri_kw: "AC sınırı", olcum_siniri: "Ölçüm sınırı", devreye_alma_tarihi: "Devreye alma tarihi" };
+/** Tarife türünün ekran adı (form seçenekleriyle aynı sözcükler); izleyici satırı yalnız bunu yazar. */
+const TARIFE_TIP_AD: Record<string, string> = { sabit: "sabit fiyat", cok_zamanli: "çok zamanlı (gündüz/puant/gece)", ptf: "piyasa (PTF) endeksli", yekdem: "YEKDEM (YEK destek fiyatı)" };
 function eakKaynakEtiketi(kaynak: string): string { return kaynak.split("+").map((p) => EAK_KAYNAK_ETIKET[p] ?? p).join(" + "); }
 function eakGucMetni(mw: number): string { return mw >= 1 ? `${sayiTr(mw, 2)} MW` : `${sayiTr(Math.round(mw * 1000))} kW`; }
 
@@ -332,6 +334,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   const [pilotHata, setPilotHata] = useState<string | null>(null);   // v2.641 (02A-B13): okunamadıysa kart sessizce gizlenmez (404 = uç yok → eski davranış: gizli)
   const pilotHatasi = (e: unknown) => { const m = String((e as Error).message ?? e); return m.startsWith("404") ? null : m; };
   const pilotYukle = () => { setPilotHata(null); api.pilot(plantId).then(setPilot).catch((e) => { setPilot(null); setPilotHata((h) => h ?? pilotHatasi(e)); }); api.edgeToplayicilar(plantId).then(setEdge).catch((e) => { setEdge(null); setPilotHata((h) => h ?? pilotHatasi(e)); }); };   // inceleme (yarış): başarı hatayı silmez; ilk hata kalır
+  const tlAcik = tlGorur(rolum());   // R4: kirlenme / kullanılabilirlik TL karşılığı, tarife fiyatları ve YEK fiyatı izleyicide çizilmez (sunucu da düşer / 403)
   const yazabilir = rolum() !== "viewer";   // v2.641 (02A-B2/02C-B14): yalnız bilinen izleyici rolü pasif görür (örnek kipte/jetonsuz rol boş → açık); her çizimde okunur — oturum yenilemesi rolü değiştirirse kabuk yeniden çizer; sunucu 403 yine kapı
   const [segMesaj, setSegMesaj] = useState<string | null>(null);
   const [sinif, setSinif] = useState<{ santral_turu: string; veri_turu: string; /** YH-013: tür beyan edildi mi; eski sunucuda bilinmez = beyanlı sayılır */ beyan?: boolean } | null>(null);   // Faz 0 P0-01 (C1): santral türü / veri türü; null = henüz okunmadı
@@ -567,7 +570,8 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
   // için kutuda "NaN" görünüyordu; (b) alan silinince Number("")=0 → kutu 0'a atlıyor
   // ve Kaydet'e basılırsa 0 TL/MWh KAYDEDİLİYORDU.
   const [tarifeMetin, setTarifeMetin] = useState<Record<string, string>>({});
-  useEffect(() => { if (!ayarGorunur) return; api.tarife(plantId).then((t) => { if (t && plantRef.current === plantId) { setTarife(t); setTarifeMetin({}); } }).catch(() => {}); }, [plantId, ds, ayarGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [tarifeVar, setTarifeVar] = useState<boolean | null>(null);   // R4: izleyici satırı «tanımlı değil» ile «tür: …» ayrımını buradan yazar
+  useEffect(() => { if (!ayarGorunur) return; api.tarife(plantId).then((t) => { if (plantRef.current !== plantId) return; setTarifeVar(t != null); if (t) { setTarife(t); setTarifeMetin({}); } }).catch(() => {}); }, [plantId, ds, ayarGorunur]);   // eslint-disable-line react-hooks/exhaustive-deps
   /** "1250,5" ve "1.250,5" Türkçe yazımlarını okur; boş/bozuk girdi undefined döner (0 uydurmaz). */
   const sayiOku = (s: string): number | undefined => {
     const t = s.trim().replace(/\s/g, "");
@@ -580,7 +584,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
     | "kur_tl_usd" | "gunduz_tl_mwh" | "puant_tl_mwh" | "gece_tl_mwh" | "yerli_katki_usd_cent";
   // v2.520 (P5a): YEKDEM rejimi ve bugünün fiyatı uçtan (işletmeye giriş tarihinden türetilir; seçim onu ezer) — form alanları rejime göre
   const [yk, setYk] = useState<Yekdem | null>(null);
-  useEffect(() => { if (tarife.tip === "yekdem") api.yekdem(plantId, 14).then((v) => { if (plantRef.current === plantId) setYk(v); }); else setYk(null); }, [plantId, ds, tarife.tip]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (tlAcik && tarife.tip === "yekdem") api.yekdem(plantId, 14).then((v) => { if (plantRef.current === plantId) setYk(v); }); else setYk(null); }, [plantId, ds, tarife.tip, tlAcik]);   // R4: YEK fiyatı ucu izleyiciye 403 — istek atılmaz   // eslint-disable-line react-hooks/exhaustive-deps
   const rejimEtkin: "cetvel1" | "7189" | null = tarife.rejim === "cetvel1" || tarife.rejim === "7189" ? tarife.rejim : (yk?.rejim.rejim ?? null);
   const tarifeSayi = (alan: TarifeSayiAlani) => ({
     value: tarifeMetin[alan] ?? sayiYaz(tarife[alan]),
@@ -998,16 +1002,16 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
             {kir.kayip && (kir.kayip.durum === "ok" ? (
               <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
                 <span className={`rozet rozet-kucuk ${kir.kayip.nitelik === "tahmin" && !kir.tazelik?.bayat ? "rozet-uyari" : "rozet-notr"}`} style={{ marginRight: 8 }}>{kir.kayip.nitelik === "tahmin" ? "kirlenme kaybı tahmini" : "kirlenme kaybı · şartlı senaryo"}{kir.tazelik?.bayat ? " (o tarihte)" : ""}</span>
-                Son ölçüme kadar {sayiTr(kir.kayip.son30_gun ?? 30)} gün: <b className={kir.kayip.nitelik !== "tahmin" ? "soluk" : undefined} style={{ fontWeight: kir.kayip.nitelik !== "tahmin" ? 400 : 500 }} title={kir.kayip.nitelik !== "tahmin" ? "şartlı senaryo: güvenilirlik zayıf/belirsiz; karşılaştırma için değil" : undefined}>{sayiTr((kir.kayip.son30_kayip_kwh ?? 0) / 1000, 1)} MWh</b>{kir.kayip.son30_kayip_tl != null ? <> · <b className={kir.kayip.nitelik !== "tahmin" ? "soluk" : undefined} style={{ fontWeight: kir.kayip.nitelik !== "tahmin" ? 400 : 500 }}>{sayiTr(kir.kayip.son30_kayip_tl, 0)} TL</b></> : <> · TL karşılığı yok (satış fiyatı tanımlı değil)</>}
+                Son ölçüme kadar {sayiTr(kir.kayip.son30_gun ?? 30)} gün: <b className={kir.kayip.nitelik !== "tahmin" ? "soluk" : undefined} style={{ fontWeight: kir.kayip.nitelik !== "tahmin" ? 400 : 500 }} title={kir.kayip.nitelik !== "tahmin" ? "şartlı senaryo: güvenilirlik zayıf/belirsiz; karşılaştırma için değil" : undefined}>{sayiTr((kir.kayip.son30_kayip_kwh ?? 0) / 1000, 1)} MWh</b>{!tlAcik ? null : kir.kayip.son30_kayip_tl != null ? <> · <b className={kir.kayip.nitelik !== "tahmin" ? "soluk" : undefined} style={{ fontWeight: kir.kayip.nitelik !== "tahmin" ? 400 : 500 }}>{sayiTr(kir.kayip.son30_kayip_tl, 0)} TL</b></> : <> · TL karşılığı yok (satış fiyatı tanımlı değil)</>}
                 {kir.kayip.son7_gunluk_kayip_pct != null ? <> · son 7 günde günlük ortalama {yuzdeTr(kir.kayip.son7_gunluk_kayip_pct, 1)}</> : null}; temiz referans PR {yuzdeTr((kir.kayip.referans_pr ?? 0) * 100, 1)}.
-                {kir.kayip.temizlik ? <> Temizlik maliyeti {sayiTr(kir.kayip.temizlik.maliyet_tl, 0)} TL: {kir.kayip.temizlik.son30_karsilar ? "son 30 günün tahmini kaybı karşılıyor" : "son 30 günün tahmini kaybı henüz karşılamıyor"}{kir.kayip.temizlik.geri_odeme_gun != null ? `, geri ödeme yaklaşık ${sayiTr(kir.kayip.temizlik.geri_odeme_gun)} gün` : ""}.</>
+                {!tlAcik ? null : kir.kayip.temizlik ? <> Temizlik maliyeti {sayiTr(kir.kayip.temizlik.maliyet_tl, 0)} TL: {kir.kayip.temizlik.son30_karsilar ? "son 30 günün tahmini kaybı karşılıyor" : "son 30 günün tahmini kaybı henüz karşılamıyor"}{kir.kayip.temizlik.geri_odeme_gun != null ? `, geri ödeme yaklaşık ${sayiTr(kir.kayip.temizlik.geri_odeme_gun)} gün` : ""}.</>
                   : kir.kayip.temizlik_neden ? <> Temizlik karşılaştırması yok: {kir.kayip.temizlik_neden}.</> : kir.kayip.nitelik === "tahmin" ? <> Temizlik maliyeti girilmedi (Santral ayarları).</> : null}
                 <span className="soluk"> {kir.kayip.gecerlilik_metin}</span>
               </p>
             ) : kir.kayip.durum === "askida" ? (
               <p className="t-ikincil" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
                 <span className="rozet rozet-kucuk rozet-notr" style={{ marginRight: 8 }}>kirlenme kaybı tahmini askıda</span>
-                <span className="soluk">{kir.kayip.aciklama}{kir.kayip.temizlik_neden ? ` Temizlik maliyeti girilmişse de ${kir.kayip.temizlik_neden}.` : ""}</span>
+                <span className="soluk">{kir.kayip.aciklama}{tlAcik && kir.kayip.temizlik_neden ? ` Temizlik maliyeti girilmişse de ${kir.kayip.temizlik_neden}.` : ""}</span>
               </p>
             ) : <p className="soluk t-ikincil" style={{ margin: "0 0 10px" }}>Kirlenme kaybı tahmini: {kir.kayip.aciklama ?? "hesaplanamadı"}</p>)}
             {kir.gunler && kir.gunler.length > 0 && (
@@ -1122,7 +1126,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
             <div><dt>Teknik kullanılabilirlik (30 gün)</dt>
               <dd>{ku?.durum === "ok" && ku.A_t != null
                 ? <>{yuzdeTr(ku.A_t * 100, 1)} zaman, {ku.A_e != null ? `${yuzdeTr(ku.A_e * 100, 1)} enerji` : "—"}
-                    <span className="kunye-not">{sayiTr(ku.ariza_saat ?? 0)} arıza saati, veri {yuzdeTr((ku.veri_orani ?? 0) * 100, 0)}, otomatik tespit; sözleşmesel tanım O&amp;M sözleşmenize göre ayrı{(ku.ariza_olay_sayisi ?? 0) > 0 && ku.mtbf_saat != null ? ` · olay kaydı: ${sayiTr(ku.ariza_olay_sayisi ?? 0)} arıza, MTBF ${sayiTr(ku.mtbf_saat, 0)} sa, MTTR ${sayiTr(ku.mttr_saat ?? 0, 1)} sa` : ""}{ku.sozlesme ? (ku.sozlesme.acik_puan > 0 ? ` · sözleşme eşiği ${yuzdeTr(ku.sozlesme.esik * 100, Number.isInteger(ku.sozlesme.esik * 100) ? 0 : 1)}: açık ${sayiTr(ku.sozlesme.acik_puan * 100, 1)} puan ≈ ${sayiTr(ku.sozlesme.acik_kwh / 1000, 1)} MWh${ku.sozlesme.acik_tl != null ? ` / ${sayiTr(ku.sozlesme.acik_tl)} TL, fiyat: ${ku.sozlesme.fiyat_kaynak}` : ""} — kıyas tabanı, alacak değil` : ` · sözleşme eşiği ${yuzdeTr(ku.sozlesme.esik * 100, Number.isInteger(ku.sozlesme.esik * 100) ? 0 : 1)} karşılanıyor`) : ""}</span></>
+                    <span className="kunye-not">{sayiTr(ku.ariza_saat ?? 0)} arıza saati, veri {yuzdeTr((ku.veri_orani ?? 0) * 100, 0)}, otomatik tespit; sözleşmesel tanım O&amp;M sözleşmenize göre ayrı{(ku.ariza_olay_sayisi ?? 0) > 0 && ku.mtbf_saat != null ? ` · olay kaydı: ${sayiTr(ku.ariza_olay_sayisi ?? 0)} arıza, MTBF ${sayiTr(ku.mtbf_saat, 0)} sa, MTTR ${sayiTr(ku.mttr_saat ?? 0, 1)} sa` : ""}{ku.sozlesme ? (ku.sozlesme.acik_puan > 0 ? ` · sözleşme eşiği ${yuzdeTr(ku.sozlesme.esik * 100, Number.isInteger(ku.sozlesme.esik * 100) ? 0 : 1)}: açık ${sayiTr(ku.sozlesme.acik_puan * 100, 1)} puan ≈ ${sayiTr(ku.sozlesme.acik_kwh / 1000, 1)} MWh${tlAcik && ku.sozlesme.acik_tl != null ? ` / ${sayiTr(ku.sozlesme.acik_tl)} TL, fiyat: ${ku.sozlesme.fiyat_kaynak}` : ""} — kıyas tabanı, alacak değil` : ` · sözleşme eşiği ${yuzdeTr(ku.sozlesme.esik * 100, Number.isInteger(ku.sozlesme.esik * 100) ? 0 : 1)} karşılanıyor`) : ""}</span></>
                 : <><span className="kunye-durum eksik">Hesaplanamadı</span><span className="kunye-not">{ku?.durum === "yetersiz" ? "üretim mümkün saat yetersiz" : "ölçüm/beklenti birikmedi"}</span></>}</dd></div>
           </dl>
           <div className="snt-teknik-alt">
@@ -1401,6 +1405,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
               {ayrintiDugmesi(ayrinti, setAyrinti, "tarife")}
               </div>
             <div className="ayar-kontrol">
+              {!tlAcik ? <p className="form-not satir-tam">{tarifeVar == null ? "Tarife bilgisi yükleniyor…" : tarifeVar ? `Tarife türü: ${TARIFE_TIP_AD[tarife.tip] ?? tarife.tip}.` : "Tarife tanımlı değil."} {TL_KAPALI_NOTU}</p> : <>
               <label className="girdi-etiket">Tarife tipi (isteğe bağlı)
                 <Secici className="girdi" value={tarife.tip} onChange={(e) => setTarife({ ...tarife, tip: e.target.value as Tarife["tip"] })}>
                   <option value="sabit">sabit fiyat</option><option value="cok_zamanli">çok zamanlı (gündüz/puant/gece)</option><option value="ptf">piyasa (PTF) endeksli</option><option value="yekdem">YEKDEM (YEK destek fiyatı)</option>
@@ -1459,7 +1464,7 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 <button className="dugme" onClick={tarifeKaydet}>Kaydet</button>
                 <button className="dugme" onClick={() => api.tarifeAyarla(plantId, null).then(() => { setTarife({ tip: "sabit" }); setTarifeMetin({}); setTarifeMesaj("Kaldırıldı."); }).catch((e) => setTarifeMesaj(`Kaldırılamadı: ${String((e as Error).message ?? e)}`))}>Kaldır</button>
                 {tarifeMesaj && <span className={`ayar-durum ${tarifeMesaj.startsWith("Kayded") || tarifeMesaj.startsWith("Kald") ? "ok" : "hata"}`}>{tarifeMesaj}</span>}
-              </div>
+              </div></>}
             </div>
             {ayrintiGovdesi(ayrinti, "tarife", <>
                 <p><b>Ne zaman değiştirilir:</b> satış sözleşmeniz ya da YEKDEM rejiminiz/yerli katkı durumunuz değiştiğinde. Tarife girilmemişse gelir alanları boş kalır; tahmin ve uzlaştırma etkilenmez. Lisanslı YEKDEM santralinde tarife YEKDEM seçilince Doğruluk sayfasında YEKDEM kartı (günlük fiyat, aylık ilan ve band, m.23(6) saatleri) açılır.</p>
@@ -1508,8 +1513,8 @@ export function Santralim({ plantId, ad }: { plantId: string; ad?: string }) {
                 <div className="form-tam ayar-grup">Bakım ve temizlik</div>
                 <label className="girdi-etiket" title="Son modül temizliğinin tarihi. Girilirse kirlenme kaybı tahmininin temiz referansı bu tarihten sonraki açık günlere bağlanır (en az 3 açık gün gerekir).">Son temizlik tarihi (isteğe bağlı)
                   <input className="girdi" type="date" max={yerelGun(new Date(), bellekten.santralTz(plantId))} value={sonTemizlik} onChange={(e) => dokun("sonTemizlik", setSonTemizlik)(e.target.value)} /></label>
-                <label className="girdi-etiket" title="Santralın tamamı için BİR temizlik işleminin toplam bedeli (TL; modül başına değil). Kirlenme kaybı tahmini bu bedelle karşılaştırılır ve geri ödeme süresi gösterilir.">Santral temizlik maliyeti (TL, bir temizlik; isteğe bağlı)
-                  <input className="girdi" inputMode="decimal" placeholder="ör. 45.000" value={temizlikTl} onChange={(e) => dokun("temizlik", setTemizlikTl)(e.target.value.replace(/[^0-9.,]/g, ""))} /></label>
+                {tlAcik && <label className="girdi-etiket" title="Santralın tamamı için BİR temizlik işleminin toplam bedeli (TL; modül başına değil). Kirlenme kaybı tahmini bu bedelle karşılaştırılır ve geri ödeme süresi gösterilir.">Santral temizlik maliyeti (TL, bir temizlik; isteğe bağlı)
+                  <input className="girdi" inputMode="decimal" placeholder="ör. 45.000" value={temizlikTl} onChange={(e) => dokun("temizlik", setTemizlikTl)(e.target.value.replace(/[^0-9.,]/g, ""))} /></label>}   {/* R4 (O-1): tutar girdisi izleyicide çizilmez; sunucu da alanı düşer */}
                 {/* v2.608 (Faz 5 F5-E) aşamalı açılım: seyrek değişen alanlar katlı; aynı Kaydet hepsini yazar, alanlar DOM'da */}
                 <Katla className="form-tam" ozet="Gelişmiş alanlar" not="dengeleme birimi ve istisnalar, veri güncelliği, risk ve arıza kayıtları">
                   <div className="form-izgara" style={{ marginTop: 0 }}>

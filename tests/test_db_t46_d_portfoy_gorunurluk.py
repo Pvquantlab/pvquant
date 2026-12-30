@@ -30,7 +30,9 @@ from apps.api.deps import gecerli_kullanici
 from pvquant.db import bakim_baglami, sistem_baglami, tenant_baglami
 from pvquant.services import api_anahtar_service as ak
 from pvquant.services import portfoy_varlik_service as pv
+from pvquant.services import tl_dusum
 from pvquant.services import yanit_onbellegi as yo
+from pvquant.yetki import tl_rolu
 
 TZ = "Europe/Istanbul"
 BUGUN = date(2026, 9, 11)
@@ -198,9 +200,14 @@ def test_db_d1_yetkisiz_gorunumde_gecmis_ve_ayrinti_sozlesme_tasimaz(iki_kurulus
             j = d.json()
             _yetkisiz_gorunum_temiz(j, d.text)
             assert j["kayitli"] is True and j["tur"] == kay["tur"] and j["donem_kodu"] == kay["donem_kodu"] and j["id"] == kid
-            assert j["sonuc"].get("durum") == kay["sonuc"].get("durum") and len(j["meta"]["uyelik_anlik"]) == len(kay["meta"]["uyelik_anlik"])
-            if kay["tur"] == "dsg":   # dağılım etiketi ve sözleşmenin varlığı açık; sayısal sonuçlar duruyor
-                assert j["sonuc"]["perspektifler"]["sozlesmesel"]["etiket"] == "Sözleşmeye dayalı dağılım" and j["sonuc"]["dsg"] == kay["sonuc"]["dsg"]
+            assert j["tl_gizli"] is True and len(j["meta"]["uyelik_anlik"]) == len(kay["meta"]["uyelik_anlik"])   # R4: izleyici kopyası
+            if kay["tur"] in tl_dusum.PORTFOY_TAMAMI_TUTAR_KAYIT_TURLERI:   # gövdesinin tamamı tutar olan kayıt: izleyicide sonuç boş, kimlik açık
+                assert j["sonuc"] is None
+                continue
+            assert j["sonuc"].get("durum") == kay["sonuc"].get("durum")
+            if kay["tur"] == "dsg":   # dağılım etiketi ve sözleşmenin varlığı açık; teknik sonuçlar duruyor, tutarlar izleyicide boş (R4)
+                assert j["sonuc"]["perspektifler"]["sozlesmesel"]["etiket"] == "Sözleşmeye dayalı dağılım" and j["sonuc"]["dsg"] == tl_dusum._portfoy(kay["sonuc"]["dsg"])
+                assert j["sonuc"]["dsg"] != kay["sonuc"]["dsg"], "kaynak kayıtta tutar var, izleyici kopyasında yok"
                 assert j["sonuc"]["sozlesme"]["id"] == x["sid"] and set(j["sonuc"]["perspektifler"]["sozlesmesel"]["sozlesme"]) == {"id", "dogrulama", "gecerli_bas", "gecerli_bit"}
                 assert j["meta"]["sozlesme_anlik"][0]["id"] == x["sid"]
     finally:
@@ -291,7 +298,11 @@ def test_db_d2_her_rol_kendi_kurulusunun_liste_toplam_sayac_ve_sayfalarini_gorur
             assert sp["ozet"]["saat"] == 24 and sp["ozet"]["gerceklesen"]["mwh"] == pytest.approx(k["olcum_mwh_10_eylul"], abs=0.002)        # toplam = kendi ölçümlerinin toplamı
             ds_ = c.get(f"/v1/portfoyler/{k['pid']}/dsg?donem=2026-09-10&bugun=2026-09-11").json()
             dag = ds_["perspektifler"]["sozlesmesel"]
-            assert ds_["santral"] == 3 and ds_["hesaba_giren"] == 3 and sum(s["grup_payi_tl"] for s in dag["satirlar"]) == pytest.approx(ds_["dsg"]["edt_grup_tl"], abs=0.05)
+            assert ds_["santral"] == 3 and ds_["hesaba_giren"] == 3
+            if tl_rolu(rol):   # R4 (kalan izleyici TL yüzeyleri): tutarlar yalnız Editör / Yöneticide; izleyicide dağılımın satırları durur, tutarı boştur
+                assert sum(s["grup_payi_tl"] for s in dag["satirlar"]) == pytest.approx(ds_["dsg"]["edt_grup_tl"], abs=0.05) and "tl_gizli" not in ds_
+            else:
+                assert ds_["tl_gizli"] is True and ds_["dsg"]["edt_grup_tl"] is None and all(s["grup_payi_tl"] is None for s in dag["satirlar"])
             assert sorted(s["santral"] for s in dag["satirlar"]) == ["GES A", "GES B", "GES C"]
             # sayfalama: n=1, n=2 ve tümü — hep aynı kuruluşun kayıtları, en yeni önce, sayfalar birbirinin ön eki
             tum = c.get(f"/v1/portfoyler/{k['pid']}/gecmis?n=100").json()["kayitlar"]; db = _kayitlar_db(k["tid"], k["pid"])
@@ -307,7 +318,8 @@ def test_db_d2_her_rol_kendi_kurulusunun_liste_toplam_sayac_ve_sayfalarini_gorur
             sonuc[ad] = {"gerceklesen": sp["ozet"]["gerceklesen"]["mwh"], "edt": ds_["dsg"]["edt_grup_tl"], "kurulu": gj["kpi"]["kurulu_mw"]}
     finally:
         api_main.app.dependency_overrides.clear()
-    assert sonuc["y"]["kurulu"] == pytest.approx(2 * sonuc["x"]["kurulu"]) and sonuc["x"]["gerceklesen"] != sonuc["y"]["gerceklesen"] and sonuc["x"]["edt"] != sonuc["y"]["edt"]
+    assert sonuc["y"]["kurulu"] == pytest.approx(2 * sonuc["x"]["kurulu"]) and sonuc["x"]["gerceklesen"] != sonuc["y"]["gerceklesen"]
+    assert (sonuc["x"]["edt"] != sonuc["y"]["edt"]) if tl_rolu(rol) else (sonuc["x"]["edt"] is None and sonuc["y"]["edt"] is None)   # R4: izleyicide iki kuruluşta da tutar yok
 
 
 def test_db_d2_onbellek_kurulus_ve_rol_sinifina_gore_ayrik_sira_bagimsiz(iki_kurulus, monkeypatch, tmp_path):
@@ -330,9 +342,10 @@ def test_db_d2_onbellek_kurulus_ve_rol_sinifina_gore_ayrik_sira_bagimsiz(iki_kur
         for ad in ("x", "y"):
             k = iki_kurulus[ad]
             assert a[(ad, "viewer")]["portfoy_id"] == k["pid"] and "belge_adi" not in (a[(ad, "viewer")].get("sozlesme") or {}) and a[(ad, "admin")]["sozlesme"]["belge_adi"] == BELGE_ADI
-            assert a[(ad, "viewer")]["bakislar"] == a[(ad, "admin")]["bakislar"]
+            assert a[(ad, "viewer")]["bakislar"] == tl_dusum._portfoy(a[(ad, "admin")]["bakislar"]) != a[(ad, "admin")]["bakislar"]   # R4: aynı bakışlar, izleyicide tutar boş
+            assert a[(ad, "viewer")]["tl_gizli"] is True and "tl_gizli" not in a[(ad, "admin")]
             _yetkisiz_gorunum_temiz(a[(ad, "viewer")], json.dumps(a[(ad, "viewer")], ensure_ascii=False))
-        assert a[("x", "viewer")]["bakislar"] != a[("y", "viewer")]["bakislar"] and a[("x", "editor")]["sozlesme"]["belge_adi"] == BELGE_ADI
+        assert a[("x", "admin")]["bakislar"] != a[("y", "admin")]["bakislar"] and a[("x", "editor")]["sozlesme"]["belge_adi"] == BELGE_ADI
         # önbellek anahtarı kuruluş + portföy + görünürlük sınıfı taşır: beş ayrı kayıt, her biri kendi kuruluşunun portföyüne bağlı; ikinci tur isabet
         kayit = [k for k in yo._KAYIT if "netlesme" in k[2]]
         assert sorted((k[0], k[1]) for k in kayit) == sorted([(x["tid"], "pf:" + x["pid"])] * 2 + [(y["tid"], "pf:" + y["pid"])] * 2), kayit   # s0 ve s1 sınıfı, kuruluş başına

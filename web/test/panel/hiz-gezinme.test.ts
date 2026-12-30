@@ -127,7 +127,7 @@ test("Portföy (dört alan): bayat-önce alan okuyucuları, sekmeye bağlı iste
   assert.match(s, /useState<Yuk<PortfoyKisa\[\]>>\(\(\) => bellekten\.portfoyler\(\)\)/, "liste bellekten başlar");
   for (const ad of ["portfoyGenel(secili, kod)", "portfoyProgram(secili, \"yarin\")", "portfoyNetlesme(secili, kod, anahtar)", "portfoyUyelik(secili)"])
     assert.equal((s.split(`bellekten.${ad}`).length - 1), 2, `${ad}: başlangıç + efekt`);
-  for (const k of ['sekme !== "risk"', 'sekme !== "maliyet"', 'sekme !== "uyelik"']) assert.match(s, new RegExp(`if \\(!secili \\|\\| ${k.replace(/"/g, '"')}\\) return;`), `${k}: alan ucu yalnız o sekmede`);
+  for (const k of ['sekme !== "risk"', 'sekme !== "maliyet"', 'sekme !== "uyelik"']) assert.match(s, new RegExp(`if \\(!secili \\|\\| ${k.replace(/"/g, '"')}(?: \\|\\| !tlAcik)?\\) return;`), `${k}: alan ucu yalnız o sekmede`);   // R4: «maliyet» sekmesi izleyicide istek atmaz (izleyici-tl-kapanis.test.ts)
   assert.match(s, /ayniysaEskisi\(e \?\? undefined, v\)/, "taze yanıt bayatla aynıysa eski referans");
   assert.doesNotMatch(s, /Promise\.all(Settled)?\(/, "tek kapı yok");
   assert.match(s, /<AlanIskeleti santral=\{null\}/, "liste yoldayken yapılı iskelet");
@@ -158,9 +158,9 @@ test("Doğruluk: bayat-önce altı okuyucu, güvenilirlik ve uzlaştırma kapıl
   assert.match(s, /if \(!altGorunur\) return;[\s\S]{0,200}api\.dengesizlik\(plantId\)/, "uzlaştırma yalnız görünür olunca");
   // 18.11 Parti 3: hata dağılımı açılışta (üst KPI'ı besler), YEKDEM açılışta ve kart segmenti yanıttan (dz'yi beklemez, araya girmez); yer tutucular gerçek boyda
   assert.doesNotMatch(s.slice(s.indexOf("if (!altGorunur) return;"), s.indexOf("}, [plantId, ds, altGorunur]);")), /api\.hataDagilimi\(/, "dağılım kapıda değil");
-  assert.match(s, /api\.hataDagilimi\(plantId\)\.then[\s\S]{0,160}api\.yekdem\(plantId\)\.then\(\(v\) => \{ if \(acik\) setYk\(v\); \}\);\n    return \(\) => \{ acik = false; \};/, "ana efekt: hata dağılımı + yekdem");
+  assert.match(s, /api\.hataDagilimi\(plantId\)\.then[\s\S]{0,160}if \(tl\) api\.yekdem\(plantId\)\.then\(\(v\) => \{ if \(acik\) setYk\(v\); \}\);[^\n]*\n    return \(\) => \{ acik = false; \};/, "ana efekt: hata dağılımı + yekdem (R4: yekdem isteği izleyicide atılmaz)");
   // 18.11 yükleme düzeltmesi: dönem seçicisi, bağımsız doğrulama ve YEKDEM kartı çerçeve ve içerikte aynı öğe; aynı <Sayfa> kökü
-  assert.match(s, /const yekdemKarti = \(yk === undefined \|\| yk\?\.uygulanir\) \? <YekdemKarti yk=\{yk\} \/> : null;/); assert.equal((s.match(/\{yekdemKarti\}/g) ?? []).length, 2);
+  assert.match(s, /const yekdemKarti = tl && \(yk === undefined \|\| yk\?\.uygulanir\) \? <YekdemKarti yk=\{yk\} \/> : null;/); assert.equal((s.match(/\{yekdemKarti\}/g) ?? []).length, 2);
   assert.equal((s.match(/\{bagimsizKarti\}/g) ?? []).length, 2); assert.equal((s.match(/\{donemSeg\}/g) ?? []).length, 2);
   assert.match(s, /if \(!hazir\) return dogrulukCercevesi\(donemSeg, bagimsizKarti, yekdemKarti\);/); assert.doesNotMatch(s, /DogrulukIskeleti/);
   assert.match(s, /function YekdemKarti\(\{ yk \}: \{ yk: Yekdem \| null \| undefined \}\)/);

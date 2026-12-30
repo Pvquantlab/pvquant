@@ -78,6 +78,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 from apps.api.yonetim import yonetim as _yonetim
 from apps.api.mod_c_yonetim import mod_c_yonetim as _mod_c_yonetim   # T5-I: Mod C yönetim ekranı — yalnız GET, yönetici
 from pvquant.services import denetim_service as _denetim
+from pvquant.services import tl_dusum as _tl_dusum   # R4: karma uçlarda izleyici kopyası (önbellekten sonra)
 
 
 def _ayar_izi(eylem: str, claims: dict, plant_id, eski_pj, yeni_pj, ek: dict | None = None, ip: str | None = None) -> None:
@@ -1678,7 +1679,7 @@ def portfoy_tahmin(gun: int = 7, claims=Depends(gecerli_kullanici)):
 
 
 @app.get("/v1/portfoy/dsg")
-def portfoy_dsg(gun: int = 30, anahtar: str = "sapma", grup: str | None = None, claims=Depends(gecerli_kullanici)):
+def portfoy_dsg(gun: int = 30, anahtar: str = "sapma", grup: str | None = None, claims=Depends(tl_yetkisi())):   # R4: özü tutar — izleyiciye 403
     """v2.276 — DSG/toplayıcı portföy netleştirmesi: santral başına ayrı dengesizlik ↔ portföyün netleşmiş dengesizliği.
     29.10: `anahtar` — grubun EDT'sinin üyelere dağıtımı (sapma | esit | uretim; sözleşmesel)."""
     from pvquant.ext.turkiye import dengesizlik as _d
@@ -1693,7 +1694,7 @@ def portfoy_dsg(gun: int = 30, anahtar: str = "sapma", grup: str | None = None, 
 
 
 @app.get("/v1/portfoy/dsg.csv")
-def portfoy_dsg_csv(gun: int = 30, anahtar: str = "sapma", grup: str | None = None, claims=Depends(gecerli_kullanici)):
+def portfoy_dsg_csv(gun: int = 30, anahtar: str = "sapma", grup: str | None = None, claims=Depends(tl_yetkisi())):   # R4: tutar dökümü — izleyiciye 403
     """v2.522 (P2b, IH-036) — DSG üye dağılımı belgesi: üye başına EDT tek başına / bireysel / DSG içinde, netleşme farkı, KÜPST, pay (CSV)."""
     from fastapi.responses import Response
 
@@ -1711,7 +1712,7 @@ def portfoy_dsg_csv(gun: int = 30, anahtar: str = "sapma", grup: str | None = No
 
 
 @app.get("/v1/portfoy/kupst")
-def portfoy_kupst(gun: int = 30, anahtar: str = "sapma", claims=Depends(gecerli_kullanici)):
+def portfoy_kupst(gun: int = 30, anahtar: str = "sapma", claims=Depends(tl_yetkisi())):   # R4: özü tutar — izleyiciye 403
     """31.10 (v2.511, 04 #14) — toplayıcı/GTŞ portföyü: dağıtıma bağlı lisanssız santrallerin KÜPST'si UEVÇB bazında (params_json.uevcb);
     `anahtar` santrallere dağılım (sapma | uretim | kurulu | esit; sözleşmesel, mevzuatta tanımsız)."""
     from pvquant.ext.turkiye import dengesizlik as _d
@@ -2585,7 +2586,7 @@ def eak_oku(plant_id: str, claims=Depends(gecerli_kullanici)):
         import json as _j
         pj = _j.loads(pj)
     row["params_json"] = pj   # inceleme: eak_etkin satırdaki ham metni değil sözlüğü okusun
-    return _eak_yaniti(row, pj)
+    return _tl_dusum.uygula(tl_gorur(claims), _eak_yaniti(row, pj), _tl_dusum.eak)   # R4 (çapraz denetim O-1): temizlik maliyeti (TL) izleyicide yok; yazma ucu (PUT) Editör / Yönetici
 
 
 @app.put("/v1/plants/{plant_id}/eak")
@@ -3186,7 +3187,8 @@ def _sayac_plant(row) -> dict:
 @app.get("/v1/plants/{plant_id}/sayac")
 def sayac_ozet(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11 operasyon): anahtar = kiracı + santral + «sayac?gun={gun}» + değişim damgası (sayaç/SCADA yüklemeleri dâhil); TTL 5 dk — «bugün» ve 12. gün 17:30 geri sayımı zamana bağlı."""
-    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"sayac?gun={gun}", lambda: _sayac_ozet_uret(plant_id=plant_id, gun=gun, claims=claims), ttl_sn=300)
+    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"sayac?gun={gun}", lambda: _sayac_ozet_uret(plant_id=plant_id, gun=gun, claims=claims), ttl_sn=300)
+    return _tl_dusum.uygula(tl_gorur(claims), govde, _tl_dusum.sayac)   # R4 karma uç: izleyiciye Karar 14909 bedel tutarları düşülmüş KOPYA; önbellek tam
 
 def _sayac_ozet_uret(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     """v2.523 (P4a) — Sayaç izleme: veri geliş beklentisi (Ölçüm Sist. Yön. m.8), eksik saat, 12. gün 17:30 geri sayımı, SCADA ↔ sayaç günlük farkı,
@@ -3250,7 +3252,7 @@ def sayac_ayar(plant_id: str, p: SayacAyarIstek, claims=Depends(yazma_yetkisi())
 
 
 @app.get("/v1/plants/{plant_id}/yekdem")
-def yekdem_ozet(plant_id: str, gun: int = 90, claims=Depends(gecerli_kullanici)):
+def yekdem_ozet(plant_id: str, gun: int = 90, claims=Depends(tl_yetkisi())):   # R4 (çapraz denetim R4-5): YEK fiyatı ve m.23(6) tutarları — izleyiciye 403
     """v2.520 (P5a) — YEKDEM katmanı: fiyat rejimi (Cetvel I / 7189; işletmeye giriş tarihinden ya da tarifedeki seçim), bugünün YEK fiyatı
     (Cetvel I: ¢ × günün TCMB alış kuru; 7189: ayın EPİAŞ ilanı + yerli katkı, USD band konumu), kur arşivi durumu ve YEK Yön. m.23(6) saat
     işareti (belirsiz; yalnız lisanslı YEKDEM + tarife YEKDEM). Yeniden hesaptır; EPİAŞ YEKDEM uzlaştırması değildir."""
@@ -3516,7 +3518,8 @@ class TarifeIstek(BaseModel):
 @app.get("/v1/plants/{plant_id}/kullanilabilirlik")
 def kullanilabilirlik_uc(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «kullanilabilirlik?gun={gun}» + değişim damgası; üretici aşağıda."""
-    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kullanilabilirlik?gun={gun}", lambda: _kullanilabilirlik_uc_uret(plant_id=plant_id, gun=gun, claims=claims))
+    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kullanilabilirlik?gun={gun}", lambda: _kullanilabilirlik_uc_uret(plant_id=plant_id, gun=gun, claims=claims))
+    return _tl_dusum.uygula(tl_gorur(claims), govde, _tl_dusum.kullanilabilirlik)   # R4 karma uç: sözleşme açığının TL karşılığı izleyicide yok
 
 def _kullanilabilirlik_uc_uret(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     """v2.281 — kullanılabilirlik (zaman/enerji tabanlı, otomatik arıza tespiti; olay günlüğü yok)."""
@@ -3530,7 +3533,8 @@ def _kullanilabilirlik_uc_uret(plant_id: str, gun: int = 30, claims=Depends(gece
 @app.get("/v1/plants/{plant_id}/kayip-ayrisimi")
 def kayip_ayrisimi_uc(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «kayip-ayrisimi?gun={gun}» + değişim damgası; üretici aşağıda."""
-    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kayip-ayrisimi?gun={gun}", lambda: _kayip_ayrisimi_uc_uret(plant_id=plant_id, gun=gun, claims=claims))
+    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kayip-ayrisimi?gun={gun}", lambda: _kayip_ayrisimi_uc_uret(plant_id=plant_id, gun=gun, claims=claims))
+    return _tl_dusum.uygula(tl_gorur(claims), govde, _tl_dusum.kayip_ayrisimi)   # R4 karma uç: kaybın TL karşılığı izleyicide yok; saat ve kWh kalır
 
 def _kayip_ayrisimi_uc_uret(plant_id: str, gun: int = 30, claims=Depends(gecerli_kullanici)):
     """v2.533 (P8a; IH-087): gerçekleşen kayıp ayrışımı — nedene göre saat / kWh / TL (satış fiyatıyla), EPI; beklenen = fizik modeli."""
@@ -3544,7 +3548,8 @@ def _kayip_ayrisimi_uc_uret(plant_id: str, gun: int = 30, claims=Depends(gecerli
 @app.get("/v1/plants/{plant_id}/p-degerleri")
 def p_degerleri_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
     """Önbellekli (yanit_onbellegi, 16.11): anahtar = kiracı + santral + «p-degerleri» + değişim damgası; üretici aşağıda."""
-    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, "p-degerleri", lambda: _p_degerleri_uc_uret(plant_id=plant_id, claims=claims))
+    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, "p-degerleri", lambda: _p_degerleri_uc_uret(plant_id=plant_id, claims=claims))
+    return _tl_dusum.uygula(tl_gorur(claims), govde, _tl_dusum.gelir_blogu)   # R4 karma uç (EK-1): Aylık gelir cümlesi önce bu yanıtın `gelir` bloğunu okur
 
 def _p_degerleri_uc_uret(plant_id: str, claims=Depends(gecerli_kullanici)):
     """v2.534 (P8b-1; IH-098/099): yıl yıl P50/P75/P90/P99 serisi (bozunma dâhil, biçim etiketli) ve gerçekleşen kıyası (hava düzeltmesiz)."""
@@ -3630,7 +3635,8 @@ def depolama_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
 @app.get("/v1/plants/{plant_id}/kirlenme")
 def kirlenme_uc(plant_id: str, gun: int = 90, claims=Depends(gecerli_kullanici)):
     """Önbellekli (17.11): kirlenme özeti ölçüm damgasına bağlı; 600 s."""
-    return yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kirlenme?gun={gun}", lambda: _kirlenme_uc_uret(plant_id=plant_id, gun=gun, claims=claims), ttl_sn=600)
+    govde = yanit_onbellegi.getir(claims["tenant_id"], plant_id, f"kirlenme?gun={gun}", lambda: _kirlenme_uc_uret(plant_id=plant_id, gun=gun, claims=claims), ttl_sn=600)
+    return _tl_dusum.uygula(tl_gorur(claims), govde, _tl_dusum.kirlenme)   # R4 karma uç: kaybın TL karşılığı ve temizlik maliyeti karşılaştırması izleyicide yok
 
 
 def _kirlenme_uc_uret(plant_id: str, gun: int = 90, claims=Depends(gecerli_kullanici)):
@@ -4151,7 +4157,7 @@ def tarife_getir_uc(plant_id: str, claims=Depends(gecerli_kullanici)):
     row = plant_service.getir(claims["tenant_id"], plant_id)
     if row is None:
         raise HTTPException(404, "santral yok")
-    return {"tarife": tarife_service.tarife_getir(row)}
+    return _tl_dusum.uygula(tl_gorur(claims), {"tarife": tarife_service.tarife_getir(row)}, _tl_dusum.tarife)   # R4: izleyici türü görür, fiyatı görmez (kayıt değişmez)
 
 
 @app.put("/v1/plants/{plant_id}/tarife")
@@ -4319,7 +4325,7 @@ def bankable(plant_id: str, claims=Depends(gecerli_kullanici)):
     r = bankable_service.getir(row)
     if not r:
         raise HTTPException(404, "henüz hesaplanmadı")
-    return r
+    return _tl_dusum.uygula(tl_gorur(claims), r, _tl_dusum.gelir_blogu)   # R4 karma uç: yıllık beklenti (kWh) kalır, `gelir` bloğu izleyicide yok (kayıt değişmez)
 
 
 @app.post("/v1/plants/{plant_id}/bankable/hesapla")
@@ -5242,7 +5248,7 @@ def portfoy_ekle(p: PortfoyIstek, claims=Depends(yazma_yetkisi()), _kapi=Depends
 def portfoy_getir(portfoy_id: str, tarih: str | None = None, claims=Depends(gecerli_kullanici)):
     _pf_uuid(portfoy_id)
     try:
-        return _pf_gorunur(claims, _pv().portfoy(claims["tenant_id"], portfoy_id, _pv_tarih(tarih)))   # Y-01: viewer sözleşme ayrıntısı görmez
+        return _pf_tl(claims, _pf_gorunur(claims, _pv().portfoy(claims["tenant_id"], portfoy_id, _pv_tarih(tarih))))   # Y-01: viewer sözleşme ayrıntısı görmez; R4: üye ayarlarındaki tutarlar da
     except ValueError as e:
         raise _pv_hata(e)
 
@@ -5262,7 +5268,7 @@ def portfoy_uyeler(portfoy_id: str, tarih: str | None = None, tum: int = 0, clai
     try:
         pv.portfoy(claims["tenant_id"], portfoy_id)   # 404 kapısı
         t = None if tum else (_pv_tarih(tarih) or pd.Timestamp.now(tz=PIYASA_TZ).date())
-        return {"uyeler": pv.uyeler(claims["tenant_id"], portfoy_id, t)}
+        return _pf_tl(claims, {"uyeler": pv.uyeler(claims["tenant_id"], portfoy_id, t)})   # R4: üye ayarları (tarife fiyatı) izleyicide boş
     except ValueError as e:
         raise _pv_hata(e)
 
@@ -5407,6 +5413,12 @@ def _pf_gorunur(claims, obj):
     return obj if _pa().sozlesme_gorur(claims) else _sozlesme_gizle(obj)
 
 
+def _pf_tl(claims, obj, dusur=None):
+    """R4 (kalan izleyici TL yüzeyleri): portföy yanıtının izleyici kopyası — tutar alanları boş (`tl_dusum.portfoy`). Önbellekten ve sözleşme
+    görünürlüğünden (`_pf_gorunur`) SONRA uygulanır; önbelleğe her zaman tam gövde yazılır (sınıf anahtarı değişmez)."""
+    return obj if tl_gorur(claims) else (dusur or _tl_dusum.portfoy)(obj)
+
+
 def _pf_taze_kapisi(request: Request, claims, taze) -> None:
     """Y-05 (03 §4.6): `taze=1` anında yeniden hesap yalnız `hesap:taze` izniyle (P10'a kadar editor/admin) ve oran sınırıyla (kiracı başına 20/dk)."""
     if not taze:
@@ -5492,9 +5504,9 @@ def portfoy_dsg_perspektif(portfoy_id: str, donem: str | None = None, uretim: st
         raise HTTPException(422, "anahtar " + "|".join(dg.YONTEMLER))
     _pf_kapi(claims, portfoy_id); ur = _fe_uretim(uretim)
     try:
-        return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/dsg?donem={donem}&uretim={ur}&anahtar={anahtar}&bugun={_pf_gun(bugun)}",
+        return _pf_tl(claims, yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/dsg?donem={donem}&uretim={ur}&anahtar={anahtar}&bugun={_pf_gun(bugun)}",
                                              lambda: _pf_gorunur(claims, sd.donem(claims["tenant_id"], portfoy_id, donem, ur, _pv_gun(bugun), anahtar=anahtar)),
-                                             sinif=_pf_sinif(claims))   # 18.11: portfoy damgasi (sozlesme/uyelik dahil); Faz 3 tur 2: görünürlük sınıfı anahtarda (Y-01)
+                                             sinif=_pf_sinif(claims)))   # R4: izleyici kopyası önbellekten sonra; 18.11: portfoy damgasi (sozlesme/uyelik dahil); Faz 3 tur 2: görünürlük sınıfı anahtarda (Y-01)
     except ValueError as e:
         raise HTTPException(422, str(e))
 
@@ -5515,7 +5527,7 @@ def portfoy_revizyon(portfoy_id: str, hedef: str = "yarin", simdi: str | None = 
     # 18.11 DSG/portfoy hiz turu: pahali hazirlik onbellekte (test DB 1,0–1,4 s), teslim/gun ici penceresi ve olcum yasi her istekte su ana gore (KGUP revizyonuyla ayni kalip)
     hazir = yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/revizyon-hazir?hedef={hedef}&bugun={_pf_gun(None) if t is None else t.date().isoformat()}",
                                           lambda: rv.hazirla(claims["tenant_id"], portfoy_id, hedef, t), ttl_sn=300)
-    return rv.oneriler_hazirdan(hazir, t)
+    return _pf_tl(claims, rv.oneriler_hazirdan(hazir, t))   # R4: maruziyet oranı ve tutarı metninde taşıyan öneri izleyicide yok
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/finansal-etki")
@@ -5542,7 +5554,7 @@ def portfoy_gecmis(portfoy_id: str, tur: str | None = None, donem: str | None = 
     if not (1 <= n <= 100):
         raise HTTPException(422, "n 1-100")
     _pf_kapi(claims, portfoy_id)
-    return {"kayitlar": _pf_gorunur(claims, pv.sonuc_gecmisi(claims["tenant_id"], portfoy_id, tur, donem, n))}   # T4.6 D1 (AT-33): kayıt metasındaki sözleşme anlık görüntüsü canlı uçlarla aynı kuralla
+    return _pf_tl(claims, {"kayitlar": _pf_gorunur(claims, pv.sonuc_gecmisi(claims["tenant_id"], portfoy_id, tur, donem, n))})   # T4.6 D1 (AT-33): kayıt metasındaki sözleşme anlık görüntüsü canlı uçlarla aynı kuralla
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/gecmis/{kayit_id}")
@@ -5556,8 +5568,8 @@ def portfoy_gecmis_kayit(portfoy_id: str, kayit_id: str, claims=Depends(gecerli_
                       {"i": kayit_id, "p": portfoy_id}).mappings().first()
     if r is None:
         raise HTTPException(404, "kayıt yok")
-    return _pf_gorunur(claims, {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(), "tur": r["tur"], "donem_kodu": r["donem_kodu"], "donem_bas": r["donem_bas"].isoformat(),
-                                "donem_bit": r["donem_bit"].isoformat(), "sonuc": r["sonuc_json"], "meta": r["meta_json"], "kayitli": True})   # T4.6 D1 (AT-33)
+    return _pf_tl(claims, _pf_gorunur(claims, {"id": str(r["id"]), "hesap_zamani": r["hesap_zamani"].isoformat(), "tur": r["tur"], "donem_kodu": r["donem_kodu"], "donem_bas": r["donem_bas"].isoformat(),
+                                "donem_bit": r["donem_bit"].isoformat(), "sonuc": r["sonuc_json"], "meta": r["meta_json"], "kayitli": True}), _tl_dusum.portfoy_gecmis_kaydi)   # R4; T4.6 D1 (AT-33)
 
 
 # ---------------------------------------------------------------- Faz 3 tur 2 P6 — alan uçları (03 §4.6): tek istekte alanın bütün verisi
@@ -5572,15 +5584,21 @@ def portfoy_alan_genel(portfoy_id: str, donem: str | None = None, gorunum: str =
         raise HTTPException(422, "parca " + "|".join(pa.PARCALAR))
     _pf_kapi(claims, portfoy_id)
     try:
-        return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/genel?donem={donem}&gorunum={gorunum}&bugun={_pf_gun(bugun)}" + (f"&parca={parca}" if parca else ""),
-                                             lambda: _pf_gorunur(claims, pa.genel(claims["tenant_id"], portfoy_id, donem, gorunum, _pv_gun(bugun), claims, parca=parca)), sinif=_pf_sinif(claims))
+        return _pf_tl(claims, yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/genel?donem={donem}&gorunum={gorunum}&bugun={_pf_gun(bugun)}" + (f"&parca={parca}" if parca else ""),
+                                             lambda: _pf_gorunur(claims, pa.genel(claims["tenant_id"], portfoy_id, donem, gorunum, _pv_gun(bugun), claims, parca=parca)), sinif=_pf_sinif(claims)))   # R4
     except ValueError as e:
         raise HTTPException(422, str(e))
 
 
 @app.get("/v1/portfoyler/{portfoy_id}/program")
 def portfoy_alan_program(portfoy_id: str, hedef: str = "yarin", simdi: str | None = None, claims=Depends(gecerli_kullanici)):
-    """Risk ve program: kesim, beklenti (bağımsız/bağımlılıklı/naif), güven (FD-13 kapısı ve nedeni), saatlik, senaryolar (kapı kapalıysa null), tercih, ρ. Yazmaz (FD-15)."""
+    """Risk ve program: kesim, beklenti (bağımsız/bağımlılıklı/naif), güven (FD-13 kapısı ve nedeni), saatlik, senaryolar (kapı kapalıysa null), tercih, ρ. Yazmaz (FD-15).
+    R4: izleyicide senaryo maliyetleri, maliyet sıralaması ve yön duyarlılığı boş; senaryo listesi ve santral programları (MWh) kalır."""
+    return _pf_tl(claims, _portfoy_alan_program_govde(portfoy_id, hedef, simdi, claims), _tl_dusum.portfoy_program)
+
+
+def _portfoy_alan_program_govde(portfoy_id: str, hedef: str, simdi: str | None, claims) -> dict:
+    """Risk ve program yanıtının TAM gövdesi (önbellekli). `/program` ucu izleyici kopyasını bundan türetir; `/senaryo/{kod}/santral-programi` tam gövdeyi okur."""
     from pvquant.services import portfoy_program_service as pps
     if hedef not in pps.HEDEFLER:
         raise HTTPException(422, "hedef " + "|".join(pps.HEDEFLER))
@@ -5601,7 +5619,7 @@ def portfoy_alan_program(portfoy_id: str, hedef: str = "yarin", simdi: str | Non
 def portfoy_senaryo_santral_programi(portfoy_id: str, kod: str, hedef: str = "yarin", simdi: str | None = None, claims=Depends(gecerli_kullanici)):
     """Seçeneğin santral bazında saatlik programı — KGÜP sayfasının TASLAK olarak açacağı biçim; hiçbir yere yazmaz, bildirmez (FD-15)."""
     from pvquant.services import portfoy_program_service as pps
-    h = portfoy_alan_program(portfoy_id, hedef, simdi, claims)
+    h = _portfoy_alan_program_govde(portfoy_id, hedef, simdi, claims)   # tam gövde: program (MWh) senaryo listesinden okunur; yanıtta tutar yoktur
     try:
         return pps.santral_programi(h, kod)
     except ValueError as e:
@@ -5616,8 +5634,8 @@ def portfoy_alan_netlesme(portfoy_id: str, donem: str | None = None, anahtar: st
         raise HTTPException(422, "anahtar " + "|".join(dg.YONTEMLER))
     _pf_kapi(claims, portfoy_id)
     try:
-        return yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/netlesme?donem={donem}&anahtar={anahtar}&bugun={_pf_gun(bugun)}",
-                                             lambda: _pf_gorunur(claims, _pa().netlesme(claims["tenant_id"], portfoy_id, donem, anahtar, _pv_gun(bugun), claims)), sinif=_pf_sinif(claims))
+        return _pf_tl(claims, yanit_onbellegi.getir_portfoy(claims["tenant_id"], portfoy_id, f"portfoy/netlesme?donem={donem}&anahtar={anahtar}&bugun={_pf_gun(bugun)}",
+                                             lambda: _pf_gorunur(claims, _pa().netlesme(claims["tenant_id"], portfoy_id, donem, anahtar, _pv_gun(bugun), claims)), sinif=_pf_sinif(claims)))   # R4
     except ValueError as e:
         raise HTTPException(422, str(e))
 

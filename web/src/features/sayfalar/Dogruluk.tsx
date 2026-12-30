@@ -346,7 +346,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
     // 18.11 Parti 3: hata dağılımı üstteki «Günlük sapma (ortalama)» KPI'ını besler — alt kartın kapısına bağlıyken KPI kaydırılana dek «hesaplanıyor» kalıyordu;
     // YEKDEM kartı segmenti yanıtın kendisinden (uygulanir) bilir, dz'yi beklemez (önceden dz gelince araya giriyordu: CLS 0,355)
     api.hataDagilimi(plantId).then((v) => { if (acik) setHd((e) => ayniysaEskisi(e, v)); }, () => { if (acik) setHd(null); });
-    api.yekdem(plantId).then((v) => { if (acik) setYk(v); });
+    if (tl) api.yekdem(plantId).then((v) => { if (acik) setYk(v); });   // R4 (çapraz denetim R4-5): YEK fiyatı ucu izleyiciye 403 — istek hiç atılmaz
     return () => { acik = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- donem bilerek dışarıda: istekler yalnız santral (ya da damga) değişince kurulur
   }, [plantId, ds]);
@@ -608,7 +608,7 @@ export function Dogruluk({ plantId }: { plantId: string }) {
       ))}
     </span>);
   const bagimsizKarti = <BagimsizDogrulamaKarti bd={bd} kural={bdKural} setKural={setBdKural} gun={donem} />;
-  const yekdemKarti = (yk === undefined || yk?.uygulanir) ? <YekdemKarti yk={yk} /> : null;
+  const yekdemKarti = tl && (yk === undefined || yk?.uygulanir) ? <YekdemKarti yk={yk} /> : null;   // R4: izleyicide kart İSKELETTE de çizilmez (bellekte yanıt olsa bile)
   if (!hazir) return dogrulukCercevesi(donemSeg, bagimsizKarti, yekdemKarti);
   if (!k) return <div style={{ color: "var(--soluk)" }}>Doğruluk verisi alınamadı; sayfayı yenileyin.</div>;
 

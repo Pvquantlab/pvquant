@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import { api, rolum } from "../../api/client";
-import { yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { TL_KAPALI_NOTU, tlGorur, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı; R4: bedel tutarı izleyicide yok
 import { RolAlani } from "../../lib/RolAlani";
 import type { SayacOzet, SayacKaynak, SayacGun, SayacAyar } from "../../api/types";
 import { Cipler, Kart, Kpi, Sayfa, sayiTr, SayfaIskeleti } from "./parcalar";
@@ -31,6 +31,7 @@ const uyari = { color: "var(--uyari-metin)" };   // G3-B (U-16): tanimsiz --ambe
 
 export function Sayac({ plantId }: { plantId: string }) {
   const yaz = yazabilirMi(rolum());   // YH-033: izleyicide sayaç dosyası yükleme pasif
+  const tlAcik = tlGorur(rolum());    // R4 (kalan izleyici TL yüzeyleri): Karar 14909 varsayımsal bedel tutarı ve aylık bedel izleyicide çizilmez
   const ds = useDamgaSurumu();
   const [o, setO] = useState<SayacOzet | null | undefined>(undefined);
   const [gun, setGun] = useState(30);
@@ -178,7 +179,7 @@ export function Sayac({ plantId }: { plantId: string }) {
                   <option value="">girilmedi</option>{o.scada_durumlari.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>   {/* v2.537: etiket s.etiket (bağlı / kopuk / entegrasyon yok) */}
                 {scada.durum === "kopuk" && <label className="girdi-etiket">Kopukluk başlangıcı<input className="girdi" type="date" value={scada.bas} onChange={(e) => setScada({ ...scada, bas: e.target.value })} /></label>}
                 {scada.durum === "kopuk" && <label className="girdi-etiket" title="Dağıtım şirketinin yazılı ve kalıcı veri saklayıcısı ile gönderdiği onarım uyarısının tarihi; (ç) bendinin bir aylık süresi bu tarihten başlar (Karar 14909)">Dağıtım şirketi uyarı tarihi<input className="girdi" type="date" value={scada.uyari} onChange={(e) => setScada({ ...scada, uyari: e.target.value })} /></label>}   {/* v2.538 (DK-656) */}
-                <label className="girdi-etiket">Aylık sistem kullanım bedeli (TL)<input className="girdi" inputMode="decimal" placeholder="dağıtım faturasından" value={scada.bedel} onChange={(e) => setScada({ ...scada, bedel: e.target.value.replace(/[^0-9.,]/g, "") })} /></label>
+                {tlAcik && <label className="girdi-etiket">Aylık sistem kullanım bedeli (TL)<input className="girdi" inputMode="decimal" placeholder="dağıtım faturasından" value={scada.bedel} onChange={(e) => setScada({ ...scada, bedel: e.target.value.replace(/[^0-9.,]/g, "") })} /></label>}
                 <label className="girdi-etiket form-tam" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <input type="checkbox" checked={!!scada.uzaktan} onChange={(e) => setScada({ ...scada, uzaktan: e.target.checked })} /> Uzaktan açma-kapama yeteneği var</label>
                 <div className="form-tam dugme-sira"><button className="dugme" onClick={scadaKaydet}>Kaydet</button>{scadaDurumIleti && <span className={`ayar-durum ${scadaDurumIleti.ton}`}>{scadaDurumIleti.metin}</span>}</div>
@@ -197,12 +198,13 @@ export function Sayac({ plantId }: { plantId: string }) {
             </div>
             <div>
               <table className="veri">
-                <thead><tr><th style={sol}>Karar 14909 bedel göstergesi</th><th>Kat</th><th title="Varsayımsal: girdiğiniz bedelle kaba uygulama; tebliğ edilmiş borç değildir">Varsayımsal tutar (TL)</th></tr></thead>
-                <tbody>{sc.kalemler.length === 0 ? <tr><td style={sol} colSpan={3} className="soluk">{!sc.yukumlu ? "Yükümlülük yok." : sc.anlasma === "iletim" ? "İletime bağlı tesis: dağıtım bağlantı anlaşması bedel maddeleri uygulanmaz." : "Bu ay için bedel maddesi tetiklenmedi (durum bağlı ya da 30 gün aşılmadı, uzaktan açma olayı yok)."}</td></tr>
+                <thead><tr><th style={sol}>Karar 14909 bedel göstergesi</th><th>Kat</th>{tlAcik && <th title="Varsayımsal: girdiğiniz bedelle kaba uygulama; tebliğ edilmiş borç değildir">Varsayımsal tutar (TL)</th>}</tr></thead>
+                <tbody>{sc.kalemler.length === 0 ? <tr><td style={sol} colSpan={tlAcik ? 3 : 2} className="soluk">{!sc.yukumlu ? "Yükümlülük yok." : sc.anlasma === "iletim" ? "İletime bağlı tesis: dağıtım bağlantı anlaşması bedel maddeleri uygulanmaz." : "Bu ay için bedel maddesi tetiklenmedi (durum bağlı ya da 30 gün aşılmadı, uzaktan açma olayı yok)."}</td></tr>
                   : sc.kalemler.map((k) => <tr key={k.kod}><td style={sol}>{k.etiket}{k.kesinlik === "belirsiz" ? <span className="soluk" title={k.not ?? ""}> · belirsiz</span> : null}<div className="soluk t-kucuk">{k.birim}{k.aski === "kapsamda" ? " · askıda" : k.aski === "askida_degil" ? " · askıda değil" : k.aski === "dogrulanmadi" ? " · askı doğrulanmadı" : ""}</div></td>
-                    <td className="mono">{sayiTr(k.kat, 2)}</td><td className="mono">{k.tutar_tl != null ? sayiTr(k.tutar_tl, 2) : "bedel girilmedi"}</td></tr>)}
-                  {sc.kalemler.length > 0 && <tr style={{ fontWeight: 600 }}><td style={sol}>Toplam · varsayımsal{sc.toplam_aski_tl && !sc.aski_gecti ? <span className="soluk" style={{ fontWeight: 400 }}> ({sayiTr(sc.toplam_aski_tl, 2)} TL askı bitince{sc.toplam_aski_disi_tl ? `; ${sayiTr(sc.toplam_aski_disi_tl, 2)} TL askı doğrulanmadı` : ""})</span> : null}</td><td /><td className="mono">{sc.toplam_tl != null ? sayiTr(sc.toplam_tl, 2) : "—"}</td></tr>}</tbody>
+                    <td className="mono">{sayiTr(k.kat, 2)}</td>{tlAcik && <td className="mono">{k.tutar_tl != null ? sayiTr(k.tutar_tl, 2) : "bedel girilmedi"}</td>}</tr>)}
+                  {tlAcik && sc.kalemler.length > 0 && <tr style={{ fontWeight: 600 }}><td style={sol}>Toplam · varsayımsal{sc.toplam_aski_tl && !sc.aski_gecti ? <span className="soluk" style={{ fontWeight: 400 }}> ({sayiTr(sc.toplam_aski_tl, 2)} TL askı bitince{sc.toplam_aski_disi_tl ? `; ${sayiTr(sc.toplam_aski_disi_tl, 2)} TL askı doğrulanmadı` : ""})</span> : null}</td><td /><td className="mono">{sc.toplam_tl != null ? sayiTr(sc.toplam_tl, 2) : "—"}</td></tr>}</tbody>
               </table>
+              {!tlAcik && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{TL_KAPALI_NOTU}</p>}
               {sc.uygulanmayan.length > 0 && <ul className="not-listesi soluk t-ikincil" style={{ marginTop: 6 }}>{sc.uygulanmayan.map((u) => <li key={u}>{u}</li>)}</ul>}
               <p className="form-not t-ikincil" style={{ marginTop: 8 }}>{sc.not}</p>
               <details className="aciklama" style={{ marginTop: 8 }}><summary>Dayanak</summary><p style={{ margin: "6px 0 0" }}>{sc.kaynak}</p></details>

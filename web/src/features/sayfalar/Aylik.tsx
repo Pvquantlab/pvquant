@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
 import type { EChartsOption } from "echarts";
 import { api, bellekten, ayniysaEskisi, hataDurumu, rolum } from "../../api/client";
-import { IZLEYICI_IPUCU, IZLEYICI_NOTU, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033
+import { IZLEYICI_IPUCU, IZLEYICI_NOTU, tlGorur, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033; R4: gelir cümlesi izleyicide yok
 import { PIYASA_TZ, yerelParca } from "../../lib/takvim";   // T4.5-C (F-16)
 import type { AylikBeklenti, SantralOzeti, Bankable, PDegerleri, Performans } from "../../api/types";
 import { EChart } from "../../lib/EChart";
@@ -40,7 +40,7 @@ export function Aylik({ plantId }: { plantId: string }) {
   const [pd, setPd] = useState<PDegerleri | null | undefined>(() => bellekten.pDegerleri(plantId));   // 04.11 v2.534 (P8b-1): yıl yıl P-değerleri ve gerçekleşen kıyası
   const [pf, setPf] = useState<Performans | null | undefined>(() => bellekten.performans(plantId));   // 05.11 v2.542 (P8b-2): ölçülen havayla beklenen üretim ve EPI
   // YH-007: P90 kartları ve gelir cümlesi tek yerden (lib/pdegerKart) — tablonun satırlarıyla aynı sayı
-  const tekYil = p90TekYil(bk, pd), ortalama = p90Ortalama(bk, pd), gelir = p90Gelir(bk, pd);
+  const tekYil = p90TekYil(bk, pd), ortalama = p90Ortalama(bk, pd), gelir = p90Gelir(bk, pd, tlGorur(rolum()));
   const bkYenile = () => { setBkMesaj("Hesaplanıyor: 19 yıllık fiziksel model hesabı, 1–2 dakika…"); api.bankableHesapla(plantId).then((r) => { setBk(r); setBkMesaj(null); api.pDegerleri(plantId).then(setPd, () => {});   /* YH-007: kartlar P-değeri yanıtını okur — yeni kayıtla birlikte tazelenir */ }).catch((e) => setBkMesaj(String((e as Error).message ?? e))); };
   const { n, oku } = useTema();
 

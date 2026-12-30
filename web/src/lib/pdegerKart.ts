@@ -65,8 +65,10 @@ export function ortalamaAlt(o: P90Ortalama, b: Pick<KartBicimi, "mwh" | "yuzde">
   return parca.join("; ");
 }
 
-/** Gelir cümlesinin sayıları: P-değeri yanıtından (kartlarla aynı P-değerleri, ortalama bozunma dâhil); yoksa bankable kaydından (bozunma hariç). */
-export function p90Gelir(bk: Bankable | null | undefined, pd: PDegerleri | null | undefined): P90Gelir | null {
+/** Gelir cümlesinin sayıları: P-değeri yanıtından (kartlarla aynı P-değerleri, ortalama bozunma dâhil); yoksa bankable kaydından (bozunma hariç).
+ *  `tlGorunur` yanlışsa (izleyici; lib/rol.tlGorur) null: sunucu da iki yanıttan `gelir` bloğunu düşer. */
+export function p90Gelir(bk: Bankable | null | undefined, pd: PDegerleri | null | undefined, tlGorunur = true): P90Gelir | null {
+  if (!tlGorunur) return null;   // R4 (çapraz denetim EK-1): izleyicide gelir cümlesi kurulmaz — iki kaynak da (P-değerleri, bankable) okunmaz
   const g = pdHazir(pd) ? pd.gelir : undefined;
   if (g && sayi(g.fiyat_tl_mwh) && sayi(g.p90_omur_ortalamasi_tl)) {
     return { tip: g.tip ?? null, fiyatTlMwh: g.fiyat_tl_mwh, p50Tl: g.p50_tl, p90TekYilTl: g.p90_1yil_tl, p90OrtalamaTl: g.p90_omur_ortalamasi_tl, nYil: g.n_yil, bozunma: "dahil", not: g.not ?? null };
