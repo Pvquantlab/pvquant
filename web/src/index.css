@@ -960,58 +960,14 @@ table.veri td .dugme-sira { flex-wrap: nowrap; }                        /* işle
 .nokta { width: 9px; height: 9px; border-radius: 2px; }
 
 /* ---------- giris ekrani ---------- */
-/* 15.10.2026 okunurluk turu (kullanıcı: «tüm yazılar büyüsün, netlik/kontrast korunsun, taşma olmasın»):
-   başlık 56→64, paragraf 15,5→18, mono etiketler 10,5→12,5, form metni 13–14→16 px (16 px girdi iOS'ta
-   odakta yakınlaştırmayı da önler). Satır içi boyutlar sınıflara taşındı — ekran boyutuna göre ölçek
-   yalnız CSS'te yapılabilir. Soluk mono tonlar bir kademe açıldı (kontrast ≥ 7:1). */
+/* 01.01.2027: müşteri girişi ve parola yenileme vitrinin Solargis katmanına taşındı (features/giris/oturum.css). Aşağıdaki .giris ailesi
+   artık YALNIZ platform giriş kapısını ve zorunlu iki adım kurulumunu çizer (features/yonetim); tanıtım paneli kuralları kalktı. */
 .giris { display: grid; grid-template-columns: 1.15fr 1fr; min-height: 100vh; }
 .giris--tek { grid-template-columns: 1fr; }
 /* form kenarı: genel --kenar beyazda 1,4:1 (alan sınırı seçilmiyordu) → WCAG 1.4.11 için ≥ 3:1 */
 .giris, .giris--tek { --giris-kenar: #7D8CA1; }
 [data-tema="koyu"] .giris { --giris-kenar: rgba(255,255,255,.42); }
-@media (max-width: 900px) { .giris { grid-template-columns: 1fr; }
-                            .giris-marka { min-height: 380px;   /* v2.341: bu yüz HER temada koyudur — güneş işareti tema ne olursa
-     olsun filiz tonda kalsın (koyu yeşil burada 3,0 sınırında sönük) */
-  --marka: #3FB489;
-} }
-
-/* 22.10: giriş yüzü vitrinin gece zemini + radyal ışıkları — vitrinden panele geçişte aynı gök; yeşil/mavi lacivert degrade kalktı.
-   MKT01 (24.12.2026): ışıklar vitrinle birlikte lavanta/camgöbeğinden gök mavisine çekildi (vitrin.css «MKT01 katmanı» --vt-jua-isik ile aynı değerler) */
-.giris-marka { position: relative; overflow: hidden; display: flex; align-items: center;
-  container: giris-marka / inline-size;   /* zincir 4'lü sığmazsa 2×2'ye geçer (aşağıda) */
-  background:
-    radial-gradient(900px 500px at 20% 20%, rgba(143,211,255,.13), transparent 60%),
-    radial-gradient(900px 500px at 90% 80%, rgba(143,211,255,.09), transparent 60%),
-    #0B0E15; }
-.giris-izgara { position: absolute; inset: 0;
-  background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(760px 560px at 30% 40%, #000, transparent 78%); }
-.giris-marka-ic { position: relative; width: 100%; padding: 64px 60px; max-width: 680px; }
-.giris-logo { display: flex; align-items: center; gap: 12px; color: #fff; font-family: var(--display);
-  font-size: 22px; font-weight: 500; letter-spacing: -0.01em; margin-bottom: 48px; }
-/* 22.10: başlık vitrin hero kesimi — Inter Tight 500, −.03em; vurgu düz gök mavisi (jua «düz yaz» kararı) */
-.giris-baslik { font-size: 64px; line-height: 1.02; letter-spacing: -0.03em; color: #fff;
-  font-family: var(--display); font-weight: 500; margin-bottom: 24px; }
-.giris-vurgu { color: #8FD3FF; }
-.giris-alt { font-size: 18px; line-height: 1.6; color: rgba(255,255,255,.74); max-width: 500px; margin: 0 0 44px; }
-
-.giris-zincir { display: grid; grid-template-columns: repeat(4, max-content); gap: 10px 22px; margin-bottom: 48px; }
-.giris-halka { position: relative; padding: 11px 15px; border-radius: var(--r);
-  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.10); }
-.giris-halka-k { font-family: var(--display); font-size: 16px; color: #FFFFFF; font-weight: 500; }
-.giris-halka-a { font-size: 13px; line-height: 1.35; color: rgba(255,255,255,.62); margin-top: 3px; }
-.giris-ok { position: absolute; right: -17px; top: 50%; transform: translateY(-50%); color: #6E8597; font-size: 14px; }
-/* sütun 4 kutuya yetmezse 2×2: satır sonundaki ok boşluğa bakmasın */
-@container giris-marka (max-width: 640px) {
-  .giris-zincir { grid-template-columns: repeat(2, max-content); }
-  .giris-halka:nth-child(2) .giris-ok { display: none; }
-}
-
-.giris-egri { width: 100%; max-width: 460px; height: 90px; display: block; }
-.giris-etiket { font-family: var(--display); font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.6);
-  font-weight: 500; letter-spacing: .10em; text-transform: uppercase; margin-top: 10px; max-width: 460px; }
+@media (max-width: 900px) { .giris { grid-template-columns: 1fr; } }
 
 .giris-form-alan { display: flex; align-items: center; justify-content: center;
   background: var(--kart); padding: 48px 40px; }
@@ -1040,19 +996,10 @@ table.veri td .dugme-sira { flex-wrap: nowrap; }                        /* işle
 .giris-not { font-size: 14px; line-height: 1.65; color: var(--ikincil); margin-top: 20px; }
 
 @media (max-width: 900px) {
-  .giris-marka-ic { padding: 52px 24px 48px; }
-  .giris-logo { margin-bottom: 36px; }
-  /* başlık sütuna göre: 320'de 46, 390'da 56, 440+ 64 px — «Santralinizin» her genişlikte sığar */
-  .giris-baslik { font-size: clamp(40px, 14.5vw, 64px); }
-  .giris-alt { font-size: 17px; margin-bottom: 36px; }
-  .giris-zincir { margin-bottom: 40px; }
   .giris-form-alan { padding: 44px 24px 56px; }
 }
 @media (max-width: 360px) {
-  .giris-marka-ic { padding-inline: 20px; }
   .giris-form-alan { padding-inline: 20px; }
-  .giris-zincir { column-gap: 18px; }
-  .giris-ok { right: -15px; }
 }
 
 
@@ -2056,7 +2003,3 @@ table.veri.pf-tablo .eksi { color: var(--uyari-metin); }
   .fem-kopru-kap { display: none; }   /* köprü grafiği ve açıklaması dar ekranda hizalı listeyle yineleniyordu; dikey alan */
 }
 
-/* MKT01 (24.12.2026): giriş ekranında hesabı olmayan ziyaretçi için iki yol — başvuru ve veri güvenliği çerçevesi (.giris-bag ile aynı bağlantı dili) */
-.giris-yollar { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 18px 0 0; padding-top: 8px; border-top: 1px solid var(--kenar); }
-.giris-yol { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 500; color: var(--metin); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-.giris-yol:hover { color: var(--vurgu-metin); }

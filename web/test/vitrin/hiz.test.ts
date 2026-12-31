@@ -104,11 +104,12 @@ test("panel geçişleri: ekran değişimleri startTransition içinde, tek kalıc
   assert.match(app, /Promise\.all\(\[Kabuk\.onYukle\(\), GenelBakis\.onYukle\(\)\]\)/);   // v2.608 (Faz 5 F5-B): ilk ekran Genel bakış; Santralim boş zamanda iner
   // giriş ekranı font bekleme listesi: her örnek ASCII + gerekirse Türkçe harf içerir (latin yüzü de istensin)
   const ornek = new Map([...app.matchAll(/document\.fonts\.load\("([^"]+)", "([^"]+)"\)/g)].map((m) => [m[1], m[2]]));
-  // 16.11 tek aile: giriş ekranı yalnız Inter Variable ister (değişken yüz; Plex Mono yalnız kod/anahtar, tembel iner)
-  assert.equal(ornek.size, 2);
+  // 01.01.2027: giriş ekranı vitrinin Solargis katmanında — yalnız IBM Plex Sans ister (vitrinin yerel yüzleri; dört ağırlık). Inter Variable,
+  // Inter Tight ve Plex Mono giriş ekranı için İSTENMEZ (Plex Mono yalnız kod/anahtar, tembel iner)
+  assert.equal(ornek.size, 4);
   for (const [f, s] of ornek) assert.match(s, /[A-Za-z]/, f);
-  for (const f of ["500 64px 'Inter Variable'", "400 16px 'Inter Variable'"]) assert.match(ornek.get(f) ?? "", /[ğşİ]/, f);
-  assert.doesNotMatch(app, /fonts\.load\("[^"]*(IBM Plex Mono|Inter Tight)/);
+  for (const a of ["400", "500", "600", "700"]) assert.match(ornek.get(`${a} 16px 'IBM Plex Sans'`) ?? "", /[ğşİ]/, a);
+  assert.doesNotMatch(app, /fonts\.load\("[^"]*(IBM Plex Mono|Inter Tight|Inter Variable)/);
   assert.match(oku("../../src/features/giris/Giris.tsx"), /if \(r === "ok"\) \{ onGiris\(\); return; \}/);
   assert.match(oku("../../src/features/sayfalar/Digerleri.tsx"), /if \(tahminlereGit\) \{ tahminlereGit\(\);/);
 });

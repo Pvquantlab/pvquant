@@ -159,9 +159,21 @@ test("bağlantı bütünlüğü: vitrindeki her iç bağlantı var olan bir böl
   assert.match(oku("Altbilgi.tsx"), /\{onPanel && <button type="button" onClick=\{onPanel\}>Panele giriş<\/button>\}/);
   // giriş ekranından vitrine dönen iki bağlantının hedefi yerinde
   const giris = readFileSync(new URL("../../src/features/giris/Giris.tsx", import.meta.url), "utf8");
-  assert.match(giris, /<a className="giris-yol" href="\/#basla">Pilot ve demo talebi<\/a>/);
-  assert.match(giris, /<a className="giris-yol" href="\/yontem#kvkk">Veri güvenliği ve KVKK<\/a>/);
+  assert.match(giris, /<a className="vt-ok-bag" href="\/#basla">Pilot ve demo talebi<Ok \/><\/a>/);
+  assert.match(giris, /<a className="vt-ok-bag" href="\/yontem#kvkk">Veri güvenliği ve KVKK<Ok \/><\/a>/);
   assert.ok(ana.has("basla") && yontem.has("kvkk"));
+  // 01.01.2027: giriş ekranı vitrinin Solargis katmanında (ortak çerçeve, vitrin form kuralları, Enter gönderir); eski koyu panelin sınıfları ve
+  // doğruluk kurallarıyla çelişen ifadeleri (koşulsuz kalibrasyon, canlıda kapalı portföy işlemleri) geri gelmez
+  const cerceve = readFileSync(new URL("../../src/features/giris/OturumCercevesi.tsx", import.meta.url), "utf8");
+  assert.match(cerceve, /className=\{tek \? "vt oturum oturum--tek" : "vt oturum"\}/);
+  assert.match(cerceve, /<a className="vt-logo" href="\/" aria-label="PVQuant ana sayfa"><GunesLogo \/>PVQuant<\/a>/);
+  for (const d of [giris, readFileSync(new URL("../../src/features/giris/ParolaYenile.tsx", import.meta.url), "utf8")]) {
+    assert.match(d, /<form className="vt-form" noValidate\s+onSubmit=/);
+    assert.doesNotMatch(yorumsuz(d), /className="[^"]*giris[^"]*"|Solargis/);
+  }
+  assert.match(giris, /<h1 className="vt-h2 vt-h2--ince">\{unuttum \? "Parola sıfırlama" : "Oturum açın"\}<\/h1>/);
+  assert.match(giris, /Temsili eğridir; gerçek santral verisi değildir\./);
+  assert.doesNotMatch(yorumsuz(giris), /DSG|toplayıcı|portföy|kalibre edilir|verinizle kalibre/i);
 });
 
 test("eylem sözlüğü: birincil çağrı her yüzeyde tek ad; üst çubukta uzun ve kısa biçim", () => {
