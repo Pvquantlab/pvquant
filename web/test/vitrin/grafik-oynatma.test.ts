@@ -10,7 +10,7 @@ import { register } from "node:module";
 import type { State } from "../../src/features/vitrin/grafikler/oynatma.ts";
 register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);   // uzantısız göreli içe aktarmalar (.ts) çözülsün
 
-const { FADE_MS, HOLD_MS, KGUP_LAST, PARK_MS, RESUME_MS, SPEED, activeStep, advance, createState, handleFocus, handleKey, handleLeave, handlePointer, ilkDurum, odakAdimi, parkAdimi, setMode, sonrakiSekme } =
+const { FADE_MS, HOLD_MS, KGUP_LAST, RESUME_MS, SPEED, activeStep, advance, createState, handleFocus, handleKey, handleLeave, handlePointer, ilkDurum, odakAdimi, setMode, sonrakiSekme } =
   await import("../../src/features/vitrin/grafikler/oynatma.ts");
 const { programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
 const { NOW_IDX_3D } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
@@ -40,8 +40,8 @@ test("açılış: çizim en soldan başlar; hareket azaltmada odak adımında ve
   const akis = createState("flow3d", true), program = createState("kgup", true), gun = createState("actual", true);
   assert.deepEqual([akis.activeIndex, akis.autoCursorPos, akis.isPlaying], [NOW_IDX_3D, NOW_IDX_3D, false]);
   assert.deepEqual([program.kgupHourIdx, program.kgupPos], [7, 7]);
-  assert.deepEqual([gun.activeIndex, gun.autoCursorPos], [32, 32]);
-  assert.deepEqual([odakAdimi("flow3d"), odakAdimi("kgup"), odakAdimi("actual")], [150, 7, 32], "Bugün 13:30 · Yarın 12:00 · Dün 13:00");
+  assert.deepEqual([gun.activeIndex, gun.autoCursorPos], [28, 28]);
+  assert.deepEqual([odakAdimi("flow3d"), odakAdimi("kgup"), odakAdimi("actual")], [150, 7, 28]);
   // derleme kabuğu ve ilk kare: şerit görünümün odak adımını okur
   for (const m of [tahminModeli(), programModeli(), sapmaModeli()]) {
     assert.deepEqual(ilkDurum(m), { adim: m.odak, oynuyor: true, hareket: true, vurgu: null });
@@ -72,38 +72,7 @@ test("çizim süreleri: akış ≈ 9,5 sn, üretim programı ≈ 7,2 sn, uzlaşt
   assert.ok(Math.abs(yavas.autoCursorPos - 30) < 0.6, String(yavas.autoCursorPos));
 });
 
-test("bekleme parkı: çizim bitince imleç gece sıfırında durmaz; günün anlamlı saatine kayar ve şerit dolu değerlerle bekler", () => {
-  assert.equal(PARK_MS, 760);
-  assert.deepEqual([parkAdimi("flow3d"), parkAdimi("kgup"), parkAdimi("actual")], [96 * 2 + 52, 7, 32], "Yarın 13:00 · Yarın 12:00 · Dün 13:00");
-  const modeller = { flow3d: tahminModeli(), kgup: programModeli(), actual: sapmaModeli() } as const;
-  for (const mode of ["flow3d", "kgup", "actual"] as const) {
-    const s = createState(mode, false), t = saat(s), konum = () => (mode === "kgup" ? s.kgupPos : s.autoCursorPos), son = mode === "kgup" ? KGUP_LAST : N[mode] - 1;
-    t.kos(20000, () => s.phase === "hold");
-    assert.equal(konum(), son, `${mode}: çizim sağ uçta biter`);
-    // kayış: tek yönlü ve yumuşak (sıçrama yok), PARK_MS içinde park adımına varır
-    let onceki = konum(), enBuyukAdim = 0;
-    for (let ms = 0; ms < PARK_MS + 2 * KARE; ms += KARE) {
-      t.kos(KARE);
-      assert.ok(konum() <= onceki + 1e-9 && konum() >= parkAdimi(mode) - 1e-9, `${mode}: ${konum()}`);
-      enBuyukAdim = Math.max(enBuyukAdim, onceki - konum()); onceki = konum();
-    }
-    assert.ok(enBuyukAdim < (son - parkAdimi(mode)) * 0.08, `${mode}: kare başına en çok ${enBuyukAdim.toFixed(2)} adım`);
-    assert.equal(konum(), parkAdimi(mode));
-    assert.deepEqual([s.phase, s.fadeAlpha, activeStep(s, N[mode])], ["hold", 1, parkAdimi(mode)]);
-    // şerit park adımında dolu: dört ölçümün hiçbiri sıfır ya da boş değil
-    const okuma = modeller[mode].okuma(activeStep(s, N[mode]));
-    assert.equal(okuma.olcumler.length, 4);
-    for (const o of okuma.olcumler) assert.doesNotMatch(o.deger, /^%0,0|^0,0|—|^%0,0–/, `${mode} · ${okuma.etiket} · ${o.ad}: ${o.deger}`);
-    // bekleme ve sönme boyunca parkta kalır; yeni tur en soldan başlar
-    t.kos(5000, () => s.phase === "fadeout");
-    assert.equal(konum(), parkAdimi(mode));
-    assert.equal(t.kos(5000, () => s.phase === "drawing"), 1);
-    assert.equal(konum(), 0);
-  }
-  assert.deepEqual([modeller.flow3d.okuma(parkAdimi("flow3d")).etiket, modeller.kgup.okuma(parkAdimi("kgup")).etiket, modeller.actual.okuma(parkAdimi("actual")).etiket], ["Yarın · 13:00", "Yarın · 12:00", "Dün · 13:00"]);
-});
-
-test("tur: çizim bitince 2400 ms tam dolu bekler → 380 ms'de söner → en soldan yeniden çizilir; tur bir kez bildirilir", () => {
+test("tur: sağ uçta 2400 ms tam dolu bekler → 380 ms'de söner → en soldan yeniden çizilir; tur bir kez bildirilir", () => {
   for (const mode of ["flow3d", "kgup", "actual"] as const) {
     const s = createState(mode, false), t = saat(s);
     assert.equal(t.kos(20000, () => s.phase === "hold"), 0);
@@ -245,7 +214,7 @@ test("klavye odağı: imleç bulunduğu adımda kilitlenir; odak çıkınca akı
   const p = createState("kgup", false), tp = saat(p);
   tp.kos(20000, () => p.phase === "fadeout");
   handleFocus(p);
-  assert.deepEqual([p.phase, p.fadeAlpha, p.kgupPos], ["drawing", 1, parkAdimi("kgup")], "sönerken odaklanınca park adımında kilitlenir");
+  assert.deepEqual([p.phase, p.fadeAlpha, p.kgupPos], ["drawing", 1, 14]);
 });
 
 test("hareket azaltma: hiç ilerlemez (grafik ilk kareden tam dolu ve sabit); tarama ve klavye yine çalışır, kilit hemen kalkar", () => {
@@ -271,7 +240,7 @@ test("görünüm devri (hero sekmesi): yeni görünüm en soldan çizilir; vurgu
   t.kos(1000);
   assert.ok(s.kgupPos > 1.8 && s.kgupPos < 2.1);
   setMode(s, "actual", true);
-  assert.deepEqual([s.activeIndex, s.kgupHourIdx], [32, 7]);
+  assert.deepEqual([s.activeIndex, s.kgupHourIdx], [28, 7]);
   assert.deepEqual([sonrakiSekme(0, 3, false), sonrakiSekme(1, 3, false), sonrakiSekme(2, 3, false)], [1, 2, 0]);
   assert.equal(sonrakiSekme(1, 3, true), null, "kullanıcı sekme seçtiyse konsol o sekmede kalır");
 });

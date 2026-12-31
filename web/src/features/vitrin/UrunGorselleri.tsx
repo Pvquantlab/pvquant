@@ -1,5 +1,5 @@
 import { CanliGrafik, ORNEK, PENCERE_NOTU, TEMSILI_NOT } from "./grafikler/Tuval";
-import { ozetPenceresi, programModeli, sapmaModeli, tahminModeli, type TahminModeli } from "./grafikler/gorunum";
+import { programModeli, sapmaModeli, tahminModeli, type TahminModeli } from "./grafikler/gorunum";
 import { yuzde1 } from "./grafikler/bicim";
 import { GORELI_ADLAR, TESLIM_GUNU, UZLASTIRMA_GUNU, raporSaatleri } from "./grafikler/temsiliVeri";
 import { Ikon } from "./Ikon";
@@ -26,11 +26,12 @@ const BIRIM = "kurulu güce oran, %";
 
 /** Etkin adımın çevresindeki üç çeyrek saat: imleç gezdikçe tablo onunla kayar, etkin satır vurgulanır. */
 function OzetTablosu({ model, aktif }: { model: TahminModeli; aktif: number }) {
+  const ilk = Math.min(model.adet - 3, Math.max(0, aktif - 1));
   return (
     <table className="vt-seri">
       <thead><tr><th scope="col">Saat</th><th scope="col">Kötümser</th><th scope="col">Tahmin</th><th scope="col">İyimser</th></tr></thead>
       <tbody>
-        {ozetPenceresi(model.adet, aktif).map((i) => {
+        {[ilk, ilk + 1, ilk + 2].map((i) => {
           const d = model.nokta(i);
           return (
             <tr key={i} className={i === aktif ? "vt-seri__etkin" : undefined}>

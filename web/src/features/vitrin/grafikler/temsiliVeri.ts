@@ -50,7 +50,7 @@ export function buildDayPoint(dayIdx: number, stepInDay: number, nowAbsStep: num
   let clearSky = 0;
   if (hourFloat > sunrise && hourFloat < sunset) {
     const norm = (hourFloat - sunrise) / (sunset - sunrise);
-    const peak = dayIdx === 0 ? 86.2 : dayIdx === 1 ? 85.4 : 88.5;
+    const peak = dayIdx === 0 ? 86.2 : dayIdx === 1 ? 85.4 : 84.0;
     clearSky = Math.pow(Math.sin(norm * Math.PI), 1.16) * peak;
   }
 
@@ -67,9 +67,9 @@ export function buildDayPoint(dayIdx: number, stepInDay: number, nowAbsStep: num
       const dip2 = Math.exp(-Math.pow((hourFloat - 14.3) / 1.15, 2)) * 0.30;
       cloudFactor = 0.94 - dip1 - dip2 - Math.max(0, n + 0.06) * 0.14;
     } else {
-      // Yarın: öğlene dek açık, öğleden sonra kısa bulut geçişi; öğle zirvesi tuvalin üst bandını doldurur
-      const dip = Math.exp(-Math.pow((hourFloat - 14.1) / 1.1, 2)) * 0.13;
-      cloudFactor = 0.975 - dip - Math.max(0, n + 0.04) * 0.08;
+      // Yarın: parçalı bulutlu, tahmin aralığı belirgin
+      const dip = Math.exp(-Math.pow((hourFloat - 12.8) / 1.5, 2)) * 0.23;
+      cloudFactor = 0.90 - dip - Math.max(0, n + 0.10) * 0.16;
     }
     cloudFactor = Math.max(0.28, Math.min(0.99, cloudFactor));
   }
@@ -170,8 +170,6 @@ export const DATASETS: Readonly<Record<Mode, VeriSeti>> = (() => {
     const s = i === 288 ? 95 : i % 96;
     flow3d.push(buildDayPoint(d, s, NOW_IDX_3D));
   }
-  // son nokta günün kapanışıdır: 23:45'in değerini taşır ama kendi saatiyle okunur (aynı saat iki kez yazılmaz)
-  flow3d[288] = { ...flow3d[288], timeLabel: "24:00", hourLabel: "24:00", fullLabel: `${GORELI_ADLAR[2]} · 24:00` };
 
   // 2) Üretim programı: Yarın 05:00 (adım 20) .. 20:00 (adım 80) = 61 nokta (on beş saat)
   const kgup: Nokta[] = [];

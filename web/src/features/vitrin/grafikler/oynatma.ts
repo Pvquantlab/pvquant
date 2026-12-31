@@ -3,9 +3,8 @@ import { NOW_IDX_3D, type Mode } from "./temsiliVeri";
 /** Canlı çizim motorunun durumu ve saati — saf mantık (React ve tarayıcı nesnesi yok; kare zamanı dışarıdan verilir, bu
  *  yüzden node:test içinde sahte saatle sınanır: test/vitrin/grafik-oynatma.test.ts). Referans telemetri tuvalinin durum
  *  nesnesi (`state`) ile kare döngüsünün ilerleme bölümünün birebir taşınmasıdır; alan adları kaynakla aynıdır.
- *  Döngü: grafik öncü noktanın ardından soldan sağa ÇİZİLİR (`drawing`) → tam dolu bekler (`hold`, 2400 ms) →
- *  yumuşakça söner (`fadeout`, 380 ms) → soldan yeniden başlar. Beklerken grafik tam açık kalır; imleç ve şerit gece
- *  sıfırında durmaz, günün anlamlı gündüz saatine yumuşakça kayar (park adımı): şerit dolu değerlerle bekler. Fare, parmak ya da klavye odağı çizimi kullanıcının konumuna
+ *  Döngü: grafik öncü noktanın ardından soldan sağa ÇİZİLİR (`drawing`) → sağ uçta tam dolu bekler (`hold`, 2400 ms) →
+ *  yumuşakça söner (`fadeout`, 380 ms) → soldan yeniden başlar. Fare, parmak ya da klavye odağı çizimi kullanıcının konumuna
  *  kilitler (`hoverActive`); bırakılınca 1200 ms sonra akış kaldığı yerden sürer. Ok tuşları akışı duraklatır ve adım adım
  *  gezdirir. Hareket azaltma tercihinde hiç ilerlemez: grafik tam dolu açılır, imleç odak adımında durur. */
 export type Layer = "actual" | "forecast" | "band" | "kgup" | "diff" | "clearsky" | "eak";
@@ -40,21 +39,16 @@ export const RESUME_MS = 1200;
 export const SPEED = { flow3d: 30, actual: 7.8, kgup: 1.95 } as const;
 /** Üretim programı ekseninin son saat indeksi (05:00 → 19:00). */
 export const KGUP_LAST = 14;
-/** Beklemenin başında imlecin park adımına kayma süresi. */
-export const PARK_MS = 760;
-/** Hareket azaltmada ve derleme kabuğunda okunan adım: akışta «Şimdi», programda 12:00, uzlaştırma gününde 13:00. */
-export const odakAdimi = (mode: Mode) => (mode === "flow3d" ? NOW_IDX_3D : mode === "kgup" ? 7 : 32);
-/** Bekleme sırasında imlecin durduğu adım: akışta Yarın 13:00 (tahmin ve aralık dolu), ötekilerde odak adımı. */
-export const parkAdimi = (mode: Mode) => (mode === "flow3d" ? 96 * 2 + 52 : odakAdimi(mode));
-const yumusak = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/** Hareket azaltmada ve derleme kabuğunda okunan adım: akışta «Şimdi», öteki iki görünümde 12:00. */
+export const odakAdimi = (mode: Mode) => (mode === "flow3d" ? NOW_IDX_3D : mode === "kgup" ? 7 : 28);
 
 function basaSar(state: State, reduced: boolean) {
   state.phase = "drawing";
   state.phaseMs = 0;
   state.fadeAlpha = 1.0;
-  state.activeIndex = reduced && state.mode !== "kgup" ? odakAdimi(state.mode) : 0;
+  state.activeIndex = reduced ? (state.mode === "flow3d" ? NOW_IDX_3D : 28) : 0;
   state.autoCursorPos = state.activeIndex;
-  state.kgupHourIdx = reduced ? odakAdimi("kgup") : 0;
+  state.kgupHourIdx = reduced ? 7 : 0;
   state.kgupPos = state.kgupHourIdx;
 }
 
@@ -89,11 +83,6 @@ export function advance(state: State, ts: number, n: number, reduced: boolean): 
 
   if (state.phase === "hold") {
     state.phaseMs += dt * 1000;
-    // grafik tam açık; imleç sağ uçtan park adımına kayar ve orada bekler
-    const son = state.mode === "kgup" ? KGUP_LAST : n - 1;
-    const konum = son + (parkAdimi(state.mode) - son) * yumusak(Math.min(1, state.phaseMs / PARK_MS));
-    if (state.mode === "kgup") { state.kgupPos = konum; state.kgupHourIdx = Math.round(konum); }
-    else { state.autoCursorPos = konum; state.activeIndex = Math.round(konum); }
     if (state.phaseMs >= HOLD_MS) {
       state.phase = "fadeout";
       state.phaseMs = 0;
