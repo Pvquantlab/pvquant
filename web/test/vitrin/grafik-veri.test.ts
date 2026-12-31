@@ -28,7 +28,9 @@ test("üç veri seti: akış 289 nokta (Dün 00:00 → Yarın 24:00), program ve
   assert.equal(flow3d.nowIndex, NOW_IDX_3D);
   assert.equal(flow3d.points[0].fullLabel, "Dün · 00:00");
   assert.equal(flow3d.points[NOW_IDX_3D].fullLabel, "Bugün · 13:30");
-  assert.equal(flow3d.points[288].fullLabel, "Yarın · 23:45");
+  assert.equal(flow3d.points[288].fullLabel, "Yarın · 24:00", "son nokta günün kapanışı: 23:45 iki kez yazılmaz");
+  assert.equal(flow3d.points[287].fullLabel, "Yarın · 23:45");
+  for (const set of [flow3d, actual]) assert.equal(new Set(set.points.map((p) => p.fullLabel)).size, set.points.length, `${set.mode}: her noktanın saati benzersiz`);
   assert.deepEqual([48, 144, 240].map((i) => flow3d.points[i].dayName), ["Dün", "Bugün", "Yarın"], "eksendeki gün adları gün ortasından okunur");
   flow3d.points.forEach((p, i) => { if (i < 288) assert.equal(p.absStep, i); });
   // program: teslim günü, yalnız tam saat etiketi; uzlaştırma günü: çeyrek saat etiketi
@@ -74,6 +76,24 @@ test("değişmezler: gece sıfır; 0 ≤ kötümser ≤ tahmin ≤ iyimser ≤ a
   assert.ok(genislik(96 * 2 + 48) > genislik(96 + 60), "yarın öğlen aralığı, bugün öğleden sonra aralığından geniş");
 });
 
+test("teslim günü programı: öğle zirvesi %78–82; her üreten saatte kötümser < program < iyimser ve program EAK %96'nın altında", () => {
+  const saatler = Array.from({ length: 15 }, (_, b) => DATASETS.kgup.points[b * 4]);
+  const zirve = Math.max(...saatler.map((p) => p.kgup)), tepe = saatler.find((p) => p.kgup === zirve)!;
+  assert.ok(zirve >= 78 && zirve <= 82, `zirve %${zirve}`);
+  assert.ok(["11:00", "12:00", "13:00"].includes(tepe.hourLabel), `zirve öğle saatinde: ${tepe.hourLabel}`);
+  for (const p of saatler) {
+    assert.ok(p.kgup < EAK_VAL && p.kgupP90 <= EAK_VAL, `${p.hourLabel}: tavanın altında`);
+    if (p.kgup >= 0.5) assert.ok(p.kgupP10 < p.kgup && p.kgup < p.kgupP90, `${p.hourLabel}: ${p.kgupP10} < ${p.kgup} < ${p.kgupP90}`);
+    else assert.deepEqual([p.kgup, p.kgupP10, p.kgupP90], [0, 0, 0], `${p.hourLabel}: üretim yok`);
+  }
+  // tek tepeli gün: zirveye dek artar, sonra azalır (eğri dalgalanmaz)
+  const k = saatler.map((p) => p.kgup), t = k.indexOf(zirve);
+  for (let i = 1; i < k.length; i++) assert.ok(i <= t ? k[i] >= k[i - 1] : k[i] <= k[i - 1], `${saatler[i].hourLabel}: ${k[i - 1]} → ${k[i]}`);
+  // yalnız üretim programı veri seti: üç günlük akışın «Yarın»ı aynı kalır
+  assert.deepEqual(DATASETS.flow3d.points.slice(192, 288).map((p) => p.forecast), Array.from({ length: 96 }, (_, s) => buildDayPoint(2, s, NOW_IDX_3D).forecast));
+  assert.ok(Math.max(...DATASETS.flow3d.points.slice(192).map((p) => p.forecast)) < 70);
+});
+
 test("saatlik program (attachHourlyBlocks): saatin dört çeyreğinde aynı değer; teslim gününde her saat kendi aralığının İÇİNDE", () => {
   const { kgup, actual } = DATASETS;
   for (const set of [kgup, actual]) {
@@ -95,7 +115,7 @@ test("saatlik program (attachHourlyBlocks): saatin dört çeyreğinde aynı değ
   const farklar = actual.points.map((p) => (p.actual ?? 0) - p.kgup);
   assert.ok(farklar.some((f) => f > 1) && farklar.some((f) => f < -1));
   // işlev saftır: aynı girdi → aynı çıktı
-  const yeniden = attachHourlyBlocks(Array.from({ length: 61 }, (_, k) => buildDayPoint(2, 20 + k, NOW_IDX_3D)), false);
+  const yeniden = attachHourlyBlocks(Array.from({ length: 61 }, (_, k) => buildDayPoint(2, 20 + k, NOW_IDX_3D, true)), false);
   assert.deepEqual(yeniden.map((p) => p.kgup), kgup.points.map((p) => p.kgup));
   assert.equal(cloudNoise(1.25), cloudNoise(1.25));
   const veri = yorumsuz(oku("temsiliVeri.ts"));

@@ -13,9 +13,9 @@ const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { Gosterge, Tuval, ORNEK, TEMSILI_NOT, PENCERE_NOTU } = await import("../../src/features/vitrin/grafikler/Tuval.tsx");
 const { HeroKonsol } = await import("../../src/features/vitrin/grafikler/HeroKonsol.tsx");
-const { TahminGorsel, ProgramGorsel, SapmaGorsel, RaporGorsel } = await import("../../src/features/vitrin/UrunGorselleri.tsx");
+const { OzetTablosu, TahminGorsel, ProgramGorsel, SapmaGorsel, RaporGorsel } = await import("../../src/features/vitrin/UrunGorselleri.tsx");
 const { programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
-const { createState, ilkDurum, isVisible, isolate, setMode, toggleLayer } = await import("../../src/features/vitrin/grafikler/oynatma.ts");
+const { activeStep, createState, ilkDurum, isVisible, isolate, setMode, toggleLayer } = await import("../../src/features/vitrin/grafikler/oynatma.ts");
 const { DIM_ALPHA, THEMES, activePoint, eakRozeti, padOf, renderFrame } = await import("../../src/features/vitrin/grafikler/cizim.ts");
 const { evalMonotoneY } = await import("../../src/features/vitrin/grafikler/olcek.ts");
 const { DATASETS, EAK_VAL, NOW_IDX_3D } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
@@ -623,6 +623,40 @@ test("seri vurgusu ve sönme: yalnız seçilen seri tam, ötekiler %16; sönerke
   assert.deepEqual(yazilar(bitti).slice(0, 5), ["0", "25", "50", "75", "%100"]);
 });
 
+test("saat senkronu: etkin adım ne olursa olsun üst başlık, tablonun vurgulu satırı ve tuvaldeki zaman hapı AYNI saati okur; tabloda yinelenen saat yok", () => {
+  const hap = (k: Kayit[]) => k.find((x) => x.is === "fillText" && x.renk === pal.pillText)!.yazi!;
+  const duz = (t: string) => t.replace(" · ", " ");
+  for (const model of [tahminModeli(), programModeli(), sapmaModeli()]) {
+    const mode = model.veri.mode, n = model.veri.points.length;
+    for (let i = 0; i < model.adet; i++) {
+      const st = { ...createState(mode, false), ...(mode === "kgup" ? { kgupHourIdx: i, kgupPos: i } : { activeIndex: i, autoCursorPos: i }) } as State;
+      const adim = activeStep(st, n), baslik = duz(model.okuma(adim).etiket);
+      const { c, kayitlar } = baglam();
+      renderFrame(c, model.veri, st, B.w, B.h, false);
+      // akışta hap günü de yazar («Yarın 17:30»); programda ve uzlaştırma gününde yalnız saati («17:30»): başlık onunla biter
+      assert.equal(mode === "flow3d" ? baslik : baslik.split(" ")[1], hap(kayitlar), `${mode} adım ${i}: başlık «${baslik}»`);
+      assert.equal(duz(activePoint(model.veri, st).fullLabel), baslik, "tuvalin etkin noktası şeridin adımıyla aynı");
+      assert.equal(ciz(model, { adim }).match(/<p class="vt-tel__zaman"><b>([^<]+)<\/b>/)![1], model.okuma(adim).etiket);
+    }
+  }
+  // 1. ürün kartının tablosu: üç satır, tam biri vurgulu ve o satır başlıkla aynı saat; hiçbir adımda aynı saat iki kez yazılmaz
+  const m = tahminModeli();
+  for (let adim = 0; adim < m.adet; adim++) {
+    const satirlar = [...renderToStaticMarkup(createElement(OzetTablosu, { model: m, aktif: adim })).matchAll(/<tr(?: class="(vt-seri__etkin)")?><th scope="row">([^<]+)<\/th>/g)].map((x) => [x[1], x[2]]);
+    assert.equal(satirlar.length, 3);
+    assert.equal(new Set(satirlar.map((x) => x[1])).size, 3, `adım ${adim}: ${satirlar.map((x) => x[1]).join(" | ")}`);
+    assert.deepEqual(satirlar.filter((x) => x[0]).map((x) => x[1]), [m.okuma(adim).etiket], `adım ${adim}: vurgulu satır = başlık`);
+  }
+  assert.deepEqual([...renderToStaticMarkup(createElement(OzetTablosu, { model: m, aktif: 288 })).matchAll(/<th scope="row">([^<]+)<\/th>/g)].map((x) => x[1]), ["Yarın · 23:30", "Yarın · 23:45", "Yarın · 24:00"]);
+  // tek kaynak: tuvalin etkin noktası şeridin adımından türetilir; kare döngüsünde React şeridi tuvalle AYNI karede işler
+  assert.match(oku("grafikler/cizim.ts"), /return data\.points\[activeStep\(state, data\.points\.length\) \* \(data\.mode === "kgup" \? 4 : 1\)\];/);
+  const kanca = oku("grafikler/useCanliOynatma.ts");
+  assert.match(kanca, /import \{ flushSync \} from "react-dom";/);
+  assert.match(kanca, /if \(hemen\) flushSync\(yaz\); else yaz\(\);/);
+  assert.match(kanca, /if \(!\(bitti && guncel\.current\.dongu\?\.\(\)\)\) boya\(true\);/, "kare döngüsü: tuval ve şerit aynı karede");
+  assert.match(kanca, /const sonra = \(\) => \{ if \(s\.kare === null\) boya\(true\); \};/, "kullanıcı olayı: aynı karede");
+  assert.equal(kanca.split("flushSync(").length - 1, 1);
+});
 test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin dolu şeridi ve tuvali; temsili veri notu", () => {
   const html = renderToStaticMarkup(createElement(HeroKonsol));
   assert.match(html, /^<figure class="vt-konsol"><div class="vt-konsol__ust"><div class="vt-sekmeler" role="tablist" aria-label="Örnek santral görünümleri">/);
@@ -721,7 +755,7 @@ test("kanca sözleşmesi: HiDPI tuval, saf requestAnimationFrame döngüsü, Rea
   assert.match(kanca, /const calisiyor = \(\) => s\.gorunur && !s\.azalt;/);
   assert.match(kanca, /if \(s\.kare === null && calisiyor\(\) && s\.state\) s\.kare = requestAnimationFrame\(kare\);/);
   // her karede: durum ilerler, tuvalin tamamı yeniden çizilir
-  assert.match(kanca, /const bitti = advance\(st, ts, guncel\.current\.model\.veri\.points\.length, s\.azalt\);\s*if \(!\(bitti && guncel\.current\.dongu\?\.\(\)\)\) boya\(\);\s*planla\(\);/);
+  assert.match(kanca, /const bitti = advance\(st, ts, guncel\.current\.model\.veri\.points\.length, s\.azalt\);\s*if \(!\(bitti && guncel\.current\.dongu\?\.\(\)\)\) boya\(true\);\s*planla\(\);/);
   assert.match(kanca, /renderFrame\(c, guncel\.current\.model\.veri, st, s\.cssW, s\.cssH, s\.azalt\);/);
   // cihaz piksel oranı: tuvalin arabelleği CSS boyutu × oran (en çok 3), bağlam aynı oranla ölçeklenir
   assert.match(kanca, /dpr = Math\.min\(window\.devicePixelRatio \|\| 1, 3\)/);
@@ -729,7 +763,7 @@ test("kanca sözleşmesi: HiDPI tuval, saf requestAnimationFrame döngüsü, Rea
   assert.match(kanca, /const w = Math\.floor\(s\.cssW \* dpr\), h = Math\.floor\(s\.cssH \* dpr\);/);
   assert.match(kanca, /c\.setTransform\(dpr, 0, 0, dpr, 0, 0\);/);
   // React durumu yalnız zaman damgası ya da değer GERÇEKTEN değişince
-  assert.match(kanca, /const sig = `\$\{st\.mode\}:\$\{p\.fullLabel\}:\$\{p\.actual\}:\$\{p\.forecast\}:\$\{p\.kgup\}:\$\{st\.isPlaying\}:\$\{s\.azalt\}:\$\{st\.isolatedLayer\}:\$\{gizli\.join\(\)\}`;\s*if \(sig === s\.lastKpiSig\) return;\s*s\.lastKpiSig = sig;\s*setKayit\(/);
+  assert.match(kanca, /const sig = `\$\{st\.mode\}:\$\{p\.fullLabel\}:\$\{p\.actual\}:\$\{p\.forecast\}:\$\{p\.kgup\}:\$\{st\.isPlaying\}:\$\{s\.azalt\}:\$\{st\.isolatedLayer\}:\$\{gizli\.join\(\)\}`;\s*if \(sig === s\.lastKpiSig\) return;\s*s\.lastKpiSig = sig;\s*const yaz = \(\) => setKayit\(/);
   assert.equal(kanca.split("setKayit(").length - 1, 1, "durum tek yerden güncellenir");
   assert.match(kanca, /document\.fonts\?\.ready\.then\(/, "yazı tipi gelince etiketler onunla yeniden çizilir");
   assert.match(kanca, /window\.addEventListener\("beforeprint", baski\);/);
@@ -743,7 +777,7 @@ test("kanca sözleşmesi: HiDPI tuval, saf requestAnimationFrame döngüsü, Rea
   const dosyalar = ["cizim.ts", "Tuval.tsx", "HeroKonsol.tsx", "gorunum.ts", "olcek.ts", "oynatma.ts", "temsiliVeri.ts", "bicim.ts", "useCanliOynatma.ts"];
   for (const ad of dosyalar) {
     const kod = oku(`grafikler/${ad}`);
-    for (const m of kod.matchAll(/from "([^"]+)"/g)) assert.ok(m[1] === "react" || m[1].startsWith("./"), `${ad}: dış bağımlılık ${m[1]}`);
+    for (const m of kod.matchAll(/from "([^"]+)"/g)) assert.ok(m[1] === "react" || m[1].startsWith("./") || (ad === "useCanliOynatma.ts" && m[1] === "react-dom"), `${ad}: dış bağımlılık ${m[1]}`);
     assert.doesNotMatch(kod, /echarts|highcharts|chart\.js|recharts|d3-|from "d3/, ad);
     if (ad !== "Tuval.tsx") assert.doesNotMatch(kod, /<svg|<path|<polyline|<rect |viewBox/, `${ad}: SVG çizimi yok`);
   }

@@ -25,7 +25,7 @@ function PanoUst({ ad, alt, cip = false }: { ad: string; alt: string; cip?: bool
 const BIRIM = "kurulu güce oran, %";
 
 /** Etkin adımın çevresindeki üç çeyrek saat: imleç gezdikçe tablo onunla kayar, etkin satır vurgulanır. */
-function OzetTablosu({ model, aktif }: { model: TahminModeli; aktif: number }) {
+export function OzetTablosu({ model, aktif }: { model: TahminModeli; aktif: number }) {
   const ilk = Math.min(model.adet - 3, Math.max(0, aktif - 1));
   return (
     <table className="vt-seri">

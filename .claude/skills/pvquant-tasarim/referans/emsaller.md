@@ -280,3 +280,8 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   oynamasın diye not ve gösterge asgari yükseklik taşır. Renk, çizgi kalınlığı ve çizim motoru bu işte DEĞİŞMEDİ.
   Bekçi: `grafik-bilesen.test.ts` (düğmenin React işleyicileri gerçek durum makinesiyle çağrılır, çizim sahte bağlamla sayılır),
   `tasarim.test.ts` «geniş hero».
+  **Saat senkronu (31.12.2026):** üst başlık, tablonun vurgulu satırı ve tuvaldeki zaman hapı tek adımdan okur (`activeStep`;
+  `activePoint` ondan türer) ve AYNI karede işlenir: kare döngüsü ile kullanıcı olayı React şeridini `flushSync` ile tuvalin boyandığı
+  karede yazar (öncesinde hap başlıktan bir adım öndeydi). Akışın son noktası «Yarın · 24:00» okunur (tabloda aynı saat iki kez yazılmaz).
+  Teslim günü veri seti (yalnız üretim programı) az bulutlu bir gündür: öğle zirvesi ≈ %79, program aralığının ortasında; üç günlük akışın
+  «Yarın»ı bundan bağımsızdır ve değişmedi.

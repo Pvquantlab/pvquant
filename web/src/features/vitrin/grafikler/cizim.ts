@@ -1,6 +1,6 @@
 import { EAK_VAL, type Nokta, type VeriSeti } from "./temsiliVeri";
 import { evalMonotoneY, roundRectPath, traceMonotoneCurve, type Pt } from "./olcek";
-import type { Layer, State } from "./oynatma";
+import { activeStep, type Layer, type State } from "./oynatma";
 
 /** Tuval çizicisi (Canvas 2D) — saf: yalnız verilen bağlama çizer; tarayıcı nesnesi, React ve dış kütüphane yok. Ölçüler
  *  CSS pikselidir; bağlam çağırandan önce cihaz piksel oranıyla ölçeklenmiştir (HiDPI'de keskin).
@@ -57,11 +57,10 @@ export function padOf(mode: VeriSeti["mode"], cssW: number) {
   return { top: 32, right: mode === "kgup" ? (cssW < 520 ? 64 : 74) : 18, bottom: 36, left: cssW < 520 ? 40 : 44 };
 }
 
-/** Etkin nokta: şerit ve zaman hapı bunu okur (programda saatin ilk çeyreği → tam saat). */
+/** Etkin nokta: zaman hapı bunu okur (programda saatin ilk çeyreği → tam saat). Şeridin ve tablonun okuduğu adımla AYNI
+ *  kaynaktan (`activeStep`) gelir: başlık, tablo ve hap hiçbir karede farklı saat göstermez. */
 export function activePoint(data: VeriSeti, state: State): Nokta {
-  const n = data.points.length;
-  if (data.mode === "kgup") return data.points[Math.max(0, Math.min(14, state.kgupHourIdx)) * 4];
-  return data.points[Math.max(0, Math.min(n - 1, state.activeIndex))];
+  return data.points[activeStep(state, data.points.length) * (data.mode === "kgup" ? 4 : 1)];
 }
 
 /** Bir kare: zemin → gelecek tonu → ızgara → (kırpılmış) veri katmanları → EAK → «Şimdi» yarığı → öncü nokta → eksen. */

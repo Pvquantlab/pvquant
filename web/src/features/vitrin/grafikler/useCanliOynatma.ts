@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { activeStep, advance, createState, handleFocus, handleKey, handleLeave, handlePointer, ilkDurum, isolate, setMode, toggleLayer, type Layer, type OynatmaDurumu, type State } from "./oynatma";
 import { activePoint, padOf, renderFrame } from "./cizim";
 import type { GorunumModeli } from "./gorunum";
@@ -44,8 +45,9 @@ export function useCanliOynatma(ayar: CanliAyar) {
       if (t.width !== w || t.height !== h) { t.width = w; t.height = h; }
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    /** Üst şerit: React yalnız imza değişince haberdar edilir. */
-    const bildir = () => {
+    /** Üst şerit: React yalnız imza değişince haberdar edilir. `hemen`: kare döngüsünden ya da kullanıcı olayından gelen
+     *  boyamada şerit ve tablo tuvalle AYNI karede işlenir (zaman hapı başlıktan bir adım önde görünmez). */
+    const bildir = (hemen = false) => {
       const st = s.state, model = guncel.current.model;
       if (!st) return;
       const p = activePoint(model.veri, st);
@@ -53,14 +55,15 @@ export function useCanliOynatma(ayar: CanliAyar) {
       const sig = `${st.mode}:${p.fullLabel}:${p.actual}:${p.forecast}:${p.kgup}:${st.isPlaying}:${s.azalt}:${st.isolatedLayer}:${gizli.join()}`;
       if (sig === s.lastKpiSig) return;
       s.lastKpiSig = sig;
-      setKayit({ model, durum: { adim: activeStep(st, model.veri.points.length), oynuyor: st.isPlaying, hareket: !s.azalt, vurgu: st.isolatedLayer, gizli: [...gizli] } });
+      const yaz = () => setKayit({ model, durum: { adim: activeStep(st, model.veri.points.length), oynuyor: st.isPlaying, hareket: !s.azalt, vurgu: st.isolatedLayer, gizli: [...gizli] } });
+      if (hemen) flushSync(yaz); else yaz();
     };
     /** Tek kare çiz (durumu ilerletmeden). */
-    const boya = () => {
+    const boya = (hemen = false) => {
       const c = tuval.current?.getContext("2d"), st = s.state;
       if (!c || !st || s.cssW === 0) return;
       renderFrame(c, guncel.current.model.veri, st, s.cssW, s.cssH, s.azalt);
-      bildir();
+      bildir(hemen);
     };
     const calisiyor = () => s.gorunur && !s.azalt;
     const kare = (ts: number) => {
@@ -68,7 +71,7 @@ export function useCanliOynatma(ayar: CanliAyar) {
       const st = s.state;
       if (!st) return;
       const bitti = advance(st, ts, guncel.current.model.veri.points.length, s.azalt);
-      if (!(bitti && guncel.current.dongu?.())) boya();
+      if (!(bitti && guncel.current.dongu?.())) boya(true);
       planla();
     };
     function planla() {
@@ -79,7 +82,7 @@ export function useCanliOynatma(ayar: CanliAyar) {
       if (s.state) s.state.lastFrameTime = 0;
     };
     /** Durum döngünün dışında değişti: döngü akmıyorsa (ekran dışı, hareket azaltma) kare elle çizilir. */
-    const sonra = () => { if (s.kare === null) boya(); };
+    const sonra = () => { if (s.kare === null) boya(true); };
     const oran = (e: PointerEvent<HTMLDivElement>) => {
       const kutu = e.currentTarget.getBoundingClientRect(), pad = padOf(guncel.current.model.veri.mode, s.cssW);
       return Math.max(0, Math.min(1, (e.clientX - kutu.left - pad.left) / (s.cssW - pad.left - pad.right)));
