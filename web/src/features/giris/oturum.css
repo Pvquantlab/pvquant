@@ -1,31 +1,58 @@
-/* ═══ Müşteri girişi ve parola yenileme — SOLARGIS KATMANI (01.01.2027) ═══════════════════════════════════════════════
-   Görsel kaynak: ~/Desktop/pazarlama solargis (45 kare + video). Kaynakta ayrı bir giriş ekranı yok; iki kolonlu «Oturum açın»
-   yapısı korunur, her yüzey vitrinin Solargis katmanına (features/vitrin/vitrin.css) bağlanır: kök .vt sınıfını taşır ve
-   jetonları (--vt-*), logoyu (.vt-logo), başlık, etiket, girdi, düğme, dipnot ve ok bağlantısı kurallarını oradan okur.
-   Bu dosya yalnız yerleşimi ve tanıtım panelini tanımlar. Ölçüler kaynağın iki sütunlu satırından: kap 1168 px,
-   görsel 568 px + 96 px aralık + metin 440 px (+ 64 px iç pay); üst çubuk 66 px bej + 1 px çizgi; kart köşesi 6 px.
-   Koyu zemin, cam / bulanıklık ve raster görsel YOK. Platform giriş kapısı (.giris, index.css) bu dosyayı okumaz. */
+/* ═══ Müşteri girişi ve parola yenileme — HİBRİT KATMAN (01.01.2027) ═══════════════════════════════════════════════════
+   Solda koyu telemetri paneli, sağda keskin beyaz form; üst şerit yok. Kök .vt sınıfını taşır: form tarafı vitrinin Solargis
+   katmanını (features/vitrin/vitrin.css — jetonlar, logo, başlık, etiket, girdi, mürekkep düğme, dipnot, ok bağlantısı) okur.
+   Koyu yüz ana sayfadaki grafik konsolunun jetonlarını kullanır (--vt-t-zemin #0E1826, --vt-t-tahmin, --vt-t-gercek, --vt-t-soluk);
+   ızgara dokusu ve iki radyal ışık 5881b7e5'teki eski giriş panelinden (56 px ızgara, %13 ve %9 gök mavisi).
+   Izgara: iki eşit sütun; sol sütunda logo + tanıtım bloğu birlikte dikeyde ortalanır (1fr auto auto 1fr), koyu zemin ayrı bir
+   katmandır. Belge sırası logo → form → tanıtım: Tab sırası ve başlık sırası her genişlikte aynı kalır, logo tek öğedir.
+   Bulanıklık (backdrop-filter) ve raster görsel YOK. Platform giriş kapısı (.giris, index.css) bu dosyayı okumaz. */
 html:has(.oturum) body { background: #FFFFFF; }
-.oturum { display: flex; flex-direction: column; color-scheme: light;
-  --chart-band-future-edge: var(--vt-tahmin); --chart-p50-future: var(--vt-tahmin); --chart-actual: var(--vt-gercek); }
+.oturum { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(40px, 1fr) auto auto minmax(40px, 1fr); color-scheme: light;
+  --oturum-ic: min(520px, 100% - 64px);
+  --chart-band-future-edge: var(--vt-t-tahmin); --chart-p50-future: var(--vt-t-tahmin); --chart-actual: var(--vt-t-gercek); }
 
-/* ─── üst çubuk: vitrinle aynı yükseklik, zemin ve logo konumu ─── */
-.oturum__ust { flex: none; background: var(--vt-bej); border-bottom: 1px solid var(--vt-cizgi); }
-.oturum__ust-ic { display: flex; align-items: center; height: 66px; }
-.oturum__ust .vt-logo { min-height: 44px; }
+/* ─── koyu zemin: sol yarının tamamı ─── */
+.oturum__zemin { grid-column: 1; grid-row: 1 / -1; position: relative; overflow: hidden;
+  background:
+    radial-gradient(900px 500px at 20% 20%, rgba(143, 211, 255, .13), transparent 60%),
+    radial-gradient(900px 500px at 90% 80%, rgba(143, 211, 255, .09), transparent 60%),
+    var(--vt-t-zemin); }
+.oturum__zemin::before { content: ""; position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(760px 560px at 30% 40%, #000, transparent 78%); mask-image: radial-gradient(760px 560px at 30% 40%, #000, transparent 78%); }
 
-/* ─── gövde: bej tanıtım paneli solda, beyaz form sağda; sınır kabın 568 + 48 px'inde ─── */
-.oturum__govde { flex: 1; display: grid; grid-template-columns: minmax(0, calc(50% + 32px)) minmax(0, 1fr); }
-.oturum__tanitim { grid-column: 1; grid-row: 1; display: flex; align-items: center; justify-content: flex-end; padding: 64px 48px 64px var(--vt-kenar); background: var(--vt-bej); }
-.oturum__tanitim-ic { width: 100%; max-width: 568px; container: oturum-tanitim / inline-size; }
-.oturum__form-alan { grid-column: 2; grid-row: 1; display: flex; align-items: center; padding: 64px var(--vt-kenar) 64px 80px; }
-.oturum__form-kutu { width: 100%; max-width: 440px; }
+/* ─── logo: geniş ekranda koyu panelde beyaz yazı, dar ekranda formun üstünde ─── */
+.oturum__logo { grid-column: 1; grid-row: 2; position: relative; z-index: 1; justify-self: center; width: var(--oturum-ic); margin-bottom: 44px; }
+.oturum .oturum__logo .vt-logo { min-height: 44px; color: #FFFFFF; }
+.oturum .oturum__logo :focus-visible, .oturum .oturum__tanitim :focus-visible { outline-color: var(--vt-t-yazi); }
 
-/* ─── tek sütun: parola yenileme ─── */
-.oturum--tek .oturum__govde { grid-template-columns: minmax(0, 1fr); }
-.oturum--tek .oturum__form-alan { grid-column: 1; justify-content: center; padding-inline: var(--vt-kenar); }
+/* ─── tanıtım bloğu ─── */
+.oturum__tanitim { grid-column: 1; grid-row: 3; position: relative; z-index: 1; justify-self: center; width: var(--oturum-ic); container: oturum-tanitim / inline-size; color: var(--vt-t-yazi); }
+.oturum__baslik { font-size: clamp(42px, 3.4vw, 48px); line-height: 1.08; font-weight: 700; letter-spacing: -.018em; color: #FFFFFF; }
+.oturum__vurgu { color: var(--vt-t-tahmin); text-shadow: 0 0 32px rgba(56, 189, 248, .35); }
+.oturum__alt { margin-top: 22px; font-size: 18px; line-height: 28px; color: #CBD5E1; }
+.oturum__zincir { display: grid; grid-template-columns: repeat(4, max-content); gap: 10px 24px; margin-top: 36px; list-style: none; }
+.oturum__halka { position: relative; display: grid; align-content: start; gap: 2px; padding: 11px 14px 12px; border: 1px solid rgba(248, 250, 252, .14); border-radius: 6px; background: rgba(248, 250, 252, .05); }
+.oturum__halka + .oturum__halka::before { content: "→"; content: "→" / ""; position: absolute; left: -25px; top: 50%; width: 24px; margin-top: -10px; font-size: 14px; line-height: 20px; text-align: center; color: var(--vt-t-soluk); }
+.oturum__halka-ad { font-size: 17px; line-height: 24px; font-weight: 600; color: #FFFFFF; }
+.oturum__halka-aciklama { font-size: 13px; line-height: 18px; color: var(--vt-t-soluk); white-space: nowrap; }
+/* eğri doğrudan koyu zeminde: kart ve kutu gölgesi yok; yalnız çizginin kendi ışıması */
+.oturum__egri { max-width: 480px; margin-top: 40px; filter: drop-shadow(0 0 10px rgba(56, 189, 248, .3)); }
+.oturum__altyazi { margin-top: 14px; font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: .07em; color: #E2E8F0; }
+/* satır dar ekranda ikiye bölünecekse orta noktadan bölünür */
+.oturum__altyazi span { display: inline-block; }
+.oturum__temsil { margin-top: 6px; font-size: 13px; line-height: 18px; color: var(--vt-t-soluk); }
 
-/* ─── form ─── */
+/* dört kutu yan yana sığmazsa 2 × 2: satır başındaki ok boşluğa bakmasın */
+@container oturum-tanitim (max-width: 477px) {
+  .oturum__zincir { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oturum__halka:nth-child(3)::before { display: none; }
+}
+
+/* ─── beyaz form yüzü: blok iki eksende ortalı ─── */
+.oturum__form-alan { grid-column: 2; grid-row: 1 / -1; display: flex; align-items: center; justify-content: center; padding: 56px var(--vt-kenar); background: #FFFFFF; }
+.oturum__form-kutu { width: 100%; max-width: 420px; }
 .oturum__gonder { width: 100%; margin-top: 24px; }
 .oturum__yardim { margin-top: 8px; }
 .oturum__bilgi { margin-top: 16px; }
@@ -34,36 +61,23 @@ html:has(.oturum) body { background: #FFFFFF; }
 .oturum__yollar { display: flex; flex-wrap: wrap; gap: 0 32px; margin-top: 20px; padding-top: 8px; border-top: 1px solid var(--vt-cizgi); }
 .oturum__yollar .vt-ok-bag { min-height: 44px; }
 
-/* ─── tanıtım paneli ─── */
-.oturum__baslik { font-size: 40px; line-height: 48px; font-weight: 700; letter-spacing: -.008em; }
-.oturum__zincir { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 28px; margin-top: 32px; list-style: none; }
-.oturum__halka { position: relative; display: grid; align-content: start; gap: 2px; padding: 14px 14px 16px; border-radius: 6px; background: #FFFFFF; }
-.oturum__halka + .oturum__halka::before { content: "→" / ""; position: absolute; left: -28px; top: 50%; width: 28px; margin-top: -11px; font-size: 15px; line-height: 22px; text-align: center; color: var(--vt-ikincil); }
-.oturum__halka-ad { font-size: 18px; line-height: 26px; font-weight: 700; }
-.oturum__halka-aciklama { font-size: 13px; line-height: 18px; color: var(--vt-ikincil); }
-.oturum__pano { margin-top: 32px; padding: 20px 20px 16px; border: 1px solid var(--vt-cizgi); border-radius: 8px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(22, 36, 59, .05), 0 22px 44px -24px rgba(22, 36, 59, .3); }
-.oturum__lejant { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--vt-cizgi); list-style: none; font-size: 13px; line-height: 18px; color: var(--vt-murekkep); }
-.oturum__lejant li { display: inline-flex; align-items: center; gap: 8px; }
-.oturum__iz { flex: none; width: 18px; height: 3px; border-radius: 2px; background: var(--vt-tahmin); }
-.oturum__iz--aralik { height: 10px; border: 1px solid rgba(31, 95, 174, .55); background: rgba(31, 95, 174, .18); }
-.oturum__iz--gercek { background: var(--vt-gercek); }
-.oturum__temsil { margin-top: 10px; font-size: 12px; line-height: 16px; color: var(--vt-ikincil); }
-
-/* sütun dört kutuya yetmezse 2 × 2: satır başındaki ok boşluğa bakmasın */
-@container oturum-tanitim (max-width: 479px) {
-  .oturum__zincir { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .oturum__halka:nth-child(3)::before { display: none; }
+/* ─── sıkışık masaüstü (1024–1215): açıklama üç satırda kalsın ─── */
+@media (max-width: 1215px) {
+  .oturum { --oturum-ic: min(520px, 100% - 56px); }
+  .oturum__alt { font-size: 16px; line-height: 26px; }
 }
 
-/* ─── vitrinin kırılma noktaları (1023 / 479) ─── */
+/* ─── dar ekran (< 1024): beyaz form üstte, koyu panel altta; logo formun üstüne çıkar ─── */
 @media (max-width: 1023px) {
-  .oturum__govde { grid-template-columns: minmax(0, 1fr); }
-  .oturum__form-alan, .oturum__tanitim { grid-column: 1; grid-row: auto; justify-content: center; padding: 48px var(--vt-kenar) 56px; }
-  .oturum__form-kutu, .oturum__tanitim-ic { max-width: 568px; }
-  .oturum__form-alan { align-items: flex-start; }
+  .oturum { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; --oturum-ic: min(420px, 100% - 2 * var(--vt-kenar)); }
+  .oturum__logo { grid-row: 1; margin: 0; padding-top: 20px; }
+  .oturum .oturum__logo .vt-logo { color: var(--vt-murekkep); }
+  .oturum .oturum__logo :focus-visible { outline-color: var(--vt-turuncu); }
+  .oturum__form-alan { grid-column: 1; grid-row: 2; align-items: flex-start; padding: 28px var(--vt-kenar) 48px; }
+  .oturum__zemin { grid-row: 3; }
+  .oturum__tanitim { grid-row: 3; padding-block: 52px 56px; }
 }
 @media (max-width: 479px) {
-  .oturum__form-alan, .oturum__tanitim { padding-block: 36px 44px; }
-  .oturum__baslik { font-size: 32px; line-height: 40px; }
-  .oturum__pano { padding: 16px 16px 14px; }
+  .oturum__baslik { font-size: clamp(34px, 10.4vw, 42px); }
+  .oturum__alt { font-size: 16px; line-height: 26px; }
 }

@@ -162,18 +162,25 @@ test("bağlantı bütünlüğü: vitrindeki her iç bağlantı var olan bir böl
   assert.match(giris, /<a className="vt-ok-bag" href="\/#basla">Pilot ve demo talebi<Ok \/><\/a>/);
   assert.match(giris, /<a className="vt-ok-bag" href="\/yontem#kvkk">Veri güvenliği ve KVKK<Ok \/><\/a>/);
   assert.ok(ana.has("basla") && yontem.has("kvkk"));
-  // 01.01.2027: giriş ekranı vitrinin Solargis katmanında (ortak çerçeve, vitrin form kuralları, Enter gönderir); eski koyu panelin sınıfları ve
-  // doğruluk kurallarıyla çelişen ifadeleri (koşulsuz kalibrasyon, canlıda kapalı portföy işlemleri) geri gelmez
+  // 01.01.2027: giriş ve parola yenileme hibrit çerçevede — solda koyu telemetri paneli, sağda vitrin form kuralları (Enter gönderir). Logo tek
+  // öğedir ve belgede formdan önce gelir; doğruluk kurallarıyla çelişen ifadeler (koşulsuz kalibrasyon, canlıda kapalı portföy işlemleri) geri gelmez
   const cerceve = readFileSync(new URL("../../src/features/giris/OturumCercevesi.tsx", import.meta.url), "utf8");
-  assert.match(cerceve, /className=\{tek \? "vt oturum oturum--tek" : "vt oturum"\}/);
-  assert.match(cerceve, /<a className="vt-logo" href="\/" aria-label="PVQuant ana sayfa"><GunesLogo \/>PVQuant<\/a>/);
-  for (const d of [giris, readFileSync(new URL("../../src/features/giris/ParolaYenile.tsx", import.meta.url), "utf8")]) {
+  assert.match(cerceve, /<div className="vt oturum">\s*<div className="oturum__logo">\s*<a className="vt-logo" href="\/" aria-label="PVQuant ana sayfa"><GunesLogo \/>PVQuant<\/a>\s*<\/div>\s*<main className="oturum__form-alan">/);
+  assert.equal(cerceve.split("<GunesLogo />").length - 1, 1, "logo tek öğe");
+  assert.match(cerceve, /<div className="oturum__zemin" aria-hidden="true" \/>\s*<aside className="oturum__tanitim"/);
+  assert.match(cerceve, /<span>MAVİ BANT: KÖTÜMSER–İYİMSER ARALIK ·<\/span> <span>AMBER: GERÇEKLEŞEN<\/span>/);
+  assert.match(cerceve, /Temsili eğridir; gerçek santral verisi değildir\./);
+  assert.match(cerceve, /ilk \{BANT_UFKU_GUN\} gün için saatlik aralık verilir/);
+  const parola = readFileSync(new URL("../../src/features/giris/ParolaYenile.tsx", import.meta.url), "utf8");
+  for (const d of [giris, parola]) {
+    assert.match(d, /<OturumCercevesi>\n/);
     assert.match(d, /<form className="vt-form" noValidate\s+onSubmit=/);
-    assert.doesNotMatch(yorumsuz(d), /className="[^"]*giris[^"]*"|Solargis/);
   }
+  for (const d of [giris, parola, cerceve]) assert.doesNotMatch(yorumsuz(d), /className="[^"]*giris[^"]*"|Solargis|DSG|toplayıcı|portföy|kalibre edilir|verinizle kalibre|P10|P90/i);
   assert.match(giris, /<h1 className="vt-h2 vt-h2--ince">\{unuttum \? "Parola sıfırlama" : "Oturum açın"\}<\/h1>/);
-  assert.match(giris, /Temsili eğridir; gerçek santral verisi değildir\./);
-  assert.doesNotMatch(yorumsuz(giris), /DSG|toplayıcı|portföy|kalibre edilir|verinizle kalibre/i);
+  const oturumCss = readFileSync(new URL("../../src/features/giris/oturum.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(oturumCss, /backdrop-filter|blur\(|box-shadow|url\(/, "koyu panelde bulanıklık, kutu gölgesi ve raster görsel yok");
+  assert.match(oturumCss, /\.oturum \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
 });
 
 test("eylem sözlüğü: birincil çağrı her yüzeyde tek ad; üst çubukta uzun ve kısa biçim", () => {
