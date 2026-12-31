@@ -133,22 +133,11 @@
 .vt-hero__giris { margin-top: 20px; max-width: 540px; }
 .vt-hero__kimin { margin-top: 28px; font-size: 14px; line-height: 22px; color: var(--vt-ikincil); }
 .vt-hero__kimin b { margin-right: 8px; color: var(--vt-murekkep); }
-.vt-hero__sag { position: relative; padding: 56px 0; }
-.vt-hero__sus { position: absolute; inset: 0; pointer-events: none; }
+.vt-hero__sag { position: relative; }
+/* süs katmanı konsoldan 56 px taşar: disk ve doku konsolun arkasından görünür, yerleşimden yer yemez */
+.vt-hero__sus { position: absolute; inset: -56px 0; pointer-events: none; }
 .vt-hero__disk { position: absolute; top: -56px; right: -96px; width: 440px; height: 440px; border-radius: 50%; background: radial-gradient(circle closest-side, #FBD68C 0 34%, #FDE7BC 34% 58%, #FEF3DD 58% 80%, #FFF9EE 80% 100%); }
 .vt-hero__doku { position: absolute; left: -8px; bottom: -4px; width: 236px; height: 156px; background-color: #FBE1B0; background-image: linear-gradient(to right, #FFFFFF 8px, transparent 8px), linear-gradient(to bottom, #FFFFFF 8px, transparent 8px); background-size: 20px 20px; -webkit-mask-image: radial-gradient(closest-side, #000 40%, transparent 100%); mask-image: radial-gradient(closest-side, #000 40%, transparent 100%); }
-.vt-karo { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(135deg, #F7A823 0%, #E8590C 100%); color: var(--vt-murekkep); }
-.vt-karo .vt-ikon { width: 26px; height: 26px; }
-.vt-karo .vt-ikon__ton { fill: var(--vt-beyaz); opacity: .72; }
-.vt-karo::after { content: ""; position: absolute; background: #EE8A2C; }
-.vt-karo--1 { top: 0; left: 22%; }
-.vt-karo--1::after { top: 100%; left: 21px; width: 2px; height: 40px; }
-.vt-karo--2 { top: 0; right: 14%; }
-.vt-karo--2::after { top: 100%; left: 21px; width: 2px; height: 40px; }
-.vt-karo--3 { bottom: 0; right: 24%; }
-.vt-karo--3::after { bottom: 100%; left: 21px; width: 2px; height: 40px; }
-.vt-karo--4 { bottom: 0; left: 12%; }
-.vt-karo--4::after { bottom: 100%; left: 21px; width: 2px; height: 40px; }
 
 /* ─── pano (ürün arayüzü kesiti) ─── */
 .vt-pano { position: relative; z-index: 1; padding: 20px 16px 18px; background: #FFFFFF; border: 1px solid var(--vt-cizgi); border-radius: 8px; box-shadow: 0 1px 2px rgba(22, 36, 59, .05), 0 22px 44px -24px rgba(22, 36, 59, .3); }
@@ -450,7 +439,7 @@
   .vt .vt-ust .vt-cagri__uzun { display: none; }
   .vt .vt-ust .vt-cagri__kisa { display: inline; }
   .vt .vt-hero__ic { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr); column-gap: 32px; }
-  .vt .vt-hero__sag { padding: 52px 0; }
+  .vt .vt-hero__sus { inset: 0 0 -56px; }
   .vt .vt-nedir__ic { column-gap: 72px; padding: 0; }
   .vt .vt-satir { grid-template-columns: minmax(0, 600fr) minmax(0, 408fr); column-gap: 40px; padding: 0; }
   .vt .vt-satir--ters { grid-template-columns: minmax(0, 408fr) minmax(0, 600fr); }
@@ -507,7 +496,7 @@
   .vt .vt-hero { padding: 32px 0 48px; }
   .vt .vt-hero__sag { padding: 8px 0 0; }
   .vt .vt-hero__disk { top: -40px; right: -140px; width: 320px; height: 320px; }
-  .vt .vt-karo, .vt .vt-hero__doku { display: none; }
+  .vt .vt-hero__doku { display: none; }
   .vt .vt-pano { padding: 16px 12px 14px; }
   .vt .vt-tuval { padding: 12px 10px 10px; }
   .vt .vt-konsol .vt-tuval { padding: 12px 14px 10px; }

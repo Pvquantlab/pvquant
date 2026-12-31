@@ -4,7 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { register } from "node:module";
 import { KUNYE, KUNYE_ALANLARI, KVKK_AYDINLATMA, MARKA, kunyeSatirlari } from "../../src/features/vitrin/kurumsal.ts";
+register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);
 
 const KOK = new URL("../../src/features/vitrin/", import.meta.url);
 const oku = (ad: string) => readFileSync(new URL(ad, KOK), "utf8");
@@ -153,6 +155,15 @@ test("silme sözü denetim iziyle çelişmez; uydurma kurumsal e-posta yazılmaz
   assert.match(oku("Sss.tsx"), /Denetim izi değiştirilemez ve silinemez; hesap kapatmada silme talebiniz yasal saklama ve denetim ilkeleri çerçevesinde işlenir/);
   assert.match(oku("NedenPvquant.tsx"), /veritabanı düzeyinde yalıtılır, izniniz olmadan paylaşılmaz ve dilediğiniz an dışa aktarılır/);
   for (const k of kaynaklar) assert.doesNotMatch(yorumsuz(oku(k)), /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, k);
+});
+
+test("telif satırı: yıl çizim anındaki yıldır; sayfada sabit telif yılı yazmaz", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { Kunye } = await import("../../src/features/vitrin/Kunye.tsx");
+  assert.equal(renderToStaticMarkup(createElement(Kunye)), `<div class="vt-kunye" id="kunye"><span class="vt-kunye__telif">© ${new Date().getFullYear()} PVQuant</span></div>`);
+  // telif satırı tek yerde (Kunye.tsx): başka hiçbir vitrin kaynağında ya da index.html'de © işareti yok
+  assert.deepEqual(yuzey.filter(([, metin]) => /©|&copy;/.test(metin)).map(([ad]) => ad), ["Kunye.tsx"]);
 });
 
 test("kurumsal künye ve KVKK metni tek veri yuvasında; yuva boşken uydurma bilgi de yer tutucu cümle de çizilmez", () => {

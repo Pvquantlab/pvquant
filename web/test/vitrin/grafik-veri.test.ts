@@ -89,9 +89,16 @@ test("teslim günü programı: öğle zirvesi %78–82; her üreten saatte köt�
   // tek tepeli gün: zirveye dek artar, sonra azalır (eğri dalgalanmaz)
   const k = saatler.map((p) => p.kgup), t = k.indexOf(zirve);
   for (let i = 1; i < k.length; i++) assert.ok(i <= t ? k[i] >= k[i - 1] : k[i] <= k[i - 1], `${saatler[i].hourLabel}: ${k[i - 1]} → ${k[i]}`);
-  // yalnız üretim programı veri seti: üç günlük akışın «Yarın»ı aynı kalır
-  assert.deepEqual(DATASETS.flow3d.points.slice(192, 288).map((p) => p.forecast), Array.from({ length: 96 }, (_, s) => buildDayPoint(2, s, NOW_IDX_3D).forecast));
-  assert.ok(Math.max(...DATASETS.flow3d.points.slice(192).map((p) => p.forecast)) < 70);
+  // iki «Yarın» tek gündür: üç günlük akışın üçüncü günü, programın okuduğu noktalarla birebir aynıdır
+  const akis = DATASETS.flow3d.points;
+  for (const p of DATASETS.kgup.points) {
+    const q = akis[TESLIM_GUNU * 96 + p.stepInDay];
+    assert.deepEqual([q.forecast, q.p10, q.p90, q.clearSky], [p.forecast, p.p10, p.p90, p.clearSky], `Yarın ${p.timeLabel}`);
+  }
+  const yarin = akis.slice(TESLIM_GUNU * 96), akisZirve = Math.max(...yarin.map((p) => p.forecast));
+  assert.ok(akisZirve >= 78 && akisZirve <= 82 && Math.abs(akisZirve - zirve) < 1, `akışta Yarın zirvesi %${akisZirve}, programda %${zirve}`);
+  for (const p of yarin) if (p.forecast >= 0.5) assert.ok(p.p10 < p.forecast && p.forecast < p.p90 && p.p90 <= p.clearSky && p.clearSky < EAK_VAL, `${p.fullLabel}: ${p.p10} < ${p.forecast} < ${p.p90} ≤ ${p.clearSky}`);
+  assert.doesNotMatch(oku("temsiliVeri.ts"), /teslim = false|NOW_IDX_3D, true\)/, "teslim günü için ayrı profil yok");
 });
 
 test("saatlik program (attachHourlyBlocks): saatin dört çeyreğinde aynı değer; teslim gününde her saat kendi aralığının İÇİNDE", () => {
@@ -115,7 +122,7 @@ test("saatlik program (attachHourlyBlocks): saatin dört çeyreğinde aynı değ
   const farklar = actual.points.map((p) => (p.actual ?? 0) - p.kgup);
   assert.ok(farklar.some((f) => f > 1) && farklar.some((f) => f < -1));
   // işlev saftır: aynı girdi → aynı çıktı
-  const yeniden = attachHourlyBlocks(Array.from({ length: 61 }, (_, k) => buildDayPoint(2, 20 + k, NOW_IDX_3D, true)), false);
+  const yeniden = attachHourlyBlocks(Array.from({ length: 61 }, (_, k) => buildDayPoint(2, 20 + k, NOW_IDX_3D)), false);
   assert.deepEqual(yeniden.map((p) => p.kgup), kgup.points.map((p) => p.kgup));
   assert.equal(cloudNoise(1.25), cloudNoise(1.25));
   const veri = yorumsuz(oku("temsiliVeri.ts"));

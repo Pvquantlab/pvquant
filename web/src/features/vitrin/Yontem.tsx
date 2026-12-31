@@ -7,6 +7,7 @@ import { Altbilgi } from "./Altbilgi";
 import { useCapaKaydir } from "./useCapaKaydir";
 import { TurkiyePiyasasi } from "./TurkiyePiyasasi";
 import { ADIMLAR, METRIKLER, KVKK } from "./yontem-metni";
+import { SAYIM_TARIHI, TEST_MOTOR, TEST_ARAYUZ } from "./rakamlar";
 import { CAGRI } from "./eylem";
 import { KvkkAydinlatma } from "./KvkkAydinlatma";
 import { Ok } from "./Ikon";
@@ -82,6 +83,8 @@ export function Yontem() {
                 </article>
               ))}
             </div>
+            {/* Ana sayfadaki rakam bandının sayım kaydı (tarih, kaynak, sayım kuralı): bandın okuduğu sabitlerden yazılır. */}
+            <p className="vt-dipnot" id="yt-sayim">Ana sayfadaki rakamlar {SAYIM_TARIHI} itibarıyla sayılmıştır; kaynak: yazılım deposu, otomatik test takımı ve mevzuat kural sicili. Test sayısının sayım kuralı: iki test takımının (hesaplama motoru {TEST_MOTOR.toLocaleString("tr-TR")} + arayüz {TEST_ARAYUZ.toLocaleString("tr-TR")}) toplamı, yüzlüğe aşağı yuvarlanmış.</p>
             <div className="vt-eylemler vt-bolum__son">
               <a className="vt-dugme vt-dugme--ana" href="/#basla">{CAGRI}<Ok /></a>
               <a className="vt-dugme vt-dugme--cizgi" href="/#dogruluk">Doğruluk bölümüne dönün<Ok /></a>

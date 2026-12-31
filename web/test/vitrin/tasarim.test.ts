@@ -105,7 +105,7 @@ test("açık sayfa: koyu zemin yalnız canlı telemetri tuvalinde; cam, bulanık
   for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
     for (const z of m[2].matchAll(/background(?:-color)?: (#[0-9A-Fa-f]{6})\b/g)) if (parlaklik(z[1]) < 0.5) koyu.push(`${m[1].trim()} ${z[1]}`);
   }
-  assert.deepEqual(koyu.map((k) => k.replace(/\s+/g, " ")), [".vt-dugme--ana:hover #0A1424", ".vt-karo::after #EE8A2C"]);
+  assert.deepEqual(koyu.map((k) => k.replace(/\s+/g, " ")), [".vt-dugme--ana:hover #0A1424"]);
   const murekkepZemin = [...css.matchAll(/([^{}]+)\{[^}]*background: var\(--vt-murekkep\)/g)].map((m) => m[1].trim());
   assert.deepEqual(murekkepZemin, [".vt-atla", ".vt-dugme--ana"]);
   // telemetri tuvali: grafik penceresinin İÇİ koyu (düz terminal zemini + gölgesiz bir piksellik çerçeve); yalnız iki kapta
@@ -236,11 +236,12 @@ test("geniş hero: sol metin ≈ %37, sağ konsol ≈ %63; konsol sütununu uçt
   assert.match(css, /--vt-kap: 1168px; --vt-kenar: 24px;/);
   const konsol = (1168 - 48) * 1.38 / (0.82 + 1.38);
   assert.ok(konsol >= 680 && konsol <= 760, `konsol ${konsol.toFixed(1)} px`);
-  // sağ sütunda yan boşluk yok: süs karoları konsolun üstünde ve altında durur, genişlikten yemez
-  assert.match(css, /\.vt-hero__sag \{ position: relative; padding: 56px 0; \}/);
-  for (const m of css.matchAll(/\.vt-karo--\d \{ ([^}]+) \}/g)) assert.match(m[1], /^(top|bottom): 0; (left|right): \d+%;$/, `karo konsolun yanında değil: ${m[0]}`);
+  // sağ sütunda boşluk yok: konsol sütunu doldurur ve sol metinle dikeyde ortalanır; süs katmanı (disk, doku) yerleşimden yer yemez
+  assert.match(css, /\.vt-hero__sag \{ position: relative; \}/);
+  assert.match(css, /\.vt-hero__sus \{ position: absolute; inset: -56px 0; pointer-events: none; \}/);
+  assert.doesNotMatch(css, /vt-karo|\.vt-hero__sag \{[^}]*padding: \d\dpx/, "karo ya da karo için ayrılmış boşluk kalmadı");
   const blok = (g: number) => { const b = css.indexOf(`@media (max-width: ${g}px) {`); return css.slice(b, css.indexOf("\n}\n", b)); };
-  assert.match(blok(1215), /\.vt \.vt-hero__ic \{ grid-template-columns: minmax\(0, \.9fr\) minmax\(0, 1\.3fr\); column-gap: 32px; \}\n  \.vt \.vt-hero__sag \{ padding: 52px 0; \}/);
+  assert.match(blok(1215), /\.vt \.vt-hero__ic \{ grid-template-columns: minmax\(0, \.9fr\) minmax\(0, 1\.3fr\); column-gap: 32px; \}\n  \.vt \.vt-hero__sus \{ inset: 0 0 -56px; \}/);
   assert.match(blok(1023), /\.vt \.vt-hero__ic \{ grid-template-columns: minmax\(0, 1fr\); row-gap: 40px; \}/);
   // üst çubuk: sekmeler solda, etiket + Duraklat / Oynat sağda, aynı satırda; yalnız dar kapta (< 480 px) alt satıra iner
   assert.match(css, /\.vt-konsol__ust \{ display: flex; align-items: stretch; justify-content: space-between; column-gap: 8px; border-bottom: 1px solid var\(--vt-t-cam\); \}/);

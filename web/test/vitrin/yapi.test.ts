@@ -54,8 +54,8 @@ test("vitrin bileşenlerinde satır içi stil yok; kullanılan her vt- sınıfı
       for (const s of m[1].split(/\s+/).filter((x) => x.startsWith("vt-"))) assert.ok(css.includes(`.${s}`), `${ad}: .${s} için stil kuralı yok`);
     }
   }
-  // şablonla üretilen sınıflar: çubuk yükseklikleri, hero karoları, şerit imlerinin tonları ve çizim alanının görünüm sınıfı
-  const sablon = [".vt-h--0", ".vt-h--20", ".vt-karo--1", ".vt-karo--4", ...["gercek", "tahmin", "bant", "sinir", "gok", "fark"].map((t) => `.vt-tim--${t}`), ...["gercek", "tahmin"].map((t) => `.vt-tel__rozet--${t}`), ...["fazla", "eksik", "esit"].map((t) => `.vt-olcum__deger--${t}`)];
+  // şablonla üretilen sınıflar: çubuk yükseklikleri, şerit imlerinin tonları ve çizim alanının görünüm sınıfı
+  const sablon = [".vt-h--0", ".vt-h--20", ...["gercek", "tahmin", "bant", "sinir", "gok", "fark"].map((t) => `.vt-tim--${t}`), ...["gercek", "tahmin"].map((t) => `.vt-tel__rozet--${t}`), ...["fazla", "eksik", "esit"].map((t) => `.vt-olcum__deger--${t}`)];
   for (const s of sablon) assert.match(css, new RegExp(`\\${s}[ ,{]`), s);
   // tersi: stil dosyasında kullanılmayan (ölü) canlı grafik sınıfı kalmadı
   const kaynak = tsx.map(oku).join("\n");
@@ -201,13 +201,22 @@ test("SSS: on bir soru, yanıtlar açılır satırda; güven sorusu yerinde", ()
   assert.match(sss, /<details key=\{soru\} className="vt-sss__oge">\s*<summary>/);
 });
 
-test("rakam bandı: sayılar tek kaynaktan, tarihli ve sayılmış; dipnot sayım kuralını söyler, otomasyon iddia etmez", () => {
+test("rakam bandı: sayılar tek kaynaktan ve sayılmış; sayım tarihi, kaynak ve sayım kuralı /yontem'de aynı sabitlerden yazılır, otomasyon iddia edilmez", () => {
   const r = oku("RakamBandi.tsx");
   assert.match(r, /from "\.\/rakamlar"/); assert.match(r, /from "\.\/ufuk"/);
   assert.doesNotMatch(yorumsuz(r), /"\d{2,}"|\d{2}\.\d{2}\.\d{4}/, "elle yazılmış sayı ya da tarih yok");
   assert.doesNotMatch(r, /elle yazılmaz|koşusundan okunur|CI'dan okunur/);
-  assert.match(r, /aşağı yuvarlanmış/);
-  assert.match(r, /id="vt-dipnot-1"/);
+  // ana sayfada dipnot yok; bant test sayısını yine iki sabitten hesaplar (yüzlüğe aşağı)
+  assert.doesNotMatch(yorumsuz(r), /vt-dipnot|itibarıyla|Sayım kuralı|SAYIM_TARIHI/);
+  assert.match(r, /const TEST_YUVARLAK = \(Math\.floor\(\(TEST_MOTOR \+ TEST_ARAYUZ\) \/ 100\) \* 100\)\.toLocaleString\("tr-TR"\);/);
+  // sayım kaydı /yontem «Aralık ve kayıt disiplini» bölümünde: tarih, kaynak ve sayım kuralı bandın okuduğu sabitlerden
+  const y = oku("Yontem.tsx");
+  assert.match(y, /import \{ SAYIM_TARIHI, TEST_MOTOR, TEST_ARAYUZ \} from "\.\/rakamlar";/);
+  const kayit = /<p className="vt-dipnot" id="yt-sayim">([^\n]*)<\/p>/.exec(y)?.[1] ?? "";
+  assert.equal(kayit, 'Ana sayfadaki rakamlar {SAYIM_TARIHI} itibarıyla sayılmıştır; kaynak: yazılım deposu, otomatik test takımı ve mevzuat kural sicili. Test sayısının sayım kuralı: iki test takımının (hesaplama motoru {TEST_MOTOR.toLocaleString("tr-TR")} + arayüz {TEST_ARAYUZ.toLocaleString("tr-TR")}) toplamı, yüzlüğe aşağı yuvarlanmış.');
+  assert.ok(y.indexOf('id="yt-disiplin"') < y.indexOf('id="yt-sayim"') && y.indexOf('id="yt-sayim"') < y.indexOf("<TurkiyePiyasasi />"), "sayım kaydı disiplin bölümünde değil");
+  assert.doesNotMatch(yorumsuz(y), /"\d{2,}"|\d{2}\.\d{2}\.\d{4}|\d\.\d{3}/, "/yontem: elle yazılmış sayı ya da tarih yok");
+  assert.doesNotMatch(y, /elle yazılmaz|koşusundan okunur|CI'dan okunur/);
   assert.match(SAYIM_TARIHI, /^\d{2}\.\d{2}\.\d{4}$/);
   assert.ok(TEST_MOTOR > 1000 && TEST_ARAYUZ > 100, "test adetleri sayılıp yazılmış olmalı");
   assert.equal(ALARM_VARSAYILAN, 2);

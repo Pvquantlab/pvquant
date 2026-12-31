@@ -41,7 +41,7 @@ export function cloudNoise(t: number): number {
   );
 }
 
-export function buildDayPoint(dayIdx: number, stepInDay: number, nowAbsStep: number, teslim = false): Nokta {
+export function buildDayPoint(dayIdx: number, stepInDay: number, nowAbsStep: number): Nokta {
   const absStep = dayIdx * 96 + stepInDay;
   const hourFloat = stepInDay / 4;
   const sunrise = 5.75;
@@ -50,7 +50,7 @@ export function buildDayPoint(dayIdx: number, stepInDay: number, nowAbsStep: num
   let clearSky = 0;
   if (hourFloat > sunrise && hourFloat < sunset) {
     const norm = (hourFloat - sunrise) / (sunset - sunrise);
-    const peak = teslim ? 88.0 : dayIdx === 0 ? 86.2 : dayIdx === 1 ? 85.4 : 84.0;
+    const peak = dayIdx === 0 ? 86.2 : dayIdx === 1 ? 85.4 : 88.0;
     clearSky = Math.pow(Math.sin(norm * Math.PI), 1.16) * peak;
   }
 
@@ -66,15 +66,11 @@ export function buildDayPoint(dayIdx: number, stepInDay: number, nowAbsStep: num
       const dip1 = Math.exp(-Math.pow((hourFloat - 11.4) / 0.95, 2)) * 0.13;
       const dip2 = Math.exp(-Math.pow((hourFloat - 14.3) / 1.15, 2)) * 0.30;
       cloudFactor = 0.94 - dip1 - dip2 - Math.max(0, n + 0.06) * 0.14;
-    } else if (teslim) {
-      // Teslim günü (yalnız üretim programı veri seti): az bulutlu gün, öğleden sonra hafif geçiş; öğle zirvesi ≈ %79 ve
-      // program kendi aralığının ortasında (üstünde de altında da pay kalır)
+    } else {
+      // Yarın (teslim günü; üç günlük akış ve üretim programı AYNI günü okur): az bulutlu gün, öğleden sonra hafif geçiş;
+      // öğle zirvesi ≈ %79 ve program kendi aralığının ortasında (üstünde de altında da pay kalır)
       const dip = Math.exp(-Math.pow((hourFloat - 14.2) / 1.2, 2)) * 0.05;
       cloudFactor = 0.925 - dip - Math.max(0, n) * 0.03;
-    } else {
-      // Yarın: parçalı bulutlu, tahmin aralığı belirgin
-      const dip = Math.exp(-Math.pow((hourFloat - 12.8) / 1.5, 2)) * 0.23;
-      cloudFactor = 0.90 - dip - Math.max(0, n + 0.10) * 0.16;
     }
     cloudFactor = Math.max(0.28, Math.min(0.99, cloudFactor));
   }
@@ -181,7 +177,7 @@ export const DATASETS: Readonly<Record<Mode, VeriSeti>> = (() => {
   // 2) Üretim programı: Yarın 05:00 (adım 20) .. 20:00 (adım 80) = 61 nokta (on beş saat)
   const kgup: Nokta[] = [];
   for (let s = 20; s <= 80; s++) {
-    const p = buildDayPoint(2, s, NOW_IDX_3D, true);
+    const p = buildDayPoint(2, s, NOW_IDX_3D);
     p.isForecast = true;
     p.actual = null;
     p.fullLabel = `Yarın · ${p.hourLabel}`;

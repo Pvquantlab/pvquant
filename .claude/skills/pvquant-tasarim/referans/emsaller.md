@@ -10,7 +10,7 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
 | Kart veri diyagramları (anlam taşıyan mini-SVG) | `vitrin/KartCizimleri.tsx` | amber YALNIZ sapma+alarm (test pini); kılavuz+eksen tiki dili; sembol ikon yasak |
 | Hero eylem sütunu + TL bağı | `vitrin/Hero.tsx` | dar ekranda çift-DOM tek görünür; mikro metin düğme altında |
 | Canlı gök + crosshair'li referans eğrisi | `vitrin/ReferansEgri.tsx`, `gunesSaati.ts` | NOAA hesabı TRT gün sırası düzeltmeli; crosshair getComputedTextLength kıstırma; touch kalıcı |
-| Disiplin bandı + dürüst dipnot | `vitrin/DisiplinBandi.tsx` | «iki test takımının toplamı, aşağı yuvarlanmış» — otomasyon İDDİA EDİLMEZ; sup aria-hidden + .vt-srgizli |
+| Disiplin bandı + dürüst dipnot | `vitrin/DisiplinBandi.tsx` | «iki test takımının toplamı, aşağı yuvarlanmış» — otomasyon İDDİA EDİLMEZ; sup aria-hidden + .vt-srgizli. **31.12.2026:** sayım kaydı (tarih, kaynak, sayım kuralı) ana sayfadaki rakam bandından `/yontem#yt-sayim`'e taşındı (`Yontem.tsx`, «Aralık ve kayıt disiplini»); bant ve kayıt `rakamlar.ts`'in aynı sabitlerini okur |
 | Bölüm çubuğu (şerit-içi scroll) | `vitrin/BolumCubugu.tsx` + `bolumler.ts` | sayfa zıplatmaz (yalnız şerit scrollLeft, scroll-margin:0); IO küme + belge sırası sonuncu |
 | PNG levha (12.10; MKT01 v2'de korundu) | `vitrin/Levha.tsx` + `vitrin/varlik/*.png` (14 dosya), `vitrin.css` `.vt-levha--resim`, `.vt-kesit__cizim--resim`, `.vt-sahne--resim`, `--lv-olcek` | dosyaya dokunulmaz (2000×2000, bayt bayt); görsel ağırlık yalnız CSS ölçeğiyle dengelenir; yükleme `Levha` üzerinden (hero posteri inene dek `src` yok; `/yontem#para`'da sahne levhası hero rolünde, 5 sn zaman aşımı); iş kartı tepsisinde açık `calc(100% - 24px)` (WebKit); `aria-hidden` |
 | Görselsiz rozetli kesit (MKT01 v2, 24.12.2026) | `vitrin/ToplayiciDsg.tsx` (`#portfoy`), `vitrin.css` `.vt-portfoy__*` | panel kesiti yüzeyi (tek yüzey, 1 px çizgi, üç hücre tek yeti); bölüm başı iki sütun (v3): solda başlık + giriş, sağda onay imli çıktı listesi (`.vt-portfoy-ust`, `.vt-portfoy-cikti__*`; liste yalnız sayfada zaten yazılı kalemleri sayar, ≤ 1080 px tek sütun); hücre sırası: rozet + üst etiket → h3 → gövde → tabanda çipler; çizim yuvası YOK; hücrede bağlantı YOK (R21); rozet ikonu mevcut kümeden (`baglanti`, `portfoy`, `rapor`); dikey ritim hücre dolgusu + üç sabit aralık, ≤ 720 px'te sıkışır; otomatik gönderim / resmî fatura / portföy bildirimi sınırları metinde ve testte; bölümde dolu düğme yok (çizgi düğme) |
@@ -266,8 +266,9 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   Bekçi: `web/test/vitrin/grafik-{veri,olcek,oynatma,bilesen}.test.ts` (çizim, çağrı kaydeden sahte bağlamla sınanır).
 - **Vitrin geniş hero konsolu ve etkin gösterge düğmeleri (31.12.2026, dal `f2-vitrin-canli-grafik`):** hero ızgarası
   `minmax(0, .82fr) minmax(0, 1.38fr)` (1215 px altında `.9fr / 1.3fr`, 1023 px altında tek sütun); sağ sütunda yan boşluk yoktur, konsol
-  sütunu uçtan uca doldurur (1216 px ve üstünde 703 px; tuval 669 × 300). Dört süs karosu konsolun üstünde ve altında durur, genişlikten
-  yemez. Konsol üç satırdır: (1) üst çubuk `.vt-konsol__ust`: solda üç sekme, sağda «Örnek santral görünümü» + Duraklat / Oynat (`Denetim`);
+  sütunu uçtan uca doldurur (1216 px ve üstünde 703 px; tuval 669 × 300). Konsolun çevresinde asılı simge ya da pim YOKTUR (31.12.2026:
+  dört turuncu karo kaldırıldı); arkada yalnız soluk güneş diski ve ızgara dokusu durur. Süs katmanı `.vt-hero__sus` konsoldan 56 px
+  taşar (`inset: -56px 0`), sağ sütunun kendi boşluğu yoktur: konsol sol metinle dikeyde ortalanır. Konsol üç satırdır: (1) üst çubuk `.vt-konsol__ust`: solda üç sekme, sağda «Örnek santral görünümü» + Duraklat / Oynat (`Denetim`);
   (2) tek satır ölçüm şeridi `.vt-tel--yalin`: solda etkin an + rozet, yanında dört ölçüm (esnek satır; aralık ölçümünün sütunu 1,5 kat);
   (3) tuval + gösterge. Kap sorguları: 690 px altında sekmeler kısa adla, 660 px altında etkin an ölçümlerin üstüne çıkar (ölçümler yine tek
   satır), yalnız 480 px altında ölçümler ikişerli sarar ve üst çubuk iki satıra iner. Ürün panosunda etiket ve oynatma şeritte kalır
@@ -283,5 +284,5 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   **Saat senkronu (31.12.2026):** üst başlık, tablonun vurgulu satırı ve tuvaldeki zaman hapı tek adımdan okur (`activeStep`;
   `activePoint` ondan türer) ve AYNI karede işlenir: kare döngüsü ile kullanıcı olayı React şeridini `flushSync` ile tuvalin boyandığı
   karede yazar (öncesinde hap başlıktan bir adım öndeydi). Akışın son noktası «Yarın · 24:00» okunur (tabloda aynı saat iki kez yazılmaz).
-  Teslim günü veri seti (yalnız üretim programı) az bulutlu bir gündür: öğle zirvesi ≈ %79, program aralığının ortasında; üç günlük akışın
-  «Yarın»ı bundan bağımsızdır ve değişmedi.
+  «Yarın» tek gündür: üç günlük akışın üçüncü günü ile üretim programının teslim günü AYNI noktaları okur (az bulutlu gün, öğle zirvesi
+  ≈ %79, program aralığının ortasında); sekme değiştiren ziyaretçi aynı gün için aynı profili görür (`grafik-veri.test.ts`).
