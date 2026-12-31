@@ -1,246 +1,209 @@
-/** Vitrin grafiklerinin TEK veri kaynağı (canlı grafik katmanı): beş günlük TEMSİLİ güneş santrali akışı.
+/** Vitrin grafiklerinin TEK veri kaynağı (canlı grafik katmanı): üç günlük TEMSİLİ güneş santrali akışı (Dün · Bugün · Yarın).
  *  Ölçüm ya da tahmin çıktısı DEĞİLDİR; hiçbir santralin verisi değildir ve her pano bunu görünür yüzeyde söyler
- *  («Örnek santral görünümü», «Temsili gündür; gerçek santral verisi değildir»). Sayılar elle yazılmaz: aşağıdaki güneş
- *  geometrisinden ve gün tarifinden HESAPLANIR; rastgelelik yoktur (aynı girdi → aynı çıktı, derlemede de tarayıcıda da).
+ *  («Örnek santral görünümü», «Temsili gündür; gerçek santral verisi değildir»). Sayılar elle yazılmaz: aşağıdaki gün yayından
+ *  ve sabit katsayılı bulut dokusundan HESAPLANIR; rastgelelik yoktur (aynı girdi → aynı çıktı, derlemede de tarayıcıda da).
  *
- *  Kuruluş — ekim başı, İç Anadolu, saatler TSİ: güneş öğleni ≈ 12:35, gün doğumu ≈ 06:50, gün batımı ≈ 18:20.
- *   1) Açık gök tavanı: güneş yüksekliği ve güneye bakan sabit eğimli panele geliş açısından saatlik ortalama güç
- *      (saat s → s:00–s+1:00 dilimi, beş dakikalık örneklerle). Güneş ufka çok yakınken (3° altı) evirici çalışmaz: sıfır.
- *   2) Gün tarifi: günün berraklığı + saatlik bulut çarpanı (tahmin için ve gerçekleşen için ayrı; hepsi ≤ 1, yani hiçbir
- *      değer açık gök tavanını aşamaz). Gerçekleşen çarpanı yazılmamış saatte gerçekleşen tahmine EŞİTTİR; yazılmışsa fark
- *      belirgindir (en az dört yüzde puanı) — bir iki piksellik kırıntı fark üretilmez.
- *   3) İyimser–kötümser aralık tahmin ufkuyla genişler (şimdi anında dar, iki gün sonra geniş) ve bulutlu saatte büyür;
- *      iyimser sınır açık gök tavanını geçemez.
- *  Saat dilimi sözleşmesi: «saat s» her yerde [s:00, s+1:00) uzlaştırma dilimidir (saatlik program ve uzlaştırma böyle
- *  işler); değer o dilimin ortalamasıdır. Çizimde basamak ve sütun dilimi doldurur, eğri noktası dilimin ortasındadır.
- *  Değerler kurulu güce orandır (0–1), binde bire yuvarlanır. Değişmezler test/vitrin/grafik-veri.test.ts'te bekçilenir:
- *  gece sıfır; HER seride (tahmin, kötümser, iyimser, gerçekleşen) tepe 12:00–13:00 diliminde; her saatte
- *  0 ≤ kötümser ≤ tahmin ≤ iyimser ≤ açık gök tavanı ≤ EAK ≤ 1; gece aralık genişliği sıfır; NaN yok. */
+ *  Motor, referans telemetri tuvalinin (koyu terminal) veri bölümünün birebir taşınmasıdır; işlev ve alan adları kaynakla aynıdır:
+ *  `cloudNoise` (bulut dokusu), `buildDayPoint` (on beş dakikalık nokta), `attachHourlyBlocks` (saatlik program blokları).
+ *  Değerler kurulu güce yüzde orandır (0–100), tek ondalığa yuvarlanır. `p10` / `p90` kötümser ve iyimser sınırdır.
+ *  Değişmezler test/vitrin/grafik-veri.test.ts'te bekçilenir: gece sıfır; her noktada 0 ≤ kötümser ≤ tahmin ≤ iyimser ≤
+ *  açık gökyüzü ≤ EAK; teslim gününde her saatin programı kendi kötümser–iyimser aralığının içinde; NaN yok. */
 
-export interface SaatDegeri {
-  /** Gün sırası (0 = Pzt … 4 = Cum). */
-  gun: number;
-  /** Saat dilimi başlangıcı (0–23). */
-  saat: number;
-  tahmin: number;
-  kotumser: number;
-  iyimser: number;
-  /** Gerçekleşen üretim; şimdi anından sonraki saatlerde henüz yoktur (null). */
-  gercek: number | null;
-  /** O günün açık gök tavanı (hiçbir seri bunu aşamaz). */
-  tavan: number;
+/** Emre amade kapasite (EAK): santralin verebileceği en yüksek güç, kurulu güce yüzde oran. Hiçbir seri bunu aşamaz. */
+export const EAK_VAL = 96.0;
+/** «Şimdi»: Bugün 13:30 (289 noktanın 150'ncisi). Öncesi gerçekleşen, sonrası tahmin. */
+export const NOW_IDX_3D = 96 + 54;
+/** Akışın üç günü; uzlaştırma panosunun günü «Dün», üretim programı panosunun teslim günü «Yarın». */
+export const GORELI_ADLAR = ["Dün", "Bugün", "Yarın"] as const;
+export const UZLASTIRMA_GUNU = 0;
+export const TESLIM_GUNU = 2;
+
+export interface Nokta {
+  absStep: number; dayIdx: number; stepInDay: number;
+  dayName: string; timeLabel: string; hourLabel: string; fullLabel: string;
+  /** Açık gökyüzü tavanı (en arkadaki noktalı yay). */
+  clearSky: number;
+  /** Gerçekleşen üretim; şimdi anından sonra henüz yoktur (null). */
+  actual: number | null;
+  forecast: number; p10: number; p90: number;
+  isForecast: boolean;
+  /** Saatlik program ve aynı saatin kötümser / iyimser sınırı (saatin dört çeyreğinde aynı değer). */
+  kgup: number; kgupP10: number; kgupP90: number;
 }
 
-export const GUN_SAYISI = 5;
-export const SAAT_SAYISI = 24;
-/** «Şimdi»: üçüncü gün (Çar) 12:00. Öncesi gerçekleşen, sonrası tahmin. */
-export const BUGUN = 2;
-export const SIMDI_SAATI = 12;
-/** Üretim programı panosunun teslim günü («Yarın») ve uzlaştırma panosunun günü («Dün»). */
-export const TESLIM_GUNU = BUGUN + 1;
-export const UZLASTIRMA_GUNU = BUGUN - 1;
-export const GUN_ADLARI = ["Pzt", "Sal", "Çar", "Per", "Cum"] as const;
-export const GORELI_ADLAR = ["Önceki gün", "Dün", "Bugün", "Yarın", "+2. gün"] as const;
-/** Emre amade kapasite (EAK): santralin o saatte verebileceği en yüksek güç. Örnek santral temiz ve eksiksiz çalışır
- *  durumdadır: gün boyu sabit, kurulu gücün hemen altında (bir iki dizi bakımda). Hava durumundan bağımsızdır; açık gök
- *  tavanı, dolayısıyla iyimser sınır ve program hiçbir saatte bunu aşamaz. */
-export const EAK_ORANI = 0.96;
-
-/* ── güneş geometrisi ── */
-const RAD = Math.PI / 180;
-const ENLEM = 38.5, BOYLAM = 33.5, SAAT_BOYLAMI = 45, YIL_GUNU = 274, PANEL_EGIMI = 28;
-const SAPMA_ACISI = 23.45 * Math.sin(RAD * (360 / 365) * (284 + YIL_GUNU));
-const B = RAD * (360 / 364) * (YIL_GUNU - 81);
-const ZAMAN_DENKLEMI_DK = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-/** Güneş öğleni (TSİ, ondalık saat). */
-export const GUNES_OGLENI = 12 + ((SAAT_BOYLAMI - BOYLAM) * 4 - ZAMAN_DENKLEMI_DK) / 60;
-const EN_DUSUK_YUKSEKLIK = Math.sin(3 * RAD);
-
-/** Bir andaki (ondalık saat) açık gök gücü, ölçeksiz. */
-function anlikGuc(saat: number): number {
-  const saatAcisi = 15 * (saat - GUNES_OGLENI) * RAD;
-  const sinD = Math.sin(SAPMA_ACISI * RAD), cosD = Math.cos(SAPMA_ACISI * RAD);
-  const sinYukseklik = Math.sin(ENLEM * RAD) * sinD + Math.cos(ENLEM * RAD) * cosD * Math.cos(saatAcisi);
-  if (sinYukseklik <= EN_DUSUK_YUKSEKLIK) return 0;
-  const dogrudan = 0.74 ** ((1 / sinYukseklik) ** 0.678);
-  const e = (ENLEM - PANEL_EGIMI) * RAD;
-  const cosGelis = Math.max(0, Math.sin(e) * sinD + Math.cos(e) * cosD * Math.cos(saatAcisi));
-  return dogrudan * cosGelis + 0.1 * Math.sqrt(sinYukseklik);
+export function cloudNoise(t: number): number {
+  return (
+    Math.sin(t * 0.43) * 0.40 +
+    Math.sin(t * 1.17 + 1.3) * 0.28 +
+    Math.sin(t * 2.63 + 0.6) * 0.19 +
+    Math.sin(t * 5.19 + 2.0) * 0.09 +
+    Math.cos(t * 8.41 + 0.4) * 0.04
+  );
 }
 
-const ORNEK = 12;
-const hamSaatlik = Array.from({ length: SAAT_SAYISI }, (_, s) => {
-  let t = 0;
-  for (let k = 0; k < ORNEK; k++) t += anlikGuc(s + (k + 0.5) / ORNEK);
-  return t / ORNEK;
-});
-/** En berrak günün tepe saatinde kurulu güce oran. */
-const TEPE = 0.84;
-const olcek = TEPE / Math.max(...hamSaatlik);
-const bindeBir = (v: number) => Math.round(v * 1000) / 1000;
-/** Evirici eşiği: kurulu gücün binde beşinin altı sıfır sayılır (şafak ve alacakaranlık kırıntısı çizilmez). */
-const esik = (v: number) => (v < 0.005 ? 0 : v);
+export function buildDayPoint(dayIdx: number, stepInDay: number, nowAbsStep: number): Nokta {
+  const absStep = dayIdx * 96 + stepInDay;
+  const hourFloat = stepInDay / 4;
+  const sunrise = 5.75;
+  const sunset = 18.75;
 
-/** Açık gök tavanı: saatlik ortalama, kurulu güce oran (en berrak gün). */
-export const ACIK_GOK: readonly number[] = hamSaatlik.map((v) => esik(v * olcek));
+  let clearSky = 0;
+  if (hourFloat > sunrise && hourFloat < sunset) {
+    const norm = (hourFloat - sunrise) / (sunset - sunrise);
+    const peak = dayIdx === 0 ? 86.2 : dayIdx === 1 ? 85.4 : 84.0;
+    clearSky = Math.pow(Math.sin(norm * Math.PI), 1.16) * peak;
+  }
 
-/* ── gün tarifi ── */
-type Carpanlar = Readonly<Record<number, number>>;
-interface GunTarifi { berraklik: number; tahmin: number; tahminSaat?: Carpanlar; gercekSaat?: Carpanlar }
+  let cloudFactor = 1.0;
+  if (clearSky > 0.5) {
+    const n = cloudNoise(absStep * 0.25);
+    if (dayIdx === 0) {
+      // Dün: sabah kısa bulut, öğlen açık
+      const dip = Math.exp(-Math.pow((hourFloat - 10.6) / 0.85, 2)) * 0.19;
+      cloudFactor = 0.96 - dip - Math.max(0, n) * 0.12;
+    } else if (dayIdx === 1) {
+      // Bugün: öğleden sonra belirgin bulut geçişi
+      const dip1 = Math.exp(-Math.pow((hourFloat - 11.4) / 0.95, 2)) * 0.13;
+      const dip2 = Math.exp(-Math.pow((hourFloat - 14.3) / 1.15, 2)) * 0.30;
+      cloudFactor = 0.94 - dip1 - dip2 - Math.max(0, n + 0.06) * 0.14;
+    } else {
+      // Yarın: parçalı bulutlu, tahmin aralığı belirgin
+      const dip = Math.exp(-Math.pow((hourFloat - 12.8) / 1.5, 2)) * 0.23;
+      cloudFactor = 0.90 - dip - Math.max(0, n + 0.10) * 0.16;
+    }
+    cloudFactor = Math.max(0.28, Math.min(0.99, cloudFactor));
+  }
 
-const GUNLER: readonly GunTarifi[] = [
-  // Pzt — hafif puslu açık gün; sabah pus beklenenden kalın, öğleden sonra beklenen bulut gelmedi
-  { berraklik: 0.96, tahmin: 0.97, tahminSaat: { 15: 0.87 }, gercekSaat: { 9: 0.86, 10: 0.89, 15: 0.97 } },
-  // Sal («Dün», uzlaştırma günü) — sabah pusu beklenenden geç dağıldı (eksik üretim), öğleden sonra beklenen bulut gelmedi
-  // (fazla üretim). Sapmalar öğlen diliminin iki yanındadır: gerçekleşenin tepesi de 12:00–13:00 diliminde kalır.
-  { berraklik: 1, tahmin: 0.99, tahminSaat: { 14: 0.9, 15: 0.89 }, gercekSaat: { 9: 0.88, 10: 0.87, 14: 0.985, 15: 0.97 } },
-  // Çar («Bugün») — sabah sisi erken dağıldı, ardından iki saat ince bulut (yükseliş kırılmadan, biraz geriden gelir);
-  // öğleden sonra parçalı bulut bekleniyor
-  { berraklik: 0.97, tahmin: 0.99, tahminSaat: { 8: 0.84, 14: 0.95, 15: 0.93, 16: 0.93 }, gercekSaat: { 8: 0.98, 9: 0.9, 10: 0.92 } },
-  // Per («Yarın», teslim günü) — açık gün; ince yüksek bulut olasılığı tahmini tavanın biraz altında tutar (aralık iki yöne de açılır)
-  { berraklik: 1, tahmin: 0.95 },
-  // Cum — bulutlu gün
-  { berraklik: 0.98, tahmin: 0.75, tahminSaat: { 7: 0.62, 8: 0.66, 9: 0.72, 10: 0.78, 11: 0.76, 13: 0.74, 14: 0.72, 15: 0.68, 16: 0.7, 17: 0.66 } },
-];
+  const rawVal = Math.min(EAK_VAL, Math.min(clearSky, clearSky * cloudFactor));
+  const isForecast = absStep > nowAbsStep;
+  const horizonHours = Math.max(0, (absStep - nowAbsStep) / 4);
 
-/** Aralık modeli: taban belirsizlik + ufuk başına artış + bulutluluk payı (hepsi tahmine oran). */
-const ARALIK_TABAN = 0.035, ARALIK_GUNLUK = 0.045, ARALIK_BULUT = 0.6, ARALIK_UST_PAYI = 0.9;
+  const spread = clearSky > 1.0
+    ? (3.4 + Math.min(12.2, horizonHours * 0.28)) * (clearSky / 85)
+    : 0;
 
-function hesapla(): readonly SaatDegeri[] {
-  const cikti: SaatDegeri[] = [];
-  GUNLER.forEach((g, gun) => {
-    for (let saat = 0; saat < SAAT_SAYISI; saat++) {
-      const tavan = bindeBir(esik(ACIK_GOK[saat] * g.berraklik));
-      const tb = g.tahminSaat?.[saat] ?? g.tahmin;
-      const gecmis = gun < BUGUN || (gun === BUGUN && saat <= SIMDI_SAATI);
-      const simdi = gun === BUGUN && saat === SIMDI_SAATI;
-      const gercek = gecmis ? bindeBir(esik(tavan * (g.gercekSaat?.[saat] ?? tb))) : null;
-      // şimdi anında tahmin ölçüme çapalıdır: iki çizgi aynı noktada buluşur
-      const tahmin = simdi && gercek !== null ? gercek : bindeBir(esik(tavan * tb));
-      // ufuk (gün): geçmiş saatlerin değeri bir gün önceden verilmiş tahmindir; gelecek saatler şimdiden ölçülür
-      const ufuk = gecmis ? (simdi ? 0 : 1) : ((gun - BUGUN) * SAAT_SAYISI + saat - SIMDI_SAATI) / SAAT_SAYISI;
-      const pay = ARALIK_TABAN + ARALIK_GUNLUK * ufuk + ARALIK_BULUT * (1 - tb);
-      const kotumser = bindeBir(Math.max(0, tahmin * (1 - pay)));
-      const iyimser = bindeBir(Math.max(tahmin, Math.min(tavan, tahmin * (1 + pay * ARALIK_UST_PAYI))));
-      cikti.push({ gun, saat, tahmin, kotumser, iyimser, gercek, tavan });
+  const forecast = Number(rawVal.toFixed(1));
+  const p10 = Number(Math.max(0, forecast - spread * 1.10).toFixed(1));
+  const p90 = Number(Math.min(clearSky, Math.min(EAK_VAL, forecast + spread * 0.92)).toFixed(1));
+
+  const hh = String(Math.floor(hourFloat)).padStart(2, "0");
+  const mm = String((stepInDay % 4) * 15).padStart(2, "0");
+
+  return {
+    absStep,
+    dayIdx,
+    stepInDay,
+    dayName: GORELI_ADLAR[dayIdx],
+    timeLabel: `${hh}:${mm}`,
+    hourLabel: `${hh}:00`,
+    fullLabel: `${GORELI_ADLAR[dayIdx]} · ${hh}:${mm}`,
+    clearSky: Number(clearSky.toFixed(1)),
+    actual: isForecast ? null : forecast,
+    forecast,
+    p10,
+    p90,
+    isForecast,
+    kgup: 0,
+    kgupP10: 0,
+    kgupP90: 0,
+  };
+}
+
+/** Saatlik program bloklarını bağlar: teslim gününde program her saatte kesinlikle [kgupP10, kgupP90] içinde kalır. */
+export function attachHourlyBlocks(series: Nokta[], withActualBias: boolean): Nokta[] {
+  const hourMap = new Map<number, Nokta[]>();
+  for (let i = 0; i < series.length; i++) {
+    const hKey = Math.floor(series[i].absStep / 4);
+    if (!hourMap.has(hKey)) hourMap.set(hKey, []);
+    hourMap.get(hKey)!.push(series[i]);
+  }
+
+  hourMap.forEach((pts, hKey) => {
+    const avgF = pts.reduce((a, p) => a + p.forecast, 0) / pts.length;
+    const avgP10 = pts.reduce((a, p) => a + p.p10, 0) / pts.length;
+    const avgP90 = pts.reduce((a, p) => a + p.p90, 0) / pts.length;
+
+    if (avgF < 1.2) {
+      for (let j = 0; j < pts.length; j++) {
+        pts[j].kgup = 0;
+        pts[j].kgupP10 = 0;
+        pts[j].kgupP90 = 0;
+      }
+      return;
+    }
+
+    let kgupVal: number;
+    const bandLow = Number(Math.max(0, avgP10).toFixed(1));
+    const bandHigh = Number(Math.min(EAK_VAL, Math.max(avgP90, avgF + 2.4)).toFixed(1));
+
+    if (withActualBias) {
+      // Dün (program ve gerçekleşen): saatlik program ile gerçekleşen arasında belirgin fark
+      const bias = Math.sin(hKey * 0.92 + 0.5) * 4.6;
+      kgupVal = Number(Math.max(0, Math.min(EAK_VAL, avgF + bias)).toFixed(1));
+    } else {
+      // Yarın (teslim programı): program her saatte kendi kötümser–iyimser aralığının içinde
+      const minSafe = bandLow + Math.min(1.6, (bandHigh - bandLow) * 0.25);
+      const maxSafe = bandHigh - Math.min(1.6, (bandHigh - bandLow) * 0.25);
+      const gentleNudge = Math.sin(hKey * 0.68) * 1.1;
+      kgupVal = Number(Math.max(minSafe, Math.min(maxSafe, avgF + gentleNudge)).toFixed(1));
+    }
+
+    for (let j = 0; j < pts.length; j++) {
+      pts[j].kgup = kgupVal;
+      pts[j].kgupP10 = bandLow;
+      pts[j].kgupP90 = bandHigh;
     }
   });
-  return cikti;
+
+  return series;
 }
 
-const AKIS = hesapla();
+export type Mode = "flow3d" | "kgup" | "actual";
+export interface VeriSeti { mode: Mode; points: readonly Nokta[]; nowIndex: number }
 
-/** Beş günün tamamı: gün × saat sırasıyla 120 değer. */
-export function akis(): readonly SaatDegeri[] {
-  return AKIS;
-}
-
-/** Tek günün 24 saati. */
-export function gunVerisi(gun: number): readonly SaatDegeri[] {
-  return AKIS.slice(gun * SAAT_SAYISI, (gun + 1) * SAAT_SAYISI);
-}
-
-export interface ProgramSaati { saat: number; program: number; kotumser: number; iyimser: number; eak: number }
-
-/** Teslim günü («Yarın»): saatlik program = tahminin beklenen değeri; aralık ve EAK aynı saatin sınırları. */
-export function teslimGunu(): readonly ProgramSaati[] {
-  return gunVerisi(TESLIM_GUNU).map((d) => ({ saat: d.saat, program: d.tahmin, kotumser: d.kotumser, iyimser: d.iyimser, eak: EAK_ORANI }));
-}
-
-export type FarkYonu = "eksik" | "fazla" | "esit";
-export interface UzlastirmaSaati { saat: number; program: number; gercek: number; fark: number; yon: FarkYonu }
-
-/** Uzlaştırma panosunun saat aralığı: 05:00–20:00 (on beş saat dilimi; gün doğumu ve batımı içeride). Dilimler üçer
- *  saatlik eksen işaretlerine (06 · 09 · 12 · 15 · 18) oturur: her işaret bir dilimin BAŞLANGIÇ sınırıdır. */
-export const UZLASTIRMA_SAATLERI = [5, 19] as const;
-
-/** Uzlaştırma günü («Dün»): saatlik program (bir gün önceden verilmiş tahmin) ve gerçekleşen; fark yüzde puanıdır. */
-export function uzlastirmaGunu(): readonly UzlastirmaSaati[] {
-  return gunVerisi(UZLASTIRMA_GUNU)
-    .filter((d) => d.saat >= UZLASTIRMA_SAATLERI[0] && d.saat <= UZLASTIRMA_SAATLERI[1])
-    .map((d) => {
-      const gercek = d.gercek ?? 0;
-      const fark = bindeBir(gercek - d.tahmin);
-      return { saat: d.saat, program: d.tahmin, gercek, fark, yon: fark < 0 ? "eksik" : fark > 0 ? "fazla" : "esit" };
-    });
-}
-
-/* ── on beş dakikalık doku (30.12.2026, tuval motoru) ──
-   Saatlik değerler yukarıdaki modelden gelir ve DEĞİŞMEZ; çeyrek saatlik seri aynı güneş geometrisinin anlık değerinden
-   türetilir ve her saatin dört çeyreği o saatin saatlik değerine ortalanır (saatlik program, tablo ve sapma aynı sayıları
-   okur). Gerçekleşen eğrisine bulut geçişi dokusu eklenir: sabit katsayılı sinüs toplamı, rastgelelik yok. */
-export const CEYREK = 4;
-/** Canlı akışın günleri: Dün · Bugün · Yarın. */
-export const AKIS_GUNLERI = [BUGUN - 1, BUGUN, BUGUN + 1] as const;
-/** «Şimdi»nin çeyrek sırası (gün içinde): 12:30. */
-export const SIMDI_CEYREGI = SIMDI_SAATI * CEYREK + 2;
-
-export interface CeyrekDegeri {
-  gun: number; saat: number; dakika: number;
-  tahmin: number; kotumser: number; iyimser: number;
-  gercek: number | null;
-  /** Kuramsal açık gök tavanının o andaki değeri (en arkadaki noktalı yay); o çeyrekte hiçbir seri bunu aşamaz. */
-  tavan: number;
-}
-
-/** Bulut geçişi dokusu (gün ve ondalık saatten): küçük dalgalanma + ara sıra kısa gölge. Ortalaması saatlik değere çekilir. */
-const doku = (gun: number, t: number) =>
-  0.05 * Math.sin(2.9 * t + gun) + 0.03 * Math.sin(5.3 * t + 2.3 * gun) - 0.16 * Math.max(0, Math.sin(1.9 * t + 1.7 * gun)) ** 6;
-
-/** Saat merkezleri arasında doğrusal ara değer (oran dizisi 24 saatlik). */
-function araOran(oranlar: readonly number[], t: number): number {
-  const u = Math.min(SAAT_SAYISI - 1, Math.max(0, t - 0.5)), i = Math.min(SAAT_SAYISI - 2, Math.floor(u));
-  return oranlar[i] + (oranlar[i + 1] - oranlar[i]) * (u - i);
-}
-
-/** Dört çeyreği tavanlarının altına sığdırır; tavana takılanın eksiği boş payı olan çeyreklere dağıtılır: saat ortalaması korunur. */
-function sigdir(ham: readonly number[], tavan: readonly number[], hedef: number): number[] {
-  const toplam = ham.reduce((a, v) => a + v, 0);
-  let v = ham.map((h) => (toplam > 0 ? (hedef * CEYREK * h) / toplam : 0));
-  for (let tur = 0; tur < CEYREK; tur++) {
-    v = v.map((x, k) => Math.min(x, tavan[k]));
-    const eksik = hedef * CEYREK - v.reduce((a, x) => a + x, 0), pay = v.reduce((a, x, k) => a + tavan[k] - x, 0);
-    if (eksik < 1e-9 || pay < 1e-9) break;
-    v = v.map((x, k) => x + (Math.min(eksik, pay) * (tavan[k] - x)) / pay);
+/** Üç sabit veri seti. */
+export const DATASETS: Readonly<Record<Mode, VeriSeti>> = (() => {
+  // 1) Üç günlük akış (Dün 00:00 → Yarın 24:00 = 289 nokta)
+  const flow3d: Nokta[] = [];
+  for (let i = 0; i <= 288; i++) {
+    const d = Math.min(2, Math.floor(i / 96));
+    const s = i === 288 ? 95 : i % 96;
+    flow3d.push(buildDayPoint(d, s, NOW_IDX_3D));
   }
-  return v;
-}
 
-function ceyrekHesapla(gun: number): readonly CeyrekDegeri[] {
-  const saatlik = gunVerisi(gun);
-  const oran = (al: (d: SaatDegeri) => number, payda: (d: SaatDegeri) => number) => saatlik.map((d) => (payda(d) > 0 ? al(d) / payda(d) : 1));
-  const altOran = oran((d) => d.kotumser, (d) => d.tahmin), ustOran = oran((d) => d.iyimser, (d) => d.tahmin);
-  const cikti: CeyrekDegeri[] = [];
-  for (const d of saatlik) {
-    const an = Array.from({ length: CEYREK }, (_, k) => d.saat + (k + 0.5) / CEYREK);
-    const guc = an.map(anlikGuc);
-    // o anın kuramsal açık gök tavanı (en berrak gün): hiçbir seri bunu aşamaz
-    const tavanlar = guc.map((g) => Math.min(EAK_ORANI, bindeBir(esik(g * olcek))));
-    const tahminler = sigdir(guc, tavanlar, d.tahmin);
-    const gercekler = d.gercek === null ? null : sigdir(an.map((t, k) => guc[k] * Math.max(0.2, 1 + doku(gun, t))), tavanlar, d.gercek);
-    an.forEach((t, k) => {
-      const tavan = tavanlar[k];
-      const ceyrek = d.saat * CEYREK + k;
-      const gecmis = gun < BUGUN || (gun === BUGUN && ceyrek <= SIMDI_CEYREGI);
-      const gercek = gecmis && gercekler ? Math.min(tavan, bindeBir(gercekler[k])) : null;
-      const simdi = gun === BUGUN && ceyrek === SIMDI_CEYREGI;
-      const tahmin = simdi && gercek !== null ? gercek : Math.min(tavan, bindeBir(tahminler[k]));
-      cikti.push({
-        gun, saat: d.saat, dakika: (k * 60) / CEYREK, tahmin, gercek,
-        kotumser: bindeBir(tahmin * Math.min(1, araOran(altOran, t))),
-        iyimser: bindeBir(Math.max(tahmin, Math.min(tavan, tahmin * Math.max(1, araOran(ustOran, t))))),
-        tavan,
-      });
-    });
+  // 2) Üretim programı: Yarın 05:00 (adım 20) .. 20:00 (adım 80) = 61 nokta (on beş saat)
+  const kgup: Nokta[] = [];
+  for (let s = 20; s <= 80; s++) {
+    const p = buildDayPoint(2, s, NOW_IDX_3D);
+    p.isForecast = true;
+    p.actual = null;
+    p.fullLabel = `Yarın · ${p.hourLabel}`;
+    kgup.push(p);
   }
-  return cikti;
-}
+  attachHourlyBlocks(kgup, false);
 
-const CEYREKLER = new Map<number, readonly CeyrekDegeri[]>();
-/** Bir günün 96 çeyreği. */
-export function ceyrekGunu(gun: number): readonly CeyrekDegeri[] {
-  if (!CEYREKLER.has(gun)) CEYREKLER.set(gun, ceyrekHesapla(gun));
-  return CEYREKLER.get(gun)!;
+  // 3) Program ve gerçekleşen: Dün 05:00 .. 20:00 = 61 nokta
+  const actual: Nokta[] = [];
+  for (let s = 20; s <= 80; s++) {
+    const p = buildDayPoint(0, s, 999);
+    p.isForecast = false;
+    p.fullLabel = `Dün · ${p.timeLabel}`;
+    actual.push(p);
+  }
+  attachHourlyBlocks(actual, true);
+
+  return {
+    flow3d: { mode: "flow3d", points: flow3d, nowIndex: NOW_IDX_3D },
+    kgup: { mode: "kgup", points: kgup, nowIndex: -1 },
+    actual: { mode: "actual", points: actual, nowIndex: -1 },
+  };
+})();
+
+/** Dönem raporu şeridi: uzlaştırma gününün 06:00–18:00 saatlik ortalama gerçekleşen üretimi (yüzde). */
+export function raporSaatleri(): readonly { saat: number; gercek: number }[] {
+  const pts = DATASETS.actual.points;
+  return Array.from({ length: 13 }, (_, k) => {
+    const saat = pts.filter((p) => Math.floor(p.stepInDay / 4) === k + 6);
+    return { saat: k + 6, gercek: saat.reduce((a, p) => a + (p.actual ?? 0), 0) / saat.length };
+  });
 }
-/** Üretim penceresi: program ve uzlaştırma grafiklerinin ekseni (05:00–20:00, on beş saat dilimi). */
-export const PENCERE = UZLASTIRMA_SAATLERI;

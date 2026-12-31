@@ -12,8 +12,8 @@
   --vt-cizgi: #E0DDD1; --vt-cizgi-koyu: #CCCED0; --vt-kontrol: #808A9B;
   --vt-turuncu: #B8420B; --vt-turuncu-koyu: #963508; --vt-gunes: #F5A524;
   --vt-tahmin: #1F5FAE; --vt-gercek: #C27803;
-  --vt-t-ust: #0B1523; --vt-t-alt: #111E30; --vt-t-cam: rgba(255, 255, 255, .08); --vt-t-yazi: #F4F7FB; --vt-t-soluk: #A9B7CB;
-  --vt-t-gercek: #F59E0B; --vt-t-tahmin: #38BDF8; --vt-t-fazla: #34D399; --vt-t-eksik: #F87171; --vt-t-sinir: #8FA0B8;
+  --vt-t-zemin: #0E1826; --vt-t-cam: rgba(248, 250, 252, .1); --vt-t-yazi: #F1F5F9; --vt-t-soluk: #94A3B8;
+  --vt-t-gercek: #F59E0B; --vt-t-tahmin: #38BDF8; --vt-t-fazla: #34D399; --vt-t-eksik: #FB7185; --vt-t-sinir: #94A3B8; --vt-t-gok: #FDE047;
   --vt-sans: 'IBM Plex Sans', 'IBM Plex Sans Yedek', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --vt-kap: 1168px; --vt-kenar: 24px;
   min-height: 100vh; background: var(--vt-beyaz); color: var(--vt-murekkep);
@@ -159,13 +159,13 @@
 .vt-pano__not { margin-top: 12px; font-size: 12.5px; line-height: 18px; color: var(--vt-ikincil); }
 
 /* ─── canlı telemetri tuvali (grafikler/) ───
-   Sayfa açık kalır; yalnız grafik penceresi koyudur: terminal zemini, gölgesiz bir piksellik çerçeve. Çizim tek bir <canvas>
-   öğesidir (grafikler/cizim.ts): seri renkleri aşağıdaki jetonlarla AYNI değerlerdir ve şeritteki imler bu jetonları okur.
-   Renk sözleşmesi: mavi ailesi = tahmin / program / aralık, kehribar = YALNIZ gerçekleşen üretim; sapma çubuklarında fazla
-   üretim yeşil, eksik üretim kırmızı. Canlandırma CSS'te değil: tek saat requestAnimationFrame (useCanliOynatma). */
-.vt-tuval { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--vt-t-cam); border-radius: 8px; background: linear-gradient(180deg, var(--vt-t-ust) 0%, var(--vt-t-alt) 100%); color: var(--vt-t-yazi); color-scheme: dark; container-type: inline-size; -webkit-user-select: none; user-select: none; }
-.vt-konsol { position: relative; z-index: 1; overflow: hidden; border: 1px solid var(--vt-t-cam); border-radius: 10px; background: linear-gradient(180deg, var(--vt-t-ust) 0%, var(--vt-t-alt) 100%); color: var(--vt-t-yazi); color-scheme: dark; container-type: inline-size; }
-.vt-konsol .vt-tuval { margin-top: 0; padding: 14px 16px 10px; border: 0; border-radius: 0; background: none; }
+   Sayfa açık kalır; yalnız grafik penceresi koyudur: düz terminal zemini, gölgesiz bir piksellik çerçeve. Çizim tek bir <canvas>
+   öğesidir (grafikler/cizim.ts, koyu terminal paleti): seri renkleri aşağıdaki jetonlarla AYNI değerlerdir ve şeritteki imler
+   bu jetonları okur. Renk sözleşmesi: mavi ailesi = tahmin / program / kötümser–iyimser, kehribar = YALNIZ gerçekleşen üretim;
+   fazla üretim yeşil, eksik üretim gül; açık gökyüzü yayı soluk sarı. Canlandırma CSS'te değil: tek saat requestAnimationFrame. */
+.vt-tuval { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--vt-t-cam); border-radius: 8px; background: var(--vt-t-zemin); color: var(--vt-t-yazi); color-scheme: dark; container-type: inline-size; -webkit-user-select: none; user-select: none; }
+.vt-konsol { position: relative; z-index: 1; overflow: hidden; border: 1px solid var(--vt-t-cam); border-radius: 10px; background: var(--vt-t-zemin); color: var(--vt-t-yazi); color-scheme: dark; container-type: inline-size; }
+.vt-konsol .vt-tuval { margin-top: 0; padding: 14px 16px 12px; border: 0; border-radius: 0; background: none; }
 .vt-konsol__pano { min-width: 0; }
 .vt-konsol__not { padding: 0 16px 14px; font-size: 12.5px; line-height: 18px; color: var(--vt-t-soluk); }
 .vt .vt-konsol :focus-visible, .vt .vt-tuval :focus-visible { outline-color: var(--vt-t-yazi); }
@@ -175,33 +175,35 @@
 .vt-sekme[aria-selected="true"] { color: #FFFFFF; border-bottom-color: var(--vt-t-yazi); }
 .vt-sekme:focus-visible { outline-offset: -3px; }
 .vt-sekme__kisa { display: none; }
-.vt-tel { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "zaman cip dugme" "olcum olcum olcum"; align-items: center; column-gap: 8px; row-gap: 8px; }
-.vt-tel__zaman { grid-area: zaman; display: flex; align-items: baseline; gap: 8px; height: 22px; font-size: 15px; line-height: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vt-tel { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "zaman cip dugme" "olcum olcum olcum"; align-items: center; column-gap: 8px; row-gap: 10px; }
+.vt-tel__zaman { grid-area: zaman; display: flex; align-items: center; gap: 8px; min-width: 0; height: 28px; font-size: 16px; line-height: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vt-tel__zaman b { font-weight: 600; }
-.vt-tel__simdi { font-size: 13px; color: var(--vt-t-soluk); }
-.vt-tel__cip { grid-area: cip; padding: 3px 8px; border-radius: 3px; background: rgba(255, 255, 255, .08); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--vt-t-yazi); white-space: nowrap; }
-.vt-oynat { grid-area: dugme; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; min-height: 28px; padding: 3px 9px 3px 8px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 4px; background: none; font: 500 12.5px/18px var(--vt-sans); color: var(--vt-t-yazi); cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
-.vt-oynat:hover { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .34); }
+.vt-tel__rozet { padding: 2px 8px; border-radius: 6px; font-size: 12px; line-height: 16px; font-weight: 600; }
+.vt-tel__rozet--gercek { background: rgba(245, 158, 11, .16); color: #FBBF24; }
+.vt-tel__rozet--tahmin { background: rgba(56, 189, 248, .16); color: #7DD3FC; }
+.vt-tel__cip { grid-area: cip; padding: 3px 8px; border-radius: 3px; background: rgba(248, 250, 252, .08); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--vt-t-yazi); white-space: nowrap; }
+.vt-oynat { grid-area: dugme; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; min-height: 28px; padding: 3px 9px 3px 8px; border: 1px solid rgba(248, 250, 252, .2); border-radius: 4px; background: none; font: 500 12.5px/18px var(--vt-sans); color: var(--vt-t-yazi); cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.vt-oynat:hover { background: rgba(248, 250, 252, .09); border-color: rgba(248, 250, 252, .34); }
 .vt-oynat__im { flex: none; width: 12px; height: 12px; fill: currentColor; }
-.vt-tel__olcumler { grid-area: olcum; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 12px; padding-top: 8px; border-top: 1px solid var(--vt-t-cam); font-variant-numeric: tabular-nums; }
+.vt-tel__olcumler { grid-area: olcum; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--vt-t-cam); font-variant-numeric: tabular-nums; }
 .vt-olcum { min-width: 0; cursor: default; }
-.vt-olcum dt { display: flex; align-items: center; gap: 6px; font-size: 12.5px; line-height: 18px; color: var(--vt-t-soluk); white-space: nowrap; }
-.vt-olcum dd { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--vt-t-yazi); white-space: nowrap; }
-.vt-tim { display: inline-block; flex: none; width: 14px; height: 0; border-top: 3px solid; border-radius: 2px; }
-.vt-tim--gercek { border-color: var(--vt-t-gercek); }
+.vt-olcum dt { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--vt-t-soluk); white-space: nowrap; }
+.vt-olcum dd { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--vt-t-yazi); white-space: nowrap; }
+.vt-olcum dd.vt-olcum__deger--fazla { color: var(--vt-t-fazla); }
+.vt-olcum dd.vt-olcum__deger--eksik { color: var(--vt-t-eksik); }
+.vt-olcum dd.vt-olcum__deger--esit { color: var(--vt-t-soluk); }
+.vt-tim { display: inline-block; flex: none; width: 12px; height: 0; border-top: 2px solid; border-radius: 2px; }
+.vt-tim--gercek { width: 10px; height: 10px; border: 0; background: var(--vt-t-gercek); }
 .vt-tim--tahmin { border-color: var(--vt-t-tahmin); }
+.vt-tim--bant { width: 10px; height: 10px; border: 0; background: rgba(56, 189, 248, .32); }
 .vt-tim--sinir { border-top-width: 1px; border-radius: 0; border-color: var(--vt-t-sinir); }
-.vt-tim--bant { width: 12px; height: 10px; border: 1px solid rgba(56, 189, 248, .55); border-radius: 0; background: rgba(56, 189, 248, .18); }
-.vt-tim--eksik { width: 12px; height: 10px; border: 0; border-radius: 0; background: var(--vt-t-eksik); }
-.vt-tim--fazla { width: 12px; height: 10px; border: 0; border-radius: 0; background: var(--vt-t-fazla); }
-.vt-tim--notr { width: 12px; height: 10px; border: 1px solid var(--vt-t-soluk); border-radius: 0; }
-.vt-tlejant { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin-top: 6px; padding-left: 34px; font-size: 12.5px; line-height: 18px; color: var(--vt-t-soluk); }
-.vt-tlejant li { display: inline-flex; align-items: center; gap: 7px; }
-.vt-cizim__alan { position: relative; height: 286px; margin-top: 8px; border-radius: 2px; cursor: crosshair; touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-.vt-cizim__alan--sapma { height: 318px; }
-.vt-pano .vt-cizim__alan { height: 238px; }
-.vt-pano .vt-cizim__alan--sapma { height: 286px; }
-.vt-konsol .vt-cizim__alan { height: 304px; }
+.vt-tim--gok { border-top-style: dotted; border-radius: 0; border-color: var(--vt-t-gok); }
+.vt-tim--fark { width: 12px; height: 10px; border: 0; background: linear-gradient(90deg, var(--vt-t-eksik) 50%, var(--vt-t-fazla) 50%); }
+.vt-tlejant { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--vt-t-cam); }
+.vt-tlejant__oge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid rgba(248, 250, 252, .07); border-radius: 999px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--vt-t-yazi); white-space: nowrap; cursor: default; transition: opacity .18s ease, border-color .15s ease, background-color .15s ease; }
+.vt-tlejant__oge:hover { background: rgba(248, 250, 252, .06); border-color: rgba(248, 250, 252, .24); }
+.vt-tlejant__oge--kisik { opacity: .35; }
+.vt-cizim__alan { position: relative; height: 300px; margin-top: 10px; border-radius: 2px; cursor: crosshair; touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 .vt-cizim__alan:focus-visible { outline-offset: 3px; }
 .vt-cizim__tuval { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .vt-seri { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
@@ -494,11 +496,9 @@
   .vt .vt-karo, .vt .vt-hero__doku { display: none; }
   .vt .vt-pano { padding: 16px 14px 14px; }
   .vt .vt-tuval { padding: 12px 12px 10px; }
-  .vt .vt-konsol .vt-tuval { padding: 12px 14px 8px; }
+  .vt .vt-konsol .vt-tuval { padding: 12px 14px 10px; }
   .vt .vt-konsol__not { min-height: 66px; padding: 0 14px 12px; }
-  .vt .vt-cizim__alan, .vt .vt-pano .vt-cizim__alan { height: 232px; }
-  .vt .vt-cizim__alan--sapma, .vt .vt-pano .vt-cizim__alan--sapma { height: 280px; }
-  .vt .vt-konsol .vt-cizim__alan { height: 256px; }
+  .vt .vt-cizim__alan { height: 264px; }
   .vt .vt-oynat { min-width: 44px; min-height: 44px; }
   .vt .vt-rakamlar { padding-bottom: 56px; }
   .vt .vt-rakamlar__izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
@@ -555,17 +555,19 @@
   .vt .vt-sekme__uzun { display: none; }
   .vt .vt-sekme__kisa { display: inline; }
 }
-@container (max-width: 420px) {
-  .vt .vt-tel { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "zaman dugme" "cip cip" "olcum olcum"; }
+@container (max-width: 620px) {
+  .vt .vt-tel__olcumler { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 520px) {
+  .vt .vt-konsol .vt-tlejant { min-height: 77px; align-content: flex-start; }
+  .vt .vt-tel { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "zaman dugme" "cip cip" "olcum olcum"; row-gap: 8px; }
   .vt .vt-tel__cip { justify-self: start; }
+}
+@container (max-width: 380px) {
   .vt .vt-oynat { padding: 3px; }
   .vt .vt-oynat__ad { display: none; }
-}
-@container (max-width: 350px) {
-  .vt .vt-tel__olcumler { grid-template-columns: minmax(0, 1fr); }
-  .vt .vt-olcum { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
-  .vt .vt-olcum dt { line-height: 20px; }
-  .vt .vt-olcum dd { font-size: 14px; line-height: 20px; }
+  .vt .vt-olcum dd { font-size: 16px; line-height: 22px; }
+  .vt .vt-tlejant__oge { padding: 3px 8px; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .vt *, .vt *::before, .vt *::after { transition: none !important; }

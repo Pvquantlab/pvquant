@@ -5,8 +5,9 @@ import { PENCERE_NOTU, TEMSILI_NOT, Tuval } from "./Tuval";
 import { useCanliOynatma } from "./useCanliOynatma";
 
 /** Hero konsolu: üç sekmeli canlı telemetri penceresi (saatlik tahmin · üretim programı · program ve gerçekleşen).
- *  Her sekme ilk karesinden tam doludur; canlı olan imleçtir. Kullanıcı dokunmazsa sekmeler her turun sonunda sırayla
- *  döner; bir sekmeye tıklanınca konsol o sekmede sabitlenir. Klavye odağı konsola girdiğinde de döndürme durur. */
+ *  Her sekme öncü noktanın ardından soldan sağa çizilir, sağ uçta bekler ve söner. Kullanıcı dokunmazsa sekmeler her turun
+ *  sonunda sırayla döner; bir sekmeye tıklanınca konsol o sekmede sabitlenir (aynı grafik yeniden çizilir). Klavye odağı
+ *  konsola girdiğinde de döndürme durur. Üç sekmede tuval yüksekliği aynıdır: geçişte yerleşim oynamaz. */
 const SEKMELER: readonly { kimlik: string; ad: string; kisa: string; model: () => GorunumModeli }[] = [
   { kimlik: "tahmin", ad: "Saatlik tahmin", kisa: "Tahmin", model: tahminModeli },
   { kimlik: "program", ad: "Üretim programı (KGÜP)", kisa: "KGÜP", model: programModeli },
@@ -23,6 +24,7 @@ export function HeroKonsol() {
     dongu: () => {
       const yeni = sonrakiSekme(durumu.current.secili, SEKMELER.length, durumu.current.sabitlendi);
       if (yeni !== null) sec(yeni, false);
+      return yeni !== null;
     },
   });
   function sec(i: number, kullanici: boolean) {

@@ -1,124 +1,115 @@
-// Canlı grafiklerin ölçek katmanı (grafikler/olcek.ts) ile üç görünümün modeli (grafikler/gorunum.ts):
-// imleç → adım dönüşümü, zaman eğrisi ve tersi, on beş dakikalık okuma; şeritteki her sayı veriden biçimlenir.
+// Eğri ve yol yardımcıları (grafikler/olcek.ts): referans telemetri tuvalinin Fritsch–Carlson monoton kübik eğrisinin birebir
+// taşınması (computeMonotoneTangents · traceMonotoneCurve · evalMonotoneY). Eğri düğümlerden geçer, komşu iki değerin dışına
+// taşmaz (sıfırın altına sarkmaz, aralıktan çıkmaz) ve öncü nokta çizilen eğrinin TAM üstünde durur.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { register } from "node:module";
-register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);   // uzantısız göreli içe aktarmalar (.ts) çözülsün
+import { readFileSync } from "node:fs";
 
-const { ESIK_AGIRLIGI, GECE_AGIRLIGI, araDeger, egriDegeri, indeksBul, sikistir, sureAgirliklari, ters, zamanEgrisi } = await import("../../src/features/vitrin/grafikler/olcek.ts");
-const { programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
-const { AKIS_GUNLERI, BUGUN, CEYREK, EAK_ORANI, PENCERE, SAAT_SAYISI, SIMDI_CEYREGI, UZLASTIRMA_GUNU, ceyrekGunu, teslimGunu, uzlastirmaGunu } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
-const { aralik, puan, yuzde1, yuzdeYa, YOK } = await import("../../src/features/vitrin/grafikler/bicim.ts");
+const { computeMonotoneTangents, evalMonotoneY, roundRectPath, traceMonotoneCurve } = await import("../../src/features/vitrin/grafikler/olcek.ts");
+const { DATASETS } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
 
-test("ölçek: sıkıştırma ve imleç → adım dönüşümü uçlarda tam değer verir", () => {
-  assert.deepEqual([sikistir(-1), sikistir(0.4), sikistir(2), sikistir(7, 0, 5)], [0, 0.4, 1, 5]);
-  assert.deepEqual([indeksBul(0, 15), indeksBul(0.0666, 15), indeksBul(0.0667, 15), indeksBul(0.999, 15), indeksBul(1, 15), indeksBul(-2, 15), indeksBul(9, 15)], [0, 0, 1, 14, 14, 0, 14]);
-  for (const adet of [15, 288]) for (let i = 0; i < adet; i++) assert.equal(indeksBul((i + 0.5) / adet, adet), i, `adım ortası ${i}/${adet}`);
+type Pt = { x: number; y: number };
+/** Yol kaydeden sahte bağlam. */
+function yol() {
+  const k: [string, ...number[]][] = [];
+  const c = {
+    beginPath: () => k.push(["B"]), closePath: () => k.push(["Z"]),
+    moveTo: (x: number, y: number) => k.push(["M", x, y]), lineTo: (x: number, y: number) => k.push(["L", x, y]),
+    bezierCurveTo: (...a: number[]) => k.push(["C", ...a]), quadraticCurveTo: (...a: number[]) => k.push(["Q", ...a]),
+  };
+  return { c: c as never, k };
+}
+/** Kübik Bézier'in t anındaki noktası. */
+const bezier = (p0: number, p1: number, p2: number, p3: number, t: number) => (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;
+const ZORLU: Pt[][] = [
+  [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 60 }, { x: 30, y: 96 }, { x: 40, y: 96 }, { x: 50, y: 20 }, { x: 60, y: 0 }, { x: 70, y: 0 }],
+  [{ x: 0, y: 5 }, { x: 4, y: 80 }, { x: 8, y: 6 }, { x: 12, y: 79 }, { x: 16, y: 7 }],
+  [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 50 }],
+];
+
+test("eğim hesabı (Fritsch–Carlson): düz bölümde ve yön değişiminde eğim sıfır; tekdüze veride işaret korunur", () => {
+  assert.deepEqual(computeMonotoneTangents([{ x: 0, y: 0 }, { x: 10, y: 20 }]), [2, 2]);
+  const m = computeMonotoneTangents(ZORLU[0]);
+  assert.equal(m.length, ZORLU[0].length);
+  assert.equal(m[0], 0, "düz başlangıç");
+  assert.equal(m[1], 0, "sıfırdan kalkış: eğri sıfırın altına sarkmaz");
+  assert.equal(m[3], 0, "tavana varış: eğri tavanı aşmaz");
+  assert.equal(m[4], 0, "tepe (yön değişimi)");
+  assert.ok(m[2] > 0 && m[5] < 0);
+  for (const e of computeMonotoneTangents(ZORLU[1]).slice(1, -1)) assert.equal(e, 0, "zıplayan veride her ara düğüm yerel uçtur");
+  const artan = computeMonotoneTangents([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 8 }, { x: 3, y: 9 }, { x: 4, y: 30 }]);
+  for (const e of artan) assert.ok(e >= 0 && Number.isFinite(e));
 });
 
-test("monoton eğri taşmaz: sıfırdan keskin kalkan, tavana değen ve zıplayan verilerde komşu iki değerin dışına çıkmaz", () => {
-  for (const dizi of [[0, 0, 0.6, 0.9, 1, 1, 0.3, 0, 0], [0, 1, 0, 1, 0], [0.2, 0.2, 0.2], [0, 0.05, 0.9, 0.92, 0.1]]) {
-    const d = dizi.map((v, i) => [i, v] as const);
-    for (let x = 0; x <= dizi.length - 1; x += 0.01) {
-      const i = Math.min(dizi.length - 2, Math.floor(x)), y = egriDegeri(d, x);
-      assert.ok(y >= Math.min(dizi[i], dizi[i + 1]) - 1e-9 && y <= Math.max(dizi[i], dizi[i + 1]) + 1e-9, `${dizi} @ ${x.toFixed(2)}: ${y}`);
-    }
-    dizi.forEach((v, i) => assert.ok(Math.abs(egriDegeri(d, i) - v) < 1e-9, "düğümden geçer"));
+test("eğri izi: her düğümden geçer; iki düğüm arasında komşu iki değerin dışına çıkmaz (taşma yok)", () => {
+  for (const pts of ZORLU) {
+    const { c, k } = yol();
+    traceMonotoneCurve(c, pts, true);
+    assert.deepEqual(k[0], ["M", pts[0].x, pts[0].y]);
+    const egriler = k.slice(1);
+    assert.equal(egriler.length, pts.length - 1);
+    egriler.forEach((e, i) => {
+      assert.equal(e[0], "C");
+      const [, x1, y1, x2, y2, x, y] = e as [string, number, number, number, number, number, number];
+      assert.deepEqual([x, y], [pts[i + 1].x, pts[i + 1].y], "eğri düğümde biter");
+      const dx = pts[i + 1].x - pts[i].x;
+      assert.ok(Math.abs(x1 - (pts[i].x + dx / 3)) < 1e-9 && Math.abs(x2 - (pts[i + 1].x - dx / 3)) < 1e-9, "denetim noktaları aralığın üçte birinde");
+      const alt = Math.min(pts[i].y, pts[i + 1].y) - 1e-9, ust = Math.max(pts[i].y, pts[i + 1].y) + 1e-9;
+      for (let t = 0; t <= 1; t += 0.05) { const v = bezier(pts[i].y, y1, y2, y, t); assert.ok(v >= alt && v <= ust, `taşma: ${v} ∉ [${alt}, ${ust}]`); }
+    });
+  }
+  // moveToFirst = false: yol kesilmez, ilk düğüme çizgiyle bağlanır (dolgu ve şerit tek kapalı yol olur)
+  const { c, k } = yol();
+  traceMonotoneCurve(c, ZORLU[2], false);
+  assert.deepEqual(k[0], ["L", 0, 0]);
+  const bos = yol();
+  traceMonotoneCurve(bos.c, [], true);
+  assert.deepEqual(bos.k, []);
+});
+
+test("eğri değeri (evalMonotoneY): düğümde düğümün değeri, arada çizilen eğrinin değeri; uçların dışında uç değer", () => {
+  for (const pts of ZORLU) {
+    for (const p of pts) assert.ok(Math.abs(evalMonotoneY(pts, p.x) - p.y) < 1e-9);
+    assert.equal(evalMonotoneY(pts, pts[0].x - 50), pts[0].y);
+    assert.equal(evalMonotoneY(pts, pts[pts.length - 1].x + 50), pts[pts.length - 1].y);
+    // çizilen Bézier ile aynı eğri: öncü nokta çizginin tam üstünde
+    const { c, k } = yol();
+    traceMonotoneCurve(c, pts, true);
+    k.slice(1).forEach((e, i) => {
+      const [, , y1, , y2, , y] = e as [string, number, number, number, number, number, number];
+      for (let t = 0; t <= 1; t += 0.125) {
+        const x = pts[i].x + (pts[i + 1].x - pts[i].x) * t;
+        assert.ok(Math.abs(evalMonotoneY(pts, x) - bezier(pts[i].y, y1, y2, y, t)) < 1e-9, `x=${x}`);
+      }
+    });
+  }
+  assert.equal(evalMonotoneY([], 3), 0);
+  assert.equal(evalMonotoneY([{ x: 0, y: 7 }], 3), 7);
+});
+
+test("teslim günü: program eğrisi her x'te kötümser ve iyimser eğrilerinin arasında kalır", () => {
+  const pts = DATASETS.kgup.points, n = pts.length, blok = Math.floor((n - 1) / 4);
+  const dugum = (al: (p: (typeof pts)[number]) => number): Pt[] => [{ x: 0, y: al(pts[0]) }, ...Array.from({ length: blok }, (_, b) => ({ x: Math.min(n - 1, b * 4 + 2), y: al(pts[b * 4]) })), { x: n - 1, y: al(pts[(blok - 1) * 4]) }];
+  const ana = dugum((p) => p.kgup), ust = dugum((p) => p.kgupP90), alt = dugum((p) => p.kgupP10);
+  assert.equal(ana.length, 17);
+  for (let x = 0; x <= n - 1; x += 0.25) {
+    const [a, u, l] = [evalMonotoneY(ana, x), evalMonotoneY(ust, x), evalMonotoneY(alt, x)];
+    assert.ok(l - 1e-6 <= a && a <= u + 1e-6, `x=${x}: ${l} ≤ ${a} ≤ ${u}`);
+    assert.ok(a >= 0 && u <= 96);
   }
 });
 
-test("ara değer: imleç noktası çizilen çizginin tam üstünde; boş komşuda öteki değer, ikisi de boşsa nokta yok", () => {
-  const dizi = [0, 0.4, 0.8, null, null];
-  assert.equal(araDeger(dizi, 0.1), 0, "ilk adımın ortası");
-  assert.ok(Math.abs(araDeger(dizi, 0.2)! - 0.2) < 1e-9, "iki adımın tam arası");
-  assert.equal(araDeger(dizi, 0.5), 0.8);
-  assert.equal(araDeger(dizi, 0.55), 0.8, "sağ komşu boş: son değer");
-  assert.equal(araDeger(dizi, 0.75), null);
-  assert.equal(araDeger(dizi, -1), 0);
-  assert.equal(araDeger([null, 0.5], 0.3), null);
-  assert.equal(araDeger([null, 0.5], 0.9), 0.5);
-});
-
-test("zaman eğrisi ve tersi: gece hızlı geçilir, eğri tekdüze; ters işlev akışı bırakılan konumdan sürdürür", () => {
-  assert.ok(GECE_AGIRLIGI < ESIK_AGIRLIGI && ESIK_AGIRLIGI < 1);
-  const uretim = [false, false, false, true, true, true, true, false, false, false];
-  const w = sureAgirliklari(uretim);
-  assert.deepEqual(w, [GECE_AGIRLIGI, GECE_AGIRLIGI, ESIK_AGIRLIGI, 1, 1, 1, 1, ESIK_AGIRLIGI, GECE_AGIRLIGI, GECE_AGIRLIGI]);
-  const f = zamanEgrisi(w);
-  assert.ok(Math.abs(f(0)) < 1e-9 && Math.abs(f(1) - 1) < 1e-9);
-  for (let i = 1; i <= 500; i++) assert.ok(f(i / 500) > f((i - 1) / 500), `tekdüze ${i}`);
-  // sürenin çoğu üretim penceresinde (konum 0,3–0,7) harcanır
-  const icinde = Array.from({ length: 1000 }, (_, i) => f(i / 1000)).filter((k) => k >= 0.3 && k < 0.7).length / 1000;
-  assert.ok(icinde > 0.7, `üretim payı ${icinde}`);
-  for (const hedef of [0, 0.05, 0.31, 0.5, 0.77, 1]) assert.ok(Math.abs(f(ters(f, hedef)) - hedef) < 1e-4, `ters ${hedef}`);
-  assert.ok(Math.abs(ters((u: number) => u, 0.37) - 0.37) < 1e-6);
-});
-
-test("tahmin görünümü: üç gün × 96 çeyrek; «Şimdi» verideki çeyrekte; şerit okuması veriyle birebir", () => {
-  const m = tahminModeli();
-  assert.equal(m, tahminModeli(), "bellekli");
-  assert.deepEqual([m.tur, m.gunSayisi, m.adet, m.sayfa], ["tahmin", 3, 3 * SAAT_SAYISI * CEYREK, CEYREK]);
-  assert.deepEqual(AKIS_GUNLERI, [BUGUN - 1, BUGUN, BUGUN + 1]);
-  assert.equal(m.simdi, SAAT_SAYISI * CEYREK + SIMDI_CEYREGI);
-  assert.equal(m.odak, m.simdi, "açılışta şerit «Şimdi»yi okur");
-  assert.ok(Math.abs(m.simdiKonum - (m.simdi + 0.5) / m.adet) < 1e-12);
-  assert.deepEqual(m.degerler, AKIS_GUNLERI.flatMap((g) => ceyrekGunu(g)), "model veri üretmez");
-  m.degerler.forEach((d, i) => {
-    const o = m.okuma(i);
-    assert.deepEqual(o.olcumler, [
-      { ad: "Gerçekleşen", deger: yuzdeYa(d.gercek), ton: "gercek" },
-      { ad: "Tahmin", deger: yuzde1(d.tahmin), ton: "tahmin" },
-      { ad: "Aralık", deger: aralik(d.kotumser, d.iyimser), ton: "bant" },
-    ], o.etiket);
-    assert.equal(o.simdi, i === m.simdi);
-    assert.equal(d.gercek === null, i > m.simdi, `${o.etiket}: gerçekleşen yalnız «Şimdi»ye kadar`);
-  });
-  assert.equal(m.okuma(m.simdi).etiket, "Bugün 12:30");
-  assert.equal(m.okuma(0).etiket, "Dün 00:00");
-  assert.equal(m.okuma(m.adet - 1).etiket, "Yarın 23:45");
-  assert.match(m.okuma(m.simdi).sesli, /^Bugün 12:30, şimdi: Gerçekleşen %\d+,\d; Tahmin %\d+,\d; Aralık %\d+,\d–%\d+,\d\.$/);
-  assert.match(m.okuma(m.simdi + 8).sesli, /^Bugün 14:30: Gerçekleşen henüz yok; /, `tire sesli okunmaz (${YOK})`);
-  // eksen: gün adları gün başlangıcında, öğle işaretleri ikincil; zaman hapı çeyreğe yuvarlanır
-  assert.deepEqual(m.isaretler.filter((i) => !i.ikincil), [{ konum: 0, ad: "Dün" }, { konum: 1 / 3, ad: "Bugün" }, { konum: 2 / 3, ad: "Yarın" }]);
-  assert.deepEqual(m.isaretler.filter((i) => i.ikincil).map((i) => [i.ad, +(i.konum * 6).toFixed(6)]), [["12:00", 1], ["12:00", 3], ["12:00", 5]]);
-  assert.deepEqual([m.saat(0), m.saat(m.simdiKonum), m.saat((15.75 + 24) / 72 + 1e-9), m.saat(1)], ["00:00", "12:30", "15:45", "23:45"]);
-});
-
-test("program görünümü: 05:00–20:00 penceresinde on beş saatlik plato; her saat aralığın içinde, EAK'ın altında", () => {
-  const m = programModeli(), gun = teslimGunu();
-  assert.deepEqual(PENCERE, [5, 19]);
-  assert.equal(m.adet, 15);
-  assert.deepEqual(m.saatler, gun.filter((s) => s.saat >= 5 && s.saat <= 19));
-  for (const s of gun) if (s.saat < 5 || s.saat > 19) assert.equal(s.program, 0, `pencere dışı saat ${s.saat}: program sıfır (alttaki not bunu söyler)`);
-  assert.equal(m.eak, EAK_ORANI);
-  m.saatler.forEach((s, i) => {
-    assert.ok(s.kotumser <= s.program && s.program <= s.iyimser && s.iyimser <= m.eak, `saat ${s.saat}`);
-    assert.deepEqual(m.okuma(i).olcumler, [
-      { ad: "Program", deger: yuzde1(s.program), ton: "tahmin" },
-      { ad: "Kötümser–iyimser", deger: aralik(s.kotumser, s.iyimser), ton: "bant" },
-      { ad: "EAK", deger: yuzde1(s.eak), ton: "sinir" },
-    ]);
-  });
-  assert.equal(m.saatler[m.odak].program, Math.max(...m.saatler.map((s) => s.program)), "açılışta tepe saati okunur");
-  assert.equal(m.okuma(0).etiket, "Yarın 05:00");
-  assert.deepEqual(m.isaretler.map((i) => [i.ad, +(i.konum * 15).toFixed(6), i.ikincil]), [["06:00", 1, false], ["09:00", 4, true], ["12:00", 7, false], ["15:00", 10, true], ["18:00", 13, false]]);
-  assert.deepEqual([m.saat(0), m.saat(0.5), m.saat(10.75 / 15 + 1e-9), m.saat(1)], ["05:00", "12:30", "15:45", "19:45"]);
-});
-
-test("program ve gerçekleşen görünümü: saatlik program + çeyreklik gerçekleşen; çeyrek ortalaması saatlik değerdir", () => {
-  const m = sapmaModeli(), gun = uzlastirmaGunu();
-  assert.equal(m.adet, 15);
-  assert.deepEqual(m.saatler, gun);
-  assert.equal(m.gercek.length, 15 * CEYREK);
-  assert.deepEqual(m.gercek, ceyrekGunu(UZLASTIRMA_GUNU).filter((d) => d.saat >= 5 && d.saat <= 19).map((d) => d.gercek));
-  m.saatler.forEach((s, i) => {
-    const ort = m.gercek.slice(i * CEYREK, (i + 1) * CEYREK).reduce((a, v) => a + v, 0) / CEYREK;
-    assert.ok(Math.abs(ort - s.gercek) < 0.0011, `saat ${s.saat}: eğrinin saat ortalaması ${ort} = saatlik ${s.gercek}`);
-    const o = m.okuma(i).olcumler;
-    assert.deepEqual(o.slice(0, 2), [{ ad: "Gerçekleşen", deger: yuzde1(s.gercek), ton: "gercek" }, { ad: "KGÜP", deger: yuzde1(s.program), ton: "tahmin" }]);
-    assert.deepEqual(o[2], { ad: { eksik: "Eksik üretim", fazla: "Fazla üretim", esit: "Sapma" }[s.yon], deger: puan(s.fark), ton: s.yon === "esit" ? "notr" : s.yon });
-  });
-  assert.equal(m.enBuyukFark, Math.max(...gun.map((s) => Math.abs(s.fark))));
-  assert.equal(m.saatler[m.odak].fark, Math.min(...gun.map((s) => s.fark)), "açılışta en büyük eksik üretim saati okunur");
-  assert.ok(gun.some((s) => s.yon === "fazla") && gun.some((s) => s.yon === "eksik"), "iki yön de görünür");
+test("yuvarlak köşeli kutu: yarıçap kutunun yarısını aşmaz; yol kapalıdır", () => {
+  const { c, k } = yol();
+  roundRectPath(c, 10, 20, 58, 20, 5);
+  assert.deepEqual(k[0], ["B"]);
+  assert.deepEqual(k[1], ["M", 15, 20]);
+  assert.deepEqual(k[k.length - 1], ["Z"]);
+  assert.equal(k.filter((x) => x[0] === "Q").length, 4);
+  const hap = yol();
+  roundRectPath(hap.c, 0, 0, 46, 18, 99);
+  assert.deepEqual(hap.k[1], ["M", 9, 0], "yarıçap yüksekliğin yarısına iner (tam hap)");
+  const kod = readFileSync(new URL("../../src/features/vitrin/grafikler/olcek.ts", import.meta.url), "utf8");
+  for (const ad of ["computeMonotoneTangents", "traceMonotoneCurve", "evalMonotoneY", "roundRectPath"]) assert.ok(kod.includes(`export function ${ad}(`), ad);
+  assert.doesNotMatch(kod, /window\.|document\.|from "react"/);
 });

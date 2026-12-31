@@ -10,6 +10,12 @@ Kaynak dosyalar (gerçek değerler HER ZAMAN oradan okunur, burası harita):
   13.10.2026 «JUA KATMANI» tipografi ve zemin sistemini verir (mürekkep #0B0E15, gövde #404551, koyu zemin #0B0E15,
   tek aile Inter Tight; kaynak envanter: Desktop/jua/jua-tasarim-envanteri.md).
   **24.12.2026'dan beri dosyanın SONUNDAKİ «MKT01 KATMANI» kazanır (ürün sahibi kararı, aşağıda «Vitrin üç renk»).**
+- **Vitrin koyu terminal tuvali (31.12.2026):** `--vt-t-zemin` #0E1826 (düz zemin; iki duraklı eski zemin kalktı) · `--vt-t-cam`
+  rgba(248, 250, 252, .1) · `--vt-t-yazi` #F1F5F9 · `--vt-t-soluk` #94A3B8 · `--vt-t-gercek` #F59E0B · `--vt-t-tahmin` #38BDF8 ·
+  `--vt-t-fazla` #34D399 · `--vt-t-eksik` #FB7185 · `--vt-t-sinir` #94A3B8 · `--vt-t-gok` #FDE047 (yalnız açık gökyüzü yayı ve imi; veri
+  rengi değildir). Değerler `grafikler/cizim.ts` içindeki `THEMES.dark` ile aynıdır (bekçi: `web/test/vitrin/tasarim.test.ts`).
+  **12 px tabanının tek istisnası:** tuvalin İÇİNDEKİ yazılar referansla birebirdir — eksen 500 / 11 px, haplar ve EAK rozeti 600 /
+  10,5 px (IBM Plex Sans). Şerit, gösterge ve dipnot (DOM) 12 px ve üstündedir; tuvalde başka boyut kullanılmaz (aynı bekçi).
 
 ## Rapor dili — müşteri panelinin jeton katmanı (Faz 2, 25.12.2026; ürün sahibi kararı)
 

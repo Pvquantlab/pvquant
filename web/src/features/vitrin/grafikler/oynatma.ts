@@ -1,167 +1,195 @@
-import { indeksBul, sikistir, ters } from "./olcek";
+import { NOW_IDX_3D, type Mode } from "./temsiliVeri";
 
-/** Canlı imleç motoru — saf mantık (React ve tarayıcı nesnesi yok; saat ve kare isteği dışarıdan verilir, bu yüzden
- *  node:test içinde sahte saatle sınanır: test/vitrin/grafik-oynatma.test.ts).
- *  Grafik HER karede tam doludur (çizim cizim.ts'te); canlı olan yalnız imleçtir: gün içinde sakin bir ritimle soldan sağa
- *  akar, uca varınca baştan başlar. Motor yalnız ekrandayken ve kullanıcı izin veriyorken kare ister:
- *   - ekrandan çıkınca durur (işlemci ve pil harcamaz), dönünce kaldığı yerden sürer;
- *   - «Duraklat» zamanı dondurur;
- *   - fare, parmak ya da klavye imleci kullanıcının konumuna sabitler; bırakılınca TUTMA süresi kadar orada bekler, sonra
- *     akış bırakıldığı konumdan sürer (imleç geri sıçramaz);
- *   - hareket azaltma tercihi açıkken hiç kare istenmez: imleç odak adımında durur, tarama yine çalışır.
- *  Akış zamanı ile konum ayrıdır: görünüm bir zaman eğrisi verirse gece hızlı geçilir. */
-export const TUTMA_MS = 1200;
-/** Sekme arkadayken biriken süre tek karede atlanmaz. */
-const EN_UZUN_KARE_MS = 100;
+/** Canlı çizim motorunun durumu ve saati — saf mantık (React ve tarayıcı nesnesi yok; kare zamanı dışarıdan verilir, bu
+ *  yüzden node:test içinde sahte saatle sınanır: test/vitrin/grafik-oynatma.test.ts). Referans telemetri tuvalinin durum
+ *  nesnesi (`state`) ile kare döngüsünün ilerleme bölümünün birebir taşınmasıdır; alan adları kaynakla aynıdır.
+ *  Döngü: grafik öncü noktanın ardından soldan sağa ÇİZİLİR (`drawing`) → sağ uçta tam dolu bekler (`hold`, 2400 ms) →
+ *  yumuşakça söner (`fadeout`, 380 ms) → soldan yeniden başlar. Fare, parmak ya da klavye odağı çizimi kullanıcının konumuna
+ *  kilitler (`hoverActive`); bırakılınca 1200 ms sonra akış kaldığı yerden sürer. Ok tuşları akışı duraklatır ve adım adım
+ *  gezdirir. Hareket azaltma tercihinde hiç ilerlemez: grafik tam dolu açılır, imleç odak adımında durur. */
+export type Layer = "actual" | "forecast" | "band" | "kgup" | "diff" | "clearsky" | "eak";
+export type Phase = "drawing" | "hold" | "fadeout";
 
+export interface State {
+  mode: Mode;
+  isPlaying: boolean;
+  /** Üzerine gelinen seri: yalnız o tam, ötekiler kısık çizilir. */
+  isolatedLayer: Layer | null;
+  phase: Phase;
+  phaseMs: number;
+  fadeAlpha: number;
+  /** flow3d: 0..288, actual: 0..60. */
+  activeIndex: number;
+  /** Kare başına pürüzsüz kayan konum. */
+  autoCursorPos: number;
+  /** Üretim programı: tam saat indeksi (0..14) ve sürekli çizim konumu. */
+  kgupHourIdx: number;
+  kgupPos: number;
+  hoverActive: boolean;
+  /** Bırakılan imlecin akışa dönmesine kalan süre (ms); 0 ise sayaç kurulu değil. */
+  resumeMs: number;
+  pulsePhase: number;
+  lastFrameTime: number;
+}
+
+export const HOLD_MS = 2400;
+export const FADE_MS = 380;
+export const RESUME_MS = 1200;
+/** Çizim hızı: flow3d ve actual nokta / sn (≈ 9,5 sn ve ≈ 7,7 sn), kgup saat / sn (≈ 7,2 sn). */
+export const SPEED = { flow3d: 30, actual: 7.8, kgup: 1.95 } as const;
+/** Üretim programı ekseninin son saat indeksi (05:00 → 19:00). */
+export const KGUP_LAST = 14;
+/** Hareket azaltmada ve derleme kabuğunda okunan adım: akışta «Şimdi», öteki iki görünümde 12:00. */
+export const odakAdimi = (mode: Mode) => (mode === "flow3d" ? NOW_IDX_3D : mode === "kgup" ? 7 : 28);
+
+function basaSar(state: State, reduced: boolean) {
+  state.phase = "drawing";
+  state.phaseMs = 0;
+  state.fadeAlpha = 1.0;
+  state.activeIndex = reduced ? (state.mode === "flow3d" ? NOW_IDX_3D : 28) : 0;
+  state.autoCursorPos = state.activeIndex;
+  state.kgupHourIdx = reduced ? 7 : 0;
+  state.kgupPos = state.kgupHourIdx;
+}
+
+export function createState(mode: Mode, reduced: boolean): State {
+  const state: State = {
+    mode, isPlaying: !reduced, isolatedLayer: null, phase: "drawing", phaseMs: 0, fadeAlpha: 1.0,
+    activeIndex: 0, autoCursorPos: 0, kgupHourIdx: 0, kgupPos: 0, hoverActive: false, resumeMs: 0, pulsePhase: 0, lastFrameTime: 0,
+  };
+  basaSar(state, reduced);
+  return state;
+}
+
+/** Sekme geçişi: yeni görünüm en soldan çizilir (hareket azaltmada odak adımında durur). */
+export function setMode(state: State, mode: Mode, reduced: boolean) {
+  state.mode = mode;
+  state.isolatedLayer = null;
+  state.hoverActive = false;
+  state.resumeMs = 0;
+  basaSar(state, reduced);
+}
+
+/** Bir kare ilerletir (`ts` milisaniye, `n` nokta sayısı). Bir tur bittiğinde (sönme tamamlandı) true döner. */
+export function advance(state: State, ts: number, n: number, reduced: boolean): boolean {
+  const dt = state.lastFrameTime ? Math.min(0.05, (ts - state.lastFrameTime) / 1000) : 0.016;
+  state.lastFrameTime = ts;
+  state.pulsePhase += dt * 3.4;
+  if (state.resumeMs > 0) {
+    state.resumeMs -= dt * 1000;
+    if (state.resumeMs <= 0) { state.resumeMs = 0; state.hoverActive = false; }
+  }
+  if (!state.isPlaying || state.hoverActive || reduced) return false;
+
+  if (state.phase === "hold") {
+    state.phaseMs += dt * 1000;
+    if (state.phaseMs >= HOLD_MS) {
+      state.phase = "fadeout";
+      state.phaseMs = 0;
+    }
+  } else if (state.phase === "fadeout") {
+    state.phaseMs += dt * 1000;
+    state.fadeAlpha = Math.max(0, 1 - state.phaseMs / FADE_MS);
+    if (state.phaseMs >= FADE_MS) {
+      basaSar(state, false);
+      return true;
+    }
+  } else {
+    state.fadeAlpha = 1.0;
+    if (state.mode === "kgup") {
+      state.kgupPos += dt * SPEED.kgup;
+      if (state.kgupPos >= KGUP_LAST) {
+        state.kgupPos = KGUP_LAST;
+        state.kgupHourIdx = KGUP_LAST;
+        state.phase = "hold";
+        state.phaseMs = 0;
+      } else {
+        state.kgupHourIdx = Math.round(state.kgupPos);
+      }
+    } else {
+      state.autoCursorPos += dt * SPEED[state.mode];
+      if (state.autoCursorPos >= n - 1) {
+        state.autoCursorPos = n - 1;
+        state.activeIndex = n - 1;
+        state.phase = "hold";
+        state.phaseMs = 0;
+      } else {
+        state.activeIndex = Math.round(state.autoCursorPos);
+      }
+    }
+  }
+  return false;
+}
+
+/** Fare / parmak: çizim, çizim alanındaki yatay orana (0–1) kilitlenir. */
+export function handlePointer(state: State, ratio: number, n: number) {
+  state.hoverActive = true;
+  state.phase = "drawing";
+  state.phaseMs = 0;
+  state.fadeAlpha = 1.0;
+  state.resumeMs = 0;
+  if (state.mode === "kgup") {
+    const hourFloat = Math.max(0, Math.min(KGUP_LAST, ratio * KGUP_LAST));
+    state.kgupPos = hourFloat;
+    state.kgupHourIdx = Math.round(hourFloat);
+  } else {
+    const idx = Math.round(Math.max(0, Math.min(1, ratio)) * (n - 1));
+    state.activeIndex = idx;
+    state.autoCursorPos = idx;
+  }
+}
+
+/** Klavye odağı: imleç bulunduğu adımda kilitlenir (okunan değer kullanıcının altından kaymaz). */
+export function handleFocus(state: State) {
+  state.hoverActive = true;
+  state.resumeMs = 0;
+  if (state.phase !== "drawing") { state.phase = "drawing"; state.phaseMs = 0; state.fadeAlpha = 1.0; }
+  state.kgupPos = state.kgupHourIdx;
+  state.autoCursorPos = state.activeIndex;
+}
+
+/** Tutuş bırakıldı: RESUME_MS sonra akış kaldığı yerden sürer. Kare akmıyorsa (`hemen`) kilit hemen kalkar. */
+export function handleLeave(state: State, hemen = false) {
+  if (!state.hoverActive) return;
+  if (hemen) { state.hoverActive = false; state.resumeMs = 0; } else state.resumeMs = RESUME_MS;
+}
+
+/** Klavye: ok tuşları akışı duraklatır ve adım adım gezdirir (akışta saat başı, günde çeyrek saat, programda saat).
+ *  Home / End eksenin uçlarına götürür. İşlenen tuşta true döner. */
+export function handleKey(state: State, key: string, n: number): boolean {
+  const dir = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : key === "End" ? n : key === "Home" ? -n : 0;
+  if (dir === 0) return false;
+  state.isPlaying = false;
+  state.phase = "drawing";
+  state.fadeAlpha = 1.0;
+  if (state.mode === "kgup") {
+    state.kgupHourIdx = Math.max(0, Math.min(KGUP_LAST, state.kgupHourIdx + dir));
+    state.kgupPos = state.kgupHourIdx;
+  } else {
+    const step = state.mode === "flow3d" ? 4 : 1;
+    state.activeIndex = Math.max(0, Math.min(n - 1, state.activeIndex + dir * step));
+    state.autoCursorPos = state.activeIndex;
+  }
+  return true;
+}
+
+/** Şeridin ve ekran okuyucunun okuduğu adım: akışta ve günde nokta indeksi, programda saat indeksi. */
+export const activeStep = (state: State, n: number) =>
+  state.mode === "kgup" ? Math.max(0, Math.min(KGUP_LAST, state.kgupHourIdx)) : Math.max(0, Math.min(n - 1, state.activeIndex));
+
+/** React'e bildirilen durum: yalnız adım ya da denetim durumu değişince güncellenir. */
 export interface OynatmaDurumu {
-  /** İmlecin yatay konumu (0–1). */
-  konum: number;
-  /** Konumun düştüğü adım: şerit ve ekran okuyucu bunu okur. */
   adim: number;
-  /** İmleç kullanıcıda mı (fare, parmak, klavye). */
-  elde: boolean;
   /** Akış sürüyor mu (düğme «Duraklat» mı gösterir). */
   oynuyor: boolean;
   /** Hareket serbest mi; değilse oynatma denetimi çizilmez. */
   hareket: boolean;
-  /** Tamamlanan tur sayısı. */
-  tur: number;
+  /** Üzerine gelinen seri (gösterge öteki serileri kısar). */
+  vurgu: Layer | null;
 }
 
-export interface Ortam {
-  simdi(): number;
-  kareIste(geri: () => void): number;
-  kareIptal(kimlik: number): void;
-}
-
-/** Bir görünümün motora verdiği bilgiler (gorunum.ts modelleri bu biçimdedir). */
-export interface Adimlar {
-  adet: number;
-  odak: number;
-  sayfa: number;
-  sure: number;
-  zaman?(u: number): number;
-}
-
-export interface MotorAyari extends Adimlar {
-  ortam: Ortam;
-  /** Her durum değişiminde (akışta her karede) çağrılır. */
-  bildir(durum: OynatmaDurumu): void;
-  /** Bir tur tamamlandığında (hero sekme döndürme buradan tetiklenir). */
-  dongu?(tur: number): void;
-}
-
-export interface Motor {
-  durum(): OynatmaDurumu;
-  gorunur(evet: boolean): void;
-  hareketAzalt(evet: boolean): void;
-  /** Duraklat / Oynat. */
-  dugme(): void;
-  /** İmleci konuma (0–1) sabitler. */
-  tara(konum: number): void;
-  /** Tutuşu bırakır: TUTMA süresi sonra akış o konumdan sürer. */
-  birak(): void;
-  /** Klavye: işlenen tuşta true döner. */
-  tus(ad: string): boolean;
-  /** Yeni görünüm devralır: `bastan` ise akış en soldan, değilse odak adımından başlar. */
-  sifirla(gorunum: Adimlar, bastan?: boolean): void;
-  yokEt(): void;
-}
-
-/** Görünümün açılış durumu: imleç odak adımının ortasında (sunucuda ve ilk karede çizilen şerit bunu okur). */
-export const ilkDurum = (g: Adimlar): OynatmaDurumu => ({ konum: (g.odak + 0.5) / g.adet, adim: g.odak, elde: false, oynuyor: true, hareket: true, tur: 0 });
-
-export function oynatmaMotoru(ayar: MotorAyari): Motor {
-  const { ortam } = ayar;
-  let g: Adimlar = ayar;
-  const orta = (i: number) => (i + 0.5) / g.adet;
-  const zamanaCevir = (konum: number) => (g.zaman ? ters(g.zaman, konum) : konum);
-  /** Akışın zamanı (0–1). */
-  let t = zamanaCevir(orta(g.odak));
-  let tur = 0, tutma = 0;
-  let gorunur = false, azalt = false, duraklatildi = false, bitti = false;
-  let imlec: number | null = null, tutuluyor = false;
-  let kare: number | null = null, sonAn: number | null = null;
-
-  const akisKonumu = () => (g.zaman ? sikistir(g.zaman(t)) : t);
-  /** Kare gerekir mi: akış sürüyorsa ya da bırakılmış imleç tutma süresini sayıyorsa. */
-  const calismali = () => !bitti && gorunur && !azalt && !duraklatildi && (imlec === null || !tutuluyor);
-
-  function durum(): OynatmaDurumu {
-    const konum = azalt && imlec === null ? orta(g.odak) : imlec ?? akisKonumu();
-    return { konum, adim: indeksBul(konum, g.adet), elde: imlec !== null && tutuluyor, oynuyor: !duraklatildi, hareket: !azalt, tur };
-  }
-  const bildir = () => { if (!bitti) ayar.bildir(durum()); };
-
-  function adim() {
-    kare = null;
-    const an = ortam.simdi(), dt = Math.min(EN_UZUN_KARE_MS, Math.max(0, an - (sonAn ?? an)));
-    sonAn = an;
-    if (imlec !== null) {
-      tutma -= dt;
-      // tutma bitti: akış imlecin bırakıldığı konumdan sürer
-      if (tutma <= 0) { t = zamanaCevir(imlec); imlec = null; }
-    } else {
-      t += dt / g.sure;
-      if (t >= 1) { t -= 1; tur++; ayar.dongu?.(tur); }
-    }
-    bildir();
-    planla();
-  }
-  function planla() {
-    if (kare !== null || !calismali()) return;
-    sonAn ??= ortam.simdi();
-    kare = ortam.kareIste(adim);
-  }
-  function durdur() {
-    if (kare !== null) { ortam.kareIptal(kare); kare = null; }
-    sonAn = null;
-  }
-  /** Durum değişti: çalışması gerekiyorsa kare iste, gerekmiyorsa bırak; her durumda yeni durumu bildir. */
-  function guncelle() {
-    if (calismali()) planla(); else durdur();
-    bildir();
-  }
-  function sabitle(konum: number) {
-    imlec = sikistir(konum); tutuluyor = true;
-    guncelle();
-  }
-
-  return {
-    durum,
-    gorunur(evet) { if (gorunur === evet) return; gorunur = evet; guncelle(); },
-    hareketAzalt(evet) { if (azalt === evet) return; azalt = evet; if (evet && !tutuluyor) imlec = null; guncelle(); },
-    dugme() { duraklatildi = !duraklatildi; guncelle(); },
-    tara(konum) { if (tutuluyor && imlec === sikistir(konum)) return; sabitle(konum); },
-    birak() {
-      if (imlec === null || !tutuluyor) return;
-      tutuluyor = false; tutma = TUTMA_MS;
-      // kare akmıyorsa (hareket azaltma) tutma sayılamaz: imleç hemen odağa döner; duraklatılmışsa bırakıldığı yerde kalır
-      if (azalt) imlec = null;
-      guncelle();
-    },
-    tus(ad) {
-      const simdiki = durum().adim;
-      if (ad === "Escape") {
-        if (imlec === null) return false;
-        t = zamanaCevir(imlec); imlec = null; tutuluyor = false; guncelle();
-        return true;
-      }
-      const yeni = ad === "ArrowLeft" || ad === "ArrowDown" ? simdiki - 1 : ad === "ArrowRight" || ad === "ArrowUp" ? simdiki + 1 : ad === "PageDown" ? simdiki - g.sayfa : ad === "PageUp" ? simdiki + g.sayfa
-        : ad === "Home" ? 0 : ad === "End" ? g.adet - 1 : null;
-      if (yeni === null) return false;
-      sabitle(orta(sikistir(yeni, 0, g.adet - 1)));
-      return true;
-    },
-    sifirla(yeni, bastan = false) {
-      g = yeni; imlec = null; tutuluyor = false;
-      t = bastan ? 0 : zamanaCevir(orta(g.odak));
-      guncelle();
-    },
-    yokEt() { bitti = true; durdur(); },
-  };
-}
+/** Görünümün açılış durumu: derleme kabuğunda ve ilk karede şerit odak adımını okur. */
+export const ilkDurum = (g: { odak: number }): OynatmaDurumu => ({ adim: g.odak, oynuyor: true, hareket: true, vurgu: null });
 
 /** Hero konsolunun sekme döndürme kuralı: kullanıcı bir sekme seçtiyse konsol o sekmede sabitlendidir; seçmediyse her turun
  *  sonunda sıradaki sekmeye geçer. Dönmeyecekse null. */

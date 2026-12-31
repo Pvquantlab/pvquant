@@ -1,146 +1,120 @@
-import { AKIS_GUNLERI, BUGUN, CEYREK, EAK_ORANI, GORELI_ADLAR, PENCERE, SAAT_SAYISI, SIMDI_CEYREGI, TESLIM_GUNU, UZLASTIRMA_GUNU, ceyrekGunu, teslimGunu, uzlastirmaGunu,
-  type CeyrekDegeri, type ProgramSaati, type UzlastirmaSaati } from "./temsiliVeri";
-import { sikistir, sureAgirliklari, zamanEgrisi } from "./olcek";
-import { aralik, puan, saatAdi, yuzde1, yuzdeYa, YOK } from "./bicim";
+import { DATASETS, EAK_VAL, type Nokta, type VeriSeti } from "./temsiliVeri";
+import { KGUP_LAST, odakAdimi, type Layer } from "./oynatma";
+import { aralik, puan, yuzde1, YOK } from "./bicim";
 
-/** Üç görünümün modeli: veri motorundaki günleri tuval motorunun (cizim.ts) okuduğu dizilere ve şerit okumasına çevirir.
- *  Saf ve belleklidir; çizim bilgisi (piksel, renk) taşımaz.
- *  Yatay eksen 0–1 «konum»dur. Adım i, [i / adet, (i + 1) / adet) dilimidir; eğri noktası dilimin ortasındadır, plato ve
- *  çubuk dilimi doldurur, eksen işareti dilimin başlangıç sınırıdır.
+/** Üç görünümün modeli: veri setini (temsiliVeri.ts) şerit okumasına, göstergeye ve ekran okuyucu metnine çevirir.
+ *  Saf ve belleklidir; çizim bilgisi (piksel, renk) taşımaz. Şerit okuması, referans telemetri tuvalinin üst şeridinin
+ *  (etkin an + rozet + dört ölçüm) birebir karşılığıdır.
+ *  «Adım» şeridin ve kaydırıcının okuduğu birimdir: akışta ve uzlaştırma gününde on beş dakikalık nokta, üretim programında
+ *  saat (şerit ve eksendeki zaman hapı tam saat gösterir).
  *  Renk tonu sözleşmesi: «tahmin» mavi ailesi (tahmin, program, aralık), «gercek» kehribar (YALNIZ gerçekleşen üretim);
- *  sapma çubuklarında fazla üretim yeşil, eksik üretim kırmızıdır. */
-export type Ton = "gercek" | "tahmin" | "bant" | "sinir" | "eksik" | "fazla" | "notr";
-export interface Olcum { ad: string; deger: string; ton: Ton }
-export interface Okuma { etiket: string; simdi: boolean; olcumler: readonly Olcum[]; sesli: string }
-export interface Isaret { konum: number; ad: string; ikincil?: boolean }
+ *  fazla üretim yeşil, eksik üretim güldür. */
+export type Ton = "gercek" | "tahmin" | "bant" | "sinir" | "gok" | "fark";
+export type FarkYonu = "eksik" | "fazla" | "esit";
+export interface Olcum {
+  ad: string; deger: string;
+  /** Etiketin solundaki im (yalnız seri ölçümlerinde). */
+  ton?: Ton;
+  /** Üzerine gelinince öne çıkan seri. */
+  katman?: Layer;
+  /** Sapma ölçümünün yönü: değer yeşil / gül / soluk yazılır. */
+  yon?: FarkYonu;
+}
+export interface Okuma { etiket: string; rozet: string; rozetTonu: "gercek" | "tahmin"; olcumler: readonly Olcum[]; sesli: string }
+export interface Lejant { katman: Layer; ad: string; ton: Ton }
 
 interface Taban {
-  /** İmlecin ve şeridin adım sayısı (tahmin: çeyrek saat; program ve sapma: saat). */
+  veri: VeriSeti;
+  /** Adım sayısı ve açılışta / hareket azaltmada okunan adım. */
   adet: number;
-  /** Açılışta ve hareket azaltmada okunan adım. */
   odak: number;
-  sayfa: number;
-  /** Bir tam turun süresi (ms). */
-  sure: number;
-  /** Akış zamanı (0–1) → konum (0–1): gece hızlı geçilir. Verilmezse zaman konuma eşittir. */
-  zaman?(u: number): number;
-  okuma(i: number): Okuma;
-  /** Konumdaki saat, çeyreğe yuvarlanmış («15:45»): eksendeki zaman hapı. */
-  saat(konum: number): string;
-  /** Eksenin sabit işaretleri. */
-  isaretler: readonly Isaret[];
+  /** Adımın noktası (programda saatin ilk çeyreği). */
+  nokta(adim: number): Nokta;
+  okuma(adim: number): Okuma;
+  lejant: readonly Lejant[];
 }
+export interface TahminModeli extends Taban { tur: "tahmin" }
+export interface ProgramModeli extends Taban { tur: "program" }
+export interface SapmaModeli extends Taban { tur: "sapma"; /** Adımdaki sapmanın yönü. */ yon(adim: number): FarkYonu }
+export type GorunumModeli = TahminModeli | ProgramModeli | SapmaModeli;
 
-const sesli = (etiket: string, simdi: boolean, olcumler: readonly Olcum[]) =>
-  `${etiket}${simdi ? ", şimdi" : ""}: ${olcumler.map((o) => `${o.ad} ${o.deger === YOK ? "henüz yok" : o.deger}`).join("; ")}.`;
-const iki = (v: number) => String(v).padStart(2, "0");
-/** Başlangıç saati ve saat sayısı verilen eksende konumun çeyreğe yuvarlanmış saati. */
-const hapSaati = (ilk: number, saatSayisi: number) => (konum: number) => {
-  const c = Math.floor(sikistir(konum, 0, 1 - 1e-9) * saatSayisi * CEYREK) + ilk * CEYREK;
-  return `${iki(Math.floor(c / CEYREK) % SAAT_SAYISI)}:${iki((c % CEYREK) * (60 / CEYREK))}`;
-};
+const BANT = "Kötümser–iyimser";
+const sesli = (etiket: string, olcumler: readonly Olcum[]) => `${etiket}: ${olcumler.map((o) => `${o.ad} ${o.deger === YOK ? "henüz yok" : o.deger}`).join("; ")}.`;
+const oku = (etiket: string, rozet: string, rozetTonu: Okuma["rozetTonu"], olcumler: readonly Olcum[]): Okuma => ({ etiket, rozet, rozetTonu, olcumler, sesli: sesli(etiket, olcumler) });
+/** Onda birin yarısından küçük fark sapma sayılmaz. */
+export const farkYonu = (fark: number): FarkYonu => (fark > 0.05 ? "fazla" : fark < -0.05 ? "eksik" : "esit");
+
+function taban(veri: VeriSeti) {
+  const saatlik = veri.mode === "kgup";
+  const adet = saatlik ? KGUP_LAST + 1 : veri.points.length;
+  return { veri, adet, odak: odakAdimi(veri.mode), nokta: (adim: number) => veri.points[Math.max(0, Math.min(adet - 1, adim)) * (saatlik ? 4 : 1)] };
+}
 
 /* ── saatlik tahmin ve aralık: üç günlük akış, on beş dakikalık ── */
-export interface TahminModeli extends Taban {
-  tur: "tahmin";
-  degerler: readonly CeyrekDegeri[];
-  /** «Şimdi» adımı ve konumu (adımın ortası). */
-  simdi: number;
-  simdiKonum: number;
-  gunSayisi: number;
-}
-
 function tahminKur(): TahminModeli {
-  const degerler = AKIS_GUNLERI.flatMap((g) => ceyrekGunu(g));
-  const adet = degerler.length, gunBoyu = SAAT_SAYISI * CEYREK;
-  const simdi = AKIS_GUNLERI.indexOf(BUGUN) * gunBoyu + SIMDI_CEYREGI;
-  const okuma = (i: number): Okuma => {
-    const d = degerler[i];
-    const etiket = `${GORELI_ADLAR[d.gun]} ${iki(d.saat)}:${iki(d.dakika)}`;
-    const olcumler: Olcum[] = [
-      { ad: "Gerçekleşen", deger: yuzdeYa(d.gercek), ton: "gercek" },
-      { ad: "Tahmin", deger: yuzde1(d.tahmin), ton: "tahmin" },
-      { ad: "Aralık", deger: aralik(d.kotumser, d.iyimser), ton: "bant" },
-    ];
-    return { etiket, simdi: i === simdi, olcumler, sesli: sesli(etiket, i === simdi, olcumler) };
-  };
-  // gece çeyrekleri saat başına tek ağırlıkla sayılır: akış geceyi hızla geçer
-  const saatlik = Array.from({ length: adet / CEYREK }, (_, s) => degerler.slice(s * CEYREK, (s + 1) * CEYREK).some((d) => d.tavan > 0));
+  const t = taban(DATASETS.flow3d);
   return {
-    tur: "tahmin", adet, odak: simdi, sayfa: CEYREK, sure: 26000, degerler, simdi, simdiKonum: (simdi + 0.5) / adet, gunSayisi: AKIS_GUNLERI.length,
-    zaman: zamanEgrisi(sureAgirliklari(saatlik)),
-    okuma,
-    saat: hapSaati(0, AKIS_GUNLERI.length * SAAT_SAYISI),
-    isaretler: AKIS_GUNLERI.flatMap((g, n) => [
-      { konum: n / AKIS_GUNLERI.length, ad: GORELI_ADLAR[g] },
-      { konum: (n + 0.5) / AKIS_GUNLERI.length, ad: saatAdi(12), ikincil: true },
-    ]),
+    tur: "tahmin", ...t,
+    okuma(adim) {
+      const p = t.nokta(adim);
+      const bulutKaybi = Math.max(0, p.clearSky - (p.isForecast ? p.forecast : (p.actual ?? 0)));
+      const bas: Olcum[] = p.isForecast
+        ? [{ ad: "Tahmin", deger: yuzde1(p.forecast), ton: "tahmin", katman: "forecast" }, { ad: BANT, deger: p.p90 > 0.1 ? aralik(p.p10, p.p90) : yuzde1(0), ton: "bant", katman: "band" }]
+        : [{ ad: "Gerçekleşen", deger: yuzde1(p.actual), ton: "gercek", katman: "actual" }, { ad: BANT, deger: YOK, ton: "bant", katman: "band" }];
+      return oku(p.fullLabel, p.isForecast ? "Tahmin Ufku" : "Gerçekleşen", p.isForecast ? "tahmin" : "gercek",
+        [...bas, { ad: "Açık gökyüzü", deger: yuzde1(p.clearSky), katman: "clearsky" }, { ad: "Bulut kaybı", deger: yuzde1(bulutKaybi) }]);
+    },
+    lejant: [
+      { katman: "actual", ad: "Gerçekleşen", ton: "gercek" }, { katman: "forecast", ad: "Tahmin", ton: "tahmin" },
+      { katman: "band", ad: BANT, ton: "bant" }, { katman: "clearsky", ad: "Açık gökyüzü", ton: "gok" },
+    ],
   };
 }
 
-/** Üretim penceresinin ekseni: üçer saatlik işaretler, dilim sınırında. */
-const SAAT_ISARETLERI = [6, 9, 12, 15, 18] as const;
-const PENCERE_SAATI = PENCERE[1] - PENCERE[0] + 1;
-const pencereIsaretleri: readonly Isaret[] = SAAT_ISARETLERI.map((s) => ({ konum: (s - PENCERE[0]) / PENCERE_SAATI, ad: saatAdi(s), ikincil: s % 6 !== 0 }));
-const pencerede = (s: { saat: number }) => s.saat >= PENCERE[0] && s.saat <= PENCERE[1];
-
-/* ── üretim programı: teslim günü, saatlik plato ── */
-export interface ProgramModeli extends Taban {
-  tur: "program";
-  saatler: readonly ProgramSaati[];
-  eak: number;
-}
-
+/* ── üretim programı: teslim günü, saatlik ── */
 function programKur(): ProgramModeli {
-  const saatler = teslimGunu().filter(pencerede);
-  const okuma = (i: number): Okuma => {
-    const s = saatler[i];
-    const etiket = `${GORELI_ADLAR[TESLIM_GUNU]} ${saatAdi(s.saat)}`;
-    const olcumler: Olcum[] = [
-      { ad: "Program", deger: yuzde1(s.program), ton: "tahmin" },
-      { ad: "Kötümser–iyimser", deger: aralik(s.kotumser, s.iyimser), ton: "bant" },
-      { ad: "EAK", deger: yuzde1(s.eak), ton: "sinir" },
-    ];
-    return { etiket, simdi: false, olcumler, sesli: sesli(etiket, false, olcumler) };
-  };
+  const t = taban(DATASETS.kgup);
   return {
-    tur: "program", adet: saatler.length, odak: saatler.reduce((en, s, i) => (s.program > saatler[en].program ? i : en), 0), sayfa: 3, sure: 16000,
-    saatler, eak: EAK_ORANI, okuma, saat: hapSaati(PENCERE[0], PENCERE_SAATI), isaretler: pencereIsaretleri,
+    tur: "program", ...t,
+    okuma(adim) {
+      const p = t.nokta(adim);
+      return oku(p.fullLabel, "Teslim Programı", "tahmin", [
+        { ad: "KGÜP Programı", deger: yuzde1(p.kgup), ton: "tahmin", katman: "kgup" },
+        { ad: BANT, deger: p.kgupP90 > 0.1 ? aralik(p.kgupP10, p.kgupP90) : yuzde1(0), ton: "bant", katman: "band" },
+        { ad: "EAK Sınırı", deger: yuzde1(EAK_VAL), katman: "eak" },
+        { ad: "Tavana pay", deger: yuzde1(Math.max(0, EAK_VAL - p.kgup)) },
+      ]);
+    },
+    lejant: [
+      { katman: "kgup", ad: "KGÜP Programı", ton: "tahmin" }, { katman: "band", ad: BANT, ton: "bant" },
+      { katman: "eak", ad: `EAK Sınırı (${yuzde1(EAK_VAL).replace(",0", "")})`, ton: "sinir" },
+    ],
   };
 }
 
-/* ── program ve gerçekleşen: uzlaştırma günü; üstte çeyreklik gerçekleşen + saatlik program, altta saatlik sapma ── */
-export interface SapmaModeli extends Taban {
-  tur: "sapma";
-  saatler: readonly UzlastirmaSaati[];
-  /** Gerçekleşen üretim, on beş dakikalık (saat başına dört değer). */
-  gercek: readonly number[];
-  /** Sapma panelinin ölçeği: en büyük mutlak fark. */
-  enBuyukFark: number;
-}
-
+/* ── program ve gerçekleşen: uzlaştırma günü; on beş dakikalık gerçekleşen + saatlik program ── */
 function sapmaKur(): SapmaModeli {
-  const saatler = uzlastirmaGunu();
-  const yonAdi = { eksik: "Eksik üretim", fazla: "Fazla üretim", esit: "Sapma" } as const;
-  const okuma = (i: number): Okuma => {
-    const s = saatler[i];
-    const etiket = `${GORELI_ADLAR[UZLASTIRMA_GUNU]} ${saatAdi(s.saat)}`;
-    const olcumler: Olcum[] = [
-      { ad: "Gerçekleşen", deger: yuzde1(s.gercek), ton: "gercek" },
-      { ad: "KGÜP", deger: yuzde1(s.program), ton: "tahmin" },
-      { ad: yonAdi[s.yon], deger: puan(s.fark), ton: s.yon === "esit" ? "notr" : s.yon },
-    ];
-    return { etiket, simdi: false, olcumler, sesli: sesli(etiket, false, olcumler) };
-  };
+  const t = taban(DATASETS.actual);
+  const fark = (adim: number) => { const p = t.nokta(adim); return (p.actual ?? 0) - p.kgup; };
+  const yon = (adim: number) => farkYonu(fark(adim));
+  const yonAdi = { fazla: "Fazla üretim", eksik: "Eksik üretim", esit: "Sapma" } as const;
   return {
-    tur: "sapma", adet: saatler.length, odak: saatler.reduce((en, s, i) => (s.fark < saatler[en].fark ? i : en), 0), sayfa: 3, sure: 16000,
-    saatler, gercek: ceyrekGunu(UZLASTIRMA_GUNU).filter(pencerede).map((d) => d.gercek ?? 0),
-    enBuyukFark: Math.max(...saatler.map((s) => Math.abs(s.fark))),
-    okuma, saat: hapSaati(PENCERE[0], PENCERE_SAATI), isaretler: pencereIsaretleri,
+    tur: "sapma", ...t, yon,
+    okuma(adim) {
+      const p = t.nokta(adim);
+      return oku(p.fullLabel, "Tamamlanan Gün", "gercek", [
+        { ad: "Gerçekleşen", deger: yuzde1(p.actual), ton: "gercek", katman: "actual" },
+        { ad: "KGÜP Programı", deger: yuzde1(p.kgup), ton: "tahmin", katman: "kgup" },
+        { ad: yonAdi[yon(adim)], deger: puan(fark(adim)), katman: "diff", yon: yon(adim) },
+        { ad: "Açık gökyüzü", deger: yuzde1(p.clearSky), katman: "clearsky" },
+      ]);
+    },
+    lejant: [
+      { katman: "actual", ad: "Gerçekleşen", ton: "gercek" }, { katman: "kgup", ad: "KGÜP Programı", ton: "tahmin" },
+      { katman: "diff", ad: "Eksik / Fazla sapma", ton: "fark" }, { katman: "clearsky", ad: "Açık gökyüzü", ton: "gok" },
+    ],
   };
 }
-
-export type GorunumModeli = TahminModeli | ProgramModeli | SapmaModeli;
 
 const bellek = new Map<string, GorunumModeli>();
 function bellekli<T extends GorunumModeli>(anahtar: string, kur: () => T): T {

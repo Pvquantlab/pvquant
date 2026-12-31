@@ -1,234 +1,255 @@
-// Canlı grafiklerin imleç motoru (grafikler/oynatma.ts): tek saat, sahte zaman ve sahte kare kuyruğuyla sınanır.
-// Tarayıcı gerekmez: motor saati ve requestAnimationFrame'i dışarıdan alır (useCanliOynatma gerçeklerini verir).
-// Tuval motorunda grafik her karede doludur; canlı olan yalnız imleçtir (sakin akış, kullanıcıya sabitleme, 1,2 sn tutma).
+// Canlı çizim motorunun durum makinesi (grafikler/oynatma.ts): sahte kare saatiyle sınanır; tarayıcı gerekmez (motor kare
+// zamanını dışarıdan alır, useCanliOynatma gerçek requestAnimationFrame zamanını verir).
+// Sözleşme: grafik öncü noktanın ardından soldan sağa çizilir (akış ≈ 9,5 sn, üretim programı ≈ 7,2 sn, uzlaştırma günü
+// ≈ 7,7 sn) → sağ uçta 2400 ms bekler → 380 ms'de söner → soldan yeniden başlar. Tutulan imleç çizimi kullanıcının
+// konumuna kilitler; bırakılınca 1,2 sn sonra akış KALDIĞI yerden sürer. Hareket azaltmada hiç ilerlemez.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { register } from "node:module";
-import type { Adimlar, OynatmaDurumu } from "../../src/features/vitrin/grafikler/oynatma.ts";
+import type { State } from "../../src/features/vitrin/grafikler/oynatma.ts";
 register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);   // uzantısız göreli içe aktarmalar (.ts) çözülsün
 
-const { TUTMA_MS, ilkDurum, oynatmaMotoru, sonrakiSekme } = await import("../../src/features/vitrin/grafikler/oynatma.ts");
+const { FADE_MS, HOLD_MS, KGUP_LAST, RESUME_MS, SPEED, activeStep, advance, createState, handleFocus, handleKey, handleLeave, handlePointer, ilkDurum, odakAdimi, setMode, sonrakiSekme } =
+  await import("../../src/features/vitrin/grafikler/oynatma.ts");
 const { programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
+const { NOW_IDX_3D } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
 
-/** Sahte ortam: zaman elle ilerler; her 16 ms'de bekleyen kare çalışır. */
-function ortamKur() {
-  let an = 0, sira = 0;
-  const kuyruk = new Map<number, () => void>();
+const KARE = 1000 / 60;
+const N = { flow3d: 289, kgup: 61, actual: 61 } as const;
+/** Sahte saat: 60 kare/sn; `kos` verilen süre boyunca (ya da koşul sağlanana dek) kare ilerletir, biten tur sayısını döndürür. */
+function saat(state: State, azalt = false) {
+  let an = 1000, kare = 0;
   return {
-    ortam: {
-      simdi: () => an,
-      kareIste: (geri: () => void) => { kuyruk.set(++sira, geri); return sira; },
-      kareIptal: (k: number) => { kuyruk.delete(k); },
+    an: () => an,
+    kos(ms: number, dur?: () => boolean) {
+      let tur = 0;
+      for (let kalan = ms; kalan > 0 && !dur?.(); kalan -= KARE) { an += KARE; kare++; if (advance(state, an, N[state.mode], azalt)) tur++; }
+      return tur;
     },
-    bekleyen: () => kuyruk.size,
-    /** Kare çalışmadan zamanı ileri alır (arka plandaki sekme). */
+    kareSayisi: () => kare,
     atla(ms: number) { an += ms; },
-    ilerle(ms: number) {
-      for (let kalan = ms; kalan > 0; kalan -= 16) {
-        an += Math.min(16, kalan);
-        const isler = [...kuyruk.values()];
-        kuyruk.clear();
-        for (const is of isler) is();
-      }
-    },
   };
 }
-const DUZ: Adimlar = { adet: 20, odak: 10, sayfa: 5, sure: 10000 };
-function kur(g: Adimlar = DUZ) {
-  const o = ortamKur(), bildirimler: OynatmaDurumu[] = [], turlar: number[] = [];
-  const motor = oynatmaMotoru({ ...g, ortam: o.ortam, bildir: (d) => bildirimler.push(d), dongu: (t) => turlar.push(t) });
-  return { ...o, motor, bildirimler, turlar };
-}
 
-test("açılış: imleç odak adımının ortasında; görünür olana dek kare istenmez (ekran dışında işlemci harcanmaz)", () => {
-  assert.deepEqual(ilkDurum(DUZ), { konum: 0.525, adim: 10, elde: false, oynuyor: true, hareket: true, tur: 0 });
-  const t = kur();
-  assert.deepEqual(t.motor.durum(), ilkDurum(DUZ), "motorun ilk durumu sunucuda çizilen şeritle aynı");
-  assert.equal(t.bekleyen(), 0);
-  t.ilerle(500);
-  assert.equal(t.bildirimler.length, 0);
-  t.motor.gorunur(true);
-  assert.equal(t.bekleyen(), 1, "tek kare isteği");
-  t.motor.gorunur(true);
-  assert.equal(t.bekleyen(), 1, "aynı bildirim ikinci kare açmaz");
-});
-
-test("sakin akış: imleç sabit hızla sağa akar, uçta baştan başlar ve tur sayılır; kare başına tek bildirim", () => {
-  const t = kur();
-  t.motor.gorunur(true);
-  const ilk = t.motor.durum().konum;
-  t.ilerle(1600);
-  const d = t.motor.durum();
-  assert.ok(Math.abs(d.konum - (ilk + 0.16)) < 1e-9, `1,6 sn → +0,16: ${d.konum}`);
-  assert.equal(d.adim, 13);
-  // kare kare: konum hiç geri gitmez, adım atlamaz
-  const konumlar = t.bildirimler.map((b) => b.konum);
-  for (let i = 1; i < konumlar.length; i++) assert.ok(konumlar[i] > konumlar[i - 1] && konumlar[i] - konumlar[i - 1] < 0.002, `kare ${i}`);
-  assert.equal(t.bildirimler.length, 1 + 100, "görünür bildirimi + 100 kare");
-  // tur sonu
-  t.ilerle(3200);
-  assert.deepEqual(t.turlar, [1]);
-  assert.ok(t.motor.durum().konum < 0.01, `baştan: ${t.motor.durum().konum}`);
-  assert.equal(t.motor.durum().tur, 1);
-  t.ilerle(10000);
-  assert.deepEqual(t.turlar, [1, 2]);
-});
-
-test("ekrandan çıkınca ve duraklatınca zaman donar; dönünce kaldığı yerden sürer; arka plandaki süre atlanmaz", () => {
-  const t = kur();
-  t.motor.gorunur(true);
-  t.ilerle(800);
-  const once = t.motor.durum().konum;
-  t.motor.gorunur(false);
-  assert.equal(t.bekleyen(), 0, "kare bırakıldı");
-  t.ilerle(5000);
-  assert.equal(t.motor.durum().konum, once);
-  t.motor.gorunur(true);
-  t.ilerle(16);
-  assert.ok(t.motor.durum().konum - once < 0.002, "aradaki 5 sn sayılmadı");
-  // duraklat
-  t.motor.dugme();
-  assert.equal(t.motor.durum().oynuyor, false);
-  assert.equal(t.bekleyen(), 0);
-  const duran = t.motor.durum().konum;
-  t.ilerle(3000);
-  assert.equal(t.motor.durum().konum, duran);
-  t.motor.dugme();
-  assert.equal(t.motor.durum().oynuyor, true);
-  // sekme arkadayken biriken süre tek karede en çok 100 ms sayılır
-  t.atla(60000);
-  t.ilerle(16);
-  assert.ok(t.motor.durum().konum - duran < 0.02, `sıçrama yok: ${t.motor.durum().konum - duran}`);
-});
-
-test("tarama: imleç kullanıcının konumuna HEMEN sabitlenir; bırakılınca 1,2 sn bekler, akış o konumdan sürer", () => {
-  assert.equal(TUTMA_MS, 1200);
-  const t = kur();
-  t.motor.gorunur(true);
-  t.ilerle(400);
-  t.motor.tara(0.21);
-  assert.deepEqual([t.motor.durum().konum, t.motor.durum().adim, t.motor.durum().elde], [0.21, 4, true], "aynı çağrıda, kare beklemeden");
-  assert.equal(t.bekleyen(), 0, "eldeyken kare istenmez");
-  t.ilerle(4000);
-  assert.equal(t.motor.durum().konum, 0.21, "kullanıcı tutarken akış imleci götürmez");
-  const adet = t.bildirimler.length;
-  t.motor.tara(0.21);
-  assert.equal(t.bildirimler.length, adet, "aynı konum yeniden bildirilmez");
-  t.motor.tara(-3); assert.equal(t.motor.durum().konum, 0);
-  t.motor.tara(7); assert.deepEqual([t.motor.durum().konum, t.motor.durum().adim], [1, 19], "uçlar sıkıştırılır");
-  t.motor.tara(0.6);
-  t.motor.birak();
-  assert.equal(t.motor.durum().elde, false);
-  t.ilerle(TUTMA_MS - 32);
-  assert.equal(t.motor.durum().konum, 0.6, "tutma süresince yerinde");
-  t.ilerle(64);
-  const sonra = t.motor.durum().konum;
-  assert.ok(sonra >= 0.6 && sonra < 0.61, `akış bırakılan konumdan sürer, geri sıçramaz: ${sonra}`);
-  t.ilerle(1000);
-  assert.ok(Math.abs(t.motor.durum().konum - sonra - 0.1) < 0.005);
-  // tutma sırasında yeniden dokunma: sayaç baştan
-  t.motor.tara(0.3); t.motor.birak(); t.ilerle(800); t.motor.tara(0.32); t.motor.birak(); t.ilerle(800);
-  assert.equal(t.motor.durum().konum, 0.32);
-});
-
-test("duraklatılmışken tarama çalışır; bırakılan imleç yerinde kalır, oynatınca oradan akar", () => {
-  const t = kur();
-  t.motor.gorunur(true);
-  t.motor.dugme();
-  t.motor.tara(0.4); t.motor.birak();
-  t.ilerle(5000);
-  assert.deepEqual([t.motor.durum().konum, t.motor.durum().oynuyor], [0.4, false]);
-  t.motor.dugme();
-  t.ilerle(TUTMA_MS + 500);
-  assert.ok(t.motor.durum().konum > 0.4 && t.motor.durum().konum < 0.46);
-});
-
-test("klavye: oklar adım adım gezer, sayfa ve uç tuşları çalışır; işlenmeyen tuş sayfaya bırakılır", () => {
-  const t = kur();
-  t.motor.gorunur(true);
-  assert.equal(t.motor.tus("ArrowRight"), true);
-  assert.deepEqual([t.motor.durum().adim, t.motor.durum().konum, t.motor.durum().elde], [11, 0.575, true], "adımın ortasına");
-  t.motor.tus("ArrowLeft"); t.motor.tus("ArrowLeft");
-  assert.equal(t.motor.durum().adim, 9);
-  t.motor.tus("PageUp"); assert.equal(t.motor.durum().adim, 14);
-  t.motor.tus("PageDown"); t.motor.tus("PageDown"); assert.equal(t.motor.durum().adim, 4);
-  t.motor.tus("Home"); assert.equal(t.motor.durum().adim, 0);
-  t.motor.tus("ArrowLeft"); assert.equal(t.motor.durum().adim, 0, "uçta durur");
-  t.motor.tus("End"); assert.equal(t.motor.durum().adim, 19);
-  t.motor.tus("ArrowUp"); assert.equal(t.motor.durum().adim, 19);
-  for (const ad of ["a", "Tab", "Enter", " "]) assert.equal(t.motor.tus(ad), false, ad);
-  t.ilerle(3000);
-  assert.equal(t.motor.durum().adim, 19, "odak grafikteyken akış imleci götürmez");
-  assert.equal(t.motor.tus("Escape"), true, "tutuşu bırakır");
-  assert.equal(t.motor.durum().elde, false);
-  assert.equal(t.motor.tus("Escape"), false);
-});
-
-test("hareket azaltma: hiç kare istenmez, imleç odak adımında durur; tarama ve klavye yine çalışır", () => {
-  const t = kur();
-  t.motor.hareketAzalt(true);
-  t.motor.gorunur(true);
-  assert.equal(t.bekleyen(), 0);
-  assert.deepEqual(t.motor.durum(), { ...ilkDurum(DUZ), hareket: false });
-  t.ilerle(20000);
-  assert.equal(t.bekleyen(), 0);
-  assert.equal(t.motor.durum().adim, 10);
-  t.motor.tara(0.9);
-  assert.equal(t.motor.durum().adim, 18);
-  t.motor.birak();
-  assert.equal(t.motor.durum().adim, 10, "bırakınca odağa döner (sayacak kare yok)");
-  t.motor.tus("ArrowRight");
-  assert.equal(t.motor.durum().adim, 11);
-  t.motor.hareketAzalt(false);
-  assert.equal(t.motor.durum().hareket, true);
-});
-
-test("zaman eğrisi: akış geceyi hızlı geçer; bırakılan imleç eğrinin tersiyle aynı konumdan sürer", () => {
-  const kare = (u: number) => u * u;
-  const t = kur({ ...DUZ, zaman: kare });
-  t.motor.gorunur(true);
-  assert.ok(Math.abs(t.motor.durum().konum - 0.525) < 1e-5, "açılış konumu eğriden bağımsız");
-  t.motor.tara(0.25); t.motor.birak();
-  t.ilerle(TUTMA_MS + 16);
-  assert.ok(Math.abs(t.motor.durum().konum - 0.25) < 0.003, `sıçrama yok: ${t.motor.durum().konum}`);
-  t.ilerle(1000);
-  assert.ok(Math.abs(t.motor.durum().konum - kare(0.6)) < 0.004, `t = 0,5 + 0,1 → ${t.motor.durum().konum}`);
-  // gerçek tahmin görünümü: üç günün gece dilimleri toplam sürenin küçük parçası
-  const m = tahminModeli();
-  const gece = [[0, 6 / 72], [20 / 72, 30 / 72], [44 / 72, 54 / 72]].reduce((a, [x0, x1]) => {
-    let s = 0;
-    for (let i = 0; i < 2000; i++) { const k = m.zaman!(i / 2000); if (k >= x0 && k < x1) s++; }
-    return a + s / 2000;
-  }, 0);
-  assert.ok(gece < 0.12, `gece payı ${gece}`);
-  for (let i = 1; i <= 200; i++) assert.ok(m.zaman!(i / 200) > m.zaman!((i - 1) / 200), "tekdüze artan");
-});
-
-test("görünüm devri (hero sekmesi): yeni görünümün adımlarıyla en soldan akar; yok edilen motor susar", () => {
-  const t = kur(programModeli());
-  t.motor.gorunur(true);
-  t.motor.tara(0.9);
-  t.motor.sifirla(sapmaModeli(), true);
-  assert.deepEqual([t.motor.durum().konum, t.motor.durum().adim, t.motor.durum().elde], [0, 0, false]);
-  assert.equal(t.bekleyen(), 1, "akış sürer");
-  t.motor.sifirla(tahminModeli());
-  assert.equal(t.motor.durum().adim, tahminModeli().odak, "baştan değilse odak adımı");
-  const adet = t.bildirimler.length;
-  t.motor.yokEt();
-  assert.equal(t.bekleyen(), 0);
-  t.motor.tara(0.5); t.ilerle(500);
-  assert.equal(t.bildirimler.length, adet, "yok edilen motor bildirmez");
-});
-
-test("hero sekme döndürme: kullanıcı seçmediyse her tur sonunda sıradaki sekme; seçtiyse sabit", () => {
-  assert.deepEqual([0, 1, 2].map((s) => sonrakiSekme(s, 3, false)), [1, 2, 0]);
-  assert.deepEqual([0, 1, 2].map((s) => sonrakiSekme(s, 3, true)), [null, null, null]);
-});
-
-test("tur süreleri sakin: saat başına en az bir saniye; hiçbir görünüm 30 saniyeyi aşmaz", () => {
-  for (const m of [tahminModeli(), programModeli(), sapmaModeli()]) {
-    assert.ok(m.sure >= 15000 && m.sure <= 30000, `${m.tur}: ${m.sure}`);
-    assert.ok(m.odak >= 0 && m.odak < m.adet && m.sayfa >= 1, m.tur);
+test("açılış: çizim en soldan başlar; hareket azaltmada odak adımında ve duraklamış açılır", () => {
+  for (const mode of ["flow3d", "kgup", "actual"] as const) {
+    const s = createState(mode, false);
+    assert.deepEqual({ ...s }, { mode, isPlaying: true, isolatedLayer: null, phase: "drawing", phaseMs: 0, fadeAlpha: 1, activeIndex: 0, autoCursorPos: 0, kgupHourIdx: 0, kgupPos: 0, hoverActive: false, resumeMs: 0, pulsePhase: 0, lastFrameTime: 0 });
   }
-  assert.ok(programModeli().sure / programModeli().adet >= 1000);
+  const akis = createState("flow3d", true), program = createState("kgup", true), gun = createState("actual", true);
+  assert.deepEqual([akis.activeIndex, akis.autoCursorPos, akis.isPlaying], [NOW_IDX_3D, NOW_IDX_3D, false]);
+  assert.deepEqual([program.kgupHourIdx, program.kgupPos], [7, 7]);
+  assert.deepEqual([gun.activeIndex, gun.autoCursorPos], [28, 28]);
+  assert.deepEqual([odakAdimi("flow3d"), odakAdimi("kgup"), odakAdimi("actual")], [150, 7, 28]);
+  // derleme kabuğu ve ilk kare: şerit görünümün odak adımını okur
+  for (const m of [tahminModeli(), programModeli(), sapmaModeli()]) {
+    assert.deepEqual(ilkDurum(m), { adim: m.odak, oynuyor: true, hareket: true, vurgu: null });
+    assert.equal(m.odak, odakAdimi(m.veri.mode));
+  }
+});
+
+test("çizim süreleri: akış ≈ 9,5 sn, üretim programı ≈ 7,2 sn, uzlaştırma günü ≈ 7,7 sn; sabit hız, kare hızından bağımsız", () => {
+  assert.deepEqual({ ...SPEED }, { flow3d: 30, actual: 7.8, kgup: 1.95 });
+  assert.deepEqual([HOLD_MS, FADE_MS, RESUME_MS, KGUP_LAST], [2400, 380, 1200, 14]);
+  const beklenen = { flow3d: 9.6, kgup: 7.18, actual: 7.69 } as const;
+  for (const mode of ["flow3d", "kgup", "actual"] as const) {
+    const s = createState(mode, false), t = saat(s), bas = t.an();
+    t.kos(20000, () => s.phase === "hold");
+    const sn = (t.an() - bas) / 1000;
+    assert.ok(Math.abs(sn - beklenen[mode]) < 0.08, `${mode}: ${sn.toFixed(2)} sn`);
+    assert.equal(s.fadeAlpha, 1);
+    if (mode === "kgup") assert.deepEqual([s.kgupPos, s.kgupHourIdx], [14, 14]); else assert.deepEqual([s.autoCursorPos, s.activeIndex], [N[mode] - 1, N[mode] - 1]);
+  }
+  // sabit hız: bir saniyede akışta 30 nokta, programda 1,95 saat; etkin adım konumun yuvarlanmışıdır
+  const s = createState("flow3d", false), t = saat(s);
+  t.kos(1000);
+  assert.ok(Math.abs(s.autoCursorPos - 30) < 0.6, String(s.autoCursorPos));
+  assert.equal(s.activeIndex, Math.round(s.autoCursorPos));
+  // 30 kare/sn'de de aynı sürede aynı yere varır
+  const yavas = createState("flow3d", false);
+  for (let an = 1000, i = 0; i <= 30; i++, an += 1000 / 30) advance(yavas, an, 289, false);
+  assert.ok(Math.abs(yavas.autoCursorPos - 30) < 0.6, String(yavas.autoCursorPos));
+});
+
+test("tur: sağ uçta 2400 ms tam dolu bekler → 380 ms'de söner → en soldan yeniden çizilir; tur bir kez bildirilir", () => {
+  for (const mode of ["flow3d", "kgup", "actual"] as const) {
+    const s = createState(mode, false), t = saat(s);
+    assert.equal(t.kos(20000, () => s.phase === "hold"), 0);
+    // bekleme: konum ve açıklık sabit
+    const bekle = t.an();
+    assert.equal(t.kos(5000, () => s.phase === "fadeout"), 0);
+    assert.ok(Math.abs(t.an() - bekle - HOLD_MS) <= KARE + 1, `${mode}: bekleme ${(t.an() - bekle).toFixed(0)} ms`);
+    assert.equal(s.fadeAlpha, 1);
+    // sönme: açıklık her karede azalır
+    let onceki = 1, turlar = 0;
+    const sonme = t.an();
+    while (s.phase === "fadeout") {
+      turlar += t.kos(KARE);
+      if (s.phase === "fadeout") { assert.ok(s.fadeAlpha < onceki && s.fadeAlpha >= 0, `${mode}: ${s.fadeAlpha}`); onceki = s.fadeAlpha; }
+    }
+    assert.ok(Math.abs(t.an() - sonme - FADE_MS) <= KARE + 1, `${mode}: sönme ${(t.an() - sonme).toFixed(0)} ms`);
+    assert.equal(turlar, 1, "tur bir kez biter");
+    assert.deepEqual([s.phase, s.phaseMs, s.fadeAlpha, s.activeIndex, s.autoCursorPos, s.kgupHourIdx, s.kgupPos], ["drawing", 0, 1, 0, 0, 0, 0], `${mode}: soldan yeniden`);
+    assert.equal(t.kos(1000), 0);
+    assert.ok(mode === "kgup" ? s.kgupPos > 1.5 : s.autoCursorPos > 6, "yeni tur akıyor");
+  }
+});
+
+test("arka plan: uzun kare aralığı atlanmaz, en çok 50 ms sayılır; saat sıfırlanınca ilk kare 16 ms'dir", () => {
+  const s = createState("flow3d", false), t = saat(s);
+  t.kos(500);
+  const once = s.autoCursorPos;
+  t.atla(60000);
+  t.kos(KARE);
+  assert.ok(s.autoCursorPos - once <= 0.05 * 30 + 1e-9, "bir karede en çok 50 ms ilerler");
+  s.lastFrameTime = 0;   // kanca ekrandan çıkınca saati sıfırlar
+  const yeni = s.autoCursorPos;
+  t.atla(90000);
+  t.kos(KARE);
+  assert.ok(Math.abs(s.autoCursorPos - yeni - 0.016 * 30) < 1e-9, "dönüşte kaldığı yerden, tek kare kadar");
+});
+
+test("tarama: çizim imlecin konumuna HEMEN kilitlenir; bırakılınca 1,2 sn bekler ve akış o konumdan sürer", () => {
+  const s = createState("flow3d", false), t = saat(s);
+  t.kos(2000);
+  handlePointer(s, 0.6, 289);
+  assert.deepEqual([s.hoverActive, s.activeIndex, s.autoCursorPos], [true, Math.round(0.6 * 288), Math.round(0.6 * 288)]);
+  t.kos(3000);
+  assert.equal(s.autoCursorPos, 173, "tutulurken akmaz");
+  const nefes = s.pulsePhase;
+  t.kos(500);
+  assert.ok(s.pulsePhase > nefes, "öncü nokta tutulurken de nefes alır");
+  handleLeave(s);
+  assert.equal(s.resumeMs, RESUME_MS);
+  t.kos(1100);
+  assert.deepEqual([s.hoverActive, s.autoCursorPos], [true, 173], "1,2 sn dolmadan akış başlamaz");
+  t.kos(200);
+  assert.equal(s.hoverActive, false);
+  t.kos(1000);
+  assert.ok(s.autoCursorPos > 173 + 31 && s.autoCursorPos < 173 + 37, `kaldığı yerden (≈ 1,1 sn akış): ${s.autoCursorPos}`);
+  // bekleme süresi içinde yeniden tutulursa sayaç iptal olur
+  handleLeave(s); handlePointer(s, 0.2, 289); handleLeave(s);
+  handlePointer(s, 0.25, 289);
+  assert.equal(s.resumeMs, 0);
+  t.kos(3000);
+  assert.deepEqual([s.hoverActive, s.activeIndex], [true, 72]);
+  // uçlar ve sınır dışı oran
+  handlePointer(s, -3, 289); assert.equal(s.activeIndex, 0);
+  handlePointer(s, 7, 289); assert.equal(s.activeIndex, 288);
+  // tutulmayan imlecin bırakılması bir şey değiştirmez
+  const bos = createState("actual", false);
+  handleLeave(bos);
+  assert.deepEqual([bos.hoverActive, bos.resumeMs], [false, 0]);
+});
+
+test("tarama bekleme ve sönme anında: grafik tam açıklığa döner ve çizim evresine geçer; programda saat başına oturur", () => {
+  const s = createState("actual", false), t = saat(s);
+  t.kos(20000, () => s.phase === "fadeout" && s.fadeAlpha < 0.6);
+  assert.equal(s.phase, "fadeout");
+  handlePointer(s, 0.5, 61);
+  assert.deepEqual([s.phase, s.phaseMs, s.fadeAlpha, s.activeIndex], ["drawing", 0, 1, 30]);
+  const p = createState("kgup", false);
+  handlePointer(p, 0.5, 61);
+  assert.deepEqual([p.kgupPos, p.kgupHourIdx], [7, 7]);
+  handlePointer(p, 0.52, 61);
+  assert.deepEqual([Number(p.kgupPos.toFixed(2)), p.kgupHourIdx], [7.28, 7], "konum süreklidir, okunan saat tamdır");
+  handlePointer(p, 2, 61);
+  assert.deepEqual([p.kgupPos, p.kgupHourIdx], [14, 14]);
+  assert.equal(activeStep(p, 61), 14);
+  assert.equal(activeStep(s, 61), 30);
+});
+
+test("duraklatma: konum donar, öncü nokta nefes almayı sürdürür; oynatınca kaldığı yerden akar", () => {
+  const s = createState("kgup", false), t = saat(s);
+  t.kos(2000);
+  s.isPlaying = false;
+  const [konum, nefes] = [s.kgupPos, s.pulsePhase];
+  assert.equal(t.kos(5000), 0);
+  assert.equal(s.kgupPos, konum);
+  assert.ok(s.pulsePhase > nefes + 15, "nabız 3,4 rad/sn");
+  s.isPlaying = true;
+  t.kos(1000);
+  assert.ok(Math.abs(s.kgupPos - konum - 1.95) < 0.05);
+});
+
+test("klavye: oklar akışı duraklatır ve adım adım gezer (akışta saat başı, günde çeyrek, programda saat); işlenmeyen tuş sayfaya kalır", () => {
+  const s = createState("flow3d", false), t = saat(s);
+  t.kos(1000);
+  const bas = s.activeIndex;
+  assert.equal(handleKey(s, "ArrowRight", 289), true);
+  assert.deepEqual([s.isPlaying, s.activeIndex, s.autoCursorPos, s.phase, s.fadeAlpha], [false, bas + 4, bas + 4, "drawing", 1]);
+  handleKey(s, "ArrowLeft", 289); handleKey(s, "ArrowLeft", 289);
+  assert.equal(s.activeIndex, bas - 4);
+  handleKey(s, "Home", 289); assert.equal(s.activeIndex, 0);
+  handleKey(s, "ArrowLeft", 289); assert.equal(s.activeIndex, 0, "uçta durur");
+  handleKey(s, "End", 289); assert.equal(s.activeIndex, 288);
+  handleKey(s, "ArrowRight", 289); assert.equal(s.activeIndex, 288);
+  t.kos(3000);
+  assert.equal(s.activeIndex, 288, "duraklatılmışken akmaz, tur bitmez");
+  const gun = createState("actual", false);
+  handleKey(gun, "ArrowRight", 61); handleKey(gun, "ArrowRight", 61);
+  assert.equal(gun.activeIndex, 2);
+  const program = createState("kgup", false);
+  handleKey(program, "ArrowRight", 61);
+  assert.deepEqual([program.kgupHourIdx, program.kgupPos], [1, 1]);
+  handleKey(program, "End", 61); assert.equal(program.kgupHourIdx, 14);
+  handleKey(program, "Home", 61); assert.equal(program.kgupHourIdx, 0);
+  const dokunulmamis = createState("flow3d", false);
+  for (const tus of ["Tab", "Enter", " ", "a", "ArrowUp", "ArrowDown", "PageDown"]) assert.equal(handleKey(dokunulmamis, tus, 289), false, tus);
+  assert.equal(dokunulmamis.isPlaying, true, "işlenmeyen tuş akışı duraklatmaz");
+});
+
+test("klavye odağı: imleç bulunduğu adımda kilitlenir; odak çıkınca akış sürer", () => {
+  const s = createState("flow3d", false), t = saat(s);
+  t.kos(1500);
+  const adim = s.activeIndex;
+  handleFocus(s);
+  assert.deepEqual([s.hoverActive, s.autoCursorPos], [true, adim]);
+  t.kos(2000);
+  assert.equal(s.activeIndex, adim);
+  handleLeave(s);
+  t.kos(RESUME_MS + 100);
+  assert.equal(s.hoverActive, false);
+  const p = createState("kgup", false), tp = saat(p);
+  tp.kos(20000, () => p.phase === "fadeout");
+  handleFocus(p);
+  assert.deepEqual([p.phase, p.fadeAlpha, p.kgupPos], ["drawing", 1, 14]);
+});
+
+test("hareket azaltma: hiç ilerlemez (grafik ilk kareden tam dolu ve sabit); tarama ve klavye yine çalışır, kilit hemen kalkar", () => {
+  const s = createState("flow3d", true), t = saat(s, true);
+  s.isPlaying = true;   // tercih açıkken oynat denense bile
+  assert.equal(t.kos(30000), 0);
+  assert.deepEqual([s.activeIndex, s.autoCursorPos, s.phase, s.fadeAlpha], [NOW_IDX_3D, NOW_IDX_3D, "drawing", 1]);
+  handlePointer(s, 0.25, 289);
+  assert.equal(s.activeIndex, 72);
+  handleLeave(s, true);
+  assert.deepEqual([s.hoverActive, s.resumeMs, s.activeIndex], [false, 0, 72], "kare akmadığı için bekleme sayacı kurulmaz");
+  assert.equal(handleKey(s, "ArrowRight", 289), true);
+  assert.equal(s.activeIndex, 76);
+});
+
+test("görünüm devri (hero sekmesi): yeni görünüm en soldan çizilir; vurgu ve tutuş sıfırlanır; sekme döndürme kuralı", () => {
+  const s = createState("flow3d", false), t = saat(s);
+  t.kos(4000);
+  s.isolatedLayer = "band";
+  handlePointer(s, 0.9, 289);
+  setMode(s, "kgup", false);
+  assert.deepEqual([s.mode, s.activeIndex, s.autoCursorPos, s.kgupHourIdx, s.kgupPos, s.phase, s.fadeAlpha, s.hoverActive, s.isolatedLayer], ["kgup", 0, 0, 0, 0, "drawing", 1, false, null]);
+  t.kos(1000);
+  assert.ok(s.kgupPos > 1.8 && s.kgupPos < 2.1);
+  setMode(s, "actual", true);
+  assert.deepEqual([s.activeIndex, s.kgupHourIdx], [28, 7]);
+  assert.deepEqual([sonrakiSekme(0, 3, false), sonrakiSekme(1, 3, false), sonrakiSekme(2, 3, false)], [1, 2, 0]);
+  assert.equal(sonrakiSekme(1, 3, true), null, "kullanıcı sekme seçtiyse konsol o sekmede kalır");
+});
+
+test("saf modül: tarayıcı nesnesi, React ve ikinci zamanlayıcı yok; durum alanları kaynakla aynı adlarda", () => {
+  const kod = readFileSync(new URL("../../src/features/vitrin/grafikler/oynatma.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(kod, /window\.|document\.|requestAnimationFrame|from "react"|setTimeout|setInterval|Date\.now|performance\./);
+  for (const alan of ["isPlaying", "isolatedLayer", "phase", "phaseMs", "fadeAlpha", "activeIndex", "autoCursorPos", "kgupHourIdx", "kgupPos", "hoverActive", "pulsePhase", "lastFrameTime"]) assert.match(kod, new RegExp(`\\b${alan}: `), alan);
+  assert.match(kod, /const dt = state\.lastFrameTime \? Math\.min\(0\.05, \(ts - state\.lastFrameTime\) \/ 1000\) : 0\.016;/);
+  assert.match(kod, /state\.pulsePhase \+= dt \* 3\.4;/);
+  assert.match(kod, /state\.fadeAlpha = Math\.max\(0, 1 - state\.phaseMs \/ FADE_MS\);/);
 });

@@ -241,14 +241,26 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   karşılaştırma tablosu (`.vt-matris`; mobilde yana kayar, ilk sütun ve grup adı yapışık). Fiyat rakamı yazılmaz («Teklifle» / «Görüşelim»);
   seçim başvuru formuna adresle taşınır (`/#basla?paket=…&api=1`), sayfa ağ isteği yapmaz. Üst çubuk üç açılır panel taşır: 1215 px altında
   menü aralığı sıkışır ve çağrı kısa adına döner (1024–1440 arası her 4 px'te ölçüldü). Bekçi: `web/test/vitrin/fiyatlandirma.test.ts`.
-- **Vitrin canlı grafikleri — tuval motoru (30.12.2026, dal `f2-vitrin-canli-grafik`):** hero konsolunun üç sekmesi ve üç ürün panosu tek
-  bir `<canvas>` motoruyla çizilir (`web/src/features/vitrin/grafikler/`; dış kütüphane yok). Katmanlar: `temsiliVeri.ts` (saatlik model +
-  saat ortalamasını koruyan on beş dakikalık doku), `gorunum.ts` (üç model, 0–1 konum ekseni), `oynatma.ts` (saf imleç motoru: sakin akış,
-  kullanıcıya sabitleme, 1,2 sn tutma), `cizim.ts` (saf çizici: `zeminCiz` grafiğin tamamı, `imlecCiz` her karede imleç + zaman hapı),
-  `useCanliOynatma.ts` (cihaz piksel oranı, arka tuval, React yalnız adım değişince). Bu yüzeyde ESKİ SVG kuralları geçerli değildir
-  («kenarsız bant», «alanı sıfıra demirleme / gradyan yasağı», «saatlik pürüzsüz eğri / kalın sütun»): aralık dolgu + keskin sınır çizgisiyle,
-  eğrinin altı tabana eriyen ışıkla, program duvarsız platoyla, sapma sıfır eksenli çubukla çizilir. Renkler `--vt-t-*` jetonlarıyla aynı
-  değerdir (çizici ile CSS'i `tasarim.test.ts` eşler): kehribar YALNIZ gerçekleşen, mavi tahmin / program / aralık, yeşil ve kırmızı yalnız
-  sapma çubuğu. Tuval süs sayılır (`aria-hidden`); anlam şeritte ve kaydırıcının değer metnindedir. Derleme kabuğunda tuval boştur, ilk
-  betik karesinde dolar (şerit kabukta doludur). Panel ve platform grafikleri bu kalıbı KULLANMAZ (onlar `grafik/rapor.ts` kurucusuyla).
+- **Vitrin canlı grafikleri — koyu terminal tuval motoru (31.12.2026, dal `f2-vitrin-canli-grafik`):** hero konsolunun üç sekmesi ve üç
+  ürün panosu tek bir `<canvas>` motoruyla çizilir (`web/src/features/vitrin/grafikler/`; dış kütüphane yok). Motor, ürün sahibinin verdiği
+  referans telemetri tuvalinin koyu terminal görünümünün (`THEMES.dark`) BİREBİR taşınmasıdır; taşınan işlev ve alan adları kaynakla aynıdır
+  (`cloudNoise`, `buildDayPoint`, `attachHourlyBlocks`, `computeMonotoneTangents`, `traceMonotoneCurve`, `evalMonotoneY`, `renderFrame`,
+  `drawLeadingDot`, `sampleContinuousY`, `revealX`, `lastKpiSig`). Açık tema ve tema anahtarı YOKTUR. Katmanlar: `temsiliVeri.ts` (üç veri
+  seti: akış 289 nokta, «Şimdi» = Bugün 13:30; teslim günü ve uzlaştırma günü 05:00–20:00), `olcek.ts` (Fritsch–Carlson monoton kübik eğri),
+  `gorunum.ts` (şerit okuması: etkin an + rozet + dört ölçüm), `oynatma.ts` (saf durum makinesi: çizim → 2400 ms bekleme → 380 ms sönme →
+  soldan yeniden; hız 30 nokta/sn, 7,8 nokta/sn, 1,95 saat/sn), `cizim.ts` (saf çizici), `useCanliOynatma.ts` (saf rAF döngüsü, cihaz piksel
+  oranı ≤ 3, React yalnız `lastKpiSig` değişince).
+  **SIFIR ÖN-ÇİZİM:** tuvalde yalnız yatay ızgara, Y ekseni ve (programda) EAK tavanı sabittir; veri katmanlarının tamamı öncü noktanın
+  konumunda kırpılır (`ctx.rect(0, 0, revealX, cssH); ctx.clip()`), noktanın sağında silüet yoktur. Hareket azaltmada grafik ilk kareden tam
+  dolu ve sabittir. Fare / parmak / klavye odağı çizimi kullanıcının konumuna kilitler; bırakılınca 1,2 sn sonra akış kaldığı yerden sürer.
+  Görünümler: akışta noktalı açık gökyüzü + kehribar alan ve 1,35 px çizgi + kenarsız %22 şerit ve 2,1 px tahmin + «Şimdi» yarığı;
+  programda monoton 2,4 px eğri + ışık + şerit + saatlik düğümler + EAK kesikli çizgi ve rozet; uzlaştırma gününde fazla / eksik bölgeleri
+  ve duvarsız 2,2 px yuvarlak uçlu saat platoları, çift öncü nokta. Görünür metinde iç terim yok: «Tahmin», «Kötümser–iyimser».
+  Renkler `--vt-t-*` jetonlarıyla aynı değerdir (çizici ile CSS'i `tasarim.test.ts` eşler): kehribar YALNIZ gerçekleşen, mavi tahmin /
+  program / aralık, yeşil ve gül yalnız sapma, soluk sarı yalnız açık gökyüzü yayı. Referanstan bilinçli üç sapma: EAK rozeti tuvalin sağ
+  kenarına sıkıştırılır (kaynakta 520 px altında taşıyordu), dar tuvalde sol boşluk 40 px'tir (tavan etiketi kırpılmasın) ve tuval kabının
+  gerçek genişliğinde çizilir (280 px alt sınırı dar telefonda görüntüyü sıkıştırıyordu). Kaynaktaki «basamak görünümü», «tekrar çiz» ve
+  CSS nabız noktası taşınmadı (vitrinde CSS canlandırması yasak: `hiz.test.ts`). Üç hero sekmesinde tuval yüksekliği aynıdır (300 / 264 px).
+  Tuval süs sayılır (`aria-hidden`); anlam şeritte ve kaydırıcının değer metnindedir. Derleme kabuğunda tuval boştur, ilk betik karesinde
+  dolar (şerit kabukta doludur). Panel ve platform grafikleri bu kalıbı KULLANMAZ (onlar `grafik/rapor.ts` kurucusuyla).
   Bekçi: `web/test/vitrin/grafik-{veri,olcek,oynatma,bilesen}.test.ts` (çizim, çağrı kaydeden sahte bağlamla sınanır).

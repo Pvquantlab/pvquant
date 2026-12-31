@@ -1,123 +1,144 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from "react";
-import { ilkDurum, oynatmaMotoru, type Motor, type OynatmaDurumu } from "./oynatma";
-import { imlecCiz, kutu, zeminCiz, type Seri } from "./cizim";
+import { activeStep, advance, createState, handleFocus, handleKey, handleLeave, handlePointer, ilkDurum, setMode, type Layer, type OynatmaDurumu, type State } from "./oynatma";
+import { activePoint, padOf, renderFrame } from "./cizim";
 import type { GorunumModeli } from "./gorunum";
 
-/** Canlı grafik kancası: saf motoru (oynatma.ts) ve saf çiziciyi (cizim.ts) tarayıcıya bağlar.
- *   - tuval cihaz piksel oranında boyutlanır (HiDPI'de keskin); boyut değişince yeniden çizilir (ResizeObserver);
- *   - grafiğin tamamı bir kez arka tuvale çizilir; her karede yalnız o görüntü ve imleç katmanı basılır (60 kare/sn);
- *   - React durumu yalnız ADIM değişince güncellenir (şerit ve ekran okuyucu); kare başına yeniden çizim React'ten geçmez;
- *   - IntersectionObserver: ekrandayken akar; requestAnimationFrame tek saattir (CSS canlandırması yok);
- *   - prefers-reduced-motion ve yazdırma: kare istenmez, imleç odak adımında durur;
- *   - fare üstündeyken, parmak basılıyken ya da klavye odağındayken imleç kullanıcıya sabitlenir.
+/** Canlı grafik kancası: saf durum makinesini (oynatma.ts) ve saf çiziciyi (cizim.ts) tarayıcıya bağlar.
+ *   - tuval cihaz piksel oranında boyutlanır (en çok 3; HiDPI'de keskin), boyut değişince yeniden ölçülür (ResizeObserver);
+ *   - canlandırma saf requestAnimationFrame döngüsüdür: her karede durum ilerler ve tuvalin TAMAMI yeniden çizilir (60 kare/sn);
+ *   - React durumu / üst şeridin DOM'u yalnız zaman damgası ya da değer GERÇEKTEN değişince güncellenir (`lastKpiSig`);
+ *     kare başına yeniden çizim React'ten geçmez;
+ *   - IntersectionObserver: döngü yalnız ekrandayken çalışır (işlemci ve pil harcamaz), dönünce kaldığı yerden sürer;
+ *   - prefers-reduced-motion ve yazdırma: kare istenmez; grafik ilk kareden tam dolu ve sabittir, tarama yine çalışır;
+ *   - fare üstündeyken, parmak basılıyken ya da klavye odağındayken çizim kullanıcının konumuna kilitlenir.
  *  Sunucuda etki çalışmaz: şerit görünümün açılış durumunu (odak adımı) okur, tuval tarayıcıda ilk yerleşimde dolar. */
 export interface CanliAyar {
   model: GorunumModeli;
-  dongu?: (tur: number) => void;
+  /** Bir tur bitti (sönme tamamlandı). true dönerse görünüm değişiyordur: bu karede eski görünüm yeniden çizilmez. */
+  dongu?: () => boolean;
 }
 
 export function useCanliOynatma(ayar: CanliAyar) {
   // durum, ait olduğu görünümle saklanır: görünüm değiştiği karede (motor devralmadan) eski adım yeni görünümde okunmaz
   const [kayit, setKayit] = useState<{ model: GorunumModeli; durum: OynatmaDurumu }>(() => ({ model: ayar.model, durum: ilkDurum(ayar.model) }));
-  const durum = kayit.model === ayar.model ? kayit.durum : { ...kayit.durum, konum: 0, adim: 0, elde: false };
+  const durum = kayit.model === ayar.model ? kayit.durum : { ...kayit.durum, adim: 0, vurgu: null };
   const alan = useRef<HTMLDivElement>(null);
   const tuval = useRef<HTMLCanvasElement>(null);
-  const motor = useRef<Motor | null>(null);
   const guncel = useRef(ayar);
-  const cizim = useRef<{ zemin: HTMLCanvasElement | null; anahtar: string; vurgu: Seri | null; konum: number; son: OynatmaDurumu | null }>({ zemin: null, anahtar: "", vurgu: null, konum: 0, son: null });
-  const parmak = useRef(false);
+  const ic = useRef<{ state: State | null; cssW: number; cssH: number; kare: number | null; gorunur: boolean; azalt: boolean; lastKpiSig: string; parmak: boolean }>(
+    { state: null, cssW: 0, cssH: 0, kare: null, gorunur: false, azalt: false, lastKpiSig: "", parmak: false });
   const ilkModel = useRef(ayar.model);
   useLayoutEffect(() => { guncel.current = ayar; });
 
   const sabit = useMemo(() => {
-    /** Tuvali boya: arka tuval (grafiğin tamamı) yalnız boyut, görünüm ya da vurgu değişince yenilenir. */
-    const boya = () => {
-      const t = tuval.current, c = t?.getContext("2d"), kap = alan.current, s = cizim.current;
+    const s = ic.current;
+    /** Tuvali kabına ve cihaz piksel oranına göre ölç. */
+    const olc = () => {
+      const t = tuval.current, c = t?.getContext("2d"), kap = alan.current;
       if (!t || !c || !kap) return;
-      const w = kap.clientWidth, h = kap.clientHeight, oran = window.devicePixelRatio || 1, model = guncel.current.model;
-      if (w === 0 || h === 0) return;
-      const anahtar = `${model.tur}|${w}|${h}|${oran}|${s.vurgu}`;
-      if (anahtar !== s.anahtar) {
-        t.width = Math.round(w * oran); t.height = Math.round(h * oran);
-        s.zemin ??= document.createElement("canvas");
-        s.zemin.width = t.width; s.zemin.height = t.height;
-        const z = s.zemin.getContext("2d");
-        if (!z) return;
-        z.setTransform(oran, 0, 0, oran, 0, 0);
-        zeminCiz(z, model, { w, h }, s.vurgu);
-        s.anahtar = anahtar;
-      }
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, t.width, t.height);
-      if (s.zemin) c.drawImage(s.zemin, 0, 0);
-      c.setTransform(oran, 0, 0, oran, 0, 0);
-      imlecCiz(c, model, { w, h }, s.konum);
+      const kutu = kap.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+      // tuval kabının GERÇEK ölçüsünde çizilir (alt sınır yalnız sıfır boyutu önler): dar telefonda görüntü sıkıştırılmaz
+      s.cssW = Math.max(160, Math.floor(kutu.width)); s.cssH = Math.max(160, Math.floor(kutu.height));
+      const w = Math.floor(s.cssW * dpr), h = Math.floor(s.cssH * dpr);
+      if (t.width !== w || t.height !== h) { t.width = w; t.height = h; }
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    /** Motorun her bildirimi: tuval hemen boyanır; React yalnız adım ya da denetim durumu değişince haberdar edilir. */
-    const bildir = (d: OynatmaDurumu) => {
-      const s = cizim.current, o = s.son;
-      s.konum = d.konum; s.son = d;
-      boya();
-      if (!o || o.adim !== d.adim || o.oynuyor !== d.oynuyor || o.hareket !== d.hareket) setKayit({ model: guncel.current.model, durum: d });
+    /** Üst şerit: React yalnız imza değişince haberdar edilir. */
+    const bildir = () => {
+      const st = s.state, model = guncel.current.model;
+      if (!st) return;
+      const p = activePoint(model.veri, st);
+      const sig = `${st.mode}:${p.fullLabel}:${p.actual}:${p.forecast}:${p.kgup}:${st.isPlaying}:${s.azalt}:${st.isolatedLayer}`;
+      if (sig === s.lastKpiSig) return;
+      s.lastKpiSig = sig;
+      setKayit({ model, durum: { adim: activeStep(st, model.veri.points.length), oynuyor: st.isPlaying, hareket: !s.azalt, vurgu: st.isolatedLayer } });
     };
-    const konum = (e: PointerEvent<HTMLDivElement>) => {
-      const r = e.currentTarget.getBoundingClientRect(), k = kutu(guncel.current.model, { w: r.width, h: r.height });
-      return (e.clientX - r.left - k.x0) / (k.x1 - k.x0);
+    /** Tek kare çiz (durumu ilerletmeden). */
+    const boya = () => {
+      const c = tuval.current?.getContext("2d"), st = s.state;
+      if (!c || !st || s.cssW === 0) return;
+      renderFrame(c, guncel.current.model.veri, st, s.cssW, s.cssH, s.azalt);
+      bildir();
     };
-    const birak = (e: PointerEvent<HTMLDivElement>) => {
-      if (e.pointerType === "mouse") return;
-      parmak.current = false;
-      motor.current?.birak();
+    const calisiyor = () => s.gorunur && !s.azalt;
+    const kare = (ts: number) => {
+      s.kare = null;
+      const st = s.state;
+      if (!st) return;
+      const bitti = advance(st, ts, guncel.current.model.veri.points.length, s.azalt);
+      if (!(bitti && guncel.current.dongu?.())) boya();
+      planla();
     };
+    function planla() {
+      if (s.kare === null && calisiyor() && s.state) s.kare = requestAnimationFrame(kare);
+    }
+    const durdur = () => {
+      if (s.kare !== null) { cancelAnimationFrame(s.kare); s.kare = null; }
+      if (s.state) s.state.lastFrameTime = 0;
+    };
+    /** Durum döngünün dışında değişti: döngü akmıyorsa (ekran dışı, hareket azaltma) kare elle çizilir. */
+    const sonra = () => { if (s.kare === null) boya(); };
+    const oran = (e: PointerEvent<HTMLDivElement>) => {
+      const kutu = e.currentTarget.getBoundingClientRect(), pad = padOf(guncel.current.model.veri.mode, s.cssW);
+      return Math.max(0, Math.min(1, (e.clientX - kutu.left - pad.left) / (s.cssW - pad.left - pad.right)));
+    };
+    const tara = (e: PointerEvent<HTMLDivElement>) => { if (s.state) { handlePointer(s.state, oran(e), guncel.current.model.veri.points.length); sonra(); } };
+    const birak = () => { if (s.state) { handleLeave(s.state, !calisiyor()); sonra(); } };
     return {
-      alan, tuval, boya, bildir,
-      dugme: () => motor.current?.dugme(),
-      /** Seri vurgusu (gösterge üzerine gelince): yalnız o seri öne çıkar. */
-      vurgula: (seri: Seri | null) => { if (cizim.current.vurgu === seri) return; cizim.current.vurgu = seri; boya(); },
+      alan, tuval, olc, boya, planla, durdur,
+      /** Duraklat / Oynat. */
+      dugme: () => { if (s.state) { s.state.isPlaying = !s.state.isPlaying; sonra(); if (s.kare !== null) bildir(); } },
+      /** Seri vurgusu (şerit ölçümü ya da gösterge üzerine gelince): yalnız o seri tam, ötekiler kısık çizilir. */
+      vurgula: (seri: Layer | null) => { if (s.state && s.state.isolatedLayer !== seri) { s.state.isolatedLayer = seri; sonra(); if (s.kare !== null) bildir(); } },
       olaylar: {
-        onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-          if (e.pointerType !== "mouse") parmak.current = true;
-          motor.current?.tara(konum(e));
+        onPointerDown: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType !== "mouse") s.parmak = true; tara(e); },
+        onPointerMove: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType === "mouse" || s.parmak) tara(e); },
+        onPointerUp: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType !== "mouse") { s.parmak = false; birak(); } },
+        onPointerCancel: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType !== "mouse") { s.parmak = false; birak(); } },
+        onPointerLeave: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType === "mouse") birak(); },
+        onFocus: (e: FocusEvent<HTMLDivElement>) => { if (s.state && e.currentTarget.matches(":focus-visible")) { handleFocus(s.state); sonra(); } },
+        onBlur: birak,
+        onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+          if (!s.state || !handleKey(s.state, e.key, guncel.current.model.veri.points.length)) return;
+          e.preventDefault();
+          sonra();
         },
-        onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
-          if (e.pointerType === "mouse" || parmak.current) motor.current?.tara(konum(e));
-        },
-        onPointerUp: birak,
-        onPointerCancel: birak,
-        onPointerLeave: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType === "mouse") motor.current?.birak(); },
-        onFocus: (e: FocusEvent<HTMLDivElement>) => { if (e.currentTarget.matches(":focus-visible")) motor.current?.tara(cizim.current.konum); },
-        onBlur: () => motor.current?.birak(),
-        onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => { if (motor.current?.tus(e.key)) e.preventDefault(); },
       },
     };
   }, []);
 
   useLayoutEffect(() => {
-    const m = oynatmaMotoru({
-      ...guncel.current.model, bildir: sabit.bildir, dongu: (tur) => guncel.current.dongu?.(tur),
-      ortam: { simdi: () => performance.now(), kareIste: (geri) => requestAnimationFrame(geri), kareIptal: (k) => cancelAnimationFrame(k) },
-    });
-    motor.current = m;
+    const s = ic.current;
     const tercih = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-    const tercihDegisti = () => m.hareketAzalt(tercih?.matches === true);
+    /** Hareket azaltma (ya da yazdırma): grafik tam dolu ve sabit; tercih kalkınca çizim en soldan başlar. */
+    const azalt = (evet: boolean) => {
+      if (s.state && s.azalt === evet) return;
+      s.azalt = evet;
+      const mode = guncel.current.model.veri.mode;
+      if (s.state) { setMode(s.state, mode, evet); s.state.isPlaying = !evet; } else s.state = createState(mode, evet);
+      if (evet) sabit.durdur(); else sabit.planla();
+      sabit.boya();
+    };
+    const tercihDegisti = () => azalt(tercih?.matches === true);
+    sabit.olc();
     tercihDegisti();
     tercih?.addEventListener("change", tercihDegisti);
-    const baski = () => m.hareketAzalt(true);
+    const baski = () => azalt(true);
     window.addEventListener("beforeprint", baski);
     window.addEventListener("afterprint", tercihDegisti);
     const kap = alan.current;
+    const gor = (evet: boolean) => { s.gorunur = evet; if (evet) sabit.planla(); else sabit.durdur(); };
     let gozlemci: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver === "undefined" || !kap) m.gorunur(true);
+    if (typeof IntersectionObserver === "undefined" || !kap) gor(true);
     else {
-      gozlemci = new IntersectionObserver((kayitlar) => m.gorunur(kayitlar[kayitlar.length - 1].isIntersecting), { threshold: 0.2 });
+      gozlemci = new IntersectionObserver((kayitlar) => gor(kayitlar[kayitlar.length - 1].isIntersecting), { threshold: 0.2 });
       gozlemci.observe(kap);
     }
-    const boyut = typeof ResizeObserver === "undefined" || !kap ? null : new ResizeObserver(sabit.boya);
+    const boyut = typeof ResizeObserver === "undefined" || !kap ? null : new ResizeObserver(() => { sabit.olc(); sabit.boya(); });
     if (kap) boyut?.observe(kap);
     // yazı tipi sonradan gelirse tuvaldeki etiketler onunla yeniden çizilir
     let canli = true;
-    void document.fonts?.ready.then(() => { if (canli) { cizim.current.anahtar = ""; sabit.boya(); } });
-    sabit.bildir(m.durum());
+    void document.fonts?.ready.then(() => { if (canli) sabit.boya(); });
     return () => {
       canli = false;
       tercih?.removeEventListener("change", tercihDegisti);
@@ -125,18 +146,22 @@ export function useCanliOynatma(ayar: CanliAyar) {
       window.removeEventListener("afterprint", tercihDegisti);
       gozlemci?.disconnect();
       boyut?.disconnect();
-      m.yokEt();
-      motor.current = null;
+      sabit.durdur();
+      s.state = null;
     };
   }, [sabit]);
 
-  // görünüm değişti (hero sekmesi): motor yeni görünümü devralır, imleç en soldan akar
+  // görünüm değişti (hero sekmesi): yeni görünüm en soldan çizilir
   useLayoutEffect(() => {
     if (ilkModel.current === ayar.model) return;
     ilkModel.current = ayar.model;
-    cizim.current.son = null;
-    motor.current?.sifirla(ayar.model, true);
-  }, [ayar.model]);
+    const s = ic.current;
+    if (!s.state) return;
+    setMode(s.state, ayar.model.veri.mode, s.azalt);
+    s.lastKpiSig = "";
+    sabit.olc();
+    sabit.boya();
+  }, [ayar.model, sabit]);
 
   return { durum, alan: sabit.alan, tuval: sabit.tuval, dugme: sabit.dugme, vurgula: sabit.vurgula, olaylar: sabit.olaylar };
 }
