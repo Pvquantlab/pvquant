@@ -21,6 +21,13 @@ export interface Olcum {
   yon?: FarkYonu;
 }
 export interface Okuma { etiket: string; rozet: string; rozetTonu: "gercek" | "tahmin"; olcumler: readonly Olcum[]; sesli: string }
+/** Özet tablosunun satırları: etkin adımın çevresindeki üç ardışık adım. Pencere eksenin iki ucunda içeride kalır; aynı
+ *  adım iki kez yazılmaz. */
+export function ozetPenceresi(adet: number, merkez: number): number[] {
+  const ilk = Math.max(0, Math.min(adet - 3, merkez - 1));
+  return [ilk, ilk + 1, ilk + 2];
+}
+
 export interface Lejant { katman: Layer; ad: string; ton: Ton }
 
 interface Taban {

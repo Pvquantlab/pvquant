@@ -243,7 +243,7 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   menü aralığı sıkışır ve çağrı kısa adına döner (1024–1440 arası her 4 px'te ölçüldü). Bekçi: `web/test/vitrin/fiyatlandirma.test.ts`.
 - **Vitrin canlı grafikleri — koyu terminal tuval motoru (31.12.2026, dal `f2-vitrin-canli-grafik`):** hero konsolunun üç sekmesi ve üç
   ürün panosu tek bir `<canvas>` motoruyla çizilir (`web/src/features/vitrin/grafikler/`; dış kütüphane yok). Motor, ürün sahibinin verdiği
-  referans telemetri tuvalinin koyu terminal görünümünün (`THEMES.dark`) BİREBİR taşınmasıdır; taşınan işlev ve alan adları kaynakla aynıdır
+  referans telemetri tuvalinin koyu terminal görünümünün (`THEMES.dark`) taşınmasıdır; taşınan işlev ve alan adları kaynakla aynıdır
   (`cloudNoise`, `buildDayPoint`, `attachHourlyBlocks`, `computeMonotoneTangents`, `traceMonotoneCurve`, `evalMonotoneY`, `renderFrame`,
   `drawLeadingDot`, `sampleContinuousY`, `revealX`, `lastKpiSig`). Açık tema ve tema anahtarı YOKTUR. Katmanlar: `temsiliVeri.ts` (üç veri
   seti: akış 289 nokta, «Şimdi» = Bugün 13:30; teslim günü ve uzlaştırma günü 05:00–20:00), `olcek.ts` (Fritsch–Carlson monoton kübik eğri),
@@ -253,9 +253,17 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   **SIFIR ÖN-ÇİZİM:** tuvalde yalnız yatay ızgara, Y ekseni ve (programda) EAK tavanı sabittir; veri katmanlarının tamamı öncü noktanın
   konumunda kırpılır (`ctx.rect(0, 0, revealX, cssH); ctx.clip()`), noktanın sağında silüet yoktur. Hareket azaltmada grafik ilk kareden tam
   dolu ve sabittir. Fare / parmak / klavye odağı çizimi kullanıcının konumuna kilitler; bırakılınca 1,2 sn sonra akış kaldığı yerden sürer.
-  Görünümler: akışta noktalı açık gökyüzü + kehribar alan ve 1,35 px çizgi + kenarsız %22 şerit ve 2,1 px tahmin + «Şimdi» yarığı;
-  programda monoton 2,4 px eğri + ışık + şerit + saatlik düğümler + EAK kesikli çizgi ve rozet; uzlaştırma gününde fazla / eksik bölgeleri
-  ve duvarsız 2,2 px yuvarlak uçlu saat platoları, çift öncü nokta. Görünür metinde iç terim yok: «Tahmin», «Kötümser–iyimser».
+  **BEKLEME PARKI:** çizim sağ uca varınca grafik tam açık kalır, imleç gece sıfırında DURMAZ; 760 ms'de günün anlamlı saatine kayar ve
+  şerit dolu değerlerle bekler (`parkAdimi`: akışta Yarın 13:00, programda Yarın 12:00, uzlaştırma gününde Dün 13:00). Hareket azaltmada
+  okunan adım `odakAdimi`'dir (Bugün 13:30 · Yarın 12:00 · Dün 13:00). Çizim SÜRERKEN şerit öncü noktayı izler: gece saatlerinde sıfır okur.
+  Görünümler: akışta noktalı açık gökyüzü + kehribar alan ve 2,25 px çizgi + ince kenarlı %24 şerit ve 2,4 px tahmin + «Şimdi» yarığı;
+  programda monoton 2,4 px eğri + ışık + ince kenarlı şerit + saatlik düğümler + EAK kesikli çizgi ve rozet; uzlaştırma gününde belirgin
+  fazla / eksik bölgeleri (%42 / %40, üst sınırda 1 px iz) ve duvarsız 2,6 px yuvarlak uçlu saat platoları, çift öncü nokta.
+  **Koyu zemin kalibrasyonu (31.12.2026, ikinci tur):** referansın açıklıkları koyu lacivertte matlaşıyordu; kehribar #FBBF24 (dolgu
+  %28 → %10 → 0: çamur yok), şeridin iki sınırında 1 px rgba(125, 211, 252, .52) kenar, açık gökyüzü %38, ızgara %8, taban çizgisi %26,
+  eksen yazısı #A3B4C8. Teslim gününün öğle zirvesi %78–83 bandındadır (tuvalin üst bandı dolar, EAK tavanıyla ilişki okunur).
+  Akışın son noktası «Yarın · 24:00» okunur (özet tablosunda aynı saat iki kez yazılmaz; pencere `ozetPenceresi`). Gösterge hapları
+  12 px / 4 × 8 px: 496 px panoda dört hap tek satırdadır. Görünür metinde iç terim yok: «Tahmin», «Kötümser–iyimser».
   Renkler `--vt-t-*` jetonlarıyla aynı değerdir (çizici ile CSS'i `tasarim.test.ts` eşler): kehribar YALNIZ gerçekleşen, mavi tahmin /
   program / aralık, yeşil ve gül yalnız sapma, soluk sarı yalnız açık gökyüzü yayı. Referanstan bilinçli üç sapma: EAK rozeti tuvalin sağ
   kenarına sıkıştırılır (kaynakta 520 px altında taşıyordu), dar tuvalde sol boşluk 40 px'tir (tavan etiketi kırpılmasın) ve tuval kabının

@@ -12,8 +12,8 @@
   --vt-cizgi: #E0DDD1; --vt-cizgi-koyu: #CCCED0; --vt-kontrol: #808A9B;
   --vt-turuncu: #B8420B; --vt-turuncu-koyu: #963508; --vt-gunes: #F5A524;
   --vt-tahmin: #1F5FAE; --vt-gercek: #C27803;
-  --vt-t-zemin: #0E1826; --vt-t-cam: rgba(248, 250, 252, .1); --vt-t-yazi: #F1F5F9; --vt-t-soluk: #94A3B8;
-  --vt-t-gercek: #F59E0B; --vt-t-tahmin: #38BDF8; --vt-t-fazla: #34D399; --vt-t-eksik: #FB7185; --vt-t-sinir: #94A3B8; --vt-t-gok: #FDE047;
+  --vt-t-zemin: #0E1826; --vt-t-cam: rgba(248, 250, 252, .1); --vt-t-yazi: #F1F5F9; --vt-t-soluk: #A3B4C8;
+  --vt-t-gercek: #FBBF24; --vt-t-tahmin: #38BDF8; --vt-t-fazla: #34D399; --vt-t-eksik: #FB7185; --vt-t-sinir: #94A3B8; --vt-t-gok: #FDE047;
   --vt-sans: 'IBM Plex Sans', 'IBM Plex Sans Yedek', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --vt-kap: 1168px; --vt-kenar: 24px;
   min-height: 100vh; background: var(--vt-beyaz); color: var(--vt-murekkep);
@@ -199,8 +199,8 @@
 .vt-tim--sinir { border-top-width: 1px; border-radius: 0; border-color: var(--vt-t-sinir); }
 .vt-tim--gok { border-top-style: dotted; border-radius: 0; border-color: var(--vt-t-gok); }
 .vt-tim--fark { width: 12px; height: 10px; border: 0; background: linear-gradient(90deg, var(--vt-t-eksik) 50%, var(--vt-t-fazla) 50%); }
-.vt-tlejant { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--vt-t-cam); }
-.vt-tlejant__oge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid rgba(248, 250, 252, .07); border-radius: 999px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--vt-t-yazi); white-space: nowrap; cursor: default; transition: opacity .18s ease, border-color .15s ease, background-color .15s ease; }
+.vt-tlejant { display: flex; flex-wrap: wrap; gap: 6px 5px; list-style: none; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--vt-t-cam); }
+.vt-tlejant__oge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid rgba(248, 250, 252, .07); border-radius: 999px; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--vt-t-yazi); white-space: nowrap; cursor: default; transition: opacity .18s ease, border-color .15s ease, background-color .15s ease; }
 .vt-tlejant__oge:hover { background: rgba(248, 250, 252, .06); border-color: rgba(248, 250, 252, .24); }
 .vt-tlejant__oge--kisik { opacity: .35; }
 .vt-cizim__alan { position: relative; height: 300px; margin-top: 10px; border-radius: 2px; cursor: crosshair; touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }

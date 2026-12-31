@@ -4,33 +4,39 @@ import type { Layer, State } from "./oynatma";
 
 /** Tuval çizicisi (Canvas 2D) — saf: yalnız verilen bağlama çizer; tarayıcı nesnesi, React ve dış kütüphane yok. Ölçüler
  *  CSS pikselidir; bağlam çağırandan önce cihaz piksel oranıyla ölçeklenmiştir (HiDPI'de keskin).
- *  Referans telemetri tuvalinin koyu terminal görünümünün (`THEMES.dark`) ve kare çiziminin (`renderFrame`) birebir
- *  taşınmasıdır; palet anahtarları, katman sırası, kalınlıklar ve yardımcı adları kaynakla aynıdır.
+ *  Referans telemetri tuvalinin koyu terminal görünümünün (`THEMES.dark`) ve kare çiziminin (`renderFrame`) taşınmasıdır;
+ *  palet anahtarları, katman sırası ve yardımcı adları kaynakla aynıdır. Renk açıklıkları ve kalınlıklar koyu zeminde
+ *  keskin ayrışma için kalibre edilmiştir: şeridin iki sınırında ince kenar, sapma bölgelerinin üst sınırında ince iz.
  *  SIFIR ÖN-ÇİZİM: tuvalde yalnız yatay ızgara, Y ekseni ve (programda) EAK tavanı sabittir; veri katmanlarının tamamı öncü
- *  noktanın konumunda kırpılır (`revealX`) — noktanın sağında silüet ya da ön-çizim yoktur.
+ *  noktanın konumunda kırpılır (`revealX`) — noktanın sağında silüet ya da ön-çizim yoktur. Çizim bitince (bekleme ve
+ *  sönme) grafik tam açık kalır; imleç günün anlamlı saatine kayar.
  *  Renk sözleşmesi: mavi = tahmin / program / kötümser–iyimser, kehribar = YALNIZ gerçekleşen; fazla üretim yeşil, eksik
  *  üretim gül. Değerler vitrin.css'teki tuval jetonlarıyla aynıdır (bekçi: test/vitrin/tasarim.test.ts). */
 export const THEMES = {
   dark: {
     bg: "#0E1826",
-    grid: "rgba(248, 250, 252, 0.065)",
-    axisBase: "rgba(248, 250, 252, 0.20)",
-    axisText: "#94A3B8",
+    grid: "rgba(248, 250, 252, 0.08)",
+    axisBase: "rgba(248, 250, 252, 0.26)",
+    axisText: "#A3B4C8",
     pillBg: "#38BDF8",
     pillText: "#071324",
     forecastTint: "rgba(56, 189, 248, 0.035)",
-    clearSkyStroke: "rgba(253, 224, 71, 0.24)",
-    amber: "#F59E0B",
-    amberStroke: "rgba(251, 191, 36, 0.90)",
-    amberTop: "rgba(245, 158, 11, 0.32)",
-    amberMid: "rgba(245, 158, 11, 0.15)",
-    amberBot: "rgba(245, 158, 11, 0.02)",
+    clearSkyStroke: "rgba(253, 224, 71, 0.38)",
+    amber: "#FBBF24",
+    amberHi: "#FDE68A",
+    amberTop: "rgba(251, 191, 36, 0.28)",
+    amberMid: "rgba(245, 158, 11, 0.10)",
+    amberBot: "rgba(245, 158, 11, 0.00)",
     blue: "#38BDF8",
-    blueBand: "rgba(56, 189, 248, 0.22)",
+    blueHi: "#7DD3FC",
+    blueBand: "rgba(56, 189, 248, 0.24)",
+    blueBandEdge: "rgba(125, 211, 252, 0.52)",
     blueGlowTop: "rgba(56, 189, 248, 0.18)",
     blueGlowBot: "rgba(56, 189, 248, 0.00)",
-    surplusFill: "rgba(52, 211, 153, 0.22)",
-    deficitFill: "rgba(251, 113, 133, 0.20)",
+    surplus: "#34D399",
+    surplusFill: "rgba(52, 211, 153, 0.42)",
+    deficit: "#FB7185",
+    deficitFill: "rgba(251, 113, 133, 0.40)",
     eakStroke: "rgba(148, 163, 184, 0.45)",
     eakBadgeBg: "#24344D",
     eakBadgeText: "#F8FAFC",
@@ -50,6 +56,11 @@ export const DIM_ALPHA = 0.16;
 /** EAK rozetinin metni ve genişliği: sınır değeri veriden okunur. */
 export const eakRozeti = () => "EAK %" + EAK_VAL;
 const EAK_BADGE_W = 58;
+/** Kehribar hale ve nabzın renk bileşenleri (`THEMES.dark.amber`). */
+const AMBER_RGB = "251, 191, 36";
+/** Sapma izinin ana çizginin altına kayması: çizgi yarı kalınlığı + iz yarı kalınlığı. */
+const TRACE_OFF_ACTUAL = 1.7;
+const TRACE_OFF_KGUP = 1.9;
 
 /** Boşluklar: programda sağda EAK rozetine yer açılır. İmleç dönüşümü de bunu okur. Dar tuvalde sol boşluk, Y ekseninin en
  *  geniş etiketi (yüzde işaretli tavan) kırpılmadan sığacak kadardır. */
@@ -89,7 +100,8 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
     smoothX = xOf(Math.max(0, Math.min(n - 1, floatStep)));
   }
 
-  const revealX = REDUCED_MOTION ? cssW : smoothX;
+  // çizim bitince (bekleme, sönme) grafik tam açık kalır; imleç park adımına kayarken eğri geri silinmez
+  const revealX = REDUCED_MOTION || (state.phase !== "drawing" && !state.hoverActive) ? cssW : smoothX;
 
   // Zemin temizleme
   ctx.fillStyle = pal.bg;
@@ -149,7 +161,7 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
     ctx.clip();
     ctx.globalAlpha = state.fadeAlpha;
 
-    // KATMAN A: açık gökyüzü referans yayı (noktalı, 1,1 px)
+    // KATMAN A: açık gökyüzü referans yayı (noktalı, 1,2 px)
     const aClear = layerAlpha("clearsky");
     if (aClear > 0.01 && (data.mode === "flow3d" || data.mode === "actual")) {
       ctx.save();
@@ -163,12 +175,12 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = pal.clearSkyStroke;
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.restore();
     }
 
-    // KATMAN B: gerçekleşen üretim alanı (sıcak kehribar)
+    // KATMAN B: gerçekleşen üretim alanı (parlak kehribar; dolgu üstte berrak, ortadan sonra hızla söner)
     const aActual = layerAlpha("actual");
     if (aActual > 0.01 && (data.mode === "flow3d" || data.mode === "actual")) {
       const endIdx = data.mode === "flow3d" ? data.nowIndex : n - 1;
@@ -177,7 +189,7 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
 
       const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
       grad.addColorStop(0, pal.amberTop);
-      grad.addColorStop(0.55, pal.amberMid);
+      grad.addColorStop(0.45, pal.amberMid);
       grad.addColorStop(1, pal.amberBot);
 
       ctx.beginPath();
@@ -197,8 +209,8 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = pal.amberStroke;
-      ctx.lineWidth = 1.35;
+      ctx.strokeStyle = pal.amber;
+      ctx.lineWidth = 2.25;
       ctx.lineJoin = "round";
       ctx.stroke();
       ctx.restore();
@@ -225,11 +237,21 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
         ctx.closePath();
         ctx.fillStyle = midDiff > 0 ? pal.surplusFill : pal.deficitFill;
         ctx.fill();
+
+        // bölgenin üst sınırında ince iz: ana çizginin hemen altında, yalnız sınır eğik bir duvar değilken
+        if (midDiff < 0 && k0 !== k1) continue;
+        const kay = midDiff > 0 ? TRACE_OFF_ACTUAL : TRACE_OFF_KGUP;
+        ctx.beginPath();
+        ctx.moveTo(xOf(i), yOf(midDiff > 0 ? a0 : k0) + kay);
+        ctx.lineTo(xOf(i + 1), yOf(midDiff > 0 ? a1 : k1) + kay);
+        ctx.strokeStyle = midDiff > 0 ? pal.surplus : pal.deficit;
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
       ctx.restore();
     }
 
-    // KATMAN D: akış — kenarsız kötümser–iyimser şeridi + tahmin eğrisi
+    // KATMAN D: akış — ince kenarlı kötümser–iyimser şeridi + tahmin eğrisi
     const aBand = layerAlpha("band");
     const aForecast = layerAlpha("forecast");
 
@@ -252,6 +274,20 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
         ctx.closePath();
         ctx.fillStyle = pal.blueBand;
         ctx.fill();
+
+        ctx.beginPath();
+        for (let i = startIdx; i < n; i++) {
+          if (i === startIdx) ctx.moveTo(xOf(i), yOf(pts[i].p90));
+          else ctx.lineTo(xOf(i), yOf(pts[i].p90));
+        }
+        for (let i = startIdx; i < n; i++) {
+          if (i === startIdx) ctx.moveTo(xOf(i), yOf(pts[i].p10));
+          else ctx.lineTo(xOf(i), yOf(pts[i].p10));
+        }
+        ctx.strokeStyle = pal.blueBandEdge;
+        ctx.lineWidth = 1;
+        ctx.lineJoin = "round";
+        ctx.stroke();
         ctx.restore();
       }
 
@@ -266,14 +302,14 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
           else ctx.lineTo(x, y);
         }
         ctx.strokeStyle = pal.blue;
-        ctx.lineWidth = 2.1;
+        ctx.lineWidth = 2.4;
         ctx.lineJoin = "round";
         ctx.stroke();
         ctx.restore();
       }
     }
 
-    // KATMAN F: program — pürüzsüz eğri, altında ışık ve kenarsız şerit; uzlaştırma gününde duvarsız saat platoları
+    // KATMAN F: program — pürüzsüz eğri, altında ışık ve ince kenarlı şerit; uzlaştırma gününde duvarsız saat platoları
     const aKgup = layerAlpha("kgup");
     if (kgupSmoothNodes) {
       const nodesMain = kgupSmoothNodes;
@@ -318,6 +354,14 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
         ctx.closePath();
         ctx.fillStyle = pal.blueBand;
         ctx.fill();
+
+        ctx.beginPath();
+        traceMonotoneCurve(ctx, nodesUpper, true);
+        traceMonotoneCurve(ctx, nodesLower, true);
+        ctx.strokeStyle = pal.blueBandEdge;
+        ctx.lineWidth = 1;
+        ctx.lineJoin = "round";
+        ctx.stroke();
         ctx.restore();
       }
 
@@ -338,11 +382,11 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
           if (p.kgup < 0.5) continue;
           const pt = nodesMain[b + 1];
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, 2.8, 0, Math.PI * 2);
           ctx.fillStyle = pal.bg;
           ctx.fill();
-          ctx.strokeStyle = pal.blue;
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = pal.blueHi;
+          ctx.lineWidth = 1.8;
           ctx.stroke();
         }
         ctx.restore();
@@ -351,7 +395,7 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
       ctx.save();
       ctx.globalAlpha *= aKgup;
       ctx.strokeStyle = pal.blue;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.6;
       ctx.lineCap = "round";
       for (let b = 0; b < hourBlocks; b++) {
         const i0 = b * 4;
@@ -433,7 +477,7 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
 
       ctx.beginPath();
       ctx.arc(sx, ny, pulseR, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(245, 158, 11, ${pulseAlpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(${AMBER_RGB}, ${pulseAlpha.toFixed(3)})`;
       ctx.fill();
 
       ctx.beginPath();
@@ -499,13 +543,13 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
     if (activePt.isForecast) {
       drawLeadingDot(smoothX, sampleContinuousY((p) => p.forecast), pal.blue, "56, 189, 248");
     } else {
-      drawLeadingDot(smoothX, sampleContinuousY((p) => p.actual ?? p.forecast), pal.amber, "245, 158, 11");
+      drawLeadingDot(smoothX, sampleContinuousY((p) => p.actual ?? p.forecast), pal.amberHi, AMBER_RGB);
     }
   } else if (kgupSmoothNodes) {
     drawLeadingDot(smoothX, evalMonotoneY(kgupSmoothNodes, smoothX), pal.blue, "56, 189, 248");
   } else {
     drawLeadingDot(smoothX, yOf(activePt.kgup), pal.blue, "56, 189, 248");
-    drawLeadingDot(smoothX, sampleContinuousY((p) => p.actual ?? 0), pal.amber, "245, 158, 11");
+    drawLeadingDot(smoothX, sampleContinuousY((p) => p.actual ?? 0), pal.amberHi, AMBER_RGB);
   }
   ctx.restore();
 

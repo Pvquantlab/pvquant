@@ -92,14 +92,14 @@ const yakin = (a: number, b: number, e = 1e-6) => Math.abs(a - b) < e;
 const FONT_EKSEN = '500 11px "IBM Plex Sans", "IBM Plex Sans Yedek", system-ui, sans-serif';
 const FONT_HAP = '600 10.5px "IBM Plex Sans", "IBM Plex Sans Yedek", system-ui, sans-serif';
 
-test("palet: koyu terminal görünümünün değerleri birebir; açık tema ve tema anahtarı yok", () => {
+test("palet: koyu terminal görünümü, koyu zeminde keskin ayrışma için kalibre edilmiş değerler; açık tema ve tema anahtarı yok", () => {
   assert.deepEqual(Object.keys(THEMES), ["dark"]);
   assert.deepEqual({ ...pal }, {
-    bg: "#0E1826", grid: "rgba(248, 250, 252, 0.065)", axisBase: "rgba(248, 250, 252, 0.20)", axisText: "#94A3B8",
-    pillBg: "#38BDF8", pillText: "#071324", forecastTint: "rgba(56, 189, 248, 0.035)", clearSkyStroke: "rgba(253, 224, 71, 0.24)",
-    amber: "#F59E0B", amberStroke: "rgba(251, 191, 36, 0.90)", amberTop: "rgba(245, 158, 11, 0.32)", amberMid: "rgba(245, 158, 11, 0.15)", amberBot: "rgba(245, 158, 11, 0.02)",
-    blue: "#38BDF8", blueBand: "rgba(56, 189, 248, 0.22)", blueGlowTop: "rgba(56, 189, 248, 0.18)", blueGlowBot: "rgba(56, 189, 248, 0.00)",
-    surplusFill: "rgba(52, 211, 153, 0.22)", deficitFill: "rgba(251, 113, 133, 0.20)",
+    bg: "#0E1826", grid: "rgba(248, 250, 252, 0.08)", axisBase: "rgba(248, 250, 252, 0.26)", axisText: "#A3B4C8",
+    pillBg: "#38BDF8", pillText: "#071324", forecastTint: "rgba(56, 189, 248, 0.035)", clearSkyStroke: "rgba(253, 224, 71, 0.38)",
+    amber: "#FBBF24", amberHi: "#FDE68A", amberTop: "rgba(251, 191, 36, 0.28)", amberMid: "rgba(245, 158, 11, 0.10)", amberBot: "rgba(245, 158, 11, 0.00)",
+    blue: "#38BDF8", blueHi: "#7DD3FC", blueBand: "rgba(56, 189, 248, 0.24)", blueBandEdge: "rgba(125, 211, 252, 0.52)", blueGlowTop: "rgba(56, 189, 248, 0.18)", blueGlowBot: "rgba(56, 189, 248, 0.00)",
+    surplus: "#34D399", surplusFill: "rgba(52, 211, 153, 0.42)", deficit: "#FB7185", deficitFill: "rgba(251, 113, 133, 0.40)",
     eakStroke: "rgba(148, 163, 184, 0.45)", eakBadgeBg: "#24344D", eakBadgeText: "#F8FAFC",
     nowLine: "rgba(248, 250, 252, 0.34)", nowPillBg: "#F8FAFC", nowPillText: "#0E1826", crosshair: "rgba(248, 250, 252, 0.38)",
   });
@@ -183,8 +183,9 @@ test("sabit katman: zemin, çok silik yatay ızgara, koyu taban çizgisi ve Y ek
 });
 
 test("SIFIR ÖN-ÇİZİM: veri katmanlarının tamamı öncü noktanın konumunda kırpılır; noktanın sağı boştur", () => {
-  const veriMi = (x: Kayit) => x.kesik.join() === "2,4" || [1.1, 1.35, 2.1, 2.2].includes(x.kalinlik) || [pal.blueBand, pal.surplusFill, pal.deficitFill, pal.clearSkyStroke, pal.amberStroke].includes(x.renk as never)
-    || (x.gradyan?.duraklar.some(([, r]) => r === pal.amberTop || r === pal.blueGlowTop) ?? false) || yaylar([x], 2.5).length === 1 || x.yol.some((p) => p[0] === "C");
+  const veriMi = (x: Kayit) => x.kesik.join() === "2,4" || [1.2, 2.25, 2.6].includes(x.kalinlik) || (x.is === "stroke" && x.kalinlik === 2.4 && x.yol.length > 2)
+    || [pal.blueBand, pal.blueBandEdge, pal.surplusFill, pal.deficitFill, pal.surplus, pal.deficit, pal.clearSkyStroke].includes(x.renk as never)
+    || (x.gradyan?.duraklar.some(([, r]) => r === pal.amberTop || r === pal.blueGlowTop) ?? false) || yaylar([x], 2.8).length === 1 || x.yol.some((p) => p[0] === "C");
   for (const mode of ["flow3d", "kgup", "actual"] as const) {
     const o = olcek(mode);
     for (const oran of [0, 0.3, 0.6, 1]) {
@@ -208,7 +209,26 @@ test("SIFIR ÖN-ÇİZİM: veri katmanlarının tamamı öncü noktanın konumund
   }
   const cizim = oku("grafikler/cizim.ts");
   assert.match(cizim, /ctx\.rect\(0, 0, Math\.max\(0, revealX\), cssH\);\s*ctx\.clip\(\);/);
-  assert.match(cizim, /const revealX = REDUCED_MOTION \? cssW : smoothX;/);
+  assert.match(cizim, /const revealX = REDUCED_MOTION \|\| \(state\.phase !== "drawing" && !state\.hoverActive\) \? cssW : smoothX;/);
+});
+
+test("bekleme ve sönme: grafik tam açık kalır, imleç park adımına kayarken eğri geri silinmez; tutuşta kırpma yine imleçtedir", () => {
+  const park = { flow3d: { activeIndex: 244, autoCursorPos: 244 }, kgup: { kgupHourIdx: 7, kgupPos: 7 }, actual: { activeIndex: 32, autoCursorPos: 32 } } as const;
+  for (const mode of ["flow3d", "kgup", "actual"] as const) {
+    const o = olcek(mode), imlecX = mode === "kgup" ? o.xOf(7 * 4 + 2) : o.xOf(park[mode].activeIndex as number);
+    for (const phase of ["hold", "fadeout"] as const) {
+      const k = kare(mode, { ...park[mode], phase, fadeAlpha: phase === "hold" ? 1 : 0.6 }), kirpilan = k.filter((x) => x.kirpma);
+      assert.ok(kirpilan.length >= 3, `${mode} ${phase}`);
+      for (const x of kirpilan) assert.deepEqual(x.kirpma, [0, 0, B.w, B.h], `${mode} ${phase}: kırpma tuvalin tamamı`);
+      // öncü nokta ve zaman hapı park adımında
+      const cekirdek = yaylar(k, 4.6)[0];
+      assert.ok(yakin(cekirdek.yol[0][1] as number, imlecX), `${mode} ${phase}: nokta park adımında`);
+      assert.equal(k.find((x) => x.is === "fillText" && x.renk === pal.pillText)!.yazi, { flow3d: "Yarın 13:00", kgup: "12:00", actual: "13:00" }[mode]);
+    }
+    // kullanıcı tuttuğunda (bekleme sırasında bile) grafik imlecin konumuna kadar çizilir
+    const tutus = kare(mode, { ...park[mode], phase: "hold", hoverActive: true }).filter((x) => x.kirpma);
+    for (const x of tutus) assert.ok(yakin(x.kirpma![2], imlecX), `${mode}: tutuşta kırpma imleçte`);
+  }
 });
 
 test("hareket azaltma: grafik ilk kareden tam dolu ve sabit (kırpma tuvalin tamamı)", () => {
@@ -220,31 +240,36 @@ test("hareket azaltma: grafik ilk kareden tam dolu ve sabit (kırpma tuvalin tam
   assert.ok(yazilar(kare("flow3d", createState("flow3d", true), B, true)).includes("Şimdi"));
 });
 
-test("saatlik tahmin (akış): noktalı açık gökyüzü, kehribar gerçekleşen alanı + 1,35 px çizgi, kenarsız şerit + 2,1 px tahmin", () => {
+test("saatlik tahmin (akış): noktalı açık gökyüzü, kehribar gerçekleşen alanı + 2,25 px çizgi, ince kenarlı şerit + 2,4 px tahmin", () => {
   const k = kare("flow3d", SON.flow3d), o = olcek("flow3d"), pts = DATASETS.flow3d.points, sx = o.xOf(NOW_IDX_3D);
   const gok = k.filter((x) => x.kesik.join() === "2,4");
   assert.equal(gok.length, 1);
-  assert.deepEqual([gok[0].is, gok[0].renk, gok[0].kalinlik, gok[0].yol.length], ["stroke", pal.clearSkyStroke, 1.1, 289]);
-  // gerçekleşen: alan «Şimdi»de biter; gradyan üç duraklı
+  assert.deepEqual([gok[0].is, gok[0].renk, gok[0].kalinlik, gok[0].yol.length], ["stroke", pal.clearSkyStroke, 1.2, 289]);
+  // gerçekleşen: alan «Şimdi»de biter; gradyan üç duraklı (üstte berrak, ortadan sonra hızla söner: koyu zeminde çamur yok)
   const alan = k.find((x) => x.is === "fill" && x.gradyan?.duraklar[0][1] === pal.amberTop)!;
-  assert.deepEqual(alan.gradyan!.duraklar, [[0, pal.amberTop], [0.55, pal.amberMid], [1, pal.amberBot]]);
+  assert.deepEqual(alan.gradyan!.duraklar, [[0, pal.amberTop], [0.45, pal.amberMid], [1, pal.amberBot]]);
+  assert.match(pal.amberBot, /, 0\.00\)$/, "taban tamamen saydam");
   assert.deepEqual(alan.gradyan!.a, [0, o.pad.top, 0, o.pad.top + o.plotH]);
   assert.ok(yakin(alan.yol[alan.yol.length - 2][1] as number, sx), "alan «Şimdi»de kapanır");
-  const egri = cizgiler(k, pal.amberStroke, 1.35);
+  const egri = cizgiler(k, pal.amber, 2.25);
   assert.equal(egri.length, 1);
-  assert.deepEqual([egri[0].yol.length, egri[0].birlesim], [NOW_IDX_3D + 1, "round"]);
+  assert.deepEqual([egri[0].yol.length, egri[0].birlesim, egri[0].alfa], [NOW_IDX_3D + 1, "round", 1]);
   assert.ok(yakin(egri[0].yol[NOW_IDX_3D][2] as number, o.yOf(pts[NOW_IDX_3D].actual!)));
-  // şerit: dolgu var, kenar çizgisi yok
+  // şerit: dolgu + üst ve alt sınırda 1 px keskin kenar (iki ayrı yol; uçlarda birleşmez)
   const serit = k.filter((x) => x.renk === pal.blueBand);
-  assert.deepEqual(serit.map((x) => x.is), ["fill"], "şeridin kenar çizgisi yok");
+  assert.deepEqual(serit.map((x) => x.is), ["fill"]);
   assert.equal(serit[0].yol.filter((p) => p[0] !== "Z").length, 2 * (288 - NOW_IDX_3D));
   assert.ok(yakin(serit[0].yol[0][1] as number, o.xOf(NOW_IDX_3D + 1)));
-  const tahmin = cizgiler(k, pal.blue, 2.1);
+  const kenar = cizgiler(k, pal.blueBandEdge, 1);
+  assert.equal(kenar.length, 1);
+  assert.deepEqual([kenar[0].yol.length, kenar[0].yol.filter((p) => p[0] === "M").length, kenar[0].yol.some((p) => p[0] === "Z")], [2 * (288 - NOW_IDX_3D), 2, false]);
+  assert.ok(yakin(kenar[0].yol[0][2] as number, o.yOf(pts[NOW_IDX_3D + 1].p90)) && yakin(kenar[0].yol[288 - NOW_IDX_3D][2] as number, o.yOf(pts[NOW_IDX_3D + 1].p10)));
+  const tahmin = cizgiler(k, pal.blue, 2.4).filter((x) => x.yol.length > 2);
   assert.equal(tahmin.length, 1);
   assert.deepEqual([tahmin[0].yol.length, tahmin[0].birlesim], [288 - NOW_IDX_3D, "round"]);
   assert.ok(yakin(tahmin[0].yol[0][2] as number, o.yOf(pts[NOW_IDX_3D + 1].forecast)));
-  // sıra: gökyüzü → alan → eğri → şerit → tahmin
-  const sira = [gok[0], alan, egri[0], serit[0], tahmin[0]].map((x) => k.indexOf(x));
+  // sıra: gökyüzü → alan → eğri → şerit → şerit kenarı → tahmin
+  const sira = [gok[0], alan, egri[0], serit[0], kenar[0], tahmin[0]].map((x) => k.indexOf(x));
   assert.deepEqual(sira, [...sira].sort((a, b) => a - b));
   // gelecek tonu: «Şimdi»den çizimin ulaştığı yere kadar
   const ton = k.find((x) => x.is === "fillRect" && x.renk === pal.forecastTint)!;
@@ -268,9 +293,9 @@ test("«Şimdi» yarığı: öncü nokta oraya ulaşınca açılır; 4 px yarık
   assert.deepEqual([yazi.renk, yazi.font, yazi.hiza, yazi.a[1]], [pal.nowPillText, FONT_HAP, "center/middle", o.pad.top - 12.5]);
   // nabız: yarıçap 4,5 → 10 px, açıklık 0,42 → 0; çekirdek 3,5 px kehribar, zemin renginde 1,5 px çerçeve
   const ny = o.yOf(nowPt.actual!);
-  const nabiz = k.find((x) => x.is === "fill" && x.renk.startsWith("rgba(245, 158, 11, 0.0") && x.yol[0][0] === "A")!;
-  assert.deepEqual([nabiz.yol[0][3], nabiz.renk], [10, "rgba(245, 158, 11, 0.000)"]);
-  const dar = kare("flow3d", { autoCursorPos: 150, activeIndex: 150, pulsePhase: -Math.PI / 2 }).find((x) => x.is === "fill" && x.renk === "rgba(245, 158, 11, 0.420)")!;
+  const nabiz = k.find((x) => x.is === "fill" && x.renk.startsWith("rgba(251, 191, 36, 0.0") && x.yol[0][0] === "A")!;
+  assert.deepEqual([nabiz.yol[0][3], nabiz.renk], [10, "rgba(251, 191, 36, 0.000)"]);
+  const dar = kare("flow3d", { autoCursorPos: 150, activeIndex: 150, pulsePhase: -Math.PI / 2 }).find((x) => x.is === "fill" && x.renk === "rgba(251, 191, 36, 0.420)")!;
   assert.equal(dar.yol[0][3], 4.5);
   const cekirdek = yaylar(k, 3.5);
   assert.deepEqual(cekirdek.map((x) => [x.is, x.renk, x.kalinlik]), [["fill", pal.amber, 1], ["stroke", pal.bg, 1.5]].map(([is, renk, kal], i) => [is, renk, i === 1 ? kal : cekirdek[0].kalinlik]));
@@ -282,7 +307,7 @@ test("«Şimdi» yarığı: öncü nokta oraya ulaşınca açılır; 4 px yarık
   }
 });
 
-test("üretim programı: pürüzsüz 2,4 px eğri, altında ışık, kenarsız şerit ve saatlik düğümler; kopuk kutu ve dikey duvar yok", () => {
+test("üretim programı: pürüzsüz 2,4 px eğri, altında ışık, ince kenarlı şerit ve saatlik düğümler; kopuk kutu ve dikey duvar yok", () => {
   const k = kare("kgup", SON.kgup), o = olcek("kgup"), pts = DATASETS.kgup.points;
   const egri = cizgiler(k, pal.blue, 2.4).filter((x) => x.yol.some((p) => p[0] === "C"));
   assert.equal(egri.length, 1);
@@ -293,22 +318,25 @@ test("üretim programı: pürüzsüz 2,4 px eğri, altında ışık, kenarsız �
   const isik = k.find((x) => x.is === "fill" && x.gradyan?.duraklar[0][1] === pal.blueGlowTop)!;
   assert.deepEqual(isik.gradyan!.duraklar, [[0, pal.blueGlowTop], [1, pal.blueGlowBot]]);
   const serit = k.filter((x) => x.renk === pal.blueBand);
-  assert.deepEqual(serit.map((x) => x.is), ["fill"], "şeridin kenar çizgisi yok");
+  assert.deepEqual(serit.map((x) => x.is), ["fill"]);
   assert.equal(serit[0].yol.filter((p) => p[0] === "C").length, 32, "üst ve alt sınır aynı pürüzsüz eğriyle");
-  assert.ok(k.indexOf(isik) < k.indexOf(serit[0]) && k.indexOf(serit[0]) < k.indexOf(egri[0]));
+  const kenar = cizgiler(k, pal.blueBandEdge, 1);
+  assert.equal(kenar.length, 1);
+  assert.deepEqual([kenar[0].yol.filter((p) => p[0] === "M").length, kenar[0].yol.filter((p) => p[0] === "C").length, kenar[0].yol.some((p) => p[0] === "L" || p[0] === "Z")], [2, 32, false], "üst ve alt sınır ayrı iki pürüzsüz çizgi");
+  assert.ok(k.indexOf(isik) < k.indexOf(serit[0]) && k.indexOf(serit[0]) < k.indexOf(kenar[0]) && k.indexOf(kenar[0]) < k.indexOf(egri[0]));
   // saatlik düğüm noktaları: yalnız üreten saatlerde
-  const noktalar = yaylar(k, 2.5), ureten = Array.from({ length: 15 }, (_, b) => b).filter((b) => pts[b * 4].kgup >= 0.5);
+  const noktalar = yaylar(k, 2.8), ureten = Array.from({ length: 15 }, (_, b) => b).filter((b) => pts[b * 4].kgup >= 0.5);
   assert.equal(noktalar.length, ureten.length * 2);
   noktalar.forEach((x, i) => {
-    assert.deepEqual([x.is, x.renk], i % 2 === 0 ? ["fill", pal.bg] : ["stroke", pal.blue]);
-    if (i % 2 === 1) assert.equal(x.kalinlik, 1.5);
+    assert.deepEqual([x.is, x.renk], i % 2 === 0 ? ["fill", pal.bg] : ["stroke", pal.blueHi]);
+    if (i % 2 === 1) assert.equal(x.kalinlik, 1.8);
     const d = dugumler[ureten[Math.floor(i / 2)] + 1];
     assert.ok(yakin(x.yol[0][1] as number, d.x) && yakin(x.yol[0][2] as number, d.y));
   });
   // dikey duvar ve dikdörtgen kutu yok; programda kehribar, yeşil ve gül yok
   for (const x of k.filter((y) => y.kirpma)) {
     assert.ok(!x.yol.some((p, i) => i > 0 && p[0] === "L" && x.yol[i - 1][0] === "L" && p[1] === x.yol[i - 1][1] && p[2] !== x.yol[i - 1][2] && x.is === "stroke"), "dikey çizgi");
-    assert.ok(![pal.amber, pal.amberStroke, pal.surplusFill, pal.deficitFill, pal.clearSkyStroke].includes(x.renk as never));
+    assert.ok(![pal.amber, pal.amberHi, pal.surplusFill, pal.deficitFill, pal.surplus, pal.deficit, pal.clearSkyStroke].includes(x.renk as never));
   }
   assert.equal(k.filter((x) => x.kirpma && x.is === "fillRect").length, 0);
 });
@@ -335,10 +363,10 @@ test("EAK tavanı: kesikli çizgi ve rozet sabit katmandadır; rozet hiçbir gen
   assert.equal(kare("actual").filter((x) => x.kesik.join() === "4,4").length, 0);
 });
 
-test("program ve gerçekleşen: kehribar alan + çizgi, fazla / eksik dolguları, duvarsız 2,2 px yuvarlak uçlu saat platoları", () => {
+test("program ve gerçekleşen: kehribar alan + çizgi, belirgin fazla / eksik dolguları ve üst sınır izi, duvarsız 2,6 px yuvarlak uçlu saat platoları", () => {
   const k = kare("actual", SON.actual), o = olcek("actual"), pts = DATASETS.actual.points;
-  assert.equal(k.filter((x) => x.kesik.join() === "2,4" && x.renk === pal.clearSkyStroke && x.kalinlik === 1.1).length, 1);
-  assert.equal(cizgiler(k, pal.amberStroke, 1.35)[0].yol.length, 61);
+  assert.equal(k.filter((x) => x.kesik.join() === "2,4" && x.renk === pal.clearSkyStroke && x.kalinlik === 1.2).length, 1);
+  assert.equal(cizgiler(k, pal.amber, 2.25)[0].yol.length, 61);
   // sapma dolguları: her çeyrek aralığında, farkın işaretine göre
   const beklenen: string[] = [];
   for (let i = 0; i < 60; i++) { const f = ((pts[i].actual! + pts[i + 1].actual!) - (pts[i].kgup + pts[i + 1].kgup)) * 0.5; if (Math.abs(f) >= 0.25) beklenen.push(f > 0 ? pal.surplusFill : pal.deficitFill); }
@@ -346,8 +374,22 @@ test("program ve gerçekleşen: kehribar alan + çizgi, fazla / eksik dolguları
   assert.deepEqual(dolgular.map((x) => x.renk), beklenen);
   assert.ok(beklenen.includes(pal.surplusFill) && beklenen.includes(pal.deficitFill));
   for (const x of dolgular) assert.deepEqual([x.is, x.yol.length], ["fill", 5], "dört köşeli kapalı bölge");
+  // üst sınır izi: fazlada gerçekleşen eğrisinin, eksikte program platosunun hemen altında 1 px; saat sınırındaki eğik duvarda iz yok
+  const izler = k.filter((x) => x.is === "stroke" && (x.renk === pal.surplus || x.renk === pal.deficit)), beklenenIz: [string, number, number][] = [];
+  for (let i = 0; i < 60; i++) {
+    const f = ((pts[i].actual! + pts[i + 1].actual!) - (pts[i].kgup + pts[i + 1].kgup)) * 0.5;
+    if (Math.abs(f) < 0.25 || (f < 0 && pts[i].kgup !== pts[i + 1].kgup)) continue;
+    beklenenIz.push(f > 0 ? [pal.surplus, o.yOf(pts[i].actual!) + 1.7, o.yOf(pts[i + 1].actual!) + 1.7] : [pal.deficit, o.yOf(pts[i].kgup) + 1.9, o.yOf(pts[i + 1].kgup) + 1.9]);
+  }
+  assert.equal(izler.length, beklenenIz.length);
+  izler.forEach((x, i) => {
+    assert.deepEqual([x.renk, x.kalinlik, x.yol.length, x.kesik.length], [beklenenIz[i][0], 1, 2, 0]);
+    assert.ok(yakin(x.yol[0][2] as number, beklenenIz[i][1]) && yakin(x.yol[1][2] as number, beklenenIz[i][2]), `iz ${i}`);
+    if (x.renk === pal.deficit) assert.equal(x.yol[0][2], x.yol[1][2], "eksik izi yataydır (plato boyunca)");
+  });
+  assert.ok(izler.some((x) => x.renk === pal.surplus) && izler.some((x) => x.renk === pal.deficit));
   // platolar: on beş yatay çizgi, uçları komşu saate bir piksel mesafede (dikey duvar yok)
-  const platolar = cizgiler(k, pal.blue, 2.2);
+  const platolar = cizgiler(k, pal.blue, 2.6);
   assert.equal(platolar.length, 15);
   platolar.forEach((x, b) => {
     const y = Math.round(o.yOf(pts[b * 4].kgup)) + 0.5;
@@ -355,19 +397,19 @@ test("program ve gerçekleşen: kehribar alan + çizgi, fazla / eksik dolguları
     assert.equal(x.uc, "round");
   });
   assert.equal(k.filter((x) => x.yol.some((p) => p[0] === "C")).length, 0, "bu görünümde program eğri değil platodur");
-  assert.ok(k.indexOf(dolgular[0]) > k.indexOf(cizgiler(k, pal.amberStroke, 1.35)[0]) && k.indexOf(platolar[0]) > k.indexOf(dolgular[dolgular.length - 1]), "sıra: gerçekleşen → sapma → plato");
+  assert.ok(k.indexOf(dolgular[0]) > k.indexOf(cizgiler(k, pal.amber, 2.25)[0]) && k.indexOf(platolar[0]) > k.indexOf(izler[izler.length - 1]), "sıra: gerçekleşen → sapma → plato");
 });
 
 test("öncü nokta: nefes alan dış hale (11–14,5 px, %15), orta hale (7,5 px, %28), 4,6 px çekirdek; bir piksellik ışık huzmesi", () => {
   const o = olcek("flow3d"), pts = DATASETS.flow3d.points;
   for (const [faz, dis] of [[-Math.PI / 2, 11], [Math.PI / 2, 14.5], [0, 12.75]] as const) {
     const k = kare("flow3d", { autoCursorPos: 60.5, activeIndex: 61, pulsePhase: faz });
-    const hale = k.find((x) => x.is === "fill" && x.renk === "rgba(245, 158, 11, 0.15)")!;
+    const hale = k.find((x) => x.is === "fill" && x.renk === "rgba(251, 191, 36, 0.15)")!;
     assert.ok(yakin(hale.yol[0][3] as number, dis), `faz ${faz}: ${hale.yol[0][3]}`);
-    const orta = k.find((x) => x.is === "fill" && x.renk === "rgba(245, 158, 11, 0.28)")!;
+    const orta = k.find((x) => x.is === "fill" && x.renk === "rgba(251, 191, 36, 0.28)")!;
     assert.equal(orta.yol[0][3], 7.5);
     const cekirdek = yaylar(k, 4.6);
-    assert.deepEqual(cekirdek.map((x) => [x.is, x.renk]), [["fill", pal.bg], ["stroke", pal.amber]]);
+    assert.deepEqual(cekirdek.map((x) => [x.is, x.renk]), [["fill", pal.bg], ["stroke", pal.amberHi]]);
     assert.equal(cekirdek[1].kalinlik, 2.4);
     // nokta iki örnek arasında pürüzsüz ara değerdedir (çizginin tam üstünde)
     const y = o.yOf((pts[60].actual! + pts[61].actual!) / 2);
@@ -381,7 +423,7 @@ test("öncü nokta: nefes alan dış hale (11–14,5 px, %15), orta hale (7,5 px
   // «Şimdi»den sonra nokta maviye döner
   const ileri = kare("flow3d", { autoCursorPos: 200, activeIndex: 200 });
   assert.deepEqual(yaylar(ileri, 4.6).map((x) => x.renk), [pal.bg, pal.blue]);
-  assert.ok(ileri.some((x) => x.renk === "rgba(56, 189, 248, 0.15)") && !ileri.some((x) => x.renk === "rgba(245, 158, 11, 0.15)"));
+  assert.ok(ileri.some((x) => x.renk === "rgba(56, 189, 248, 0.15)") && !ileri.some((x) => x.renk === "rgba(251, 191, 36, 0.15)"));
   assert.ok(yakin(yaylar(ileri, 4.6)[0].yol[0][2] as number, o.yOf(pts[200].forecast)));
   // programda nokta pürüzsüz eğrinin TAM üstünde; uzlaştırma gününde çift nokta (mavi program + kehribar gerçekleşen)
   const op = olcek("kgup"), pp = DATASETS.kgup.points;
@@ -392,7 +434,7 @@ test("öncü nokta: nefes alan dış hale (11–14,5 px, %15), orta hale (7,5 px
     assert.ok(yakin(c.yol[0][1] as number, x) && yakin(c.yol[0][2] as number, evalMonotoneY(dugumler, x)), `konum ${pos}: nokta eğrinin üstünde`);
   }
   const oa = olcek("actual"), pa = DATASETS.actual.points, cift = yaylar(kare("actual", { autoCursorPos: 30, activeIndex: 30 }), 4.6);
-  assert.deepEqual(cift.map((x) => [x.is, x.renk]), [["fill", pal.bg], ["stroke", pal.blue], ["fill", pal.bg], ["stroke", pal.amber]]);
+  assert.deepEqual(cift.map((x) => [x.is, x.renk]), [["fill", pal.bg], ["stroke", pal.blue], ["fill", pal.bg], ["stroke", pal.amberHi]]);
   assert.ok(yakin(cift[1].yol[0][2] as number, oa.yOf(pa[30].kgup)) && yakin(cift[3].yol[0][2] as number, oa.yOf(pa[30].actual!)));
 });
 
@@ -443,15 +485,16 @@ test("X ekseni: etkin zaman hapı çizim alanının içinde kalır; yaklaştığ
 
 test("seri vurgusu ve sönme: yalnız seçilen seri tam, ötekiler %16; sönerken veri katmanı açıklığı izler, tamamen sönünce çizilmez", () => {
   const k = kare("flow3d", { ...SON.flow3d, isolatedLayer: "forecast" });
-  assert.equal(cizgiler(k, pal.blue, 2.1)[0].alfa, 1);
-  for (const x of [cizgiler(k, pal.amberStroke, 1.35)[0], k.find((y) => y.renk === pal.blueBand)!, k.find((y) => y.kesik.join() === "2,4")!]) assert.ok(yakin(x.alfa, DIM_ALPHA));
+  assert.equal(cizgiler(k, pal.blue, 2.4).find((x) => x.yol.length > 2)!.alfa, 1);
+  for (const x of [cizgiler(k, pal.amber, 2.25)[0], k.find((y) => y.renk === pal.blueBand)!, cizgiler(k, pal.blueBandEdge, 1)[0], k.find((y) => y.kesik.join() === "2,4")!]) assert.ok(yakin(x.alfa, DIM_ALPHA));
   const p = kare("kgup", { ...SON.kgup, isolatedLayer: "eak" });
   assert.equal(p.find((x) => x.kesik.join() === "4,4")!.alfa, 1);
   assert.ok(yakin(cizgiler(p, pal.blue, 2.4)[0].alfa, DIM_ALPHA) && yakin(p.find((x) => x.renk === pal.blueBand)!.alfa, DIM_ALPHA));
   assert.ok(yakin(kare("kgup", { ...SON.kgup, isolatedLayer: "kgup" }).find((x) => x.kesik.join() === "4,4")!.alfa, DIM_ALPHA));
   const a = kare("actual", { ...SON.actual, isolatedLayer: "diff" });
   assert.equal(a.find((x) => x.renk === pal.surplusFill)!.alfa, 1);
-  assert.ok(yakin(cizgiler(a, pal.blue, 2.2)[0].alfa, DIM_ALPHA));
+  assert.equal(a.find((x) => x.renk === pal.surplus)!.alfa, 1);
+  assert.ok(yakin(cizgiler(a, pal.blue, 2.6)[0].alfa, DIM_ALPHA));
   // sönme
   const yari = kare("flow3d", { ...SON.flow3d, phase: "fadeout", fadeAlpha: 0.5 });
   for (const x of yari.filter((y) => y.kirpma)) assert.equal(x.alfa, 0.5);
@@ -527,10 +570,10 @@ test("ürün panoları: her panoda «Örnek santral görünümü» ve temsili ve
   // program panosu: dosya kartları korunur
   assert.match(program, /<b>KGÜP dosyası<\/b>saatlik TPYS CSV şablonu/);
   assert.match(program, /<b>EAK dosyası<\/b>verilebilecek en yüksek güç, CSV/);
-  // uzlaştırma panosu: açılış anında (Dün 12:00) şeridin yönü ile kalem kartlarının vurgusu aynı veriden
+  // uzlaştırma panosu: açılış anında (Dün 13:00) şeridin yönü ile kalem kartlarının vurgusu aynı veriden
   const s = sapmaModeli(), yon = s.yon(s.odak);
   assert.equal(say(sapma, 'class="vt-kalem vt-kalem--etkin"'), yon === "esit" ? 0 : 2);
-  assert.match(sapma, /<b>Dün · 12:00<\/b>/);
+  assert.match(sapma, /<b>Dün · 13:00<\/b>/);
   assert.match(sapma, new RegExp(`<dd class="vt-olcum__deger--${yon}">`), "şerit değeri ve kart vurgusu aynı anın aynı yönünü gösterir");
   assert.doesNotMatch(/\.vt-kalem \{[^}]*\}/.exec(oku("vitrin.css"))![0], /transition/);
   assert.match(sapma, /<dt>EDT<\/dt><dd>Enerji dengesizlik tutarı/);

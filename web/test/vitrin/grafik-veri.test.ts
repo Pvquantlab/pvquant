@@ -9,7 +9,7 @@ import { register } from "node:module";
 register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);   // uzantısız göreli içe aktarmalar (.ts) çözülsün
 
 const { DATASETS, EAK_VAL, GORELI_ADLAR, NOW_IDX_3D, TESLIM_GUNU, UZLASTIRMA_GUNU, attachHourlyBlocks, buildDayPoint, cloudNoise, raporSaatleri } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
-const { farkYonu, programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
+const { farkYonu, ozetPenceresi, programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
 const { aralik, puan, yuzde1, YOK } = await import("../../src/features/vitrin/grafikler/bicim.ts");
 
 const oku = (ad: string) => readFileSync(new URL(`../../src/features/vitrin/grafikler/${ad}`, import.meta.url), "utf8");
@@ -28,7 +28,10 @@ test("üç veri seti: akış 289 nokta (Dün 00:00 → Yarın 24:00), program ve
   assert.equal(flow3d.nowIndex, NOW_IDX_3D);
   assert.equal(flow3d.points[0].fullLabel, "Dün · 00:00");
   assert.equal(flow3d.points[NOW_IDX_3D].fullLabel, "Bugün · 13:30");
-  assert.equal(flow3d.points[288].fullLabel, "Yarın · 23:45");
+  // son nokta günün kapanışıdır: kendi saatiyle okunur, hiçbir etiket iki kez yazılmaz (özet tablosunda çift satır olmaz)
+  assert.deepEqual([flow3d.points[287].fullLabel, flow3d.points[288].fullLabel, flow3d.points[288].timeLabel], ["Yarın · 23:45", "Yarın · 24:00", "24:00"]);
+  assert.equal(new Set(flow3d.points.map((p) => p.fullLabel)).size, 289);
+  assert.equal(new Set(actual.points.map((p) => p.fullLabel)).size, 61);
   assert.deepEqual([48, 144, 240].map((i) => flow3d.points[i].dayName), ["Dün", "Bugün", "Yarın"], "eksendeki gün adları gün ortasından okunur");
   flow3d.points.forEach((p, i) => { if (i < 288) assert.equal(p.absStep, i); });
   // program: teslim günü, yalnız tam saat etiketi; uzlaştırma günü: çeyrek saat etiketi
@@ -125,6 +128,33 @@ test("saatlik tahmin görünümü: şerit okuması veriyle birebir; «Şimdi»de
   assert.equal(m.nokta(999), pts[288]);
 });
 
+test("özet tablosu penceresi: etkin adımın çevresinde üç BENZERSİZ satır; eksenin iki ucunda da aynı saat iki kez yazılmaz", () => {
+  const m = tahminModeli();
+  assert.deepEqual([ozetPenceresi(289, 0), ozetPenceresi(289, 1), ozetPenceresi(289, 150), ozetPenceresi(289, 287), ozetPenceresi(289, 288)],
+    [[0, 1, 2], [0, 1, 2], [149, 150, 151], [286, 287, 288], [286, 287, 288]]);
+  for (let aktif = 0; aktif < m.adet; aktif++) {
+    const satirlar = ozetPenceresi(m.adet, aktif), etiketler = satirlar.map((i) => m.nokta(i).fullLabel);
+    assert.ok(satirlar.includes(aktif), `adım ${aktif}: etkin satır tabloda`);
+    assert.ok(satirlar.every((i) => i >= 0 && i < m.adet));
+    assert.equal(new Set(etiketler).size, 3, `adım ${aktif}: ${etiketler.join(" | ")}`);
+  }
+  assert.deepEqual(ozetPenceresi(m.adet, 288).map((i) => m.nokta(i).fullLabel), ["Yarın · 23:30", "Yarın · 23:45", "Yarın · 24:00"]);
+  assert.match(readFileSync(new URL("../../src/features/vitrin/UrunGorselleri.tsx", import.meta.url), "utf8"), /ozetPenceresi\(model\.adet, aktif\)\.map\(/);
+});
+
+test("teslim günü dikey doluluk: öğle zirvesi %78–83 bandında; EAK tavanının altında ve her saat kendi aralığının içinde", () => {
+  const saatler = Array.from({ length: 15 }, (_, b) => DATASETS.kgup.points[b * 4]), zirve = Math.max(...saatler.map((p) => p.kgup));
+  assert.ok(zirve >= 78 && zirve <= 83, `zirve %${zirve}`);
+  const zirveSaati = saatler.find((p) => p.kgup === zirve)!;
+  assert.match(zirveSaati.hourLabel, /^1[0-3]:00$/, `zirve öğle saatlerinde: ${zirveSaati.hourLabel}`);
+  for (const p of saatler) {
+    assert.ok(p.kgupP90 <= EAK_VAL && p.kgup < EAK_VAL, p.hourLabel);
+    if (p.kgup > 0) assert.ok(p.kgupP10 < p.kgup && p.kgup < p.kgupP90, `${p.hourLabel}: ${p.kgupP10} < ${p.kgup} < ${p.kgupP90}`);
+  }
+  // akıştaki Yarın aynı veridir: tahmin zirvesi de üst banttadır
+  assert.ok(Math.max(...DATASETS.flow3d.points.slice(192).map((p) => p.forecast)) >= 78);
+});
+
 test("üretim programı görünümü: on beş saatlik adım; şerit tam saat okur; EAK sınırı ve tavana pay veriden", () => {
   const m = programModeli(), pts = DATASETS.kgup.points;
   assert.deepEqual([m.tur, m.adet, m.odak], ["program", 15, 7]);
@@ -144,8 +174,8 @@ test("üretim programı görünümü: on beş saatlik adım; şerit tam saat oku
 
 test("program ve gerçekleşen görünümü: sapma işaretli puan; yön şeridi, kart vurgusunu ve değer rengini birlikte belirler", () => {
   const m = sapmaModeli(), pts = DATASETS.actual.points;
-  assert.deepEqual([m.tur, m.adet, m.odak], ["sapma", 61, 28]);
-  assert.equal(m.okuma(m.odak).etiket, "Dün · 12:00");
+  assert.deepEqual([m.tur, m.adet, m.odak], ["sapma", 61, 32]);
+  assert.equal(m.okuma(m.odak).etiket, "Dün · 13:00");
   const yonler = new Set<string>();
   for (let i = 0; i < 61; i++) {
     const o = m.okuma(i), p = pts[i], fark = p.actual! - p.kgup, yon = farkYonu(fark);
