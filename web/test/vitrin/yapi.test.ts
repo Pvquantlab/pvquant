@@ -159,28 +159,18 @@ test("bağlantı bütünlüğü: vitrindeki her iç bağlantı var olan bir böl
   assert.match(oku("Altbilgi.tsx"), /\{onPanel && <button type="button" onClick=\{onPanel\}>Panele giriş<\/button>\}/);
   // giriş ekranından vitrine dönen iki bağlantının hedefi yerinde
   const giris = readFileSync(new URL("../../src/features/giris/Giris.tsx", import.meta.url), "utf8");
-  assert.match(giris, /<a className="vt-ok-bag" href="\/#basla">Pilot ve demo talebi<Ok \/><\/a>/);
-  assert.match(giris, /<a className="vt-ok-bag" href="\/yontem#kvkk">Veri güvenliği ve KVKK<Ok \/><\/a>/);
-  assert.ok(ana.has("basla") && yontem.has("kvkk"));
-  // 01.01.2027: giriş ve parola yenileme hibrit çerçevede — solda koyu telemetri paneli, sağda vitrin form kuralları (Enter gönderir). Logo tek
-  // öğedir ve belgede formdan önce gelir; doğruluk kurallarıyla çelişen ifadeler (koşulsuz kalibrasyon, canlıda kapalı portföy işlemleri) geri gelmez
-  const cerceve = readFileSync(new URL("../../src/features/giris/OturumCercevesi.tsx", import.meta.url), "utf8");
-  assert.match(cerceve, /<div className="vt oturum">\s*<div className="oturum__logo">\s*<a className="vt-logo" href="\/" aria-label="PVQuant ana sayfa"><GunesLogo \/>PVQuant<\/a>\s*<\/div>\s*<main className="oturum__form-alan">/);
-  assert.equal(cerceve.split("<GunesLogo />").length - 1, 1, "logo tek öğe");
-  assert.match(cerceve, /<div className="oturum__zemin" aria-hidden="true" \/>\s*<aside className="oturum__tanitim"/);
-  assert.match(cerceve, /<span>MAVİ BANT: KÖTÜMSER–İYİMSER ARALIK ·<\/span> <span>AMBER: GERÇEKLEŞEN<\/span>/);
-  assert.match(cerceve, /Temsili eğridir; gerçek santral verisi değildir\./);
-  assert.match(cerceve, /ilk \{BANT_UFKU_GUN\} gün için saatlik aralık verilir/);
-  const parola = readFileSync(new URL("../../src/features/giris/ParolaYenile.tsx", import.meta.url), "utf8");
-  for (const d of [giris, parola]) {
-    assert.match(d, /<OturumCercevesi>\n/);
-    assert.match(d, /<form className="vt-form" noValidate\s+onSubmit=/);
+  assert.match(giris, /<a className="giris-yol" href="\/#basla">Pilot ve demo talebi<\/a>/);
+  assert.match(giris, /<a className="giris-yol" href="\/yontem#kvkk">Veri güvenliği ve KVKK<\/a>/);
+  // 01.01.2027: giriş ekranı eski koyu tasarımında; yalnız iki iyileştirme kalır — canlıda açık olmayan portföy cümlesi geri gelmez, eğri «temsili»
+  // diye anılır; alanlar <form> içindedir (Enter gönderir) ve etiketler girdilere bağlıdır
+  assert.doesNotMatch(yorumsuz(giris), /DSG|toplayıcı|portföy|kalibre edilir/i);
+  assert.match(giris, /<span className="giris-temsil">Temsili eğridir; gerçek santral verisi değildir\.<\/span>/);
+  for (const d of [giris, readFileSync(new URL("../../src/features/giris/ParolaYenile.tsx", import.meta.url), "utf8")]) {
+    assert.match(d, /<form noValidate onSubmit=\{\(e\) => \{ e\.preventDefault\(\);/);
+    assert.match(d, /<button type="submit" className="dugme dugme-ana giris-dugme"/);
+    assert.equal(d.split('<label className="giris-et" htmlFor="').length - 1, d.split('<label className="giris-et"').length - 1, "her etiket bir girdiye bağlı");
   }
-  for (const d of [giris, parola, cerceve]) assert.doesNotMatch(yorumsuz(d), /className="[^"]*giris[^"]*"|Solargis|DSG|toplayıcı|portföy|kalibre edilir|verinizle kalibre|P10|P90/i);
-  assert.match(giris, /<h1 className="vt-h2 vt-h2--ince">\{unuttum \? "Parola sıfırlama" : "Oturum açın"\}<\/h1>/);
-  const oturumCss = readFileSync(new URL("../../src/features/giris/oturum.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.doesNotMatch(oturumCss, /backdrop-filter|blur\(|box-shadow|url\(/, "koyu panelde bulanıklık, kutu gölgesi ve raster görsel yok");
-  assert.match(oturumCss, /\.oturum \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+  assert.ok(ana.has("basla") && yontem.has("kvkk"));
 });
 
 test("eylem sözlüğü: birincil çağrı her yüzeyde tek ad; üst çubukta uzun ve kısa biçim", () => {

@@ -16,16 +16,14 @@ import type { SantralKisa } from "./api/types";
  *  girişten sonra, ekrana gelmeden hemen önce iner. */
 /** 16.10 hız turu 4: giriş ekranı yazıları inene dek ekran değişmez — en çok 1,2 sn; sonra yine açılır (yazı yedek
  *  fonttan gerçeğine geçer). Önceden ekran önce boş, sonra yedek fontla geliyor, ardından yazılar yer değiştiriyordu.
- *  01.01.2027: giriş ekranı vitrinin Solargis katmanında, yazısı IBM Plex Sans (vitrinin yerel yüzleri, features/vitrin/font;
- *  ana pakette tanımlı). 400 gövde, 500 etiket, 600 düğme ve bağlantı, 700 logo ve başlık; Inter Variable artık istenmez.
- *  Her örnek ASCII + Türkçe harf taşır: latin yüzü ve Türkçe alt küme birlikte iner. */
+ *  Liste ölçüldü (16.10, giriş ekranının çizilmiş metni): başlık Inter Variable 500 (16.11 tek aile; Inter Tight yalnız vitrin),
+ *  gövde Inter Variable, Plex Mono giriş ekranında YOK (yalnız kod/anahtar, tembel iner); Türkçe harfli olanlarda latin + latin-ext ikisi de — örnek
+ *  metin ikisini de ister. */
 function girisFontlari(): Promise<unknown> {
   if (typeof document === "undefined" || !document.fonts?.load) return Promise.resolve();
   const yukle = Promise.all([
-    document.fonts.load("400 16px 'IBM Plex Sans'", "Aa ğşİ"),
-    document.fonts.load("500 16px 'IBM Plex Sans'", "Aa ğşİ"),
-    document.fonts.load("600 16px 'IBM Plex Sans'", "Aa ğşİ"),
-    document.fonts.load("700 16px 'IBM Plex Sans'", "Aa ğşİ"),
+    document.fonts.load("500 64px 'Inter Variable'", "Aa ğşİ"),   // 16.11 tek aile: giriş başlığı da Inter Variable (opsz 32)
+    document.fonts.load("400 16px 'Inter Variable'", "Aa ğşİ"),
   ]).catch(() => {});
   return Promise.race([yukle, new Promise((coz) => window.setTimeout(coz, 1200))]);
 }

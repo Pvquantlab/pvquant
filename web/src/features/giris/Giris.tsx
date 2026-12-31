@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { api, giris } from "../../api/client";
-import { Ok } from "../vitrin/Ikon";
-import { OturumCercevesi } from "./OturumCercevesi";
+import { BandImza } from "../sayfalar/BandImza";
+import { GunesLogo } from "../../shell/Kabuk";
 
-/** Giriş ekranı (01.01.2027 hibrit katman): beyaz form yüzü. Koyu tanıtım paneli ve logo ortak çerçevededir (OturumCercevesi).
- *  Kimlik doğrulama akışı (parola, iki adım, parola sıfırlama isteği) değişmedi; alanlar bir <form> içinde, Enter gönderir. */
+/** Giris ekrani — urunun ilk yuzu. Pano sakin; burasi iddiali olabilir. */
 export function Giris({ onGiris }: { onGiris: () => void }) {
   const [email, setEmail] = useState("");
   const [sifre, setSifre] = useState("");
@@ -42,81 +41,120 @@ export function Giris({ onGiris }: { onGiris: () => void }) {
     setBekliyor(false);
   }
 
+  const zincir = [
+    ["GHI", "küresel ışınım"], ["POA", "panel düzlemi"],
+    ["T°", "hücre sıcaklığı"], ["kW", "AC güç"],
+  ];
+
   return (
-    <OturumCercevesi>
-      <h1 className="vt-h2 vt-h2--ince">{unuttum ? "Parola sıfırlama" : "Oturum açın"}</h1>
-      <p className="vt-orta">
-        {unuttum
-          ? "E-postanızı yazın; kayıtlıysa sıfırlama bağlantısı gönderilir."
-          : "Hesabınızla devam edin."}
-      </p>
-      <form className="vt-form" noValidate
-            onSubmit={(e) => { e.preventDefault(); if (!bekliyor) void (unuttum ? sifirlamaIste() : gonder()); }}>
-        <div className="vt-form__alanlar">
-          <label className="vt-etiket">E-posta
-            <input className="vt-girdi" type="email" name="eposta" value={email} autoComplete="username"
-                   autoCapitalize="none" spellCheck={false}
-                   onChange={(e) => setEmail(e.target.value)} placeholder="ad@sirket.com" />
-          </label>
-          {!unuttum && (
-            <label className="vt-etiket">Parola
-              <input className="vt-girdi" type="password" name="parola" value={sifre} autoComplete="current-password"
-                     disabled={ikiAdim}
-                     onChange={(e) => setSifre(e.target.value)} placeholder="••••••••" />
-            </label>
-          )}
-          {ikiAdim && (
-            <div>
-              <label className="vt-etiket">Doğrulama kodu
-                <input className="vt-girdi" name="kod" inputMode="numeric" autoComplete="one-time-code" spellCheck={false}
-                       value={kod} autoFocus aria-describedby="oturum-kod-yardim"
-                       onChange={(e) => setKod(e.target.value)} placeholder="6 haneli kod" />
-              </label>
-              <p className="vt-dipnot oturum__yardim" id="oturum-kod-yardim">
-                Authenticator uygulamanızdaki 6 haneli kodu girin. Telefonunuz
-                yoksa bir kurtarma kodu da kullanabilirsiniz.
-              </p>
-            </div>
-          )}
+    <div className="giris">
+      <div className="giris-marka">
+        <div className="giris-izgara" aria-hidden="true" />
+        <div className="giris-marka-ic">
+          {/* v2.341: ".logo-kare" CSS'i bir tasarım turunda silinmiş, span stilsiz
+              kalıp çıplak "P" harfi olarak görünüyordu (kullanıcı yakaladı).
+              Paneldeki marka işaretinin aynısı kullanılır — kopya yok. */}
+          <div className="giris-logo">
+            <GunesLogo />
+            PVQuant
+          </div>
+          <h1 className="giris-baslik">
+            Santralinizin<br /><span className="giris-vurgu">kendi fiziği</span>
+          </h1>
+          <p className="giris-alt">
+            Tahmin; santralinizin fiziğiyle başlar, SCADA veya sayaç verinizle her ay
+            yeniden ayarlanır. Her saat bir aralıkla gelir; gerçekleşen üretim
+            geldikçe karşılaştırılır.
+          </p>
+
+          <div className="giris-zincir">
+            {zincir.map(([k, a], i) => (
+              <div key={k} className="giris-halka">
+                <div className="giris-halka-k">{k}</div>
+                <div className="giris-halka-a">{a}</div>
+                {i < zincir.length - 1 && <span className="giris-ok">→</span>}
+              </div>
+            ))}
+          </div>
+
+          {/* v2.290: imza motifi — grafik anayasası (mavi bant = tahmin, amber = gerçekleşen)
+              giriş ekranından itibaren tek çizimdir */}
+          <div className="giris-egri"><BandImza yukseklik={90} /></div>
+          {/* 01.01.2027: temsili veri notu etiketin altına asılır (akışta yer tutmaz): eski yerleşimin hiçbir öğesi kaymaz */}
+          <div className="giris-etiket">Mavi bant: P10–P90 tahmin aralığı; amber: gerçekleşen<span className="giris-temsil">Temsili eğridir; gerçek santral verisi değildir.</span></div>
         </div>
-        {hata && <p role="alert" className="vt-uyari">{hata}</p>}
-        {unuttum && istekGitti && (
-          postaAcik ? (
-            <p className="vt-basari oturum__bilgi" role="status">
-              Bu adrese kayıtlı bir hesap varsa sıfırlama bağlantısı gönderildi;
-              gelen kutunuzu kontrol edin. Bağlantı 30 dakika geçerlidir.
+      </div>
+
+      <div className="giris-form-alan">
+        <div className="giris-form">
+          <h2 className="giris-h2">
+            {unuttum ? "Parola sıfırlama" : "Oturum açın"}</h2>
+          <p className="giris-aciklama">
+            {unuttum
+              ? "E-postanızı yazın; kayıtlıysa sıfırlama bağlantısı gönderilir."
+              : "Hesabınızla devam edin."}
+          </p>
+          {/* 01.01.2027: alanlar bir <form> içinde — Enter gönderir; etiketler girdilere bağlı (htmlFor / id). Görünüm değişmez. */}
+          <form noValidate onSubmit={(e) => { e.preventDefault(); if (!bekliyor) void (unuttum ? sifirlamaIste() : gonder()); }}>
+          <label className="giris-et" htmlFor="giris-eposta">E-posta</label>
+          <input className="giris-girdi" id="giris-eposta" type="email" value={email} autoComplete="username"
+                 onChange={(e) => setEmail(e.target.value)} placeholder="ad@sirket.com" />
+          {!unuttum && (<>
+            <label className="giris-et" htmlFor="giris-parola">Parola</label>
+            <input className="giris-girdi" id="giris-parola" type="password" value={sifre} autoComplete="current-password"
+                   disabled={ikiAdim}
+                   onChange={(e) => setSifre(e.target.value)} placeholder="••••••••" />
+          </>)}
+          {ikiAdim && (<>
+            <label className="giris-et" htmlFor="giris-kod">Doğrulama kodu</label>
+            <input className="giris-girdi" id="giris-kod" inputMode="numeric" autoComplete="one-time-code"
+                   value={kod} autoFocus
+                   onChange={(e) => setKod(e.target.value)} placeholder="6 haneli kod" />
+            <p className="giris-yardim">
+              Authenticator uygulamanızdaki 6 haneli kodu girin. Telefonunuz
+              yoksa bir kurtarma kodu da kullanabilirsiniz.
             </p>
-          ) : (
-            /* v2.339: sunucuda e-posta yapılandırılmamış — "gönderildi" DEMEYİZ */
-            <p role="alert" className="vt-uyari">
-              Bu sunucuda e-posta gönderimi yapılandırılmamış, bu yüzden
-              sıfırlama bağlantısı iletilemiyor. Lütfen hesap yöneticinizle
-              iletişime geçin.
-            </p>
-          )
-        )}
-        <button type="submit" className="vt-dugme vt-dugme--ana vt-dugme--buyuk oturum__gonder" disabled={bekliyor}>
-          {bekliyor ? "Denetleniyor…" : unuttum ? "Bağlantı gönder"
-            : ikiAdim ? "Doğrula ve gir" : "Giriş yap"}</button>
-      </form>
-      <button type="button" className="vt-metin-bag oturum__bag"
-        onClick={() => {
-          setHata(null); setIstekGitti(false); setKod("");
-          if (ikiAdim) setIkiAdim(false);          // 2FA'dan parola adımına dön
-          else setUnuttum(!unuttum);
-        }}>
-        {unuttum || ikiAdim ? "← Girişe dön" : "Parolamı unuttum"}</button>
-      <p className="vt-dipnot oturum__not">
-        Verinizin sahibi sizsiniz. Veritabanı düzeyinde yalıtılmış tutulur, izniniz
-        olmadan paylaşılmaz; dilediğiniz an dışa aktarabilirsiniz. Hesap kapatmada
-        silme talebi saklama ve denetim ilkeleri çerçevesinde işlenir.
-      </p>
-      {/* MKT01 (24.12.2026): hesabı olmayan ziyaretçi için çıkış — başvuru formu ve veri güvenliği çerçevesi (tam sayfa
-          bağlantıları: giriş ekranı adres değil durumdur, vitrin ve /yontem ayrı yüklenir) */}
-      <p className="oturum__yollar">
-        <a className="vt-ok-bag" href="/#basla">Pilot ve demo talebi<Ok /></a>
-        <a className="vt-ok-bag" href="/yontem#kvkk">Veri güvenliği ve KVKK<Ok /></a>
-      </p>
-    </OturumCercevesi>
+          </>)}
+          {hata && <p role="alert" className="giris-hata">{hata}</p>}
+          {unuttum && istekGitti && (
+            postaAcik ? (
+              <p className="giris-bilgi">
+                Bu adrese kayıtlı bir hesap varsa sıfırlama bağlantısı gönderildi;
+                gelen kutunuzu kontrol edin. Bağlantı 30 dakika geçerlidir.
+              </p>
+            ) : (
+              /* v2.339: sunucuda e-posta yapılandırılmamış — "gönderildi" DEMEYİZ */
+              <p role="alert" className="giris-hata">
+                Bu sunucuda e-posta gönderimi yapılandırılmamış, bu yüzden
+                sıfırlama bağlantısı iletilemiyor. Lütfen hesap yöneticinizle
+                iletişime geçin.
+              </p>
+            )
+          )}
+          <button type="submit" className="dugme dugme-ana giris-dugme" disabled={bekliyor}>
+            {bekliyor ? "Denetleniyor…" : unuttum ? "Bağlantı gönder"
+              : ikiAdim ? "Doğrula ve gir" : "Giriş yap"}</button>
+          </form>
+          <button type="button" className="giris-bag"
+            onClick={() => {
+              setHata(null); setIstekGitti(false); setKod("");
+              if (ikiAdim) setIkiAdim(false);          // 2FA'dan parola adımına dön
+              else setUnuttum(!unuttum);
+            }}>
+            {unuttum || ikiAdim ? "← Girişe dön" : "Parolamı unuttum"}</button>
+          <p className="giris-not">
+            Verinizin sahibi sizsiniz. Veritabanı düzeyinde yalıtılmış tutulur, izniniz
+            olmadan paylaşılmaz; dilediğiniz an dışa aktarabilirsiniz. Hesap kapatmada
+            silme talebi saklama ve denetim ilkeleri çerçevesinde işlenir.
+          </p>
+          {/* MKT01 (24.12.2026): hesabı olmayan ziyaretçi için çıkış — başvuru formu ve veri güvenliği çerçevesi (tam sayfa
+              bağlantıları: giriş ekranı adres değil durumdur, vitrin ve /yontem ayrı yüklenir) */}
+          <p className="giris-yollar">
+            <a className="giris-yol" href="/#basla">Pilot ve demo talebi</a>
+            <a className="giris-yol" href="/yontem#kvkk">Veri güvenliği ve KVKK</a>
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
