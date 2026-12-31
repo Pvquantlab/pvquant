@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from "react";
-import { activeStep, advance, createState, handleFocus, handleKey, handleLeave, handlePointer, ilkDurum, setMode, type Layer, type OynatmaDurumu, type State } from "./oynatma";
+import { activeStep, advance, createState, handleFocus, handleKey, handleLeave, handlePointer, ilkDurum, isolate, setMode, toggleLayer, type Layer, type OynatmaDurumu, type State } from "./oynatma";
 import { activePoint, padOf, renderFrame } from "./cizim";
 import type { GorunumModeli } from "./gorunum";
 
@@ -10,7 +10,8 @@ import type { GorunumModeli } from "./gorunum";
  *     kare başına yeniden çizim React'ten geçmez;
  *   - IntersectionObserver: döngü yalnız ekrandayken çalışır (işlemci ve pil harcamaz), dönünce kaldığı yerden sürer;
  *   - prefers-reduced-motion ve yazdırma: kare istenmez; grafik ilk kareden tam dolu ve sabittir, tarama yine çalışır;
- *   - fare üstündeyken, parmak basılıyken ya da klavye odağındayken çizim kullanıcının konumuna kilitlenir.
+ *   - fare üstündeyken, parmak basılıyken ya da klavye odağındayken çizim kullanıcının konumuna kilitlenir;
+ *   - gösterge düğmesi seriyi kapatır / açar, üzerine gelinen açık seri öne çıkar; ikisi de aynı karede tuvale yansır.
  *  Sunucuda etki çalışmaz: şerit görünümün açılış durumunu (odak adımı) okur, tuval tarayıcıda ilk yerleşimde dolar. */
 export interface CanliAyar {
   model: GorunumModeli;
@@ -21,7 +22,7 @@ export interface CanliAyar {
 export function useCanliOynatma(ayar: CanliAyar) {
   // durum, ait olduğu görünümle saklanır: görünüm değiştiği karede (motor devralmadan) eski adım yeni görünümde okunmaz
   const [kayit, setKayit] = useState<{ model: GorunumModeli; durum: OynatmaDurumu }>(() => ({ model: ayar.model, durum: ilkDurum(ayar.model) }));
-  const durum = kayit.model === ayar.model ? kayit.durum : { ...kayit.durum, adim: 0, vurgu: null };
+  const durum = kayit.model === ayar.model ? kayit.durum : { ...kayit.durum, adim: 0, vurgu: null, gizli: [] };
   const alan = useRef<HTMLDivElement>(null);
   const tuval = useRef<HTMLCanvasElement>(null);
   const guncel = useRef(ayar);
@@ -48,10 +49,11 @@ export function useCanliOynatma(ayar: CanliAyar) {
       const st = s.state, model = guncel.current.model;
       if (!st) return;
       const p = activePoint(model.veri, st);
-      const sig = `${st.mode}:${p.fullLabel}:${p.actual}:${p.forecast}:${p.kgup}:${st.isPlaying}:${s.azalt}:${st.isolatedLayer}`;
+      const gizli = st.hidden[st.mode];
+      const sig = `${st.mode}:${p.fullLabel}:${p.actual}:${p.forecast}:${p.kgup}:${st.isPlaying}:${s.azalt}:${st.isolatedLayer}:${gizli.join()}`;
       if (sig === s.lastKpiSig) return;
       s.lastKpiSig = sig;
-      setKayit({ model, durum: { adim: activeStep(st, model.veri.points.length), oynuyor: st.isPlaying, hareket: !s.azalt, vurgu: st.isolatedLayer } });
+      setKayit({ model, durum: { adim: activeStep(st, model.veri.points.length), oynuyor: st.isPlaying, hareket: !s.azalt, vurgu: st.isolatedLayer, gizli: [...gizli] } });
     };
     /** Tek kare çiz (durumu ilerletmeden). */
     const boya = () => {
@@ -89,7 +91,14 @@ export function useCanliOynatma(ayar: CanliAyar) {
       /** Duraklat / Oynat. */
       dugme: () => { if (s.state) { s.state.isPlaying = !s.state.isPlaying; sonra(); if (s.kare !== null) bildir(); } },
       /** Seri vurgusu (şerit ölçümü ya da gösterge üzerine gelince): yalnız o seri tam, ötekiler kısık çizilir. */
-      vurgula: (seri: Layer | null) => { if (s.state && s.state.isolatedLayer !== seri) { s.state.isolatedLayer = seri; sonra(); if (s.kare !== null) bildir(); } },
+      vurgula: (seri: Layer | null) => { if (s.state && isolate(s.state, seri)) { sonra(); if (s.kare !== null) bildir(); } },
+      /** Gösterge düğmesi: seriyi kapatır / açar. */
+      gizle: (seri: Layer) => {
+        if (!s.state) return;
+        toggleLayer(s.state, seri);
+        sonra();
+        if (s.kare !== null) bildir();
+      },
       olaylar: {
         onPointerDown: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType !== "mouse") s.parmak = true; tara(e); },
         onPointerMove: (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType === "mouse" || s.parmak) tara(e); },
@@ -163,7 +172,7 @@ export function useCanliOynatma(ayar: CanliAyar) {
     sabit.boya();
   }, [ayar.model, sabit]);
 
-  return { durum, alan: sabit.alan, tuval: sabit.tuval, dugme: sabit.dugme, vurgula: sabit.vurgula, olaylar: sabit.olaylar };
+  return { durum, alan: sabit.alan, tuval: sabit.tuval, dugme: sabit.dugme, vurgula: sabit.vurgula, gizle: sabit.gizle, olaylar: sabit.olaylar };
 }
 
 export type Canli = ReturnType<typeof useCanliOynatma>;

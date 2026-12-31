@@ -6,16 +6,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
-import type { State } from "../../src/features/vitrin/grafikler/oynatma.ts";
+import type { Layer, State } from "../../src/features/vitrin/grafikler/oynatma.ts";
 register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);
 
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
-const { Tuval, ORNEK, TEMSILI_NOT, PENCERE_NOTU } = await import("../../src/features/vitrin/grafikler/Tuval.tsx");
+const { Gosterge, Tuval, ORNEK, TEMSILI_NOT, PENCERE_NOTU } = await import("../../src/features/vitrin/grafikler/Tuval.tsx");
 const { HeroKonsol } = await import("../../src/features/vitrin/grafikler/HeroKonsol.tsx");
 const { TahminGorsel, ProgramGorsel, SapmaGorsel, RaporGorsel } = await import("../../src/features/vitrin/UrunGorselleri.tsx");
 const { programModeli, sapmaModeli, tahminModeli } = await import("../../src/features/vitrin/grafikler/gorunum.ts");
-const { createState, ilkDurum } = await import("../../src/features/vitrin/grafikler/oynatma.ts");
+const { createState, ilkDurum, isVisible, isolate, setMode, toggleLayer } = await import("../../src/features/vitrin/grafikler/oynatma.ts");
 const { DIM_ALPHA, THEMES, activePoint, eakRozeti, padOf, renderFrame } = await import("../../src/features/vitrin/grafikler/cizim.ts");
 const { evalMonotoneY } = await import("../../src/features/vitrin/grafikler/olcek.ts");
 const { DATASETS, EAK_VAL, NOW_IDX_3D } = await import("../../src/features/vitrin/grafikler/temsiliVeri.ts");
@@ -25,8 +25,8 @@ type Model = ReturnType<typeof tahminModeli> | ReturnType<typeof programModeli> 
 type Mode = keyof typeof DATASETS;
 const KOK = new URL("../../src/features/vitrin/", import.meta.url);
 const oku = (ad: string) => readFileSync(new URL(ad, KOK), "utf8");
-const ciz = (model: Model, durum: object = {}) =>
-  renderToStaticMarkup(createElement(Tuval, { model, canli: { durum: { ...ilkDurum(model), ...durum }, alan: { current: null }, tuval: { current: null }, dugme() {}, vurgula() {}, olaylar: {} } as never }));
+const ciz = (model: Model, durum: object = {}, yalin = false) =>
+  renderToStaticMarkup(createElement(Tuval, { model, yalin, canli: { durum: { ...ilkDurum(model), ...durum }, alan: { current: null }, tuval: { current: null }, dugme() {}, vurgula() {}, gizle() {}, olaylar: {} } as never }));
 const say = (html: string, parca: string) => html.split(parca).length - 1;
 const metin = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const pal = THEMES.dark;
@@ -108,7 +108,7 @@ test("palet: koyu terminal görünümünün değerleri birebir; açık tema ve t
   assert.doesNotMatch(kod, /THEMES\.light|light:|data-theme|temaDegistir|Açık tema|Koyu tema/);
 });
 
-test("telemetri şeridi: etkin an + rozet solda, «Örnek santral görünümü» ve Duraklat / Oynat sağda, altında dört ölçüm", () => {
+test("telemetri şeridi: etkin an + rozet solda, dört ölçüm TEK satırda; «Örnek santral görünümü» ve Duraklat / Oynat panoda şeritte, hero'da sekme çubuğunda", () => {
   const m = tahminModeli(), html = ciz(m), p = DATASETS.flow3d.points[NOW_IDX_3D];
   assert.match(html, /<p class="vt-tel__zaman"><b>Bugün · 13:30<\/b><span class="vt-tel__rozet vt-tel__rozet--gercek">Gerçekleşen<\/span><\/p>/);
   assert.match(html, new RegExp(`<span class="vt-tel__cip">${ORNEK}</span>`));
@@ -116,7 +116,7 @@ test("telemetri şeridi: etkin an + rozet solda, «Örnek santral görünümü»
   assert.match(html, /<button type="button" class="vt-oynat" aria-label="Akışı duraklat">.*<span class="vt-oynat__ad">Duraklat<\/span><\/button>/);
   assert.match(ciz(m, { oynuyor: false }), /<button type="button" class="vt-oynat" aria-label="Akışı oynat">.*<span class="vt-oynat__ad">Oynat<\/span><\/button>/);
   assert.doesNotMatch(ciz(m, { hareket: false }), /vt-oynat/, "hareket azaltmada oynatma denetimi çizilmez");
-  const olcumler = (h: string) => [...h.matchAll(/<div class="vt-olcum"><dt>(?:<i class="vt-tim vt-tim--(\w+)" aria-hidden="true"><\/i>)?([^<]+)<\/dt><dd(?: class="([\w-]+)")?>([^<]+)<\/dd><\/div>/g)].map((x) => x.slice(1));
+  const olcumler = (h: string) => [...h.matchAll(/<div class="vt-olcum(?: vt-olcum--genis)?"><dt>(?:<i class="vt-tim vt-tim--(\w+)" aria-hidden="true"><\/i>)?([^<]+)<\/dt><dd(?: class="([\w-]+)")?>([^<]+)<\/dd><\/div>/g)].map((x) => x.slice(1));
   assert.deepEqual(olcumler(html), [
     ["gercek", "Gerçekleşen", undefined, yuzde1(p.actual)], ["bant", "Kötümser–iyimser", undefined, "—"],
     [undefined, "Açık gökyüzü", undefined, yuzde1(p.clearSky)], [undefined, "Bulut kaybı", undefined, yuzde1(p.clearSky - p.actual!)],
@@ -134,22 +134,180 @@ test("telemetri şeridi: etkin an + rozet solda, «Örnek santral görünümü»
   assert.match(ciz(s, { adim: fazla }), /<dt>Fazla üretim<\/dt><dd class="vt-olcum__deger--fazla">\+\d+,\d\u00A0puan<\/dd>/);
   assert.match(ciz(s, { adim: eksik }), /<dt>Eksik üretim<\/dt><dd class="vt-olcum__deger--eksik">−\d+,\d\u00A0puan<\/dd>/);
   assert.match(ciz(s, { adim: 0 }), /<dt>Sapma<\/dt><dd class="vt-olcum__deger--esit">0,0\u00A0puan<\/dd>/);
-  for (const h of [html, sonra, program]) { assert.equal(say(h, 'class="vt-olcum"'), 4); assert.doesNotMatch(h, / style="|NaN|undefined|\bP(10|50|90)\b/); }
+  for (const h of [html, sonra, program]) { assert.equal(say(h, '<div class="vt-olcum'), 4); assert.doesNotMatch(h, / style="|NaN|undefined|\bP(10|50|90)\b/); }
+  // aralık ölçümü iki değer taşır: sütunu geniştir (yalnız o); öteki ölçümler eşit sütunda
+  for (const h of [html, program]) { assert.equal(say(h, '<div class="vt-olcum vt-olcum--genis"><dt><i class="vt-tim vt-tim--bant"'), 1); assert.equal(say(h, "vt-olcum--genis"), 1); }
+  assert.equal(say(ciz(s), "vt-olcum--genis"), 0);
+  // yalın şerit (hero konsolu): etiket ve oynatma denetimi şeritte değil sekme çubuğundadır; an ve ölçümler aynı satırda
+  const yalin = ciz(m, {}, true);
+  assert.match(yalin, /<div class="vt-tel vt-tel--yalin"><p class="vt-tel__zaman"><b>Bugün · 13:30<\/b><span class="vt-tel__rozet vt-tel__rozet--gercek">Gerçekleşen<\/span><\/p><dl class="vt-tel__olcumler">/);
+  assert.doesNotMatch(yalin, /vt-tel__cip|vt-oynat/);
+  assert.deepEqual(olcumler(yalin), olcumler(html));
+  assert.match(html, /<div class="vt-tel"><p class="vt-tel__zaman">.*?<\/p><span class="vt-tel__cip">Örnek santral görünümü<\/span><button type="button" class="vt-oynat"/);
+  // tek satır: ölçümler esnek satırdır (ızgara değil); yalnız dar kapta (< 480 px) ikişerli sarar. Hero'da an, ölçümlerin solunda
+  const css = oku("vitrin.css");
+  assert.match(css, /\.vt-tel__olcumler \{ grid-area: olcum; display: flex; gap: 8px 10px;[^}]*font-variant-numeric: tabular-nums;/);
+  assert.match(css, /\.vt-olcum \{ flex: 1 1 0; min-width: 0; cursor: default; \}\n\.vt-olcum--genis \{ flex-grow: 1\.5; \}/);
+  assert.match(css, /\.vt-tel--yalin \{ grid-template-columns: 132px minmax\(0, 1fr\); grid-template-areas: "zaman olcum"; column-gap: 16px; \}/);
+  const kaplar = [...css.matchAll(/@container \(max-width: (\d+)px\) \{\n((?:  .*\n)+)\}/g)].map((x) => [Number(x[1]), x[2]] as const);
+  assert.deepEqual(kaplar.map((x) => x[0]), [689, 659, 479, 380, 266]);
+  const sarar = kaplar.filter((x) => /flex-wrap: wrap|flex: 1 1 calc\(50%/.test(x[1])).map((x) => x[0]);
+  assert.deepEqual(sarar, [479], "600 px ve üstü kapta 2×2 ızgara yok: ölçümler yalnız 480 px altında sarar");
+  assert.doesNotMatch(css, /\.vt-tel__olcumler \{[^}]*grid-template-columns/);
 });
 
-test("gösterge: üzerine gelinen seri dışındakiler kısılır; adlar «Tahmin» ve «Kötümser–iyimser»", () => {
+test("gösterge: her seri gerçek bir aç / kapat düğmesi; adlar «Tahmin» ve «Kötümser–iyimser»; kapalı ve vurgulu durumlar", () => {
+  const dugmeler = (h: string) => [...h.matchAll(/<li class="vt-tlejant__oge"><button type="button" class="vt-tlejant__dugme( vt-tlejant__dugme--(?:secili|kisik))?" aria-pressed="(true|false)"><i class="vt-tim vt-tim--(\w+)" aria-hidden="true"><\/i><span class="vt-tlejant__ad">([^<]+)<\/span><\/button><\/li>/g)].map((m) => [m[4], m[3], m[2], m[1]?.split("--")[1]]);
   const html = ciz(tahminModeli());
-  assert.match(html, /<ul class="vt-tlejant" role="list"><li class="vt-tlejant__oge"><i class="vt-tim vt-tim--gercek" aria-hidden="true"><\/i>Gerçekleşen<\/li><li class="vt-tlejant__oge"><i class="vt-tim vt-tim--tahmin" aria-hidden="true"><\/i>Tahmin<\/li><li class="vt-tlejant__oge"><i class="vt-tim vt-tim--bant" aria-hidden="true"><\/i>Kötümser–iyimser<\/li><li class="vt-tlejant__oge"><i class="vt-tim vt-tim--gok" aria-hidden="true"><\/i>Açık gökyüzü<\/li><\/ul>/);
-  const vurgulu = ciz(tahminModeli(), { vurgu: "band" });
-  assert.equal(say(vurgulu, 'class="vt-tlejant__oge vt-tlejant__oge--kisik"'), 3);
-  assert.match(vurgulu, /<li class="vt-tlejant__oge"><i class="vt-tim vt-tim--bant" aria-hidden="true"><\/i>Kötümser–iyimser<\/li>/);
-  assert.match(ciz(programModeli()), /vt-tim--sinir" aria-hidden="true"><\/i>EAK Sınırı \(%96\)<\/li><\/ul>/);
-  assert.match(ciz(sapmaModeli()), /vt-tim--fark" aria-hidden="true"><\/i>Eksik \/ Fazla sapma<\/li>/);
+  assert.match(html, /<ul class="vt-tlejant" role="list" aria-label="Grafik serileri"><li class="vt-tlejant__oge"><button type="button" class="vt-tlejant__dugme" aria-pressed="true">/);
+  assert.deepEqual(dugmeler(html), [["Gerçekleşen", "gercek", "true", undefined], ["Tahmin", "tahmin", "true", undefined], ["Kötümser–iyimser", "bant", "true", undefined], ["Açık gökyüzü", "gok", "true", undefined]]);
+  assert.deepEqual(dugmeler(ciz(programModeli())).map((d) => d[0]), ["KGÜP Programı", "Kötümser–iyimser", "EAK Sınırı (%96)"]);
+  assert.deepEqual(dugmeler(ciz(sapmaModeli())).map((d) => d[0]), ["Gerçekleşen", "KGÜP Programı", "Eksik / Fazla sapma", "Açık gökyüzü"]);
+  for (const m of [tahminModeli(), programModeli(), sapmaModeli()]) assert.equal(say(ciz(m), "<button type=\"button\" class=\"vt-tlejant__dugme"), m.lejant.length, "her gösterge öğesi düğme");
+  // üzerine gelinen açık seri: kendi düğmesi seçili, öteki AÇIK düğmeler kısık
+  assert.deepEqual(dugmeler(ciz(tahminModeli(), { vurgu: "band" })).map((d) => d[3]), ["kisik", "kisik", "secili", "kisik"]);
+  // kapalı seri: aria-pressed="false"; vurgu sırasında kısık sınıfı almaz (zaten soluk ve üstü çizili)
+  assert.deepEqual(dugmeler(ciz(tahminModeli(), { gizli: ["band"] })).map((d) => d[2]), ["true", "true", "false", "true"]);
+  assert.deepEqual(dugmeler(ciz(tahminModeli(), { gizli: ["band", "clearsky"], vurgu: "actual" })).map((d) => [d[2], d[3]]), [["true", "secili"], ["true", "kisik"], ["false", undefined], ["false", undefined]]);
+  // stil: kapalı düğme %40, silik çerçeve, üstü çizili ad; vurguda öteki düğmeler %45; işaretçi imleci ve odak halkası
+  const css = oku("vitrin.css");
+  assert.match(css, /\.vt-tlejant__dugme \{[^}]*cursor: pointer;[^}]*\}/);
+  assert.match(css, /\.vt-tlejant__dugme \{[^}]*touch-action: manipulation;/);
+  assert.match(css, /\.vt-tlejant__dugme--secili \{ background: rgba\(248, 250, 252, \.06\); border-color: rgba\(248, 250, 252, \.46\); \}/, "üzerine gelinen düğme: ince parlak çerçeve");
+  assert.match(css, /@media \(hover: hover\) \{\n  \.vt \.vt-tlejant__dugme:hover \{ background: rgba\(248, 250, 252, \.06\); border-color: rgba\(248, 250, 252, \.46\); \}\n\}/, "dokunmatikte yapışkan :hover yok");
+  assert.match(css, /\.vt-tlejant__dugme--kisik \{ opacity: \.45; \}/);
+  assert.match(css, /\.vt-tlejant__dugme\[aria-pressed="false"\] \{ opacity: \.4; border-color: rgba\(248, 250, 252, \.1\); \}/);
+  assert.match(css, /\.vt-tlejant__dugme\[aria-pressed="false"\] \.vt-tlejant__ad \{ text-decoration: line-through; \}/);
+  assert.match(css, /\.vt-tlejant__dugme:focus-visible \{ outline-offset: 2px; \}/);
+  assert.match(css, /\.vt \.vt-konsol :focus-visible, \.vt \.vt-tuval :focus-visible \{ outline-color: var\(--vt-t-yazi\); \}/, "koyu zeminde açık odak halkası");
   const tuval = oku("grafikler/Tuval.tsx");
   assert.match(tuval, /onPointerEnter=\{\(\) => canli\.vurgula\(o\.katman \?\? null\)\} onPointerLeave=\{\(\) => canli\.vurgula\(null\)\}/, "şerit ölçümü → seri vurgusu");
-  assert.match(tuval, /onPointerEnter=\{\(\) => canli\.vurgula\(l\.katman\)\} onPointerLeave=\{\(\) => canli\.vurgula\(null\)\}/, "gösterge öğesi → seri vurgusu");
+  assert.doesNotMatch(tuval, /onKeyDown=\{[^}]*gizle/, "Enter ve Boşluk yerel <button> davranışıdır: ayrı tuş işleyicisi yok");
 });
-
+/** Göstergeyi gerçek bir durum makinesine bağlar: düğmelerin React işleyicileri (onClick, onPointerEnter / Leave) doğrudan
+ *  çağrılır, ardından aynı durumla hem gösterge yeniden kurulur hem tuval karesi çizilir. */
+function canliGosterge(model: Model) {
+  const st = { ...createState(model.veri.mode, false), ...SON[model.veri.mode] } as State;
+  const canli = { vurgula: (k: Layer | null) => { isolate(st, k); }, gizle: (k: Layer) => { toggleLayer(st, k); } };
+  const dugmeler = () => {
+    const ul = Gosterge({ model, durum: { vurgu: st.isolatedLayer, gizli: st.hidden[st.mode] }, canli });
+    return (ul.props.children as { props: { children: { props: Record<string, never> & { children: [unknown, { props: { children: string } }] } } } }[]).map((li) => {
+      const d = li.props.children.props as unknown as { className: string; "aria-pressed": boolean; type: string; onClick(): void; onPointerEnter(e: { pointerType: string }): void; onPointerLeave(): void; children: [unknown, { props: { children: string } }] };
+      return { ad: d.children[1].props.children, sinif: d.className, acik: d["aria-pressed"], tur: d.type, tikla: () => d.onClick(), gir: (pointerType = "mouse") => d.onPointerEnter({ pointerType }), cik: () => d.onPointerLeave() };
+    });
+  };
+  const bul = (ad: string) => dugmeler().find((d) => d.ad === ad)!;
+  const cizim = () => { const { c, kayitlar } = baglam(); renderFrame(c, model.veri, st, B.w, B.h, false); return kayitlar; };
+  return { st, dugmeler, bul, cizim };
+}
+test("gösterge düğmesi TIKLANINCA seri kapanır / açılır: aria-pressed değişir ve tuval o seriyi hiç çizmez", () => {
+  // saatlik tahmin: dört seri, her birinin tuvaldeki izi
+  const t = canliGosterge(tahminModeli());
+  const iz = {
+    "Gerçekleşen": (k: Kayit[]) => cizgiler(k, pal.amberStroke, 1.35).length,
+    "Tahmin": (k: Kayit[]) => cizgiler(k, pal.blue, 2.1).length,
+    "Kötümser–iyimser": (k: Kayit[]) => k.filter((x) => x.renk === pal.blueBand).length,
+    "Açık gökyüzü": (k: Kayit[]) => k.filter((x) => x.kesik.join() === "2,4").length,
+  };
+  assert.deepEqual(t.dugmeler().map((d) => [d.tur, d.acik]), Array(4).fill(["button", true]));
+  for (const ad of Object.keys(iz) as (keyof typeof iz)[]) assert.ok(iz[ad](t.cizim()) > 0, `${ad}: açıkken çizilir`);
+  for (const ad of Object.keys(iz) as (keyof typeof iz)[]) {
+    t.bul(ad).tikla();
+    assert.equal(t.bul(ad).acik, false, `${ad}: aria-pressed="false"`);
+    const k = t.cizim();
+    assert.equal(iz[ad](k), 0, `${ad}: kapalıyken çizim çağrısı yok`);
+    for (const oteki of Object.keys(iz) as (keyof typeof iz)[]) if (oteki !== ad) assert.ok(iz[oteki](k) > 0, `${oteki}: ${ad} kapalıyken çizilmeye devam eder`);
+    assert.deepEqual(t.dugmeler().filter((d) => !d.acik).map((d) => d.ad), [ad]);
+    t.bul(ad).tikla();
+    assert.equal(t.bul(ad).acik, true, `${ad}: ikinci tıklamada geri açılır`);
+    assert.ok(iz[ad](t.cizim()) > 0);
+  }
+  assert.deepEqual(t.st.hidden, { flow3d: [], kgup: [], actual: [] });
+  // kapalı serinin öncü noktası da çizilmez (ışık huzmesi ve zaman hapı kalır); gerçekleşen bölgede nokta kehribardır
+  const g = canliGosterge(tahminModeli());
+  Object.assign(g.st, { activeIndex: 60, autoCursorPos: 60 });
+  assert.equal(yaylar(g.cizim(), 4.6).length, 2);
+  g.bul("Gerçekleşen").tikla();
+  assert.equal(yaylar(g.cizim(), 4.6).length, 0, "kapalı serinin öncü noktası yok");
+  assert.ok(yazilar(g.cizim()).some((y) => /^(Dün|Bugün) \d\d:\d\d$/.test(y)), "zaman hapı durur");
+  // üretim programı: eğri, şerit ve EAK tavanı (kesikli çizgi + rozet) ayrı ayrı kapanır
+  const p = canliGosterge(programModeli());
+  assert.ok(cizgiler(p.cizim(), pal.blue, 2.4).length > 0 && p.cizim().some((x) => x.kesik.join() === "4,4") && yazilar(p.cizim()).includes(eakRozeti()));
+  p.bul("EAK Sınırı (%96)").tikla();
+  assert.ok(!p.cizim().some((x) => x.kesik.join() === "4,4") && !yazilar(p.cizim()).includes(eakRozeti()), "EAK çizgisi ve rozeti çizilmez");
+  assert.ok(cizgiler(p.cizim(), pal.blue, 2.4).length > 0);
+  p.bul("KGÜP Programı").tikla();
+  assert.equal(cizgiler(p.cizim(), pal.blue, 2.4).length, 0);
+  assert.equal(yaylar(p.cizim(), 4.6).length, 0);
+  assert.ok(p.cizim().some((x) => x.renk === pal.blueBand), "şerit açık kalır");
+  assert.deepEqual(p.dugmeler().map((d) => d.acik), [false, true, false]);
+  // program ve gerçekleşen: sapma dolguları ve saat platoları
+  const s = canliGosterge(sapmaModeli());
+  assert.ok(s.cizim().some((x) => x.renk === pal.surplusFill || x.renk === pal.deficitFill));
+  s.bul("Eksik / Fazla sapma").tikla();
+  assert.ok(!s.cizim().some((x) => x.renk === pal.surplusFill || x.renk === pal.deficitFill));
+  s.bul("KGÜP Programı").tikla();
+  assert.equal(cizgiler(s.cizim(), pal.blue, 2.2).length, 0);
+  assert.ok(cizgiler(s.cizim(), pal.amberStroke, 1.35).length > 0, "gerçekleşen açık kalır");
+  // renk ve kalınlık değişmez: bir seri kapalıyken ötekilerin çizim çağrıları açık hâldekiyle birebir aynıdır
+  const tam = canliGosterge(tahminModeli()), eksik = canliGosterge(tahminModeli());
+  eksik.bul("Açık gökyüzü").tikla();
+  const sade = (k: Kayit[]) => k.filter((x) => x.kesik.join() !== "2,4").map((x) => [x.is, x.renk, x.kalinlik, x.alfa]);
+  assert.deepEqual(sade(eksik.cizim()), sade(tam.cizim()));
+});
+test("gösterge düğmesinin ÜZERİNE GELİNCE yalnız o seri tam, öteki açık seriler %16; kapalı seri öne çıkarılamaz, ayrılınca hemen normale döner", () => {
+  const t = canliGosterge(tahminModeli());
+  t.bul("Tahmin").gir();
+  assert.equal(t.st.isolatedLayer, "forecast");
+  let k = t.cizim();
+  assert.equal(cizgiler(k, pal.blue, 2.1)[0].alfa, 1);
+  for (const x of [cizgiler(k, pal.amberStroke, 1.35)[0], k.find((y) => y.renk === pal.blueBand)!, k.find((y) => y.kesik.join() === "2,4")!]) assert.ok(yakin(x.alfa, DIM_ALPHA), "öteki seriler %16");
+  assert.deepEqual(t.dugmeler().map((d) => d.sinif), ["vt-tlejant__dugme vt-tlejant__dugme--kisik", "vt-tlejant__dugme vt-tlejant__dugme--secili", "vt-tlejant__dugme vt-tlejant__dugme--kisik", "vt-tlejant__dugme vt-tlejant__dugme--kisik"]);
+  t.bul("Tahmin").cik();
+  assert.equal(t.st.isolatedLayer, null);
+  k = t.cizim();
+  for (const x of [cizgiler(k, pal.blue, 2.1)[0], cizgiler(k, pal.amberStroke, 1.35)[0], k.find((y) => y.renk === pal.blueBand)!]) assert.equal(x.alfa, 1, "ayrılınca tam açıklık");
+  assert.ok(t.dugmeler().every((d) => d.sinif === "vt-tlejant__dugme"));
+  // üzerindeyken tıklanıp kapatılan seri vurguyu bırakır; kapalı serinin üzerine gelmek hiçbir seriyi kısmaz
+  t.bul("Kötümser–iyimser").gir();
+  t.bul("Kötümser–iyimser").tikla();
+  assert.equal(t.st.isolatedLayer, null);
+  k = t.cizim();
+  assert.equal(k.filter((x) => x.renk === pal.blueBand).length, 0);
+  assert.equal(cizgiler(k, pal.blue, 2.1)[0].alfa, 1);
+  t.bul("Kötümser–iyimser").cik();
+  t.bul("Kötümser–iyimser").gir();
+  assert.equal(t.st.isolatedLayer, null, "kapalı seri öne çıkarılamaz");
+  assert.equal(cizgiler(t.cizim(), pal.amberStroke, 1.35)[0].alfa, 1);
+  // imleç hâlâ üzerindeyken geri açılan seri hemen öne çıkar
+  t.bul("Kötümser–iyimser").tikla();
+  assert.equal(t.st.isolatedLayer, "band");
+  assert.ok(yakin(cizgiler(t.cizim(), pal.blue, 2.1)[0].alfa, DIM_ALPHA));
+  t.bul("Kötümser–iyimser").cik();
+  // dokunmada «üzerine gelme» yok: parmak yalnız açar / kapatır, vurgu takılı kalmaz
+  t.bul("Gerçekleşen").gir("touch");
+  assert.equal(t.st.isolatedLayer, null);
+  t.bul("Gerçekleşen").tikla();
+  t.bul("Gerçekleşen").tikla();
+  assert.equal(t.st.isolatedLayer, null);
+  // sekme (görünüm) değişince vurgu sıfırlanır; kapalı seriler görünüm başına saklanır
+  const st = createState("flow3d", false);
+  toggleLayer(st, "band");
+  isolate(st, "actual");
+  setMode(st, "kgup", false);
+  assert.deepEqual([st.isolatedLayer, st.hoverLayer, st.hidden.kgup.length], [null, null, 0], "yeni sekmede vurgu yok, bütün seriler açık");
+  toggleLayer(st, "eak");
+  setMode(st, "flow3d", false);
+  assert.deepEqual(st.hidden, { flow3d: ["band"], kgup: ["eak"], actual: [] }, "her sekme kendi açık / kapalı durumunu korur");
+  assert.equal(isVisible(st, "band"), false);
+  assert.equal(isVisible(st, "eak"), true, "aynı adlı seri başka sekmede bağımsızdır");
+  // kanca: tıklama ve vurgu aynı karede tuvale ve şeride yansır; hero'da konsola tıklamak sekmeyi sabitler
+  const kanca = oku("grafikler/useCanliOynatma.ts");
+  assert.match(kanca, /vurgula: \(seri: Layer \| null\) => \{ if \(s\.state && isolate\(s\.state, seri\)\) \{ sonra\(\); if \(s\.kare !== null\) bildir\(\); \} \},/);
+  assert.match(kanca, /gizle: \(seri: Layer\) => \{\s*if \(!s\.state\) return;\s*toggleLayer\(s\.state, seri\);\s*sonra\(\);\s*if \(s\.kare !== null\) bildir\(\);\s*\},/);
+  assert.match(kanca, /gizli: \[\.\.\.gizli\]/, "şeride kopya gider: React değişikliği görür");
+  assert.match(oku("grafikler/HeroKonsol.tsx"), /onClickCapture=\{\(\) => \{ durumu\.current\.sabitlendi = true; \}\}/, "kapatılan seri kullanıcının altından başka sekmeye kaymaz");
+});
 test("erişilebilirlik: çizim alanı klavyeyle gezilen bir kaydırıcıdır; tuval süs sayılır, değerler ekran okuyucuya okunur", () => {
   for (const m of [tahminModeli(), programModeli(), sapmaModeli()]) {
     const html = ciz(m);
@@ -467,7 +625,11 @@ test("seri vurgusu ve sönme: yalnız seçilen seri tam, ötekiler %16; sönerke
 
 test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin dolu şeridi ve tuvali; temsili veri notu", () => {
   const html = renderToStaticMarkup(createElement(HeroKonsol));
-  assert.match(html, /^<figure class="vt-konsol"><div class="vt-sekmeler" role="tablist" aria-label="Örnek santral görünümleri">/);
+  assert.match(html, /^<figure class="vt-konsol"><div class="vt-konsol__ust"><div class="vt-sekmeler" role="tablist" aria-label="Örnek santral görünümleri">/);
+  // üst çubuk TEK satır: solda üç sekme, sağda etiket ve Duraklat / Oynat; şeritte ikinci bir başlık satırı yok
+  assert.match(html, /<\/button><\/div><div class="vt-konsol__denetim"><span class="vt-tel__cip">Örnek santral görünümü<\/span><button type="button" class="vt-oynat" aria-label="Akışı duraklat">.*?<\/button><\/div><\/div><div class="vt-konsol__pano"/);
+  assert.match(html, /<div class="vt-tuval"><div class="vt-tel vt-tel--yalin"><p class="vt-tel__zaman">/);
+  assert.equal(say(html, "vt-oynat__ad"), 1);
   const sekmeler = [...html.matchAll(/<button type="button" role="tab" id="(vt-sekme-\w+)" class="vt-sekme" aria-selected="(true|false)" aria-controls="vt-konsol-pano" tabindex="(-?\d)"><span class="vt-sekme__uzun">([^<]+)<\/span><span class="vt-sekme__kisa">([^<]+)<\/span><\/button>/g)].map((m) => m.slice(1));
   assert.deepEqual(sekmeler, [
     ["vt-sekme-tahmin", "true", "0", "Saatlik tahmin", "Tahmin"],
@@ -491,7 +653,9 @@ test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin dolu �
   assert.match(kod, /sonrakiSekme\(durumu\.current\.secili, SEKMELER\.length, durumu\.current\.sabitlendi\)/);
   assert.match(kod, /return yeni !== null;/, "sekme dönüyorsa eski görünüm bir kare daha çizilmez");
   assert.match(kod, /e\.key === "ArrowRight" \? \(secili \+ 1\) % n : e\.key === "ArrowLeft" \? \(secili \+ n - 1\) % n : e\.key === "Home" \? 0 : e\.key === "End" \? n - 1 : -1/);
-  assert.match(kod, /<figure className="vt-konsol" onFocusCapture=\{klavyeOdagi\}>/);
+  assert.match(kod, /<figure className="vt-konsol" onFocusCapture=\{klavyeOdagi\} onClickCapture=/);
+  assert.match(kod, /<div className="vt-konsol__denetim"><Denetim durum=\{canli\.durum\} canli=\{canli\} \/><\/div>/);
+  assert.match(kod, /<Tuval model=\{model\} canli=\{canli\} yalin \/>/);
   assert.match(kod, /if \(e\.target\.matches\(":focus-visible"\)\) durumu\.current\.sabitlendi = true;/, "klavye odağı konsoldayken sekme kendiliğinden dönmez");
   assert.match(kod, /\{model\.tur === "program" && ` \$\{PENCERE_NOTU\}`\}/, "pencere notu program sekmesinde");
   // üç sekmede tuval yüksekliği aynı: görünüme özel yükseklik kuralı yok
@@ -565,7 +729,7 @@ test("kanca sözleşmesi: HiDPI tuval, saf requestAnimationFrame döngüsü, Rea
   assert.match(kanca, /const w = Math\.floor\(s\.cssW \* dpr\), h = Math\.floor\(s\.cssH \* dpr\);/);
   assert.match(kanca, /c\.setTransform\(dpr, 0, 0, dpr, 0, 0\);/);
   // React durumu yalnız zaman damgası ya da değer GERÇEKTEN değişince
-  assert.match(kanca, /const sig = `\$\{st\.mode\}:\$\{p\.fullLabel\}:\$\{p\.actual\}:\$\{p\.forecast\}:\$\{p\.kgup\}:\$\{st\.isPlaying\}:\$\{s\.azalt\}:\$\{st\.isolatedLayer\}`;\s*if \(sig === s\.lastKpiSig\) return;\s*s\.lastKpiSig = sig;\s*setKayit\(/);
+  assert.match(kanca, /const sig = `\$\{st\.mode\}:\$\{p\.fullLabel\}:\$\{p\.actual\}:\$\{p\.forecast\}:\$\{p\.kgup\}:\$\{st\.isPlaying\}:\$\{s\.azalt\}:\$\{st\.isolatedLayer\}:\$\{gizli\.join\(\)\}`;\s*if \(sig === s\.lastKpiSig\) return;\s*s\.lastKpiSig = sig;\s*setKayit\(/);
   assert.equal(kanca.split("setKayit(").length - 1, 1, "durum tek yerden güncellenir");
   assert.match(kanca, /document\.fonts\?\.ready\.then\(/, "yazı tipi gelince etiketler onunla yeniden çizilir");
   assert.match(kanca, /window\.addEventListener\("beforeprint", baski\);/);

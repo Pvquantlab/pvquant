@@ -264,3 +264,19 @@ Her satır: kalıp → dosya → kritik kural. Yeni mühürde yeni kalıp çıka
   Tuval süs sayılır (`aria-hidden`); anlam şeritte ve kaydırıcının değer metnindedir. Derleme kabuğunda tuval boştur, ilk betik karesinde
   dolar (şerit kabukta doludur). Panel ve platform grafikleri bu kalıbı KULLANMAZ (onlar `grafik/rapor.ts` kurucusuyla).
   Bekçi: `web/test/vitrin/grafik-{veri,olcek,oynatma,bilesen}.test.ts` (çizim, çağrı kaydeden sahte bağlamla sınanır).
+- **Vitrin geniş hero konsolu ve etkin gösterge düğmeleri (31.12.2026, dal `f2-vitrin-canli-grafik`):** hero ızgarası
+  `minmax(0, .82fr) minmax(0, 1.38fr)` (1215 px altında `.9fr / 1.3fr`, 1023 px altında tek sütun); sağ sütunda yan boşluk yoktur, konsol
+  sütunu uçtan uca doldurur (1216 px ve üstünde 703 px; tuval 669 × 300). Dört süs karosu konsolun üstünde ve altında durur, genişlikten
+  yemez. Konsol üç satırdır: (1) üst çubuk `.vt-konsol__ust`: solda üç sekme, sağda «Örnek santral görünümü» + Duraklat / Oynat (`Denetim`);
+  (2) tek satır ölçüm şeridi `.vt-tel--yalin`: solda etkin an + rozet, yanında dört ölçüm (esnek satır; aralık ölçümünün sütunu 1,5 kat);
+  (3) tuval + gösterge. Kap sorguları: 690 px altında sekmeler kısa adla, 660 px altında etkin an ölçümlerin üstüne çıkar (ölçümler yine tek
+  satır), yalnız 480 px altında ölçümler ikişerli sarar ve üst çubuk iki satıra iner. Ürün panosunda etiket ve oynatma şeritte kalır
+  (`Telemetri`, `yalin` değil); pano iç boşluğu 16 + 12 px, 1215 px altında görsel sütunu `600fr / 408fr`.
+  **Gösterge = aç / kapat düğmesi** (`.vt-tlejant__dugme`, `aria-pressed` = seri açık): tıklama `toggleLayer` ile seriyi kapatır / açar
+  (`State.hidden`, görünüm başına saklanır; çizicide `layerAlpha` 0 döner ve katman ile öncü noktası hiç çizilmez); üzerine gelinen AÇIK seri
+  `isolate` ile öne çıkar (ötekiler `DIM_ALPHA` 0,16; düğmede `--secili` / `--kisik`), kapalı seri öne çıkarılamaz, sekme değişince vurgu
+  sıfırlanır. Kapalı düğme: %40 opaklık, silik çerçeve, üstü çizili ad. Dokunmada «üzerine gelme» yoktur (`pointerType === "touch"` atlanır;
+  `:hover` kuralı `@media (hover: hover)` içindedir). Hero'da konsola tıklamak sekme döndürmeyi durdurur. Sekme değişirken yükseklik
+  oynamasın diye not ve gösterge asgari yükseklik taşır. Renk, çizgi kalınlığı ve çizim motoru bu işte DEĞİŞMEDİ.
+  Bekçi: `grafik-bilesen.test.ts` (düğmenin React işleyicileri gerçek durum makinesiyle çağrılır, çizim sahte bağlamla sayılır),
+  `tasarim.test.ts` «geniş hero».

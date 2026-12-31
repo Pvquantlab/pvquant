@@ -35,7 +35,7 @@ function saat(state: State, azalt = false) {
 test("açılış: çizim en soldan başlar; hareket azaltmada odak adımında ve duraklamış açılır", () => {
   for (const mode of ["flow3d", "kgup", "actual"] as const) {
     const s = createState(mode, false);
-    assert.deepEqual({ ...s }, { mode, isPlaying: true, isolatedLayer: null, phase: "drawing", phaseMs: 0, fadeAlpha: 1, activeIndex: 0, autoCursorPos: 0, kgupHourIdx: 0, kgupPos: 0, hoverActive: false, resumeMs: 0, pulsePhase: 0, lastFrameTime: 0 });
+    assert.deepEqual({ ...s }, { mode, isPlaying: true, isolatedLayer: null, hoverLayer: null, hidden: { flow3d: [], kgup: [], actual: [] }, phase: "drawing", phaseMs: 0, fadeAlpha: 1, activeIndex: 0, autoCursorPos: 0, kgupHourIdx: 0, kgupPos: 0, hoverActive: false, resumeMs: 0, pulsePhase: 0, lastFrameTime: 0 });
   }
   const akis = createState("flow3d", true), program = createState("kgup", true), gun = createState("actual", true);
   assert.deepEqual([akis.activeIndex, akis.autoCursorPos, akis.isPlaying], [NOW_IDX_3D, NOW_IDX_3D, false]);
@@ -44,7 +44,7 @@ test("açılış: çizim en soldan başlar; hareket azaltmada odak adımında ve
   assert.deepEqual([odakAdimi("flow3d"), odakAdimi("kgup"), odakAdimi("actual")], [150, 7, 28]);
   // derleme kabuğu ve ilk kare: şerit görünümün odak adımını okur
   for (const m of [tahminModeli(), programModeli(), sapmaModeli()]) {
-    assert.deepEqual(ilkDurum(m), { adim: m.odak, oynuyor: true, hareket: true, vurgu: null });
+    assert.deepEqual(ilkDurum(m), { adim: m.odak, oynuyor: true, hareket: true, vurgu: null, gizli: [] });
     assert.equal(m.odak, odakAdimi(m.veri.mode));
   }
 });

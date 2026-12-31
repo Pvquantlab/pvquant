@@ -69,7 +69,8 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
   const pts = data.points;
   const n = pts.length;
   const pal = THEMES.dark;
-  const layerAlpha = (key: Layer) => (state.isolatedLayer && state.isolatedLayer !== key ? DIM_ALPHA : 1.0);
+  const visible = (key: Layer) => !state.hidden[data.mode].includes(key);
+  const layerAlpha = (key: Layer) => (!visible(key) ? 0 : state.isolatedLayer && state.isolatedLayer !== key ? DIM_ALPHA : 1.0);
 
   const pad = padOf(data.mode, cssW);
   const plotW = cssW - pad.left - pad.right;
@@ -495,17 +496,18 @@ export function renderFrame(ctx: Cizer, data: VeriSeti, state: State, cssW: numb
     return yOf(v0 + (v1 - v0) * frac);
   };
 
+  // öncü nokta serisinin üstünde durur: seri göstergeden kapatıldıysa noktası da çizilmez (huzme ve zaman hapı kalır)
   if (data.mode === "flow3d") {
-    if (activePt.isForecast) {
+    if (activePt.isForecast && visible("forecast")) {
       drawLeadingDot(smoothX, sampleContinuousY((p) => p.forecast), pal.blue, "56, 189, 248");
-    } else {
+    } else if (!activePt.isForecast && visible("actual")) {
       drawLeadingDot(smoothX, sampleContinuousY((p) => p.actual ?? p.forecast), pal.amber, "245, 158, 11");
     }
   } else if (kgupSmoothNodes) {
-    drawLeadingDot(smoothX, evalMonotoneY(kgupSmoothNodes, smoothX), pal.blue, "56, 189, 248");
+    if (visible("kgup")) drawLeadingDot(smoothX, evalMonotoneY(kgupSmoothNodes, smoothX), pal.blue, "56, 189, 248");
   } else {
-    drawLeadingDot(smoothX, yOf(activePt.kgup), pal.blue, "56, 189, 248");
-    drawLeadingDot(smoothX, sampleContinuousY((p) => p.actual ?? 0), pal.amber, "245, 158, 11");
+    if (visible("kgup")) drawLeadingDot(smoothX, yOf(activePt.kgup), pal.blue, "56, 189, 248");
+    if (visible("actual")) drawLeadingDot(smoothX, sampleContinuousY((p) => p.actual ?? 0), pal.amber, "245, 158, 11");
   }
   ctx.restore();
 

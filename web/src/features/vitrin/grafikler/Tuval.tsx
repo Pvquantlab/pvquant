@@ -1,14 +1,16 @@
-import type { ReactNode } from "react";
+import type { PointerEvent, ReactNode } from "react";
 import type { GorunumModeli, Okuma } from "./gorunum";
 import type { OynatmaDurumu } from "./oynatma";
 import { useCanliOynatma, type Canli } from "./useCanliOynatma";
 
-/** Canlı telemetri tuvali: açık sayfanın içindeki koyu terminal penceresi. Üstte telemetri şeridi (etkin an + rozet, sağda
- *  «Örnek santral görünümü» etiketi ve Duraklat / Oynat; altında o anın dört ölçümü), ortada çizim alanı, altta gösterge.
+/** Canlı telemetri tuvali: açık sayfanın içindeki koyu terminal penceresi. Üstte telemetri şeridi (etkin an + rozet ve o
+ *  anın dört ölçümü TEK yatay satırda; «Örnek santral görünümü» etiketi ile Duraklat / Oynat ürün panosunda şeridin sağında,
+ *  hero konsolunda sekme çubuğunda), ortada çizim alanı, altta gösterge.
  *  Çizim tek bir <canvas> öğesidir (cizim.ts; dış kütüphane yok) ve süs sayılır (aria-hidden): anlamı taşıyan, onu saran
  *  kaydırıcıdır (role="slider") — fareyle ya da parmakla taranır, klavyede ok tuşlarıyla adım adım gezilir; etkin adımın
- *  değerleri ekran okuyucuya aria-valuetext ile okunur. Şerit ölçümünün ya da gösterge öğesinin üzerine gelinen seri tam,
- *  ötekiler kısık çizilir. Satır içi stil yok. */
+ *  değerleri ekran okuyucuya aria-valuetext ile okunur. Gösterge gerçek düğmelerdir: tıklanan seri tuvalde kapanır / açılır
+ *  (aria-pressed), üzerine gelinen açık seri tam, ötekiler kısık çizilir; şerit ölçümünün üzerine gelmek de aynı vurguyu
+ *  yapar. Satır içi stil yok. */
 export const ORNEK = "Örnek santral görünümü";
 export const TEMSILI_NOT = "Temsili gündür; gerçek santral verisi değildir.";
 /** Üretim programı grafiğinin ekseni üretim saatleridir; kalan saatler için not. */
@@ -21,12 +23,10 @@ const ANLATIM: Record<GorunumModeli["tur"], string> = {
 };
 const KULLANIM = "Saatler arasında gezinmek için ok tuşlarını kullanın.";
 
-/** Telemetri şeridi: solda etkin an ve rozeti, sağda örnek etiketi ve oynatma denetimi; altında dört ölçüm. Rakamlar eş
- *  genişliklidir (tabular-nums) ve ölçüm sütunları sabittir: an değişirken şerit kaymaz. */
-export function Telemetri({ okuma, durum, canli }: { okuma: Okuma; durum: OynatmaDurumu; canli: Pick<Canli, "dugme" | "vurgula"> }) {
+/** Örnek etiketi ve oynatma denetimi: ürün panosunda telemetri şeridinin sağında, hero konsolunda sekme çubuğunun sağında. */
+export function Denetim({ durum, canli }: { durum: OynatmaDurumu; canli: Pick<Canli, "dugme"> }) {
   return (
-    <div className="vt-tel">
-      <p className="vt-tel__zaman"><b>{okuma.etiket}</b><span className={`vt-tel__rozet vt-tel__rozet--${okuma.rozetTonu}`}>{okuma.rozet}</span></p>
+    <>
       <span className="vt-tel__cip">{ORNEK}</span>
       {durum.hareket && (
         <button type="button" className="vt-oynat" onClick={canli.dugme} aria-label={durum.oynuyor ? "Akışı duraklat" : "Akışı oynat"}>
@@ -34,9 +34,21 @@ export function Telemetri({ okuma, durum, canli }: { okuma: Okuma; durum: Oynatm
           <span className="vt-oynat__ad">{durum.oynuyor ? "Duraklat" : "Oynat"}</span>
         </button>
       )}
+    </>
+  );
+}
+
+/** Telemetri şeridi: solda etkin an ve rozeti, yanında dört ölçüm tek yatay satırda (aralık ölçümünün sütunu daha geniştir).
+ *  Rakamlar eş genişliklidir (tabular-nums) ve sütunlar sabittir: an değişirken şerit kaymaz. `yalin` şeritte (hero konsolu)
+ *  örnek etiketi ve oynatma denetimi çizilmez: onlar sekme çubuğundadır. */
+export function Telemetri({ okuma, durum, canli, yalin = false }: { okuma: Okuma; durum: OynatmaDurumu; canli: Pick<Canli, "dugme" | "vurgula">; yalin?: boolean }) {
+  return (
+    <div className={yalin ? "vt-tel vt-tel--yalin" : "vt-tel"}>
+      <p className="vt-tel__zaman"><b>{okuma.etiket}</b><span className={`vt-tel__rozet vt-tel__rozet--${okuma.rozetTonu}`}>{okuma.rozet}</span></p>
+      {!yalin && <Denetim durum={durum} canli={canli} />}
       <dl className="vt-tel__olcumler">
         {okuma.olcumler.map((o, i) => (
-          <div key={i} className="vt-olcum" onPointerEnter={() => canli.vurgula(o.katman ?? null)} onPointerLeave={() => canli.vurgula(null)}>
+          <div key={i} className={o.ton === "bant" ? "vt-olcum vt-olcum--genis" : "vt-olcum"} onPointerEnter={() => canli.vurgula(o.katman ?? null)} onPointerLeave={() => canli.vurgula(null)}>
             <dt>{o.ton && <i className={`vt-tim vt-tim--${o.ton}`} aria-hidden="true" />}{o.ad}</dt>
             <dd className={o.yon && `vt-olcum__deger--${o.yon}`}>{o.deger}</dd>
           </div>
@@ -46,33 +58,43 @@ export function Telemetri({ okuma, durum, canli }: { okuma: Okuma; durum: Oynatm
   );
 }
 
-/** Gösterge: üzerine gelinen seri tek başına görünür (ötekiler kısılır). */
-export function Gosterge({ model, vurgu, canli }: { model: GorunumModeli; vurgu: OynatmaDurumu["vurgu"]; canli: Pick<Canli, "vurgula"> }) {
+/** Gösterge: her seri bir aç / kapat düğmesidir (aria-pressed = seri açık). Tıklanan seri tuvalde hemen kapanır ya da geri
+ *  gelir; açık bir düğmenin üzerine gelinince yalnız o seri tam, öteki açık seriler kısık çizilir. Kapalı düğme soluk ve üstü
+ *  çizilidir; üzerine gelinen düğme parlak çerçeve alır, öteki açık düğmeler kısılır. Dokunmada «üzerine gelme» yoktur
+ *  (vurgu takılı kalmasın): parmak yalnız açar / kapatır. Kanca kullanmaz: düz işlevdir. */
+export function Gosterge({ model, durum, canli }: { model: GorunumModeli; durum: Pick<OynatmaDurumu, "vurgu" | "gizli">; canli: Pick<Canli, "vurgula" | "gizle"> }) {
   return (
-    <ul className="vt-tlejant" role="list">
-      {model.lejant.map((l) => (
-        <li key={l.katman} className={vurgu && vurgu !== l.katman ? "vt-tlejant__oge vt-tlejant__oge--kisik" : "vt-tlejant__oge"}
-          onPointerEnter={() => canli.vurgula(l.katman)} onPointerLeave={() => canli.vurgula(null)}>
-          <i className={`vt-tim vt-tim--${l.ton}`} aria-hidden="true" />{l.ad}
-        </li>
-      ))}
+    <ul className="vt-tlejant" role="list" aria-label="Grafik serileri">
+      {model.lejant.map((l) => {
+        const acik = !durum.gizli.includes(l.katman);
+        const ek = !acik || !durum.vurgu ? "" : durum.vurgu === l.katman ? " vt-tlejant__dugme--secili" : " vt-tlejant__dugme--kisik";
+        return (
+          <li key={l.katman} className="vt-tlejant__oge">
+            <button type="button" className={`vt-tlejant__dugme${ek}`} aria-pressed={acik}
+              onClick={() => canli.gizle(l.katman)} onPointerLeave={() => canli.vurgula(null)}
+              onPointerEnter={(e: PointerEvent) => { if (e.pointerType !== "touch") canli.vurgula(l.katman); }}>
+              <i className={`vt-tim vt-tim--${l.ton}`} aria-hidden="true" /><span className="vt-tlejant__ad">{l.ad}</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-/** Şerit + çizim alanı + gösterge. */
-export function Tuval({ model, canli }: { model: GorunumModeli; canli: Canli }) {
+/** Şerit + çizim alanı + gösterge. `yalin`: örnek etiketi ve oynatma denetimi dışarıda (hero konsolunun sekme çubuğunda). */
+export function Tuval({ model, canli, yalin = false }: { model: GorunumModeli; canli: Canli; yalin?: boolean }) {
   const { durum } = canli;
   const okuma = model.okuma(durum.adim);
   return (
     <div className="vt-tuval">
-      <Telemetri okuma={okuma} durum={durum} canli={canli} />
+      <Telemetri okuma={okuma} durum={durum} canli={canli} yalin={yalin} />
       <div className={`vt-cizim__alan vt-cizim__alan--${model.tur}`} ref={canli.alan} role="slider" tabIndex={0} aria-orientation="horizontal"
         aria-label={`${ANLATIM[model.tur]} ${KULLANIM} ${TEMSILI_NOT}`}
         aria-valuemin={0} aria-valuemax={model.adet - 1} aria-valuenow={durum.adim} aria-valuetext={okuma.sesli} {...canli.olaylar}>
         <canvas className="vt-cizim__tuval" ref={canli.tuval} aria-hidden="true" />
       </div>
-      <Gosterge model={model} vurgu={durum.vurgu} canli={canli} />
+      <Gosterge model={model} durum={durum} canli={canli} />
     </div>
   );
 }

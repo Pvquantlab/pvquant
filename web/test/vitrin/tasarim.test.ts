@@ -158,6 +158,9 @@ test("tuval okunurluğu: koyu zeminde yazı ≥ 4,5 : 1, seri renkleri ≥ 3 : 1
   assert.deepEqual([...new Set([...cizim.matchAll(/ctx\.font = (\w+);/g)].map((m) => m[1]))].sort(), ["FONT_AXIS", "FONT_PILL"]);
   assert.match(css, /\.vt-oynat \{[^}]*min-width: 28px; min-height: 28px;/);
   assert.match(css, /\.vt \.vt-oynat \{ min-width: 44px; min-height: 44px; \}/, "dokunmatikte 44 px hedef");
+  // gösterge düğmesi 28 px hap olarak kalır; dokunma alanı görünmez bir katmanla 44 px'e çıkar (satır aralığı 16 px: alanlar üst üste binmez)
+  assert.match(css, /\.vt-tlejant__dugme \{ position: relative;[^}]*padding: 4px 8px;[^}]*font: 500 12px\/18px var\(--vt-sans\);/);
+  assert.match(css, /\.vt \.vt-tlejant \{ row-gap: 16px; \}\n  \.vt \.vt-tlejant__dugme::before \{ content: ""; position: absolute; inset: -9px -4px; \}/);
   assert.match(css, /\.vt-sekme \{[^}]*min-height: 44px;/);
   for (const s of [".vt-sekme", ".vt-oynat"]) assert.match(css, new RegExp(`\\${s} \\{[^}]*touch-action: manipulation;`), `${s}: çift dokunma yakınlaştırması yok`);
   assert.match(css, /\.vt-cizim__alan \{[^}]*touch-action: pan-y;[^}]*user-select: none; \}/, "taranırken sayfa dikey kayar, yazı seçilmez");
@@ -225,6 +228,32 @@ test("grafik renk sözleşmesi: mavi = tahmin, amber = YALNIZ gerçekleşen üre
   assert.deepEqual([...cizim.matchAll(/setLineDash\(\[([^\]]+)\]\)/g)].map((m) => m[1]), ["2, 4", "4, 4"]);
   // EAK rozeti çizim alanının sağında durur ve tuvalin sağ kenarından taşmaz (dar hero ve telefon dâhil)
   assert.match(cizim, /const bx = Math\.min\(pad\.left \+ plotW \+ 8, cssW - bw - 2\);/);
+});
+
+test("geniş hero: sol metin ≈ %37, sağ konsol ≈ %63; konsol sütununu uçtan uca doldurur, üst çubuk tek satır", () => {
+  // 1216 px ve üstü: kap 1168 px, sütun aralığı 48 px → konsol (1168 − 48) × 1,38 / 2,2 ≈ 703 px (hedef 680–760 px)
+  assert.match(css, /\.vt-hero__ic \{ display: grid; grid-template-columns: minmax\(0, \.82fr\) minmax\(0, 1\.38fr\); column-gap: 48px; align-items: center; \}/);
+  assert.match(css, /--vt-kap: 1168px; --vt-kenar: 24px;/);
+  const konsol = (1168 - 48) * 1.38 / (0.82 + 1.38);
+  assert.ok(konsol >= 680 && konsol <= 760, `konsol ${konsol.toFixed(1)} px`);
+  // sağ sütunda yan boşluk yok: süs karoları konsolun üstünde ve altında durur, genişlikten yemez
+  assert.match(css, /\.vt-hero__sag \{ position: relative; padding: 56px 0; \}/);
+  for (const m of css.matchAll(/\.vt-karo--\d \{ ([^}]+) \}/g)) assert.match(m[1], /^(top|bottom): 0; (left|right): \d+%;$/, `karo konsolun yanında değil: ${m[0]}`);
+  const blok = (g: number) => { const b = css.indexOf(`@media (max-width: ${g}px) {`); return css.slice(b, css.indexOf("\n}\n", b)); };
+  assert.match(blok(1215), /\.vt \.vt-hero__ic \{ grid-template-columns: minmax\(0, \.9fr\) minmax\(0, 1\.3fr\); column-gap: 32px; \}\n  \.vt \.vt-hero__sag \{ padding: 52px 0; \}/);
+  assert.match(blok(1023), /\.vt \.vt-hero__ic \{ grid-template-columns: minmax\(0, 1fr\); row-gap: 40px; \}/);
+  // üst çubuk: sekmeler solda, etiket + Duraklat / Oynat sağda, aynı satırda; yalnız dar kapta (< 480 px) alt satıra iner
+  assert.match(css, /\.vt-konsol__ust \{ display: flex; align-items: stretch; justify-content: space-between; column-gap: 8px; border-bottom: 1px solid var\(--vt-t-cam\); \}/);
+  assert.match(css, /\.vt-konsol__denetim \{ flex: none; display: flex; align-items: center;/);
+  assert.equal([...css.matchAll(/\.vt-konsol__ust \{[^}]*flex-wrap: wrap/g)].length, 1);
+  assert.match(css, /@container \(max-width: 479px\) \{\n  \.vt \.vt-konsol__ust \{ flex-wrap: wrap;/);
+  // ürün panoları: tuval kartın genişliğini kullanır (iç yan boşluk 16 + 12 px); orta genişlikte görsel sütunu büyür
+  assert.match(css, /\.vt-pano \{ position: relative; z-index: 1; padding: 20px 16px 18px;/);
+  assert.match(css, /\.vt-tuval \{ margin-top: 14px; padding: 12px;/);
+  assert.match(blok(1215), /\.vt \.vt-satir \{ grid-template-columns: minmax\(0, 600fr\) minmax\(0, 408fr\); column-gap: 40px; padding: 0; \}\n  \.vt \.vt-satir--ters \{ grid-template-columns: minmax\(0, 408fr\) minmax\(0, 600fr\); \}/);
+  // sekme değişirken konsol yüksekliği oynamaz: not ve gösterge için ayrılmış asgari yükseklikler
+  assert.match(css, /@container \(max-width: 689px\) \{\n(?:  .*\n)*  \.vt \.vt-konsol__not \{ min-height: 50px; \}/);
+  assert.match(css, /\.vt \.vt-konsol \.vt-tlejant \{ min-height: 83px; align-content: flex-start; \}/);
 });
 
 test("duyarlı düzen: 1215 / 1023 / 767 / 479 px kırılımları; dar ekranda tek sütun ve yapışık üst çubuk", () => {

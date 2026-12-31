@@ -6,7 +6,9 @@ import { NOW_IDX_3D, type Mode } from "./temsiliVeri";
  *  Döngü: grafik öncü noktanın ardından soldan sağa ÇİZİLİR (`drawing`) → sağ uçta tam dolu bekler (`hold`, 2400 ms) →
  *  yumuşakça söner (`fadeout`, 380 ms) → soldan yeniden başlar. Fare, parmak ya da klavye odağı çizimi kullanıcının konumuna
  *  kilitler (`hoverActive`); bırakılınca 1200 ms sonra akış kaldığı yerden sürer. Ok tuşları akışı duraklatır ve adım adım
- *  gezdirir. Hareket azaltma tercihinde hiç ilerlemez: grafik tam dolu açılır, imleç odak adımında durur. */
+ *  gezdirir. Hareket azaltma tercihinde hiç ilerlemez: grafik tam dolu açılır, imleç odak adımında durur.
+ *  Gösterge: düğmeye tıklanan seri kapanır / açılır (`hidden`, görünüm başına tutulur: sekme değişince her sekme kendi
+ *  durumunu korur); üzerine gelinen AÇIK seri öne çıkar (`isolatedLayer`), kapalı seri öne çıkarılamaz. */
 export type Layer = "actual" | "forecast" | "band" | "kgup" | "diff" | "clearsky" | "eak";
 export type Phase = "drawing" | "hold" | "fadeout";
 
@@ -15,6 +17,10 @@ export interface State {
   isPlaying: boolean;
   /** Üzerine gelinen seri: yalnız o tam, ötekiler kısık çizilir. */
   isolatedLayer: Layer | null;
+  /** İmlecin üzerinde durduğu seri denetimi (kapalı seri de olabilir: açılınca hemen öne çıkar). */
+  hoverLayer: Layer | null;
+  /** Göstergeden kapatılan seriler, görünüm başına. */
+  hidden: Record<Mode, Layer[]>;
   phase: Phase;
   phaseMs: number;
   fadeAlpha: number;
@@ -54,7 +60,7 @@ function basaSar(state: State, reduced: boolean) {
 
 export function createState(mode: Mode, reduced: boolean): State {
   const state: State = {
-    mode, isPlaying: !reduced, isolatedLayer: null, phase: "drawing", phaseMs: 0, fadeAlpha: 1.0,
+    mode, isPlaying: !reduced, isolatedLayer: null, hoverLayer: null, hidden: { flow3d: [], kgup: [], actual: [] }, phase: "drawing", phaseMs: 0, fadeAlpha: 1.0,
     activeIndex: 0, autoCursorPos: 0, kgupHourIdx: 0, kgupPos: 0, hoverActive: false, resumeMs: 0, pulsePhase: 0, lastFrameTime: 0,
   };
   basaSar(state, reduced);
@@ -65,6 +71,7 @@ export function createState(mode: Mode, reduced: boolean): State {
 export function setMode(state: State, mode: Mode, reduced: boolean) {
   state.mode = mode;
   state.isolatedLayer = null;
+  state.hoverLayer = null;
   state.hoverActive = false;
   state.resumeMs = 0;
   basaSar(state, reduced);
@@ -173,6 +180,28 @@ export function handleKey(state: State, key: string, n: number): boolean {
   return true;
 }
 
+/** Seri açık mı (etkin görünümde göstergeden kapatılmamış mı). */
+export const isVisible = (state: State, layer: Layer) => !state.hidden[state.mode].includes(layer);
+
+/** Gösterge düğmesi: seriyi kapatır ya da geri açar. Kapanan seri öne çıkarılmışsa vurgu kalkar; imleç hâlâ düğmenin
+ *  üzerindeyken geri açılan seri hemen öne çıkar. Yeni görünürlüğü döner. */
+export function toggleLayer(state: State, layer: Layer): boolean {
+  const gizli = state.hidden[state.mode], i = gizli.indexOf(layer);
+  if (i >= 0) gizli.splice(i, 1); else gizli.push(layer);
+  state.isolatedLayer = state.hoverLayer !== null && isVisible(state, state.hoverLayer) ? state.hoverLayer : null;
+  return i >= 0;
+}
+
+/** Seri vurgusu: imleç bir seri denetiminin üzerine geldi (null: ayrıldı). Yalnız AÇIK seri öne çıkarılır; kapalı seri
+ *  tuvalde bir şey kısmaz. Çizim değiştiyse true döner. */
+export function isolate(state: State, layer: Layer | null): boolean {
+  const yeni = layer !== null && isVisible(state, layer) ? layer : null;
+  state.hoverLayer = layer;
+  if (state.isolatedLayer === yeni) return false;
+  state.isolatedLayer = yeni;
+  return true;
+}
+
 /** Şeridin ve ekran okuyucunun okuduğu adım: akışta ve günde nokta indeksi, programda saat indeksi. */
 export const activeStep = (state: State, n: number) =>
   state.mode === "kgup" ? Math.max(0, Math.min(KGUP_LAST, state.kgupHourIdx)) : Math.max(0, Math.min(n - 1, state.activeIndex));
@@ -186,10 +215,12 @@ export interface OynatmaDurumu {
   hareket: boolean;
   /** Üzerine gelinen seri (gösterge öteki serileri kısar). */
   vurgu: Layer | null;
+  /** Etkin görünümde göstergeden kapatılan seriler. */
+  gizli: readonly Layer[];
 }
 
 /** Görünümün açılış durumu: derleme kabuğunda ve ilk karede şerit odak adımını okur. */
-export const ilkDurum = (g: { odak: number }): OynatmaDurumu => ({ adim: g.odak, oynuyor: true, hareket: true, vurgu: null });
+export const ilkDurum = (g: { odak: number }): OynatmaDurumu => ({ adim: g.odak, oynuyor: true, hareket: true, vurgu: null, gizli: [] });
 
 /** Hero konsolunun sekme döndürme kuralı: kullanıcı bir sekme seçtiyse konsol o sekmede sabitlendidir; seçmediyse her turun
  *  sonunda sıradaki sekmeye geçer. Dönmeyecekse null. */
