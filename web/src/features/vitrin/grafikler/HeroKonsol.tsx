@@ -13,7 +13,7 @@ import { useCanliOynatma } from "./useCanliOynatma";
 const SEKMELER: readonly { kimlik: string; ad: string; kisa: string; model: () => GorunumModeli }[] = [
   { kimlik: "tahmin", ad: "Saatlik tahmin", kisa: "Tahmin", model: tahminModeli },
   { kimlik: "program", ad: "Üretim programı (KGÜP)", kisa: "KGÜP", model: programModeli },
-  { kimlik: "sapma", ad: "Program ve gerçekleşen", kisa: "Uzlaştırma", model: sapmaModeli },
+  { kimlik: "sapma", ad: "Program ve gerçekleşen", kisa: "Sapma", model: sapmaModeli },
 ];
 
 export function HeroKonsol() {

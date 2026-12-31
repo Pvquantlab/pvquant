@@ -23,7 +23,7 @@ test("yöntem metni hesapla eşleşir ve tek kaynaktan gelir", () => {
   for (const metin of [birlesik(METRIKLER), birlesik(KISA_TANIMLAR)]) {
     assert.match(metin, /gündüz saatlerinin oranı/);
     assert.match(metin, /kurulu gücün %2'sini/);
-    assert.match(metin, /açık-gök/);
+    assert.match(metin, /en yaygın kıyas yöntemidir/);
     assert.match(metin, /o günün/);
     assert.doesNotMatch(metin, /günlerin oranı/);
     assert.doesNotMatch(metin, /gök açıklığı farkı/);
@@ -31,7 +31,9 @@ test("yöntem metni hesapla eşleşir ve tek kaynaktan gelir", () => {
   assert.equal(ADIMLAR.length, 4);
   assert.equal(KISA_TANIMLAR.length, 4);
   assert.equal(KVKK.length, 6);
-  assert.match(YONTEM_KAPANIS, /geçmiş değiştirilmez/);
+  assert.match(YONTEM_KAPANIS, /yayımlanan tahmin sonradan değiştirilmez/);
+  // tam tanım (kural ve açık-gök ölçeği) /yontem sözlüğünde; ana sayfadaki kısa tanım aynı kuralı yalın söyler
   assert.match(birlesik(METRIKLER), /“Yarın = dün aynı saat”/);
-  assert.match(birlesik(KISA_TANIMLAR), /“yarın = dün aynı saat”/);
+  assert.match(birlesik(METRIKLER), /açık-gök/);
+  assert.match(birlesik(KISA_TANIMLAR), /Yarının dün gibi geçeceği varsayılır; yalnız güneşin gökteki yerinin değişmesi hesaba katılır\./);
 });

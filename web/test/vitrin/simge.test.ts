@@ -155,7 +155,7 @@ test("sunum — kutusuz iki ton: rozet yok; lacivert ana geometri + amber resmî
 
 test("kullanım alanları: altı kart, altı ayrı tek silüet; simge başlığın solunda; menü aynı simgeleri kullanır", () => {
   const html = renderToStaticMarkup(createElement(KullanimAlanlari));
-  const beklenen = [["teslim", "Program teslimi"], ["seviye", "Gün öncesi seviye seçimi"], ["nobet", "Operasyon nöbeti"], ["finans", "Finansman ön değerlendirmesi"], ["lisansli", "Lisanslı GES"], ["lisanssiz", "Lisanssız GES"]] as const;
+  const beklenen = [["teslim", "Program bildirimi"], ["seviye", "Program seviyesi"], ["nobet", "Günlük izleme"], ["finans", "Finansman ön değerlendirmesi"], ["lisansli", "Lisanslı GES"], ["lisanssiz", "Lisanssız GES"]] as const;
   assert.deepEqual([...oku("KullanimAlanlari.tsx").matchAll(/^\s*\{ ikon: "(\w+)", ad: "([^"]+)"/gm)].map((m) => [m[1], m[2]]), beklenen);
   assert.equal(say(html, '<div class="vt-kart__ust"><svg class="vt-ikon vt-kart__ikon"'), 6);
   for (const [ikon, ad] of beklenen) {

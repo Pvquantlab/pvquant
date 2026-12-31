@@ -13,7 +13,7 @@ export const BOLUMLER = [
 export const YONTEM_BOLUMLERI = [
   ["yt-adimlar", "Kayıt nasıl oluşur"],
   ["yt-tanimlar", "Metrikler"],
-  ["yt-disiplin", "Aralık ve kayıt disiplini"],
+  ["yt-disiplin", "Aralık ve kayıt kuralları"],
   ["para", "Türkiye piyasası"],
   ["kvkk", "Veri güvenliği ve KVKK"],
 ] as const;

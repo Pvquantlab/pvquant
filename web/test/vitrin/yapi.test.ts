@@ -208,14 +208,14 @@ test("rakam bandı: sayılar tek kaynaktan ve sayılmış; sayım tarihi, kaynak
   assert.doesNotMatch(r, /elle yazılmaz|koşusundan okunur|CI'dan okunur/);
   // ana sayfada dipnot yok: tek satırlık bağlantı sayım kaydına götürür; bant test sayısını yine iki sabitten hesaplar (yüzlüğe aşağı)
   assert.doesNotMatch(yorumsuz(r), /vt-dipnot|itibarıyla|SAYIM_TARIHI/);
-  assert.match(r, /<\/dl>\s*<a className="vt-ok-bag vt-rakamlar__kaynak" href="\/yontem#yt-sayim">Sayım kuralı ve tarihli kayıt<Ok \/><\/a>/);
+  assert.match(r, /<\/dl>\s*<a className="vt-ok-bag vt-rakamlar__kaynak" href="\/yontem#yt-sayim">Rakamlar nasıl sayıldı<Ok \/><\/a>/);
   assert.equal((yorumsuz(r).match(/<a /g) ?? []).length, 1, "kanıt şeridinde tek bağlantı");
   assert.match(r, /const TEST_YUVARLAK = \(Math\.floor\(\(TEST_MOTOR \+ TEST_ARAYUZ\) \/ 100\) \* 100\)\.toLocaleString\("tr-TR"\);/);
   // sayım kaydı /yontem «Aralık ve kayıt disiplini» bölümünde: tarih, kaynak ve sayım kuralı bandın okuduğu sabitlerden
   const y = oku("Yontem.tsx");
   assert.match(y, /import \{ SAYIM_TARIHI, TEST_MOTOR, TEST_ARAYUZ \} from "\.\/rakamlar";/);
   const kayit = /<p className="vt-dipnot" id="yt-sayim">([^\n]*)<\/p>/.exec(y)?.[1] ?? "";
-  assert.equal(kayit, 'Ana sayfadaki rakamlar {SAYIM_TARIHI} itibarıyla sayılmıştır; kaynak: yazılım deposu, otomatik test takımı ve mevzuat kural sicili. Test sayısının sayım kuralı: iki test takımının (hesaplama motoru {TEST_MOTOR.toLocaleString("tr-TR")} + arayüz {TEST_ARAYUZ.toLocaleString("tr-TR")}) toplamı, yüzlüğe aşağı yuvarlanmış.');
+  assert.equal(kayit, 'Ana sayfadaki rakamlar {SAYIM_TARIHI} itibarıyla sayılmıştır. Kaynak: yazılım deposu, otomatik testler ve mevzuat kural kayıtları. Test sayısı iki takımın toplamıdır (hesaplama motoru {TEST_MOTOR.toLocaleString("tr-TR")}, arayüz {TEST_ARAYUZ.toLocaleString("tr-TR")}) ve yüzlüğe aşağı yuvarlanmıştır.');
   assert.ok(y.indexOf('id="yt-disiplin"') < y.indexOf('id="yt-sayim"') && y.indexOf('id="yt-sayim"') < y.indexOf("<TurkiyePiyasasi />"), "sayım kaydı disiplin bölümünde değil");
   assert.doesNotMatch(yorumsuz(y), /"\d{2,}"|\d{2}\.\d{2}\.\d{4}|\d\.\d{3}/, "/yontem: elle yazılmış sayı ya da tarih yok");
   assert.doesNotMatch(y, /elle yazılmaz|koşusundan okunur|CI'dan okunur/);

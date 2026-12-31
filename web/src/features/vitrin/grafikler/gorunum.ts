@@ -61,12 +61,12 @@ function tahminKur(): TahminModeli {
       const bas: Olcum[] = p.isForecast
         ? [{ ad: "Tahmin", deger: yuzde1(p.forecast), ton: "tahmin", katman: "forecast" }, { ad: BANT, deger: p.p90 > 0.1 ? aralik(p.p10, p.p90) : yuzde1(0), ton: "bant", katman: "band" }]
         : [{ ad: "Gerçekleşen", deger: yuzde1(p.actual), ton: "gercek", katman: "actual" }, { ad: BANT, deger: YOK, ton: "bant", katman: "band" }];
-      return oku(p.fullLabel, p.isForecast ? "Tahmin Ufku" : "Gerçekleşen", p.isForecast ? "tahmin" : "gercek",
-        [...bas, { ad: "Açık gökyüzü", deger: yuzde1(p.clearSky), katman: "clearsky" }, { ad: "Bulut kaybı", deger: yuzde1(bulutKaybi) }]);
+      return oku(p.fullLabel, p.isForecast ? "Tahmin" : "Gerçekleşen", p.isForecast ? "tahmin" : "gercek",
+        [...bas, { ad: "Bulutsuz hava", deger: yuzde1(p.clearSky), katman: "clearsky" }, { ad: "Bulut etkisi", deger: yuzde1(bulutKaybi) }]);
     },
     lejant: [
       { katman: "actual", ad: "Gerçekleşen", ton: "gercek" }, { katman: "forecast", ad: "Tahmin", ton: "tahmin" },
-      { katman: "band", ad: BANT, ton: "bant" }, { katman: "clearsky", ad: "Açık gökyüzü", ton: "gok" },
+      { katman: "band", ad: BANT, ton: "bant" }, { katman: "clearsky", ad: "Bulutsuz hava", ton: "gok" },
     ],
   };
 }
@@ -78,15 +78,15 @@ function programKur(): ProgramModeli {
     tur: "program", ...t,
     okuma(adim) {
       const p = t.nokta(adim);
-      return oku(p.fullLabel, "Teslim Programı", "tahmin", [
-        { ad: "KGÜP Programı", deger: yuzde1(p.kgup), ton: "tahmin", katman: "kgup" },
+      return oku(p.fullLabel, "Yarının programı", "tahmin", [
+        { ad: "Program (KGÜP)", deger: yuzde1(p.kgup), ton: "tahmin", katman: "kgup" },
         { ad: BANT, deger: p.kgupP90 > 0.1 ? aralik(p.kgupP10, p.kgupP90) : yuzde1(0), ton: "bant", katman: "band" },
         { ad: "EAK Sınırı", deger: yuzde1(EAK_VAL), katman: "eak" },
-        { ad: "Tavana pay", deger: yuzde1(Math.max(0, EAK_VAL - p.kgup)) },
+        { ad: "Sınıra kalan", deger: yuzde1(Math.max(0, EAK_VAL - p.kgup)) },
       ]);
     },
     lejant: [
-      { katman: "kgup", ad: "KGÜP Programı", ton: "tahmin" }, { katman: "band", ad: BANT, ton: "bant" },
+      { katman: "kgup", ad: "Program (KGÜP)", ton: "tahmin" }, { katman: "band", ad: BANT, ton: "bant" },
       { katman: "eak", ad: `EAK Sınırı (${yuzde1(EAK_VAL).replace(",0", "")})`, ton: "sinir" },
     ],
   };
@@ -104,14 +104,14 @@ function sapmaKur(): SapmaModeli {
       const p = t.nokta(adim);
       return oku(p.fullLabel, "Tamamlanan Gün", "gercek", [
         { ad: "Gerçekleşen", deger: yuzde1(p.actual), ton: "gercek", katman: "actual" },
-        { ad: "KGÜP Programı", deger: yuzde1(p.kgup), ton: "tahmin", katman: "kgup" },
+        { ad: "Program (KGÜP)", deger: yuzde1(p.kgup), ton: "tahmin", katman: "kgup" },
         { ad: yonAdi[yon(adim)], deger: puan(fark(adim)), katman: "diff", yon: yon(adim) },
-        { ad: "Açık gökyüzü", deger: yuzde1(p.clearSky), katman: "clearsky" },
+        { ad: "Bulutsuz hava", deger: yuzde1(p.clearSky), katman: "clearsky" },
       ]);
     },
     lejant: [
-      { katman: "actual", ad: "Gerçekleşen", ton: "gercek" }, { katman: "kgup", ad: "KGÜP Programı", ton: "tahmin" },
-      { katman: "diff", ad: "Eksik / Fazla sapma", ton: "fark" }, { katman: "clearsky", ad: "Açık gökyüzü", ton: "gok" },
+      { katman: "actual", ad: "Gerçekleşen", ton: "gercek" }, { katman: "kgup", ad: "Program (KGÜP)", ton: "tahmin" },
+      { katman: "diff", ad: "Eksik / fazla üretim", ton: "fark" }, { katman: "clearsky", ad: "Bulutsuz hava", ton: "gok" },
     ],
   };
 }

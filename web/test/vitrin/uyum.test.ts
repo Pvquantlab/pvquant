@@ -28,13 +28,13 @@ test("piyasa işletmecisinin kısa adı vitrinde geçmez: «piyasa işletmecisi�
   assert.match(oku("UrunModulleri.tsx"), /PVQuant TPYS'ye otomatik gönderim yapmaz\./);
 });
 
-test("rapor vaadi: sayfa sayılı ya da PDF sözü yok; yalnız «Aylık dönem raporu ve Excel / JSON çalışma dosyası»", () => {
+test("rapor vaadi: sayfa sayılı ya da PDF sözü yok; yalnız aylık rapor (web sayfası) ve Excel / JSON dosyası", () => {
   for (const [ad, metin] of yuzey) {
     assert.doesNotMatch(metin, /\bPDF\b|\bpdf\b/, `${ad}: PDF sözü`);
     assert.doesNotMatch(metin, /\d+ sayfa(lık)?/i, `${ad}: sayfa sayısı vaadi`);
   }
-  assert.match(oku("UrunModulleri.tsx"), /"Aylık dönem raporu ve Excel \/ JSON çalışma dosyası"/);
-  assert.match(oku("UrunModulleri.tsx"), /Aylık dönem raporu panelden web sayfası olarak iner; saatlik seriler Excel ve JSON çalışma dosyası olarak dışa aktarılır\./);
+  assert.match(oku("UrunModulleri.tsx"), /"Aylık rapor; saatlik veriler Excel ya da JSON dosyası olarak"/);
+  assert.match(oku("UrunModulleri.tsx"), /Rapor panelden web sayfası olarak iner\. Saatlik verileri Excel ya da JSON dosyası olarak ayrıca indirirsiniz\./);
 });
 
 /** Kapalı paketin işleri. JS /i Türkçe büyük harfi güvenle katlamaz: baş harfler açıkça yazılır. */
@@ -66,7 +66,9 @@ test("kalibrasyon «aylık periyodik»: kapalı öğrenme kipi, yapay zekâ ya d
     assert.doesNotMatch(metin, /yapay zek[âa]|makine öğren|derin öğren|\bAI\b/i, ad);
     assert.doesNotMatch(metin, /her gün öğren|öğrenen|kendi kendine|keskinleş|üretimden öğrenir|her yeni gün/i, ad);
   }
-  for (const ad of ["UrunModulleri.tsx", "NedenPvquant.tsx", "Sss.tsx", "Altbilgi.tsx", "UstCubuk.tsx"]) assert.match(oku(ad), /aylık periyodik/, `${ad}: kalibrasyon sıklığı yazılı değil`);
+  for (const ad of ["Sss.tsx", "Altbilgi.tsx"]) assert.match(yorumsuz(oku(ad)), /aylık periyodik/, `${ad}: kalibrasyon sıklığı yazılı değil`);
+  // sahibin okuduğu yüzeylerde aynı sıklık yalın sözle ve koşuluyla: her ay yeni bir ayar DENENİR (kesin iyileşme sözü değil)
+  for (const ad of ["UrunModulleri.tsx", "NedenPvquant.tsx", "UstCubuk.tsx"]) assert.match(yorumsuz(oku(ad)), /her ay [^.;]*ayar[^.;]*denenir/, `${ad}: kalibrasyon sıklığı yazılı değil`);
   // dayanak: zamanlayıcıda kalibrasyon işi ayın belirli gününe bağlı (depoda varsa)
   const isci = new URL("../../../apps/worker/main.py", import.meta.url);
   if (existsSync(isci)) assert.match(readFileSync(isci, "utf8"), /_logla\("aylik_kalibrasyon", aylik_kalibrasyon\),\s*"cron", day=cfg\.worker_day_calibration,/);
@@ -110,7 +112,7 @@ test("standart atfı yalnız teknik performans ölçütü bağlamında; finansma
   }
   const k = yorumsuz(oku("KullanimAlanlari.tsx"));
   const kart = (ad: string) => { const b = k.indexOf(`ad: "${ad}"`); return k.slice(b, k.indexOf("bag:", b)); };
-  assert.match(kart("Operasyon nöbeti"), /Düzlem ışınımı ölçümü olan santralde performans oranı IEC\\u00a061724-\\u20601 tanımıyla hesaplanır; kapasite sınaması ASTM\\u00a0E2848 tanımıyla, istek üzerine rapor olarak çıkar\./);
+  assert.match(kart("Günlük izleme"), /Güneş panellerinin yüzeyine gelen ışınım ölçülüyorsa performans oranı IEC\\u00a061724-\\u20601 tanımıyla hesaplanır\. Hava sıcaklığı ve rüzgâr da ölçülüyorsa istek üzerine kapasite testi \(ASTM\\u00a0E2848\) raporu alırsınız\./);
   assert.doesNotMatch(kart("Finansman ön değerlendirmesi"), atif, "finansman kartında standart atfı yok");
   assert.match(kart("Finansman ön değerlendirmesi"), /Ön değerlendirme içindir; bağımsız teknik danışman raporunun yerine geçmez\./);
   assert.equal((k.match(/61724/g) ?? []).length, 1);
@@ -132,8 +134,8 @@ test("vaat sınırı: piyasa sistemine otomatik gönderim yok; panelde görülen
   for (const ad of ["UrunModulleri.tsx", "TurkiyePiyasasi.tsx"]) assert.match(oku(ad), /otomatik gönderim yapmaz/, ad);
   assert.match(oku("Sss.tsx"), /otomatik gönderim yapılmaz/);
   assert.match(oku("Sss.tsx"), /resmî uzlaştırma bildiriminin ve faturanın yerine geçmez/);
-  assert.match(oku("UrunModulleri.tsx"), /Panelde gördüğünüz tutar yeniden hesaptır; resmî uzlaştırma sonucunun yerine geçmez\./);
-  assert.match(oku("TurkiyePiyasasi.tsx"), /Uzlaştırma kalemlerinin TL karşılığı panelde, kendi santralinizin verisiyle ve yürürlükteki kuralla yeniden hesaplanır; resmî uzlaştırma sonucu değildir\./);
+  assert.match(oku("UrunModulleri.tsx"), /Panelde gördüğünüz tutar bizim hesabımızdır; resmî uzlaştırma sonucunun yerine geçmez\./);
+  assert.match(oku("TurkiyePiyasasi.tsx"), /Panelde gördüğünüz TL tutarları, kendi santralinizin verisiyle yaptığımız hesaptır\. Resmî uzlaştırma sonucunun ve faturanın yerine geçmez\./);
   assert.doesNotMatch(yorumsuz(oku("TurkiyePiyasasi.tsx")).replace("en büyük fark 0,0043 TL", ""), /\d+[.,]?\d* (bin )?TL|\d MW/, "bülten sınamasının farkı dışında elle yazılmış tutar ya da kurulu güç yok");
   assert.equal((oku("TurkiyePiyasasi.tsx").match(/^\s*\{ ikon: "/gm) ?? []).length, 5);
 });
@@ -143,10 +145,14 @@ test("2027: «Ön hesap» etiketi panel sözleşmesiyle aynı sözcüklerle; kur
   assert.equal(etiket, "Ön hesap — kurum teyidi bekliyor");
   for (const ad of ["TurkiyePiyasasi.tsx", "Sss.tsx"]) {
     assert.ok(oku(ad).includes(etiket), `${ad}: etiket yok`);
-    assert.match(oku(ad), /Karar 15046/, ad);
-    assert.match(oku(ad), /DUY geçici madde 40 uyarınca 1 Ocak 2028'den önce başlamaz/, ad);
     assert.match(oku(ad), /kesin toplama katılmaz/, ad);
+    // 15 dakikalık uzlaştırma hükmü dengeleme güç piyasasına aittir; tarih başlangıç ilanı değildir («önce başlamaz»)
+    assert.match(oku(ad), /Dengeleme güç piyasasında 15 dakikalık uzlaştırma[^.]*1 Ocak 2028'den önce başlamaz/, ad);
   }
+  // Karar 15046 «2027 kuralları» değildir: yalnız dengeden sorumlu grup (DSG) üyesinin dengesizlik eşiğini düzenler; o bağlamda ve yalnız SSS'te anılır
+  assert.match(oku("Sss.tsx"), /Dengeden sorumlu grup \(DSG\) üyesi için yeni dengesizlik eşiği 1 Ocak 2027'den itibaren geçerlidir \(Karar 15046\)\./);
+  assert.match(oku("Sss.tsx"), /DUY geçici madde 40 uyarınca 1 Ocak 2028'den önce başlamaz/);
+  assert.deepEqual(yuzey.filter(([, metin]) => /Karar 15046/.test(metin)).map(([ad]) => ad), ["Sss.tsx"]);
 });
 
 test("silme sözü denetim iziyle çelişmez; uydurma kurumsal e-posta yazılmaz", () => {
@@ -238,4 +244,53 @@ test("canlı grafikler: temsili veri her yüzeyde söylenir; doğruluk iddiası,
   const veri = oku("grafikler/temsiliVeri.ts");
   assert.match(veri, /temsili/i);
   assert.doesNotMatch(yorumsuz(veri), /fetch\(|import\.meta|Date\.now|new Date|Math\.random/, "veri deterministik: her açılışta aynı günler");
+});
+
+/** Dil ve mevzuat revizyonu (31.12.2026): düzeltilen ifadelerin vitrine geri sızmasını engeller. Her kalıbın yanında nedeni yazar. */
+const GERI_GELMEZ: readonly (readonly [RegExp, string])[] = [
+  [/(size|sahibine) değil,? görevli tedarik|[Dd]engesizlik taşımayan/, "lisanssız santralde program sapmasının tutarı sahibinden istenebilir"],
+  [/[Dd]engeden sorumlu (her )?santral/, "dengeden sorumlu olan santral değil, piyasa katılımcısıdır"],
+  [/kurallar \(Karar 15046\)|2027 kuralları \(Karar/, "Karar 15046 yalnız DSG üyesinin dengesizlik eşiğidir"],
+  [/[Mm]aliyeti sıfır|taban kabul edilir|[Tt]abanı geçemeyen|belirgin ölçüde zor/, "kaynağı bulunamayan gerekçe"],
+  [/[Gg]eçmiş( sonuç| kayıtlar)? (değiştirilmez|değiştirilemez|değişmez)/, "değişmeyen tahmindir; doğruluk sonucu yeniden hesaplanır"],
+  [/[Oo]rtalama sapma|tahmin isabeti/, "tahmin doğruluğunda «tahmin hatası»; sapma yalnız programdan ayrılmadır"],
+  [/güvenli \(P90\)/, "P90 bir olasılık değeridir, söz değil"],
+  [/dengeden sorumlu segment/, "panel tutarları santral türüne göre değil, yetkiye göre gizler"],
+  [/[Ii]yimser–kötümser/, "aralığın adı grafikteki sırayla: kötümser–iyimser"],
+  [/[Uu]zlaştırma kalem|KGÜP [Pp]rogramı|yeniden hesaptır|[Kk]ural (motoru|sicil)/, "tek ad sözleşmesi (sapma ve dengesizlik tutarı; üretim programı (KGÜP); bizim hesabımız; mevzuat kuralı kaydı)"],
+  [/sisteminize ak(ar|ış)/, "veriyi müşterinin sistemi çeker"],
+  [/[Tt]eslim (saati|programı|günü)|[Tt]eslimle birlikte|öğleden sonra hazır/, "dosya için «son bildirim saati»; teslim, elektriğin verildiği saattir"],
+  [/[Gg]ece (ekran başında|kurallar izler|boyunca|nöbeti)|[Oo]perasyon nöbeti/, "genel denetim günde birdir; sürekli gözetim sözü verilmez"],
+  [/önceden söyler|ertesi gün gerçekleşen üretimle karşılaştırır/, "kesinlik ve koşulsuz karşılaştırma izlenimi"],
+  [/Türkiye'de tek|yalnız(ca)? bizde|sadece bizde|tek çözüm|rakipsiz/i, "doğrulanamaz üstünlük iddiası"],
+];
+
+test("dil ve mevzuat bekçisi: düzeltilen riskli ifadeler vitrine geri sızmaz", () => {
+  for (const [ad, metin] of yuzey) for (const [kalip, neden] of GERI_GELMEZ) assert.doesNotMatch(metin, kalip, `${ad}: ${neden}`);
+});
+
+test("doğruluk düzeltmeleri yerinde: 2027 ön hesabı, lisanssızda sapma muhatabı, EAK, alarm saati ve satış miktarı metinde yazılı", () => {
+  const neden = yorumsuz(oku("NedenPvquant.tsx")), piyasa = yorumsuz(oku("TurkiyePiyasasi.tsx")), urun = yorumsuz(oku("UrunModulleri.tsx"));
+  // «o tarihte yürürlükte olan kural» iddiası, 2027 dengesizlik tutarının ön hesap olduğu istisnayla birlikte durur
+  assert.match(neden, /o tarihte yürürlükte olan mevzuat kuralıyla hesaplanır; \$\{KURAL_SICILI_KAYDI\} kural kaydı tutulur\. Dengesizlik tutarı, 1 Ocak 2027'den itibaren kurum teyidi gelene kadar ön hesaptır\./);
+  assert.match(piyasa, /o tarihte yürürlükte olan kuralla hesaplanır\. Dengesizlik tutarı ise 1 Ocak 2027'den itibaren, kurum teyidi gelene kadar ön hesaptır\./);
+  assert.match(yorumsuz(oku("Sss.tsx")), /o tarihte yürürlükte olan kuralla hesaplanır\. Enerji dengesizlik tutarında 1 Ocak 2027'den itibaren[^.]*kurum teyidi beklenmektedir/);
+  // lisanssız: dağıtım / iletim ayrımı, toplayıcı ve «istenebilir» (dengesizlik tutarı için aynı hüküm yazılmaz)
+  for (const [ad, metin] of [["TurkiyePiyasasi.tsx", piyasa], ["Sss.tsx", yorumsuz(oku("Sss.tsx"))]] as const) {
+    assert.match(metin, /görevli tedarik şirketi ya da toplayıcı/, ad);
+    assert.match(metin, /Program sapmasının tutarı önce görevli tedarik şirketine ya da toplayıcıya yazılır; bu tutar sizden istenebilir, ödenmezse alacağınızdan düşülebilir\./, ad);
+  }
+  const k = yorumsuz(oku("KullanimAlanlari.tsx"));
+  const lisanssiz = k.slice(k.indexOf('ad: "Lisanssız GES"'), k.indexOf("bag:", k.indexOf('ad: "Lisanssız GES"')));
+  assert.match(lisanssiz, /Dağıtıma bağlı santralde programı görevli tedarik şirketi ya da toplayıcı, iletime bağlı santralde sahibi bildirir\. Programdan sapmanın tutarı sizden istenebilir\./);
+  assert.doesNotMatch(lisanssiz, /KGÜP|KÜPST|EDT|dengesizlik/i, "lisanssız kartında program ve tutar kısaltmaları geçmez");
+  // ürün davranışı: EAK gece için düşürülmez, alarm son bildirim saatinden SONRA çalışır, satış girilmezse programa eşit sayılır
+  assert.match(urun, /EAK, santral bilginizden ve girdiğiniz kısıtlardan alınır; gece saatleri ve hava durumu için ayrıca düşürülmez, bildirmeden önce denetleyin\./);
+  assert.match(piyasa, /EAK gece için ayrıca düşürülmez; bildirmeden önce denetleyin\./);
+  for (const [ad, metin] of [["UrunModulleri.tsx", urun], ["TurkiyePiyasasi.tsx", piyasa]] as const) {
+    assert.match(metin, /15:30 geçtiğinde program hazırlanamamışsa/, ad);
+    assert.doesNotMatch(metin, /uyarılırsınız|önceden uyar/, `${ad}: alarm önceden gelecekmiş gibi okunmasın`);
+  }
+  assert.match(urun, /Ne kadar sattığınızı santral ayarlarında belirtmezseniz panel, satışı programa eşit sayar\./);
+  assert.match(urun, /Bu karşılaştırma yalnız dengesizliğin birim fiyatını kapsar\./);
 });

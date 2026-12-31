@@ -1,28 +1,27 @@
 import { Ikon, Ok, type IkonAdi } from "./Ikon";
 
-/** Kullanım alanları (29.12.2026 Solargis katmanı): referansın «kullanım senaryoları» bölümü — bej bantta başlık ve giriş,
- *  altında üç sütun beyaz kart: rozetsiz iki tonlu simge başlığın solunda, tek paragraf, altta ok bağlantısı.
- *  Altı kart da bugün canlıda açık olan tek santral akışındandır (lisanslı ve lisanssız GES). Rakam vaadi ve müşteri iması yok.
- *  Standart atfı (IEC 61724-1, ASTM E2848) yalnız teknik performans ölçütü bağlamında, operasyon kartındadır; finansman kartı
- *  ön değerlendirmeyle sınırlıdır ve bağımsız teknik danışman raporunun yerine geçmediğini söyler. */
+/** Kullanım alanları: bej bantta başlık ve giriş, altında üç sütun beyaz kart (simge başlığın solunda, tek paragraf, ok
+ *  bağlantısı). Altı kart da canlıda açık olan tek santral akışındandır; rakam vaadi ve müşteri iması yok. Standart atfı
+ *  (IEC 61724-1, ASTM E2848) yalnız teknik performans ölçütü bağlamında, izleme kartındadır; finansman kartı ön
+ *  değerlendirmeyle sınırlıdır. Lisanssız kartında program ve tutar kısaltmaları geçmez. */
 const ALANLAR: readonly { ikon: IkonAdi; ad: string; metin: string; bag: readonly [string, string] }[] = [
-  { ikon: "teslim", ad: "Program teslimi",
-    metin: "Yarının saatlik üretim programı (KGÜP) ve EAK bildirimi bir gün önce, öğleden sonra hazırdır; panelden dosya olarak iner.",
+  { ikon: "teslim", ad: "Program bildirimi",
+    metin: "Programı siz bildiriyorsanız ertesi günün KGÜP ve EAK dosyalarını son bildirim saatinden (15:30) önce panelden indirirsiniz. Denetleyip TPYS'ye siz yüklersiniz.",
     bag: ["Türkiye piyasası akışı", "/yontem#para"] },
-  { ikon: "seviye", ad: "Gün öncesi seviye seçimi",
-    metin: "Program seviyenizi iyimser–kötümser aralıktan siz seçersiniz; gerçekleşmeyle farkı her sabah görürsünüz.",
+  { ikon: "seviye", ad: "Program seviyesi",
+    metin: "Programı siz bildiriyorsanız alt değere mi üst değere mi yakın vereceğinizi aralığa bakarak seçersiniz. Üretim verisi gelince program ile gerçekleşen arasındaki farkı panelde görürsünüz.",
     bag: ["Ürün modülleri", "#urun"] },
-  { ikon: "nobet", ad: "Operasyon nöbeti",
-    metin: "Gece ekran başında kimse yokken kurallar izler; sabah açık alarmlar ve günün doğruluk sonucu hazırdır. Düzlem ışınımı ölçümü olan santralde performans oranı IEC\u00a061724-\u20601 tanımıyla hesaplanır; kapasite sınaması ASTM\u00a0E2848 tanımıyla, istek üzerine rapor olarak çıkar.",
+  { ikon: "nobet", ad: "Günlük izleme",
+    metin: "Sabah, açık alarmlar ve son ölçülen günün tahmin sonucu panelde hazırdır. Güneş panellerinin yüzeyine gelen ışınım ölçülüyorsa performans oranı IEC\u00a061724-\u20601 tanımıyla hesaplanır. Hava sıcaklığı ve rüzgâr da ölçülüyorsa istek üzerine kapasite testi (ASTM\u00a0E2848) raporu alırsınız.",
     bag: ["Doğruluk nasıl ölçülür", "#dogruluk"] },
   { ikon: "finans", ad: "Finansman ön değerlendirmesi",
-    metin: "Uzun dönem beklenen (P50) ve güvenli (P90) üretim, belirsizlik kalemleri ayrı ayrı gösterilerek hesaplanır. Ön değerlendirme içindir; bağımsız teknik danışman raporunun yerine geçmez.",
+    metin: "Uzun dönem yıllık üretim iki değerle hesaplanır: beklenen (P50) ve daha temkinli olan (P90). Belirsizlik kalemleri ayrı ayrı gösterilir. Ön değerlendirme içindir; bağımsız teknik danışman raporunun yerine geçmez.",
     bag: ["Yöntemin tamamı", "/yontem"] },
   { ikon: "lisansli", ad: "Lisanslı GES",
-    metin: "Dengeden sorumlu santralde program, sapma ve uzlaştırma kalemleri (EDT ve KÜPST) tek panelde; gerçekleşen üretim, santraliniz bir kez eşlendikten sonra kamuya açık üretim kaydından her gece alınır.",
-    bag: ["Uzlaştırma kalemlerinin hesabı", "/yontem#para"] },
+    metin: "Program, programdan sapma ve dengesizlik tutarı tek panelde izlenir. Programı toplayıcınız bildiriyorsa PVQuant'ı, gerçekleşen üretimi tahminle karşılaştırmak için kullanırsınız. Gerçekleşen üretim, santraliniz bir kez eşlendikten sonra kamuya açık üretim kaydından her gece alınır.",
+    bag: ["Sapma ve dengesizlik hesabı", "/yontem#para"] },
   { ikon: "lisanssiz", ad: "Lisanssız GES",
-    metin: "Dengesizlik kalemleri size değil görevli tedarik şirketine yansır; PVQuant saatlik üretim beklentisi, doğruluk takibi ve performans izleme sağlar.",
+    metin: "Santralleriniz yarın saat saat ne üretecek, tahminini görürsünüz; üretim verisi gelince gerçekleşenle karşılaştırırsınız. Veriyi siz yüklersiniz: panelden dosya olarak ya da API eklentisiyle. Dağıtıma bağlı santralde programı görevli tedarik şirketi ya da toplayıcı, iletime bağlı santralde sahibi bildirir. Programdan sapmanın tutarı sizden istenebilir.",
     bag: ["Sık sorulan sorular", "#sss"] },
 ];
 
@@ -31,7 +30,7 @@ export function KullanimAlanlari() {
     <section className="vt-bolum vt-bolum--bej" id="kullanim" aria-labelledby="vt-kullanim-baslik">
       <div className="vt-kap">
         <h2 className="vt-h2" id="vt-kullanim-baslik">Kullanım alanları</h2>
-        <p className="vt-giris vt-bolum__giris">Lisanslı ve lisanssız güneş santrallerinde aynı tahmin, farklı işlerin sorusunu yanıtlar: program teslimi, seviye seçimi, operasyon ve finansman.</p>
+        <p className="vt-giris vt-bolum__giris">Aynı saatlik tahmin farklı işlere yarar: programı hazırlamak, santrali izlemek, gerçekleşen üretimi beklenenle karşılaştırmak. Uzun dönem üretim hesabı ise finansman ön değerlendirmesi içindir.</p>
         <div className="vt-izgara">
           {ALANLAR.map((a) => (
             <article key={a.ad} className="vt-kart vt-kart--beyaz vt-kart--alan">

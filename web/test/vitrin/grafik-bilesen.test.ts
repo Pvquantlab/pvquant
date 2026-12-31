@@ -119,16 +119,16 @@ test("telemetri şeridi: etkin an + rozet solda, dört ölçüm TEK satırda; «
   const olcumler = (h: string) => [...h.matchAll(/<div class="vt-olcum(?: vt-olcum--genis)?"><dt>(?:<i class="vt-tim vt-tim--(\w+)" aria-hidden="true"><\/i>)?([^<]+)<\/dt><dd(?: class="([\w-]+)")?>([^<]+)<\/dd><\/div>/g)].map((x) => x.slice(1));
   assert.deepEqual(olcumler(html), [
     ["gercek", "Gerçekleşen", undefined, yuzde1(p.actual)], ["bant", "Kötümser–iyimser", undefined, "—"],
-    [undefined, "Açık gökyüzü", undefined, yuzde1(p.clearSky)], [undefined, "Bulut kaybı", undefined, yuzde1(p.clearSky - p.actual!)],
+    [undefined, "Bulutsuz hava", undefined, yuzde1(p.clearSky)], [undefined, "Bulut etkisi", undefined, yuzde1(p.clearSky - p.actual!)],
   ]);
   // şerit etkin adımı izler: tahmin ufkunda rozet ve ölçümler değişir, gerçekleşen yerine tahmin okunur
   const i = 96 * 2 + 50, q = DATASETS.flow3d.points[i], sonra = ciz(m, { adim: i });
-  assert.match(sonra, /<b>Yarın · 12:30<\/b><span class="vt-tel__rozet vt-tel__rozet--tahmin">Tahmin Ufku<\/span>/);
+  assert.match(sonra, /<b>Yarın · 12:30<\/b><span class="vt-tel__rozet vt-tel__rozet--tahmin">Tahmin<\/span>/);
   assert.deepEqual(olcumler(sonra).slice(0, 2), [["tahmin", "Tahmin", undefined, yuzde1(q.forecast)], ["bant", "Kötümser–iyimser", undefined, aralik(q.p10, q.p90)]]);
   // program: tam saat; uzlaştırma günü: sapmanın yönü değerin rengini belirler
   const program = ciz(programModeli());
-  assert.match(program, /<b>Yarın · 12:00<\/b><span class="vt-tel__rozet vt-tel__rozet--tahmin">Teslim Programı<\/span>/);
-  assert.deepEqual(olcumler(program).map((x) => x[1]), ["KGÜP Programı", "Kötümser–iyimser", "EAK Sınırı", "Tavana pay"]);
+  assert.match(program, /<b>Yarın · 12:00<\/b><span class="vt-tel__rozet vt-tel__rozet--tahmin">Yarının programı<\/span>/);
+  assert.deepEqual(olcumler(program).map((x) => x[1]), ["Program (KGÜP)", "Kötümser–iyimser", "EAK Sınırı", "Sınıra kalan"]);
   assert.equal(olcumler(program)[2][3], yuzde1(EAK_VAL));
   const s = sapmaModeli(), fazla = Array.from({ length: s.adet }, (_, k) => k).find((k) => s.yon(k) === "fazla")!, eksik = Array.from({ length: s.adet }, (_, k) => k).find((k) => s.yon(k) === "eksik")!;
   assert.match(ciz(s, { adim: fazla }), /<dt>Fazla üretim<\/dt><dd class="vt-olcum__deger--fazla">\+\d+,\d\u00A0puan<\/dd>/);
@@ -160,9 +160,9 @@ test("gösterge: her seri gerçek bir aç / kapat düğmesi; adlar «Tahmin» ve
   const dugmeler = (h: string) => [...h.matchAll(/<li class="vt-tlejant__oge"><button type="button" class="vt-tlejant__dugme( vt-tlejant__dugme--(?:secili|kisik))?" aria-pressed="(true|false)"><i class="vt-tim vt-tim--(\w+)" aria-hidden="true"><\/i><span class="vt-tlejant__ad">([^<]+)<\/span><\/button><\/li>/g)].map((m) => [m[4], m[3], m[2], m[1]?.split("--")[1]]);
   const html = ciz(tahminModeli());
   assert.match(html, /<ul class="vt-tlejant" role="list" aria-label="Grafik serileri"><li class="vt-tlejant__oge"><button type="button" class="vt-tlejant__dugme" aria-pressed="true">/);
-  assert.deepEqual(dugmeler(html), [["Gerçekleşen", "gercek", "true", undefined], ["Tahmin", "tahmin", "true", undefined], ["Kötümser–iyimser", "bant", "true", undefined], ["Açık gökyüzü", "gok", "true", undefined]]);
-  assert.deepEqual(dugmeler(ciz(programModeli())).map((d) => d[0]), ["KGÜP Programı", "Kötümser–iyimser", "EAK Sınırı (%96)"]);
-  assert.deepEqual(dugmeler(ciz(sapmaModeli())).map((d) => d[0]), ["Gerçekleşen", "KGÜP Programı", "Eksik / Fazla sapma", "Açık gökyüzü"]);
+  assert.deepEqual(dugmeler(html), [["Gerçekleşen", "gercek", "true", undefined], ["Tahmin", "tahmin", "true", undefined], ["Kötümser–iyimser", "bant", "true", undefined], ["Bulutsuz hava", "gok", "true", undefined]]);
+  assert.deepEqual(dugmeler(ciz(programModeli())).map((d) => d[0]), ["Program (KGÜP)", "Kötümser–iyimser", "EAK Sınırı (%96)"]);
+  assert.deepEqual(dugmeler(ciz(sapmaModeli())).map((d) => d[0]), ["Gerçekleşen", "Program (KGÜP)", "Eksik / fazla üretim", "Bulutsuz hava"]);
   for (const m of [tahminModeli(), programModeli(), sapmaModeli()]) assert.equal(say(ciz(m), "<button type=\"button\" class=\"vt-tlejant__dugme"), m.lejant.length, "her gösterge öğesi düğme");
   // üzerine gelinen açık seri: kendi düğmesi seçili, öteki AÇIK düğmeler kısık
   assert.deepEqual(dugmeler(ciz(tahminModeli(), { vurgu: "band" })).map((d) => d[3]), ["kisik", "kisik", "secili", "kisik"]);
@@ -207,7 +207,7 @@ test("gösterge düğmesi TIKLANINCA seri kapanır / açılır: aria-pressed de�
     "Gerçekleşen": (k: Kayit[]) => cizgiler(k, pal.amberStroke, 1.35).length,
     "Tahmin": (k: Kayit[]) => cizgiler(k, pal.blue, 2.1).length,
     "Kötümser–iyimser": (k: Kayit[]) => k.filter((x) => x.renk === pal.blueBand).length,
-    "Açık gökyüzü": (k: Kayit[]) => k.filter((x) => x.kesik.join() === "2,4").length,
+    "Bulutsuz hava": (k: Kayit[]) => k.filter((x) => x.kesik.join() === "2,4").length,
   };
   assert.deepEqual(t.dugmeler().map((d) => [d.tur, d.acik]), Array(4).fill(["button", true]));
   for (const ad of Object.keys(iz) as (keyof typeof iz)[]) assert.ok(iz[ad](t.cizim()) > 0, `${ad}: açıkken çizilir`);
@@ -236,7 +236,7 @@ test("gösterge düğmesi TIKLANINCA seri kapanır / açılır: aria-pressed de�
   p.bul("EAK Sınırı (%96)").tikla();
   assert.ok(!p.cizim().some((x) => x.kesik.join() === "4,4") && !yazilar(p.cizim()).includes(eakRozeti()), "EAK çizgisi ve rozeti çizilmez");
   assert.ok(cizgiler(p.cizim(), pal.blue, 2.4).length > 0);
-  p.bul("KGÜP Programı").tikla();
+  p.bul("Program (KGÜP)").tikla();
   assert.equal(cizgiler(p.cizim(), pal.blue, 2.4).length, 0);
   assert.equal(yaylar(p.cizim(), 4.6).length, 0);
   assert.ok(p.cizim().some((x) => x.renk === pal.blueBand), "şerit açık kalır");
@@ -244,14 +244,14 @@ test("gösterge düğmesi TIKLANINCA seri kapanır / açılır: aria-pressed de�
   // program ve gerçekleşen: sapma dolguları ve saat platoları
   const s = canliGosterge(sapmaModeli());
   assert.ok(s.cizim().some((x) => x.renk === pal.surplusFill || x.renk === pal.deficitFill));
-  s.bul("Eksik / Fazla sapma").tikla();
+  s.bul("Eksik / fazla üretim").tikla();
   assert.ok(!s.cizim().some((x) => x.renk === pal.surplusFill || x.renk === pal.deficitFill));
-  s.bul("KGÜP Programı").tikla();
+  s.bul("Program (KGÜP)").tikla();
   assert.equal(cizgiler(s.cizim(), pal.blue, 2.2).length, 0);
   assert.ok(cizgiler(s.cizim(), pal.amberStroke, 1.35).length > 0, "gerçekleşen açık kalır");
   // renk ve kalınlık değişmez: bir seri kapalıyken ötekilerin çizim çağrıları açık hâldekiyle birebir aynıdır
   const tam = canliGosterge(tahminModeli()), eksik = canliGosterge(tahminModeli());
-  eksik.bul("Açık gökyüzü").tikla();
+  eksik.bul("Bulutsuz hava").tikla();
   const sade = (k: Kayit[]) => k.filter((x) => x.kesik.join() !== "2,4").map((x) => [x.is, x.renk, x.kalinlik, x.alfa]);
   assert.deepEqual(sade(eksik.cizim()), sade(tam.cizim()));
 });
@@ -668,7 +668,7 @@ test("hero konsolu: üç sekme (sekme listesi), ilk kare birinci sekmenin dolu �
   assert.deepEqual(sekmeler, [
     ["vt-sekme-tahmin", "true", "0", "Saatlik tahmin", "Tahmin"],
     ["vt-sekme-program", "false", "-1", "Üretim programı (KGÜP)", "KGÜP"],
-    ["vt-sekme-sapma", "false", "-1", "Program ve gerçekleşen", "Uzlaştırma"],
+    ["vt-sekme-sapma", "false", "-1", "Program ve gerçekleşen", "Sapma"],
   ]);
   assert.match(html, /<div class="vt-konsol__pano" role="tabpanel" id="vt-konsol-pano" aria-labelledby="vt-sekme-tahmin">/);
   assert.match(html, /<b>Bugün · 13:30<\/b><span class="vt-tel__rozet vt-tel__rozet--gercek">Gerçekleşen<\/span>/, "sunucu karesinde şerit «Şimdi»nin değerleriyle dolu");
@@ -713,8 +713,8 @@ test("ürün panoları: her panoda «Örnek santral görünümü» ve temsili ve
   assert.equal(say(rapor, ORNEK), 1);
   assert.equal(say(rapor, "vt-tuval"), 0, "dönem raporu panosu açık kalır");
   // başlıklar ve alt satır: tarih yok (temsili gün), birim yazılı
-  assert.match(tahmin, /<p class="vt-pano__ad">Saatlik tahmin ve aralık<\/p><p class="vt-pano__alt">Üç günlük akış · on beş dakikalık · kurulu güce oran, %<\/p>/);
-  assert.match(program, /<p class="vt-pano__ad">Üretim programı \(KGÜP\)<\/p><p class="vt-pano__alt">Yarın · teslim günü · saatlik · kurulu güce oran, %<\/p>/);
+  assert.match(tahmin, /<p class="vt-pano__ad">Saatlik tahmin ve aralık<\/p><p class="vt-pano__alt">Üç günlük örnek · ürün saatlik çalışır · kurulu güce oran, %<\/p>/);
+  assert.match(program, /<p class="vt-pano__ad">Üretim programı \(KGÜP\)<\/p><p class="vt-pano__alt">Yarın · saatlik · kurulu güce oran, %<\/p>/);
   assert.match(sapma, /<p class="vt-pano__ad">Program ve gerçekleşen<\/p><p class="vt-pano__alt">Dün · temsili gün · kurulu güce oran, %<\/p>/);
   for (const html of [tahmin, program, sapma, rapor]) assert.doesNotMatch(metin(html), /\b20\d\d\b|\d\d\.\d\d\.\d{4}/, "tarihli ölçüm izlenimi yok");
   // özet tablosu: etkin adımın çevresindeki üç çeyrek, grafikle aynı veriden; etkin satır vurgulu
@@ -723,7 +723,7 @@ test("ürün panoları: her panoda «Örnek santral görünümü» ve temsili ve
   assert.deepEqual(satirlar, [-1, 0, 1].map((k) => [k === 0 ? "vt-seri__etkin" : undefined, ["Bugün · 13:15", "Bugün · 13:30", "Bugün · 13:45"][k + 1], yuzde1(d[NOW_IDX_3D + k].p10), yuzde1(d[NOW_IDX_3D + k].forecast), yuzde1(d[NOW_IDX_3D + k].p90)]));
   assert.match(tahmin, /<th scope="col">Kötümser<\/th><th scope="col">Tahmin<\/th><th scope="col">İyimser<\/th>/);
   // program panosu: dosya kartları korunur
-  assert.match(program, /<b>KGÜP dosyası<\/b>saatlik TPYS CSV şablonu/);
+  assert.match(program, /<b>KGÜP dosyası<\/b>TPYS(?:'|&#x27;)nin saatlik CSV düzeninde</);
   assert.match(program, /<b>EAK dosyası<\/b>verilebilecek en yüksek güç, CSV/);
   // uzlaştırma panosu: açılış anında (Dün 12:00) şeridin yönü ile kalem kartlarının vurgusu aynı veriden
   const s = sapmaModeli(), yon = s.yon(s.odak);
@@ -731,8 +731,8 @@ test("ürün panoları: her panoda «Örnek santral görünümü» ve temsili ve
   assert.match(sapma, /<b>Dün · 12:00<\/b>/);
   assert.match(sapma, new RegExp(`<dd class="vt-olcum__deger--${yon}">`), "şerit değeri ve kart vurgusu aynı anın aynı yönünü gösterir");
   assert.doesNotMatch(/\.vt-kalem \{[^}]*\}/.exec(oku("vitrin.css"))![0], /transition/);
-  assert.match(sapma, /<dt>EDT<\/dt><dd>Enerji dengesizlik tutarı/);
-  assert.match(sapma, /<dt>KÜPST<\/dt><dd>KGÜP sapma tutarı/);
+  assert.match(sapma, /<dt>EDT<\/dt><dd>Enerji dengesizlik tutarı<span>satılan ile üretilen arasındaki farktan doğar</);
+  assert.match(sapma, /<dt>KÜPST<\/dt><dd>KGÜP sapma tutarı<span>sapmanın izin verilen payı aşan kısmından doğar</);
   assert.doesNotMatch(metin(sapma), /TL|₺/, "tutar gösterilmez");
   // dönem raporu şeridi: on üç saatlik çubuk, yükseklik sınıfı veriden
   assert.equal(say(rapor, 'class="vt-serit__cubuk vt-h--'), 13);

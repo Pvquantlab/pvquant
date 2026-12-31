@@ -11,12 +11,10 @@ import { TAHMIN_UFKU_GUN, BANT_UFKU_GUN, UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
 import { ALARM_VARSAYILAN, ALARM_SECILEBILIR, KURAL_SICILI_KAYDI } from "./rakamlar";
 import { basvuruHedefi, paketAdi, paketOner, type Kapsam, type PaketKodu } from "./paket";
 
-/** /fiyatlandirma — paketler ve teklif (30.12.2026). Sıra: sayfa başı → paket kartları → eklenti ve tek seferlik hizmet →
- *  paket seçici → karşılaştırma → pilot ve devreye alma → sorular → kapanış çağrısı.
- *  Dürüstlük kuralları: fiyat rakamı YOK (teklifle belirlenir); pilot için süre ya da ücret sözü yok; her satır canlıda açık
- *  bir işi anlatır ve koşulu varsa koşul satırda yazılıdır. Sayılar ufuk.ts ve rakamlar.ts'ten okunur; elle sayı yazılmaz.
- *  Sayfa ağ isteği yapmaz: her çağrı, seçimi başvuru bölümünün adresine yazar (paket.ts › basvuruHedefi); gönderim yalnız
- *  başvuru formundadır. Öne çıkan paket koyu zemin ya da gölgeyle değil, üst vurgu çizgisi ve küçük etiketle ayrılır. */
+/** /fiyatlandirma — paketler ve teklif. Sıra: sayfa başı → paket kartları → eklenti ve tek seferlik hizmet → paket seçici →
+ *  karşılaştırma → pilot ve devreye alma → sorular → kapanış çağrısı. Fiyat rakamı YOK (teklifle belirlenir); pilot için
+ *  süre ya da ücret sözü yok; her satır canlıda açık bir işi anlatır, koşulu varsa satırda yazılıdır. Sayılar ufuk.ts ve
+ *  rakamlar.ts'ten. Sayfa ağ isteği yapmaz: her çağrı, seçimi başvuru bölümünün adresine yazar (paket.ts › basvuruHedefi). */
 
 type PaketKarti = {
   kod: PaketKodu; etiket: string; kim: string; fiyat: string; one?: true;
@@ -28,33 +26,33 @@ const FIYAT_ESASI = "Pakete, santral sayısına ve kurulu güce göre";
 
 const KARTLAR: readonly PaketKarti[] = [
   { kod: "izleme", etiket: "Lisanssız ve tekil santral", fiyat: "Teklifle",
-    kim: "Dengesizlik taşımayan, üretim beklentisi ve doğruluk izlemek isteyen santraller için.",
+    kim: "Program bildirmeyen, üretim tahmini ve doğruluk izlemek isteyen santraller için.",
     maddeler: [
       `Saatlik tahmin, ${UFUK_TAHMIN}`,
-      `İyimser–kötümser aralık, ${UFUK_BANT}`,
-      "Her gece doğruluk kaydı; geçmiş sonuç değiştirilmez",
+      `Kötümser–iyimser aralık, ${UFUK_BANT}`,
+      "Her gece doğruluk kaydı; yayımlanan tahmin değiştirilmez",
       "Yüklü üretim verisiyle aylık periyodik kalibrasyon",
       "Varsayılan ve seçilebilir alarm kuralları",
-      "Dönem raporu; Excel / JSON çalışma dosyası",
+      "Aylık rapor; Excel / JSON dosyası",
       "Roller, iki adımlı doğrulama ve denetim izi",
     ],
     kapsam: [["Tahmin ufku", `${TAHMIN_UFKU_GUN} gün, saatlik`], ["Aralık", `ilk ${BANT_UFKU_GUN} gün`], ["Güncelleme", "sabah ve gün içi"], ["Rapor", "web sayfası, Excel, JSON"]] },
   { kod: "program", etiket: "Önerilen · lisanslı santral", fiyat: "Teklifle", one: true,
-    kim: "Üretim programı bildiren, dengeden sorumlu lisanslı santraller için.",
+    kim: "Üretim programını kendisi bildiren santral sahipleri için: lisanslı ya da iletime bağlı lisanssız.",
     maddeler: [
       `${paketAdi("izleme")} paketinin tamamı`,
-      "Seviye seçimi; KGÜP ve EAK dosyası, saatlik TPYS CSV şablonunda",
+      "Seviye seçimi; KGÜP ve EAK dosyası, TPYS'nin saatlik CSV düzenine göre",
       "Dosya sürüm arşivi ve bildirdiğiniz dosyayla kıyas",
-      "EDT ve KÜPST, yürürlükteki kuralla ayrı ayrı yeniden hesap",
-      "Kural sicili ve piyasa takvimi",
+      "KGÜP sapma tutarı (KÜPST) ve dengesizlik tutarı (EDT), ayrı ayrı",
+      "Mevzuat kuralı kaydı ve piyasa takvimi",
       "Sayaç verisi yükleme; zamanlanmış rapor e-postası",
     ],
-    kapsam: [["Program", "bir gün önce, saatlik"], ["Dosya", "KGÜP ve EAK, TPYS CSV"], ["Alarm", ALARM_TAM], ["Kural sicili", `${KURAL_SICILI_KAYDI} tarihli kayıt`]] },
+    kapsam: [["Program", "bir gün önce, saatlik"], ["Dosya", "KGÜP ve EAK, TPYS CSV"], ["Alarm", ALARM_TAM], ["Kural kaydı", `${KURAL_SICILI_KAYDI} mevzuat kuralı`]] },
   { kod: "kurumsal", etiket: "Birden çok santral", fiyat: "Görüşelim",
     kim: "Birden çok santrali tek kuruluşta izleyen işletme, bakım ve yatırım ekipleri için.",
     maddeler: [
       `${paketAdi("program")} paketinin tamamı`,
-      "Santraller tek görünümde: tahmin, sapma ve uzlaştırma kalemleri",
+      "Santraller tek görünümde: tahmin, sapma ve dengesizlik tutarları",
       "Kuruluşlar arası günlük özet paylaşımı",
       "API erişimi pakete dâhil",
       "Santral ve kullanıcı sayısı kuruluşunuza göre",
@@ -67,13 +65,13 @@ type EkKarti = { ikon: IkonAdi; tur: string; ad: string; metin: readonly string[
 const EKLER: readonly EkKarti[] = [
   { ikon: "disaAktar", tur: "Eklenti", ad: "API erişimi", hedef: { api: true },
     metin: [
-      "Tahmin, üretim programı, gerçekleşen üretim, alarmlar ve dönem raporu anahtarla sisteminize akar. Anahtarı panelden üretir ve iptal edersiniz; her anahtarın kapsamını siz seçersiniz.",
+      "Tahmini, üretim programını, gerçekleşen üretimi, alarmları ve aylık raporu API anahtarıyla kendi sisteminize alırsınız. Anahtarı panelden üretir ve iptal edersiniz; her anahtarın kapsamını siz seçersiniz.",
       "Yeni tahmin ve yeni alarm için imzalı olay bildirimi adresinize gönderilir. Bildirim bir kez gönderilir; yeniden deneme yapılmaz.",
     ],
     kapsam: [["Erişim", "anahtar, kapsam seçimli"], ["Hız", "anahtar başına dakikalık sınır"], ["Veri", "tahmin ve hesap çıktısı; ham hava verisi verilmez"], ["Paket", `${paketAdi("kurumsal")} paketinde dâhil`]] },
   { ikon: "finans", tur: "Tek seferlik hizmet", ad: paketAdi("finansman"), hedef: { paket: "finansman" },
     metin: [
-      "Uzun dönem beklenen (P50) ve güvenli (P90) üretim, belirsizlik kalemleri ayrı ayrı gösterilerek hesaplanır.",
+      "Uzun dönem yıllık üretim iki değerle hesaplanır: beklenen (P50) ve daha temkinli olan (P90). Belirsizlik kalemleri ayrı ayrı gösterilir.",
       "Sonuç panelde hesaplanır ve panelde okunur; indirilebilir standart belge yoktur. Ön değerlendirme içindir; bağımsız teknik danışman raporunun yerine geçmez.",
     ],
     kapsam: [["Dayanak", "çok yıllı ışınım arşivi"], ["Çıktı", "P50, P90 ve belirsizlik kalemleri"], ["Teslim", "panelde; iş başına teklifle"], ["Abonelik", "gerekmez"]] },
@@ -90,7 +88,7 @@ const KOSULLU: readonly string[] = ["Eklenti", ISINIM, TEKLIFTE];
 const MATRIS: readonly (readonly [grup: string, satirlar: readonly MatrisSatiri[]])[] = [
   ["Tahmin", [
     [`Saatlik tahmin, ${UFUK_TAHMIN}`, null, true, true, true],
-    [`İyimser–kötümser aralık, ${UFUK_BANT}`, null, true, true, true],
+    [`Kötümser–iyimser aralık, ${UFUK_BANT}`, null, true, true, true],
     ["Gün içi güncelleme", null, true, true, true],
     ["Aylık periyodik kalibrasyon", "Üretim veriniz yüklüyken denenir; koşullar sağlanmazsa mevcut ayar korunur.", true, true, true],
   ]],
@@ -102,19 +100,19 @@ const MATRIS: readonly (readonly [grup: string, satirlar: readonly MatrisSatiri[
   ]],
   ["Program", [
     ["Seviye seçimi", null, false, true, true],
-    ["KGÜP ve EAK dosyası", "Saatlik TPYS CSV şablonunda; dosyayı piyasa sistemine siz yüklersiniz.", false, true, true],
+    ["KGÜP ve EAK dosyası", "TPYS'nin saatlik CSV düzenine göre; dosyayı piyasa sistemine siz yüklersiniz.", false, true, true],
     ["Sürüm arşivi ve bildirilen dosya kıyası", null, false, true, true],
     ["Gün içi revizyon penceresi", "Panelde gösterilir; revize dosya üretilmez.", false, true, true],
   ]],
   ["Uzlaştırma", [
-    ["EDT ve KÜPST yeniden hesabı", "Resmî uzlaştırma sonucunun yerine geçmez.", false, true, true],
-    [`Kural sicili, ${KURAL_SICILI_KAYDI} tarihli kayıt`, null, false, true, true],
+    ["KÜPST ve EDT hesabı", "Bizim hesabımızdır; resmî uzlaştırma sonucunun yerine geçmez.", false, true, true],
+    [`Mevzuat kuralı kaydı, ${KURAL_SICILI_KAYDI} kayıt`, null, false, true, true],
     ["Piyasa takvimi", null, false, true, true],
     ["Sayaç verisi yükleme", null, false, true, true],
   ]],
   ["Rapor ve veri", [
-    ["Dönem raporu", "Web sayfası olarak iner.", true, true, true],
-    ["Excel / JSON çalışma dosyası", null, true, true, true],
+    ["Aylık rapor", "Web sayfası olarak iner.", true, true, true],
+    ["Excel / JSON dosyası", null, true, true, true],
     ["Zamanlanmış rapor e-postası", null, false, true, true],
     ["API erişimi", null, "Eklenti", "Eklenti", "Dâhil"],
   ]],
@@ -123,7 +121,7 @@ const MATRIS: readonly (readonly [grup: string, satirlar: readonly MatrisSatiri[
     ["İzleyici, editör ve yönetici rolleri", null, true, true, true],
     ["İki adımlı doğrulama", null, true, true, true],
     ["Değiştirilemeyen denetim izi", null, true, true, true],
-    ["Santraller tek görünümde", "Tahmin, sapma ve uzlaştırma kalemleri birlikte.", false, false, true],
+    ["Santraller tek görünümde", "Tahmin, sapma ve dengesizlik tutarları birlikte.", false, false, true],
     ["Kuruluşlar arası günlük özet paylaşımı", null, false, false, true],
   ]],
 ];
@@ -141,17 +139,17 @@ const SORULAR: readonly (readonly [string, ReactNode])[] = [
   ["Panelden satın alabilir miyim?",
    "Hayır. Çevrim içi kayıt ve panel içi ödeme yoktur; abonelik teklif ve sözleşmeyle başlar, hesabınız ekibimizce açılır. Ödeme ve faturalama panel dışında yürütülür."],
   ["Pilotun süresi ve koşulları nedir?",
-   "Pilot, sizinle belirlenen santralle başlar; sahada donanım kurulmaz, süre ve koşullar başvurunuzun ardından birlikte belirlenir. Pilot kapsamı saatlik tahmin ve aralık, üretim programı dosyaları, gerçekleşen üretim geldikçe oluşan doğruluk sonuçları ve temel alarm kurallarıdır; uzlaştırma kalemleri, aylık dönem raporu ve API erişimi abonelik paketlerindedir."],
+   "Pilot, sizinle belirlenen santralle başlar; sahada donanım kurulmaz, süre ve koşullar başvurunuzun ardından birlikte belirlenir. Pilot kapsamı saatlik tahmin ve aralık, üretim programı dosyaları, gerçekleşen üretim geldikçe oluşan doğruluk sonuçları ve temel alarm kurallarıdır; sapma ve dengesizlik tutarları, aylık rapor ve API erişimi abonelik paketlerindedir."],
   ["Lisanssız santralim var; hangi paket uygun?",
-   <>{paketAdi("izleme")}. Dağıtıma bağlı lisanssız santralde dengesizlik kalemleri görevli tedarik şirketine yansır; bu paket saatlik üretim beklentisi, yüklediğiniz üretim verisiyle doğruluk takibi ve düzlem içi ışınım ölçümü olan santralde performans oranı hesabı sağlar. Mahsuplaşma, öz tüketim ve fatura hesabı yapılmaz.</>],
+   <>{paketAdi("izleme")}. Dağıtıma bağlı lisanssız santralde programı görevli tedarik şirketi ya da toplayıcı bildirir; program sapmasının tutarı sizden istenebilir. Bu paket yarının saatlik tahminini, yüklediğiniz üretim verisiyle doğruluk takibini ve düzlem içi ışınım ölçümü olan santralde performans oranı hesabını sağlar. Mahsuplaşma, öz tüketim ve fatura hesabı yapılmaz. İletime bağlıysanız ve programı kendiniz bildiriyorsanız {paketAdi("program")} paketine bakın.</>],
   ["Işınım sensörüm yok; neyi kullanamam?",
-   "Performans oranı ve kirlenme göstergesi düzlem içi ışınım ölçümü ister; istek üzerine alınan kapasite sınaması raporu ise ayrıca hava sıcaklığı ve rüzgâr ölçümü gerektirir. Saatlik tahmin, doğruluk kaydı, program dosyaları ve uzlaştırma kalemleri sensörsüz çalışır."],
+   "Performans oranı ve kirlenme göstergesi düzlem içi ışınım ölçümü ister; istek üzerine alınan kapasite testi raporu ise ayrıca hava sıcaklığı ve rüzgâr ölçümü gerektirir. Saatlik tahmin, doğruluk kaydı, program dosyaları, sapma ve dengesizlik tutarları sensörsüz çalışır."],
   ["Birden çok santral için tek program dosyası üretilir mi?",
-   <>Hayır. {paketAdi("kurumsal")} paketi santrallerin tahminini, sapmasını ve uzlaştırma kalemlerini tek görünümde toplar, ancak program dosyası her santral için ayrı üretilir. Santralleri tek program dosyasında birleştirme ve santral bazlı kullanıcı yetkisi bu pakette yoktur; kuruluşlar arası paylaşım ise yalnız günlük özetlerle sınırlıdır. Ayrıntı <a className="vt-metin-bag" href="/#sss">ana sayfadaki sık sorulan sorularda</a>.</>],
+   <>Hayır. {paketAdi("kurumsal")} paketi santrallerin tahminini, sapmasını ve dengesizlik tutarlarını tek görünümde toplar, ancak program dosyası her santral için ayrı üretilir. Santralleri tek program dosyasında birleştirme ve santral bazlı kullanıcı yetkisi bu pakette yoktur; kuruluşlar arası paylaşım ise yalnız günlük özetlerle sınırlıdır. Ayrıntı <a className="vt-metin-bag" href="/#sss">ana sayfadaki sık sorulan sorularda</a>.</>],
   ["Paketi sonradan değiştirebilir miyim?",
    "Evet. Paket değişikliği, yeni santral ekleme ya da API erişimi eklentisi talebinizi panelde Ayarlar › Aboneliğiniz bölümünden iletirsiniz; yeni kapsam teklifle belirlenir ve ekibimizce tanımlanır."],
   ["Programı piyasa sistemine PVQuant mı iletir?",
-   "Hayır. PVQuant saatlik program (KGÜP ve EAK) dosyalarını hazırlar; piyasa sistemine (TPYS) siz yüklersiniz. Gün içi düzeltme önerileri panelde gösterilir, revize dosya üretilmez. Panelde gördüğünüz uzlaştırma tutarı yeniden hesaptır; resmî uzlaştırma sonucunun yerine geçmez."],
+   "Hayır. PVQuant saatlik program (KGÜP ve EAK) dosyalarını hazırlar; piyasa sistemine (TPYS) siz yüklersiniz. Gün içi düzeltme önerileri panelde gösterilir, revize dosya üretilmez. Panelde gördüğünüz tutar bizim hesabımızdır; resmî uzlaştırma sonucunun yerine geçmez."],
 ];
 
 const SECICI_SORULARI = [
@@ -268,7 +266,7 @@ export function Fiyatlandirma({ onPanel }: { onPanel?: () => void }) {
                 </article>
               ))}
             </div>
-            <p className="vt-dipnot">Panelde gördüğünüz uzlaştırma tutarı yeniden hesaptır; resmî uzlaştırma sonucunun yerine geçmez. Program dosyasını piyasa sistemine siz yüklersiniz. Performans oranı ve kirlenme göstergesi yalnız düzlem içi ışınım ölçümü olan santralde hesaplanır.</p>
+            <p className="vt-dipnot">Panelde gördüğünüz tutar bizim hesabımızdır; resmî uzlaştırma sonucunun yerine geçmez. Program dosyasını piyasa sistemine siz yüklersiniz. Performans oranı ve kirlenme göstergesi yalnız düzlem içi ışınım ölçümü olan santralde hesaplanır.</p>
           </div>
         </section>
 
@@ -355,7 +353,7 @@ export function Fiyatlandirma({ onPanel }: { onPanel?: () => void }) {
                 </li>
               ))}
             </ol>
-            <p className="vt-dipnot">Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları. Uzlaştırma kalemleri, aylık dönem raporu ve API erişimi abonelik paketlerindedir. Pilotun süresi ve koşulları başvurunuzun ardından sizinle belirlenir ve teklifte yazılır.</p>
+            <p className="vt-dipnot">Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları. Sapma ve dengesizlik tutarları, aylık rapor ve API erişimi abonelik paketlerindedir. Pilotun süresi ve koşulları başvurunuzun ardından sizinle belirlenir ve teklifte yazılır.</p>
             <div className="vt-eylemler">
               <a className="vt-dugme vt-dugme--ana vt-dugme--buyuk" href={basvuruHedefi({ paket: "pilot" })} aria-label={`${CAGRI}: ${paketAdi("pilot")}`}>{CAGRI}<Ok /></a>
             </div>

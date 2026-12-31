@@ -18,7 +18,7 @@ export const PENCERE_NOTU = "20:00–05:00 arası program sıfırdır.";
 
 const ANLATIM: Record<GorunumModeli["tur"], string> = {
   tahmin: "Saatlik tahmin ve aralık grafiği, üç günlük akış. Şimdi çizgisinin solunda gerçekleşen üretim, sağında tahmin ve kötümser–iyimser aralık çizilir.",
-  program: "Üretim programı grafiği. Teslim gününün saatlik programı, aynı saatlerin kötümser–iyimser aralığı içinde pürüzsüz bir eğriyle çizilir.",
+  program: "Üretim programı grafiği. Ertesi günün saatlik programı, aynı saatlerin kötümser–iyimser aralığı içinde pürüzsüz bir eğriyle çizilir.",
   sapma: "Program ve gerçekleşen grafiği. Gerçekleşen üretim eğrisi ile saatlik program çizgileri birlikte çizilir; aradaki fazla ve eksik üretim boyanır.",
 };
 const KULLANIM = "Saatler arasında gezinmek için ok tuşlarını kullanın.";

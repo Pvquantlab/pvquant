@@ -87,10 +87,10 @@ test("fiyat ve pilot dürüstlüğü: rakam, para birimi, süre ve ücret sözü
   assert.match(sayfa, /fiyat: "Görüşelim"/);
   assert.match(sayfa, /const FIYAT_ESASI = "Pakete, santral sayısına ve kurulu güce göre";/);
   assert.match(sayfa, /Mahsuplaşma, öz tüketim ve fatura hesabı yapılmaz\./, "lisanssız santralde kapsam dışı olan açıkça yazılı");
-  assert.match(sayfa, /Dengesizlik taşımayan, üretim beklentisi ve doğruluk izlemek isteyen santraller için\./);
+  assert.match(sayfa, /Program bildirmeyen, üretim tahmini ve doğruluk izlemek isteyen santraller için\./);
   assert.match(sayfa, /Sahada donanım kurulmaz/);
   assert.match(sayfa, /Pilotun süresi ve koşulları başvurunuzun ardından sizinle belirlenir ve teklifte yazılır\./);
-  assert.match(sayfa, /Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları\. Uzlaştırma kalemleri, aylık dönem raporu ve API erişimi abonelik paketlerindedir\./);
+  assert.match(sayfa, /Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları\. Sapma ve dengesizlik tutarları, aylık rapor ve API erişimi abonelik paketlerindedir\./);
   assert.match(sayfa, /indirilebilir standart belge yoktur\. Ön değerlendirme içindir; bağımsız teknik danışman raporunun yerine geçmez\./);
   assert.match(sayfa, /resmî uzlaştırma sonucunun yerine geçmez/);
   assert.match(sayfa, /Bildirim bir kez gönderilir; yeniden deneme yapılmaz\./);
@@ -189,13 +189,13 @@ test("başvuru formu: seçim yalnız varken görünür, «Temizle» ile kalkar v
   assert.match(b, /\{secili\.length > 0 && \(\s*<p className="vt-secili">\s*<span className="vt-secili__ad">Seçili kapsam<\/span>\s*<span className="vt-secili__deger">\{secili\.join\(" · "\)\}<\/span>\s*<button type="button" className="vt-secili__temizle" onClick=\{temizle\}>Temizle<\/button>/);
   assert.match(b, /\.\.\.\(secili\.length > 0 \? \{ paket: kapsam\.paket, santral_turu: kapsam\.tur, api_ihtiyaci: kapsam\.api, kaynak: "fiyatlandirma" \} : \{\}\),/, "seçim yoksa gövde eskisiyle aynı");
   assert.match(b, /window\.history\.replaceState\(null, "", /, "temizlenen seçim adresten de kalkar");
-  assert.match(b, /Teklif pakete, santral sayısına ve kurulu güce \(MW\) göre hazırlanır;/);
+  assert.match(b, /Pilot kapsamını birlikte belirler, hesabınızı biz açarız; tahmin ilk geceden üretilir\./);
   const istemci = readFileSync(new URL("../../src/api/client.ts", import.meta.url), "utf8");
   assert.match(istemci, /paket\?: string; santral_turu\?: string; api_ihtiyaci\?: boolean; kaynak\?: "fiyatlandirma" \}/);
   // SSS'teki fiyat esası ve pilot kapsamı sayfayla aynı dilde
   const sss = yorumsuz(oku("Sss.tsx"));
   assert.match(sss, /teklif, seçtiğiniz pakete, santral sayınıza ve santrallerinizin kurulu gücüne \(MW\) göre hazırlanır/);
-  assert.match(sss, /Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları\. Uzlaştırma kalemleri, aylık dönem raporu ve API erişimi abonelik paketlerindedir\./);
+  assert.match(sss, /Pilotun kapsamı: saatlik tahmin ve aralık, üretim programı dosyaları, doğruluk sonuçları ve temel alarm kuralları\. Sapma ve dengesizlik tutarları, aylık rapor ve API erişimi abonelik paketlerindedir\./);
   assert.doesNotMatch(sss, /ücretsiz|bedelsiz|\b60 gün/i);
   assert.deepEqual(yorumsuz(oku("kurumsal.ts")).match(/KUNYE[^=]*= \{\s*\}/)?.length, 1, "kurumsal bilgiler boş kalır (uydurma yok)");
 });

@@ -5,17 +5,15 @@ import { ROLLER, olcekCoz } from "./basvuruAlan";
 import { Onay } from "./Ikon";
 import { kapsamCoz, kapsamEtiketleri, type Kapsam } from "./paket";
 
-/** Başvuru (29.12.2026 Solargis katmanı): referansın form bloğu — beyaz zeminde dar form sütunu (etiket üstte, tam genişlik
- *  girdi, ince çerçeve), sağda bej kartta «Başvurunca» listesi. Uç, bal küpü, alanlar ve durumlar değişmedi:
- *  /v1/vitrin/basvuru; dört alan (kurumsal e-posta, kuruluş adı, rol, santral sayısı / toplam MW); yeni alanlar isteğe bağlıdır.
- *  Liste yeni vaat taşımaz: beş madde de sayfada zaten yazılıdır (SSS, «Neden PVQuant», form notu).
- *  30.12.2026: fiyatlandırma sayfasından gelen seçim adresle taşınır («#basla?paket=program&api=1»; paket.ts). Seçim varsa formun
- *  üstünde tek bilgi satırı çıkar («Temizle» ile kalkar) ve gönderime eklenir; seçim yoksa form ve gövde eskisiyle aynıdır. */
+/** Başvuru: beyaz zeminde dar form sütunu, sağda bej kartta «Başvurduğunuzda» listesi (yeni vaat taşımaz). Uç
+ *  /v1/vitrin/basvuru; dört alan (kurumsal e-posta, kuruluş adı, rol, santral sayısı / toplam MW).
+ *  Fiyatlandırma sayfasından gelen seçim adresle taşınır («#basla?paket=program&api=1»; paket.ts): seçim varsa formun
+ *  üstünde tek bilgi satırı çıkar («Temizle» ile kalkar) ve gönderime eklenir; yoksa form ve gövde aynıdır. */
 const BASVURUNCA: readonly string[] = [
-  "Hesabınızı biz kurarız; sahada donanım kurulmaz",
+  "Hesabınızı biz açarız; sahada donanım kurulmaz",
   "Piyasa sistemlerindeki kurum şifreniz istenmez",
   "Başvuru için veri yüklemeniz gerekmez",
-  "Tahmin ilk geceden üretilir; gerçekleşen üretim geldikçe doğruluk sonuçlarınız birikir",
+  "Hesap açılınca tahmin ilk geceden üretilir; doğruluk sonuçları üretim verisi geldikçe birikir",
   "Verinizi dilediğiniz an dışa aktarırsınız",
 ];
 
@@ -26,11 +24,11 @@ export function Basvuru() {
         <div className="vt-basvuru">
           <div className="vt-basvuru__form">
             <h2 className="vt-h2 vt-h2--ince" id="vt-basla-baslik">Pilot ve demo talep edin.</h2>
-            <p className="vt-orta">Kurumsal e-postanızı ve santral bilginizi bırakın; hesabınızı biz kuralım, tahmin ilk geceden üretilsin. Teklif pakete, santral sayısına ve kurulu güce (MW) göre hazırlanır; başvurunuza e-postayla döneriz.</p>
+            <p className="vt-orta">Kurumsal e-postanızı ve santral bilginizi yazın, size e-postayla dönelim. Pilot kapsamını birlikte belirler, hesabınızı biz açarız; tahmin ilk geceden üretilir. Toplayıcı ve dengeden sorumlu grup (DSG) için santralleri birlikte kapsayan işlemler canlı panelde açık değildir; santraller tek tek izlenir.</p>
             <BasvuruFormu />
           </div>
           <aside className="vt-basvuru__yan" aria-labelledby="vt-basvurunca">
-            <h3 className="vt-kart__ad" id="vt-basvurunca">Başvurunca</h3>
+            <h3 className="vt-kart__ad" id="vt-basvurunca">Başvurduğunuzda</h3>
             <ul className="vt-onay" role="list">{BASVURUNCA.map((m) => <li key={m}><Onay />{m}</li>)}</ul>
           </aside>
         </div>
@@ -114,7 +112,7 @@ function BasvuruFormu() {
           </div>
         </div>
         <label className="vt-etiket">Santral sayısı / Toplam MW
-          <input className="vt-girdi" name="olcek" maxLength={40} inputMode="text" autoComplete="off" placeholder="1 / 4,5…"
+          <input className="vt-girdi" name="olcek" maxLength={40} inputMode="text" autoComplete="off" placeholder="3 santral, 12 MW"
             value={olcek} onChange={(e) => setOlcek(e.target.value)} />
         </label>
       </div>

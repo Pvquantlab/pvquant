@@ -23,7 +23,8 @@ test("G1-c: vitrin yöntem metni «yeniden hesaplanmaz» demez, ölçüm kaynağ
   const s = oku("../../src/features/vitrin/yontem-metni.ts");
   assert.doesNotMatch(s, /yeniden hesaplanmaz/);
   assert.match(s, /yeniden hesap sayacıyla işaretlenir/);
-  assert.match(s, /kamuya açık resmî üretim ölçümü/);
+  assert.match(s, /kamuya açık üretim kaydı/);
+  assert.doesNotMatch(s, /kamuya açık resmî/, "uzlaştırmada kullanılan kesin ölçüm sanılmasın");
   assert.match(s, /pencere ortalamalarıyla/);
 });
 

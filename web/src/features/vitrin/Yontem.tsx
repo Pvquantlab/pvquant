@@ -12,17 +12,16 @@ import { CAGRI } from "./eylem";
 import { KvkkAydinlatma } from "./KvkkAydinlatma";
 import { Ok } from "./Ikon";
 
-/** /yontem — yöntem ve doğrulama alt sayfası (29.12.2026 Solargis katmanı: referansın iç sayfa düzeni — kırıntı, büyük başlık,
- *  beyaz / bej bantlar). Dürüstlük kuralları burada da geçerli: sayı vaat edilmez, doğruluk yüzdesi yazılmaz; kamuya açık
- *  sonuç tablosu, yayın koşulu ya da kimliksiz veri ucu vaadi yoktur. Metinler yontem-metni.ts'ten (tek kaynak).
+/** /yontem — yöntem ve doğrulama alt sayfası (kırıntı, büyük başlık, beyaz / bej bantlar). Sayı vaat edilmez, doğruluk
+ *  yüzdesi yazılmaz; kamuya açık sonuç tablosu ya da kimliksiz veri ucu vaadi yok. Metinler yontem-metni.ts'ten.
  *  Sayfa ağ isteği yapmaz. */
 const DISIPLIN: readonly (readonly [string, string])[] = [
-  ["Aralık gerçek hatayla ayarlanır",
-   "İyimser–kötümser bandın genişliği varsayımla değil, santralin geçmiş sınav sonuçlarıyla kalibre edilir ve tahmin ufkuna göre değişir: yarın için dar, üç gün sonrası için daha geniştir. Kapsama hedeften saparsa bant otomatik olarak daraltılır ya da genişletilir."],
-  ["Yetersiz veriyle değer üretilmez",
-   "Doğruluk değerleri kaç günlük pencereden hesaplandıysa o pencere sonucun üzerinde yazar. Ölçüm olmayan dönem için değer üretilmez; eksik veri sıfır sayılmaz, tire ile gösterilir."],
-  ["Denetlenebilirlik",
-   "Tahmin zaman damgasıyla önceden kaydedilir; karşılaştırma tüm santraller için aynı kuralla yapılır. Kendi santralinizin günlük sonuçlarını panelde gün gün izler, saatlik serileri dosya olarak dışa aktarırsınız."],
+  ["Aralık nasıl ayarlanır",
+   "Aralığın genişliği, bu santralde geçmişte yapılan tahmin hatalarına göre ayarlanır; uzak günlerde genellikle daha geniştir. Üretim, hedeflenenden daha sık aralığın dışına çıkarsa aralık genişletilir, daha seyrek çıkarsa daraltılır. Yeni santralde ayar, yeterli geçmiş birikince başlar."],
+  ["Eksik veri kuralı",
+   "Ölçüm gelmeyen saat hesaba katılmaz ve sıfır sayılmaz; değer hesaplanamıyorsa yerinde tire görürsünüz. Her doğruluk değerinin yanında kaç günlük veriden hesaplandığı yazar."],
+  ["Kendiniz denetleyin",
+   "Tahmin önceden, saatiyle kaydedilir ve sonradan değiştirilmez. Santralinizin sonuçlarını panelde gün gün görür, saatlik tahmin ve üretimi dosya olarak indirip kendiniz karşılaştırırsınız."],
 ];
 
 export function Yontem() {
@@ -74,7 +73,7 @@ export function Yontem() {
 
         <section className="vt-bolum vt-bolum--bej" id="yt-disiplin" aria-labelledby="yt-disiplin-baslik">
           <div className="vt-kap">
-            <h2 className="vt-h2 vt-bolum__baslik" id="yt-disiplin-baslik">Aralık ve kayıt disiplini</h2>
+            <h2 className="vt-h2 vt-bolum__baslik" id="yt-disiplin-baslik">Aralık ve kayıt kuralları</h2>
             <div className="vt-izgara">
               {DISIPLIN.map(([baslik, metin]) => (
                 <article key={baslik} className="vt-kart vt-kart--beyaz">
@@ -84,7 +83,7 @@ export function Yontem() {
               ))}
             </div>
             {/* Ana sayfadaki rakam bandının sayım kaydı (tarih, kaynak, sayım kuralı): bandın okuduğu sabitlerden yazılır. */}
-            <p className="vt-dipnot" id="yt-sayim">Ana sayfadaki rakamlar {SAYIM_TARIHI} itibarıyla sayılmıştır; kaynak: yazılım deposu, otomatik test takımı ve mevzuat kural sicili. Test sayısının sayım kuralı: iki test takımının (hesaplama motoru {TEST_MOTOR.toLocaleString("tr-TR")} + arayüz {TEST_ARAYUZ.toLocaleString("tr-TR")}) toplamı, yüzlüğe aşağı yuvarlanmış.</p>
+            <p className="vt-dipnot" id="yt-sayim">Ana sayfadaki rakamlar {SAYIM_TARIHI} itibarıyla sayılmıştır. Kaynak: yazılım deposu, otomatik testler ve mevzuat kural kayıtları. Test sayısı iki takımın toplamıdır (hesaplama motoru {TEST_MOTOR.toLocaleString("tr-TR")}, arayüz {TEST_ARAYUZ.toLocaleString("tr-TR")}) ve yüzlüğe aşağı yuvarlanmıştır.</p>
             <div className="vt-eylemler vt-bolum__son">
               <a className="vt-dugme vt-dugme--ana" href="/#basla">{CAGRI}<Ok /></a>
               <a className="vt-dugme vt-dugme--cizgi" href="/#dogruluk">Doğruluk bölümüne dönün<Ok /></a>

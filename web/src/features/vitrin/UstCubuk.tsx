@@ -22,15 +22,15 @@ const PANELLER: readonly Panel[] = [
   {
     ad: "Ürün", alt: ["Ürün modüllerinin tamamı", "#urun"], gruplar: [
       { ad: "Modüller", ogeler: [
-        { ad: "Saatlik tahmin ve aralık", aciklama: `Her saat için tahmin ${UFUK_TAHMIN}; iyimser–kötümser aralık ${UFUK_BANT}`, hedef: "#urun", ikon: "tahmin" },
-        { ad: "Üretim programı (KGÜP)", aciklama: "Saatlik program ve EAK dosyası, TPYS CSV şablonunda", hedef: "#urun", ikon: "program" },
-        { ad: "Uzlaştırma kalemleri", aciklama: "EDT ve KÜPST, yürürlükteki kuralla ayrı ayrı", hedef: "/yontem#para", ikon: "uzlastirma" },
-        { ad: "Dönem raporu ve çalışma dosyası", aciklama: "Aylık dönem raporu, Excel / JSON çalışma dosyası", hedef: "#urun", ikon: "rapor" },
+        { ad: "Saatlik tahmin ve aralık", aciklama: `Her saat için tahmin ${UFUK_TAHMIN}; kötümser–iyimser aralık ${UFUK_BANT}`, hedef: "#urun", ikon: "tahmin" },
+        { ad: "Üretim programı (KGÜP)", aciklama: "Program ve en yüksek güç (EAK) için saatlik dosya", hedef: "#urun", ikon: "program" },
+        { ad: "Sapma ve dengesizlik", aciklama: "Programdan sapma (KÜPST) ve dengesizlik (EDT), ayrı ayrı", hedef: "/yontem#para", ikon: "uzlastirma" },
+        { ad: "Aylık rapor ve veri dosyaları", aciklama: "Aylık rapor; saatlik veriler Excel ya da JSON dosyası", hedef: "#urun", ikon: "rapor" },
       ] },
       { ad: "Güven katmanı", ogeler: [
-        { ad: "Doğruluk nasıl ölçülür", aciklama: "Her gece aynı kural; geçmiş sonuç değiştirilmez", hedef: "#dogruluk", ikon: "kayit" },
-        { ad: "Santrale özel kalibrasyon", aciklama: "Santral yapısı ve geçmiş üretimle aylık periyodik ayar", hedef: "#neden", ikon: "kalibrasyon" },
-        { ad: "Alarm kuralları", aciklama: "Veri ve tahmin isabeti gece boyunca kurallarla izlenir", hedef: "#neden", ikon: "alarm" },
+        { ad: "Doğruluk nasıl ölçülür", aciklama: "Her gece aynı kural; yayımlanan tahmin değiştirilmez", hedef: "#dogruluk", ikon: "kayit" },
+        { ad: "Santrale özel ayar", aciklama: "Üretim veriniz güncel kaldıkça her ay yeni ayar denenir", hedef: "#neden", ikon: "kalibrasyon" },
+        { ad: "Alarm kuralları", aciklama: "Verinizi ve tahminin hatasını her gün denetler", hedef: "#neden", ikon: "alarm" },
         { ad: "Veri güvenliği ve KVKK", aciklama: "Yalıtım, denetim izi, dışa aktarım ve saklama çerçevesi", hedef: "/yontem#kvkk", ikon: "veri" },
       ] },
     ],
@@ -38,14 +38,14 @@ const PANELLER: readonly Panel[] = [
   {
     ad: "Kullanım alanları", alt: ["Kullanım alanlarının tamamı", "#kullanim"], gruplar: [
       { ad: "İşe göre", ogeler: [
-        { ad: "Program teslimi", aciklama: "KGÜP ve EAK bildirimi bir gün önce hazır", hedef: "#kullanim", ikon: "teslim" },
-        { ad: "Gün öncesi seviye seçimi", aciklama: "Seviyeyi iyimser–kötümser aralıktan siz seçersiniz", hedef: "#kullanim", ikon: "seviye" },
-        { ad: "Operasyon nöbeti", aciklama: "Gece kurallar izler; sabah alarmlar ve sonuç hazır", hedef: "#kullanim", ikon: "nobet" },
+        { ad: "Program bildirimi", aciklama: "KGÜP ve EAK dosyaları son bildirim saatinden önce hazır", hedef: "#kullanim", ikon: "teslim" },
+        { ad: "Program seviyesi", aciklama: "Seviyeyi kötümser–iyimser aralıktan siz seçersiniz", hedef: "#kullanim", ikon: "seviye" },
+        { ad: "Günlük izleme", aciklama: "Sabah, açık alarmlar ve son ölçülen günün sonucu hazır", hedef: "#kullanim", ikon: "nobet" },
         { ad: "Finansman ön değerlendirmesi", aciklama: "Uzun dönem P50 / P90 üretim, belirsizlik kalemleriyle", hedef: "#kullanim", ikon: "finans" },
       ] },
       { ad: "Santral türüne göre", ogeler: [
-        { ad: "Lisanslı GES", aciklama: "Program, sapma ve uzlaştırma kalemleri tek panelde", hedef: "#kullanim", ikon: "lisansli" },
-        { ad: "Lisanssız GES", aciklama: "Saatlik üretim beklentisi, doğruluk ve performans izleme", hedef: "#kullanim", ikon: "lisanssiz" },
+        { ad: "Lisanslı GES", aciklama: "Program, sapma ve dengesizlik tutarları tek panelde", hedef: "#kullanim", ikon: "lisansli" },
+        { ad: "Lisanssız GES", aciklama: "Yarının saatlik tahmini, gerçekleşenle karşılaştırma", hedef: "#kullanim", ikon: "lisanssiz" },
       ] },
     ],
   },
@@ -53,7 +53,7 @@ const PANELLER: readonly Panel[] = [
     ad: "Fiyatlandırma", alt: ["Paketlerin tamamı", "/fiyatlandirma"], gruplar: [
       { ad: "Abonelik paketleri", ogeler: [
         { ad: "İzleme ve Tahmin", aciklama: `Saatlik tahmin ${UFUK_TAHMIN}, gece doğruluk kaydı, alarm kuralları`, hedef: "/fiyatlandirma#paketler", ikon: "tahmin" },
-        { ad: "Program ve Uzlaştırma", aciklama: "KGÜP ve EAK dosyası; EDT ve KÜPST yürürlükteki kuralla", hedef: "/fiyatlandirma#paketler", ikon: "program" },
+        { ad: "Program ve Uzlaştırma", aciklama: "KGÜP ve EAK dosyası; sapma ve dengesizlik tutarları", hedef: "/fiyatlandirma#paketler", ikon: "program" },
         { ad: "Çoklu Santral ve Kurumsal", aciklama: "Santraller tek görünümde; roller ve denetim izi", hedef: "/fiyatlandirma#paketler", ikon: "kayit" },
       ] },
       { ad: "Eklenti ve hizmetler", ogeler: [

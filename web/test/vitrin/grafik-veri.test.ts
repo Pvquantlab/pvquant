@@ -130,7 +130,7 @@ test("saatlik program (attachHourlyBlocks): saatin dört çeyreğinde aynı değ
   for (const ad of ["export function cloudNoise", "export function buildDayPoint", "export function attachHourlyBlocks", "export const NOW_IDX_3D = 96 + 54;"]) assert.ok(veri.includes(ad), ad);
 });
 
-test("saatlik tahmin görünümü: şerit okuması veriyle birebir; «Şimdi»den önce Gerçekleşen, sonra Tahmin Ufku", () => {
+test("saatlik tahmin görünümü: şerit okuması veriyle birebir; «Şimdi»den önce Gerçekleşen, sonra Tahmin", () => {
   const m = tahminModeli(), pts = DATASETS.flow3d.points;
   assert.deepEqual([m.tur, m.adet, m.odak], ["tahmin", 289, NOW_IDX_3D]);
   assert.equal(m, tahminModeli(), "model belleklidir");
@@ -138,16 +138,16 @@ test("saatlik tahmin görünümü: şerit okuması veriyle birebir; «Şimdi»de
   assert.deepEqual([simdi.etiket, simdi.rozet, simdi.rozetTonu], ["Bugün · 13:30", "Gerçekleşen", "gercek"]);
   assert.deepEqual(simdi.olcumler.map((o) => [o.ad, o.deger, o.ton, o.katman]), [
     ["Gerçekleşen", yuzde1(p.actual), "gercek", "actual"], ["Kötümser–iyimser", YOK, "bant", "band"],
-    ["Açık gökyüzü", yuzde1(p.clearSky), undefined, "clearsky"], ["Bulut kaybı", yuzde1(Math.max(0, p.clearSky - p.actual!)), undefined, undefined],
+    ["Bulutsuz hava", yuzde1(p.clearSky), undefined, "clearsky"], ["Bulut etkisi", yuzde1(Math.max(0, p.clearSky - p.actual!)), undefined, undefined],
   ]);
   const i = 96 * 2 + 50, ileri = m.okuma(i), q = pts[i];
-  assert.deepEqual([ileri.etiket, ileri.rozet, ileri.rozetTonu], ["Yarın · 12:30", "Tahmin Ufku", "tahmin"]);
+  assert.deepEqual([ileri.etiket, ileri.rozet, ileri.rozetTonu], ["Yarın · 12:30", "Tahmin", "tahmin"]);
   assert.deepEqual(ileri.olcumler.map((o) => [o.ad, o.deger]), [
-    ["Tahmin", yuzde1(q.forecast)], ["Kötümser–iyimser", aralik(q.p10, q.p90)], ["Açık gökyüzü", yuzde1(q.clearSky)], ["Bulut kaybı", yuzde1(Math.max(0, q.clearSky - q.forecast))],
+    ["Tahmin", yuzde1(q.forecast)], ["Kötümser–iyimser", aralik(q.p10, q.p90)], ["Bulutsuz hava", yuzde1(q.clearSky)], ["Bulut etkisi", yuzde1(Math.max(0, q.clearSky - q.forecast))],
   ]);
   assert.equal(m.okuma(288).olcumler[1].deger, yuzde1(0), "gece: aralık yok, sıfır yazılır");
-  assert.equal(simdi.sesli, `Bugün · 13:30: Gerçekleşen ${yuzde1(p.actual)}; Kötümser–iyimser henüz yok; Açık gökyüzü ${yuzde1(p.clearSky)}; Bulut kaybı ${yuzde1(Math.max(0, p.clearSky - p.actual!))}.`);
-  assert.deepEqual(m.lejant.map((l) => [l.katman, l.ad, l.ton]), [["actual", "Gerçekleşen", "gercek"], ["forecast", "Tahmin", "tahmin"], ["band", "Kötümser–iyimser", "bant"], ["clearsky", "Açık gökyüzü", "gok"]]);
+  assert.equal(simdi.sesli, `Bugün · 13:30: Gerçekleşen ${yuzde1(p.actual)}; Kötümser–iyimser henüz yok; Bulutsuz hava ${yuzde1(p.clearSky)}; Bulut etkisi ${yuzde1(Math.max(0, p.clearSky - p.actual!))}.`);
+  assert.deepEqual(m.lejant.map((l) => [l.katman, l.ad, l.ton]), [["actual", "Gerçekleşen", "gercek"], ["forecast", "Tahmin", "tahmin"], ["band", "Kötümser–iyimser", "bant"], ["clearsky", "Bulutsuz hava", "gok"]]);
   assert.equal(m.nokta(-5), pts[0]);
   assert.equal(m.nokta(999), pts[288]);
 });
@@ -159,14 +159,14 @@ test("üretim programı görünümü: on beş saatlik adım; şerit tam saat oku
     const o = m.okuma(b), p = pts[b * 4];
     assert.equal(m.nokta(b), p);
     assert.equal(o.etiket, `Yarın · ${String(b + 5).padStart(2, "0")}:00`);
-    assert.deepEqual([o.rozet, o.rozetTonu], ["Teslim Programı", "tahmin"]);
+    assert.deepEqual([o.rozet, o.rozetTonu], ["Yarının programı", "tahmin"]);
     assert.deepEqual(o.olcumler.map((x) => [x.ad, x.deger, x.katman]), [
-      ["KGÜP Programı", yuzde1(p.kgup), "kgup"], ["Kötümser–iyimser", p.kgupP90 > 0.1 ? aralik(p.kgupP10, p.kgupP90) : yuzde1(0), "band"],
-      ["EAK Sınırı", yuzde1(EAK_VAL), "eak"], ["Tavana pay", yuzde1(Math.max(0, EAK_VAL - p.kgup)), undefined],
+      ["Program (KGÜP)", yuzde1(p.kgup), "kgup"], ["Kötümser–iyimser", p.kgupP90 > 0.1 ? aralik(p.kgupP10, p.kgupP90) : yuzde1(0), "band"],
+      ["EAK Sınırı", yuzde1(EAK_VAL), "eak"], ["Sınıra kalan", yuzde1(Math.max(0, EAK_VAL - p.kgup)), undefined],
     ]);
   }
   assert.equal(m.okuma(7).etiket, "Yarın · 12:00");
-  assert.deepEqual(m.lejant.map((l) => [l.katman, l.ad, l.ton]), [["kgup", "KGÜP Programı", "tahmin"], ["band", "Kötümser–iyimser", "bant"], ["eak", "EAK Sınırı (%96)", "sinir"]]);
+  assert.deepEqual(m.lejant.map((l) => [l.katman, l.ad, l.ton]), [["kgup", "Program (KGÜP)", "tahmin"], ["band", "Kötümser–iyimser", "bant"], ["eak", "EAK Sınırı (%96)", "sinir"]]);
 });
 
 test("program ve gerçekleşen görünümü: sapma işaretli puan; yön şeridi, kart vurgusunu ve değer rengini birlikte belirler", () => {
@@ -180,13 +180,13 @@ test("program ve gerçekleşen görünümü: sapma işaretli puan; yön şeridi,
     assert.equal(m.yon(i), yon);
     assert.deepEqual([o.rozet, o.rozetTonu], ["Tamamlanan Gün", "gercek"]);
     assert.deepEqual(o.olcumler.map((x) => [x.ad, x.deger, x.katman, x.yon]), [
-      ["Gerçekleşen", yuzde1(p.actual), "actual", undefined], ["KGÜP Programı", yuzde1(p.kgup), "kgup", undefined],
-      [{ fazla: "Fazla üretim", eksik: "Eksik üretim", esit: "Sapma" }[yon], puan(fark), "diff", yon], ["Açık gökyüzü", yuzde1(p.clearSky), "clearsky", undefined],
+      ["Gerçekleşen", yuzde1(p.actual), "actual", undefined], ["Program (KGÜP)", yuzde1(p.kgup), "kgup", undefined],
+      [{ fazla: "Fazla üretim", eksik: "Eksik üretim", esit: "Sapma" }[yon], puan(fark), "diff", yon], ["Bulutsuz hava", yuzde1(p.clearSky), "clearsky", undefined],
     ]);
   }
   assert.deepEqual([...yonler].sort(), ["eksik", "esit", "fazla"]);
   assert.deepEqual([farkYonu(0.04), farkYonu(-0.04), farkYonu(0.06), farkYonu(-0.06)], ["esit", "esit", "fazla", "eksik"]);
-  assert.deepEqual(m.lejant.map((l) => [l.katman, l.ad, l.ton]), [["actual", "Gerçekleşen", "gercek"], ["kgup", "KGÜP Programı", "tahmin"], ["diff", "Eksik / Fazla sapma", "fark"], ["clearsky", "Açık gökyüzü", "gok"]]);
+  assert.deepEqual(m.lejant.map((l) => [l.katman, l.ad, l.ton]), [["actual", "Gerçekleşen", "gercek"], ["kgup", "Program (KGÜP)", "tahmin"], ["diff", "Eksik / fazla üretim", "fark"], ["clearsky", "Bulutsuz hava", "gok"]]);
 });
 
 test("biçim: tek ondalık, virgül, yüzde işareti önde; değer yoksa tire; fark işaretli ve bölünmez boşluklu", () => {
