@@ -291,10 +291,13 @@ export default function App() {
     const hedef = `#${sayfa}${plantId ? `/${plantId}` : ""}`;
     if (window.location.hash !== hedef) history.replaceState(history.state, "", hedef);
   }, [girdi, sayfa, plantId]);
+  // 31.12.2026: yalnız panelde dinlenir. Vitrinin sayfa içi çapaları panel sayfa adlarıyla çakışabilir («#dogruluk»): oturumsuz ziyaretçide
+  // dinleyici o çapayı panel sayfası sanıp sayfayı başa sarıyordu (bölüm şeridinden «Doğruluk»a gidilemiyordu).
   useEffect(() => {
+    if (!girdi || ozelYol()) return;
     const din = () => { const h = hashBaglanti(); if (h.sayfa && h.sayfa !== sayfa) sayfaSec(h.sayfa); if (h.santral && h.santral !== plantId) setPlantId(h.santral); };
     window.addEventListener("hashchange", din); return () => window.removeEventListener("hashchange", din);
-  }, [sayfa, plantId, sayfaSec]);
+  }, [girdi, sayfa, plantId, sayfaSec]);
   // v2.353: yedek ad "Konya GES" idi — başka müşterinin panelinde bizim
   // referans santralimizin adı görünürdü. Ad yoksa dürüst tire.
   const santralAd = santraller.find((x) => x.id === plantId)?.name ?? "—";

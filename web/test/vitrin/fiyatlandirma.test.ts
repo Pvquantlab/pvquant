@@ -160,7 +160,7 @@ test("menü: «Fiyatlandırma» üçüncü açılır panel; iki sütun, altta sa
   assert.match(u, /const adres = \(hedef: string\) => \(kip !== "ana" && hedef\.startsWith\("#"\) \? `\/\$\{hedef\}` : hedef\);/);
   assert.match(u, /const simdiki = \(hedef: string\) => \(kip !== "ana" && hedef === KIP_YOLU\[kip\] \? "page" : undefined\);/);
   assert.match(yorumsuz(oku("Altbilgi.tsx")), /\["Fiyatlandırma", "\/fiyatlandirma"\],/);
-  assert.match(yorumsuz(oku("BolumCubugu.tsx")), /fiyatlandirma: \{ bolumler: FIYAT_BOLUMLERI, ad: "Fiyatlandırma", kunye: "\/fiyatlandirma" \}/);
+  assert.match(yorumsuz(oku("BolumCubugu.tsx")), /fiyatlandirma: \{ bolumler: FIYAT_BOLUMLERI, ad: "Fiyatlandırma" \}/);
 });
 
 test("yol: /fiyatlandirma özel yoldur (müşteri paneli çizilmez), kabuksuz boyanır ve taramaya açıktır", () => {
@@ -173,11 +173,10 @@ test("yol: /fiyatlandirma özel yoldur (müşteri paneli çizilmez), kabuksuz bo
   assert.match(sayfa, /<h1 className="vt-h1 vt-h1--sayfa">Paketler ve teklif<\/h1>/);
   assert.match(sayfa, /<h2 className="vt-h3 vt-h3--buyuk">Santralinizi ve ölçeğinizi yazın<\/h2>/);
   assert.doesNotMatch(sayfa, /<h[1-3][^>]*>[^<{]*\.<\/h[1-3]>/, "başlıklar noktasız");
-  // karşılaştırma başlığı: masaüstünde bölüm çubuğunun altında yapışık, gölgesiz; mobilde yatay kaydırma sürer
+  // karşılaştırma başlığı: masaüstünde 54 px'lik akıllı bölüm şeridinin hemen altında yapışık, gölgesiz; mobilde yatay kaydırma sürer
   const css = oku("vitrin.css");
-  assert.match(css, /\.vt-matris thead th \{ position: sticky; top: 53px; z-index: 5; background: var\(--vt-beyaz\);/);
-  assert.match(css, /\.vt-altnav \{ position: sticky; top: 0; z-index: 30;/);
-  assert.match(css, /\.vt-altnav__ic \{[^}]*height: 52px;/);
+  assert.match(css, /\.vt-matris thead th \{ position: sticky; top: 54px; z-index: 5; background: var\(--vt-beyaz\);/);
+  assert.match(css, /\.vt-altnav \{ position: fixed; top: 0; left: 0; right: 0; z-index: 41; height: 54px;/);
   assert.doesNotMatch(css.match(/^\.vt-matris-kap \{[^}]*\}/m)![0], /overflow/);
   assert.match(css, /  \.vt \.vt-matris-kap \{ overflow-x: auto; \}\n  \.vt \.vt-matris thead th \{ top: auto; z-index: auto; width: auto; \}/);
   const yapi = readFileSync(new URL("../../vite.config.ts", import.meta.url), "utf8");

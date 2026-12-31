@@ -7,6 +7,9 @@
  *  test/vitrin/uyum.test.ts'teki «uydurma kurumsal e-posta yazılmaz» bekçisi bu dosyayı kapsam dışına alacak biçimde güncellenir. */
 export const MARKA = "PVQuant";
 
+/** Telif yılı: tabanı 2027, sonrasında çizim anındaki yıl (saat geride olsa da taban yazılır; 2028 ve sonrası kendiliğinden ilerler). */
+export const telifYili = (yil = new Date().getFullYear()): number => Math.max(2027, yil);
+
 /** Künye alanları, görünür sırayla. Boş bırakılan alan çizilmez. */
 export const KUNYE_ALANLARI = [
   ["unvan", "Unvan"],

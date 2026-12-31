@@ -27,3 +27,11 @@ export const FIYAT_BOLUMLERI = [
   ["pilot", "Pilot"],
   ["fiyat-sss", "Sorular"],
 ] as const;
+
+/** Etkin bölüm: banttaki bölümlerin belge sırasında SONUNCUSU (bantta bölüm yoksa `null`). */
+export const etkinBolum = (kimlikler: readonly string[], bantta: ReadonlySet<string>): string | null => kimlikler.filter((id) => bantta.has(id)).pop() ?? null;
+
+/** Okuma ilerlemesi (0–1): kaydırılan yol / kaydırılabilir yol. Kaydırılacak yol yoksa 0. */
+/** Bant boşken (sıçrama, son bölümden sonrası): başlangıcı çizginin üstünde kalan bölümlerin sonuncusu; hiçbiri geçilmediyse yok. */
+export const gecilenBolum = (ustler: readonly (readonly [string, number])[], cizgi = 77): string | null => ustler.filter(([, ust]) => ust < cizgi).pop()?.[0] ?? null;
+export const ilerleme = (y: number, yol: number): number => (yol > 0 ? Math.min(1, Math.max(0, y / yol)) : 0);

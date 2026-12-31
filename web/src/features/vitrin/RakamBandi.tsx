@@ -1,11 +1,12 @@
 import { TAHMIN_UFKU_GUN, BANT_UFKU_GUN, UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
+import { Ok } from "./Ikon";
 import { TEST_MOTOR, TEST_ARAYUZ, ALARM_VARSAYILAN, ALARM_SECILEBILIR, KURAL_SICILI_KAYDI } from "./rakamlar";
 
 /** Rakam bandı (29.12.2026 Solargis katmanı): referanstaki «güven» bandının yerinde — müşteri logosu, alıntı ve ölçek rakamı
  *  YOK; yalnız tarihli ürün ve mühendislik gerçekleri. Düzen referansın rakam satırıdır: turuncu rakam, altında tek anlam cümlesi.
  *  Sayılar rakamlar.ts ve ufuk.ts'ten (tek kaynak); test sayısı iki sabitten HESAPLANIR (yüzlüğe aşağı). Sayım tarihi, kaynak
  *  ve sayım kuralı bu bantta yazmaz: aynı sabitlerden /yontem «Aralık ve kayıt disiplini» bölümünde (#yt-sayim) yazılır,
- *  ikisi çelişemez. Otomasyon iddia edilmez (sayılar sürümle elle güncellenir). */
+ *  ikisi çelişemez; bandın altındaki tek bağlantı o kayda götürür. Otomasyon iddia edilmez (sayılar sürümle elle güncellenir). */
 const TEST_YUVARLAK = (Math.floor((TEST_MOTOR + TEST_ARAYUZ) / 100) * 100).toLocaleString("tr-TR");
 
 const RAKAMLAR: readonly (readonly [deger: string, anlam: string])[] = [
@@ -29,6 +30,7 @@ export function RakamBandi() {
             </div>
           ))}
         </dl>
+        <a className="vt-ok-bag vt-rakamlar__kaynak" href="/yontem#yt-sayim">Sayım kuralı ve tarihli kayıt<Ok /></a>
       </div>
     </section>
   );

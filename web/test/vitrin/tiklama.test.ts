@@ -11,22 +11,23 @@ const ust = oku("../../src/features/vitrin/UstCubuk.tsx");
 const kural = (secici: string) => new RegExp(`(?:^|\\n)${secici.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
 
 test("başlığın doğrudan çocukları: örtü, çubuk içi ve çekmece; hiçbiri tıklamayı kapatmaz", () => {
-  const bas = ust.indexOf('<header className="vt-ust">');
+  const bas = ust.indexOf('<header className="vt-ust" inert={cekik}>');
   const son = ust.indexOf("</header>", bas);
-  assert.ok(bas >= 0 && son > bas, '<header className="vt-ust"> bulunamadı');
+  assert.ok(bas >= 0 && son > bas, '<header className="vt-ust" inert={cekik}> bulunamadı');
   const cocuklar = [...ust.slice(bas, son).matchAll(/^ {6}(?:\{[^<\n]*)?<[a-z]+\b[^>]*?className="([^"]+)"/gm)]
     .map((m) => m[1].split(/\s+/).find((s) => s.startsWith("vt-") && s !== "vt-kap"))
     .filter((s): s is string => s !== undefined);
   assert.deepEqual([...cocuklar].sort(), ["vt-cekmece", "vt-mega-ortu", "vt-ust__ic"]);
-  // pointer-events: none yalnız hero'nun salt süs katmanında (tıklanacak bir şey taşımaz)
+  // pointer-events: none yalnız iki yerde: hero'nun salt süs katmanı (tıklanacak bir şey taşımaz) ve yukarı çekilmiş (inert) üst çubuk
   const kapatan = [...css.matchAll(/([^{}]+)\{[^}]*pointer-events: none/g)].map((m) => m[1].trim());
-  assert.deepEqual(kapatan, [".vt-hero__sus"]);
+  assert.deepEqual(kapatan, [".vt-ust[inert]", ".vt-hero__sus"]);
 });
 
-test("istif: başlık alt gezinmenin üstünde; açılır panel örtünün üstünde; örtü çubuğun hemen altından başlar", () => {
+test("istif: bölüm şeridi çekilen başlığın üstünde açılır; açılır panel örtünün üstünde; örtü çubuğun hemen altından başlar", () => {
   const z = (secici: string) => Number(/z-index: (\d+)/.exec(kural(secici))?.[1] ?? NaN);
-  assert.match(kural(".vt-ust"), /position: relative;/);
-  assert.ok(z(".vt-ust") > z(".vt-altnav"), "başlık (ve açılır paneli) yapışık alt gezinmenin üstünde");
+  assert.match(kural(".vt-ust"), /position: sticky; top: 0;/);
+  // ikisi aynı anda görünmez (tek kanca); geçiş karelerinde açılan şerit, çekilen başlığın üstünde kalır
+  assert.ok(z(".vt-altnav") > z(".vt-ust"), "bölüm şeridi başlığın üstünde");
   assert.ok(z(".vt-mega") > z(".vt-mega-ortu"), "panel bağlantıları örtünün üstünde");
   assert.match(kural(".vt-mega-ortu"), /position: absolute; top: 100%; left: 0; right: 0; height: 100vh;/);
   assert.match(kural(".vt-mega"), /position: absolute; top: 100%; left: 0; right: 0;/);

@@ -74,16 +74,29 @@ test("yazı: IBM Plex Sans, serif yok; referans ölçeği 56 / 48 / 32 / 28 / 20
   assert.doesNotMatch(css, /font-weight: (100|200|300);/, "ince ağırlık yok (dört ağırlık yüklü: 400 / 500 / 600 / 700)");
 });
 
-test("ölçü: kap 1168 px, üst çubuk 66 px, alt gezinme 52 px, kart köşesi 6 px ve dolgusu 32 px, ızgara aralığı 30 px, görsel 568 + 96 + metin 440", () => {
+test("ölçü: kap 1168 px, üst çubuk 66 px, akıllı bölüm şeridi 54 px, kart köşesi 6 px ve dolgusu 32 px, ızgara aralığı 30 px, görsel 568 + 96 + metin 440", () => {
   assert.equal(jeton("--vt-kap"), "1168px");
   assert.match(css, /\.vt-kap \{ width: 100%; max-width: calc\(var\(--vt-kap\) \+ 2 \* var\(--vt-kenar\)\); margin-inline: auto; padding-inline: var\(--vt-kenar\); \}/);
   assert.match(css, /\.vt-ust__ic \{[^}]*height: 66px; \}/);
-  assert.match(css, /\.vt-altnav \{ position: sticky; top: 0;[^}]*background: #FFFFFF; border-bottom: 1px solid var\(--vt-cizgi\); \}/);
-  assert.match(css, /\.vt-altnav__ic \{[^}]*height: 52px; \}/);
-  // künye tek taban çizgisinde ve satır yüksekliği puntodan büyük: etiket çubuğun üst kenarına dayanmaz, kırpılmaz
-  assert.match(css, /\.vt-altnav__kunye \{ display: inline-flex; align-items: baseline; gap: 10px; padding: 8px 0;/);
-  assert.match(css, /\.vt-altnav__ust \{ font-size: 12px; line-height: 20px;/);
-  assert.match(css, /\.vt-altnav__ad \{ font-size: 15px; line-height: 20px;/);
+  // akıllı bölüm şeridi (31.12.2026): en tepede sabit 54 px, %97 beyaz, altta 1 px krem çizgi, gölgesiz
+  assert.match(css, /\.vt-altnav \{ position: fixed; top: 0; left: 0; right: 0; z-index: 41; height: 54px; background: rgba\(255, 255, 255, \.97\);[^}]*border-bottom: 1px solid var\(--vt-cizgi\);/);
+  assert.doesNotMatch(/\.vt-altnav \{[^}]*\}/.exec(css)![0], /box-shadow/);
+  assert.match(css, /\.vt-altnav__ic \{ display: flex; align-items: center; gap: 24px; height: 100%; \}/);
+  // marka imzası: PVQuant 15,5 / 700 / −0,025em · ayırıcı 1,5 × 15 px · sayfa adı 13,5 / 600 / −0,01em (büyük harfe çevrilmez)
+  assert.match(css, /\.vt-imza \{ display: inline-flex;[^}]*gap: 11px;/);
+  assert.match(css, /\.vt-imza__marka \{ font-size: 15\.5px; line-height: 1; font-weight: 700; letter-spacing: -\.025em; color: var\(--vt-murekkep\); \}/);
+  assert.match(css, /\.vt-imza__marka b \{ font-weight: inherit; color: var\(--vt-turuncu\); \}/);
+  assert.match(css, /\.vt-imza__ayrac \{ width: 1\.5px; height: 15px; border-radius: 1px; background: #D3CCBE; \}/);
+  assert.match(css, /\.vt-imza__ad \{ font-size: 13\.5px; line-height: 1; font-weight: 600; letter-spacing: -\.01em; color: #2D3F59; \}/);
+  for (const m of css.matchAll(/\.vt-(?:imza|altnav)[^{]*\{([^}]*)\}/g)) assert.doesNotMatch(m[1], /text-transform|font-family/, "şerit: büyük harf ve yeni yazı tipi yok");
+  // çapalar 13 / 500, etkin olan 600 + 2 px turuncu çizgi; kalın yazının genişliği önceden ayrılır (komşular kaymaz)
+  assert.match(css, /\.vt-altnav__bag \{[^}]*min-width: 44px;[^}]*font-size: 13px; line-height: 20px; font-weight: 500; color: #58657A;[^}]*white-space: nowrap; \}/);
+  assert.match(css, /\.vt-altnav__bag::before \{ content: attr\(data-ad\); height: 0; overflow: hidden; font-weight: 600; visibility: hidden; \}/);
+  assert.match(css, /\.vt-altnav__bag\[aria-current\] \{ font-weight: 600; color: var\(--vt-murekkep\); \}\n\.vt-altnav__bag\[aria-current\]::after \{ background: #D96A1B; \}/);
+  assert.match(css, /\.vt-altnav__bag::after \{[^}]*height: 2px;/);
+  // tek kompakt çağrı (12,5 / 600, 6 px köşe, 7 × 13 dolgu; dokunma alanı sözde öğeyle 46 px) ve 2 px okuma ilerleme çizgisi
+  assert.match(css, /\.vt-altnav__eylem \{ position: relative; flex: none; min-height: 0; padding: 7px 13px; border-radius: 6px; font-size: 12\.5px; line-height: 16px; \}\n\.vt-altnav__eylem::before \{ content: ""; position: absolute; inset: -7px 0; \}/);
+  assert.match(css, /\.vt-altnav__ilerleme \{[^}]*height: 2px; transform-origin: 0 50%; transform: scaleX\(var\(--vt-ilerleme, 0\)\); background: linear-gradient\(90deg, #D96A1B, var\(--vt-gunes\)\); \}/);
   assert.match(css, /\.vt-izgara \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 30px; \}/);
   assert.match(css, /\.vt-kart \{[^}]*padding: 32px; border-radius: 6px; background: var\(--vt-bej\); \}/);
   assert.match(css, /\.vt-kart--beyaz \{ background: #FFFFFF; \}/);
@@ -98,14 +111,19 @@ test("ölçü: kap 1168 px, üst çubuk 66 px, alt gezinme 52 px, kart köşesi 
   assert.match(css, /\.vt-alt__izgara \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
 });
 
-test("açık sayfa: koyu zemin yalnız canlı telemetri tuvalinde; cam, bulanıklık ve ağır gölge yok", () => {
-  assert.doesNotMatch(css, /backdrop-filter|filter:|blur\(|mix-blend-mode/);
+test("açık sayfa: koyu zemin yalnız canlı telemetri tuvalinde; cam yalnız akıllı bölüm şeridinde, başka bulanıklık ve ağır gölge yok", () => {
+  // tek istisna (ürün sahibi kararı, 31.12.2026): kaydırınca açılan bölüm şeridi %97 beyaz + 14 px arka plan bulanıklığı
+  const serit = /^\.vt-altnav \{[^}]*\}/m.exec(css)![0];
+  assert.match(serit, /-webkit-backdrop-filter: blur\(14px\); backdrop-filter: blur\(14px\);/);
+  assert.doesNotMatch(css.replace(serit, ""), /backdrop-filter|filter:|blur\(|mix-blend-mode/);
   // zemin olarak kullanılan her düz renk açık tondadır; düz koyu yüzey yalnız mürekkep düğme ve «içeriğe geç» bağlantısı
   const koyu: string[] = [];
   for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
     for (const z of m[2].matchAll(/background(?:-color)?: (#[0-9A-Fa-f]{6})\b/g)) if (parlaklik(z[1]) < 0.5) koyu.push(`${m[1].trim()} ${z[1]}`);
   }
-  assert.deepEqual(koyu.map((k) => k.replace(/\s+/g, " ")), [".vt-dugme--ana:hover #0A1424"]);
+  // şeritteki etkin çapa çizgisi yüzey değil, 2 px'lik işarettir (turuncu, mürekkep değil)
+  assert.deepEqual(koyu.map((k) => k.replace(/\s+/g, " ")), [".vt-dugme--ana:hover #0A1424", ".vt-altnav__bag[aria-current]::after #D96A1B"]);
+  assert.match(css, /\.vt-altnav__bag::after \{[^}]*height: 2px;/);
   const murekkepZemin = [...css.matchAll(/([^{}]+)\{[^}]*background: var\(--vt-murekkep\)/g)].map((m) => m[1].trim());
   assert.deepEqual(murekkepZemin, [".vt-atla", ".vt-dugme--ana"]);
   // telemetri tuvali: grafik penceresinin İÇİ koyu (düz terminal zemini + gölgesiz bir piksellik çerçeve); yalnız iki kapta
@@ -257,12 +275,20 @@ test("geniş hero: sol metin ≈ %37, sağ konsol ≈ %63; konsol sütununu uçt
   assert.match(css, /\.vt \.vt-konsol \.vt-tlejant \{ min-height: 83px; align-content: flex-start; \}/);
 });
 
-test("duyarlı düzen: 1215 / 1023 / 767 / 479 px kırılımları; dar ekranda tek sütun ve yapışık üst çubuk", () => {
+test("duyarlı düzen: 1215 / 1023 / 767 / 479 px kırılımları; dar ekranda tek sütun, yapışık üst çubuk ve taşmayan bölüm şeridi", () => {
   for (const g of [1215, 1023, 767, 479]) assert.ok(css.includes(`@media (max-width: ${g}px) {`), `${g} px kırılımı`);
   const blok = (g: number) => { const b = css.indexOf(`@media (max-width: ${g}px) {`); return css.slice(b, css.indexOf("\n}\n", b)); };
-  assert.match(blok(1023), /\.vt \.vt-nav, \.vt \.vt-ust__giris, \.vt \.vt-altnav \{ display: none; \}/);
+  assert.match(blok(1023), /\.vt \.vt-nav, \.vt \.vt-ust__giris \{ display: none; \}/);
+  // bölüm şeridi dar ekranda da çalışır: liste yatay kaydırılır (çubuğu gizli, uçları solar), çağrı ≤ 767 px'te, sayfa adı ≤ 479 px'te gizlenir
+  for (const g of [1215, 1023, 767, 479]) assert.doesNotMatch(blok(g), /\.vt-altnav[^_{]*\{ display: none/, `${g}: şerit kapatılmaz`);
+  assert.match(css, /\.vt-altnav__liste \{[^}]*min-width: 0;[^}]*overflow-x: auto; scrollbar-width: none; \}\n\.vt-altnav__liste::-webkit-scrollbar \{ display: none; \}/);
+  assert.match(blok(1023), /\.vt \.vt-altnav__liste \{ -webkit-mask-image: linear-gradient\(90deg, transparent, #000 14px, #000 calc\(100% - 14px\), transparent\);/);
+  assert.match(blok(767), /\.vt \.vt-altnav__eylem \{ display: none; \}/);
+  assert.match(blok(479), /\.vt \.vt-imza__ayrac, \.vt \.vt-imza__ad \{ display: none; \}/);
   assert.match(blok(1023), /\.vt \.vt-menu-dugme \{ display: inline-flex; \}/);
-  assert.match(blok(1023), /\.vt \.vt-ust \{ position: sticky; top: 0; \}/);
+  // üst çubuk her genişlikte yapışık (taban kural): hero geçilince `inert` ile yukarı çekilir, yerini bölüm şeridi alır
+  assert.match(css, /\n\.vt-ust \{ position: sticky; top: 0; z-index: 40;/);
+  assert.doesNotMatch(blok(1023), /\.vt \.vt-ust \{/);
   assert.match(blok(1023), /\.vt \.vt-nedir__ic, \.vt \.vt-satir, \.vt \.vt-satir--ters, \.vt \.vt-ikili, \.vt \.vt-basvuru \{ grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(blok(1023), /\.vt \.vt-izgara \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
   assert.match(blok(767), /\.vt \.vt-izgara, \.vt \.vt-izgara--2, \.vt \.vt-tanimlar \{ grid-template-columns: minmax\(0, 1fr\);/);
@@ -270,6 +296,6 @@ test("duyarlı düzen: 1215 / 1023 / 767 / 479 px kırılımları; dar ekranda t
   assert.match(blok(479), /\.vt \.vt-eylemler \{ flex-direction: column; align-items: stretch;/);
   // taşma güvencesi: ızgara sütunları minmax(0, …) ile kurulur (içerik sütunu genişletemez)
   for (const m of css.matchAll(/grid-template-columns: ([^;]+);/g)) assert.match(m[1], /minmax\(0, /, `taşabilir sütun: ${m[1]}`);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n  \.vt \*, \.vt \*::before, \.vt \*::after \{ transition: none !important; \}\n\}/);
   assert.doesNotMatch(css, /100dvh|scrollbar-gutter/);
 });

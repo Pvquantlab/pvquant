@@ -134,7 +134,8 @@ test("çekmece kilidi kaydırma çubuğunun yerini korur: html dolgusu, kapanın
   assert.ok(olcum >= 0 && olcum < kod.indexOf('kok.style.overflow = "hidden";'), "çubuk kilitten ÖNCE ölçülür");
   assert.match(kod, /if \(cubuk > 0\) kok\.style\.paddingRight = `\$\{cubuk\}px`;/, "kaplama çubukta (dokunmatik) hiçbir şey eklenmez");
   assert.match(kod, /kok\.style\.overflow = oncekiTasma;\n\s*kok\.style\.paddingRight = oncekiDolgu;/);
-  assert.match(kod, /querySelectorAll<HTMLElement>\("main, footer, \.vt-atla, \.vt-altnav"\)/);
+  // bölüm şeridi listede yok: gizliliğini kendi `inert`i yönetir (çekmece kapanırken gizli şeridi açmasın)
+  assert.match(kod, /querySelectorAll<HTMLElement>\("main, footer, \.vt-atla"\)/);
   assert.match(kod, /arkaPlan\.forEach\(\(e\) => \{ e\.inert = true; \}\);/);
   assert.match(kod, /arkaPlan\.forEach\(\(e\) => \{ e\.inert = false; \}\);/);
   assert.match(kod, /if \(e\.key === "Escape"\) \{ e\.preventDefault\(\); setAcik\(false\); dugme\.current\?\.focus\(\); return; \}/);

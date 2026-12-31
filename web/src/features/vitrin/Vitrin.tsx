@@ -14,7 +14,7 @@ import { Altbilgi } from "./Altbilgi";
 import { useCapaKaydir } from "./useCapaKaydir";
 
 /** Vitrin (halka açık yüz) — 29.12.2026 Solargis katmanı: açık, ferah beyaz / sıcak bej bant ritmi, IBM Plex Sans,
- *  mürekkep birincil düğme ve güneş turuncusu vurgu. Bölüm sırası (zemin): üst çubuk (bej) → alt gezinme (beyaz) →
+ *  mürekkep birincil düğme ve güneş turuncusu vurgu. Bölüm sırası (zemin): üst çubuk (bej; hero geçilince yerini bölüm şeridi alır) →
  *  Hero (beyaz) → Rakam bandı (beyaz) → «PVQuant nedir?» ve ürün modülleri (bej) → Neden PVQuant (beyaz) →
  *  Kullanım alanları (bej) → Doğruluk (beyaz) → SSS (bej) → Başvuru (beyaz) → Altbilgi (bej).
  *  Bu dosya yalnız bölümleri dizer; görünüm vitrin.css'te. Sayfa ağ isteği yapmaz (başvuru gönderimi dışında):

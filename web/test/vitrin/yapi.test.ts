@@ -206,8 +206,10 @@ test("rakam bandı: sayılar tek kaynaktan ve sayılmış; sayım tarihi, kaynak
   assert.match(r, /from "\.\/rakamlar"/); assert.match(r, /from "\.\/ufuk"/);
   assert.doesNotMatch(yorumsuz(r), /"\d{2,}"|\d{2}\.\d{2}\.\d{4}/, "elle yazılmış sayı ya da tarih yok");
   assert.doesNotMatch(r, /elle yazılmaz|koşusundan okunur|CI'dan okunur/);
-  // ana sayfada dipnot yok; bant test sayısını yine iki sabitten hesaplar (yüzlüğe aşağı)
-  assert.doesNotMatch(yorumsuz(r), /vt-dipnot|itibarıyla|Sayım kuralı|SAYIM_TARIHI/);
+  // ana sayfada dipnot yok: tek satırlık bağlantı sayım kaydına götürür; bant test sayısını yine iki sabitten hesaplar (yüzlüğe aşağı)
+  assert.doesNotMatch(yorumsuz(r), /vt-dipnot|itibarıyla|SAYIM_TARIHI/);
+  assert.match(r, /<\/dl>\s*<a className="vt-ok-bag vt-rakamlar__kaynak" href="\/yontem#yt-sayim">Sayım kuralı ve tarihli kayıt<Ok \/><\/a>/);
+  assert.equal((yorumsuz(r).match(/<a /g) ?? []).length, 1, "kanıt şeridinde tek bağlantı");
   assert.match(r, /const TEST_YUVARLAK = \(Math\.floor\(\(TEST_MOTOR \+ TEST_ARAYUZ\) \/ 100\) \* 100\)\.toLocaleString\("tr-TR"\);/);
   // sayım kaydı /yontem «Aralık ve kayıt disiplini» bölümünde: tarih, kaynak ve sayım kuralı bandın okuduğu sabitlerden
   const y = oku("Yontem.tsx");

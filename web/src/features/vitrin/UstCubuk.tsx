@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useGecildi } from "./useGecildi";
 import { UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
 import { GunesLogo } from "./GunesLogo";
 import { Ikon, Ok, type IkonAdi } from "./Ikon";
@@ -148,7 +149,7 @@ export function UstCubuk({ onPanel, kip }: { onPanel?: () => void; kip: Kip }) {
     const cubuk = window.innerWidth - kok.clientWidth;
     kok.style.overflow = "hidden";
     if (cubuk > 0) kok.style.paddingRight = `${cubuk}px`;
-    const arkaPlan = Array.from(document.querySelectorAll<HTMLElement>("main, footer, .vt-atla, .vt-altnav"));
+    const arkaPlan = Array.from(document.querySelectorAll<HTMLElement>("main, footer, .vt-atla"));
     arkaPlan.forEach((e) => { e.inert = true; });              // çekmece açıkken Tab arkaya geçmez
     const odaklar = () => [dugme.current, ...Array.from(cekmece.current?.querySelectorAll<HTMLElement>("a, button") ?? [])]
       .filter((e): e is HTMLElement => e !== null);
@@ -177,8 +178,12 @@ export function UstCubuk({ onPanel, kip }: { onPanel?: () => void; kip: Kip }) {
     };
   }, [acik]);
 
+  // ilk bölüm geçilince çubuk yukarı çekilir, yerini bölüm şeridi alır (BolumCubugu); açık panel o anda kapanır
+  const cekik = useGecildi() && !acik;
+  useEffect(() => { if (cekik) setPanel(null); }, [cekik]);
+
   return (
-    <header className="vt-ust">
+    <header className="vt-ust" inert={cekik}>
       {panel !== null && <div className="vt-mega-ortu" aria-hidden="true" onClick={() => setPanel(null)} />}
       <div className="vt-kap vt-ust__ic">
         <a className="vt-logo" href="/"><GunesLogo />PVQuant</a>

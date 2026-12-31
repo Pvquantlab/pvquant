@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { register } from "node:module";
-import { KUNYE, KUNYE_ALANLARI, KVKK_AYDINLATMA, MARKA, kunyeSatirlari } from "../../src/features/vitrin/kurumsal.ts";
+import { KUNYE, KUNYE_ALANLARI, KVKK_AYDINLATMA, MARKA, kunyeSatirlari, telifYili } from "../../src/features/vitrin/kurumsal.ts";
 register("../panel/t5-i-tsx-yukleyici.mjs", import.meta.url);
 
 const KOK = new URL("../../src/features/vitrin/", import.meta.url);
@@ -157,11 +157,20 @@ test("silme sözü denetim iziyle çelişmez; uydurma kurumsal e-posta yazılmaz
   for (const k of kaynaklar) assert.doesNotMatch(yorumsuz(oku(k)), /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, k);
 });
 
-test("telif satırı: yıl çizim anındaki yıldır; sayfada sabit telif yılı yazmaz", async () => {
+test("telif satırı: taban yıl 2027 (saat 2026 olsa da «© 2027 PVQuant»); 2028 ve sonrasında yıl kendiliğinden ilerler", async (t) => {
+  assert.deepEqual([2025, 2026, 2027, 2028, 2031].map((y) => telifYili(y)), [2027, 2027, 2027, 2028, 2031]);
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { Kunye } = await import("../../src/features/vitrin/Kunye.tsx");
-  assert.equal(renderToStaticMarkup(createElement(Kunye)), `<div class="vt-kunye" id="kunye"><span class="vt-kunye__telif">© ${new Date().getFullYear()} PVQuant</span></div>`);
+  const satir = () => renderToStaticMarkup(createElement(Kunye));
+  // saat sınanan yıla kurulur (yalnız Date taklit edilir): 2026 → 2027, 2027 → 2027, 2028 → 2028
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-31T12:00:00Z") });
+  assert.equal(satir(), '<div class="vt-kunye" id="kunye"><span class="vt-kunye__telif">© 2027 PVQuant</span></div>');
+  t.mock.timers.setTime(new Date("2027-06-15T12:00:00Z").getTime());
+  assert.match(satir(), /© 2027 PVQuant</);
+  t.mock.timers.setTime(new Date("2028-03-01T12:00:00Z").getTime());
+  assert.match(satir(), /© 2028 PVQuant</);
+  t.mock.timers.reset();
   // telif satırı tek yerde (Kunye.tsx): başka hiçbir vitrin kaynağında ya da index.html'de © işareti yok
   assert.deepEqual(yuzey.filter(([, metin]) => /©|&copy;/.test(metin)).map(([ad]) => ad), ["Kunye.tsx"]);
 });
@@ -181,9 +190,11 @@ test("kurumsal künye ve KVKK metni tek veri yuvasında; yuva boşken uydurma bi
   const kunye = oku("Kunye.tsx");
   assert.match(kunye, /from "\.\/kurumsal"/);
   assert.match(kunye, /\{satirlar\.length > 0 && \(/, "boş yuvada künye listesi çizilmez");
-  // telif yılı sabit değil: çizim anındaki yıl
-  assert.match(kunye, /© \{new Date\(\)\.getFullYear\(\)\} \{KUNYE\.unvan\?\.trim\(\) \|\| MARKA\}/);
-  for (const ad of ["Kunye.tsx", "kurumsal.ts", "Altbilgi.tsx"]) assert.doesNotMatch(yorumsuz(oku(ad)), /TELIF_YILI|\b20\d\d\b/, `${ad}: sabit yıl`);
+  // telif yılı tek kuraldan: çizim anındaki yıl, tabanı 2027
+  assert.match(kunye, /© \{telifYili\(\)\} \{KUNYE\.unvan\?\.trim\(\) \|\| MARKA\}/);
+  assert.match(oku("kurumsal.ts"), /export const telifYili = \(yil = new Date\(\)\.getFullYear\(\)\): number => Math\.max\(2027, yil\);/);
+  // sabit yıl yalnız o kuraldaki taban (2027); başka hiçbir yerde yıl yazmaz
+  for (const ad of ["Kunye.tsx", "kurumsal.ts", "Altbilgi.tsx"]) assert.doesNotMatch(yorumsuz(oku(ad)).replace("Math.max(2027, yil)", ""), /TELIF_YILI|\b20\d\d\b/, `${ad}: sabit yıl`);
   const yontem = oku("Yontem.tsx");
   assert.match(yontem, /<section className="vt-bolum vt-bolum--bej" id="kvkk"/);
   assert.match(yontem, /<KvkkAydinlatma \/>/);
