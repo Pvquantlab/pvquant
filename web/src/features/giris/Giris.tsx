@@ -62,9 +62,9 @@ export function Giris({ onGiris }: { onGiris: () => void }) {
             Santralinizin<br /><span className="giris-vurgu">kendi fiziği</span>
           </h1>
           <p className="giris-alt">
-            Tahmin; santralinizin fiziğiyle başlar, SCADA veya sayaç verinizle her ay
-            yeniden ayarlanır. Her saat bir aralıkla gelir; gerçekleşen üretim
-            geldikçe karşılaştırılır.
+            Saatlik tahmin santralinizin konumu, panel yerleşimi ve kurulu gücüyle
+            hesaplanır. Üretim veriniz geldikçe gerçekleşenle karşılaştırılır ve
+            her ay yeni bir ayar denenir.
           </p>
 
           <div className="giris-zincir">
