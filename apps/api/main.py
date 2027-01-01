@@ -1764,7 +1764,8 @@ def _kgup_yaniti(tenant_id: str, plant_id: str, gun: str | None, kantil: str, fm
     if isinstance(pj, str):
         import json as _j; pj = _j.loads(pj)
     r = kgup_service.uret(tenant_id, {"id": str(row["id"]), "capacity_kwp": float(row["capacity_kwp"]), "ac_limit_kw": row.get("ac_limit_kw"), "uevcb": pj.get("uevcb"),
-                                      "params_json": pj},   # v2.275: EAK alanı / geçici kısıt params_json'dan
+                                      "params_json": pj,   # v2.275: EAK alanı / geçici kısıt params_json'dan
+                                      "lat": row.get("lat"), "lon": row.get("lon")},   # 01.01.2027: EAK gece kuralı santral konumundan (kgup_service.eak_gece)
                           g, kantil)
     if "hata" in r:
         raise HTTPException(int(r.get("kod", 409)), r["hata"])   # G4-6: eksik saatler metnin içinde (aralık olarak); yinelenen liste eki kalktı

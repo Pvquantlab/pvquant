@@ -8,6 +8,8 @@ Sıra (teknik/02 §6.2):
   5. EAK, AC sınırından büyükse uyarı; program güce göre kırpılmaz; AC sınırı yoksa «kapasite kaynağı DC güç».
   6. Eksik üye 0 sayılmaz: portföy toplamı tamamlanmış gösterilmez, kapsam yazılır.
   7. Koruma: denetimden geçen seri `program_uret`'e verilince çıktı üç haneye yuvarlanmış girdiyle AYNI olmalıdır; değilse dosya üretilmez.
+  8. Gece kuralı (01.01.2027): üyenin gece saatlerinde (`gece_saatleri`; konumundan, kgup.gece_saatleri) saatlik EAK 0 yazılır — tek santral yoluyla aynı
+     hesap, program değişmez; birim EAK'si üyelerin toplamı olduğundan üyeler ayrı ayrı sıfırlanır. TEİAŞ teyidi yok (kgup.EAK_GECE_NOTU).
 
 Çıktı adları: kurum biçimindeki dosyalar UEVÇB başına ayrı dizinde `KGUP.csv` ve `EAK.csv` (mevcut `kgup.csv_baytlari` ve `kgup.eak_csv_metni` ile, bayt düzeyinde
 tek santral dosyasıyla aynı biçim) ve «Resmî şablona uygun, TPYS kabulü denenmedi» etiketi; birleşik CSV/XLSX «PVQuant çalışma dosyası, TPYS'ye yüklenmez».
@@ -118,8 +120,11 @@ def eak_kaynagi(u: dict) -> dict:
             "bitis": b.get("bitis")}
 
 
-def _eak_ham(u: dict, kaynak: dict) -> list[float | None]:
-    """Saatlik ham EAK (MW): açık saatlik seri verilmişse o (boş saat boş kalır); yoksa taban − olay düşümü. Geçersiz kaynakta hiçbir saat doldurulmaz."""
+def _eak_ham(u: dict, kaynak: dict, ham_k: list | None = None) -> list[float | None]:
+    """Saatlik ham EAK (MW): açık saatlik seri verilmişse o (boş saat boş kalır); yoksa taban − olay düşümü. Geçersiz kaynakta hiçbir saat doldurulmaz.
+    01.01.2027 — gece kuralı, tek santral yoluyla (kgup.program_uret) AYNI: `gece_saatleri` (kgup.gece_saatleri çıktısı) verilmişse o saatlerde EAK 0.
+    Kural programı düşürmez: programı (üç haneye yuvarlanmış) 0'dan büyük saat gece sayılmaz; programı olmayan saate dokunulmaz (üye zaten eksiktir).
+    Açık saatlik seri (`eak_saatlik_mw`) çağıranın beyanıdır, gece kuralı uygulanmaz. Anahtar yoksa ya da None ise gece ayrımı yapılmaz."""
     if not kaynak["gecerli"]:
         return [None] * 24
     acik = u.get("eak_saatlik_mw")
@@ -129,19 +134,28 @@ def _eak_ham(u: dict, kaynak: dict) -> list[float | None]:
     if taban is None:
         return [None] * 24
     olay = {int(h): v for h, v in (u.get("olay") or {}).items()}
-    return [max(float(taban) - float((olay.get(h) or {}).get("toplam_mw") or 0.0), 0.0) for h in range(24)]
+    seri: list[float | None] = [max(float(taban) - float((olay.get(h) or {}).get("toplam_mw") or 0.0), 0.0) for h in range(24)]
+    for h in sorted({int(x) for x in (u.get("gece_saatleri") or []) if 0 <= int(x) <= 23}):
+        kh = yuv(ham_k[h]) if ham_k is not None and h < len(ham_k) else None
+        if kh is not None and kh <= 0:
+            seri[h] = 0.0
+    return seri
 
 
 def uye_denetle(u: dict) -> dict:
     """Bir üyenin ham serisini `program_uret` ÖNCESİNDE denetler. Hiçbir değeri değiştirmez, kırpmaz, doldurmaz.
     Girdi: plant_id, ad, uevcb, uevcb_dogrulama, segment, kurulu_guc_mw, ac_mw, eak{eak_mw, kaynak}, olay{saat: {toplam_mw, gerekce}}, kgup_mw[24] (None = yok),
-    isteğe bağlı eak_saatlik_mw[24], veri{tur, neden}, uyelik_onay, tpys (False ise santral adına kurum dosyası üretilmez), sorumlu, yon."""
+    isteğe bağlı eak_saatlik_mw[24], veri{tur, neden}, uyelik_onay, tpys (False ise santral adına kurum dosyası üretilmez), sorumlu, yon.
+    01.01.2027: isteğe bağlı gece_saatleri — saatlik EAK kurulurken (_eak_ham) gece saatlerine 0 yazılır, program değişmez; anahtar var ve None ise
+    (konum okunamadı) gece ayrımı yapılmaz ve üye uyarısına yazılır."""
     kap = float(u.get("kurulu_guc_mw") or 0.0); ac = u.get("ac_mw"); ac = float(ac) if ac not in (None, "") else None
     kaynak = eak_kaynagi(u)
     veri = dict(u.get("veri") or {"tur": "yerel", "neden": None})
     ham_k = list(u.get("kgup_mw") or [None] * 24); ham_k = (ham_k + [None] * 24)[:24]
-    ham_e = _eak_ham(u, kaynak)
+    ham_e = _eak_ham(u, kaynak, ham_k)
     engeller: list[dict] = []; uyarilar: list[str] = []
+    if "gece_saatleri" in u and u["gece_saatleri"] is None:   # 01.01.2027: geri düşüm görünür — gece saatleri ayrılamadı, EAK 24 saate yazıldı
+        uyarilar.append(kg.EAK_GECE_KONUM_YOK_NOTU)
     uevcb = str(u["uevcb"]).strip() if u.get("uevcb") not in (None, "") else None
     ad = u.get("ad") or "?"
 

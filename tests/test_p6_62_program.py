@@ -141,6 +141,27 @@ def test_kt201_kt202_kurum_dosyalari_tek_santral_bicimiyle_ayni():
     # depodaki TPYS örnekleriyle aynı başlık ve satır sonu
     ornek = (Path(__file__).parent / "data" / "tpys" / "KGUP.csv").read_bytes(); ornek_eak = (Path(__file__).parent / "data" / "tpys" / "EAK.csv").read_bytes()
     assert kgup.split(b"\n")[0] == ornek.split(b"\n")[0] and eak.split(b"\r\n")[0] == ornek_eak.split(b"\r\n")[0]
+    # 01.01.2027 — gece kuralı portföyde tek santral yoluyla AYNI hesap: üyenin gece saatlerinde (konumundan) EAK 0, kurulu gücün tamamı kaynak
+    # yetersizliği; programı 0'dan büyük saat gece sayılmaz (06:00 astronomik gece ama programı 0,5 MW), program ve KGÜP dosyası değişmez
+    gece = kg.gece_saatleri(G, 37.0, 32.0)
+    assert gece == [0, 1, 2, 3, 4, 5, 6, 18, 19, 20, 21, 22, 23]
+    sg = pp.sonuc_kur([uye(kgup=k, gece_saatleri=gece)], G)
+    ug, bg = sg["uyeler"][0], sg["birimler"][0]
+    assert sg["durum"] == "tamam" and [x["eak_mw"] for x in ug["saatler"]] == [0.0] * 6 + [7.0] * 12 + [0.0] * 6 and ug["engeller"] == []
+    assert [x["kgup_mw"] for x in ug["saatler"]] == [x["kgup_mw"] for x in s["uyeler"][0]["saatler"]] and bg["dosyalar"]["kgup"]["icerik"].encode() == kgup
+    son_g = kg.program_uret(pd.Series(k, index=kg.piyasa_gunu(G.isoformat())), G.isoformat(), "001", 10.0, eak_mw=7.0, gece_saatleri=gece)
+    assert bg["dosyalar"]["eak"]["icerik"] == kg.eak_csv_metni(son_g.tablo, 10.0) != eak.decode()                 # tek santral dosyasıyla bayt düzeyinde aynı
+    eg = bg["dosyalar"]["eak"]["icerik"].split("\r\n")
+    assert eg[1] == "0,0,,10,,,," and eg[7] == "6,7,,3,,,," and eg[13] == "12,7,,3,,,," and eg[19] == "18,0,,10,,,," and eg[24] == "23,0,,10,,,,"
+    assert (s["birimler"][0]["eak_mw_saat_toplami"], bg["eak_mw_saat_toplami"], bg["toplam_mwh"]) == (168.0, 84.0, s["birimler"][0]["toplam_mwh"])
+    assert kg.EAK_GECE_KONUM_YOK_NOTU not in ug["uyarilar"] and not any("toplamı kurulu güce" in w for w in bg["uyarilar"])
+    # geri düşüm: konum okunamadı (anahtar var, değer None) → gece ayrımı yok, dosya eskisi gibi ve üye uyarısında yazılı; anahtar hiç yoksa uyarı da yok
+    sn = pp.sonuc_kur([uye(kgup=k, gece_saatleri=None)], G)
+    assert sn["birimler"][0]["dosyalar"]["eak"]["icerik"].encode() == eak and kg.EAK_GECE_KONUM_YOK_NOTU in sn["uyeler"][0]["uyarilar"]
+    assert kg.EAK_GECE_KONUM_YOK_NOTU not in s["uyeler"][0]["uyarilar"] and sn["durum"] == "tamam"
+    # açık saatlik EAK serisi çağıranın beyanıdır: gece kuralı uygulanmaz
+    sa = pp.sonuc_kur([uye(kgup=k, eak_saatlik_mw=[7.0] * 24, gece_saatleri=gece)], G)
+    assert [x["eak_mw"] for x in sa["uyeler"][0]["saatler"]] == [7.0] * 24
 
 
 def test_kt203_iki_uevcb_dort_dosya_kontrol_listesi_ve_calisma_etiketi():
@@ -512,8 +533,14 @@ def test_db_urun_yolu_program_csv_tek_santral_girdileriyle(ortam):
     k, _ = ortam
     s = svc.hazirla(k["tid"], _akt(k, "viewer"), k["pf"]["ana"], G, simdi=OGLE)
     assert s["durum"] == "tamam" and {b["uevcb"]: f"{b['toplam_mwh']:.3f}" for b in s["birimler"]} == BEKLENEN["uevcb_mwh"]
-    assert f"{s['uzlasma']['portfoy_toplami_mwh']:.3f}" == BEKLENEN["kgup_mwh"] and f"{sum(b['eak_mw_saat_toplami'] for b in s['birimler']):.3f}" == BEKLENEN["eak_mw_saat_toplami"]
+    # 01.01.2027 — gece kuralı: santraller 37,0 K; 32,0 D konumunda, 15.12.2026'da 13 saat gece (00–06, 18–23) → üç üyenin EAK'si (1,0 + 0,8 + 0,6 MW)
+    # o saatlerde 0; program toplamı aynı. Gece kuralından önce EAK saat toplamı 57,300 idi (24 saat × 2,4 − olayın düşürdüğü 0,3)
+    gece = kg.gece_saatleri(G, 37.0, 32.0)
+    assert gece == [0, 1, 2, 3, 4, 5, 6, 18, 19, 20, 21, 22, 23] and BEKLENEN["eak_mw_saat_toplami"] == "57.300"
+    assert f"{s['uzlasma']['portfoy_toplami_mwh']:.3f}" == BEKLENEN["kgup_mwh"] and f"{sum(b['eak_mw_saat_toplami'] for b in s['birimler']):.3f}" == f"{57.3 - len(gece) * 2.4:.3f}" == "26.100"
     u = {x["ad"]: x for x in s["uyeler"]}
+    assert [x["eak_mw"] for x in u["S01"]["saatler"]] == [0.0] * 7 + [1.0] * 11 + [0.0] * 6 and [x["eak_mw"] for x in u["S03"]["saatler"]] == [0.0] * 7 + [0.6] * 11 + [0.0] * 6
+    assert all(x["kgup_mw"] <= x["eak_mw"] for a in ("S01", "S02", "S03") for x in u[a]["saatler"]) and not any(kg.EAK_GECE_KONUM_YOK_NOTU in u[a]["uyarilar"] for a in u)
     assert u["S01"]["eak"]["kaynak"] == "ac_tavani" and u["S02"]["eak"]["kaynak"] == "ac_tavani+olay" and u["S03"]["eak"]["kaynak"] == "eak_alani"
     assert u["S02"]["saatler"][12] == {"saat": 12, "kgup_mw": 0.5, "eak_mw": 0.5} and u["S02"]["saatler"][11]["eak_mw"] == 0.8      # olayın düşürdüğü EAK
     assert u["S03"]["kapasite"]["kaynak"] == "DC güç" and u["S01"]["kapasite"]["kaynak"] == "AC sınırı" and u["S01"]["veri"]["tur"] == "yerel"
@@ -525,9 +552,15 @@ def test_db_urun_yolu_program_csv_tek_santral_girdileriyle(ortam):
     assert gec["icerik_ozeti"] == s["icerik_ozeti"]                                                                                  # saat geçince içerik değişmez
     # tek santral üretim yolunun dosyalarıyla bayt düzeyinde aynı (kırpma olmayan girdide); tek santral yolu değişmedi
     for ad, kap, ac, pj in (("S01", 1000.0, 1000.0, {"segment": "lisansli_serbest", "uevcb": "001"}), ("S02", 800.0, 800.0, {"segment": "lisansli_serbest", "uevcb": "002"})):
-        tek = kgup_service.uret(k["tid"], {"id": k["plant"][ad], "capacity_kwp": kap, "ac_limit_kw": ac, "uevcb": pj["uevcb"], "params_json": pj}, G)
+        tek = kgup_service.uret(k["tid"], {"id": k["plant"][ad], "capacity_kwp": kap, "ac_limit_kw": ac, "uevcb": pj["uevcb"], "params_json": pj, "lat": 37.0, "lon": 32.0}, G)
         birim = next(b for b in s["birimler"] if b["uevcb"] == pj["uevcb"])
         assert tek["csv"] == birim["dosyalar"]["kgup"]["icerik"] and tek["eak_csv"] == birim["dosyalar"]["eak"]["icerik"] and tek["eak"]["kaynak"] == u[ad]["eak"]["kaynak"]
+        # gece kuralı iki yolda aynı saatleri sıfırlar: gece satırında EAK 0 ve kurulu gücün tamamı kaynak yetersizliği, gündüz satırında günün EAK'si
+        mw, eh = f"{kap / 1000:g}", tek["eak_csv"].split("\r\n")
+        assert tek["eak_gece"]["saatler"] == gece and eh[1] == f"0,0,,{mw},,,," and eh[24] == f"23,0,,{mw},,,," and eh[10] == f"9,{mw},,,,,,"
+        assert [x["eak_mw"] for x in tek["satirlar"]] == [x["eak_mw"] for x in u[ad]["saatler"]]
+        konumsuz = kgup_service.uret(k["tid"], {"id": k["plant"][ad], "capacity_kwp": kap, "ac_limit_kw": ac, "uevcb": pj["uevcb"], "params_json": pj}, G)
+        assert konumsuz["csv"] == tek["csv"] and konumsuz["eak_csv"] != tek["eak_csv"] and konumsuz["eak_gece"]["neden"] == "konum_yok"   # geri düşüm: gece sıfırlanmaz
     assert svc.hazirla(k["tid"], _akt(k, "viewer"), k["pf"]["bos"], G, simdi=OGLE)["durum"] == "bos"
     with pytest.raises(svc.ProgramYok):
         svc.hazirla(ortam[1]["tid"], {"sub": ortam[1]["kullanici"]["admin"], "role": "admin"}, k["pf"]["ana"], G, simdi=OGLE)          # başka kuruluş portföyü göremez

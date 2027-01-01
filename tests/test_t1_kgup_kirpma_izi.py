@@ -68,7 +68,12 @@ def test_eksik_saat_kirpma_degildir_ve_dataclass_eski_kurulusla_uyumlu():
     s = kg.program_uret(eksik, GUN, "S", 10.0, eak_mw=7.0)
     assert s.eksik_saatler == [5, 6] and [k["saat"] for k in s.kirpmalar] == [12]
     eski = kg.KgupSonucu(s.tablo, [], [], [])                 # dört konumlu kuruluş (taban imzası) çalışır; yeni alan sonda ve varsayılanı boş
-    assert eski.kirpmalar == [] and [f for f in kg.KgupSonucu.__dataclass_fields__] == ["tablo", "sicrama_saatleri", "uyarilar", "eksik_saatler", "kirpmalar"]
+    assert eski.kirpmalar == [] and eski.gece_saatleri == [] and s.gece_saatleri == []   # 01.01.2027: gece alanı da sonda, varsayılanı boş
+    assert [f for f in kg.KgupSonucu.__dataclass_fields__] == ["tablo", "sicrama_saatleri", "uyarilar", "eksik_saatler", "kirpmalar", "gece_saatleri"]
+    # gece kuralı kırpma izine girmez: eksik saatler (program 0 dolduruldu) gece sayılsa da iz aynı, program aynı; EAK yalnız o saatlerde 0
+    g = kg.program_uret(eksik, GUN, "S", 10.0, eak_mw=7.0, gece_saatleri=[0, 5, 6, 12, 23])
+    assert g.kirpmalar == s.kirpmalar and g.eksik_saatler == [5, 6] and g.gece_saatleri == [0, 5, 6, 23]          # 12:00 programlı → gece sayılmaz
+    assert g.tablo["kgup_mwh"].tolist() == s.tablo["kgup_mwh"].tolist() and g.tablo["eak_mw"].tolist() == [0.0] + [7.0] * 4 + [0.0, 0.0] + [7.0] * 16 + [0.0]
     assert set(kg.KIRPMA_NEDENLERI) == {"negatif", "kurulu_guc", "bakim", "eak"}
 
 

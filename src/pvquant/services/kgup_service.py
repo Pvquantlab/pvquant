@@ -6,6 +6,8 @@ kural); bugün için henüz 15:30 geçmediyse en son koşu. Kantil: p50 (varsay�
 Dosya: pvquant.ext.turkiye.kgup (KGÜP ≤ EAK ≤ kurulu güç; 15 dk dilimleme yalnız params_json.dengeleme_birimi=true ve ≥200 MWh
 sıçramada; TPYS CSV — varsayılan biçim TPYS KGUP.csv ile birebir (v2.512), params_json.kgup_sablon ezer; EAK ayrı dosya (TPYS EAK.csv)). Koşu yoksa 409; eksik saat → 422.
 Sürüm arşivi (F-06, kgup_surum tablosu) bu sürümde YOK — göç taslağı alembic/taslak/; yanıt SHA-256 ve kaynak künyesini zaten taşır.
+01.01.2027: EAK dosyasında gece saatlerine 0 yazılır (eak_gece → kgup.gece_saatleri: santral konumundan gün doğumu ve batımı); gündüz saatlerinde
+günün EAK'si (eak_etkin). Program ve KGÜP dosyası değişmez; konum okunamazsa gece ayrımı yapılmaz ve uyarı listesine yazılır. TEİAŞ teyidi yok.
 """
 from __future__ import annotations
 
@@ -62,6 +64,23 @@ def eak_etkin(plant: dict, gun: date) -> dict:
     > AC tavanı > kurulu güç. Kaynak açıkça söylenir. v2.599 (F4-E): kural tek yerde — santral_kunye_service.guc_tanimlari."""
     from pvquant.services.santral_kunye_service import guc_tanimlari
     return guc_tanimlari(plant, gun)["eak"]
+
+
+def eak_gece(plant: dict, gun: date) -> list[int] | None:
+    """01.01.2027 — EAK dosyasında 0 yazılacak gece saatleri (piyasa günü, Türkiye saati) ya da None (konum okunamadı → gece ayrımı yapılmaz).
+    eak_etkin günün TEK değerini verir (gündüz EAK'si; program tavanı, olay kaydı, toplayıcı dosyası ve performans hesabı onu okur, DEĞİŞMEDİ); gece/gündüz ayrımı
+    saatliktir ve buradan gelir. Hesap santralin enlem ve boylamından (kgup.gece_saatleri): tahmine ve koşuya bağlı değildir."""
+    return kg.gece_saatleri(gun, plant.get("lat"), plant.get("lon"))
+
+
+def eak_gece_bilgisi(gece: list[int] | None, uygulanan: list[int]) -> dict:
+    """SAF. Yanıtın `eak_gece` alanı: kural uygulandı mı, EAK'si 0 yazılan saatler, programı 0'dan büyük olduğu için EAK'si korunan gece saatleri
+    ve görünür not. Konum okunamadıysa `neden` «konum_yok»tur, not geri düşümü söyler ve `uyarilar` listesine de girer. Uygulandığında not kuralın
+    ürün varsayılanı olduğunu ve TEİAŞ teyidinin bulunmadığını söyler (teyit gelene kadar kaldırılmaz)."""
+    if gece is None:
+        return {"uygulandi": False, "saatler": [], "programli_saatler": [], "neden": "konum_yok", "not": kg.EAK_GECE_KONUM_YOK_NOTU}
+    return {"uygulandi": True, "saatler": [int(h) for h in uygulanan], "programli_saatler": [int(h) for h in gece if h not in set(uygulanan)],
+            "neden": None, "not": kg.EAK_GECE_NOTU}
 
 
 KANTILLER = ("p10", "p25", "p50", "p75", "p90")
@@ -209,7 +228,8 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
     engel = eak_kaynak_engeli(eak_bilgi, gun)   # P6 V2 T2: ayar kapalıyken (varsayılan) her zaman None
     if engel:
         return {**engel, "kosu": kosu}
-    son = kg.program_uret(seri, gun.isoformat(), uevcb or plant.get("uevcb") or str(plant["id"])[:8].upper(), kap, eak_mw=eak_seri, kantil=None)
+    gece = eak_gece(plant, gun)   # 01.01.2027: gece saatlerinde EAK 0 (programı 0 olan saatte); None → konum okunamadı, gece ayrımı yok
+    son = kg.program_uret(seri, gun.isoformat(), uevcb or plant.get("uevcb") or str(plant["id"])[:8].upper(), kap, eak_mw=eak_seri, kantil=None, gece_saatleri=gece)
     if son.eksik_saatler:
         return {"hata": f"{gun.strftime('%d.%m.%Y')} programı üretilemedi: {saat_araliklari(son.eksik_saatler)} saatleri için tahmin yok; KGÜP'e 0 yazılmaz. Tahmin yayını tamamlanınca yeniden deneyin.",   # QA İ-2: uç ?gun= ile her gün için çağrılır   # G4-6 (UAT 21.11): müşteri dili, saat aralıkları
                 "gun": gun.isoformat(), "kod": 422, "eksik_saatler": son.eksik_saatler, "kosu": kosu}
@@ -246,12 +266,16 @@ def uret(tenant_id, plant: dict, gun: date, kantil: str = "p50", uevcb: str | No
         if esas_kaynak != "ac_tavani":
             uyarilar.append((f"AC sınırı ({_mw_yaz(_ac_mw)} MW) kurulu DC gücün ({_mw_yaz(kap)} MW) üstünde" if _ac_mw else "AC sınırı tanımlı değil")
                             + "; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç).")
+    gece_bilgi = eak_gece_bilgisi(gece, son.gece_saatleri)
+    if gece_bilgi["neden"]:   # geri düşüm görünür: gece saatleri ayrılamadı, EAK 24 saate yazıldı
+        uyarilar.append(gece_bilgi["not"])
     iz = kirpma_izi(son.kirpmalar, eak_bilgi.get("kaynak"))   # P6 V2 T1: yalnız ek alan; tablo ve CSV aynı
     return {"gun": gun.isoformat(), "kantil": kantil, "kosu": kosu, "uyarilar": uyarilar, "sicrama_saatleri": son.sicrama_saatleri,
             "kirpmalar": iz, "kirpma_notu": kirpma_notu(iz), "eak_kaynak_uyarisi": eak_uyarisi,
             "eak_esas_guc": {"mw": round(float(esas_mw), 3), "kaynak": esas_kaynak, "ac_esasi": ac_esasi},   # P6 V2 T3: EAK.csv eksik kapasitesinin esas aldığı güç
             "dengeleme_birimi": dengeleme_birimi, "luy_istisna": bool(pj.get("luy_istisna")), "gip": gip, "oneri": oneri,
             "toplam_mwh": round(float(son.tablo["kgup_mwh"].sum()), 3), "eak": eak_bilgi,   # v2.275
+            "eak_gece": gece_bilgi,   # 01.01.2027: gece saatlerinde EAK 0 (satirlar[].eak_mw ve EAK.csv aynı değeri taşır); `eak.eak_mw` günün gündüz değeridir
             "satirlar": [{"saat": int(r.saat), "kgup_mwh": float(r.kgup_mwh), "eak_mw": float(r.eak_mw), "eak_mwh": float(r.eak_mw)}   # eak_mwh: eski alan adı (aynı değer, MW); yeni istemciler eak_mw okur
                          for r in son.tablo.itertuples()],
             "csv": baytlar.decode("utf-8-sig"), "bom": bool(sab.bom), "dosya_adi": f"KGUP_{(uevcb or 'UEVCB')}_{gun.isoformat()}_{kantil}.csv",
