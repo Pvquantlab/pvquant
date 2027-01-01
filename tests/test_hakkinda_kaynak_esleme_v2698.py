@@ -61,10 +61,12 @@ def test_kullanilan_kaynaklar_era5_yalniz_gercek_kullanimda(monkeypatch, bilesen
 def test_hakkinda_satirlari_ve_bildirimler_yalniz_kullanilan(monkeypatch):
     _db(monkeypatch, arsiv=["acik-nwp", "bilinmeyen-kod"], meteo_kaynak=["cams"], bilesenler=["cams", "era5+nasa_power", "era5"], epias=True)
     monkeypatch.setattr(ks.acik_nwp if hasattr(ks, "acik_nwp") else __import__("pvquant.io.acik_nwp", fromlist=["x"]), "arsiv_durumu", lambda: {})
+    yil_once = dt.date.today().year   # üretim: atif.bildirimler(tarih=None) → date.today() (sürecin yerel saati); aynı saatten okunur, yıl sabitlenmez
     h = ks.hakkinda()
+    yillar = {yil_once, dt.date.today().year}   # çağrı yılbaşı gece yarısına denk gelirse iki yıl da geçerli
     kimlikler = [r["kimlik"] for r in h["kaynaklar"]]
     assert "era5" in kimlikler and "nasa_power" in kimlikler and "era5_land" not in kimlikler and "epias" in kimlikler
-    assert any("Climate Change Service information 2026" in x for x in h["bildirimler"]) and any(x.startswith("NASA POWER Project") for x in h["bildirimler"])
+    assert any(f"Climate Change Service information {y}" in x for y in yillar for x in h["bildirimler"]) and any(x.startswith("NASA POWER Project") for x in h["bildirimler"])
     assert any("atıf listesine eşlenemedi" in u for u in h["uyarilar"]) and not any("bilinmeyen-kod" in u for u in h["uyarilar"])   # ham kod müşteriye yok
     assert ks.kaynak_kullanimi()["eslenmemis"] == ["bilinmeyen-kod"] and ks.kaynak_kullanimi()["db_hatasi"] is False
     assert "ERA5" in ks.rapor_kunye_satiri() and "Climate Change" in ks.rapor_kunye_satiri()
