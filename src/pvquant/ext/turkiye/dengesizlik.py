@@ -44,7 +44,7 @@ DAYANAK_KUNYELERI = (
     'Karar 14911: EPDK Kurul Kararı 14911 (DUY m.110 V = 100 TL/MWh), RG 19.10.2026-33405; '
     'Karar 13869: EPDK Kurul Kararı 13869 (DSG üye dengesizlik oranı %5), RG 18.10.2025-33051; '
     "Karar 15046: EPDK Kurul Kararı 15046 (19.11.2026; DSG üye dengesizlik oranı %4,9, 1.1.2027'den), RG 05.12.2026-33451; "
-    "AFL U&E: GÖP ve DGP'de Asgari ve Azami Fiyat Limitlerinin Belirlenmesine İlişkin Usul ve Esaslar, Karar 5629-16, RG 21.06.2015-29393; Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213; "
+    "AFL U&E: GÖP ve DGP'de Asgari ve Azami Fiyat Limitlerinin Belirlenmesine İlişkin Usul ve Esaslar, Karar 5629-16, RG 21.06.2015-29393; Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213; Karar 15201 RG 31.12.2026-33477; "
     'Teminat U&E: Teminat Usul ve Esasları, Karar 6282-3, RG 28.05.2016-29725; son değişiklik Karar 14954, RG 21.10.2026-33407; '
     'Toplayıcılık Yön.: Elektrik Piyasasında Toplayıcılık Faaliyeti Yönetmeliği, RG 17.12.2024-32755; değişiklik RG 29.12.2025-33122; '
     'BKK 2016/9154: Bütün Yurtta Yaz Saati Uygulanması Hakkında Karar (2016/9154), RG 08.09.2016-29825 — yıl boyu UTC+3; 697 sayılı Kanun RG 02.01.1926-260'

@@ -43,7 +43,7 @@ def test_db_mt401_tek_santral_ozeti_tam_kimlik_ve_kayit(dsg_yil_siniri):
     assert s["id"] == sid and s["meta"]["kural_surumu_tam"] == TAM5                           # kimlik kayıtla taşınır ve geri okunur
     assert s["toplam"] == o["toplam"]
     y = fe.ozet(tid, plant, "2026-W53", bugun=BUGUN)                                         # yıl sınırı: iki kimlik, sıralı
-    assert y["meta"]["kural_surumu_tam"] == "edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg4_9 | " + TAM5
+    assert y["meta"]["kural_surumu_tam"] == TAM5 + " | edt-2026-V100-edta_ayrik+kupst-14907+afl7500+dsg4_9"
 
 
 def test_db_mt403_eski_null_kayit_okunur_ve_degismez(dsg_yil_siniri):
@@ -92,7 +92,7 @@ def test_db_mt404_portfoy_dsg_donemi_kimligi_dsg_ve_toplayici(dsg_yil_siniri):
     assert o["durum"] == "ok"
     tam = o["dsg"]["kural_surumu_tam"]
     assert tam == o["meta"]["kural_surumu_tam"] and tam.split(" | ") == sorted(tam.split(" | "))
-    assert [x.rsplit("+", 1)[1] for x in tam.split(" | ")] == ["dsg4_9", "dsg5"]            # MT-402: yıl sınırında iki oran
+    assert [x.rsplit("+", 1)[1] for x in tam.split(" | ")] == ["dsg5", "dsg4_9"]            # MT-402: yıl sınırında iki oran (sıra dizgiden: afl4500 < afl7500)
     assert o["dsg"]["kural_surumu"] == o["meta"]["kural_surumu"] and "dsg" not in o["dsg"]["kural_surumu"]   # eski alan aynen
     assert o["meta"]["kural_sicili_sha"] == ks.sicil_sha16()
     g = sd.donem(tid, pid, "2026-12-30", bugun=BUGUN)

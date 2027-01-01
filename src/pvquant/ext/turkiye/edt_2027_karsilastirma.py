@@ -32,7 +32,7 @@ class Parametreler:
     """Karşılaştırma girdisi olan sabitler (çağıran değiştirebilir; ortamdan ya da ayardan OKUNMAZ)."""
     V: Decimal = Decimal("100")        # taban fiyat (yalnız edt_2026_devam okur)
     B: Decimal = Decimal("100")        # pozitif dengesizlik taban bedeli (yalnız edt_2026_devam okur)
-    AFL: Decimal = Decimal("4500")     # azami fiyat limiti (yalnız edt_2026_devam okur)
+    AFL: Decimal = Decimal("7500")     # azami fiyat limiti, 1.1.2027'den GÖP (Karar 15201; yalnız edt_2026_devam okur)
     k_acik: Decimal = Decimal("0.06"); l_acik: Decimal = Decimal("0.03")
     k_fazla: Decimal = Decimal("0.03"); l_fazla: Decimal = Decimal("0.06")
     k_dengede: Decimal = Decimal("0.03"); l_dengede: Decimal = Decimal("0.03")

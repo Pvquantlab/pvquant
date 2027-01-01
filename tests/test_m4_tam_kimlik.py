@@ -18,7 +18,7 @@ from pvquant.services import finansal_etki_service as fe
 
 TZ = "Europe/Istanbul"
 TAM_2026 = "edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg5"
-TAM_2027 = "edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg4_9"
+TAM_2027 = "edt-2026-V100-edta_ayrik+kupst-14907+afl7500+dsg4_9"
 
 
 def _idx(bas: str, gun: int) -> pd.DatetimeIndex:
@@ -86,7 +86,7 @@ def test_mt401_tek_santral_2026_tam_kimlik_dolu_tutarlar_ayni():
 def test_mt401_yil_sinirini_gecen_donemde_iki_kimlik_sirali():
     idx = _idx("2026-12-31", 2)
     _, uz = _uz(idx, date(2027, 1, 2))
-    assert uz["kural_surumu_tam"] == f"{TAM_2027} | {TAM_2026}" and uz["kural_surumu_tam"].split(" | ") == sorted([TAM_2026, TAM_2027])
+    assert uz["kural_surumu_tam"] == f"{TAM_2026} | {TAM_2027}" and uz["kural_surumu_tam"].split(" | ") == sorted([TAM_2026, TAM_2027])
     assert uz["kural_surumu"] == "edt-2026-V100-edta_ayrik+kupst-14907"            # tek değer: eski kimlik eşik oranını taşımaz
 
 
@@ -105,7 +105,7 @@ def test_mt402_dsg_yil_siniri_iki_oran_kimlikte():
     r = _dsg(_idx("2026-12-30", 4))
     parca = r["kural_surumu_tam"].split(" | ")
     assert len(parca) == 2 and parca == sorted(parca)
-    assert parca[0].endswith("+dsg4_9") and parca[1].endswith("+dsg5")
+    assert parca[0].endswith("+afl4500+dsg5") and parca[1].endswith("+afl7500+dsg4_9")   # 1.1.2027'de iki parça birden değişir (Karar 15201, 15046)
     assert r["kural_surumu"] == "edt-2026-V100-edta_ayrik+kupst-yok"                # eski alan aynen (fiyat çerçevesinden; eşik oranını taşımaz)
     assert [x["esik"] for x in r["esik_dilimleri"]] == [0.05, 0.049]
 

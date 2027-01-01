@@ -79,7 +79,7 @@ def test_motor_sicil_ile_birebir_gun_gun():
 
 
 def test_afl_zinciri_geriye_uyumlu_ve_kapsam_disi():
-    assert kr._AFL_ZINCIRI[0] == (date(2026, 4, 4), 4500.0, "Karar 14459 (RG 3.4.2026-33213 s.47)") and len(kr._AFL_ZINCIRI) == 37
+    assert kr._AFL_ZINCIRI[1] == (date(2026, 4, 4), 4500.0, "Karar 14459 (RG 3.4.2026-33213 s.47)") and len(kr._AFL_ZINCIRI) == 38   # [0] Karar 15201 (1.1.2027)
     assert kr.afl(date(2015, 6, 30)) == 2000.0 and "kapsam dışı" in kr.afl_dayanak(date(2015, 6, 30))
     assert kr.afl(date(2017, 2, 1)) == 500.0 and ks.ara("afl", date(2017, 2, 1)).dogrulama == "dogrulandi" and ks.ara("afl", date(2018, 6, 1)).dogrulama == "dogrulanamadi"
 

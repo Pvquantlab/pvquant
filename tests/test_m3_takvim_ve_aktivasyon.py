@@ -122,4 +122,4 @@ def test_mt306_duy_kunyesi_ve_bloklar():
 
 
 def test_mt601_m3_sicil_surumu():
-    assert ks.SURUM == "2026-12-22-M3" and ks.sicil_sha16() not in ("5d38266c1be520fa", "0d8f15d9073d99a9") and len(ks.SICIL) == 71
+    assert ks.SURUM == "2026-12-31-K15201" and ks.sicil_sha16() not in ("5d38266c1be520fa", "0d8f15d9073d99a9", "d00970ac9a65fe11") and len(ks.SICIL) == 72

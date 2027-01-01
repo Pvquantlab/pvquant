@@ -18,16 +18,17 @@ from pvquant.ext.turkiye import edt_2027_karsilastirma as ek
 from pvquant.ext.turkiye import kural_sicili as ks
 
 KOK = Path(__file__).resolve().parents[1]
-# Görev paketinin bağımsız betiğiyle (beklenen_hesapla.py) üretilen vektörler; M5 başka yamaya bağlı kalmasın diye burada da yazılıdır
+# Görev paketinin bağımsız betiğiyle (beklenen_hesapla.py) üretilen vektörler; M5 başka yamaya bağlı kalmasın diye burada da yazılıdır. S1 tavan saati 31.12.2026'da
+# Karar 15201 limitleriyle (PTF 7.500, SMF 6.000) elle yeniden hesaplandı: 10 × 7.500 × 1,05 × 1,06 = 83.475 ve 10 × 7.500 × 1,06 = 79.500 TL.
 # (M2 ile gelen tests/data/p6v2_mevzuat_vektorler.json varsa aynı olduğu ayrıca denetlenir).
-V = {"ortak": {"V": 100, "B": 100, "AFL": 4500, "kl": {"acik": {"k": 0.06, "l": 0.03}, "fazla": {"k": 0.03, "l": 0.06}, "dengede": {"k": 0.03, "l": 0.03}}},
-     "edt": [{"id": "S1", "edm": -10, "nptf": 4500, "smf": 4500, "yon": "acik", "devam_2026": -50085.0, "metin_2027": -47700.0, "ayrisir": True},
+V = {"ortak": {"V": 100, "B": 100, "AFL": 7500, "kl": {"acik": {"k": 0.06, "l": 0.03}, "fazla": {"k": 0.03, "l": 0.06}, "dengede": {"k": 0.03, "l": 0.03}}},
+     "edt": [{"id": "S1", "edm": -10, "nptf": 7500, "smf": 6000, "yon": "acik", "devam_2026": -83475.0, "metin_2027": -79500.0, "ayrisir": True},
              {"id": "S2", "edm": 10, "nptf": 50, "smf": 0, "yon": "fazla", "devam_2026": -1060.0, "metin_2027": 0.0, "ayrisir": True},
              {"id": "S3", "edm": 10, "nptf": 2000, "smf": 1500, "yon": "fazla", "devam_2026": 14100.0, "metin_2027": 14100.0, "ayrisir": False},
              {"id": "S4", "edm": -10, "nptf": 50, "smf": 20, "yon": "fazla", "devam_2026": -1030.0, "metin_2027": -515.0, "ayrisir": True},
              {"id": "S5", "edm": -10, "nptf": 2000, "smf": 2400, "yon": "acik", "devam_2026": -25440.0, "metin_2027": -25440.0, "ayrisir": False}],
-     "edt_toplam": {"devam_2026": {"alacak": 14100.0, "borc": 77615.0, "net": -63515.0}, "metin_2027": {"alacak": 14100.0, "borc": 73655.0, "net": -59555.0},
-                    "fark_net": 3960.0, "ayrisan_saat": 3}}
+     "edt_toplam": {"devam_2026": {"alacak": 14100.0, "borc": 111005.0, "net": -96905.0}, "metin_2027": {"alacak": 14100.0, "borc": 105455.0, "net": -91355.0},
+                    "fark_net": 5550.0, "ayrisan_saat": 3}}
 VEKTOR_DOSYASI = KOK / "tests/data/p6v2_mevzuat_vektorler.json"
 SAATLER = [{"id": s["id"], "edm": s["edm"], "nptf": s["nptf"], "smf": s["smf"], "yon": s["yon"]} for s in V["edt"]]
 MODUL = "edt_2027_karsilastirma"
@@ -66,8 +67,8 @@ def test_mt502_bes_saatin_toplami():
         assert a["alacak_tl"] == pytest.approx(t[anahtar]["alacak"], abs=TOL)
         assert a["borc_tl"] == pytest.approx(t[anahtar]["borc"], abs=TOL)
         assert a["net_tl"] == pytest.approx(t[anahtar]["net"], abs=TOL)
-    assert o["adaylar"][ek.ADAY_DEVAM]["net_tl"] == -63515.00 and o["adaylar"][ek.ADAY_METIN]["net_tl"] == -59555.00
-    assert o["fark_net_tl"] == 3960.00 == t["fark_net"]
+    assert o["adaylar"][ek.ADAY_DEVAM]["net_tl"] == -96905.00 and o["adaylar"][ek.ADAY_METIN]["net_tl"] == -91355.00
+    assert o["fark_net_tl"] == 5550.00 == t["fark_net"]
     assert o["ayrisan_saat"] == 3 == t["ayrisan_saat"] and o["ayrisan"] == ["S1", "S2", "S4"]
     assert o["hesaplanan_saat"] == 5 and o["eksik_saat"] == 0
 
@@ -231,7 +232,7 @@ def test_mt506_fiyat_ya_da_miktar_eksik_saat_de_hesaplanmaz():
 
 
 def test_sifir_dengesizlik_hesaplanir_ve_ayrismaz():
-    (r,) = ek.karsilastir([{"id": "Z", "edm": 0, "nptf": 4500, "smf": 4500, "yon": "acik"}])["saatlik"]
+    (r,) = ek.karsilastir([{"id": "Z", "edm": 0, "nptf": 7500, "smf": 6000, "yon": "acik"}])["saatlik"]
     assert r["edt_2026_devam_tl"] == 0.0 and r["edt_2027_metin_tl"] == 0.0 and r["ayrisir"] is False
 
 
