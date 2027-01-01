@@ -33,7 +33,7 @@ ISIM_TR = {
     "kgup_arsiv_temizlik": "KGÜP arşivi saklama temizliği",   # 29.10 F-06: aylık, varsayılan 24 ay
     "gun_oncesi_ptf": "Gün öncesi fiyatı (yarının PTF'si)",   # 29.10 v2.505: 14:35 TSİ
     "kgup_revizyon_kontrol": "Program revizyonu kontrolü (gün içi)",   # 30.10 v2.507 (F-10)
-    "kgup_teslim_kontrol": "Program bildirimi kontrolü (15:35)",
+    "kgup_teslim_kontrol": "Program bildirimi kontrolü (15:00)",   # 01.01.2027: bildirim saati kapanmadan 30 dk önce (eski 15:35)
     "iletisim_kontrol": "İletişim kesintisi kontrolü (her saat)",      # 01.11 v2.519 (P7a)
     "hizmet_uyari": "Servis hatası uyarısı (her saat)",               # 28.11 v2.670 adayı
     "golge_tahmin": "Gölge tahmin kıyası (A/B/C, yayın sonrası)",   # 28.11 gölge motoru — yalnız golge_etkin=acik iken koşar
