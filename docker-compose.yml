@@ -68,6 +68,9 @@ services:
       PVQUANT_CAMS_EMAIL: ${PVQUANT_CAMS_EMAIL:-}   # 08.12.2026: tarihsel kalibrasyon meteo zinciri (CAMS Radiation kayıtlı e-posta); boş = zincir CAMS'ı atlar
       PVQUANT_TARIHSEL_SICAKLIK_YEDEGI: ${PVQUANT_TARIHSEL_SICAKLIK_YEDEGI:-otomatik}   # 08.12: CAMS'a sıcaklık/rüzgar: ERA5 CDS (anahtar varsa) → NASA POWER
       PVQUANT_CDS_KEY: ${PVQUANT_CDS_KEY:-}   # Copernicus CDS API anahtarı (sır; boş = ERA5 yolu atlanır)
+      # Sıra 06 (01.01.2027) KVKK saklama: aylık temizlik işi okur (0 = silme yok). Denetim izinde yalnız giriş izleri silinir.
+      PVQUANT_DENETIM_SAKLAMA_AY: ${PVQUANT_DENETIM_SAKLAMA_AY:-24}
+      PVQUANT_BASVURU_SAKLAMA_AY: ${PVQUANT_BASVURU_SAKLAMA_AY:-12}
       PVQ_SUNGROW_ACCESS_KEY: ${PVQ_SUNGROW_ACCESS_KEY:-}
       PVQ_SUNGROW_APP_ID: ${PVQ_SUNGROW_APP_ID:-}
       PVQ_SOLAREDGE_CLIENT_ID: ${PVQ_SOLAREDGE_CLIENT_ID:-}
@@ -125,6 +128,8 @@ services:
       PVQUANT_CAMS_EMAIL: ${PVQUANT_CAMS_EMAIL:-}   # 08.12.2026: tarihsel kalibrasyon meteo zinciri (CAMS Radiation kayıtlı e-posta); boş = zincir CAMS'ı atlar
       PVQUANT_TARIHSEL_SICAKLIK_YEDEGI: ${PVQUANT_TARIHSEL_SICAKLIK_YEDEGI:-otomatik}   # 08.12: CAMS'a sıcaklık/rüzgar: ERA5 CDS (anahtar varsa) → NASA POWER
       PVQUANT_CDS_KEY: ${PVQUANT_CDS_KEY:-}   # Copernicus CDS API anahtarı (sır; boş = ERA5 yolu atlanır)
+      # Sıra 06 (01.01.2027) KVKK: aydınlatma onayı zorunluluğu — varsayılan KAPALI; metin yayımlanmadan açılsa da kapı uygulanmaz.
+      PVQ_KVKK_ONAY_ZORUNLU: ${PVQ_KVKK_ONAY_ZORUNLU:-}
       PVQ_SUNGROW_ACCESS_KEY: ${PVQ_SUNGROW_ACCESS_KEY:-}
       PVQ_SUNGROW_APP_ID: ${PVQ_SUNGROW_APP_ID:-}
       PVQ_SOLAREDGE_CLIENT_ID: ${PVQ_SOLAREDGE_CLIENT_ID:-}

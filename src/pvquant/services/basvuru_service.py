@@ -145,3 +145,21 @@ def okundu_isaretle(basvuru_id: str) -> bool:
         r = s.execute(text(
             "UPDATE vitrin_basvurulari SET okundu = true WHERE id = :i"), {"i": basvuru_id})
         return r.rowcount > 0
+
+
+def sil(bid) -> bool:
+    """Sıra 06 (01.01.2027): tek başvuruyu KALICI siler (ilgili kişi talebi; platform ucu). True = silindi, False = kayıt yok."""
+    with sistem_baglami() as s:
+        return s.execute(text("DELETE FROM vitrin_basvurulari WHERE id = :i"), {"i": str(bid)}).rowcount > 0
+
+
+def temizle(ay: int | None = None) -> int:
+    """Sıra 06 saklama: `ay` aydan eski başvuruları siler; silinen satır sayısını döner. ay None → ayar
+    (`PVQUANT_BASVURU_SAKLAMA_AY`, varsayılan 12); 0 ya da negatif → dokunmaz (0 döner)."""
+    if ay is None:
+        from pvquant.config import get_settings
+        ay = int(get_settings().basvuru_saklama_ay or 0)
+    if int(ay) <= 0:
+        return 0
+    with sistem_baglami() as s:
+        return int(s.execute(text("DELETE FROM vitrin_basvurulari WHERE created_at < now() - make_interval(months => :ay)"), {"ay": int(ay)}).rowcount)

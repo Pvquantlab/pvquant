@@ -1262,15 +1262,21 @@ def acilis_yedek():
 
 def denetim_temizlik():
     """26.10 denetim D6 — denetim izi saklama: PVQUANT_DENETIM_SAKLAMA_AY > 0 ise giriş/giriş_basarisiz/kiraci_goruntule satırlarının
-    N aydan eskisi silinir; yazma eylemleri kalıcı. Ayar 0 (varsayılan) hiçbir şey silmez; sonuç jobs_log detail'e yazılır."""
+    N aydan eskisi silinir; yazma eylemleri kalıcı. Ayar 0 hiçbir şey silmez (varsayılan 24 ay — Sıra 06, 01.01.2027); sonuç jobs_log
+    detail'e yazılır. Sıra 06: aynı aylık iş vitrin başvurularının saklama temizliğini de koşturur (PVQUANT_BASVURU_SAKLAMA_AY, varsayılan
+    12; 0 → dokunmaz) ve silme kendi izini bırakır (`basvuru_temizlik`: yalnız sayı ve saklama ayı; adres yazılmaz)."""
     from pvquant.config import get_settings
-    from pvquant.services import denetim_service, kullanim_service
+    from pvquant.services import basvuru_service, denetim_service, kullanim_service
     n = denetim_service.temizle()
     if n:   # v2.602 (F4-H): silme yalnız DB sahibi bağlamında ve kendi izini bırakır (politika: TEMIZLENEN_EYLEMLER, saklama ayı)
         denetim_service.kaydet("platform", "denetim_temizlik", nesne_tur="denetim_izi",
                                ayrinti={"silinen": int(n), "saklama_ay": int(get_settings().denetim_saklama_ay or 0), "eylemler": list(denetim_service.TEMIZLENEN_EYLEMLER)})
     hp = kullanim_service.pencere_temizle()   # 26.10 denetim-3: eski hız pencereleri (IP/anahtar başına kalıcı satır birikmesin)
-    return (f"silinen: {n}" if n else "ayar 0 ya da silinecek satır yok") + f"; hız penceresi: {hp}"
+    bs = basvuru_service.temizle()   # Sıra 06: eski vitrin başvuruları (e-posta taşır; süresiz saklanmaz)
+    if bs:
+        denetim_service.kaydet("platform", "basvuru_temizlik", nesne_tur="basvuru",
+                               ayrinti={"silinen": int(bs), "saklama_ay": int(get_settings().basvuru_saklama_ay or 0)})
+    return (f"silinen: {n}" if n else "ayar 0 ya da silinecek satır yok") + f"; hız penceresi: {hp}; başvuru: {bs}"
 
 
 def kgup_arsiv_temizlik():

@@ -62,6 +62,13 @@ def _jeton(row, ilk: int | None = None, yontem: str | None = None) -> str:
 _KUKLA_HASH = bcrypt.hash("kukla-" + "x" * 16)   # yalnız zamanlama eşitlemek için; hiçbir parolayla eşleşmez
 
 
+def eposta_kayitli(email: str | None) -> bool:
+    """Sıra 06 (01.01.2027): başarısız giriş izi için — adres bir personel hesabına ait mi (yanıta sızmaz, yalnız ize: kayıtlı değilse
+    adres düz yazılmaz, `denetim_service.eposta_ozeti` yazılır)."""
+    with sistem_baglami() as s:
+        return s.execute(text("SELECT 1 FROM platform_kullanicilar WHERE email=:e"), {"e": (email or "").strip().lower()}).first() is not None
+
+
 def giris(email: str, sifre: str, kod: str | None = None) -> dict | None:
     """None = hatalı (varlık sızdırılmaz); {"iki_adim_gerekli": True} = parola doğru, kod şart;
     {token, rol, email, iki_adim_kurulmali} = oturum açıldı."""

@@ -105,7 +105,9 @@ def sistem_baglami():
     """Tenant'siz isler (login, tenant olusturma). DIKKAT: yalniz auth_service, migration ve kimliksiz
     ucların ÖZETLE (SHA-256) tek satır araması kullanır (edge_service toplayıcı anahtarı, bulut_oauth_service
     durum değeri): arama sonucu hemen kiracı bağlamına geçilir, başka sorgu bu bağlamda yapılmaz.
-    Bunun dışında çağırmak YASAK (10.11.2026 güncellemesi)."""
+    Bunun dışında çağırmak YASAK (10.11.2026 güncellemesi).
+    Sıra 06 (01.01.2027): yasak testle zorlanır — bu bağlamı açabilen dosyalar `tests/test_sistem_baglami_beyaz_liste.py` içindeki
+    listeyle sabittir; yeni bir dosya ancak o listeye gerekçesiyle eklenerek kullanabilir."""
     s = SessionLocal()
     try:
         yield s

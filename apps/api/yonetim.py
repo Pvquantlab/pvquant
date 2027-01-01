@@ -53,7 +53,12 @@ def giris(request: Request, g: YGiris):
     if r is not None:
         hesap_basarili(HESAP_SINIR_AD, g.email, 900)   # R2: jeton ya da «kod bekleniyor» → rezerv geri alınır; yalnız başarısızlık kalır
     if r is None:
-        dz.kaydet("platform", "giris_basarisiz", aktor_eposta=(g.email or "").lower()[:255], ip=_ip(request),
+        # Sıra 06 (01.01.2027): adres bir personel hesabına ait değilse ize DÜZ yazılmaz — anahtarlı özeti yazılır (kayitsiz:…)
+        try:
+            kayitli = ps.eposta_kayitli(g.email)
+        except Exception:   # iz, kapı değildir: sorgu arızası girişi düşürmez; adres özetlenir
+            kayitli = False
+        dz.kaydet("platform", "giris_basarisiz", aktor_eposta=dz.iz_epostasi(g.email, kayitli), ip=_ip(request),
                   ayrinti={"ikinci_adim_denendi": bool(g.kod)})   # kod/parola ASLA yazılmaz
         raise HTTPException(401, "hatali")
     if r.get("token"):
@@ -390,6 +395,34 @@ def kullanici_iki_adim_sifirla(uid: str, request: Request, c=Depends(platform_ye
     return {"tamam": True}
 
 
+class AnonimlestirIstek(BaseModel):
+    sifre: str | None = None   # aktörün parolası + TOTP kodu (hassas işlem yeniden doğrulaması)
+    kod: str | None = None
+
+
+@yonetim.post("/kullanicilar/{uid}/anonimlestir")
+def kullanici_anonimlestir(uid: str, p: AnonimlestirIstek, request: Request, c=Depends(platform_yetkisi("sahip"))):
+    """Sıra 06 (01.01.2027) — ilgili kişi başvurusu: müşteri kullanıcısını ANONİMLEŞTİRİR (geri alınamaz; yalnız sahip ve yalnız parola +
+    TOTP yeniden doğrulamasıyla: çalınmış jeton kimlik silemesin). Kural müşteri ucuyla aynıdır (`kvkk_service.anonimlestir`): kimlik ve
+    operasyonel kayıtlar korunur, son etkin yönetici anonimleştirilemez. İzde anonimleştirilen kişinin e-postası YOKTUR (yalnız kimlik ve
+    sayılar). Personel hesapları bu ucun dışındadır."""
+    from pvquant.services import kvkk_service
+    uid = _uuid(uid, "kullanıcı kimliği")
+    _yeniden_dogrula(c, p.sifre, p.kod)
+    k = ps.kullanici_getir(c["sub"], uid)
+    if k is None:
+        raise HTTPException(404, "kullanıcı yok")
+    try:
+        y = kvkk_service.anonimlestir(k["tenant_id"], uid)
+    except ValueError as e:
+        raise _hata(e)
+    if y is None:
+        raise HTTPException(404, "kullanıcı yok")
+    dz.kaydet("platform", "kullanici_anonimlestir", aktor_id=c["sub"], aktor_eposta=c["email"], tenant_id=k["tenant_id"],
+              nesne_tur="user", nesne_id=uid, ayrinti={"maskelenen": y["maskelenen"]}, ip=_ip(request))
+    return y
+
+
 # ---------------- vitrin başvuruları (platform) ----------------
 @yonetim.get("/basvurular")
 def basvurular(c=Depends(platform_yetkisi())):
@@ -402,6 +435,16 @@ def basvuru_okundu(bid: str, request: Request, c=Depends(platform_yetkisi())):
     if not basvuru_service.okundu_isaretle(bid):
         raise HTTPException(404, "başvuru yok")
     dz.kaydet("platform", "basvuru_okundu", aktor_id=c["sub"], aktor_eposta=c["email"], nesne_tur="basvuru", nesne_id=bid, ip=_ip(request))
+    return {"tamam": True}
+
+
+@yonetim.delete("/basvurular/{bid}")
+def basvuru_sil(bid: str, request: Request, c=Depends(platform_yetkisi())):
+    """Sıra 06 (01.01.2027): başvuruyu KALICI siler (ilgili kişi talebi ya da gereksiz kayıt). İzde başvuranın e-postası yazılmaz."""
+    bid = _uuid(bid, "başvuru kimliği")
+    if not basvuru_service.sil(bid):
+        raise HTTPException(404, "başvuru yok")
+    dz.kaydet("platform", "basvuru_sil", aktor_id=c["sub"], aktor_eposta=c["email"], nesne_tur="basvuru", nesne_id=bid, ip=_ip(request))
     return {"tamam": True}
 
 

@@ -19,7 +19,8 @@ EYLEMLER_PLATFORM = ("giris", "giris_basarisiz", "abonelik_kota_asimi",   # Faz 
                      "iki_adim_ac", "iki_adim_kurtarma_yenile", "iki_adim_yeniden_kur",   # A3 (21.11): kurtarma kodu rotasyonu / yeniden kurulum
                      "parola_sifirla_cli", "iki_adim_sifirla_cli", "kilit_ac_cli", "cli_hata",   # sunucu CLI çıkışları (R2, 21.11): belgelenmiş eylem adları; başarısız girişim izi
                      "yekdem_fiyat", "kur_doldur",   # v2.520 (P5a): aylık YEKDEM ilanı girişi, kur arşivi doldurma
-                     "parola_degistir", "denetim_temizlik")   # v2.602 (F4-H): personel parolası; saklama temizliği kendi izini bırakır
+                     "parola_degistir", "denetim_temizlik",   # v2.602 (F4-H): personel parolası; saklama temizliği kendi izini bırakır
+                     "kullanici_anonimlestir", "basvuru_sil", "basvuru_temizlik")   # Sıra 06 (01.01.2027): KVKK anonimleştirme, başvuru silme ve saklama temizliği
 EYLEMLER_DIS_API = ("uretim_dosyasi_itme",)   # v2.602 (F4-H): anahtarla itme; aktor_id = anahtar kimliği
 EYLEMLER_MUSTERI = ("giris", "giris_basarisiz", "santral_sinifi",   # Faz 0 (20.11): başarısız giriş izi (F9-E03), veri sınıfı ayarı
                     "takim_ekle", "takim_guncelle", "takim_iki_adim_sifirla", "anahtar_uret", "anahtar_iptal",
@@ -39,9 +40,51 @@ EYLEMLER_MUSTERI = ("giris", "giris_basarisiz", "santral_sinifi",   # Faz 0 (20.
                     "sozlesme_ekle", "sozlesme_guncelle",   # v2.588 (Faz 3 F3-A)
                     "uyelik_onay", "uyelik_ret", "uyelik_geri_cekme", "sozlesme_onay", "sozlesme_ret", "sozlesme_geri_cekme", "gecmis_duzeltme", "uyelik_kapat",   # Faz 3 tur 2 P2 (D-8/D-9): onay akışı iki aktörle
                     "santral_ekle", "tarife_ayar", "alarm_kural_ayar", "fizik_terim_ayar", "epias_uretim_ayar", "paylasim_ekle", "paylasim_iptal",
-                    "elle_kosu", "scada_yukle", "iki_adim_ac", "iki_adim_kapat", "iki_adim_kurtarma_yenile", "webhook_dene")   # v2.602 (F4-H): izsiz uçlar: portföy varlıkları — üyelik/sözleşme değişikliği izlenebilir   # v2.527 (P2b-2): EPYS saatlik detay yükleme / kıyas indirme   # v2.525 (raporlama): dönem raporu, zamanlanmış gönderim
+                    "elle_kosu", "scada_yukle", "iki_adim_ac", "iki_adim_kapat", "iki_adim_kurtarma_yenile", "webhook_dene",
+                    "kullanici_anonimlestir", "kvkk_disa_aktar", "kvkk_onay")   # v2.602 (F4-H): izsiz uçlar: portföy varlıkları — üyelik/sözleşme değişikliği izlenebilir   # v2.527 (P2b-2): EPYS saatlik detay yükleme / kıyas indirme   # v2.525 (raporlama): dönem raporu, zamanlanmış gönderim
 # v2.516 (yönetim boşlukları #7): uzlaştırma katmanının müşteri eylemleri de izde — «değiştirilemez kayıt» vaadi denetimde görünür.
 # Ayrıntıya dosya içeriği ya da sır yazılmaz: gün, sürüm, kantil, kanal, dosya adı, biçim, segment/UEVÇB ve EAK alanları.
+
+
+def eposta_ozeti(eposta: str | None) -> str:
+    """Sıra 06 (01.01.2027): sistemde KAYITLI OLMAYAN bir adres ize düz yazılmaz. Yerine anahtarlı özet «kayitsiz:<16 onaltılık>» gider:
+    aynı adresin yinelenen denemeleri izde birbirine bağlanır (kaba kuvvet teşhisi), adresin kendisi özetten geri çıkarılamaz
+    (anahtar oturum sırrından türetilir; sır dönerse eski özetlerle bağ kopar — kabul edilen bedel)."""
+    import hashlib
+    import hmac
+
+    from pvquant.services import auth_service
+    anahtar = hmac.new(auth_service._sir().encode("utf-8"), b"denetim-eposta-ozeti", hashlib.sha256).digest()
+    return "kayitsiz:" + hmac.new(anahtar, (eposta or "").strip().lower().encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
+def iz_epostasi(eposta: str | None, kayitli: bool) -> str:
+    """Başarısız giriş izinin `aktor_eposta` değeri: adres kayıtlıysa kendisi (hesap sahibinin izi), değilse `eposta_ozeti`."""
+    return (eposta or "").strip().lower()[:255] if kayitli else eposta_ozeti(eposta)
+
+
+def kisi_izleri(tenant_id, user_id, eposta: str | None, limit: int = 20_000) -> dict:
+    """Sıra 06 — KVKK dışa aktarımı: bir kullanıcının KENDİ izleri. `islemler` = aktörü olduğu satırlar (zaman, kapsam, eylem, nesne, IP;
+    `ayrinti` verilmez: başka kullanıcıların adresini taşıyabilir; nesne başka bir kullanıcıysa kimliği de verilmez). `denemeler` =
+    adresiyle yapılmış aktörsüz giriş denemeleri (yalnız zaman ve eylem; IP denemeyi yapana aittir, verilmez). Tablo RLS'siz: süzgeç
+    kiracı + aktör."""
+    n = max(1, min(int(limit), 20_000))
+    p = {"t": str(tenant_id), "u": str(user_id), "n": n}
+    with sistem_baglami() as s:
+        toplam = int(s.execute(text("SELECT count(*) FROM denetim_izi WHERE tenant_id = CAST(:t AS uuid) AND aktor_id = CAST(:u AS uuid)"), p).scalar() or 0)
+        rows = s.execute(text(
+            "SELECT zaman, kapsam, eylem, nesne_tur, nesne_id, ip FROM denetim_izi WHERE tenant_id = CAST(:t AS uuid) AND aktor_id = CAST(:u AS uuid) "
+            "ORDER BY id DESC LIMIT :n"), p).mappings().all()
+        denemeler = []
+        if (eposta or "").strip():
+            denemeler = s.execute(text(
+                "SELECT zaman, eylem FROM denetim_izi WHERE tenant_id = CAST(:t AS uuid) AND aktor_id IS NULL AND kapsam = 'musteri' "
+                "AND lower(aktor_eposta) = :e ORDER BY id DESC LIMIT :n"), {**p, "e": eposta.strip().lower()}).mappings().all()
+    return {"islemler": {"toplam": toplam, "kesildi": toplam > len(rows),
+                         "kayitlar": [{"zaman": r["zaman"].isoformat(), "kapsam": r["kapsam"], "eylem": r["eylem"], "nesne_tur": r["nesne_tur"],
+                                       "nesne_id": None if (r["nesne_tur"] == "user" and r["nesne_id"] != str(user_id)) else r["nesne_id"],
+                                       "ip": r["ip"]} for r in rows]},
+            "denemeler": [{"zaman": r["zaman"].isoformat(), "eylem": r["eylem"]} for r in denemeler]}
 
 
 def kaydet(kapsam: str, eylem: str, *, aktor_id=None, aktor_eposta: str | None = None, tenant_id=None,

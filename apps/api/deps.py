@@ -8,9 +8,15 @@ from pvquant.services.auth_service import token_coz
 
 
 # 26.10 denetim-2: GET olduğu hâlde yazan/sayan uçlar — kimliğe bürünme bunları da açamaz
-TEMSIL_YASAK_GET_SONEKLERI = ("/report", "/scada/disa")   # 26.10 denetim-3: ham SCADA dışa aktarımı görüntüleme değildir
+TEMSIL_YASAK_GET_SONEKLERI = ("/report", "/scada/disa",   # 26.10 denetim-3: ham SCADA dışa aktarımı görüntüleme değildir
+                              "/kvkk/disa-aktar")   # Sıra 06 (01.01.2027): kişisel veri paketi bir KULLANICIYA aittir; görüntüleme oturumu kullanıcı değildir
 # 26.10 Faz 6: 2FA kurulmadan açık kalan müşteri uçları (kurulum, oturum tazeleme, kim olduğunu görme)
-MUSTERI_KURULUM_YOLLARI = frozenset({"/v1/iki-adim", "/v1/iki-adim/baslat", "/v1/iki-adim/dogrula", "/v1/oturum/yenile", "/v1/hakkinda"})
+MUSTERI_KURULUM_YOLLARI = frozenset({"/v1/iki-adim", "/v1/iki-adim/baslat", "/v1/iki-adim/dogrula", "/v1/oturum/yenile", "/v1/hakkinda",
+                                     "/v1/kvkk/onay", "/v1/kvkk/onay-durumu"})   # Sıra 06: aydınlatma onayı 2FA kurulumundan ÖNCE de verilebilir (iki kapı birbirini kilitlemesin)
+# Sıra 06 (01.01.2027): aydınlatma onayı zorunluyken (PVQ_KVKK_ONAY_ZORUNLU açık VE metin yayımlanmış) onaysız kullanıcıya açık kalan uçlar:
+# onayın kendisi, kendi verisini indirme, parola ve 2FA kurulumu, oturum tazeleme, kim olduğunu görme.
+KVKK_ACIK_YOLLAR = MUSTERI_KURULUM_YOLLARI | frozenset({"/v1/kvkk/disa-aktar", "/v1/parola", "/v1/iki-adim/kapat",
+                                                        "/v1/iki-adim/kurtarma-kodlari", "/v1/iki-adim/kurtarma-yenile"})
 
 
 def gecerli_kullanici(request: Request, authorization: str = Header(...)):
@@ -46,6 +52,14 @@ def gecerli_kullanici(request: Request, authorization: str = Header(...)):
     # 26.10 Faz 6 (O7): kiracı politikası «yöneticiler için 2FA zorunlu» açık ve yönetici 2FA'sız → yalnız kurulum uçları
     if d.get("iki_adim_kurulmali") and request.url.path not in MUSTERI_KURULUM_YOLLARI:
         raise HTTPException(403, "iki adımlı doğrulama zorunlu; önce kurun")
+    # Sıra 06 (01.01.2027): aydınlatma onayı kapısı — VARSAYILAN KAPALI (PVQ_KVKK_ONAY_ZORUNLU). Bayrak açık ve güncel metin yayımlanmışsa
+    # onay kaydı olmayan kullanıcı yalnız KVKK_ACIK_YOLLAR'ı açar. Bayrak kapalıyken bu blok hiçbir sorgu koşturmaz (mevcut akışlar aynen).
+    from pvquant.services import kvkk_metin
+    if kvkk_metin.zorunlu() and request.url.path not in KVKK_ACIK_YOLLAR:
+        from pvquant.services import kvkk_service
+        if not kvkk_service.onayli_mi(c["tenant_id"], c["sub"]):
+            raise HTTPException(403, {"kod": "kvkk_onay_gerekli", "mesaj": "aydınlatma metni onayı gerekli",
+                                      "surum": kvkk_metin.GUNCEL_SURUM})
     return c  # {"sub","tenant_id","role","exp","sv"}
 
 
