@@ -252,25 +252,29 @@ def _plant(ac_kw):
     return {"id": PLANT, "capacity_kwp": 12000.0, "ac_limit_kw": ac_kw, "uevcb": "SENTETIK-A", "params_json": {"segment": "lisansli_serbest", "eak_kw": 10000}}
 
 
+# 01.01.2027: bu sentetik santralde konum yok → EAK gece kuralı geri düşümde (EAK 24 saate yazılır) ve uyarı listesinin sonuna bunu söyleyen satır girer
+KONUM_YOK = kgup_service.kg.EAK_GECE_KONUM_YOK_NOTU
+
+
 def test_ac_esasi_acikken_ac_dc_den_buyukse_esas_guc_dc_ve_neden_gorunur(kgup_kaynagi, monkeypatch):
     kapali = kgup_service.uret("t", _plant(15000.0), GUN)
-    assert kapali["eak_esas_guc"] == {"mw": 12.0, "kaynak": "dc_kurulu_guc", "ac_esasi": False} and kapali["uyarilar"] == []
+    assert kapali["eak_esas_guc"] == {"mw": 12.0, "kaynak": "dc_kurulu_guc", "ac_esasi": False} and kapali["uyarilar"] == [KONUM_YOK]
     monkeypatch.setenv(AYAR_AC, "1")
     acik = kgup_service.uret("t", _plant(15000.0), GUN)                             # düzeltmeden önce: esas güç 15 MW (kurulu DC 12 MW'ın üstünde)
     assert acik["eak_esas_guc"] == {"mw": 12.0, "kaynak": "dc_kurulu_guc", "ac_esasi": True}
     assert acik["eak_csv"] == kapali["eak_csv"] and acik["csv"] == kapali["csv"]    # AC > DC iken karar açık olsa da dosyalar kapalı durumla aynı
-    assert acik["uyarilar"] == ["AC sınırı (15 MW) kurulu DC gücün (12 MW) üstünde; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç)."]
+    assert acik["uyarilar"] == ["AC sınırı (15 MW) kurulu DC gücün (12 MW) üstünde; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç).", KONUM_YOK]
 
 
 @pytest.mark.parametrize("ac_kw,mw,kaynak", [(12000.0, 12.0, "ac_tavani"), (10000.0, 10.0, "ac_tavani"), (11999.0, 11.999, "ac_tavani")])
 def test_ac_esasi_acikken_ac_dc_yi_asmiyorsa_davranis_ayni(kgup_kaynagi, monkeypatch, ac_kw, mw, kaynak):
     monkeypatch.setenv(AYAR_AC, "1")
     r = kgup_service.uret("t", _plant(ac_kw), GUN)
-    assert r["eak_esas_guc"] == {"mw": mw, "kaynak": kaynak, "ac_esasi": True} and r["uyarilar"] == []
+    assert r["eak_esas_guc"] == {"mw": mw, "kaynak": kaynak, "ac_esasi": True} and r["uyarilar"] == [KONUM_YOK]
 
 
 def test_ac_esasi_acikken_ac_tanimsizsa_tabandaki_not(kgup_kaynagi, monkeypatch):
     monkeypatch.setenv(AYAR_AC, "1")
     r = kgup_service.uret("t", _plant(None), GUN)
     assert r["eak_esas_guc"] == {"mw": 12.0, "kaynak": "dc_kurulu_guc", "ac_esasi": True}
-    assert r["uyarilar"] == ["AC sınırı tanımlı değil; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç)."]
+    assert r["uyarilar"] == ["AC sınırı tanımlı değil; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç).", KONUM_YOK]

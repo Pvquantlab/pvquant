@@ -121,6 +121,78 @@ def test_eak_dosyasi_tpys_sablonu():
     with pytest.raises(ValueError):
         kg.sablon_ogren((TPYS / "EAK.csv").read_bytes(), "EAK.csv")
 
+    # ── 01.01.2027 — gece kuralı: gece saatlerinde EAK 0, gündüz saatlerinde günün EAK değeri ──────────────────────────────────────────────
+    # Eskiden gün boyu TEK EAK değeri geldiği için dosya gece satırlarına da o değeri yazıyordu. Gece = güneşin saat BOYUNCA ufkun altında
+    # kaldığı saat; santralin enlem ve boylamından astronomik gün doğumu ve batımı (Türkiye saati). Tahmine ve hava durumuna bağlı değil.
+    konya, edirne, hakkari = (37.87, 32.48), (41.68, 26.56), (37.57, 43.74)
+    yaz, kis, ekinoks = "2027-06-21", "2027-12-21", "2027-03-20"
+    assert kg.gece_saatleri(yaz, *konya) == [0, 1, 2, 3, 4, 21, 22, 23]                                   # yaz gündönümü: doğuş 05:28, batış 20:15
+    assert kg.gece_saatleri(kis, *konya) == [0, 1, 2, 3, 4, 5, 6, 7, 18, 19, 20, 21, 22, 23]              # kış gündönümü: doğuş 08:01, batış 17:34
+    assert kg.gece_saatleri(ekinoks, *konya) == [0, 1, 2, 3, 4, 5, 20, 21, 22, 23]                        # ekinoks: doğuş 06:54, batış 19:01
+    # sınır saatleri: gün doğumunu ya da batımını İÇEREN saat gündüzdür (yaz 05:00 ve 20:00; kış 17:00), tümüyle karanlık komşusu gecedir
+    assert 5 not in kg.gece_saatleri(yaz, *konya) and 20 not in kg.gece_saatleri(yaz, *konya) and 17 not in kg.gece_saatleri(kis, *konya)
+    assert 7 in kg.gece_saatleri(kis, *konya) and 8 not in kg.gece_saatleri(kis, *konya)                  # 08:01 doğuş: 07:00 saati tümüyle karanlık
+    # enlem ve boylam: aynı gün doğuda (Hakkâri) sabah bir saat erken açılır, akşam bir saat erken kapanır; batıda (Edirne) yaz akşamı uzundur
+    assert kg.gece_saatleri(kis, *hakkari) == [0, 1, 2, 3, 4, 5, 6, 17, 18, 19, 20, 21, 22, 23]
+    assert kg.gece_saatleri(kis, *edirne) == [0, 1, 2, 3, 4, 5, 6, 7, 18, 19, 20, 21, 22, 23]
+    assert kg.gece_saatleri(yaz, *hakkari) == [0, 1, 2, 3, 20, 21, 22, 23] and kg.gece_saatleri(yaz, *edirne) == [0, 1, 2, 3, 4, 21, 22, 23]
+    # gün Türkiye saatiyle (UTC+3 sabit) okunur: tarih, metin ve saat dilimli damga aynı listeyi verir; sonuç deterministiktir
+    from datetime import date as _date
+    ayni = [kg.gece_saatleri(g, *konya) for g in (_date(2027, 12, 21), pd.Timestamp(kis), pd.Timestamp("2027-12-21 09:00", tz="UTC"),
+                                                  pd.Timestamp("2027-12-21 00:00", tz="Europe/Istanbul"), pd.Timestamp("2027-12-20 21:00", tz="UTC"))]
+    assert all(x == kg.gece_saatleri(kis, *konya) for x in ayni) and kg.gece_saatleri(kis, "37.87", "32.48") == kg.gece_saatleri(kis, *konya)
+    # geri düşüm: konum yok / sayı değil / aralık dışı / doğuş-batış tanımsız (kutup günü ve gecesi) → None («bilinmiyor»; boş liste DEĞİL)
+    for lat, lon in ((None, 32.48), (37.87, None), (None, None), ("x", 32.48), (float("nan"), 32.48), (37.87, float("inf")), (95.0, 32.48), (37.87, 200.0)):
+        assert kg.gece_saatleri(kis, lat, lon) is None, (lat, lon)
+    assert kg.gece_saatleri(yaz, 80.0, 20.0) is None and kg.gece_saatleri(kis, 80.0, 20.0) is None and kg.gece_saatleri("tarih-degil", *konya) is None
+    # depodaki güneş yardımcısıyla (gunes_service; tahmin grafiğindeki gün doğumu ve batımı) aynı sonuç: saat, doğuşta ya da daha önce bitiyorsa
+    # ya da batışta ya da daha sonra başlıyorsa gecedir
+    from pvquant.services.gunes_service import _dogus_batis_hesapla
+    for (lat, lon), g in (((la, lo), g) for la, lo in (konya, edirne, hakkari, (36.2, 36.16), (42.03, 35.15)) for g in (yaz, kis, ekinoks, "2027-02-28", "2027-09-01")):
+        db = _dogus_batis_hesapla(lat, lon, "Europe/Istanbul", [g])[0]
+        dogus, batis = (pd.Timestamp(db[a]).tz_convert("Europe/Istanbul") for a in ("dogus_utc", "batis_utc"))
+        g0 = pd.Timestamp(g, tz="Europe/Istanbul")
+        beklenen = [h for h in range(24) if g0 + pd.Timedelta(hours=h + 1) <= dogus or g0 + pd.Timedelta(hours=h) >= batis]
+        assert kg.gece_saatleri(g, lat, lon) == beklenen and 6 <= len(beklenen) <= 15, (lat, lon, g)
+    # program_uret: gündüz EAK değeri, gece 0; `gece_saatleri=None` eski davranış (gün boyu tek değer)
+    gun_idx = pd.date_range("2027-12-21", periods=24, freq="h", tz="Europe/Istanbul")
+    tahmin = pd.Series([0.0] * 8 + [1, 3, 5, 6, 7, 6, 5, 3, 1, 0.4] + [0.0] * 6, index=gun_idx)                 # 08:00–17:00 üretim
+    eski = kg.program_uret(tahmin, kis, "U", 12.0, eak_mw=10.0)
+    yeni = kg.program_uret(tahmin, kis, "U", 12.0, eak_mw=10.0, gece_saatleri=kg.gece_saatleri(kis, *konya))
+    assert eski.tablo["eak_mw"].tolist() == [10.0] * 24 and eski.gece_saatleri == []                            # eski: 24 saate aynı değer
+    assert yeni.tablo["eak_mw"].tolist() == [0.0] * 8 + [10.0] * 10 + [0.0] * 6 and yeni.gece_saatleri == kg.gece_saatleri(kis, *konya)
+    assert yeni.tablo["kgup_mwh"].tolist() == eski.tablo["kgup_mwh"].tolist() and kg.csv_baytlari(yeni.tablo) == kg.csv_baytlari(eski.tablo)   # KGÜP dosyası aynı
+    assert (yeni.uyarilar, yeni.sicrama_saatleri, yeni.eksik_saatler, yeni.kirpmalar) == (eski.uyarilar, eski.sicrama_saatleri, eski.eksik_saatler, eski.kirpmalar)
+    # müşteri şablonunda EAK sütunu varsa (varsayılan TPYS şablonunda yok) KGÜP dosyasındaki o sütun da aynı saatlik EAK'yi taşır: gece 0; saat ve program aynı
+    sab = kg.Sablon(sira="saat,kgup,eak")
+    m_yeni, m_eski = kg.csv_metni(yeni.tablo, sab).splitlines(), kg.csv_metni(eski.tablo, sab).splitlines()
+    assert m_yeni[0] == m_eski[0] == "Saat,Miktar,EAK_MW" and (m_yeni[1], m_eski[1]) == ("00:00,0,0", "00:00,0,10") and m_yeni[13] == m_eski[13] == "12:00,7,10"
+    assert [x.split(",")[:2] for x in m_yeni] == [x.split(",")[:2] for x in m_eski]
+    assert kg.dogrula(yeni, 12.0) == [] and (yeni.tablo["kgup_mwh"] <= yeni.tablo["eak_mw"]).all()
+    dosya = kg.eak_csv_metni(yeni.tablo, 12.0).splitlines()
+    eski_dosya = kg.eak_csv_metni(eski.tablo, 12.0).splitlines()
+    assert eski_dosya[1:] == [f"{h},10,,2,,,," for h in range(24)]                                              # eski dosya: gece de EAK 10
+    assert dosya[1:9] == [f"{h},0,,12,,,," for h in range(8)] and dosya[19:] == [f"{h},0,,12,,,," for h in range(18, 24)]   # gece: EAK 0, kurulu gücün tamamı kaynak yetersizliği
+    assert dosya[9:19] == eski_dosya[9:19] == [f"{h},10,,2,,,," for h in range(8, 18)] and len(dosya) == 25       # gündüz satırları eskisiyle aynı
+    assert all(sum(float(x or 0) for x in s.split(",")[1:]) == 12.0 for s in dosya[1:])                         # her saatte EAK + gerekçeler = kurulu güç
+    # koruma: astronomik gece saatinde programı 0'dan büyük olan saat gece SAYILMAZ (KGÜP hiçbir zaman düşmez); üç hanede 0'a yuvarlanan program gecedir
+    alaca = tahmin.copy()
+    alaca.iloc[7] = 0.6
+    alaca.iloc[18] = 0.0004
+    k = kg.program_uret(alaca, kis, "U", 12.0, eak_mw=10.0, gece_saatleri=kg.gece_saatleri(kis, *konya))
+    assert k.gece_saatleri == [0, 1, 2, 3, 4, 5, 6, 18, 19, 20, 21, 22, 23] and k.tablo["eak_mw"].iloc[7] == 10.0 and k.tablo["kgup_mwh"].iloc[7] == 0.6
+    assert k.tablo["eak_mw"].iloc[18] == 0.0 and k.tablo["kgup_mwh"].iloc[18] == 0.0 and k.kirpmalar == [] and kg.dogrula(k, 12.0) == []
+    assert kg.csv_baytlari(k.tablo) == kg.csv_baytlari(kg.program_uret(alaca, kis, "U", 12.0, eak_mw=10.0).tablo)
+    # olayın düşürdüğü saatlik EAK serisiyle: gündüz düşüm korunur, gece 0; liste dışı saat numaraları yok sayılır; boş liste hiçbir saati sıfırlamaz
+    seri = pd.Series([10.0] * 12 + [8.0] + [10.0] * 11, index=gun_idx)
+    o = kg.program_uret(tahmin, kis, "U", 12.0, eak_mw=seri, gece_saatleri=[-1, 0, 23, 24, 99])
+    assert o.tablo["eak_mw"].tolist() == [0.0] + [10.0] * 11 + [8.0] + [10.0] * 10 + [0.0] and o.gece_saatleri == [0, 23]
+    assert kg.program_uret(tahmin, kis, "U", 12.0, eak_mw=10.0, gece_saatleri=[]).tablo.equals(eski.tablo)
+    # kurum teyidi: gece kuralı ürün varsayılanıdır; TEİAŞ teyidi alınana kadar not durur ve geri düşüm notu dosyanın hâlini açıkça söyler
+    assert "TEİAŞ teyidi yok" in kg.EAK_GECE_NOTU and "ürün varsayılanı" in kg.EAK_GECE_NOTU and "kaynak yetersizliği" in kg.EAK_GECE_NOTU
+    assert "24 saatin hepsinde aynı EAK değeri" in kg.EAK_GECE_KONUM_YOK_NOTU and "0 yazılmadı" in kg.EAK_GECE_KONUM_YOK_NOTU
+    assert "TEİAŞ teyidi yok" in kg.eak_csv_metni.__doc__ and "TEİAŞ teyidi yok" in kg.__doc__
+
 
 def test_tpys_kgup_ogrenme_ve_geri_okuma():
     """Resmî KGUP.csv öğretilince varsayılanla aynı biçim çıkar; arşiv okuyucu «HH:00» saati ve eski «;» dosyasını da okur."""

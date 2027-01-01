@@ -121,7 +121,7 @@ def uye_girdileri(tenant_id, aktor: dict | None, portfoy: dict, gun: date, bugun
         out.append({"plant_id": pid, "ad": u["santral"], "uevcb": uevcb, "uevcb_dogrulama": dogrulama, "segment": segment,
                     "kurulu_guc_mw": plant["capacity_kwp"] / 1000.0, "ac_mw": (float(u["ac_limit_kw"]) / 1000.0 if u.get("ac_limit_kw") else None),
                     "eak": eak, "olay": olay, "kgup_mw": kgup_mw, "veri": veri, "kosu": kosu, "uyelik_onay": u.get("onay_durumu"), "tpys": tpys, "sorumlu": sorumlu,
-                    "yon": "uretim"})
+                    "yon": "uretim", "gece_saatleri": kgup_service.eak_gece(u, gun)})   # 01.01.2027: gece saatlerinde EAK 0 (tek santral yoluyla aynı hesap)
     return out
 
 

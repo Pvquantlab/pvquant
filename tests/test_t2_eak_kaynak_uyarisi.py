@@ -86,7 +86,9 @@ def test_tt201_kurulu_guc_uyari_gorunur_dosya_tabanla_ayni(kaynak):
     u = r["eak_kaynak_uyarisi"]
     assert u["kod"] == "eak_kaynagi_kurulu_guc" and u["kaynak"] == "kurulu_guc" and u["engelleme"] is False
     assert u["metin"].startswith("EAK kaynağı eksik:") and "kurulu güçten (10 MW) türetildi" in u["metin"] and "Program sınırları" in u["metin"]
-    assert r["uyarilar"] == [u["metin"]]                                   # mevcut uyarı listesinde görünür; başka satır eklenmedi
+    # mevcut uyarı listesinde görünür. 01.01.2027: sentetik santralde konum yok → gece kuralı geri düşümde, bunu söyleyen satır listenin sonunda
+    assert r["uyarilar"] == [u["metin"], kg.EAK_GECE_KONUM_YOK_NOTU]
+    assert r["eak_gece"] == {"uygulandi": False, "saatler": [], "programli_saatler": [], "neden": "konum_yok", "not": kg.EAK_GECE_KONUM_YOK_NOTU}
     assert (r["sha256"][:16], r["eak_sha256"][:16]) == TABAN_EAK10         # dosyalar tabandaki gibi
     assert len(r["satirlar"]) == 24 and r["satirlar"][12] == {"saat": 12, "kgup_mwh": 8.0, "eak_mw": 10.0, "eak_mwh": 10.0}
 
@@ -95,7 +97,7 @@ def test_tt201_kurulu_guc_arti_olay_uyari_gorunur_dosya_olay_dusumuyle(kaynak):
     kaynak["olay"] = {12: {"toplam_kw": 2000.0, "gerekce": {"dissal": 2000.0}}}
     r = kgup_service.uret("t", _plant(), GUN)
     assert r["eak"]["kaynak"] == "kurulu_guc+olay" and r["eak_kaynak_uyarisi"]["kaynak"] == "kurulu_guc+olay" and r["eak_kaynak_uyarisi"]["engelleme"] is False
-    assert r["uyarilar"] == [r["eak_kaynak_uyarisi"]["metin"]]
+    assert r["uyarilar"] == [r["eak_kaynak_uyarisi"]["metin"], kg.EAK_GECE_KONUM_YOK_NOTU]
     # dosya = tabandaki hesap: aynı girdiyle çekirdeğin ürettiği baytlar
     eak_seri = pd.Series([10.0] * 12 + [8.0] + [10.0] * 11, index=SAAT)
     beklenen = kg.program_uret(P, GUN.isoformat(), "SENTETIK-A", 10.0, eak_mw=eak_seri)
@@ -107,10 +109,14 @@ def test_tt201_kurulu_guc_arti_olay_uyari_gorunur_dosya_olay_dusumuyle(kaynak):
                                                  ({"params_json": {"eak_gecici": {"kw": 9000, "bitis": "2027-01-31"}}}, "gecici")])
 def test_kabul_edilen_kaynaklarda_uyari_yok(kaynak, ek, beklenen_kaynak):
     r = kgup_service.uret("t", _plant(**ek), GUN)
-    assert r["eak"]["kaynak"] == beklenen_kaynak and r["eak_kaynak_uyarisi"] is None and r["uyarilar"] == []
+    assert r["eak"]["kaynak"] == beklenen_kaynak and r["eak_kaynak_uyarisi"] is None and r["uyarilar"] == [kg.EAK_GECE_KONUM_YOK_NOTU]   # yalnız konum notu
     kaynak["olay"] = {12: {"toplam_kw": 1000.0, "gerekce": {"dissal": 1000.0}}}
     r2 = kgup_service.uret("t", _plant(**ek), GUN)
-    assert r2["eak"]["kaynak"] == beklenen_kaynak + "+olay" and r2["eak_kaynak_uyarisi"] is None and r2["uyarilar"] == []
+    assert r2["eak"]["kaynak"] == beklenen_kaynak + "+olay" and r2["eak_kaynak_uyarisi"] is None and r2["uyarilar"] == [kg.EAK_GECE_KONUM_YOK_NOTU]
+    # 01.01.2027 — konumu olan santralde konum notu yok; gece saatlerinde EAK 0, olayın düşürdüğü gündüz saati ve günün EAK bilgisi aynı
+    r3 = kgup_service.uret("t", _plant(lat=37.87, lon=32.49, **ek), GUN)
+    assert r3["uyarilar"] == [] and r3["eak_gece"]["uygulandi"] is True and r3["eak"] == r2["eak"] and r3["csv"] == r2["csv"]
+    assert [x["eak_mw"] for x in r3["satirlar"]] == [0.0] * 7 + [x["eak_mw"] for x in r2["satirlar"]][7:18] + [0.0] * 6
 
 
 # ---- TT-202: engelleme açık -----------------------------------------------------------------------------------------------
@@ -169,7 +175,16 @@ def test_api_ayar_kapali_dosyalar_iner_onizleme_uyariyi_tasir(istemci):
     j = c.get(f"/v1/plants/{PLANT}/kgup?gun=2026-12-20&fmt=json").json()
     assert j["eak_kaynak_uyarisi"]["kod"] == "eak_kaynagi_kurulu_guc" and j["uyarilar"] == [j["eak_kaynak_uyarisi"]["metin"]] and "csv" not in j
     k = c.get(f"/v1/plants/{PLANT}/kgup?gun=2026-12-20&fmt=csv"); e = c.get(f"/v1/plants/{PLANT}/kgup?gun=2026-12-20&fmt=eak")
-    assert k.status_code == 200 and e.status_code == 200 and (_oz(k.content), _oz(e.content)) == TABAN_EAK10 and depo["arsiv"] == 2
+    assert k.status_code == 200 and e.status_code == 200 and _oz(k.content) == TABAN_EAK10[0] and depo["arsiv"] == 2          # KGÜP dosyası tabandaki gibi
+    # 01.01.2027 — bu santralin konumu var (37,87 K; 32,49 D): EAK dosyasında gece saatleri 0, kurulu gücün tamamı kaynak yetersizliği; gündüz tabandaki gibi.
+    # 20.12'de gün doğumu 08:01, batımı 17:33: 07:00 saati astronomik gece ama programı 1 MW → EAK korunur (program EAK'yi aşamaz kuralı bozulmaz)
+    satir = e.content.decode("utf-8").split("\r\n")
+    assert satir[1:8] == [f"{h},0,,10,,,," for h in range(7)] and satir[19:25] == [f"{h},0,,10,,,," for h in range(18, 24)]
+    assert satir[8:19] == [f"{h},10,,,,,," for h in range(7, 18)] and _oz(e.content) != TABAN_EAK10[1] and satir[25] == "" and len(satir) == 26
+    g = j["eak_gece"]
+    assert g == {"uygulandi": True, "saatler": [0, 1, 2, 3, 4, 5, 6, 18, 19, 20, 21, 22, 23], "programli_saatler": [7], "neden": None, "not": kg.EAK_GECE_NOTU}
+    assert "TEİAŞ teyidi yok" in g["not"] and "ürün varsayılanı" in g["not"]                       # kurum teyidi alınana kadar not yanıtta durur
+    assert [x["eak_mw"] for x in j["satirlar"]] == [0.0] * 7 + [10.0] * 11 + [0.0] * 6 and j["eak"] == {"eak_mw": 10.0, "kaynak": "kurulu_guc"}   # önizleme = dosya; günün EAK'si aynı
 
 
 def test_api_ayar_acik_422_ve_arsive_yazilmaz(istemci, monkeypatch):

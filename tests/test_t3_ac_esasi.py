@@ -61,9 +61,26 @@ def test_tt301_karar_kapaliyken_tabandaki_2_mw(kaynak):
     r = kgup_service.uret("t", _plant(params_json={"eak_kw": 10000}), GUN)
     assert _satir(r["eak_csv"], 12) == "12,10,,2,,,," and _satir(r["eak_csv"], 0) == "0,10,,2,,,,"          # taban: kurulu güç 12 − EAK 10
     assert r["eak_esas_guc"] == {"mw": 12.0, "kaynak": "dc_kurulu_guc", "ac_esasi": False} and r["eak"] == {"eak_mw": 10.0, "kaynak": "eak_alani"}
-    assert r["uyarilar"] == []
+    assert r["uyarilar"] == [kg.EAK_GECE_KONUM_YOK_NOTU]                                                       # 01.01.2027: konum yok → gece ayrımı yapılamadı, görünür
     taban = kg.program_uret(P, GUN.isoformat(), "SENTETIK-A", 12.0, eak_mw=10.0)                             # tabandaki çağrı: esas = DC
     assert r["eak_csv"] == kg.eak_csv_metni(taban.tablo, 12.0) and r["csv"] == kg.csv_metni(taban.tablo)
+    # 01.01.2027 — gece kuralı: konumu olan santralde (Konya, 37,87 K; 32,49 D; 20.12.2026 gün doğumu 08:01, batımı 17:33) gece saatlerinde EAK 0 ve
+    # kurulu gücün (12) tamamı kaynak yetersizliği; gündüz satırları tabandaki gibi. KGÜP dosyası, program, kırpma izi ve günün EAK bilgisi DEĞİŞMEZ.
+    g = kgup_service.uret("t", _plant(lat=37.87, lon=32.49, params_json={"eak_kw": 10000}), GUN)
+    gece = [0, 1, 2, 3, 4, 5, 6, 18, 19, 20, 21, 22, 23]
+    assert g["eak_gece"] == {"uygulandi": True, "saatler": gece, "programli_saatler": [7], "neden": None, "not": kg.EAK_GECE_NOTU} and g["uyarilar"] == []
+    assert [_satir(g["eak_csv"], h) for h in gece] == [f"{h},0,,12,,,," for h in gece]
+    assert [_satir(g["eak_csv"], h) for h in range(7, 18)] == [_satir(r["eak_csv"], h) for h in range(7, 18)] == [f"{h},10,,2,,,," for h in range(7, 18)]
+    assert _satir(g["eak_csv"], 7) == "7,10,,2,,,,"                                   # 07:00 astronomik gece ama programı 1 MW: EAK korunur (KGÜP ≤ EAK bozulmaz)
+    assert g["csv"] == r["csv"] and g["sha256"] == r["sha256"] and g["toplam_mwh"] == r["toplam_mwh"] and g["kirpmalar"] == r["kirpmalar"] == []
+    assert [x["kgup_mwh"] for x in g["satirlar"]] == [x["kgup_mwh"] for x in r["satirlar"]] and g["eak"] == r["eak"] and g["eak_esas_guc"] == r["eak_esas_guc"]
+    assert [x["eak_mw"] for x in g["satirlar"]] == [0.0] * 7 + [10.0] * 11 + [0.0] * 6 and all(x["eak_mw"] == x["eak_mwh"] for x in g["satirlar"])
+    assert g["eak_sha256"] == hashlib.sha256(g["eak_csv"].encode("utf-8")).hexdigest() != r["eak_sha256"]
+    assert all(x["kgup_mwh"] <= x["eak_mw"] for x in g["satirlar"])                   # program hiçbir saatte EAK'yi aşmaz
+    # yaz gündönümü: aynı santralde gece kısa (05:28–20:15) → yalnız 00–04 ve 21–23 sıfır; öbür gün kış listesiyle aynı hesap, tahminden bağımsız
+    assert kgup_service.eak_gece(_plant(lat=37.87, lon=32.49), date(2027, 6, 21)) == [0, 1, 2, 3, 4, 21, 22, 23]
+    assert kgup_service.eak_gece(_plant(lat=37.87, lon=32.49), GUN) == [0, 1, 2, 3, 4, 5, 6, 7, 18, 19, 20, 21, 22, 23] and kgup_service.eak_gece(_plant(), GUN) is None
+    assert kgup_service.eak_etkin(_plant(lat=37.87, lon=32.49, params_json={"eak_kw": 10000}), GUN) == {"eak_mw": 10.0, "kaynak": "eak_alani"}   # günün değeri aynı
 
 
 def test_tt301_karar_acikken_kaynak_yetersizligi_bos(kaynak, monkeypatch):
@@ -71,7 +88,10 @@ def test_tt301_karar_acikken_kaynak_yetersizligi_bos(kaynak, monkeypatch):
     monkeypatch.setenv(AYAR, "1")
     r = kgup_service.uret("t", _plant(params_json={"eak_kw": 10000}), GUN)
     assert all(h.split(",")[3] == "" for h in r["eak_csv"].splitlines()[1:]) and _satir(r["eak_csv"], 12) == "12,10,,,,,,"
-    assert r["eak_esas_guc"] == {"mw": 10.0, "kaynak": "ac_tavani", "ac_esasi": True} and r["uyarilar"] == []
+    assert r["eak_esas_guc"] == {"mw": 10.0, "kaynak": "ac_tavani", "ac_esasi": True} and r["uyarilar"] == [kg.EAK_GECE_KONUM_YOK_NOTU]
+    # 01.01.2027 — gece kuralı AC esasıyla: gece satırında esas gücün (AC 10) tamamı kaynak yetersizliği; gündüz satırında fark yok
+    g = kgup_service.uret("t", _plant(lat=37.87, lon=32.49, params_json={"eak_kw": 10000}), GUN)
+    assert _satir(g["eak_csv"], 0) == "0,0,,10,,,," and _satir(g["eak_csv"], 23) == "23,0,,10,,,," and _satir(g["eak_csv"], 12) == "12,10,,,,,," and g["uyarilar"] == []
     assert r["csv"] == kapali["csv"] and r["sha256"] == kapali["sha256"] and r["satirlar"] == kapali["satirlar"]   # KGÜP dosyası ve program iki durumda aynı
     assert r["eak_sha256"] != kapali["eak_sha256"] and r["eak_sha256"] == hashlib.sha256(r["eak_csv"].encode("utf-8")).hexdigest()
 
@@ -91,26 +111,32 @@ def test_tt301_acikken_olay_gerekcesi_ac_esasina_gore_paylasir(kaynak, monkeypat
     monkeypatch.setenv(AYAR, "1")
     acik = kgup_service.uret("t", _plant(params_json={"eak_kw": 10000}), GUN)
     assert _satir(acik["eak_csv"], 12) == "12,8,,,,,2," and acik["eak"]["kaynak"] == "eak_alani+olay"   # AC 10 − EAK 8 = 2 → tamamı olay gerekçesinde
+    # 01.01.2027 — gece saatindeki olay: EAK 0; olayın payı kendi gerekçe sütununda, kalanı kaynak yetersizliği (toplam = esas güç)
+    kaynak["olay"] = {2: {"toplam_kw": 2000.0, "gerekce": {"dissal": 2000.0}}, 12: {"toplam_kw": 2000.0, "gerekce": {"dissal": 2000.0}}}
+    monkeypatch.setenv(AYAR, "0")
+    g = kgup_service.uret("t", _plant(lat=37.87, lon=32.49, params_json={"eak_kw": 10000}), GUN)
+    assert _satir(g["eak_csv"], 2) == "2,0,,10,,,2," and _satir(g["eak_csv"], 3) == "3,0,,12,,,," and _satir(g["eak_csv"], 12) == "12,8,,2,,,2,"
+    assert g["eak"]["kaynak"] == "eak_alani+olay" and g["satirlar"][2]["eak_mw"] == 0.0 and g["satirlar"][12]["eak_mw"] == 8.0
 
 
 def test_acikken_ac_siniri_yoksa_esas_dc_ve_not_gorunur(kaynak, monkeypatch):
     monkeypatch.setenv(AYAR, "1")
     r = kgup_service.uret("t", _plant(ac_limit_kw=None, params_json={"eak_kw": 10000}), GUN)
     assert r["eak_esas_guc"] == {"mw": 12.0, "kaynak": "dc_kurulu_guc", "ac_esasi": True} and _satir(r["eak_csv"], 12) == "12,10,,2,,,,"
-    assert r["uyarilar"] == ["AC sınırı tanımlı değil; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç)."]
+    assert r["uyarilar"] == ["AC sınırı tanımlı değil; EAK dosyasındaki eksik kapasite kurulu DC güce göre hesaplandı (kapasite kaynağı DC güç).", kg.EAK_GECE_KONUM_YOK_NOTU]
 
 
 # ---- TT-302: AC 10, EAK alanı 11 -------------------------------------------------------------------------------------------
 def test_tt302_karar_kapaliyken_11_acikken_10_ve_gorunur_neden(kaynak, monkeypatch):
     p = _plant(params_json={"eak_kw": 11000})
     kapali = kgup_service.uret("t", p, GUN)
-    assert kapali["eak"] == {"eak_mw": 11.0, "kaynak": "eak_alani"} and kapali["satirlar"][12]["eak_mw"] == 11.0 and kapali["uyarilar"] == []
+    assert kapali["eak"] == {"eak_mw": 11.0, "kaynak": "eak_alani"} and kapali["satirlar"][12]["eak_mw"] == 11.0 and kapali["uyarilar"] == [kg.EAK_GECE_KONUM_YOK_NOTU]
     assert _satir(kapali["eak_csv"], 12) == "12,11,,1,,,,"
     monkeypatch.setenv(AYAR, "1")
     acik = kgup_service.uret("t", p, GUN)
     assert acik["eak"] == {"eak_mw": 10.0, "kaynak": "eak_alani", "sinirlandi": {"istenen_mw": 11.0, "sinir_mw": 10.0, "neden": "ac_tavani"}}
     assert acik["satirlar"][12]["eak_mw"] == 10.0 and _satir(acik["eak_csv"], 12) == "12,10,,,,,,"
-    assert acik["uyarilar"] == ["EAK alanı (11 MW) AC sınırının (10 MW) üstünde; EAK 10 MW ile sınırlandı (AC esası)."]
+    assert acik["uyarilar"] == ["EAK alanı (11 MW) AC sınırının (10 MW) üstünde; EAK 10 MW ile sınırlandı (AC esası).", kg.EAK_GECE_KONUM_YOK_NOTU]
     assert acik["csv"] == kapali["csv"]                                              # program 8 MW iki sınırın da altında: KGÜP dosyası aynı
 
 
