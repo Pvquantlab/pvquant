@@ -28,7 +28,7 @@ KUNYE: dict[str, tuple[str, str]] = {
     "OLCUM": ("Ölçüm Sist. Yön.", "Elektrik Piyasası Ölçüm Sistemleri Yönetmeliği, RG 28.12.2023-32413; değişiklikler RG 07.06.2024-32569, 25.09.2024-32673, "
                                   "21.12.2024-32759, 21.01.2026-33144"),
     "AFL_UE": ("AFL U&E", "GÖP ve DGP'de Asgari ve Azami Fiyat Limitlerinin Belirlenmesine İlişkin Usul ve Esaslar, Karar 5629-16, RG 21.06.2015-29393; "
-                          "Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213"),
+                          "Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213; Karar 15201 RG 31.12.2026-33477"),
     "TUE": ("Teminat U&E", "Teminat Usul ve Esasları, Karar 6282-3, RG 28.05.2016-29725; son değişiklik Karar 14954, RG 21.10.2026-33407"),
     "SEBEKE": ("Şebeke Yön.", "Elektrik Şebeke Yönetmeliği, RG 28.05.2014-29013 (mükerrer); son değişiklik RG 29.12.2025-33122"),
     "TOPLAYICI": ("Toplayıcılık Yön.", "Elektrik Piyasasında Toplayıcılık Faaliyeti Yönetmeliği, RG 17.12.2024-32755; değişiklik RG 29.12.2025-33122"),

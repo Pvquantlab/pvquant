@@ -1,14 +1,14 @@
 {
  "aciklama": "Tum girdiler SENTETIKTIR. EDT isareti: arti = alacak, eksi = borc. Tolerans TL 0.01, MWh 1e-6.",
- "ortak": {"V": 100, "B": 100, "AFL": 4500, "kl": {"acik": {"k": 0.06, "l": 0.03}, "fazla": {"k": 0.03, "l": 0.06}, "dengede": {"k": 0.03, "l": 0.03}}},
+ "ortak": {"V": 100, "B": 100, "AFL": 7500, "kl": {"acik": {"k": 0.06, "l": 0.03}, "fazla": {"k": 0.03, "l": 0.06}, "dengede": {"k": 0.03, "l": 0.03}}},
  "edt": [
-  {"id": "S1", "edm": -10, "nptf": 4500, "smf": 4500, "yon": "acik",  "devam_2026": -50085.00, "metin_2027": -47700.00, "ayrisir": true},
+  {"id": "S1", "edm": -10, "nptf": 7500, "smf": 6000, "yon": "acik",  "devam_2026": -83475.00, "metin_2027": -79500.00, "ayrisir": true},
   {"id": "S2", "edm": 10,  "nptf": 50,   "smf": 0,    "yon": "fazla", "devam_2026": -1060.00,  "metin_2027": 0.00,      "ayrisir": true},
   {"id": "S3", "edm": 10,  "nptf": 2000, "smf": 1500, "yon": "fazla", "devam_2026": 14100.00,  "metin_2027": 14100.00,  "ayrisir": false},
   {"id": "S4", "edm": -10, "nptf": 50,   "smf": 20,   "yon": "fazla", "devam_2026": -1030.00,  "metin_2027": -515.00,   "ayrisir": true},
   {"id": "S5", "edm": -10, "nptf": 2000, "smf": 2400, "yon": "acik",  "devam_2026": -25440.00, "metin_2027": -25440.00, "ayrisir": false}
  ],
- "edt_toplam": {"devam_2026": {"alacak": 14100.00, "borc": 77615.00, "net": -63515.00}, "metin_2027": {"alacak": 14100.00, "borc": 73655.00, "net": -59555.00}, "fark_net": 3960.00, "ayrisan_saat": 3},
+ "edt_toplam": {"devam_2026": {"alacak": 14100.00, "borc": 111005.00, "net": -96905.00}, "metin_2027": {"alacak": 14100.00, "borc": 105455.00, "net": -91355.00}, "fark_net": 5550.00, "ayrisan_saat": 3},
  "dsg_ortak": {"program": 100, "nptf": 2000, "smf": 2400, "yon": "acik", "p_neg": 2544.00, "p_poz": 1940.00, "dagitim": "sapma"},
  "dsg": [
   {"id": "D1", "gerceklesen": {"A": 92, "B": 108},

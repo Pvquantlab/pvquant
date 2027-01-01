@@ -24,7 +24,7 @@ bulgular/08–14 — her kararı RG PDF'inden ikinci kez doğruladı, çelişkil
   - Karar 15046 (RG 05.12.2026-33451): DSG üye dengesizlik oranı ≤ %4,9 (1.1.2027'den) — 2027 oranı bu kararla kapandı (M2, 22.12.2026).
   - Karar 13869 (RG 18.10.2025-33051): DSG üyesi dengesizlik oranı ≤ %5 → bireysel miktar grup içinde (1.1.2026–31.12.2026); 2025: %10
     (DUY m.111(5), RG 17.12.2024 Md.24). m.111(5): oran «her yılın 1 Aralık tarihine kadar» Kurul kararıyla düşürülür (son tarih, karar günü değil).
-  - AFL zinciri `_AFL_ZINCIRI`: 1.7.2015'ten 4.4.2026'ya her halka RG karar PDF'iyle (Ç1: 1.9.2022 öncesi 600–4.000, formüllü aylar 563–1.745).
+  - AFL zinciri `_AFL_ZINCIRI`: 1.7.2015'ten 1.1.2027'ye her halka RG karar PDF'iyle (Ç1: 1.9.2022 öncesi 600–4.000, formüllü aylar 563–1.745).
   - RG 05.12.2026-33451: Geçici m.39 süresi 1/1/2029 (Md.4); Geçici m.40 — 15 dakikalık DGP 1/1/2028'den önce başlatılmaz (Md.5); m.111 (Md.2). (M3, 22.12.2026)
   - RG 21.1.2025-32789 Md.13 + Md.20(b): m.110(1)-(4) 1.1.2027'de değişir (tek EDT_f; V/B/AFL ve EDTA/EDTB yok; tek k/l; KÜPST 15 dk «ç»);
     30.10.2026'ya kadar ertelenmedi/değiştirilmedi, ama 33122/33405 aynı fıkraları sonradan yeniden yazdı ve tek k/l ile «ç» bazlı KÜPSM
@@ -58,7 +58,7 @@ DAYANAK_KUNYELERI = (
     'Karar 13869: EPDK Kurul Kararı 13869 (DSG üye dengesizlik oranı %5), RG 18.10.2025-33051; '
     "Karar 15046: EPDK Kurul Kararı 15046 (19.11.2026; DSG üye dengesizlik oranı %4,9, 1.1.2027'den), RG 05.12.2026-33451; "
     'Karar 13025: EPDK Kurul Kararı 13025 (KÜPST 2025), RG 17.12.2024-32755; '
-    "AFL U&E: GÖP ve DGP'de Asgari ve Azami Fiyat Limitlerinin Belirlenmesine İlişkin Usul ve Esaslar, Karar 5629-16, RG 21.06.2015-29393; Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213"
+    "AFL U&E: GÖP ve DGP'de Asgari ve Azami Fiyat Limitlerinin Belirlenmesine İlişkin Usul ve Esaslar, Karar 5629-16, RG 21.06.2015-29393; Karar 6851 RG 06.01.2017-29940; Karar 14459 RG 03.04.2026-33213; Karar 15201 RG 31.12.2026-33477"
 )
 
 IST = PIYASA_TZ   # v2.599: tek tanım pvquant.zaman
@@ -161,7 +161,7 @@ class Kural:
 # RG yürürlüğü yayım günü olan kararlarda (9598, 10489, 10978) EPİAŞ ertesi teslim gününden uyguladı. Formüllü dönem (7.10.2020–31.3.2022)
 # EPİAŞ aylık duyurularından (Wayback; PTF serisinden yeniden hesaplanmadı). 1.7.2015–31.12.2019: 2.000 (geçici 1(2)); 7.1.2017–28.2.2017 teslim
 # günleri 500 (Karar 6851; 03.11.2026 doğrulama arşivi DK-016 / 10_Uzlastirma_Dengesizlik Ç-1 — RG lafzı 6.1.2017 ve 1.3.2017 günleri açık, EPİAŞ
-# uygulama günü esas alındı); 2016 ve 2018–2019 ara kararı doğrulanmadı.
+# uygulama günü esas alındı); 2016 ve 2018–2019 ara kararı doğrulanmadı. 1.1.2027'den GÖP 7.500, DGP 6.000 (Karar 15201); zincir GÖP limitini taşır.
 _AFL_ZINCIRI: tuple[tuple[date, float, str], ...] = _sicil.afl_zinciri()   # v2.600 (F4-F): zincir kural sicilinden (kural_sicili._AFL_HAM); biçim geriye uyumlu
 
 
@@ -314,7 +314,7 @@ def parametre_cercevesi(index: pd.DatetimeIndex, segment: str | None = None, ari
             g26 = max(g, date(2026, 1, 1))
             e = edt_kurali(g26); kp = kupst_kurali(g26, segment, portfoy, luy_istisna)
             v = 100.0 if karsi_olgu == "2026_V100" else e.V
-            e = EdtKurali(e.rejim, e.k, e.l, v, e.B, afl(g), e.toplama,            # AFL o saatin gerçek tavanı (3.000/3.400/4.500)
+            e = EdtKurali(e.rejim, e.k, e.l, v, e.B, afl(g), e.toplama,            # AFL o saatin gerçek tavanı (3.000/3.400/4.500/7.500)
                           e.dayanak + ("; karşı-olgu: 2026 kuralı tüm döneme, V = 100" if karsi_olgu == "2026_V100" else "; karşı-olgu: 2026 kuralı tüm döneme"),
                           (e.surum.replace("V150", "V100") if karsi_olgu == "2026_V100" else e.surum) + "-karsi-olgu")
             r = Kural(r.tarih, r.segment, e, kp, r.dsg_esik, r.dsg_dayanak, r.belirsiz_2027)

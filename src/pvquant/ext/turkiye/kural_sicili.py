@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from functools import lru_cache
 
-SURUM = "2026-12-22-M3"   # M3 (P6-20261222-V2): Geçici m.40 (15 dk DGP en erken 1.1.2028); M2: DSG üye eşiği %4,9 (Karar 15046); önceki yayın sürümü 2026-11-12 (sha16 5d38266c1be520fa)
+SURUM = "2026-12-31-K15201"   # Karar 15201: AFL 1.1.2027'den 7.500 (GÖP; DGP 6.000); önceki yayın sürümü 2026-12-22-M3 (sha16 d00970ac9a65fe11); M3 (P6-20261222-V2): Geçici m.40 (15 dk DGP en erken 1.1.2028); M2: DSG üye eşiği %4,9 (Karar 15046); ondan önceki 2026-11-12 (sha16 5d38266c1be520fa)
 DOGRULAMA = ("dogrulandi", "cikarim", "yorum", "varsayim", "belirsiz", "dogrulanamadi")
 YONLER = ("acik", "fazla", "dengede")
 BASLANGIC = date(2000, 1, 1)   # «kapsam başı» — daha eski tarihler motorun son dalına düşer (eski davranış)
@@ -55,6 +55,9 @@ def _afl(bas: date, deger: float, dayanak: str, dogrulama: str, bit: date | None
 
 # ---- AFL zinciri (en yeni önce; her halka RG karar PDF'inden — 31.10.2026 araştırması bulgular/08.md §8.2; v2.532 DK-016) ------------------
 _AFL_HAM: tuple[tuple[date, float, str, str], ...] = (
+    # Sicildeki kayıtlarda ilk kez GÖP ve DGP limiti farklı. DUY m.110(2) AFL tanımı hangi piyasa olduğunu söylemez; PTF tavanı olan GÖP limiti alınır (yorum). DGP limiti
+    # alınsaydı PTF'nin 6.000–7.500 arasında olduğu saatlerde P(−) = 6.000·1,05·(1+k), PTF'nin altında kalabilirdi. GİP üst limiti ayrıca bu değerden (m.66/C(6)).
+    (date(2027, 1, 1), 7500.0, "Karar 15201 (RG 31.12.2026-33477; GÖP 7.500, DGP 6.000 TL/MWh; m.110'da GÖP limiti esas alındı, yorum)", "yorum"),
     (date(2026, 4, 4), 4500.0, "Karar 14459 (RG 3.4.2026-33213 s.47)", "dogrulandi"),
     (date(2025, 4, 5), 3400.0, "Karar 13423 (RG 5.4.2025-32861)", "dogrulandi"),
     (date(2024, 7, 1), 3000.0, "Karar 12716 (RG 29.6.2024-32587 s.26)", "dogrulandi"),

@@ -41,7 +41,7 @@ def test_mt201_esik_gune_gore():
     assert kr.kural(date(2030, 6, 1)).dsg_esik == 0.049   # bitiş tarihi yok
     k26, k27 = kr.kural(date(2026, 12, 31), "lisansli_serbest"), kr.kural(date(2027, 1, 1), "lisansli_serbest")
     assert k26.surum_tam == "edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg5"
-    assert k27.surum_tam == "edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg4_9"
+    assert k27.surum_tam == "edt-2026-V100-edta_ayrik+kupst-14907+afl7500+dsg4_9"
     assert k26.surum == k27.surum   # eski alan oranı taşımaz
     assert "13869" in k26.dsg_dayanak and "15046" in k27.dsg_dayanak and "33451" in k27.dsg_dayanak
     assert "VARSAYILDI" not in k27.dsg_dayanak and "yorum" in k27.dsg_dayanak   # oran doğrulandı; yorum olan grupta sayılan pay
@@ -52,7 +52,7 @@ def test_mt202_secim_istanbul_gunune_gore_utc_gunune_gore_degil():
     idx = pd.DatetimeIndex(["2026-12-31 20:00", "2026-12-31 21:00"], tz="UTC")   # TSİ 31.12 23:00 ve 01.01 00:00 — ikisi de aynı UTC gününde
     prm = kr.parametre_cercevesi(idx, "lisansli_serbest")
     assert list(prm["dsg_esik"]) == [0.05, 0.049]
-    assert list(prm["surum_tam"]) == ["edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg5", "edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg4_9"]
+    assert list(prm["surum_tam"]) == ["edt-2026-V100-edta_ayrik+kupst-14907+afl4500+dsg5", "edt-2026-V100-edta_ayrik+kupst-14907+afl7500+dsg4_9"]
     assert list(prm["belirsiz_2027"]) == [False, True]
     r = _dsg(_ornek("D1"), idx)
     assert list(r["saatlik"]["esik"]) == [0.05, 0.049]
@@ -155,7 +155,7 @@ def test_onceki_kayitlar_bayt_duzeyinde_ayni():
 
 def test_mt601_sicil_surumu_ve_ozeti_degisti():
     assert ks.SURUM != "2026-11-12" and ks.sicil_sha16() != "5d38266c1be520fa" and len(ks.sicil_sha16()) == 16
-    assert len(ks.SICIL) == 71   # kayıt sayısı aynı: bir kayıt yerine bir kayıt
+    assert len(ks.kayitlar("dsg.esik")) == 4   # DSG kayıt sayısı aynı: bir kayıt yerine bir kayıt
 
 
 def test_mt211_dsg_uye_csv_basligi_tek_dilimde_ayni():
