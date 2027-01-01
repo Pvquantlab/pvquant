@@ -74,7 +74,7 @@ const KURAL_KOSULU: Record<string, (e: Record<string, number>) => string> = {
   pr_dustu: (e) => `30 günlük performans oranı eşiğin (${yuzdeTr((e.pr_esik ?? 0.7) * 100, 0)}) altına düşünce. Kontrol: her gece 07:00`,
   clipping_orani_yuksek: (e) => `Son 7 günde kırpılan saatlerin payı eşiği (${yuzdeTr((e.clipping_esik ?? 0.15) * 100, 0)}) aşınca. Kontrol: her gece 07:00`,
   kullanilabilirlik_dustu: (e) => `Son 30 günün teknik kullanılabilirliği eşiğin (${yuzdeTr((e.kullanilabilirlik_esik ?? 0.97) * 100, 0)}) altında kalınca. Kontrol: her gece 07:00`,
-  kgup_teslim_gecikti: () => "Yarının programı için 15:30'dan önce verilmiş tahmin yoksa kritik; tahmin var ama TPYS'ye bildirilen dosya yüklenmemişse uyarı. Kontrol: her gün 15:35",
+  kgup_teslim_gecikti: () => "Yarının programı için 15:00'a kadar verilmiş tahmin yoksa kritik; tahmin var ama TPYS'ye bildirilen dosya yüklenmemişse uyarı. Kontrol: her gün 15:00, bildirim saati 15:30'da kapanmadan önce",
   kgup_revizyon_onerisi: (e) => `Bugünün programı güncel beklentiden eşik (${yuzdeTr((e.revizyon_esik ?? 0.10) * 100, 0)}) kadar sapınca ve o saatin revizyon süresi geçmediyse. Kontrol: 07:10–18:10 arası saat başı`,
   dengesizlik_asimi: (e) => `Son 30 günün dengesizlik maliyeti gelire oranla eşiği (${yuzdeTr((e.dengesizlik_esik ?? 0.03) * 100, 0)}) aşınca. Kontrol: her gece 07:00`,
   ptf_dusuk_saat: (e) => (e.ptf_esik_tl_mwh ?? 0) <= 0

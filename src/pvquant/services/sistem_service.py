@@ -39,7 +39,7 @@ KUNYE_ALANLARI = ("spec_json", "nwp_kosu_zamani", "nwp_bilesenler_json", "yazili
 IZLENEN_ISLER = (
     ("gun_ici_tahmin", 30, "gün içi", True),            # ayar (gun_ici_guncelleme) kapalıysa beklenmez
     ("kgup_revizyon_kontrol", 30, "gün içi", True),     # 07:10–18:10 TSİ saat başı
-    ("kgup_teslim_kontrol", 36, "günlük", True),        # 15:35 TSİ
+    ("kgup_teslim_kontrol", 36, "günlük", True),        # 15:00 TSİ (01.01.2027: bildirim saati 15:30'da kapanmadan önce; eski 15:35)
     ("iletisim_kontrol", 3, "gün içi", True),           # 01.11 v2.519 (P7a): her saat :50
     ("ptf_kontrol", 36, "günlük", True),                # 01.11 v2.519 (P7a): 14:40 TSİ
     ("teminat_hatirlatma", 36, "günlük", True),         # 01.11 v2.519 (P7a): 10:15 TSİ (hafta sonu da iz bırakır, kural içeride atlar)

@@ -21,6 +21,7 @@ from pvquant.services import (
     plant_service,
 )
 from pvquant.services import kalite_sozlugu as _ks  # v2.598 (F4-C): flag süzgeci tek sözlükten
+from pvquant.services.alarm_service import KGUP_KONTROL_UTC  # 01.01.2027: saat tek kaynaktan
 from pvquant.services.alarm_service import hatirlatma_avans as alarm_avans
 from pvquant.services.alarm_service import hatirlatma_teminat as alarm_teminat
 from pvquant.services.alarm_service import iletisim_kontrol as alarm_iletisim  # v2.519 (P7a)
@@ -1374,7 +1375,9 @@ if __name__ == "__main__":
     sch.add_job(_logla_tek("gece_portfoy", gece_portfoy),   # v2.593 (Faz 3 F3-F): 04:05 TSİ, finansal etkiden sonra; küresel (kiracı × portföy), yalnız ekleme
                 "cron", hour=(cfg.worker_hour_skill + 1) % 24, minute=5)
     sch.add_job(_logla("alarm", alarm_tara), "cron", hour=cfg.worker_hour_alarm, minute=0)
-    sch.add_job(_logla("kgup_teslim_kontrol", alarm_kgup_kontrol), "cron", hour=12, minute=35)   # 29.10: 15:35 TSİ (Türkiye UTC+3 sabit) — KGÜP gecikti kuralı
+    # 29.10: KGÜP gecikti kuralı 15:35 TSİ'de (kapanıştan sonra) koşuyordu. 01.01.2027: 12:00 UTC = 15:00 TSİ (Türkiye UTC+3 sabit) — bildirim saati
+    # 15:30'da kapanmadan 30 dk önce; gün öncesi PTF (14:35), düşük fiyat (14:40) ve avans (14:45) işlerinden sonra, :10 / :50 / :55 işleriyle çakışmaz
+    sch.add_job(_logla("kgup_teslim_kontrol", alarm_kgup_kontrol), "cron", hour=KGUP_KONTROL_UTC[0], minute=KGUP_KONTROL_UTC[1])
     sch.add_job(_logla("kgup_revizyon_kontrol", alarm_kgup_revizyon), "cron", hour="4-15", minute=10)   # 30.10 v2.507 (F-10): gündüz saat başı +10 (07:10–18:10 TSİ)
     # 01.11 v2.519 (P7a): kural bazlı sıklık — iletişim kesintisi her saat (:50), teminat 07:15 UTC (10:15 TSİ) ve avans 11:45 UTC (14:45 TSİ)
     # iş günü hatırlatmaları, PTF düşük saat 11:40 UTC (gün öncesi PTF işinden 5 dk sonra); takvim son tarihleri gece alarm taramasında
