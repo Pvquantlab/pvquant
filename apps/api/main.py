@@ -424,12 +424,15 @@ def login(request: Request, g: GirisIstek):
     try:
         r = auth_service.giris(g.email, g.sifre, g.kod)
     except auth_service.KiraciAskida:
-        _denetim.kaydet("musteri", "giris_basarisiz", aktor_eposta=g.email.lower(), tenant_id=auth_service.eposta_kiracisi(g.email),
+        kiraci = auth_service.eposta_kiracisi(g.email)
+        _denetim.kaydet("musteri", "giris_basarisiz", aktor_eposta=_denetim.iz_epostasi(g.email, kiraci is not None), tenant_id=kiraci,
                         ip=request.client.host if request.client else None, ayrinti={"neden": "kiraci_askida"})   # Faz 0 (21.11, QA notu): askıdaki kiracı denemesi de izde
         raise HTTPException(403, "hesap askıda")   # 24.10 Faz 0: kiracı status != active
     if r is None:
         # Faz 0 P0-08 (20.11, F9-E03): müşteri başarısız girişi de izlenir (parola/kod yazılmaz; yanıt değişmez: «hatali» 401)
-        _denetim.kaydet("musteri", "giris_basarisiz", aktor_eposta=g.email.lower(), tenant_id=auth_service.eposta_kiracisi(g.email),
+        # Sıra 06 (01.01.2027): adres sistemde kayıtlı değilse ize DÜZ yazılmaz — anahtarlı özeti yazılır (kayitsiz:…)
+        kiraci = auth_service.eposta_kiracisi(g.email)
+        _denetim.kaydet("musteri", "giris_basarisiz", aktor_eposta=_denetim.iz_epostasi(g.email, kiraci is not None), tenant_id=kiraci,
                         ip=request.client.host if request.client else None, ayrinti={"ikinci_adim_denendi": bool(g.kod)})
         raise HTTPException(401, "hatali")
     # v2.338: parola doğru ama 2FA kodu gerekiyor — token YOK, istemci kod ister.
@@ -1371,6 +1374,81 @@ def takim_iki_adim_sifirla(uye_id: str, claims=Depends(yonetici_yetkisi())):
         raise HTTPException(404, "üye yok")
     _denetim.kaydet("musteri", "takim_iki_adim_sifirla", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="user", nesne_id=uye_id)
     return {"tamam": True}
+
+
+# ---------------- Sıra 06 (01.01.2027): KVKK — anonimleştirme, kişisel veri dışa aktarma, aydınlatma onayı ----------------
+@app.post("/v1/takim/{uye_id}/anonimlestir", tags=["Yönetim"])
+def takim_anonimlestir(uye_id: str, claims=Depends(yonetici_yetkisi())):
+    """Üyeyi ANONİMLEŞTİRİR (geri alınamaz; kalıcı silme değildir): e-posta `silindi-<id>@anonim.invalid`, parola rastgele, iki adım boş,
+    hesap pasif, açık oturumlar düşer; kurtarma kodları, sıfırlama jetonları ve grup üyelikleri silinir; alarm / rapor alıcı listelerinden ve
+    denetim izinden adresi çıkar. Kullanıcı kimliği ve operasyonel kayıtlar korunur. Son etkin yönetici anonimleştirilemez (422).
+    İz `kullanici_anonimlestir`: yalnız sayılar — e-posta ve IP yazılmaz."""
+    from pvquant.services import kvkk_service
+    try:
+        y = kvkk_service.anonimlestir(claims["tenant_id"], uye_id)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if y is None:
+        raise HTTPException(404, "üye yok")
+    _denetim.kaydet("musteri", "kullanici_anonimlestir", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="user", nesne_id=y["id"],
+                    ayrinti={"maskelenen": y["maskelenen"]})   # IP bilerek yok: kişi kendi hesabını anonimleştirdiyse iz yeni IP taşımasın
+    return y
+
+
+class KvkkOnayIstek(BaseModel):
+    metin_surumu: str
+    metin_sha256: str
+
+
+@app.get("/v1/kvkk/onay-durumu", tags=["KVKK"])
+def kvkk_onay_durumu(metin: bool = False, claims=Depends(gecerli_kullanici)):
+    """Güncel aydınlatma metni sürümü, metnin yayımlanıp yayımlanmadığı, kullanıcının onayı ve zorunluluk durumu. `metin=1` ile metnin
+    kendisi de döner. Kayıt «bilgilendirildim» kaydıdır; açık rıza değildir."""
+    from pvquant.services import kvkk_service
+    y = kvkk_service.onay_durumu(claims["tenant_id"], claims["sub"], metin_dahil=metin)
+    if claims.get("temsil"):   # görüntüleme oturumu bir kullanıcı değildir: onay kapısına tabi olmaz, onay da veremez (POST salt okunur kapısında düşer)
+        y["zorunlu"] = False
+        y["onay_gerekli"] = False
+    return y
+
+
+@app.post("/v1/kvkk/onay", tags=["KVKK"])
+def kvkk_onay(p: KvkkOnayIstek, request: Request, response: Response, claims=Depends(gecerli_kullanici)):
+    """Kullanıcının KENDİ aydınlatma onayı (her rol). Sürüm ve özet sunucudaki güncel metinle uyuşmalıdır; metin yayımlanmadıysa ya da
+    uyuşmazsa 409. Aynı sürüm ikinci kez onaylanırsa yeni kayıt açılmaz (200); ilk kayıt 201."""
+    from pvquant.services import kvkk_service
+    try:
+        y = kvkk_service.onay_kaydet(claims["tenant_id"], claims["sub"], p.metin_surumu, p.metin_sha256,
+                                    ip=request.client.host if request.client else None)
+    except kvkk_service.OnayHatasi as e:
+        raise HTTPException(409, str(e))
+    if y is None:
+        raise HTTPException(404, "kullanıcı yok")
+    if y["yeni"]:
+        response.status_code = 201
+        _denetim.kaydet("musteri", "kvkk_onay", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="user", nesne_id=claims["sub"],
+                        ayrinti={"tur": y["tur"], "surum": y["surum"], "sha256": y["sha256"]})   # IP yalnız kvkk_onay satırında
+    return y
+
+
+@app.get("/v1/kvkk/disa-aktar", tags=["KVKK"])
+def kvkk_disa_aktar(request: Request, response: Response, kullanici_id: str | None = None, claims=Depends(gecerli_kullanici)):
+    """Kişisel veri paketi (JSON). Her kullanıcı KENDİ verisini indirir; `kullanici_id` ile kiracı içindeki başka bir kullanıcının paketi
+    yalnız Yönetici rolüne açıktır (başka kiracının kullanıcısı 404). Parola özeti, iki adım sırrı, kurtarma / sıfırlama özetleri, API /
+    webhook / bulut sırları, başka kullanıcı ve personel verisi ile santral üretim verisi pakete girmez (`meta.haric`)."""
+    from pvquant.services import kvkk_service
+    hedef = kullanici_id or claims["sub"]
+    kendi = str(hedef) == str(claims["sub"])
+    if not kendi and claims["role"] != "admin":
+        raise HTTPException(403, "başka bir kullanıcının verisi için Yönetici rolü gerekir")
+    paylasimli_sinir(request, f"kvkk_disa:{claims['sub']}", 30, 3600)
+    y = kvkk_service.disa_aktar(claims["tenant_id"], hedef)
+    if y is None:
+        raise HTTPException(404, "kullanıcı yok")
+    _denetim.kaydet("musteri", "kvkk_disa_aktar", aktor_id=claims["sub"], tenant_id=claims["tenant_id"], nesne_tur="user", nesne_id=y["hesap"]["id"],
+                    ayrinti={"kendi": kendi})
+    response.headers["Cache-Control"] = "no-store"
+    return y
 
 
 @app.post("/v1/parola")

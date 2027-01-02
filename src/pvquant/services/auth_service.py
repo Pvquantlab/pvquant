@@ -194,6 +194,20 @@ def kullanici_ekle(tenant_id, email: str, role: str) -> dict:
     return {"id": str(uid), "email": email, "rol": role, "gecici_parola": gecici}
 
 
+# ---------------- Sıra 06 (01.01.2027): anonimleştirilmiş hesap ----------------
+ANONIM_ALAN = "anonim.invalid"   # .invalid (RFC 2606): bu adrese posta ASLA teslim edilemez
+
+
+def anonim_eposta(user_id) -> str:
+    """Anonimleştirilen hesabın e-posta yerine taşıdığı değer: `silindi-<id>@anonim.invalid` (benzersizlik kısıtı korunur; göç v2696'nın
+    `kvkk_kisi_maskele` işlevi aynı biçimi arar — değişirse ikisi birlikte değişir)."""
+    return f"silindi-{user_id}@{ANONIM_ALAN}"
+
+
+def anonim_mi(user_id, email) -> bool:
+    return (email or "") == anonim_eposta(str(user_id))
+
+
 def _etkin_admin_sayisi(s, tenant_id) -> int:
     return int(s.execute(text(
         "SELECT count(*) FROM users WHERE tenant_id=:t AND role='admin' AND aktif"), {"t": tenant_id}).scalar())
@@ -204,10 +218,12 @@ def kullanici_guncelle(tenant_id, user_id, rol: str | None = None, aktif: bool |
     if rol is not None and rol not in ROLLER:
         raise ValueError(f"rol: {ROLLER}")
     with sistem_baglami() as s:
-        r = s.execute(text("SELECT role, aktif FROM users WHERE id=:i AND tenant_id=:t"),
+        r = s.execute(text("SELECT role, aktif, email FROM users WHERE id=:i AND tenant_id=:t"),
                       {"i": user_id, "t": tenant_id}).first()
         if r is None:
             return False
+        if anonim_mi(user_id, r.email):   # Sıra 06: anonim hesap geri açılamaz, rolü değiştirilemez (kimlik artık bir kişiye ait değil)
+            raise ValueError("anonimleştirilmiş hesap değiştirilemez")
         dusuruyor = r.role == "admin" and r.aktif and (
             (rol is not None and rol != "admin") or (aktif is not None and not aktif))
         if dusuruyor and _etkin_admin_sayisi(s, tenant_id) <= 1:

@@ -68,6 +68,9 @@ export const SOZLUK = {
     // 16.11 — müşteri denetim izi de bu sözlüğü kullanır (önce ham kod gösteriyordu); canlı izde ve kaydet çağrılarında görülen eksik kodlar
     abonelik_uyari: "Plan sınırı uyarısı", basvuru: "Başvuru alındı", doviz_kuru: "Döviz kuru", santral_guncelle: "Santral güncellendi",
     santral_kunye: "Santral bilgileri güncellendi", paylasim: "Veri paylaşımı",
+    /* Sıra 06 (01.01.2027) — kişisel veri işlemleri ve başvuru saklama (arka uç izleri; ekranları ayrı iş) */
+    kullanici_anonimlestir: "Kullanıcı anonimleştirildi", kvkk_disa_aktar: "Kişisel veri dışa aktarıldı", kvkk_onay: "Aydınlatma metni onaylandı",
+    basvuru_sil: "Başvuru silindi", basvuru_temizlik: "Başvuru saklama temizliği",
   } as Record<string, string>,
 } as const;
 

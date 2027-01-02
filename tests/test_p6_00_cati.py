@@ -142,7 +142,8 @@ def test_goc_v2695_ana_zincirde_tek_bas_ve_eklemeli():
     assert 'revision = "v2695_p6_portfoy_aday"' in y and 'down_revision = "v2694_santral_kunye_devreye_alma"' in y
     # varsayılan yapılandırma göçü görür: ana zincirin tek başı v2695 (önceki baş v2694 onun atası)
     sd = ScriptDirectory.from_config(Config(str(KOK / "alembic.ini")))
-    assert sd.get_heads() == ["v2695_p6_portfoy_aday"]
+    assert sd.get_heads() == ["v2696_kvkk_sira06"]   # 01.01.2027 Sıra 06: KVKK göçü P6 göçünün üstünde (P6 göçünün kendisi değişmedi)
+    assert sd.get_revision("v2696_kvkk_sira06").down_revision == "v2695_p6_portfoy_aday"
     assert sd.get_revision("v2695_p6_portfoy_aday").down_revision == "v2694_santral_kunye_devreye_alma"
     # yalnız ekleme: mevcut tabloyu değiştiren ya da silen ifade yok
     ust = y.split("def downgrade")[0]
@@ -171,4 +172,4 @@ def test_db_aday_goc_rls_politika_yetki_ve_tetikleyiciler():
         assert s.execute(text("SELECT count(*) FROM information_schema.columns WHERE table_name IN ('plants','portfoy','portfoy_uyelik','webhooks','tenants') AND column_name LIKE 'p6%'")).scalar() == 0
         idx = {x[0] for x in s.execute(text("SELECT indexname FROM pg_indexes WHERE tablename LIKE 'p6_%'"))}
         assert {"p6_erisim_izni_tek_acik", "p6_aktarim_tek_onay", "p6_program_kaydi_tek_dosya", "p6_webhook_teslim_kuyruk"} <= idx
-        assert s.execute(text("SELECT version_num FROM alembic_version")).scalar() == "v2695_p6_portfoy_aday"
+        assert s.execute(text("SELECT version_num FROM alembic_version")).scalar() == "v2696_kvkk_sira06"   # 01.01.2027 Sıra 06: baş göç
