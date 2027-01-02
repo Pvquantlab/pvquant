@@ -405,7 +405,9 @@ def kullanici_anonimlestir(uid: str, p: AnonimlestirIstek, request: Request, c=D
     """Sıra 06 (01.01.2027) — ilgili kişi başvurusu: müşteri kullanıcısını ANONİMLEŞTİRİR (geri alınamaz; yalnız sahip ve yalnız parola +
     TOTP yeniden doğrulamasıyla: çalınmış jeton kimlik silemesin). Kural müşteri ucuyla aynıdır (`kvkk_service.anonimlestir`): kimlik ve
     operasyonel kayıtlar korunur, son etkin yönetici anonimleştirilemez. İzde anonimleştirilen kişinin e-postası YOKTUR (yalnız kimlik ve
-    sayılar). Personel hesapları bu ucun dışındadır."""
+    sayılar). Personel hesapları bu ucun dışındadır.
+    Müşteri ucundan TEK fark kapsamdır (02.01.2027, O1): `platform=True` — başvuru kaydındaki adres de maskelenir ve adres başka
+    kiracıların denetim izinde geçiyorsa orada da maskelenir. Müşteri ucu (kiracı yöneticisi) kendi kiracısının dışına yazdırmaz."""
     from pvquant.services import kvkk_service
     uid = _uuid(uid, "kullanıcı kimliği")
     _yeniden_dogrula(c, p.sifre, p.kod)
@@ -413,7 +415,7 @@ def kullanici_anonimlestir(uid: str, p: AnonimlestirIstek, request: Request, c=D
     if k is None:
         raise HTTPException(404, "kullanıcı yok")
     try:
-        y = kvkk_service.anonimlestir(k["tenant_id"], uid)
+        y = kvkk_service.anonimlestir(k["tenant_id"], uid, platform=True)
     except ValueError as e:
         raise _hata(e)
     if y is None:

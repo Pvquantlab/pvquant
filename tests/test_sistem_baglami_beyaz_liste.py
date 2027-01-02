@@ -47,7 +47,8 @@ DEVRALINAN = frozenset({
 GEREKCELI = {
     "src/pvquant/services/kvkk_service.py": (
         "Sıra 06 anonimleştirme: grup üyeliği silme (pvq_app'te DELETE yok) ve kvkk_kisi_maskele işlevi (EXECUTE yalnız pvq_api) kiracı "
-        "bağlamından çağrılamaz; tek işlemde koşması gerekir. Her ifade açık kiracı süzgeci taşır; dışa aktarma ve onay kiracı bağlamındadır."),
+        "bağlamından çağrılamaz; tek işlemde koşması gerekir. Kullanıcı önce kiracı süzgeciyle doğrulanır; müşteri yolu kiracının dışına "
+        "yazmaz, kiracı dışı maskeleme yalnız platform ucundadır (O1, 02.01.2027). Dışa aktarma ve onay kiracı bağlamındadır."),
 }
 SISTEM_BAGLAMI_IZINLI = {**dict.fromkeys(DEVRALINAN, "01.01.2027 öncesinden devralındı"), **GEREKCELI}
 

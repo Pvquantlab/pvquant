@@ -6,9 +6,11 @@ Kapsam: müşteri (kiracı) kullanıcıları. PVQuant personeli (`platform_kulla
   webhook sırrı, bulut kimlik bilgisi), başka kullanıcıların ve personelin verisi ile santral üretim verisi pakete GİRMEZ.
 - `anonimlestir`: kalıcı silme YOK. `users.id` ve ona bağlı operasyonel kayıtlar durur; kimlik kişiye bağlanamaz hâle gelir. Tek işlemde:
   e-posta `silindi-<id>@anonim.invalid`, parola rastgele, iki adım boş, `aktif=false`, `oturum_surumu+1`, son giriş boş; kurtarma kodları,
-  sıfırlama jetonları ve grup üyelikleri silinir; kiracının santrallerindeki alarm / rapor alıcı listelerinden adres çıkar; başvuru
-  kayıtlarındaki adres maskelenir; `denetim_izi` ve `kvkk_onay` SECURITY DEFINER `kvkk_kisi_maskele` ile maskelenir (göç v2696).
-  Sistem bağlamında koşar (grup üyeliği silme ve maskeleme işlevi yalnız pvq_api'ye açık); her ifade açık kiracı süzgeci taşır.
+  sıfırlama jetonları ve grup üyelikleri silinir; kiracının santrallerindeki alarm / rapor alıcı listelerinden adres çıkar;
+  `denetim_izi` ve `kvkk_onay` SECURITY DEFINER `kvkk_kisi_maskele` ile maskelenir (göç v2696).
+  Sistem bağlamında koşar (grup üyeliği silme ve maskeleme işlevi yalnız pvq_api'ye açık); kullanıcı önce kiracı süzgeciyle doğrulanır.
+  Müşteri ucu kiracının DIŞINA yazmaz (O1, 02.01.2027): maskeleme yalnız o kiracının izinde. Başvuru kaydındaki adresin ve öteki
+  kiracıların izinin maskelenmesi yalnız platform ucundadır (`platform=True`).
 - `onay_*`: aydınlatma «bilgilendirildim» kaydı (açık rıza değil). Sürüm ve özet `kvkk_metin` sicilinden; metin yayımlanmadıysa kayıt alınmaz.
 """
 from __future__ import annotations
@@ -132,9 +134,15 @@ def _alicidan_cikar(pj: dict, eposta: str) -> dict:
     return degisen
 
 
-def anonimlestir(tenant_id, user_id) -> dict | None:
+def anonimlestir(tenant_id, user_id, platform: bool = False) -> dict | None:
     """Kullanıcıyı anonimleştirir (tek işlem; yarıda kalmaz). Kullanıcı bu kiracıda yoksa None.
-    ValueError: son etkin yönetici (kiracı kilitlenmesin) ya da hesap zaten anonim. Dönen sözlükte e-posta YOKTUR (yalnız sayılar)."""
+    ValueError: son etkin yönetici (kiracı kilitlenmesin) ya da hesap zaten anonim. Dönen sözlükte e-posta YOKTUR (yalnız sayılar).
+
+    KAPSAM (02.01.2027, denetim bulgusu O1). Kiracı yöneticisi `POST /v1/takim` ile herhangi bir adresi ekibine ekleyebilir; bu yüzden
+    müşteri yolu (`platform=False`, varsayılan) kiracının DIŞINA yazmaz: `vitrin_basvurulari` güncellenmez (platform kaydıdır) ve
+    `kvkk_kisi_maskele` kiracı kimliğiyle çağrılır — yalnız bu kiracının `denetim_izi` satırları maskelenir; dönen `maskelenen`
+    sözlüğünde `basvuru` anahtarı BULUNMAZ. `platform=True` yalnız platform ucundan (sahip + yeniden doğrulama) gelir: başvuru
+    kaydındaki adres de maskelenir ve işlev kiracı süzgeci olmadan (platform çapı) çalışır."""
     uid, tid = _kimlik(user_id), _kimlik(tenant_id)
     if uid is None or tid is None:
         return None
@@ -174,8 +182,11 @@ def anonimlestir(tenant_id, user_id) -> dict | None:
                               {"j": json.dumps(degisen, ensure_ascii=False), "p": p["id"], "t": tid})
                     alici += 1
         sayi["alici_listesi_santral"] = alici
-        sayi["basvuru"] = s.execute(text("UPDATE vitrin_basvurulari SET eposta = :y WHERE lower(eposta) = :e"), {"y": yeni, "e": eski}).rowcount if eski else 0
-        sayi["denetim_izi"] = int(s.execute(text("SELECT kvkk_kisi_maskele(CAST(:u AS uuid), :e)"), {"u": uid, "e": eski}).scalar() or 0)
+        if platform:   # kiracı dışı yazma YALNIZ platform yolunda (O1): başvuru kaydı ve öteki kiracıların izi
+            sayi["basvuru"] = s.execute(text("UPDATE vitrin_basvurulari SET eposta = :y WHERE lower(eposta) = :e"),
+                                        {"y": yeni, "e": eski}).rowcount if eski else 0
+        sayi["denetim_izi"] = int(s.execute(text("SELECT kvkk_kisi_maskele(CAST(:u AS uuid), :e, CAST(:k AS uuid))"),
+                                            {"u": uid, "e": eski, "k": None if platform else tid}).scalar() or 0)
     auth_service.oturum_onbellegi_dusur(uid)   # açık jetonlar bu süreçte anında düşer (öteki işçilerde en geç ONBELLEK_SN)
     _onayli.discard((uid, kvkk_metin.GUNCEL_SURUM))
     return {"id": uid, "tamam": True, "maskelenen": sayi}

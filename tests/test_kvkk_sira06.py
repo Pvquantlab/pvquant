@@ -155,7 +155,8 @@ def test_goc_kvkk_onay_yalniz_ekleme_ve_maskeleme_islevi_yetkileri():
             assert yetki == {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": False, "TRUNCATE": False}, (rol, yetki)
         f = s.execute(text("SELECT prosecdef, proconfig FROM pg_proc WHERE proname = 'kvkk_kisi_maskele'")).first()
         assert f.prosecdef is True and "search_path=public" in (f.proconfig or [])
-        imza = "kvkk_kisi_maskele(uuid, text)"
+        imza = "kvkk_kisi_maskele(uuid, text, uuid)"                       # 02.01.2027 (O1): üçüncü bağımsız değişken = kiracı süzgeci
+        assert s.execute(text("SELECT count(*) FROM pg_proc WHERE proname = 'kvkk_kisi_maskele'")).scalar() == 1   # eski imza kalmadı
         assert s.execute(text("SELECT has_function_privilege('pvq_api', :f, 'EXECUTE')"), {"f": imza}).scalar() is True
         assert s.execute(text("SELECT has_function_privilege('pvq_app', :f, 'EXECUTE')"), {"f": imza}).scalar() is False
         assert s.execute(text("SELECT has_function_privilege('public', :f, 'EXECUTE')"), {"f": imza}).scalar() is False
@@ -326,7 +327,8 @@ def test_anonimlestir_kimlik_silinir_kayitlar_korunur(k):
     assert y.status_code == 200, y.text
     j = y.json()
     assert j["id"] == k["uye"] and j["tamam"] is True and k["uye_e"] not in y.text
-    assert j["maskelenen"] == {**j["maskelenen"], "kurtarma_kodu": 1, "sifirlama_jetonu": 1, "grup_uyeligi": 1, "alici_listesi_santral": 1, "basvuru": 1}
+    assert j["maskelenen"] == {**j["maskelenen"], "kurtarma_kodu": 1, "sifirlama_jetonu": 1, "grup_uyeligi": 1, "alici_listesi_santral": 1}
+    assert "basvuru" not in j["maskelenen"]                           # O1: müşteri ucu başvuru kaydına dokunmaz; anahtar yanıtta hiç yok
     maske = f"silindi-{k['uye']}@anonim.invalid"
     # 1) hesap satırı: kimlik durur, kişi gider
     u = _bir("SELECT email, pw_hash, totp_secret, totp_zarf, totp_aktif, totp_son_adim, aktif, oturum_surumu, last_login, role, tenant_id FROM users WHERE id = :u", u=k["uye"])
@@ -355,17 +357,18 @@ def test_anonimlestir_kimlik_silinir_kayitlar_korunur(k):
     assert ekle[0]["ayrinti"] == {"email": "<anonim>", "rol": "editor", "not": "Büyük harf: <anonim>"}
     assert ekle[0]["ip"] == "203.0.113.8"                                                             # yöneticinin kendi IP'si yöneticinin verisidir: dokunulmaz
     assert ekle[1]["ayrinti"] == {"email": "x" + k["uye_e"], "diger": k["uye_e"] + ".tr", "sahip": k["izl_e"]}   # benzer ama başka adresler aynen
-    assert _izler(k["b"], "paylasim_ekle")[0]["ayrinti"] == {"hedef_eposta": "<anonim>"}               # başka kiracının izindeki adres de maskelenir; satır durur
+    assert _izler(k["b"], "paylasim_ekle")[0]["ayrinti"] == {"hedef_eposta": k["uye_e"]}               # O1: başka kiracının izi müşteri ucundan DEĞİŞMEZ
     kalan = _bir("SELECT count(*) FROM denetim_izi d WHERE tenant_id = :t AND lower(coalesce(aktor_eposta, '')) = :e", t=k["a"], e=k["uye_e"])[0]
     assert kalan == 0
-    # 5) onay kaydı: satır durur, IP gider; başvurudaki adres maskelenir; paylaşım (operasyonel kayıt) durur
+    # 5) onay kaydı: satır durur, IP gider; başvuru kaydı (platform verisi) müşteri ucundan DEĞİŞMEZ (O1); paylaşım (operasyonel kayıt) durur
     assert tuple(_bir("SELECT metin_surumu, ip FROM kvkk_onay WHERE user_id = :u", u=k["uye"])) == ("v0.9-sinama", None)
-    assert _bir("SELECT eposta FROM vitrin_basvurulari WHERE santral_adi = :n", n=f"talep-{k['iz']}")[0] == maske
+    assert _bir("SELECT eposta FROM vitrin_basvurulari WHERE santral_adi = :n", n=f"talep-{k['iz']}")[0] == k["uye_e"]
     assert _bir("SELECT count(*) FROM paylasimlar WHERE olusturan = :u", u=k["uye"])[0] == 1
     # 6) işlemin kendi izi: e-posta ve IP yok
     iz = _izler(k["a"], "kullanici_anonimlestir")
     assert len(iz) == 1 and str(iz[0]["aktor_id"]) == k["yon"] and iz[0]["nesne_id"] == k["uye"] and iz[0]["aktor_eposta"] is None and iz[0]["ip"] is None
     assert k["uye_e"] not in json.dumps(iz[0]["ayrinti"]) and "@" not in json.dumps(iz[0]["ayrinti"])
+    assert "basvuru" not in iz[0]["ayrinti"]["maskelenen"]
     # 7) açık oturum düşer; eski adresle giriş yok; hesap geri açılamaz; ikinci kez anonimleştirilemez
     assert c.get("/v1/plants", headers=uye_jeton).status_code == 401
     assert au.giris(k["uye_e"], "herhangi-bir-parola") is None and au.eposta_kiracisi(k["uye_e"]) is None
@@ -419,6 +422,94 @@ def test_maskeleme_islevi_ic_kapisi(k):
     with pytest.raises(Exception, match="anonimlestirilmemis"):
         with sistem_baglami() as s:
             s.execute(text("SELECT kvkk_kisi_maskele(CAST(:u AS uuid), 'x@y.z')"), {"u": str(uuid.uuid4())})
+
+
+# ====================================================================================================== O1: kiracı dışına yazma
+def _kiraci_disi_iz_kur(k) -> dict:
+    """Denetim bulgusu O1 (02.01.2027) senaryosu. Hiçbir kiracıda kayıtlı OLMAYAN bir adres: B kiracısının izinde geçer (ayrıntıda ve
+    aktörsüz giriş denemesinde), kiracısız eski bir giriş denemesinde düz yazılıdır ve bir başvuru kaydı vardır. A'nın yöneticisi bu
+    adresi GERÇEK uçla (`POST /v1/takim`) ekibine ekler."""
+    adres = f"kurban.kisi+{k['iz']}@ornek.invalid"
+    kaydet = denetim_service.kaydet
+    assert kaydet("musteri", "paylasim_ekle", aktor_id=k["byon"], tenant_id=k["b"], nesne_tur="paylasim",
+                  ayrinti={"hedef_eposta": adres, "not": f"Yazışma: {adres.upper()}"}, ip="203.0.113.21")
+    assert kaydet("musteri", "giris_basarisiz", aktor_eposta=adres, tenant_id=k["b"], ayrinti={"ikinci_adim_denendi": False}, ip="198.51.100.21")
+    assert kaydet("musteri", "giris_basarisiz", aktor_eposta=adres, ayrinti={"sinama": f"sira06-{k['iz']}"}, ip="198.51.100.22")   # kiracısız (eski) satır
+    with sistem_baglami() as s:
+        s.execute(text("INSERT INTO vitrin_basvurulari(eposta, santral_adi, kaynak) VALUES(:e, :n, 'talep')"), {"e": adres, "n": f"kurban-{k['iz']}"})
+    c = TestClient(api_main.app)
+    y = c.post("/v1/takim", headers=_baslik(k["yon"], k["a"], "admin"), json={"email": adres, "rol": "viewer"})
+    assert y.status_code == 201, y.text
+    return {"adres": adres, "uid": y.json()["id"], "maske": f"silindi-{y.json()['id']}@anonim.invalid"}
+
+
+def _kiraci_disi_durum(k, adres: str) -> dict:
+    """Adresin A'nın izinde, B'nin izinde, kiracısız satırda ve başvuru kaydında bugünkü görünümü."""
+    b_pay = _izler(k["b"], "paylasim_ekle")
+    b_giris = _izler(k["b"], "giris_basarisiz")
+    assert len(b_pay) == 1 and len(b_giris) == 1
+    with sistem_baglami() as s:
+        kiracisiz = s.execute(text("SELECT aktor_eposta, ip, ayrinti FROM denetim_izi WHERE tenant_id IS NULL AND eylem = 'giris_basarisiz' "
+                                   "AND ayrinti->>'sinama' = :m"), {"m": f"sira06-{k['iz']}"}).mappings().all()
+        a_kalan = s.execute(text("SELECT count(*) FROM denetim_izi WHERE tenant_id = CAST(:t AS uuid) AND "
+                                 "(position(:e in lower(ayrinti::text)) > 0 OR lower(coalesce(aktor_eposta, '')) = :e)"), {"t": k["a"], "e": adres}).scalar()
+        basvuru = s.execute(text("SELECT eposta FROM vitrin_basvurulari WHERE santral_adi = :n"), {"n": f"kurban-{k['iz']}"}).scalar()
+    assert len(kiracisiz) == 1
+    return {"b_ayrinti": b_pay[0]["ayrinti"], "b_pay_ip": b_pay[0]["ip"], "b_giris": (b_giris[0]["aktor_eposta"], b_giris[0]["ip"]),
+            "kiracisiz": (kiracisiz[0]["aktor_eposta"], kiracisiz[0]["ip"]), "a_kalan": a_kalan, "basvuru": basvuru}
+
+
+@db
+def test_o1_musteri_ucu_kiraci_disina_yazmaz(k):
+    """A yöneticisi, B'nin izinde geçen ve başvurusu bulunan bir adresi ekibine ekleyip anonimleştirir: B'nin izi, kiracısız satır ve
+    başvuru kaydı DEĞİŞMEZ; yalnız A'nın izi maskelenir."""
+    o = _kiraci_disi_iz_kur(k)
+    adres = o["adres"]
+    once = _kiraci_disi_durum(k, adres)
+    assert once["a_kalan"] == 1 and once["basvuru"] == adres            # A'nın izinde adres: takim_ekle ayrıntısı
+    c = TestClient(api_main.app)
+    yon = _baslik(k["yon"], k["a"], "admin")
+    y = c.post(f"/v1/takim/{o['uid']}/anonimlestir", headers=yon)
+    assert y.status_code == 200, y.text
+    m = y.json()["maskelenen"]
+    assert "basvuru" not in m and m["denetim_izi"] == 1 and adres not in y.text   # yalnız A'daki tek satır (takim_ekle ayrıntısı)
+    assert _bir("SELECT email FROM users WHERE id = :u", u=o["uid"])[0] == o["maske"]
+    sonra = _kiraci_disi_durum(k, adres)
+    assert sonra["a_kalan"] == 0                                        # A'nın izi maskelendi
+    assert [r["ayrinti"] for r in _izler(k["a"], "takim_ekle")] == [{"email": "<anonim>", "rol": "viewer"}]
+    for alan in ("b_ayrinti", "b_pay_ip", "b_giris", "kiracisiz", "basvuru"):     # kiracının DIŞI: bayt bayt aynı
+        assert sonra[alan] == once[alan], alan
+    assert sonra["b_ayrinti"] == {"hedef_eposta": adres, "not": f"Yazışma: {adres.upper()}"}
+    assert sonra["b_giris"] == (adres, "198.51.100.21") and sonra["kiracisiz"] == (adres, "198.51.100.22") and sonra["basvuru"] == adres
+    iz = _izler(k["a"], "kullanici_anonimlestir")
+    assert len(iz) == 1 and iz[0]["ayrinti"] == {"maskelenen": m} and "basvuru" not in iz[0]["ayrinti"]["maskelenen"]
+    # işlev, kullanıcının kiracısı olmayan bir kiracı kimliğiyle çağrılamaz (uygulama kodu yanlış kiracı verse bile B'ye yazılmaz)
+    with pytest.raises(Exception, match="bu kiracida degil"):
+        with sistem_baglami() as s:
+            s.execute(text("SELECT kvkk_kisi_maskele(CAST(:u AS uuid), :e, CAST(:k AS uuid))"), {"u": o["uid"], "e": adres, "k": k["b"]})
+    assert _kiraci_disi_durum(k, adres) == sonra
+
+
+@db
+def test_o1_platform_ucu_kiraci_disini_da_maskeler(k, monkeypatch):
+    """Aynı senaryo platform ucundan (sahip + yeniden doğrulama): B'nin izi, kiracısız giriş denemesi ve başvuru kaydı da maskelenir."""
+    o = _kiraci_disi_iz_kur(k)
+    adres = o["adres"]
+    once = _kiraci_disi_durum(k, adres)
+    monkeypatch.setattr(platform_service, "yeniden_dogrula", lambda sub, sifre, kod: sifre == "dogru-parola" and kod == "123456")
+    sahip = _platform_baslik(monkeypatch, "sahip", f"personel-{k['iz']}@pvq.test")
+    c = TestClient(api_main.app)
+    y = c.post(f"/v1/yonetim/kullanicilar/{o['uid']}/anonimlestir", headers=sahip, json={"sifre": "dogru-parola", "kod": "123456"})
+    assert y.status_code == 200 and adres not in y.text, y.text
+    m = y.json()["maskelenen"]
+    assert m["basvuru"] == 1 and m["denetim_izi"] == 4                   # A ayrıntı 1 + B ayrıntı 1 + aktörsüz giriş denemesi 2 (B'de ve kiracısız)
+    sonra = _kiraci_disi_durum(k, adres)
+    assert sonra["a_kalan"] == 0
+    assert sonra["b_ayrinti"] == {"hedef_eposta": "<anonim>", "not": "Yazışma: <anonim>"}
+    assert sonra["b_pay_ip"] == once["b_pay_ip"] == "203.0.113.21"       # B yöneticisinin kendi IP'si B yöneticisinin verisidir: dokunulmaz
+    assert sonra["b_giris"] == (None, None) and sonra["kiracisiz"] == (None, None)
+    assert sonra["basvuru"] == o["maske"]
+    assert _bir("SELECT count(*) FROM denetim_izi WHERE position(:e in lower(coalesce(aktor_eposta, '') || ayrinti::text)) > 0", e=adres)[0] == 0
 
 
 def test_alici_listesinden_cikarma_saf_islev():

@@ -46,11 +46,14 @@ ya da damga dışı alan) `durum: damgasiz` döner. v2.601 öncesi sonuç kayıt
 - **Saklama varsayılanı 24 ay.** `PVQUANT_DENETIM_SAKLAMA_AY` varsayılanı `0` (süresiz) yerine `24`; `0` yine «silme yok» demektir ve değer
   `docker-compose.yml` üzerinden worker'a geçer. Kapsam DEĞİŞMEDİ: işlev yalnız `platform` kapsamındaki `giris`, `giris_basarisiz`,
   `kiraci_goruntule` satırlarını siler; `musteri` kapsamındaki giriş izleri (e-posta + IP) bu işle silinmez — ayrı karar.
-- **Anonimleştirmede maskeleme (göç v2696).** `kvkk_kisi_maskele(kullanıcı, eski e-posta)` SECURITY DEFINER işlevi `denetim_izi` için ikinci ve
-  son izinli yazma yoludur: satır SİLİNMEZ (zaman, kapsam, eylem, nesne, `aktor_id` durur); kullanıcının aktör olduğu satırlarda ve adresiyle
-  yapılmış aktörsüz müşteri giriş denemelerinde `aktor_eposta` ve `ip` boşalır; kiracıya bağlı satırların `ayrinti` alanında adres `<anonim>`
-  olur (başka kiracının izinde geçiyorsa orada da). İşlev yalnız `users` satırı zaten `silindi-<id>@anonim.invalid` taşıyan kullanıcı için
-  çalışır; yürütme yetkisi yalnız `pvq_api`.
+- **Anonimleştirmede maskeleme (göç v2696).** `kvkk_kisi_maskele(kullanıcı, eski e-posta, kiracı)` SECURITY DEFINER işlevi `denetim_izi` için
+  ikinci ve son izinli yazma yoludur: satır SİLİNMEZ (zaman, kapsam, eylem, nesne, `aktor_id` durur); kullanıcının aktör olduğu satırlarda ve
+  adresiyle yapılmış aktörsüz müşteri giriş denemelerinde `aktor_eposta` ve `ip` boşalır; `ayrinti` alanında adres `<anonim>` olur.
+  Kapsam (02.01.2027, denetim bulgusu O1): müşteri ucu işlevi kiracı kimliğiyle çağırır ve üç güncelleme de yalnız o kiracının satırlarında
+  kalır; adres başka kiracının izinde geçiyorsa orada da maskelenmesi **yalnız platform ucunda** olur (kiracı NULL; sahip + yeniden
+  doğrulama). Kiracısız platform satırları (personel işlemleri) iki yolda da işlevin dışındadır. İşlev yalnız `users` satırı zaten
+  `silindi-<id>@anonim.invalid` taşıyan kullanıcı için çalışır; kiracı verildiyse kullanıcının o kiracıda olması da şarttır; yürütme
+  yetkisi yalnız `pvq_api`.
 - **Kayıtsız adres düz yazılmaz.** Başarısız girişte (müşteri ve platform) adres sistemde kayıtlı değilse `aktor_eposta` alanına adres değil
   `kayitsiz:<16 onaltılık>` yazılır (`denetim_service.eposta_ozeti`: oturum sırrından türetilen anahtarla HMAC-SHA-256). Aynı adresin denemeleri
   izde birbirine bağlanır; adres özetten geri çıkarılamaz. Kayıtlı hesabın başarısız giriş izi değişmedi (adres yazılır: hesap sahibinin izi).
