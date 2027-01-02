@@ -234,7 +234,7 @@ def _hesapla(s, simdi: dt.datetime, tenant_id: str | None, *, yalniz_sorunlu: bo
     return {"zaman": simdi.isoformat(), "yarin": sg["yarin"].isoformat(), "donem": sg["donem"].strftime("%Y-%m"), "pencere": pencere,
             "santraller": santraller, "kuruluslar": kuruluslar, "portfoyler": portfoyler, "ozet": ozet, "boyutlar": list(BOYUTLAR),
             "esik": dict(ds.ESIK), "sozluk_surumu": ds.SOZLUK_SURUMU,
-            "not": "Hizmet sağlığı teknik iş başarısından bağımsız hesaplanır; TPYS kabulü ve EPİAŞ uzlaştırma durumu doğrulanamaz."}
+            "not": "Hizmet sağlığı teknik iş başarısından bağımsız hesaplanır; TEİAŞ teyidi ve EPİAŞ uzlaştırma durumu doğrulanamaz."}
 
 
 def ozet(tenant_id, simdi: dt.datetime | None = None) -> dict:

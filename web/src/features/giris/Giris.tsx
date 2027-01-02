@@ -63,7 +63,8 @@ export function Giris({ onGiris }: { onGiris: () => void }) {
           </h1>
           <p className="giris-alt">
             Model, sizin SCADA verinizle kalibre edilir. Her tahmin bir aralıkla
-            gelir; her gece gerçekleşenle karşılaştırılır.
+            gelir; her gece gerçekleşenle karşılaştırılır. Tek santralden DSG ve
+            toplayıcı portföyüne aynı hesap.
           </p>
 
           <div className="giris-zincir">
@@ -139,8 +140,15 @@ export function Giris({ onGiris }: { onGiris: () => void }) {
             }}>
             {unuttum || ikiAdim ? "← Girişe dön" : "Parolamı unuttum"}</button>
           <p className="giris-not">
-            Verinizin sahibi sizsiniz. Yalnızca sizin hesabınızda tutulur;
-            dilediğiniz an dışa aktarır ya da silersiniz.
+            Verinizin sahibi sizsiniz. Veritabanı düzeyinde yalıtılmış tutulur, izniniz
+            olmadan paylaşılmaz; dilediğiniz an dışa aktarabilirsiniz. Hesap kapatmada
+            silme talebi saklama ve denetim ilkeleri çerçevesinde işlenir.
+          </p>
+          {/* MKT01 (24.12.2026): hesabı olmayan ziyaretçi için çıkış — başvuru formu ve veri güvenliği çerçevesi (tam sayfa
+              bağlantıları: giriş ekranı adres değil durumdur, vitrin ve /yontem ayrı yüklenir) */}
+          <p className="giris-yollar">
+            <a className="giris-yol" href="/#basla">Pilot ve demo talebi</a>
+            <a className="giris-yol" href="/yontem#kvkk">Veri güvenliği ve KVKK</a>
           </p>
         </div>
       </div>

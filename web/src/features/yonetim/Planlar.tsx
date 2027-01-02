@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { yonetim, type Plan, type PlanLimitAlani } from "../../api/yonetim";
 import { Kart, Sayfa, SayfaIskeleti, sayiTr } from "../sayfalar/parcalar";
-import { Zaman } from "./ortak";
+import { Bildirim, Hata, Zaman } from "./ortak";
+import { mesajCikar } from "./yardimci";
 
-/** 26.10 Faz 5 — PLANLAR (sahip): limitler UYARI kipi — rozetleri besler, hiçbir müşteri ucunu kısıtlamaz. Boş alan = sınırsız. */
+/** 26.10 Faz 5 — PLANLAR (sahip): limitler UYARI kipi — rozetleri besler, hiçbir müşteri ucunu kısıtlamaz. Boş alan = sınırsız.
+ *  26.12.2026 (Solargis PDF standardı): her plan köşesiz rapor kartı; limit alanları etiketi üstte keskin girdiler, «Dâhil modüller» alt bölüm
+ *  başlığı (14 px) altında hizalı onay ızgarası. */
 const ALANLAR: { k: PlanLimitAlani; ad: string; birim: string }[] = [
   { k: "santral_limit", ad: "Santral", birim: "adet" }, { k: "kullanici_limit", ad: "Kullanıcı", birim: "adet" },
   { k: "api_rpm_limit", ad: "Dış API hızı", birim: "istek/dk" }, { k: "aylik_rapor_limit", ad: "Rapor", birim: "adet/ay" },
   { k: "aylik_dis_api_limit", ad: "Dış API aylık", birim: "istek/ay" },
   // v2.609 (Faz 6 F6-B): üç yeni kota — portföy, yönetilen güç (MW, ondalıklı), işlenen üretim verisi
   { k: "portfoy_limit", ad: "Portföy", birim: "adet" }, { k: "ac_mw_limit", ad: "Yönetilen güç", birim: "MW" }, { k: "aylik_isleme_saat_limit", ad: "İşlenen üretim verisi", birim: "saat/ay" }];
-const mesajCikar = (e: unknown) => String((e as Error).message ?? e);
 // v2.609 (F6-C): modül sırası (yetki_service.MODULLER sırası); ad uçtan gelir, yedek yalnız fixture/eski yanıt için
 const MODUL_SIRA = ["tahmin", "dogruluk", "veri", "alarm", "kgup", "finansal_etki", "mutabakat", "rapor_gelismis", "paylasim", "portfoy_dsg", "dis_api", "santral_yetki", "sozlesme", "entegrasyon", "destek_oncelik"];
 
@@ -35,7 +37,7 @@ export function Planlar() {
   }
   return (
     <Sayfa baslik="Planlar" alt="Limitler uyarı kipinde: Müşteriler ve Kullanım sayfalarında rozet olarak görünür, hiçbir uç kısıtlanmaz. Boş alan sınırsız. Modül varsayılanları plan başına; müşteriye özel istisnalar Müşteri detayında.">
-      {hata && <p role="alert" className="giris-hata" style={{ marginTop: 10 }}>{hata}</p>}{mesaj && <p className="giris-bilgi" style={{ marginTop: 0 }}>{mesaj}</p>}
+      <Hata m={hata} /><Bildirim m={mesaj} />
       {!liste ? <SayfaIskeleti kpi={0} kart={2} /> : liste.map((p) => (
         <Kart key={p.ad} baslik={p.baslik} alt={`${p.ad}; ${sayiTr(p.kiraci)} müşteri`}
           sag={<span className="cip" title="son değişiklik"><Zaman s={p.guncelleme} /></span>}>   {/* tek tarih, yerel saat (UTC kesiti çiple çelişiyordu) */}
@@ -47,15 +49,15 @@ export function Planlar() {
             <button className="dugme dugme-ana" type="submit" disabled={!taslak[p.ad]}>Kaydet</button>
           </form>
           {/* v2.609 (Faz 6 F6-C): plan → modül varsayılanları düzenlenir (dahil aç/kapa; sınır salt okunur); müşteri istisnaları etkilenmez */}
-          <div className="etiket-ust" style={{ marginTop: 12 }}>Dâhil modüller</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 4 }}>
+          <h4 className="plat-alt-baslik">Dâhil modüller</h4>
+          <div className="plat-moduller">
             {MODUL_SIRA.map((kod) => { const m = p.moduller?.[kod]; const secili = modulTaslak[p.ad]?.[kod] ?? !!m?.dahil; return (
               <label key={kod} className="ayar-onay" title={m?.sinir ? Object.entries(m.sinir).map(([a, v]) => `${a}: ${String(v)}`).join(" · ") : undefined}>
                 <input type="checkbox" checked={secili} onChange={(e) => setModulTaslak((t) => ({ ...t, [p.ad]: { ...(t[p.ad] ?? {}), [kod]: e.target.checked } }))} />
                 <span>{m?.ad ?? kod}{m?.sinir ? <span className="soluk"> · sınırlı</span> : null}{m?.durum && m.durum !== "mevcut" ? <span className="soluk"> · {m.durum_etiketi}</span> : null}</span>
               </label>); })}
           </div>
-          <button className="dugme kucuk" style={{ marginTop: 8 }} disabled={!modulTaslak[p.ad]} onClick={() => void modulKaydet(p)}>Modülleri kaydet</button>
+          <button className="dugme kucuk" style={{ marginTop: 12 }} disabled={!modulTaslak[p.ad]} onClick={() => void modulKaydet(p)}>Modülleri kaydet</button>
         </Kart>))}
     </Sayfa>
   );

@@ -37,3 +37,39 @@ Tarih: 12 Kasım 2026. Kod: `src/pvquant/zaman.py` (saf, tek yer). Testler: `tes
   üretici bir yardımcıya taşınması sonraki rötuş.
 - `skill_daily.date` UTC günü (madde 4) — belgelendi, değiştirilmedi.
 - Web yükleme sihirbazında `damga_tipi` seçimi yok (API alanı var); F4-K.
+
+## Dönem: takvim, «sürüyor mu» ve hesap anı (T4.5-C)
+
+- **Takvim** — dönemin tam aralığı `[bas, takvim_bit)`; `takvim_gun`, `takvim_saat`. Aralık 744 saattir; bu tek başına hata değildir.
+- **Pencere** — `[bas, bit)`: süren dönemde bugün dâhil kırpılır (`kirpildi`). Dönemin son gününde pencere takvim sonudur (`kirpildi = false`).
+- **Sürüyor mu** — `suruyor = bas ≤ bugün < takvim_bit`. Son gün dâhildir: gün bitmeden dönem kapanmaz. «Süren dönem» etiketi buna bağlıdır.
+- **Hesap anı ve tamamlanan saat** — dönem sözlüğünde yoktur (her çağrıda değişir; sözlük kayıtlı hesapların girdi özetine girer).
+  `finans.tamamlanan_saat(donem, simdi)` ayrı saf işlevdir. Henüz yaşanmamış saat eksik ölçüm değildir.
+- **Girdi özeti** — `DONEM_EK_ALANLAR` kayıtlı hesap özetinin dışında tutulur; geçmiş dönemlerin özeti değişmez, tutar yeniden yazılmaz.
+- **«Bugün» kimin günü** — sunucuda ve istemcide aynı: santrale bağlı işlevde santralin dilimi (`plants.tz`), piyasa işlevinde
+  (portföy, mutabakat, paylaşım bitişi) `PIYASA_TZ`. İstemci cihazın saat dilimini hiçbir gün hesabında kullanmaz
+  (`web/src/lib/takvim.ts`); saatler de piyasa dilimiyle yazılır.
+
+## Beklenen – gerçekleşen karşılaştırması: tek aralık, ortak günler (T4.5-D)
+
+- **Tek aralık** — «Beklenen – gerçekleşen» şablonu iki tarafı aynı yerel tarih aralığından okur: santralın yerel gününe göre tamamlanmış son
+  `gun` gün, `[bugün − gun, bugün)`. Ölçüm sorgusunun UTC sınırları bu yerel günlerin başlangıç anlarıdır (yaz saati günleri 23/25 saat).
+  İçinde bulunulan gün karşılaştırmaya girmez: beklentisi tam gün, ölçümü yarımdır.
+- **Ortak günler** — toplam, fark ve oran yalnız iki değerin de bulunduğu günlerden hesaplanır. Yalnız beklentisi ya da yalnız ölçümü olan günler
+  toplamlara girmez; sayıları «Kapsam» tablosunda gösterilir. Dönem raporunun özet sapması ve ay satırlarının sapması aynı kuralı kullanır.
+- **Eksik ≠ sıfır** — değeri olmayan gün sıfır kWh sayılmaz. Ölçülen sıfır üretim veridir; ortak gündeyse toplama ve orana girer.
+- **Hesaplanamayan oran** — ortak gün yoksa ya da beklenen toplamı sıfırsa oran yazılmaz (tabloda «—»); sıfır ya da sonsuz üretilmez.
+- **Excel** — saatlik sayfada isteğe bağlı fizik kolonlarında (DC güç, POA, hücre sıcaklığı) değeri olmayan saat boş hücredir; gerçek sıfır
+  sayısal 0 olarak yazılır.
+
+## Karşılaştırma: kısmi gün, enerji kaynağı ve saat etiketi (T4.5-Ek, 21.12.2026)
+
+- **Kısmi gün tam gün gibi değerlendirilmez.** Günlük karşılaştırmada (dönem raporu özeti/ay satırları ve «Beklenen – gerçekleşen» şablonu) bir gün
+  ancak GÜNDÜZ saat başlarının hepsi (saat ortasında güneş yüksekliği > 0°) geçerli ölçülmüşse tamdır; gece saatlerinin eksikliği günü kısmi yapmaz.
+  Konum yoksa günün bütün saatleri gerekir. Kısmi günler karşılaştırma dışıdır ve sayıları gösterilir (`aylik_rapor_service.gun_kapsami`).
+- **Karşılaştırılan toplamlar ortak günlerden.** Dönem raporunda «Üretim/Beklenen, karşılaştırılan günler» yalnız iki değeri de bulunan tam günlerden
+  (`ozet.karsilastirma`); «bütün dönem» toplamları (`ozet.uretim_kwh`, `ozet.beklenen_kwh`; dış API sözleşmesi) ayrı gösterilir.
+- **Enerji kaynağı tek:** dönem raporu ve şablon `COALESCE(energy_kwh, power_kw)` toplar (enerji kaydı yoksa güç × 1 saat). `report_service` ve
+  `paylasim_service` hâlâ `sum(power_kw)` kullanır — inceleme bulgusu, bu pakette değiştirilmedi.
+- **Saat etiketi.** Panelde piyasa saatleri «TSİ» etiketiyle (`bicim.zamanTr`), santrale bağlı saatler santralin yerel saati + dilim kısa adıyla
+  (`saatDilimiEtiketi`, örn. «GMT+9»). Yabancı santralin yerel saati korunur.

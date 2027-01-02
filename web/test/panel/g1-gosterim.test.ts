@@ -29,8 +29,8 @@ test("G1-c: vitrin yöntem metni «yeniden hesaplanmaz» demez, ölçüm kaynağ
 
 test("G1-f/g: santral türü rozeti üst şeritte, kamu_referans seçeneği, Mod A kalibrasyonsuz künyesi", () => {
   const kabuk = oku("../../src/shell/Kabuk.tsx");
-  assert.match(kabuk, /ozet\.sinif\?\.rozet && \(/);
-  assert.match(kabuk, /\{ozet\.sinif\.rozet\} · \{ozet\.sinif\.santral_turu_etiketi\}/);
+  assert.match(kabuk, /sinifIsareti\(ozet\.sinif\) && \(/);   // YH-013: üç durum (sanal test, kamu referans, sınıf girilmedi) tek yardımcıdan
+  assert.match(kabuk, /\{seritKalemi\(ozet\.sinif\)\}/);
   const santralim = oku("../../src/features/santralim/Santralim.tsx");
   assert.match(santralim, /<option value="kamu_referans">kamu referans kaydı/);
   const tahminler = oku("../../src/features/sayfalar/Tahminler.tsx");
@@ -42,5 +42,5 @@ test("G1-f/g: santral türü rozeti üst şeritte, kamu_referans seçeneği, Mod
   assert.match(client, /interface OzetYanit \{[\s\S]*sinif\?: \(SantralSinifi & \{ rozet\?: string \| null \}\) \| null;[\s\S]*\n\}/, "OzetYanit tipi sinif alanını tanır");
   const types = oku("../../src/api/types.ts");
   assert.match(types, /kova_aciklama\?: \{ ad: string; ufuk: string; secim: string \} \| null/);
-  assert.match(types, /sinif\?: \(SantralSinifi & \{ rozet\?: string \| null \}\) \| null/);
+  assert.match(types, /sinif\?: \(SantralSinifi & \{ rozet\?: string \| null;/);
 });

@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from pvquant.db import sistem_baglami
+from pvquant.db import bakim_baglami, sistem_baglami
 from pvquant.services import dengesizlik_service as dz
 from pvquant.services import mutabakat_service as ms
 
@@ -31,8 +31,9 @@ def kiraci():
         s.execute(text("INSERT INTO tenants(id, name, status) VALUES(:t, 'mutabakat-test', 'active')"), {"t": tid})
         s.execute(text("INSERT INTO plants(id, tenant_id, name, capacity_kwp, lat, lon, tz) VALUES(:p, :t, 'Mutabakat GES', 10000, 37.0, 32.0, 'Europe/Istanbul')"), {"p": pid, "t": tid})
     yield tid, {"id": pid, "name": "Mutabakat GES", "capacity_kwp": 10000.0, "params_json": {}}
-    with sistem_baglami() as s:
+    with bakim_baglami() as s:   # Faz 9 P4 (v2683): uzlastirma_bildirimi yalnız ekleme — temizlik DB sahibiyle
         s.execute(text("DELETE FROM uzlastirma_bildirimi WHERE tenant_id=:t"), {"t": tid})
+    with sistem_baglami() as s:
         s.execute(text("DELETE FROM plants WHERE id=:p"), {"p": pid})
         s.execute(text("DELETE FROM tenants WHERE id=:t"), {"t": tid})
 

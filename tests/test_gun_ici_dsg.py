@@ -29,7 +29,8 @@ def test_dsg_netlesme():
     disi = dz.dsg_hesapla_df({"A": _prog(+200), "B": _prog(-200)}, fiyat, segmentler={"A": "lisansli_serbest", "B": "lisanssiz_dagitim"})
     assert disi["disi"] == ["B"] and disi["santral"] == 1                        # dengesizlik taşımayan üye portföy dışı
     assert dz.dsg_hesapla_df({}, fiyat)["ayri_tl"] is None
-    assert dz.dsg_hesapla_df({"A": _prog(100).iloc[:10], "B": _prog(50)}, fiyat)["not"] == "ortak saat yetersiz"
+    r10 = dz.dsg_hesapla_df({"A": _prog(100).iloc[:10], "B": _prog(50)}, fiyat)   # Faz 3 tur 2 (NS-01): 10 ortak saat → hesap yalnız o saatlerde, «kısmi» notu (eski: reddedilirdi)
+    assert r10["n_saat"] == 10 and r10["kismi_gun"] is True and "kısmi" in r10["not"]
 
 
 def test_gun_ici_tazele(monkeypatch, tmp_path):
@@ -37,7 +38,8 @@ def test_gun_ici_tazele(monkeypatch, tmp_path):
     e = pd.DataFrame({"ghi": 300.0, "dni": 200.0, "dhi": 100.0, "temp_air": 25.0, "wind_speed_10m": 2.0, "cloud_cover": 10.0, "precipitation": 0.0, "relative_humidity": 40.0}, index=ix)
     i = pd.DataFrame({"ghi": 500.0, "dni": 300.0, "dhi": 150.0, "temp_air": 27.0, "wind_speed_10m": 3.0, "cloud_cover": 5.0}, index=ix[12:132])
     i_kosu = pd.Timestamp("2026-09-06 12:00", tz="UTC")
-    monkeypatch.setattr(acik_nwp, "icon_indir", lambda dizin=None, kosu=None: (tmp_path, i_kosu))
+    from pvquant.ext.kaynak.nwp_icon import IndirmeRaporu
+    monkeypatch.setattr(acik_nwp, "icon_indir", lambda dizin=None, kosu=None: (tmp_path, i_kosu, IndirmeRaporu(tmp_path, i_kosu)))   # 10.12: v1 adaptörü rapor da döner
     monkeypatch.setattr(acik_nwp, "icon_noktalar", lambda kd, n: {(37.87, 32.49): i})
     monkeypatch.setattr(acik_nwp, "_arsivden_son_kosu_df", lambda la, lo: (e, pd.Timestamp("2026-09-06 06:00", tz="UTC")))
     yazilan = {}
@@ -54,7 +56,7 @@ def test_gun_ici_tazele(monkeypatch, tmp_path):
 
 @pytest.fixture()
 def istemci(monkeypatch):
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "editor", "exp": 0}   # R4: DSG tutar ucu izleyiciye 403 (test_izleyici_tl_kapanis)
     monkeypatch.setattr(dz, "dsg_ozet", lambda t, gun=30, dagitim_anahtari="sapma": {"santral": 1, "n_saat": 100, "ayri_tl": 10.0, "net_tl": 10.0, "kazanc_tl": 0.0, "pencere_gun": gun, "dagitim_anahtari": dagitim_anahtari, "fiyat": {"epias_saat": 0, "senaryo_saat": 100}, "not": "tek"})
     yield TestClient(api_main.app)
     api_main.app.dependency_overrides.clear()

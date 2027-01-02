@@ -43,3 +43,21 @@ export const KISA_TANIMLAR = [
 ] as const;
 
 export const YONTEM_KAPANIS = "Tüm değerler her gece aynı kuralla, otomatik olarak hesaplanır; geçmiş değiştirilmez.";
+
+/** Veri güvenliği ve KVKK çerçevesi (MKT01, 24.12.2026) — /yontem#kvkk. Hukuki aydınlatma metni DEĞİL; yalnız sistemde
+ *  doğrulanabilen teknik ilkeler: satır düzeyinde kuruluş yalıtımı (RLS), izinli paylaşım, değiştirilemeyen denetim izi
+ *  (silme reddi tetikleyicileri), dışa aktarım, saklama. «Dilediğiniz an silersiniz» sözü bu ilkelerle çelişiyordu ve kalktı. */
+export const KVKK = [
+  ["Yalıtım",
+   "Her kuruluşun verisi veritabanı düzeyinde yalıtılmış tutulur; bir kuruluşun kullanıcısı başka kuruluşun kaydını göremez."],
+  ["İzinli paylaşım",
+   "Kurumlar arası paylaşım yalnızca veri sahibinin verdiği izinle açılır. İzin süreli ve kapsamı sınırlıdır, tek adımda iptal edilir; piyasa sistemlerindeki kurum şifreniz istenmez."],
+  ["Denetim izi",
+   "Erişimler ve değişiklikler denetim izine yazılır. Denetim izi ve yayımlanmış kayıtlar değiştirilemez ve silinemez; düzeltme yeni kayıtla yapılır."],
+  ["Dışa aktarım",
+   "Verinizi dilediğiniz an dışa aktarabilirsiniz: saatlik seriler, karne ve raporlar dosya olarak iner."],
+  ["Silme ve saklama",
+   "Hesap kapatmada silme talebiniz, yasal saklama yükümlülükleri ve denetim ilkeleri çerçevesinde işlenir; saklanması gereken kayıtlar süresi dolana dek korunur."],
+  ["İletim",
+   "Veri iletimi TLS ile şifrelenir."],
+] as const;

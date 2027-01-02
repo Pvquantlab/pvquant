@@ -17,12 +17,13 @@ ISIM_TR = {
     "gece_bagimsiz_dogrulama": "Bağımsız doğrulama",   # v2.574 (Faz 1 F1-C)
     "gece_finansal_etki": "Finansal etki",   # v2.583 (Faz 2 F2-E)
     "gece_portfoy": "Portföy hesabı",   # v2.593 (Faz 3 F3-F)
+    "portfoy_yayin_ara": "Portföy yayın sonrası özeti",   # 14.12 P-B: yarın beklentisi + eylemler ara kaydı (yayın damgalı)
     "gece_abonelik": "Abonelik durumu",   # v2.609 (Faz 6 F6-C; tam takım bekçisi F6-E turunda yakaladı)
     "gece_kural_sicili": "Kural sicili anlık görüntüsü",   # v2.600 (Faz 4 F4-F)
     "gece_skill": "Gece karnesi", "gece_ufuk_sigma": "Ufuk belirsizliği",
     "gece_konformal": "Bant kalibrasyonu", "gunluk_beklenti": "Günlük beklenti",
     "rapor_alanlari": "Rapor alanları", "alarm": "Alarm taraması",
-    "aylik_kalibrasyon": "Aylık kalibrasyon", "aylik_iklim": "Aylık iklim beklentisi",
+    "aylik_kalibrasyon": "Aylık kalibrasyon", "kalibrasyon_yeniden_deneme": "Kalibrasyon yeniden denemesi", "mod_c_izleme": "Mod C izleme", "haftalik_golge_raporu": "Haftalık gölge kanıtı", "aylik_iklim": "Aylık iklim beklentisi",
     "aylik_bankable": "Aylık üretim beklentisi",
     "acilis_yakalama": "Açılış yakalama turu",   # v2.336
     "gece_yedek": "Veritabanı yedeği",           # v2.337
@@ -32,7 +33,7 @@ ISIM_TR = {
     "kgup_arsiv_temizlik": "KGÜP arşivi saklama temizliği",   # 29.10 F-06: aylık, varsayılan 24 ay
     "gun_oncesi_ptf": "Gün öncesi fiyatı (yarının PTF'si)",   # 29.10 v2.505: 14:35 TSİ
     "kgup_revizyon_kontrol": "Program revizyonu kontrolü (gün içi)",   # 30.10 v2.507 (F-10)
-    "kgup_teslim_kontrol": "Program bildirimi kontrolü (15:35)",
+    "kgup_teslim_kontrol": "Program bildirimi kontrolü (15:00)",   # 01.01.2027: bildirim saati kapanmadan 30 dk önce (eski 15:35)
     "iletisim_kontrol": "İletişim kesintisi kontrolü (her saat)",      # 01.11 v2.519 (P7a)
     "hizmet_uyari": "Servis hatası uyarısı (her saat)",               # 28.11 v2.670 adayı
     "golge_tahmin": "Gölge tahmin kıyası (A/B/C, yayın sonrası)",   # 28.11 gölge motoru — yalnız golge_etkin=acik iken koşar

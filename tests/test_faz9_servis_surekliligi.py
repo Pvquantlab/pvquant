@@ -43,12 +43,12 @@ def test_healthz_db_erisilemezken_200():
     assert plants and int(plants[0].split()[1]) >= 500, r.stdout + r.stderr[-2000:]   # F-Z2: DB yokken sahte boş 200 yok
 
 
-def test_gece_yedek_kapaliyken_none_doner(monkeypatch, tmp_path):
-    """F-B4 (K3 → K1): PVQ_YEDEK_KAPALI doluysa `gece_yedek()` hiçbir şey yazmadan None döner. `_logla_tek` None'ı «ok» kaydeder
-    (aşağıdaki DB testi) → yedek kapalıyken iş başarı oranı %100 görünür."""
+def test_gece_yedek_kapaliyken_atlandi_doner(monkeypatch, tmp_path):
+    """F-B4 (K3 → K1): PVQ_YEDEK_KAPALI doluysa `gece_yedek()` hiçbir şey yazmadan dönerdi (None → «ok», başarı oranı %100 görünürdü).
+    Faz 9 P9 (v2683): yapılı 'atlandi' + neden döner; jobs_log yedek kapalıyken «ok» yazmaz."""
     monkeypatch.setenv("PVQ_YEDEK_KAPALI", "1")
     import apps.worker.main as w
-    assert w.gece_yedek() is None
+    assert w.gece_yedek() == {"durum": "atlandi", "neden": "PVQ_YEDEK_KAPALI"}
 
 
 def _db_var() -> bool:
@@ -64,9 +64,9 @@ def _db_var() -> bool:
 
 
 @pytest.mark.skipif(not _db_var(), reason="test DB yok")
-def test_logla_tek_none_donen_isi_ok_yazar():
-    """F-Z1 (K3 → K1, Yüksek): iş başarı oranı = jobs_log status='ok' / tüm satırlar ise, «hiçbir şey yapmadan dönen» iş (None) pay'a
-    girer. Ölçüt tanımı bu yüzden «ok ∧ (detail ∨ sonuc_json dolu) ∨ beklenen çıktı tablosunda yeni satır» olmalı (02, F-Z1)."""
+def test_logla_tek_none_donen_isi_atlandi_yazar():
+    """F-Z1 / F9-F02 (K3 → K1, Yüksek): «hiçbir şey yapmadan dönen» iş (None) boş «ok» yazıyordu ve başarı oranını şişiriyordu.
+    Faz 9 P9 (v2683, 13.12.2026): None → yapılı 'atlandi' (neden=sonuc_yok); gerçek hata yine 'error'."""
     from sqlalchemy import text
 
     import apps.worker.main as w
@@ -77,7 +77,7 @@ def test_logla_tek_none_donen_isi_ok_yazar():
         w._logla_tek(ad + "_hata", lambda: (_ for _ in ()).throw(RuntimeError("faz9 sentetik")))()
         with sistem_baglami() as s:
             r = {x.job: (x.status, x.detail) for x in s.execute(text("SELECT job, status, detail FROM jobs_log WHERE job LIKE :j"), {"j": ad + "%"})}
-        assert r[ad] == ("ok", "")
+        assert r[ad][0] == "atlandi" and "sonuç bildirmedi" in r[ad][1]   # Faz 9 P9: boş «ok» yok
         assert r[ad + "_hata"][0] == "error" and "faz9 sentetik" in r[ad + "_hata"][1]
     finally:
         with sistem_baglami() as s:

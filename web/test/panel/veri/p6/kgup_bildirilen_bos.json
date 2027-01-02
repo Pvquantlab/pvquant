@@ -1,0 +1,19 @@
+{
+ "_http": 200,
+ "govde": {
+  "karsilastirma": {
+   "bildirilen": null,
+   "birimler": [],
+   "calisma": {
+    "durum": "tamam",
+    "kayit_id": "8892b56e-77f5-4d34-9b9b-73862fd7a1c5",
+    "surum": 2
+   },
+   "durum": "eksik",
+   "gun": "2026-12-15",
+   "neden": "Karşılaştırma için hem hesaplanan çalışma kaydı hem onaylanmış bildirilen program gerekir."
+  },
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+  "surumler": []
+ }
+}

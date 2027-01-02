@@ -1,9 +1,13 @@
 import { useEffect, useState, useRef } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
-import { api } from "../../api/client";
+import { api, rolum } from "../../api/client";
+import { TL_KAPALI_NOTU, tlGorur, yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı; R4: bedel tutarı izleyicide yok
+import { RolAlani } from "../../lib/RolAlani";
 import type { SayacOzet, SayacKaynak, SayacGun, SayacAyar } from "../../api/types";
 import { Cipler, Kart, Kpi, Sayfa, sayiTr, SayfaIskeleti } from "./parcalar";
 import { tarihBicimi, yuzdeTr } from "../../lib/bicim";
+import { ayarAdi, olcumAdi, olcumAdiBas, scadaMi } from "../../lib/olcumKaynagi";   // YH-003: kıyasın ölçüm tarafı fiilî kaynağıyla anılır
+import { Secici } from "../../ui/Secici";   // 26.12.2026: yerel select yerine Solargis seçicisi (aynı onChange sözleşmesi)
 
 /** v2.523 (P4a) — Sayaç: uzlaştırmaya esas sayaç verisi (OSOS / MASS / EPYS dışa aktarımı) SCADA'dan ayrı yüklenir; sayaç türüne göre EPİAŞ geliş
  *  beklentisi (Ölçüm Sist. Yön. m.8(2)–(3)), bu ayın eksik saatleri, 12. gün 17:30 düzeltme geri sayımı (DUY m.81, m.82), günlük SCADA ↔ sayaç
@@ -26,6 +30,8 @@ const sol = { textAlign: "left" as const };
 const uyari = { color: "var(--uyari-metin)" };   // G3-B (U-16): tanimsiz --amber-koyu yerine uyari jetonu (amber yalniz gerceklesen)
 
 export function Sayac({ plantId }: { plantId: string }) {
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide sayaç dosyası yükleme pasif
+  const tlAcik = tlGorur(rolum());    // R4 (kalan izleyici TL yüzeyleri): Karar 14909 varsayımsal bedel tutarı ve aylık bedel izleyicide çizilmez
   const ds = useDamgaSurumu();
   const [o, setO] = useState<SayacOzet | null | undefined>(undefined);
   const [gun, setGun] = useState(30);
@@ -64,45 +70,49 @@ export function Sayac({ plantId }: { plantId: string }) {
   if (o === null) return <Sayfa baslik="Sayaç"><p className="soluk">Sayaç bilgisi alınamadı.</p></Sayfa>;
   const g = o.gelis; const f = o.fark; const t = f.toplam; const sc = o.scada; const sn = g.siniflama; const d0 = g.donemler[0]; const dSon = g.donemler[g.donemler.length - 1];
   const kaynakSayim = Object.entries(f.kaynak_sayim).filter(([, n]) => n > 0);
+  // YH-003: kıyasın ölçüm tarafının adı sunucudan («SCADA» · «EPİAŞ Şeffaflık»; bilinmiyorsa «ölçüm»). Alan adları (scada_kwh …) sözleşmedir.
+  const ad = olcumAdi(f.olcum_kaynagi); const adBas = olcumAdiBas(f.olcum_kaynagi); const olcumScada = scadaMi(f.olcum_kaynagi);
   const gunSatir = (r: SayacGun) => (
     <tr key={r.gun}>
       <td style={{ ...sol, whiteSpace: "nowrap" }}>{gunTr(r.gun)}</td>
       <td className="mono">{kwh(r.scada_kwh)}</td><td className="mono">{kwh(r.sayac_kwh)}</td>
       <td className="mono">{sayiTr(r.saat_ortak)}{r.saat_ortak < 24 ? <span className="soluk"> / {sayiTr(Math.max(r.saat_scada, r.saat_sayac))}</span> : null}</td>
       <td className="mono" style={{ whiteSpace: "nowrap" }}>{imzali(r.fark_kwh)}</td>
-      <td className="mono">{yuzde(r.fark_pct)}</td>
-      <td className="mono">{r.saat_tahmini ? yuzde(r.olc_fark_pct) : r.saat_ortak ? <span className="soluk">aynı</span> : "—"}</td>   {/* G4-10 (Q-17): ortak saat yokken «aynı» denmez */}
+      <td className="mono" style={{ whiteSpace: "nowrap" }}>{yuzde(r.fark_pct)}</td>   {/* YH-003: uzun kaynak adı sütunu daraltınca «−%3,5» iki satıra bölünmesin */}
+      <td className="mono" style={{ whiteSpace: "nowrap" }}>{r.saat_tahmini ? yuzde(r.olc_fark_pct) : r.saat_ortak ? <span className="soluk">aynı</span> : "—"}</td>{/* G4-10 (Q-17): ortak saat yokken «aynı» denmez */}
       <td className="mono">{r.saat_tahmini ? <span style={uyari}>{sayiTr(r.saat_tahmini)}</span> : "0"}</td>
     </tr>);
   return (
-    <Sayfa baslik="Sayaç" alt="Sayaç ölçümlerinizi dosyayla yükleyin; son ölçümü, eksik saatleri, düzeltme son tarihini ve sayaç ile SCADA arasındaki farkı tek yerden izleyin. Sayaç verisi şebeke işletmecisinindir; PVQuant yalnız karşılaştırır."
+    <Sayfa baslik="Sayaç" alt="Sayaç ölçümlerinizi dosyayla yükleyin; son ölçümü, eksik saatleri, düzeltme son tarihini ve sayaç ile tesis ölçümü arasındaki farkı tek yerden izleyin. Sayaç verisi şebeke işletmecisinindir; PVQuant yalnız karşılaştırır."
       sag={<span className="dugme-sira">
-        <select className="girdi" value={gun} onChange={(e) => setGun(Number(e.target.value))} aria-label="Karşılaştırma aralığı">
-          <option value={30}>son 30 gün</option><option value={90}>son 90 gün</option><option value={365}>son 12 ay</option></select>
+        <Secici className="girdi" value={gun} onChange={(e) => setGun(Number(e.target.value))} aria-label="Karşılaştırma aralığı">
+          <option value={30}>son 30 gün</option><option value={90}>son 90 gün</option><option value={365}>son 12 ay</option></Secici>
         <button className="dugme" onClick={() => api.sayacIndir(plantId, gun).catch((e) => setMesaj({ metin: String((e as Error).message ?? e), ton: "hata" }))}>Günlük tablo (CSV)</button></span>}>
       <div className="ızgara satir-4" style={{ marginBottom: 14 }}>
         <Kpi etiket="Son yüklenen sayaç ölçümü" bilgi="PVQuant'a yüklenmiş en son sayaç saati. EPİAŞ'a fiilen ulaşıp ulaşmadığı buradan görülmez; beklenen iletim anı sayaç türüne göre mevzuattan yazılır."
           deger={g.son_sayac_saat_once != null ? sureTr(g.son_sayac_saat_once) : "—"} birim={g.son_sayac_saat_once != null ? "önce" : undefined}
-          alt={g.son_sayac ? <>{saatTr(g.son_sayac)}; son SCADA {saatTr(g.son_scada)}{(g.son_sayac_saat_once ?? 0) > 48 ? <span style={uyari}> · PVQuant'a yeni sayaç ölçümü yüklenmemiş; güncel dosyanızı yükleyin</span> : null}</> : "henüz sayaç dosyası yüklenmedi; ilk dosyanızı aşağıdan yükleyin"} />
+          alt={g.son_sayac ? <>{saatTr(g.son_sayac)}; son {ad} {saatTr(g.son_scada)}{(g.son_sayac_saat_once ?? 0) > 48 ? <span style={uyari}> · PVQuant'a yeni sayaç ölçümü yüklenmemiş; güncel dosyanızı yükleyin</span> : null}</> : "henüz sayaç dosyası yüklenmedi; ilk dosyanızı aşağıdan yükleyin"} />
         <Kpi etiket={`Eksik ölçüm saatleri (${ayAd(g.ay)})`} bilgi="Vadesi gelen saat: ay başından şu anki saatten 2 saat öncesine kadar başlamış saat dilimleri (Ölçüm Sist. Yön. m.8(2), dilim sonundan sayıldı). Eksik: vadesi gelen ama PVQuant'a yüklenmemiş saat; EPİAŞ'a ulaşıp ulaşmadığı buradan görülmez. Diğer sayaçta aylık beklenti uygulanır, saat sayılmaz."
           deger={sn.eksik != null ? sayiTr(sn.eksik) : "—"} birim={sn.eksik != null ? "saat" : undefined} ton={sn.eksik ? "uyari" : undefined}
           alt={sn.vadesi_gelen != null ? `${sayiTr(sn.vadesi_gelen)} saatin ölçümü bekleniyor, ${sayiTr(sn.yuklu)} saati yüklü${sn.yuklu_tahmini ? ` (${sayiTr(sn.yuklu_tahmini)} tahmini)` : ""}; ${sayiTr(sn.vadesi_gelmemis ?? 0)} saatin vadesi gelmedi. Eksik = PVQuant'a yüklenmemiş; EPİAŞ'ta eksik olduğu anlamına gelmez.` : g.sayac_turu === "diger" ? "aylık bildirim yapan sayaç; saat bazında beklenti yok" : "önce sayaç türünü seçin (sağdaki kart)"} />
-        <Kpi etiket={`Sayaç ve SCADA üretim farkı (${sayiTr(f.pencere_gun)} gün)`} bilgi="Sayaç − SCADA, yalnız iki serinin de bulunduğu ve sayaç değeri ölçülmüş olan saatlerde; yüzde SCADA toplamına oranla. İkinci satır tahmini değerler dâhil. SCADA brüt AC üretim, sayaç şebekeye verilen net enerjidir; oran santrale özgüdür, PVQuant eşik koymaz."
+        <Kpi etiket={`Sayaç ve ${ad} üretim farkı (${sayiTr(f.pencere_gun)} gün)`} bilgi={`Sayaç − ${ad}, yalnız iki serinin de bulunduğu ve sayaç değeri ölçülmüş olan saatlerde; yüzde ${ad} toplamına oranla. İkinci satır tahmini değerler dâhil. ${olcumScada ? "SCADA brüt AC üretim, sayaç" : "Sayaç"} şebekeye verilen net enerjidir; oran santrale özgüdür, PVQuant eşik koymaz.`}
           deger={yuzde(f.olculmus.fark_pct)} ikinci={f.tahmini_dahil.saat && f.tahmini_dahil.saat !== f.olculmus.saat ? { etiket: "tahmini değerler dâhil", deger: `${yuzde(f.tahmini_dahil.fark_pct)} (${sayiTr(f.tahmini_dahil.saat)} saat)` } : undefined}
-          alt={f.olculmus.saat ? `${sayiTr(f.olculmus.saat)} ölçülmüş ortak saat; ${imzali(f.olculmus.fark_kwh)} kWh; kapsam ${yuzdeTr(f.kapsam.ortak_pct ?? 0, 0)} (${sayiTr(f.kapsam.ortak_saat)} / ${sayiTr(f.kapsam.pencere_saat)} saat). Sürekli benzer bir fark çoğunlukla ölçüm noktası ve öz tüketimdendir; tek başına arıza göstergesi değildir.` : "karşılaştırma için hem SCADA hem sayaç verisi olan saat gerekir"} />
+          alt={f.olculmus.saat ? `${sayiTr(f.olculmus.saat)} ölçülmüş ortak saat; ${imzali(f.olculmus.fark_kwh)} kWh; kapsam ${yuzdeTr(f.kapsam.ortak_pct ?? 0, 0)} (${sayiTr(f.kapsam.ortak_saat)} / ${sayiTr(f.kapsam.pencere_saat)} saat). Sürekli benzer bir fark çoğunlukla ölçüm noktası ve öz tüketimdendir; tek başına arıza göstergesi değildir.` : `karşılaştırma için hem ${ad} hem sayaç verisi olan saat gerekir`} />
         <Kpi etiket="Sayaç verisi düzeltme son tarihi" bilgi="DUY m.82(4): ayın 12'si 17:30'dan sonra gelen sayaç düzeltmesi o ayın uzlaştırmasına girmez; sayaç değerleri dönem sonunu izleyen ilk 10 gün içinde PYS'ye aktarılır (m.81(1)). Hafta sonuna denk gelen 12'si için EPİAŞ uygulaması metinde yazılı değil. Alt satır: dönemin sayaç kapsamı PVQuant'ta."
           deger={dSon ? (dSon.gecti ? "geçti" : sureTr(dSon.kalan_saat)) : "—"} birim={dSon && !dSon.gecti ? "kaldı" : undefined} ton={dSon && !dSon.gecti && dSon.kalan_saat <= 72 ? "uyari" : undefined}
           alt={dSon ? <>{ayAd(dSon.donem)} dönemi: {gunTr(dSon.itiraz_son)} 17:30{d0 && d0 !== dSon ? ` (${ayAd(d0.donem)} geçti)` : ""}{dSon.hafta_sonu ? "; hafta sonu" : ""}; PVQuant'ta {sayiTr(dSon.kapsam.yuklu)} / {sayiTr(dSon.kapsam.vadesi_gelen)} saat{dSon.kapsam.eksik ? `, ${sayiTr(dSon.kapsam.eksik)} eksik` : ""}{!dSon.gecti ? <span className="soluk"> · bu tarihten sonra yapılan sayaç düzeltmesi {ayAd(dSon.donem)} uzlaştırmasına girmez</span> : null}</> : undefined} />
       </div>
       <div className="ızgara-cift">
         <Kart baslik="Sayaç dosyası yükleme" alt="Dağıtım şirketi portalından (OSOS), Millî Akıllı Sayaç Sistemi'nden (MASS) ya da EPİAŞ'ın EPYS sisteminden indirdiğiniz sayaç dosyasını (CSV ya da XLSX) yükleyin. Dosyada zaman ve veriş/üretim kWh sütunu olmalı; 15 dakikalık değerler saate toplanır, durum sütunu veri türü olarak saklanır.">
+          <RolAlani yazabilir={yaz}>
           <div className="form-izgara">
             <label className="girdi-etiket form-tam">Dosya<input key={dosyaAnahtar} className="girdi" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => setDosya(e.target.files?.[0] ?? null)} /></label>
-            <label className="girdi-etiket">Kaynak<select className="girdi" value={kaynak} onChange={(e) => setKaynak(e.target.value as SayacKaynak)} title={o.kaynaklar.find((k) => k.kod === kaynak)?.etiket}>
-              {o.kaynaklar.map((k) => <option key={k.kod} value={k.kod} title={k.etiket}>{k.etiket.split(" (")[0]}</option>)}</select></label>
+            <label className="girdi-etiket">Kaynak<Secici className="girdi" value={kaynak} onChange={(e) => setKaynak(e.target.value as SayacKaynak)} title={o.kaynaklar.find((k) => k.kod === kaynak)?.etiket}>
+              {o.kaynaklar.map((k) => <option key={k.kod} value={k.kod} title={k.etiket}>{k.etiket.split(" (")[0]}</option>)}</Secici></label>
             <div className="dugme-sira" style={{ alignSelf: "end" }}><button className="dugme" onClick={gonder} disabled={yukleniyor}>{yukleniyor ? "Yükleniyor…" : "Yükle"}</button></div>
             {mesaj && <div className="form-tam"><span className={`ayar-durum ${mesaj.ton}`}>{mesaj.metin}</span></div>}
           </div>
+          </RolAlani>
           <p className="form-not t-ikincil" style={{ marginTop: 10 }}>Aynı saat için aynı kaynaktan yeniden yüklerseniz değer güncellenir (düzeltme); eski yüklemeler silinmez. Aynı saatte birden çok kaynak varsa EPYS, OSOS, MASS, elle sırasıyla biri gösterilir. Endeks (sayaç sayacı) sütunu tek başına yetmez; saatlik enerji (kWh) sütunu gerekir.</p>
           {o.yuklemeler.length > 0 && (
             <div className="grafik-kaydir" style={{ marginTop: 10 }}><table className="veri">
@@ -114,22 +124,24 @@ export function Sayac({ plantId }: { plantId: string }) {
                   <td style={sol}>{Object.entries(y.nitelik_sayim).filter(([k]) => k !== "olculmus").map(([k, n]) => `${sayiTr(n)} ${NITELIK_AD[`sayac_${k}`]?.replace("sayaç ", "") ?? k}`).join(", ") || "ölçülmüş"}{y.uyarilar.length ? <span className="soluk" title={y.uyarilar.join("; ")}> · uyarı</span> : null}</td></tr>))}</tbody>
             </table></div>)}
         </Kart>
-        <Kart baslik="Beklenen sayaç verisi iletimi" alt="Sayaç türüne göre verinin EPİAŞ'a ne zaman ulaşması gerektiği; PVQuant'taki son sayaç ve SCADA saati; dönem düzeltme takvimi"
+        <Kart baslik="Beklenen sayaç verisi iletimi" alt="Sayaç türüne göre verinin EPİAŞ'a ne zaman ulaşması gerektiği; PVQuant'taki son sayaç ve ölçüm saati; dönem düzeltme takvimi"
           sag={g.beklenen.kesinlik ? <span className={`rozet rozet-kucuk ${g.beklenen.kesinlik === "mevzuat" ? "rozet-ok" : "rozet-notr"}`} title={g.beklenen.not ?? g.beklenen.dayanak ?? ""}>{g.beklenen.kesinlik === "mevzuat" ? "mevzuat" : "belirsiz"}</span> : undefined}>
+          <RolAlani yazabilir={yaz}>
           <div className="form-izgara">
-            <label className="girdi-etiket">Sayaç türü<select className="girdi" value={tur} onChange={(e) => setTur(e.target.value)}>
-              <option value="">seçilmedi</option>{o.sayac_turleri.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select></label>   {/* v2.537: etiket s.etiket — yanlış üçlü her seçeneği «SCADA ölçümü» gösteriyordu */}
-            <label className="girdi-etiket" title="Mutabakat ve dönem raporundaki uzlaştırma yeniden hesabında gerçekleşen üretimin kaynağı. Sayaç seçilirse yüklü sayaç saatlerinde sayacın veriş kWh'si, kalan saatlerde SCADA kullanılır; sayaç dosyasının uzlaştırmaya esas resmî sayaç değeriyle aynı olduğu doğrulanmaz.">
-              Mali hesaplamada kullanılacak üretim verisi<select className="girdi" value={girdi} onChange={(e) => setGirdi(e.target.value === "sayac" ? "sayac" : "scada")}>
-              {(o.uretim_secenekleri ?? [{ kod: "scada", etiket: "SCADA ölçümü" }, { kod: "sayac", etiket: "sayaç verisi (yüklü saatlerde; kalan saatler SCADA)" }]).map((s) => <option key={s.kod} value={s.kod}>{s.kod === "sayac" ? "sayaç ölçümü (yüklü saatlerde; kalanı SCADA)" : "SCADA ölçümü"}</option>)}</select></label>
+            <label className="girdi-etiket">Sayaç türü<Secici className="girdi" value={tur} onChange={(e) => setTur(e.target.value)}>
+              <option value="">seçilmedi</option>{o.sayac_turleri.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>   {/* v2.537: etiket s.etiket — yanlış üçlü her seçeneği «SCADA ölçümü» gösteriyordu */}
+            <label className="girdi-etiket" title="Mutabakat ve dönem raporundaki uzlaştırma yeniden hesabında gerçekleşen üretimin kaynağı. Sayaç seçilirse yüklü sayaç saatlerinde sayacın veriş kWh'si, kalan saatlerde tesis ölçümü kullanılır; sayaç dosyasının uzlaştırmaya esas resmî sayaç değeriyle aynı olduğu doğrulanmaz.">
+              Mali hesaplamada kullanılacak üretim verisi<Secici className="girdi" value={girdi} onChange={(e) => setGirdi(e.target.value === "sayac" ? "sayac" : "scada")}>
+              {(o.uretim_secenekleri ?? [{ kod: "scada" as const, etiket: "" }, { kod: "sayac" as const, etiket: "" }]).map((s) => <option key={s.kod} value={s.kod}>{s.kod === "sayac" ? "sayaç ölçümü (yüklü saatlerde; kalanı tesis ölçümü)" : ayarAdi(s.kod, o.uretim_secenekleri)}</option>)}</Secici></label>
             <div className="dugme-sira" style={{ alignSelf: "end" }}><button className="dugme" onClick={() => ayarKaydet({ sayac_turu: tur || null, uzlastirma_girdi: girdi })}>Kaydet</button>
               {ayarDurum && <span className={`ayar-durum ${ayarDurum.ton}`}>{ayarDurum.metin}</span>}</div>
           </div>
+          </RolAlani>
           <ul className="not-listesi t-ikincil" style={{ marginTop: 10 }}>
             <li><b>Beklenen iletim:</b> {g.beklenen.kural}{g.beklenen.dayanak ? ` (${g.beklenen.dayanak})` : ""}{g.beklenen.son_beklenen_saat ? `; şu an EPİAŞ'ta olması beklenen son dilim ${gunTr(g.beklenen.son_beklenen_saat)} ${g.beklenen.son_beklenen_dilim}` : ""}</li>
             {g.beklenen.not && <li className="soluk">{g.beklenen.not}</li>}
             {sn.vadesi_gelen != null && <li><b>Bu ay ({ayAd(g.ay)}):</b> {sayiTr(sn.gecen_saat)} saat geçti; ölçümü beklenen {sayiTr(sn.vadesi_gelen)}, henüz beklenmeyen {sayiTr(sn.vadesi_gelmemis ?? 0)}; yüklü {sayiTr(sn.yuklu)} ({sayiTr(sn.yuklu_olculmus)} ölçülmüş, {sayiTr(sn.yuklu_tahmini)} tahmini); PVQuant'a yüklenmemiş {sayiTr(sn.eksik ?? 0)}</li>}
-            <li><b>PVQuant'taki son ölçüm:</b> sayaç {saatTr(g.son_sayac)}; SCADA {saatTr(g.son_scada)}</li>
+            <li><b>PVQuant'taki son ölçüm:</b> sayaç {saatTr(g.son_sayac)}; {ad} {saatTr(g.son_scada)}</li>
             {g.donemler.map((d) => (
               <li key={d.donem}><b>{ayAd(d.donem)} dönemi:</b> şebeke işletmecisi sayaç değerlerini {gunTr(d.sayac_veri)} tarihine kadar EPİAŞ'a iletir; düzeltme son tarihi {gunTr(d.itiraz_son)} 17:30
                 {d.gecti ? " (geçti)" : ` (${sureTr(d.kalan_saat)} kaldı)`}{d.not ? <span style={uyari}> · {d.not}</span> : null}
@@ -138,17 +150,17 @@ export function Sayac({ plantId }: { plantId: string }) {
           <details className="aciklama" style={{ marginTop: 10 }}><summary>Dayanak</summary><p style={{ margin: "6px 0 0" }}>{g.kaynak}</p></details>
         </Kart>
       </div>
-      <Kart baslik="Sayaç ve SCADA üretim karşılaştırması" alt={`${gunTr(f.bas)} – ${gunTr(f.bit)}; günlük toplam (Türkiye günü); fark = sayaç − SCADA, yalnız iki verinin de bulunduğu saatlerde`}
-        sag={<Cipler items={[`${sayiTr(t.saat_ortak)} ortak saat`, t.saat_sayac ? `${sayiTr(t.saat_sayac)} sayaç saati` : "sayaç verisi yok", `${sayiTr(t.saat_scada)} SCADA saati`]} />}>
-        <p className="form-not t-ikincil" style={{ margin: "0 0 6px" }}><b>Yalnız ölçülmüş ortak saatler:</b> {f.olculmus.saat ? `${sayiTr(f.olculmus.saat)} saat, sayaç ${kwh(f.olculmus.sayac_kwh)} / SCADA ${kwh(f.olculmus.scada_kwh)} kWh, fark ${yuzde(f.olculmus.fark_pct)}` : "yok"}
+      <Kart baslik={`Sayaç ve ${ad} üretim karşılaştırması`} alt={`${gunTr(f.bas)} – ${gunTr(f.bit)}; günlük toplam (Türkiye günü); fark = sayaç − ${ad}, yalnız iki verinin de bulunduğu saatlerde`}
+        sag={<Cipler items={[`${sayiTr(t.saat_ortak)} ortak saat`, t.saat_sayac ? `${sayiTr(t.saat_sayac)} sayaç saati` : "sayaç verisi yok", `${sayiTr(t.saat_scada)} ${ad} saati`]} />}>
+        <p className="form-not t-ikincil" style={{ margin: "0 0 6px" }}><b>Yalnız ölçülmüş ortak saatler:</b> {f.olculmus.saat ? `${sayiTr(f.olculmus.saat)} saat, sayaç ${kwh(f.olculmus.sayac_kwh)} / ${ad} ${kwh(f.olculmus.scada_kwh)} kWh, fark ${yuzde(f.olculmus.fark_pct)}` : "yok"}
           {f.tahmini_dahil.saat !== f.olculmus.saat ? <> · <b>Tahmini değerler dâhil:</b> {sayiTr(f.tahmini_dahil.saat)} saat, fark {yuzde(f.tahmini_dahil.fark_pct)}</> : null}
-          {" · "}<b>Kapsam:</b> {sayiTr(f.kapsam.ortak_saat)} / {sayiTr(f.kapsam.pencere_saat)} saat ortak{f.kapsam.yalniz_scada_saat ? `, ${sayiTr(f.kapsam.yalniz_scada_saat)} yalnız SCADA` : ""}{f.kapsam.yalniz_sayac_saat ? `, ${sayiTr(f.kapsam.yalniz_sayac_saat)} yalnız sayaç` : ""}{f.kapsam.ikisi_de_yok_saat ? `, ${sayiTr(f.kapsam.ikisi_de_yok_saat)} ikisi de yok` : ""}</p>
-        {kaynakSayim.length > 0 && <p className="form-not t-ikincil" style={{ margin: "0 0 10px" }}><b>Verinin kaynağı ({sayiTr(f.pencere_saat)} saat; sayaç sayımı SCADA'dan bağımsız):</b> {kaynakSayim.map(([k, n]) => `${NITELIK_AD[k] ?? k} ${sayiTr(n)}`).join(" · ")}
+          {" · "}<b>Kapsam:</b> {sayiTr(f.kapsam.ortak_saat)} / {sayiTr(f.kapsam.pencere_saat)} saat ortak{f.kapsam.yalniz_scada_saat ? `, ${sayiTr(f.kapsam.yalniz_scada_saat)} yalnız ${ad}` : ""}{f.kapsam.yalniz_sayac_saat ? `, ${sayiTr(f.kapsam.yalniz_sayac_saat)} yalnız sayaç` : ""}{f.kapsam.ikisi_de_yok_saat ? `, ${sayiTr(f.kapsam.ikisi_de_yok_saat)} ikisi de yok` : ""}</p>
+        {kaynakSayim.length > 0 && <p className="form-not t-ikincil" style={{ margin: "0 0 10px" }}><b>Verinin kaynağı ({sayiTr(f.pencere_saat)} saat; sayaç sayımı ölçümden bağımsız):</b> {kaynakSayim.map(([k, n]) => `${NITELIK_AD[k] ?? k} ${sayiTr(n)}`).join(" · ")}
           {Object.keys(f.sayac_kaynak_sayim).length ? ` · sayaç kaynağı: ${Object.entries(f.sayac_kaynak_sayim).map(([k, n]) => `${k.toUpperCase()} ${sayiTr(n)}`).join(", ")}` : ""}</p>}
-        {f.gunler.length === 0 ? <p className="soluk" style={{ margin: 0 }}>Bu aralıkta ne SCADA ne sayaç saati var.</p> : (
+        {f.gunler.length === 0 ? <p className="soluk" style={{ margin: 0 }}>Bu aralıkta ne {ad} ne sayaç saati var.</p> : (
           <div className="grafik-kaydir"><table className="veri">
-            <thead><tr><th style={sol}>Gün</th><th title="Geçerli SCADA saatlerinin kWh toplamı (dosya ya da Şeffaflık akışı)">SCADA (kWh)</th><th title="Sayaç veriş kWh toplamı">Sayaç (kWh)</th>
-              <th title="İki serinin de bulunduğu saat sayısı / günün en çok saati">Ortak saat</th><th title="Ortak saatlerde sayaç − SCADA">Fark (kWh)</th><th title="SCADA toplamına oranla, bütün ortak saatler">Fark</th><th title="Yalnız sayaç değeri ölçülmüş olan ortak saatlerde fark">Ölçülmüş fark</th><th title="Tahmini, doldurulmuş ya da «veri yok» işaretli sayaç saatleri">Tahmini saat</th></tr></thead>
+            <thead><tr><th style={sol}>Gün</th><th title="Geçerli ölçüm saatlerinin kWh toplamı (dosya ya da Şeffaflık akışı)">{adBas} (kWh)</th><th title="Sayaç veriş kWh toplamı">Sayaç (kWh)</th>
+              <th title="İki serinin de bulunduğu saat sayısı / günün en çok saati">Ortak saat</th><th title={`Ortak saatlerde sayaç − ${ad}`}>Fark (kWh)</th><th title={`${adBas} toplamına oranla, bütün ortak saatler`}>Fark</th><th title="Yalnız sayaç değeri ölçülmüş olan ortak saatlerde fark">Ölçülmüş fark</th><th title="Tahmini, doldurulmuş ya da «veri yok» işaretli sayaç saatleri">Tahmini saat</th></tr></thead>
             <tbody>{[...f.gunler].reverse().map(gunSatir)}</tbody>
           </table></div>)}
         {f.en_buyuk_fark && <p className="form-not t-ikincil" style={{ marginTop: 8 }}><b>En büyük günlük fark:</b> {gunTr(f.en_buyuk_fark.gun)}, {imzali(f.en_buyuk_fark.fark_kwh)} kWh ({yuzde(f.en_buyuk_fark.fark_pct)}). Fark sürekli aynı yöndeyse ölçüm noktası ve öz tüketim; tek günlükse saat dilimi ya da eksik dilim en sık nedendir.</p>}
@@ -161,16 +173,18 @@ export function Sayac({ plantId }: { plantId: string }) {
             {!sc.yukumlu ? `${sayiTr(sc.esik_kw)} kW altı; yükümlülük yok` : `${sc.durum_etiket} · beyan`}</span>}>
           <div className="ızgara-cift">
             <div>
+              <RolAlani yazabilir={yaz}>
               <div className="form-izgara">
-                <label className="girdi-etiket">Bağlantı durumu<select className="girdi" value={scada.durum} onChange={(e) => setScada({ ...scada, durum: e.target.value })}>
-                  <option value="">girilmedi</option>{o.scada_durumlari.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</select></label>   {/* v2.537: etiket s.etiket (bağlı / kopuk / entegrasyon yok) */}
+                <label className="girdi-etiket">Bağlantı durumu<Secici className="girdi" value={scada.durum} onChange={(e) => setScada({ ...scada, durum: e.target.value })}>
+                  <option value="">girilmedi</option>{o.scada_durumlari.map((s) => <option key={s.kod} value={s.kod}>{s.etiket}</option>)}</Secici></label>   {/* v2.537: etiket s.etiket (bağlı / kopuk / entegrasyon yok) */}
                 {scada.durum === "kopuk" && <label className="girdi-etiket">Kopukluk başlangıcı<input className="girdi" type="date" value={scada.bas} onChange={(e) => setScada({ ...scada, bas: e.target.value })} /></label>}
                 {scada.durum === "kopuk" && <label className="girdi-etiket" title="Dağıtım şirketinin yazılı ve kalıcı veri saklayıcısı ile gönderdiği onarım uyarısının tarihi; (ç) bendinin bir aylık süresi bu tarihten başlar (Karar 14909)">Dağıtım şirketi uyarı tarihi<input className="girdi" type="date" value={scada.uyari} onChange={(e) => setScada({ ...scada, uyari: e.target.value })} /></label>}   {/* v2.538 (DK-656) */}
-                <label className="girdi-etiket">Aylık sistem kullanım bedeli (TL)<input className="girdi" inputMode="decimal" placeholder="dağıtım faturasından" value={scada.bedel} onChange={(e) => setScada({ ...scada, bedel: e.target.value.replace(/[^0-9.,]/g, "") })} /></label>
+                {tlAcik && <label className="girdi-etiket">Aylık sistem kullanım bedeli (TL)<input className="girdi" inputMode="decimal" placeholder="dağıtım faturasından" value={scada.bedel} onChange={(e) => setScada({ ...scada, bedel: e.target.value.replace(/[^0-9.,]/g, "") })} /></label>}
                 <label className="girdi-etiket form-tam" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <input type="checkbox" checked={!!scada.uzaktan} onChange={(e) => setScada({ ...scada, uzaktan: e.target.checked })} /> Uzaktan açma-kapama yeteneği var</label>
                 <div className="form-tam dugme-sira"><button className="dugme" onClick={scadaKaydet}>Kaydet</button>{scadaDurumIleti && <span className={`ayar-durum ${scadaDurumIleti.ton}`}>{scadaDurumIleti.metin}</span>}</div>
               </div>
+              </RolAlani>
               <ul className="not-listesi t-ikincil" style={{ marginTop: 10 }}>
                 <li><b>Yükümlülük:</b> {sc.kurulu_kaynak} {sayiTr(sc.kurulu_kw, 0)} kW {sc.yukumlu ? "≥" : "<"} {sayiTr(sc.esik_kw)} kW → {sc.yukumlu ? "SCADA bağlantısı zorunlu" : "bağlantı yükümlülüğü yok"} (LÜY m.21(7)); anlaşma tarafı {sc.anlasma === "dagitim" ? "dağıtım şirketi" : "TEİAŞ (iletim)"}; DUY m.75(4) kapsamı (900 kW ve üzeri): {sc.m75_kapsam ? "içinde" : "dışında"}</li>
                 <li><b>Durum kaynağı:</b> beyan (bu form); PVQuant şebeke işletmecisinin SCADA'sına bağlı değildir. PVQuant'taki SCADA dosyası tazeliği ayrı bir göstergedir.</li>
@@ -184,12 +198,13 @@ export function Sayac({ plantId }: { plantId: string }) {
             </div>
             <div>
               <table className="veri">
-                <thead><tr><th style={sol}>Karar 14909 bedel göstergesi</th><th>Kat</th><th title="Varsayımsal: girdiğiniz bedelle kaba uygulama; tebliğ edilmiş borç değildir">Varsayımsal tutar (TL)</th></tr></thead>
-                <tbody>{sc.kalemler.length === 0 ? <tr><td style={sol} colSpan={3} className="soluk">{!sc.yukumlu ? "Yükümlülük yok." : sc.anlasma === "iletim" ? "İletime bağlı tesis: dağıtım bağlantı anlaşması bedel maddeleri uygulanmaz." : "Bu ay için bedel maddesi tetiklenmedi (durum bağlı ya da 30 gün aşılmadı, uzaktan açma olayı yok)."}</td></tr>
+                <thead><tr><th style={sol}>Karar 14909 bedel göstergesi</th><th>Kat</th>{tlAcik && <th title="Varsayımsal: girdiğiniz bedelle kaba uygulama; tebliğ edilmiş borç değildir">Varsayımsal tutar (TL)</th>}</tr></thead>
+                <tbody>{sc.kalemler.length === 0 ? <tr><td style={sol} colSpan={tlAcik ? 3 : 2} className="soluk">{!sc.yukumlu ? "Yükümlülük yok." : sc.anlasma === "iletim" ? "İletime bağlı tesis: dağıtım bağlantı anlaşması bedel maddeleri uygulanmaz." : "Bu ay için bedel maddesi tetiklenmedi (durum bağlı ya da 30 gün aşılmadı, uzaktan açma olayı yok)."}</td></tr>
                   : sc.kalemler.map((k) => <tr key={k.kod}><td style={sol}>{k.etiket}{k.kesinlik === "belirsiz" ? <span className="soluk" title={k.not ?? ""}> · belirsiz</span> : null}<div className="soluk t-kucuk">{k.birim}{k.aski === "kapsamda" ? " · askıda" : k.aski === "askida_degil" ? " · askıda değil" : k.aski === "dogrulanmadi" ? " · askı doğrulanmadı" : ""}</div></td>
-                    <td className="mono">{sayiTr(k.kat, 2)}</td><td className="mono">{k.tutar_tl != null ? sayiTr(k.tutar_tl, 2) : "bedel girilmedi"}</td></tr>)}
-                  {sc.kalemler.length > 0 && <tr style={{ fontWeight: 600 }}><td style={sol}>Toplam · varsayımsal{sc.toplam_aski_tl && !sc.aski_gecti ? <span className="soluk" style={{ fontWeight: 400 }}> ({sayiTr(sc.toplam_aski_tl, 2)} TL askı bitince{sc.toplam_aski_disi_tl ? `; ${sayiTr(sc.toplam_aski_disi_tl, 2)} TL askı doğrulanmadı` : ""})</span> : null}</td><td /><td className="mono">{sc.toplam_tl != null ? sayiTr(sc.toplam_tl, 2) : "—"}</td></tr>}</tbody>
+                    <td className="mono">{sayiTr(k.kat, 2)}</td>{tlAcik && <td className="mono">{k.tutar_tl != null ? sayiTr(k.tutar_tl, 2) : "bedel girilmedi"}</td>}</tr>)}
+                  {tlAcik && sc.kalemler.length > 0 && <tr style={{ fontWeight: 600 }}><td style={sol}>Toplam · varsayımsal{sc.toplam_aski_tl && !sc.aski_gecti ? <span className="soluk" style={{ fontWeight: 400 }}> ({sayiTr(sc.toplam_aski_tl, 2)} TL askı bitince{sc.toplam_aski_disi_tl ? `; ${sayiTr(sc.toplam_aski_disi_tl, 2)} TL askı doğrulanmadı` : ""})</span> : null}</td><td /><td className="mono">{sc.toplam_tl != null ? sayiTr(sc.toplam_tl, 2) : "—"}</td></tr>}</tbody>
               </table>
+              {!tlAcik && <p className="soluk t-ikincil" style={{ margin: "6px 0 0" }}>{TL_KAPALI_NOTU}</p>}
               {sc.uygulanmayan.length > 0 && <ul className="not-listesi soluk t-ikincil" style={{ marginTop: 6 }}>{sc.uygulanmayan.map((u) => <li key={u}>{u}</li>)}</ul>}
               <p className="form-not t-ikincil" style={{ marginTop: 8 }}>{sc.not}</p>
               <details className="aciklama" style={{ marginTop: 8 }}><summary>Dayanak</summary><p style={{ margin: "6px 0 0" }}>{sc.kaynak}</p></details>
@@ -202,7 +217,7 @@ export function Sayac({ plantId }: { plantId: string }) {
         <dl className="kunye" style={{ marginTop: 8 }}>
           <div><dt>Sayaç ölçümlerimi nasıl yüklerim?</dt><dd><span className="kunye-not">Dağıtım şirketi portalından (OSOS), Millî Akıllı Sayaç Sistemi'nden (MASS) ya da EPİAŞ'ın EPYS sisteminden indirdiğiniz dosyayı «Sayaç dosyası yükleme» kartından yükleyin. Dosyada zaman ve üretim (kWh) sütunu olması yeter; 15 dakikalık değerler saate toplanır. Aynı saati yeniden yüklerseniz değer güncellenir, eski yüklemeler silinmez.</span></dd></div>
           <div><dt>Eksik ölçüm var mı, nasıl anlarım?</dt><dd><span className="kunye-not">«Eksik ölçüm saatleri» kartı, bu ay ölçümü beklenen saatlerden PVQuant'a yüklenmemiş olanları sayar. Eksik, verinin PVQuant'ta olmadığını gösterir; EPİAŞ'a ulaşıp ulaşmadığını PVQuant göremez. Dönem satırlarında geçmiş ayların kapsamı da görünür.</span></dd></div>
-          <div><dt>Sayaç ile SCADA üretimi neden farklı?</dt><dd><span className="kunye-not">SCADA ya da inverter santralin ürettiği brüt enerjiyi, sayaç şebekeye verilen net enerjiyi ölçer. Öz tüketim, trafo ve hat kayıpları, ölçüm noktası ve saat dilimi farkı iki değeri ayırır. Sürekli benzer bir fark olağandır; tek günlük büyük sapma eksik saat ya da saat dilimi hatasını düşündürür.</span></dd></div>
+          <div><dt>Sayaç ile {ad} üretimi neden farklı?</dt><dd><span className="kunye-not">{olcumScada ? "SCADA ya da inverter santralin ürettiği brüt enerjiyi, sayaç şebekeye verilen net enerjiyi ölçer." : "Sayaç şebekeye verilen net enerjiyi ölçer."} Öz tüketim, trafo ve hat kayıpları, ölçüm noktası ve saat dilimi farkı iki değeri ayırır. Sürekli benzer bir fark olağandır; tek günlük büyük sapma eksik saat ya da saat dilimi hatasını düşündürür.</span></dd></div>
           <div><dt>Ölçülmüş değer ile tahmini değer farkı ne?</dt><dd><span className="kunye-not">Portal dosyasındaki durum kodu korunur: ölçülmüş, tahmini, doldurulmuş, elle girilmiş, veri yok. Karşılaştırmada «ölçülmüş fark» yalnız gerçekten okunmuş saatleri kullanır; tahmini saatler ayrıca sayılır ve mali hesaplamada da etiketlenir.</span></dd></div>
           <div><dt>Yanlış bir ölçüm varsa ne yapmalıyım?</dt><dd><span className="kunye-not">Düzeltme talebini sayacı okuyan kuruma (dağıtım şirketi ya da TEİAŞ) iletin; ayın 12'si 17:30'dan sonraki düzeltmeler o ayın uzlaştırmasına girmez. PVQuant resmî EPİAŞ sayaç kayıtlarını değiştirmez; yalnızca sizin yüklediğiniz dosyaları karşılaştırır.</span></dd></div>
         </dl>

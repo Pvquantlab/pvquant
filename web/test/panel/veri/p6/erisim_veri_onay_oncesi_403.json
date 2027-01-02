@@ -1,0 +1,9 @@
+{
+ "_http": 403,
+ "govde": {
+  "detail": {
+   "kod": "talep_bekliyor",
+   "mesaj": "Talep, santral sahibinin onayını bekliyor; onaylanmadan veri okunamaz."
+  }
+ }
+}

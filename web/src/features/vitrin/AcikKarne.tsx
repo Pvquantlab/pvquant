@@ -3,12 +3,12 @@ import { Meta } from "../../lib/Meta";
 import type { DogrulamaDurumu } from "./dogrulamaDurumu";
 import { yuzdeTr, kisaTarihTr, ayTr } from "./bicim";
 import { KISA_TANIMLAR, YONTEM_KAPANIS } from "./yontem-metni";
-import { MenuIkon } from "./MenuIkon";
 import { ReferansEgri } from "./ReferansEgri";
+import { CAGRI } from "./eylem";
 
 /** Açık karne — sayfadaki tek koyu bant (v2.384, spec §3.6 + V1 kilitli kart). 11.10 «Tek gök»: zemin
  *  bulutların üstünden çekilmiş gök (Pexels 6623685, dosya değiştirilmeden) + CSS lacivert örtü; güneş yayı çizimi kalktı. Açık: karne kutusu
- *  + aylık tablo. Kapalı: kilitli kart, dört metrik tanımı kartın içinde (tek kaynak: yontem-metni).
+ *  + aylık tablo. Kapalı: yayın koşulu kutusu, dört metrik tanımı kartın içinde (tek kaynak: yontem-metni).
  *  Hata: kilitli kartla aynı (13.10). Yöntem paragrafı yalnız açık durumda (kilitli kartta tanımlar zaten var — yinelenmez). */
 export function AcikKarne({ durum }: { durum: DogrulamaDurumu }) {
   return (
@@ -37,16 +37,18 @@ export function AcikKarne({ durum }: { durum: DogrulamaDurumu }) {
           </p>
         )}
         <div className="vt-eylemler vt-karne__son">
-          <a className="vt-dugme vt-dugme--gece vt-dugme--ok" href="#basla">Karnenizi başlatın</a>
+          <a className="vt-dugme vt-dugme--gece vt-dugme--ok" href="#basla">{CAGRI}</a>
           <a className="vt-bag" href="/yontem">Yöntemin tamamı</a>
         </div>
-        <p className="vt-kunye vt-karne__ilkeler">Geçmiş sonuç değiştirilmez; yenisi eklenir. Veriniz sizindir: dilediğiniz an dışa aktarır ya da silersiniz.</p>
+        <p className="vt-kunye vt-karne__ilkeler">Geçmiş sonuç değiştirilmez; yenisi eklenir. Veriniz sizindir: veritabanı düzeyinde yalıtılır, izniniz olmadan paylaşılmaz ve dilediğiniz an dışa aktarılır.</p>
       </div>
     </section>
   );
 }
 
-/** Kapalı durumun kilitli kartı (V1): kilit + kapı cümlesi solda, dört metrik tanımı sağda.
+/** Kapalı durumun kartı: yayın koşulu solda, dört metrik tanımı sağda. MKT01 (24.12.2026): boş kilit simgesi kalktı.
+ *  İlerleme göstergesi (X / 30 sınav günü) BİLEREK yok: GET /v1/dogrulama kapalı durumda yalnız {durum: "kapali"} döner,
+ *  gün sayısı alanı taşımaz (services/dogrulama_service.ozet) — sayı uydurulmaz; uç bu alanı verirse gösterge buraya eklenir.
  *  Tanımlar yontem-metni.ts'ten — vt-yontem paragrafı bu durumda çizilmez ki metin yinelenmesin. */
 function KilitliKarne() {
   return (
@@ -57,9 +59,9 @@ function KilitliKarne() {
       </div>
       <div className="vt-kilitli">
         <div className="vt-kilitli__sol">
-          <span className="vt-kilitli__kilit"><MenuIkon ad="kilit" /></span>
-          <p className="vt-kilitli__baslik">Açık karne, 30 sınav günü tamamlandığında yayımlanır.</p>
-          <p className="vt-kilitli__cumle">30 sınav günü tamamlandığında dört değer (PVQuant, basit yöntem, sıkı referans, bant kapsaması) ve aylık tablo bu alanda yayımlanır.</p>
+          <p className="vt-kilitli__ust">Yayın koşulu</p>
+          <p className="vt-kilitli__baslik">Açık karne, en az 30 sınav günü biriken referans santral için yayımlanır.</p>
+          <p className="vt-kilitli__cumle">Koşul sağlandığında dört değer (PVQuant, basit yöntem, sıkı referans, bant kapsaması) ve aylık tablo bu alanda görünür; koşul sağlanmadan değer gösterilmez. Kendi santralinizin karnesi panelde ilk gece sınavından itibaren birikir.</p>
         </div>
         <dl className="vt-kilitli__tanimlar">
           {KISA_TANIMLAR.map(([ad, tanim]) => (

@@ -1,0 +1,118 @@
+{
+ "_http": 200,
+ "govde": {
+  "content_sha256": "c93c2d619b1d7cfbc2deb4d6255a2b913ec35ce1d4b14cff350511f5500654ae",
+  "generated_at": "2026-12-23T08:22:17+00:00",
+  "kind": "portfolio_monthly",
+  "portfolio": {
+   "capacity": {
+    "installed_kwp_at_end": 0.0,
+    "installed_kwp_at_start": 0.0,
+    "member_count": 0
+   },
+   "coverage_test": {
+    "daily": null,
+    "hourly": null,
+    "note": "İleri senaryo tutarı (TL) bu ekranda üretilmez; koşul sağlanırsa Risk ve program alanındaki senaryolarda gösterilir. Geçmiş gerçekleşen tutarlar bu koşula bağlı değildir.",
+    "open": false,
+    "reason": "aynı yayın kuralı ve ufuk: «Gün öncesi tahmin» kuralı için kapsama sınavı yok"
+   },
+   "daily": [],
+   "deviation": {
+    "actual_common_mwh": null,
+    "common_hours": 0,
+    "definition": "gerçekleşen − tahmin; yalnız ölçüm ve tahminin birlikte bulunduğu saatler",
+    "denominator": "ortak saatlerin tahmin toplamı (MWh)",
+    "forecast_common_mwh": null,
+    "mwh": null,
+    "pct": null
+   },
+   "id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "membership_timeline": [],
+   "missing": [
+    {
+     "field": "settlement",
+     "member": null,
+     "reason": "Bu rol tutar, netleşme, masraf ve sözleşme alanlarını görmez."
+    }
+   ],
+   "name": "P-WEB",
+   "notes": [
+    "Eksik değerler boş bırakıldı; 0 yazılmadı.",
+    "Sentetik sınama dışında gerçek kurum belgesiyle doğrulanmadı."
+   ],
+   "period": {
+    "code": "2026-11",
+    "complete": true,
+    "covered_days": 30,
+    "covered_until_exclusive": "2026-12-01",
+    "days": 30,
+    "end_exclusive": "2026-12-01",
+    "months": 1,
+    "name": "Kasım 2026",
+    "start": "2026-11-01",
+    "status": "tamamlandi",
+    "status_label": "Dönem tamamlandı",
+    "timezone": "Europe/Istanbul"
+   },
+   "production": {
+    "actual_mwh": null,
+    "complete": false,
+    "expected_hours": 0,
+    "measured_hours": 0,
+    "measurement_coverage_pct": null,
+    "source": "saatlik ölçüm (geçerli nitelikli kayıtlar)",
+    "unit": "MWh"
+   },
+   "program": {
+    "forecast_mwh": null,
+    "label": "tahmin (her saat için son yayın, P50)",
+    "reported_days": 0,
+    "reported_label": "bildirilen (kullanıcının yüklediği program)",
+    "reported_mwh": null
+   },
+   "risk": {
+    "note": "Dönem riski kayıtları (en yeni önce). Yöntem ürün yöntemidir; mevzuat kuralı değildir. Ayrıntı Dönem riski alanındadır.",
+    "records": [
+     {
+      "bas": "2027-01-01",
+      "bit": "2027-02-01",
+      "donem_kodu": "p6-ay:2027-01",
+      "durum": "ok",
+      "hesap_zamani": "2026-12-23T08:22:15+00:00",
+      "id": "8903062e-2111-4c39-82a6-5583ef319850"
+     },
+     {
+      "bas": "2026-12-21",
+      "bit": "2026-12-28",
+      "donem_kodu": "p6-hafta:2026-W52",
+      "durum": "ok",
+      "hesap_zamani": "2026-12-23T08:22:14+00:00",
+      "id": "be5125da-c503-40b3-a0ef-4e8fe9bf79c9"
+     }
+    ]
+   },
+   "rule_footnotes": [
+    {
+     "dsg_threshold_label": "%5",
+     "end_exclusive": "2026-12-01",
+     "imbalance_version": "edt-2026-V100-edta_ayrik",
+     "kupst_versions": [
+      "kupst-14907"
+     ],
+     "preliminary": false,
+     "rule_version": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5",
+     "start": "2026-11-01",
+     "v": 100.0
+    }
+   ],
+   "settlement": null,
+   "type": "toplayici",
+   "visibility": {
+    "para_alanlari": false,
+    "rol": "viewer"
+   }
+  },
+  "schema_version": "1.5.0"
+ }
+}

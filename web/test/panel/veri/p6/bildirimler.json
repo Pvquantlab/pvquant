@@ -1,0 +1,75 @@
+{
+ "_http": 200,
+ "govde": {
+  "ayarlar": {
+   "bitis_uyari_gun": {
+    "ad": "bitis_uyari_gun",
+    "deger": "30",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı",
+    "varsayilan": true
+   },
+   "fark_esigi_pct": {
+    "ad": "fark_esigi_pct",
+    "deger": "5",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı",
+    "varsayilan": true
+   }
+  },
+  "bildirimler": [],
+  "etkin": true,
+  "hatirlaticilar": {
+   "gop": {
+    "islem_gunu": "2026-12-23",
+    "kaynak": "öteleme duyurusu girilmedi",
+    "not": "GÖP ötelemesi girilmedi; hatırlatmalar duyurulan olağan saatlerde.",
+    "oteleme_dk": 0
+   },
+   "kgup_eak": {
+    "iki_saat_kala_tsi": "2026-12-23T13:30+03:00",
+    "kaynak": "kural sicili",
+    "son_an_tsi": "2026-12-23T15:30+03:00",
+    "son_saat": "15:30"
+   }
+  },
+  "kararlar": [
+   {
+    "ad": "Kamuya açıklandı",
+    "kod": "aciklandi"
+   },
+   {
+    "ad": "Değerlendirildi: dâhilî bilgi sayılmadı",
+    "kod": "dahili_bilgi_degil"
+   },
+   {
+    "ad": "Değerlendirme sürüyor",
+    "kod": "degerlendiriliyor"
+   }
+  ],
+  "kurallar": [
+   {
+    "ad": "Program farkı",
+    "hedef_rol": "editor",
+    "kod": "program_farki"
+   },
+   {
+    "ad": "Üyelik ya da izin bitişi",
+    "hedef_rol": "admin",
+    "kod": "uyelik_bitisi"
+   },
+   {
+    "ad": "Tahmin aralığı doğrulama durumu",
+    "hedef_rol": "editor",
+    "kod": "bant_statusu"
+   },
+   {
+    "ad": "Dâhilî bilgi değerlendirmesi",
+    "hedef_rol": "admin",
+    "kod": "dahili_bilgi"
+   }
+  ],
+  "not": "Aday kural: yalnız sentetik test profilinde etkindir; eşik ve zamanlama ürün kararı bekler. Tarama istek üzerine çalışır; zamanlanmış iş eklenmedi. E-posta taşıyıcısı bağlı değil: bildirimler yalnız bu panelde görünür.",
+  "payda_adi": "hesaplanan günlük toplam (MWh)"
+ }
+}

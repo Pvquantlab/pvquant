@@ -215,6 +215,8 @@ def maliyet_geri_test_df(df: pd.DataFrame, fiyat: pd.DataFrame, segment: str | N
     yerel = yur.index.tz_convert(IST)
     ay = pd.Series(yerel.strftime("%Y-%m"), index=yur.index)
     def top(s): return s.sum(min_count=1)
+    from pvquant.ext.turkiye import on_hesap as _oh
+    on_m = _oh.maske(yur); on_durum = _oh.cerceve_durumu(yur)
     aylar = []
     for a, g in yur.groupby(ay):
         i = g.index
@@ -227,6 +229,8 @@ def maliyet_geri_test_df(df: pd.DataFrame, fiyat: pd.DataFrame, segment: str | N
                       "karsi_v100_tl": _r0(top(kov.loc[i, "dengesizlik_maliyeti"] + kov.loc[i, "kupst"])) if kov.loc[i, "kupst"].notna().all() else None,
                       "referans_tl": (_r0(top(naif.loc[naif.index.intersection(i), "toplam_maliyet"])) if naif is not None else None),
                       "hesaplanamayan_saat": int((g["durum"] != "ok").sum()), "kural_surumu": " | ".join(sorted(set(g["kural_surumu"])))})
+        if bool(on_m.loc[i].any()):   # K-1 (M4b): 2027 teslim saati içeren ay ön hesaptır (tutarlar aynı; yalnız işaret)
+            aylar[-1]["on_hesap"] = True; aylar[-1]["on_hesap_etiket"] = _oh.ETIKET; aylar[-1]["on_hesap_saat"] = int(on_m.loc[i].sum())
     kup_ok = yur["kupst"].notna().all()
     toplam = {"eksik_tl": _r0(top(eksik)), "fazla_tl": _r0(top(fazla)), "kupst_tl": _r0(top(yur["kupst"])) if kup_ok else None,
               "toplam_tl": _r0(top(yur["dengesizlik_maliyeti"] + yur["kupst"])) if kup_ok else None,
@@ -248,8 +252,10 @@ def maliyet_geri_test_df(df: pd.DataFrame, fiyat: pd.DataFrame, segment: str | N
     return {"gun_sayisi": int(pd.Series(yur.index.tz_convert(IST).date).nunique()), "aylar": aylar, "toplam": toplam, "mekanizma": mekanizma,
             "duyarlilik": duyarlilik,
             "kural_surumu": " | ".join(sorted(set(yur["kural_surumu"]))), "fiyat": fiyat_ozeti,
+            **({"on_hesap": on_durum} if on_durum else {}),
             "baslik": "Geçmiş verinin varsayımsal yeniden hesabı (yürürlükteki kural saat bazında); EPİAŞ uzlaştırma sonucu değildir."
-                      + (f" Senaryo fiyatı kullanılan saat: {fiyat_ozeti['senaryo_saat']}." if fiyat_ozeti["senaryo_saat"] else "")}
+                      + (f" Senaryo fiyatı kullanılan saat: {fiyat_ozeti['senaryo_saat']}." if fiyat_ozeti["senaryo_saat"] else "")
+                      + (f" {_oh.NOT_GOSTERIM}" if on_durum else "")}
 
 
 def maliyet_geri_test(tenant_id, plant: dict, gun: int = 365) -> dict:

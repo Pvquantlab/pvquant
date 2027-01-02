@@ -104,7 +104,7 @@ def musteri_kaydet(tenant_id, plant_id, gun: date, b: bytes, dosya_adi: str, ind
     t = csv_oku(b, sablon)
     r = {"gun": gun.isoformat(), "kantil": "bildirilen", "toplam_mwh": round(float(t["kgup_mwh"].sum()), 3), "dosya_adi": dosya_adi,
          "eak": {"eak_mw": (float(t["eak_mw"].max()) if t["eak_mw"] is not None and t["eak_mw"].notna().any() else None), "kaynak": "musteri_dosyasi"},
-         "sablon": {"durum": "müşteri beyanı; TPYS kabulü doğrulanmadı"}}
+         "sablon": {"durum": "müşteri beyanı; TEİAŞ teyidi doğrulanmadı"}}
     k = kaydet(tenant_id, plant_id, r, indiren=indiren, kaynak="musteri", dosya=b)
     return {**k, "toplam_mwh": r["toplam_mwh"], "satir": int(len(t))}
 
@@ -129,6 +129,13 @@ def kiyas(tenant_id, plant_id, gun: date) -> dict:
                        "en_buyuk_fark_saat": int(abs(fark).argmax()), "en_buyuk_fark_mwh": round(float(fark[abs(fark).argmax()]), 3),
                        "farkli_saat": int((abs(fark) > 0.0005).sum()), "ayni": bool((abs(fark) <= 0.0005).all())}
     return out
+
+
+def indireni_gizle(surumler: list[dict]) -> list[dict]:
+    """Paket 1b (28.12.2026): izleyici rolü sürüm geçmişinde dosyayı İNDİREN kişinin e-postasını görmez — yerine «ekip üyesi». Kişi yoksa
+    (dış API ile indirme) alan boş kalır; sürüm, zaman, özet ve dosya bilgisi aynı. Girdi değiştirilmez. YH-033 ile aynı kural."""
+    from pvquant.services.alarm_service import EKIP_UYESI
+    return [{**s, "indiren": EKIP_UYESI if s.get("indiren") else s.get("indiren")} for s in surumler]
 
 
 def listele(tenant_id, plant_id, gun: date | None = None, n: int = 30) -> list[dict]:
@@ -182,8 +189,9 @@ SAKLAMA_TABAN_AY = 15   # itiraz 12 ay (m.133(5)) + fatura itirazı + pay; v2502
 def temizle(ay: int | None = None) -> int:
     """29.10 (F-06 saklama) — teslim günü `ay` aydan eski kgup_surum satırlarını siler; silinen sayısını döner.
     ay None → ayar (kgup_saklama_ay, varsayılan 24); 0 → dokunmaz; 1–14 → SAKLAMA_TABAN_AY'a çekilir (itiraz penceresi
-    kapanmadan kayıt silinmez). Uygulama rolü (pvq_app) DELETE yetkisiz olduğundan iş bağlantı rolüyle (sistem_baglami) koşar;
-    yalnız worker'ın aylık işi çağırır."""
+    kapanmadan kayıt silinmez). Faz 9 P4 (v2683, 13.12.2026): pvq_api'nin de kgup_surum'da DELETE yetkisi yok; tek izinli yol
+    SECURITY DEFINER `kgup_surum_temizle(ay)` (taban 15 ay fonksiyonun içinde de uygulanır; v2602 denetim_izi_temizle kalıbı).
+    Yalnız worker'ın aylık işi çağırır."""
     if ay is None:
         from pvquant.config import get_settings
         ay = int(get_settings().kgup_saklama_ay or 0)
@@ -192,4 +200,4 @@ def temizle(ay: int | None = None) -> int:
     ay = max(int(ay), SAKLAMA_TABAN_AY)
     from pvquant.db import sistem_baglami
     with sistem_baglami() as s:
-        return int(s.execute(text("DELETE FROM kgup_surum WHERE teslim_gunu < current_date - (:ay * interval '1 month')"), {"ay": ay}).rowcount)
+        return int(s.execute(text("SELECT kgup_surum_temizle(:ay)"), {"ay": ay}).scalar() or 0)

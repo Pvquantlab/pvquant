@@ -108,6 +108,14 @@ SANTRAL_TURLERI = {"operasyonel": "operasyonel santral", "sanal_test": "sanal te
                    # ölçüm tazeliği izlenir (EPİAŞ akışı kesilince uyarı), tahmin/karne hesapları değişmez.
                    "kamu_referans": "kamu referans kaydı (kamuya açık gerçek santral verisi; müşteri santrali değil)"}
 ROZET = {"operasyonel": None, "sanal_test": "SANAL TEST", "kamu_referans": "KAMU REFERANS"}   # G1: panel üst şeridi / sayfa bandı
+# YH-013 (27.12.2026; kapsamlı ürün denetimi G1-B18, karar K5): santral sınıfı İŞARETİ — rozet ve tek işaret cümlesi yalnız bu sözlükten; panel
+# (üst şerit, santral seçici, Genel bakış, Finansal etki, Portföy) sınıfı kendisi yorumlamaz. Beyansız santral «SINIF GİRİLMEDİ» rozeti taşır;
+# alarm ve tazelik davranışı DEĞİŞMEZ (varsayılan yine operasyonel — sahip seçimi: beyan girilmeyen gerçek santralde kesinti sessiz kalmasın).
+# İşaret cümlesi yalnız bir nottur: «Kritik», «alacak / borç» sözcükleri, tutarlar, toplamlar ve filtreler değişmez.
+ROZET_BEYANSIZ = "SINIF GİRİLMEDİ"
+ISARET = {"sanal_test": "Sanal test santralı: tutarlar ve uyarılar gerçek yükümlülük değildir",
+          "kamu_referans": "Kamu referans verisi: tutarlar ve uyarılar gerçek yükümlülük değildir"}
+ISARET_BEYANSIZ = "Santral sınıfı girilmedi: Santralim › Ayarlar ve Alarmlar bölümünden seçin; seçilene dek operasyonel santral gibi izlenir"
 VERI_TURLERI = {"canli": "canlı ölçüm", "tarihsel_arsiv": "tarihsel arşiv verisi", "sentetik": "sentetik veri", "yok": "ölçüm verisi yok"}
 _ESKI_VERI_SINIFI = {"operasyonel": ("operasyonel", "canli"), "tarihsel": ("operasyonel", "tarihsel_arsiv"), "demo": ("sanal_test", "yok")}
 
@@ -124,7 +132,8 @@ def _pj_sozluk(params_json) -> dict:
 
 
 def santral_sinifi(params_json) -> dict:
-    """SAF. {santral_turu, veri_turu, santral_turu_etiketi, veri_turu_etiketi, tazelik_izlenir}; bilinmeyen/boş değer varsayılana düşer."""
+    """SAF. {santral_turu, veri_turu, santral_turu_etiketi, veri_turu_etiketi, tazelik_izlenir, rozet, isaret, beyan_edildi}; bilinmeyen/boş değer
+    varsayılana düşer. YH-013: beyansızda rozet «SINIF GİRİLMEDİ» ve `isaret` cümlesi; beyanlı operasyonelde ikisi de None."""
     pj = _pj_sozluk(params_json)
     st, vt = pj.get("santral_turu"), pj.get("veri_turu")
     eski = _ESKI_VERI_SINIFI.get(pj.get("veri_sinifi"))
@@ -137,7 +146,14 @@ def santral_sinifi(params_json) -> dict:
         vt = eski[1] if eski else "canli"
     ek = "" if beyan else " (tür beyan edilmedi — varsayılan)"
     return {"santral_turu": st, "veri_turu": vt, "santral_turu_etiketi": SANTRAL_TURLERI[st] + ek, "veri_turu_etiketi": VERI_TURLERI[vt] + ek,
-            "tazelik_izlenir": st in ("operasyonel", "kamu_referans"), "rozet": ROZET.get(st), "beyan_edildi": beyan}
+            "tazelik_izlenir": st in ("operasyonel", "kamu_referans"), "rozet": (ROZET.get(st) if beyan else ROZET_BEYANSIZ),
+            "isaret": (ISARET.get(st) if beyan else ISARET_BEYANSIZ), "beyan_edildi": beyan}
+
+
+def sinif_ozeti(params_json) -> dict:
+    """SAF. YH-013: liste yanıtları (panel santral listesi, portföy satırı) için sınıfın kısa özeti — aynı sözlükten; params_json'un başka alanı taşınmaz."""
+    c = santral_sinifi(params_json)
+    return {k: c[k] for k in ("santral_turu", "santral_turu_etiketi", "rozet", "isaret", "beyan_edildi")}
 
 
 def veri_durumu_uygulanmiyor(sinif: dict, son_olcum, son_alim, simdi: dt.datetime, *, kapsama_saat_7g: int | None = None) -> dict:
@@ -217,6 +233,10 @@ def tahmin_durumu(son_kosu, yarini_kapsar: bool | None, simdi: dt.datetime, *, s
                   etiket_kosu=None)   # hizmet sağlığı yayımlanmış koşunun etiketini (yayin | gun_ici | elle) `etiket` alanına yazar
 
 
+HAZIRLIK_INDIRILDI = "dosya indirildi (sürüm {surum})"      # YH-032: iki sayfada aynı sözcük (Genel bakış adımı = KGÜP sayfası adımı)
+HAZIRLIK_INDIRILMEDI = "program dosyası henüz indirilmedi"
+
+
 def kgup_durumu(yukumlu: bool | None, kesim_oncesi_kosu, oneri_surum: int | None, bildirilen, pencere: dict | None, *, eksik: list[str] | None = None) -> dict:
     """Program (KGÜP): beş ayrık adım — tahmin var / program hazırlandı (öneri sürümü) / bildirildiği beyan edildi (müşteri dosyası) / KABUL:
     her zaman doğrulanamadı (TPYS hiçbir kaynaktan okunmaz) / eksikler. Hazırlık başarısı bildirim başarısı sayılmaz (senaryo 3)."""
@@ -229,11 +249,14 @@ def kgup_durumu(yukumlu: bool | None, kesim_oncesi_kosu, oneri_surum: int | None
     adimlar = {
         "tahmin": _sonuc(Durum.SAGLIKLI, "kesim öncesi tahmin var", en_yeni_kayit=_iso(kesim_oncesi_kosu)) if kesim_oncesi_kosu is not None
         else _sonuc(Durum.KRITIK, "teslim kesimi öncesinde verilmiş tahmin yok"),
-        "hazirlik": _sonuc(Durum.SAGLIKLI, f"öneri sürümü {oneri_surum} üretildi", surum=oneri_surum) if oneri_surum is not None
-        else _sonuc(Durum.VERI_BEKLENIYOR if p.get("durum") in ("erken", "pencere_acik") else Durum.DIKKAT, "program dosyası henüz üretilmedi"),
+        # YH-032 (karar [b]): adım «dosya indirildi (sürüm N)» demektir — arşivde öneri sürümü ancak dosya indirilince açılır. Program tahmin
+        # varken her zaman hazırdır (KGÜP sayfası onu gösterir); burada «üretildi / üretilmedi» yazmak iki sayfayı çelişkiye düşürüyordu.
+        # Durum kodları ve hüküm DEĞİŞMEDİ; yalnız sözcük.
+        "hazirlik": _sonuc(Durum.SAGLIKLI, HAZIRLIK_INDIRILDI.format(surum=oneri_surum), surum=oneri_surum) if oneri_surum is not None
+        else _sonuc(Durum.VERI_BEKLENIYOR if p.get("durum") in ("erken", "pencere_acik") else Durum.DIKKAT, HAZIRLIK_INDIRILMEDI),
         "bildirim": _sonuc(Durum.SAGLIKLI, "bildirildiği beyan edildi (müşteri dosyası)", en_yeni_kayit=_iso(bildirilen)) if bildirilen is not None
         else _sonuc(Durum.KRITIK if p.get("durum") == "gecikti" else Durum.VERI_BEKLENIYOR, "bildirim beyanı yok" + (" ve teslim saati geçti" if p.get("durum") == "gecikti" else "")),
-        "kabul": _sonuc(Durum.DOGRULANAMADI, "TPYS kabulü PVQuant'tan doğrulanamaz"),
+        "kabul": _sonuc(Durum.DOGRULANAMADI, "TEİAŞ teyidi PVQuant'tan doğrulanamaz"),   # 2-C (YH-046): «TPYS kabulü» → «TEİAŞ teyidi»; anahtar `kabul` aynı
     }
     if kesim_oncesi_kosu is None:
         eksik.append("kesim_oncesi_tahmin")
@@ -245,6 +268,23 @@ def kgup_durumu(yukumlu: bool | None, kesim_oncesi_kosu, oneri_surum: int | None
     neden = adimlar["tahmin"]["neden"] if kesim_oncesi_kosu is None else adimlar["bildirim"]["neden"] if bildirilen is None else \
         "bildirildiği beyan edildi; " + adimlar["kabul"]["neden"]
     return _sonuc(genel, neden, adimlar=adimlar, eksik=eksik, pencere=p, dogrulanmayan=["kabul"])
+
+
+_KGUP_HESAPLANAN_EKSIK = ("kesim_oncesi_tahmin", "bildirim_beyani")   # kgup_durumu'nun kendi eklediği eksikler; kalanı çağıranın verdiğidir
+
+
+def kgup_pencere_tazele(kg: dict, pencere: dict | None) -> dict:
+    """SAKLANMIŞ bir KGÜP hükmünü (önbellekteki yanıtın içinden) yeni bildirim penceresiyle yeniden kurar; YENİ sözlük döner, girdi değişmez.
+    Kural burada tekrar YAZILMAZ: girdiler saklanan adımlardan okunur (tahmin zamanı, öneri sürümü, beyan zamanı, çağıranın eksikleri) ve hüküm
+    yine `kgup_durumu`ndan çıkar — sonuç, aynı anda sıfırdan üretilenle birebir aynıdır. Yükümlülüğü belirsiz / olmayan santralde (adım yok)
+    hüküm pencereye bağlı değildir: yalnız pencere yenilenir."""
+    p = dict(pencere or {})
+    adimlar = kg.get("adimlar")
+    if not adimlar:
+        return {**kg, "pencere": p}
+    tamam = lambda a: a if a.get("durum") == Durum.SAGLIKLI.value else {}   # noqa: E731 — yalnız tamamlanmış adım girdi taşır
+    return kgup_durumu(True, tamam(adimlar["tahmin"]).get("en_yeni_kayit"), tamam(adimlar["hazirlik"]).get("surum"), tamam(adimlar["bildirim"]).get("en_yeni_kayit"), p,
+                       eksik=[e for e in (kg.get("eksik") or []) if e not in _KGUP_HESAPLANAN_EKSIK])
 
 
 def mutabakat_durumu(donem: str, bildirim_var: bool, nihai_var: bool, bugun: dt.date, on_tarih: dt.date, nihai_tarih: dt.date, *,

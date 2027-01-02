@@ -49,6 +49,14 @@ def oner_df(program_mwh: pd.Series, beklenen_mwh: pd.Series, simdi: pd.Timestamp
             "esik_oran": esik_oran, "taban_mwh": round(taban, 3), "simdi": t.isoformat()}
 
 
+def program_kaynak_kodu(etiket: str | None) -> str | None:
+    """YH-032 — `program_kaynagi` etiketinin makinece okunur kodu: bildirilen (müşterinin yüklediği dosya) | indirilen (indirilen öneri) |
+    tahmin (bildirim ve indirme yok; 15:30 öncesi tahmin varsayılan program sayıldı). Etiket `_program_bugun` ile aynı yerden doğar; girdi
+    yoluyla (saklanmış hesap) gelen etiket de aynı kurala girer. Tanınmayan etiket None."""
+    e = (etiket or "").strip()
+    return "bildirilen" if e.startswith("bildirilen dosya") else "indirilen" if e.startswith("indirilen öneri") else "tahmin" if e.startswith("15:30 öncesi tahmin") else None
+
+
 def _program_bugun(tenant_id, plant: dict, gun: date) -> tuple[pd.Series | None, str | None]:
     """Bugünün programı ve kaynağı: bildirilen dosya → indirilen öneri → 15:30 öncesi tahmin (P50)."""
     from pvquant.ext.turkiye.kgup import Sablon
@@ -141,18 +149,18 @@ def oner(tenant_id, plant: dict, simdi: pd.Timestamp | None = None, girdi: dict 
     ortak = {"gun": gun.isoformat(), "simdi": t.isoformat(), "esik_oran": esik,
              "not": "Yol göstericidir, kayıt yazmaz: her saatin revizyon son anı GİP kapı kapanışı + 30 dakikadır (teslimat − 30 dk, DUY m.69(1)); revizyon TPYS'de yapılır."}
     if t.hour >= 23:
-        return {**ortak, "durum": "gun_bitti", "program_kaynagi": None, "beklenen_kaynagi": None, "saatler": [], "oneri_saatleri": []}
+        return {**ortak, "durum": "gun_bitti", "program_kaynagi": None, "program_kaynak_kodu": None, "beklenen_kaynagi": None, "saatler": [], "oneri_saatleri": []}
     if girdi is not None:
         prog, kaynak = _seri_jsondan(girdi.get("program")), girdi.get("program_kaynagi")
     else:
         prog, kaynak = _program_bugun(tenant_id, plant, gun)
     if prog is None:
-        return {**ortak, "durum": "program_yok", "program_kaynagi": None, "beklenen_kaynagi": None, "saatler": [], "oneri_saatleri": []}
+        return {**ortak, "durum": "program_yok", "program_kaynagi": None, "program_kaynak_kodu": None, "beklenen_kaynagi": None, "saatler": [], "oneri_saatleri": []}
     if girdi is not None:
         bek, bkaynak = _seri_jsondan(girdi.get("beklenen")), (girdi.get("beklenen_kaynagi") or "tahmin yok")
     else:
         bek, bkaynak = _beklenen(tenant_id, plant, t)
     if bek is None:
-        return {**ortak, "durum": "tahmin_yok", "program_kaynagi": kaynak, "beklenen_kaynagi": None, "saatler": [], "oneri_saatleri": []}
+        return {**ortak, "durum": "tahmin_yok", "program_kaynagi": kaynak, "program_kaynak_kodu": program_kaynak_kodu(kaynak), "beklenen_kaynagi": None, "saatler": [], "oneri_saatleri": []}
     r = oner_df(prog, bek, t, esik_oran=esik, kurulu_guc_mw=(float(plant.get("capacity_kwp") or 0) / 1000.0) or None)
-    return {**ortak, **r, "durum": "ok", "program_kaynagi": kaynak, "beklenen_kaynagi": bkaynak}
+    return {**ortak, **r, "durum": "ok", "program_kaynagi": kaynak, "program_kaynak_kodu": program_kaynak_kodu(kaynak), "beklenen_kaynagi": bkaynak}   # YH-032: kod, sütun başlığını seçer

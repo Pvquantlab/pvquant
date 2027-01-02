@@ -35,7 +35,7 @@ function GunlukSutunIc({ G, L, olcek, b, tz, gen, F, sec }: Props) {
   };
   return (
     <svg width={L.W} height={H} viewBox={`0 0 ${L.W} ${H}`} aria-hidden="true" data-surekli="1" data-sutun="1" data-plot-h={L.plotH} data-pad-t={L.padT}>
-      <defs><pattern id="k2s-kismi-desen" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect className="s-kismi-zemin" width={6} height={6} /><line className="s-kismi-cizgi" x1={0} y1={0} x2={0} y2={6} strokeWidth={1.2} /></pattern></defs>
+      <defs><pattern id="k2s-kismi-desen" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect className="s-kismi-zemin" width={6} height={6} /><line className="s-kismi-cizgi" x1={0} y1={0} x2={0} y2={6} strokeWidth={1.2} /></pattern><pattern id="k2s-gecmis-olcumsuz-desen" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect className="s-go-zemin" width={6} height={6} /><line className="s-go-cizgi" x1={0} y1={0} x2={0} y2={6} strokeWidth={1.5} /></pattern></defs>
       <text className="t-eks" x={L.padL - 8} y={L.padT - 32} textAnchor="start">Günlük enerji (Σ saatlik P50), {b.enerji}</text>
       {tikler.map((t) => <line key={"iz" + t} className="g-izgara" x1={L.padL} x2={xr} y1={Y(t) + 0.5} y2={Y(t) + 0.5} />)}
       {sec != null && G[sec] && <rect className="imlec" x={L.padL + sec * L.cw} y={L.padT} width={L.cw} height={L.plotH} />}
@@ -47,10 +47,12 @@ function GunlukSutunIc({ G, L, olcek, b, tz, gen, F, sec }: Props) {
           else el.push(<text key="oy" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">ölçüm yok</text>);
           if (g.p50 != null) el.push(<line key="p" className="s-gecmis-p50" x1={x0 - 3} x2={x0 + L.bw + 3} y1={Y(g.p50) + 0.5} y2={Y(g.p50) + 0.5} />);
         } else if (g.bugun) {
-          const olc = g.olculenSimdiyeKadar ?? 0, kal = g.kalanP50;
+          const olc = g.olculenSimdiyeKadar ?? 0, kal = g.kalanP50, eks = g.eksikGecmisP50 ?? 0;   // K8.2: ölçümsüz geçmiş saatlerin P50'si ayrı (taralı), ölçülen sayılmaz
           if (olc > 0) el.push(<rect key="o" className="s-sutun-olc" x={x0} y={Y(olc)} width={L.bw} height={Math.max(1, yb - Y(olc))} />);
-          if (kal != null) el.push(<rect key="k" className="s-sutun-kalan" x={x0 + 0.5} y={Y(olc + kal) + 0.5} width={L.bw - 1} height={Math.max(1, Y(olc) - Y(olc + kal) - 1)} />, <line key="ku" className="s-kalan-ust" x1={x0} x2={x0 + L.bw} y1={Y(olc + kal) + 1} y2={Y(olc + kal) + 1} />);
-          if (kal == null && olc === 0) el.push(<text key="y" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">veri yok</text>);
+          if (eks > 0) el.push(<rect key="e" className="s-gecmis-olcumsuz" x={x0 + 0.5} y={Y(olc + eks) + 0.5} width={L.bw - 1} height={Math.max(1, Y(olc) - Y(olc + eks) - 1)} />);
+          const taban = olc + eks;
+          if (kal != null) el.push(<rect key="k" className="s-sutun-kalan" x={x0 + 0.5} y={Y(taban + kal) + 0.5} width={L.bw - 1} height={Math.max(1, Y(taban) - Y(taban + kal) - 1)} />, <line key="ku" className="s-kalan-ust" x1={x0} x2={x0 + L.bw} y1={Y(taban + kal) + 1} y2={Y(taban + kal) + 1} />);
+          if (kal == null && olc === 0 && eks === 0) el.push(<text key="y" className="t-eks" x={cx} y={yb - 6} textAnchor="middle">veri yok</text>);
         } else if (g.p50 != null && g.p50 === 0 && !g.kismi) {   // gerçek sıfır tahmin günü (tam gün): tabanda kobalt tik + «0»
           el.push(<line key="s" className="s-sifir" x1={x0} x2={x0 + L.bw} y1={yb - 1} y2={yb - 1} />, <text key="st" className="t-eks f-thm" x={cx} y={yb - 6} textAnchor="middle">0</text>);
         } else if (g.p50 != null) {

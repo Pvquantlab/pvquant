@@ -180,7 +180,7 @@ def test_g2_uretim_akisinda_golge_yok_worker_kancasi_yalniz_bayrakla():
     """28.11 gölge motoru: worker kancası ARTIK VAR ama yalnız `golge_etkin=acik` ile ve yalnız `golge_tahmin` adıyla (kapalıyken tam_tur
     birebir — tests/test_golge_motoru.py::test_worker_kancasi_yalniz_bayrakla). API ve üretim tahmin yolu gölgeyi hâlâ tanımaz."""
     for yol in ("apps/api/main.py", "src/pvquant/services/forecast_service.py"):
-        metin = (KOK / yol).read_text()   # (api'deki `golge_gorunum` kaynak-seçim görünümüdür, bu pakete ait değil)
+        metin = (KOK / yol).read_text()   # (api'deki `golge_gorunum` kaynak-seçim görünümüdür, bu pakete ait değil; K8.4 `golge_meta_service` yalnız okuma meta verisidir — motoru çağırmaz)
         assert not any(k in metin for k in ("golge_service", "golge_calistir", "golge_girdi", "ETIKET_GOLGE")), yol   # uç/üretim kancası yok
     w = (KOK / "apps/worker/main.py").read_text()
     assert 'if golge_service.golge_ayarlari()["etkin"]:' in w and w.count("golge_service.golge_motoru_calistir(plant)") == 1   # tek kanca, bayrak kapılı

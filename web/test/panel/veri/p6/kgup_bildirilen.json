@@ -1,0 +1,190 @@
+{
+ "_http": 200,
+ "govde": {
+  "karsilastirma": {
+   "bildirilen": {
+    "kayit_id": "8c8df68c-84a8-4f84-b111-af26ee47a9e8",
+    "surum": 1
+   },
+   "birimler": [
+    {
+     "bildirilen_mwh": 7.103,
+     "durum": "ok",
+     "fark_orani_pct": 10.02,
+     "hesaplanan_mwh": 6.456,
+     "mutlak_fark_mwh": 0.647,
+     "payda": "hesaplanan günlük toplam (MWh)",
+     "saatler": [
+      {
+       "bildirilen_mw": 0.242,
+       "fark_mw": 0.022,
+       "hesaplanan_mw": 0.22,
+       "saat": 7
+      },
+      {
+       "bildirilen_mw": 0.468,
+       "fark_mw": 0.043,
+       "hesaplanan_mw": 0.425,
+       "saat": 8
+      },
+      {
+       "bildirilen_mw": 0.661,
+       "fark_mw": 0.06,
+       "hesaplanan_mw": 0.601,
+       "saat": 9
+      },
+      {
+       "bildirilen_mw": 0.81,
+       "fark_mw": 0.074,
+       "hesaplanan_mw": 0.736,
+       "saat": 10
+      },
+      {
+       "bildirilen_mw": 0.903,
+       "fark_mw": 0.082,
+       "hesaplanan_mw": 0.821,
+       "saat": 11
+      },
+      {
+       "bildirilen_mw": 0.935,
+       "fark_mw": 0.085,
+       "hesaplanan_mw": 0.85,
+       "saat": 12
+      },
+      {
+       "bildirilen_mw": 0.903,
+       "fark_mw": 0.082,
+       "hesaplanan_mw": 0.821,
+       "saat": 13
+      },
+      {
+       "bildirilen_mw": 0.81,
+       "fark_mw": 0.074,
+       "hesaplanan_mw": 0.736,
+       "saat": 14
+      },
+      {
+       "bildirilen_mw": 0.661,
+       "fark_mw": 0.06,
+       "hesaplanan_mw": 0.601,
+       "saat": 15
+      },
+      {
+       "bildirilen_mw": 0.468,
+       "fark_mw": 0.043,
+       "hesaplanan_mw": 0.425,
+       "saat": 16
+      },
+      {
+       "bildirilen_mw": 0.242,
+       "fark_mw": 0.022,
+       "hesaplanan_mw": 0.22,
+       "saat": 17
+      }
+     ],
+     "uevcb": "001"
+    },
+    {
+     "bildirilen_mwh": 5.684,
+     "durum": "ok",
+     "fark_orani_pct": 10.03,
+     "hesaplanan_mwh": 5.166,
+     "mutlak_fark_mwh": 0.518,
+     "payda": "hesaplanan günlük toplam (MWh)",
+     "saatler": [
+      {
+       "bildirilen_mw": 0.194,
+       "fark_mw": 0.018,
+       "hesaplanan_mw": 0.176,
+       "saat": 7
+      },
+      {
+       "bildirilen_mw": 0.374,
+       "fark_mw": 0.034,
+       "hesaplanan_mw": 0.34,
+       "saat": 8
+      },
+      {
+       "bildirilen_mw": 0.529,
+       "fark_mw": 0.048,
+       "hesaplanan_mw": 0.481,
+       "saat": 9
+      },
+      {
+       "bildirilen_mw": 0.648,
+       "fark_mw": 0.059,
+       "hesaplanan_mw": 0.589,
+       "saat": 10
+      },
+      {
+       "bildirilen_mw": 0.723,
+       "fark_mw": 0.066,
+       "hesaplanan_mw": 0.657,
+       "saat": 11
+      },
+      {
+       "bildirilen_mw": 0.748,
+       "fark_mw": 0.068,
+       "hesaplanan_mw": 0.68,
+       "saat": 12
+      },
+      {
+       "bildirilen_mw": 0.723,
+       "fark_mw": 0.066,
+       "hesaplanan_mw": 0.657,
+       "saat": 13
+      },
+      {
+       "bildirilen_mw": 0.648,
+       "fark_mw": 0.059,
+       "hesaplanan_mw": 0.589,
+       "saat": 14
+      },
+      {
+       "bildirilen_mw": 0.529,
+       "fark_mw": 0.048,
+       "hesaplanan_mw": 0.481,
+       "saat": 15
+      },
+      {
+       "bildirilen_mw": 0.374,
+       "fark_mw": 0.034,
+       "hesaplanan_mw": 0.34,
+       "saat": 16
+      },
+      {
+       "bildirilen_mw": 0.194,
+       "fark_mw": 0.018,
+       "hesaplanan_mw": 0.176,
+       "saat": 17
+      }
+     ],
+     "uevcb": "002"
+    }
+   ],
+   "calisma": {
+    "durum": "tamam",
+    "kayit_id": "8892b56e-77f5-4d34-9b9b-73862fd7a1c5",
+    "surum": 2
+   },
+   "durum": "ok",
+   "gun": "2026-12-15",
+   "not": "Fark = bildirilen − hesaplanan. Hesaplanan değer taslaktır; bildirilen değer kullanıcının yüklediği dosyadan gelir."
+  },
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+  "surumler": [
+   {
+    "dosya_adi": "bildirilen.csv",
+    "dosya_sha256": "9cbd583fd85d8dd6eea14fd31a3379b484efe6839ea09052be832f6186839e1f",
+    "dosya_turu": "PVQuant çalışma biçimi",
+    "etiket": "Bildirilen (kullanıcının yüklediği dosyadan)",
+    "gun": "2026-12-15",
+    "kayit_id": "8c8df68c-84a8-4f84-b111-af26ee47a9e8",
+    "olusturma_zamani": "2026-12-23T08:22:16.644395+00:00",
+    "surum": 1,
+    "tam_kapsam": true,
+    "toplam_mwh": 12.787
+   }
+  ]
+ }
+}

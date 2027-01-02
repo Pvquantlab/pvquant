@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useDamgaSurumu } from "../../shell/damgaOlay";
-import { api, bellekten, ayniysaEskisi } from "../../api/client";
+import { api, bellekten, ayniysaEskisi, rolum } from "../../api/client";
+import { yazabilir as yazabilirMi } from "../../lib/rol";   // YH-033: tek rol yardımcısı
+import { RolAlani } from "../../lib/RolAlani";
 import type { Takvim as TakvimTipi, TakvimOlay, TakvimBakim, KunyeTarihler } from "../../api/types";
 import { Bilgi, Kart, Sayfa, sayiTr } from "./parcalar";
 import { Meta } from "../../lib/Meta";
@@ -49,6 +51,7 @@ const KUNYE_SIRA = ["lisans_yururluk", "lisans_bitis", "kabul_tarihi", "tam_kabu
 const saatTr = (iso: string | null | undefined) => iso ? tarihBicimi("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "—";
 
 function KunyeFormu({ plantId, kunye, bugun, onKaydet }: { plantId: string; kunye: KunyeTarihler; bugun: string; onKaydet: (k: KunyeTarihler) => void }) {
+  const yaz = yazabilirMi(rolum());   // YH-033: izleyicide tarihli santral bilgileri formu pasif (sunucu da reddeder)
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(KUNYE_SIRA.map((k) => [k, kunye.alanlar[k] == null ? "" : String(kunye.alanlar[k])])));
   const [durum, setDurum] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
@@ -64,6 +67,7 @@ function KunyeFormu({ plantId, kunye, bugun, onKaydet }: { plantId: string; kuny
   const gecti = (iso: string) => iso < bugun;   // ISO tarih karşılaştırması
   return (
     <>
+      <RolAlani yazabilir={yaz}>
       <div className="form-izgara">
         {KUNYE_SIRA.map((k) => (
           <label key={k} className="girdi-etiket">{kunye.etiketler[k] ?? k}
@@ -74,6 +78,7 @@ function KunyeFormu({ plantId, kunye, bugun, onKaydet }: { plantId: string; kuny
         <label className="girdi-etiket">&nbsp;
           <button className="dugme kucuk" onClick={kaydet}>Kaydet</button></label>
       </div>
+      </RolAlani>
       {durum && <div className="ayar-durum">{durum}</div>}
       {hata && <div className="ayar-durum hata">{hata}</div>}
       <dl className="kunye" style={{ marginTop: 12 }}>
@@ -169,7 +174,7 @@ export function Takvim({ plantId }: { plantId: string }) {
           <div className="grafik-kaydir" style={{ marginTop: 10 }}><table className="veri takvim">
             <thead><tr><th>Planlı bakım</th><th>Süre</th><th className="esnek">Bildirim kuralı</th><th>Bildirim son anı</th></tr></thead>
             <tbody>{t.bakim.map((b: TakvimBakim) => (
-              <tr key={b.olay_id} style={b.gecti ? { opacity: 0.7 } : undefined}>
+              <tr key={b.olay_id} style={b.gecti ? { opacity: 0.9 } : undefined}>{/* Faz 2 (25.12.2026): geçmiş olay satırı .7 → .9 — soluk metin .7 ile 4,5:1 altına iniyordu (açık 3,0 · koyu 3,9); .9 ile açık 4,7 · koyu 5,8 */}
                 <td><span className="kunye-sayi">{saatTr(b.baslangic)}</span>{b.etkilenen_kw != null ? <span className="soluk"> · {sayiTr(b.etkilenen_kw)} kW</span> : null}</td>
                 <td className="mono">{b.sure_saat != null ? `${sayiTr(b.sure_saat, 1)} sa` : "—"}</td>
                 <td className="esnek" title={b.kaynak}>{b.kural}</td>

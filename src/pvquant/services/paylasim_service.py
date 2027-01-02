@@ -12,12 +12,46 @@ from __future__ import annotations
 from pvquant.zaman import PIYASA_TZ
 
 import json
-from datetime import datetime, timezone
+import re
+from datetime import date, datetime, timezone
 
 import pandas as pd
 from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzgeci tek sözlükten
 
 PAYLASILABILIR = ("tahmin:oku", "karne:oku", "gerceklesen:oku")
+# Sıra 06 (01.01.2027): paylaşımı KURAN tarafa karşı kuruluşun adı verilmez — e-posta adresinden firma adı öğrenilemesin. Yanıt ve
+# liste alanları (hedef_kurulus, verilenlerde karsi_kurulus) geriye uyum için durur ve bu sabit etiketi taşır. Paylaşımı ALAN taraf,
+# kendisine paylaşan kuruluşun adını görmeye devam eder (paylaşan, adını kendi eylemiyle açmıştır).
+KARSI_TARAF_ETIKETI = "alıcı kuruluş"
+ESLESMEDI = "paylaşım kurulamadı; adresin, paylaşım yapılabilecek başka bir kuruluşun kayıtlı kullanıcısına ait olduğunu doğrulayın"
+
+def _bugun_piyasa() -> date:
+    """Piyasa günü (Europe/Istanbul): bitiş sınırı bu güne göre; testte sahtelenebilir."""
+    return pd.Timestamp.now(tz=PIYASA_TZ).date()
+
+
+_BITIS_BICIM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def bitis_dogrula(bitis: str | None, bugun: date | None = None) -> str | None:
+    """K8.1 (19.12.2026, §78 P1). SAF: paylaşım bitiş tarihini DB'ye dokunmadan doğrular.
+    Sözleşme (UI `paylasimSecim.dogrula` ile aynı): None/"" → süresiz (None); «YYYY-AA-GG» takvim günü; bitiş günü DÂHİL;
+    `bugun` = piyasa günü (Europe/Istanbul, PIYASA_TZ) — bugün ve ileri tarih geçerli, geçmiş gün reddedilir.
+    Geçersiz → ValueError (Türkçe; API 422)."""
+    if bitis is None or str(bitis).strip() == "":
+        return None
+    b = str(bitis).strip()
+    if not _BITIS_BICIM.match(b):
+        raise ValueError("bitiş tarihi geçersiz; YYYY-AA-GG biçiminde bir takvim günü girin (ör. 2026-12-31)")
+    try:
+        g = date.fromisoformat(b)
+    except ValueError:
+        raise ValueError("bitiş tarihi geçersiz; takvimde olmayan bir gün (ör. 2026-02-30 ya da 13. ay)") from None
+    if bugun is None:
+        bugun = _bugun_piyasa()
+    if g < bugun:
+        raise ValueError(f"bitiş tarihi geçmişte kalamaz; bugün ({bugun.isoformat()}) ya da ileri bir gün girin")
+    return b
 ETIKET = {"tahmin:oku": "tahmin", "karne:oku": "karne", "gerceklesen:oku": "gerçekleşen özeti"}
 
 
@@ -29,13 +63,13 @@ def _denetle(s, kaynak_tenant, kullanici, kullanici_tenant, eylem, plant_id, son
 
 
 def hedef_bul(eposta: str) -> dict | None:
-    """Hedef kuruluş: kullanıcı e-postasından (sistem bağlamı — yalnız kimlik eşleme, veri değil)."""
+    """Hedef kuruluş: kullanıcı e-postasından (sistem bağlamı — yalnız kimlik eşleme, veri değil).
+    Sıra 06 (01.01.2027): yalnız kiracı kimliği okunur; firma adı OKUNMAZ ve hiçbir yanıta, nota ya da ize taşınmaz."""
     from sqlalchemy import text
     from pvquant.db import sistem_baglami
     with sistem_baglami() as s:
-        r = s.execute(text("SELECT u.tenant_id, t.name FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.email = :e"),
-                      {"e": (eposta or "").strip().lower()}).first()
-    return {"tenant_id": str(r.tenant_id), "kurulus": r.name} if r else None
+        r = s.execute(text("SELECT tenant_id FROM users WHERE email = :e"), {"e": (eposta or "").strip().lower()}).first()
+    return {"tenant_id": str(r.tenant_id)} if r else None
 
 
 def paylas(tenant_id, kullanici_id, plant: dict, hedef_eposta: str, izinler: list[str], bitis: str | None, takma_ad: str | None) -> dict:
@@ -44,11 +78,11 @@ def paylas(tenant_id, kullanici_id, plant: dict, hedef_eposta: str, izinler: lis
     iz = sorted(set(izinler or []))
     if not iz or not set(iz) <= set(PAYLASILABILIR):
         raise ValueError(f"izinler: {PAYLASILABILIR}")
+    bitis = bitis_dogrula(bitis)   # K8.1: geçmiş/geçersiz bitiş DB'ye (hedef_bul dâhil) ulaşmadan 422
     hedef = hedef_bul(hedef_eposta)
-    if hedef is None:
-        raise ValueError("hedef kuruluş bulunamadı — karşı tarafın bir kullanıcısının e-postasını girin")
-    if hedef["tenant_id"] == str(tenant_id):
-        raise ValueError("kendi kuruluşunuza paylaşım gerekmez")
+    if hedef is None or hedef["tenant_id"] == str(tenant_id):
+        # Sıra 06: «adres kayıtlı değil» ile «adres kendi kuruluşunuzda» ayrıştırılmaz — tek, jenerik ret
+        raise ValueError(ESLESMEDI)
     b = None
     if bitis:
         b = pd.Timestamp(bitis, tz=PIYASA_TZ) + pd.Timedelta(days=1)   # bitiş günü dâhil
@@ -58,8 +92,8 @@ def paylas(tenant_id, kullanici_id, plant: dict, hedef_eposta: str, izinler: lis
             "VALUES(:k,:h,:p,CAST(:i AS jsonb),:ta,:b,:o) RETURNING id"),
             {"k": tenant_id, "h": hedef["tenant_id"], "p": plant["id"], "i": json.dumps(iz),
              "ta": (takma_ad or "").strip()[:60] or None, "b": b.to_pydatetime() if b is not None else None, "o": kullanici_id}).scalar()
-        _denetle(s, tenant_id, kullanici_id, tenant_id, "paylas", plant["id"], True, f"→ {hedef['kurulus']} {iz}")
-    return {"id": str(pid), "hedef_kurulus": hedef["kurulus"], "izinler": iz}
+        _denetle(s, tenant_id, kullanici_id, tenant_id, "paylas", plant["id"], True, f"→ {iz}")   # Sıra 06: nota karşı kuruluşun adı yazılmaz
+    return {"id": str(pid), "hedef_kurulus": KARSI_TARAF_ETIKETI, "izinler": iz}
 
 
 def iptal(tenant_id, kullanici_id, paylasim_id) -> bool:
@@ -82,14 +116,14 @@ def listele(tenant_id) -> dict:
     with sistem_baglami() as s:
         rows = s.execute(text(
             "SELECT p.id, p.kaynak_tenant, p.hedef_tenant, p.plant_id, p.izinler, p.takma_ad, p.baslangic, p.bitis, p.iptal, "
-            " tk.name AS kaynak_kurulus, th.name AS hedef_kurulus, pl.name AS santral, pl.capacity_kwp "
-            "FROM paylasimlar p JOIN tenants tk ON tk.id=p.kaynak_tenant JOIN tenants th ON th.id=p.hedef_tenant "
+            " tk.name AS kaynak_kurulus, pl.name AS santral, pl.capacity_kwp "
+            "FROM paylasimlar p JOIN tenants tk ON tk.id=p.kaynak_tenant "   # Sıra 06: hedef kuruluşun adı okunmaz (paylaşana gösterilmez)
             "JOIN plants pl ON pl.id=p.plant_id WHERE p.kaynak_tenant=:t OR p.hedef_tenant=:t ORDER BY p.created_at DESC"),
             {"t": tenant_id}).mappings().all()
     def satir(r, alinan: bool):
         ad = (r["takma_ad"] or r["santral"]) if alinan else r["santral"]
         return {"id": str(r["id"]), "santral": ad, "takma_ad": r["takma_ad"], "kapasite_kwp": (None if (alinan and r["takma_ad"]) else float(r["capacity_kwp"])),
-                "karsi_kurulus": r["kaynak_kurulus"] if alinan else r["hedef_kurulus"], "izinler": list(r["izinler"] or []),
+                "karsi_kurulus": r["kaynak_kurulus"] if alinan else KARSI_TARAF_ETIKETI, "izinler": list(r["izinler"] or []),
                 "bitis": r["bitis"].isoformat() if r["bitis"] else None, "iptal": bool(r["iptal"]),
                 "aktif": (not r["iptal"]) and (r["bitis"] is None or pd.Timestamp(r["bitis"]) > pd.Timestamp.now(tz="UTC"))}
     return {"verilenler": [satir(r, False) for r in rows if str(r["kaynak_tenant"]) == str(tenant_id)],
@@ -103,7 +137,7 @@ def _gecerli_paylasim(hedef_tenant, paylasim_id, izin: str):
     from pvquant.db import sistem_baglami
     with sistem_baglami() as s:
         r = s.execute(text(
-            "SELECT p.*, pl.name AS santral, pl.tz, pl.capacity_kwp FROM paylasimlar p JOIN plants pl ON pl.id=p.plant_id WHERE p.id=:i"),
+            "SELECT p.*, pl.name AS santral, pl.tz, pl.capacity_kwp, pl.lat AS santral_lat, pl.lon AS santral_lon FROM paylasimlar p JOIN plants pl ON pl.id=p.plant_id WHERE p.id=:i"),
             {"i": paylasim_id}).mappings().first()
         gecerli = (r is not None and str(r["hedef_tenant"]) == str(hedef_tenant) and not r["iptal"]
                    and (r["bitis"] is None or pd.Timestamp(r["bitis"]) > pd.Timestamp.now(tz="UTC")) and izin in (r["izinler"] or []))
@@ -123,9 +157,17 @@ def paylasilan_tahmin(hedef_tenant, paylasim_id) -> dict:
     ad = r["takma_ad"] or r["santral"]
     if df is None or df.empty:
         return {"santral": ad, "gunler": [], "not": "henüz tahmin üretilmedi"}
-    g = gunluk_toplamlar(df, r["tz"] or PIYASA_TZ)
+    # Paket 7 (T-10): gün kapsamı ortak yardımcıdan. Koordinat yalnız gündüz saatini belirlemek için kullanılır ve yanıta KONMAZ;
+    # gündüz saati SAYILARI da paylaşılmaz (gün uzunluğu takma adlı santralın enlemini ele verir — paylaşım kapsamı değişmez).
+    # Karşı tarafa yalnız «bu günün toplamı kısmi» işareti gider.
+    # YH-006 (27.12.2026): karşı tarafa giden günlük aralık Tahminler ve Yarının riski ile aynı işlevden (`aralik_p10_kwh` / `aralik_p90_kwh`).
+    # Eski `p10_kwh` / `p90_kwh` (saatlik kantillerin toplamı) geriye dönük uyumluluk için yanıtta kalır; ekran artık onu göstermez.
+    # Kurulu güç yalnız senaryo tavanı olarak kullanılır; yanıta konması eski kurala bağlıdır (takma adda gizli).
+    g = gunluk_toplamlar(df, r["tz"] or PIYASA_TZ, lat=r.get("santral_lat"), lon=r.get("santral_lon"), aralik=True, tavan_kw=r.get("capacity_kwp"))
     return {"santral": ad, "kapasite_kwp": (None if r["takma_ad"] else float(r["capacity_kwp"])),
-            "gunler": [{"gun": k, "p50_kwh": v["p50_kwh"], "p10_kwh": v.get("p10_kwh"), "p90_kwh": v.get("p90_kwh")} for k, v in list(g.items())[:10]]}
+            "gunler": [{"gun": k, "p50_kwh": v["p50_kwh"], "p10_kwh": v.get("p10_kwh"), "p90_kwh": v.get("p90_kwh"),
+                        "aralik_p10_kwh": v.get("aralik_p10_kwh"), "aralik_p90_kwh": v.get("aralik_p90_kwh"), "kismi": bool(v.get("kismi"))}
+                       for k, v in list(g.items())[:10]]}
 
 
 def paylasilan_karne(hedef_tenant, paylasim_id) -> dict:
@@ -162,4 +204,11 @@ def denetim(tenant_id, n: int = 50) -> list[dict]:
     with tenant_baglami(tenant_id) as s:
         rows = s.execute(text("SELECT zaman, eylem, plant_id, sonuc, not_, kullanici_tenant FROM paylasim_denetim ORDER BY zaman DESC LIMIT :n"),
                          {"n": n}).mappings().all()
-    return [{"zaman": r["zaman"].isoformat(), "eylem": r["eylem"], "sonuc": r["sonuc"], "not": r["not_"]} for r in rows]
+    # Sıra 06: v2696 öncesi «paylas» notları karşı kuruluşun adını taşır («→ <ad> [izinler]»; tablo yalnız ekleme, satır düzeltilemez) —
+    # okurken ad düşürülür, yalnız izin listesi kalır.
+    def _not(r):
+        n = r["not_"] or ""
+        if r["eylem"] == "paylas" and n.startswith("→"):
+            return "→ " + n[n.rfind("["):] if "[" in n else "→"
+        return n
+    return [{"zaman": r["zaman"].isoformat(), "eylem": r["eylem"], "sonuc": r["sonuc"], "not": _not(r)} for r in rows]

@@ -120,7 +120,14 @@ ISARET_ESLEMESI: dict[str, tuple[int, str]] = {
     "kullanilabilirlik.acik_tl": (-1, "sözleşme eşiği açığı, kıyas tabanı (alacak değil)"),
     "sayac.bedel_toplam_tl": (-1, "Karar 14909 bedel göstergesi, varsayımsal"),
     "dengesizlik.teminat_tl": (-1, "teminat göstergesi (maliyet değil, bağlanan tutar)"),
+    # F0 (02.12.2026, K1): nakit (C1) ve performans (C2) mercekleri
+    "dengesizlik.pozisyon_gelir_tl": (+1, "pozisyon × PTF (GÖP satışı; nakit merceği geliri)"),
+    "dengesizlik.kayip_tl": (-1, "referansa göre dengesizlik kaybı: UEVM×PTF − (pozisyon×PTF + EDT), artı = kayıp"),
 }
+
+# F0 (K1): bileşen tabanları — aynı toplamda bulunamayacak çiftler (çift sayım). «uevm_ptf» geliri (UEVM × PTF) ile brüt EDT aynı sapma
+# hacmini iki kez değerler; «pozisyon» geliri (pozisyon × fiyat) ile referansa göre kayıp da aynı şeyi iki kez düşer.
+TABAN_CAKISMA = (({"uevm_ptf"}, {"edt_brut"}), ({"pozisyon_ptf", "pozisyon_tarife"}, {"kayip"}))
 
 
 def fem_isareti(kaynak_alan: str, deger) -> float | None:
@@ -169,6 +176,12 @@ class Bilesen:
     dayanak: str | None = None
     toplanir: bool = True
     notlar: list[str] = field(default_factory=list)
+    taban: str | None = None   # F0 (K1): gelir/kalem tabanı — uevm_ptf | uevm_tarife | pozisyon_ptf | pozisyon_tarife | edt_brut | kayip | None
+    # F-24: `gereken_saat` = kalemin hesaplanması GEREKEN saat (ölçüm ve program birlikte olan saat). `kismi` = kalem bu saatlerin yalnız bir
+    # bölümünde hesaplanabildi (0 < kapsam_saat < gereken_saat); tutar o bölümün toplamıdır, dönemin tamamı değildir. `eksik_saat` nedenlere göre sayım.
+    gereken_saat: int | None = None
+    kismi: bool = False
+    eksik_saat: dict | None = None
 
     def __post_init__(self) -> None:
         self.nitelik = Nitelik(self.nitelik)
@@ -192,7 +205,8 @@ class Bilesen:
         d = {"kod": self.kod, "ad": self.ad, "tutar_tl": _yuvarla(self.tutar_tl), "alacak_tl": _yuvarla(self.alacak_tl), "borc_tl": _yuvarla(self.borc_tl),
              "nitelik": self.nitelik.value, "nitelik_ad": NITELIK_AD[self.nitelik], "kaynak": self.kaynak, "kapsam_saat": self.kapsam_saat,
              "beklenen_saat": self.beklenen_saat, "kapsam_orani": self.kapsam_orani(), "kural_surumu": self.kural_surumu, "dayanak": self.dayanak,
-             "toplanir": self.toplanir, "notlar": list(self.notlar)}
+             "toplanir": self.toplanir, "notlar": list(self.notlar), "taban": self.taban,
+             "gereken_saat": self.gereken_saat, "kismi": bool(self.kismi), "eksik_saat": (dict(self.eksik_saat) if self.eksik_saat else None)}
         return d
 
 
@@ -202,12 +216,20 @@ def toplam(bilesenler: list[Bilesen]) -> dict:
     kodlar = [b.kod for b in bilesenler if b.toplanir]
     if len(kodlar) != len(set(kodlar)):
         raise ValueError("aynı bileşen kodu toplamda iki kez: " + ", ".join(sorted({k for k in kodlar if kodlar.count(k) > 1})))
+    tabanlar = {b.taban for b in bilesenler if b.toplanir and b.taban}
+    for a, c in TABAN_CAKISMA:   # F0 (K1) bekçisi: UEVM×PTF geliri + brüt EDT ya da pozisyon geliri + kayıp aynı toplama giremez
+        if tabanlar & a and tabanlar & c:
+            raise ValueError(f"çift sayım: {sorted(tabanlar & a)} ile {sorted(tabanlar & c)} aynı toplamda bulunamaz (K1; nakit ya da performans merceği seçilir)")
     giren = [b for b in bilesenler if b.toplanir and b.nitelik != Nitelik.EKSIK and b.tutar_tl is not None]
     eksik = [b.kod for b in bilesenler if b.toplanir and (b.nitelik == Nitelik.EKSIK or b.tutar_tl is None)]
     net = sum(b.tutar_tl for b in giren) if giren else None
     nit = en_zayif(*[b.nitelik for b in giren]) if giren else Nitelik.EKSIK
     if eksik and giren:
         nit = en_zayif(nit, Nitelik.SENARYO) if nit != Nitelik.EKSIK else nit   # eksik kalemle toplam en iyi hâlde «senaryo» kadar güvenilirdir
+    # F-24: kısmi kapsamlı kalem (gereken saatlerin yalnız bir bölümünde hesaplanan) toplama girer ama toplam KESİN sunulmaz — eksik kalemle aynı kural
+    kismi = [b.kod for b in giren if getattr(b, "kismi", False)]
+    if kismi:
+        nit = en_zayif(nit, Nitelik.SENARYO) if nit != Nitelik.EKSIK else nit
     # G4-1 (UAT 21.11, Q-10): alacak/borç NET'ten türetilmez — bileşen satırlarının alacak ve borç sütunlarından toplanır (net aynıdır;
     # Karapınar 10.2026: 793.905 net = 824.901 alacak − 30.996 borç; eski yol 793.905 / 0 yazıyordu). Formül değişmez, yalnız dağılım.
     al = sum(float(b.alacak_tl or 0.0) for b in giren) if giren else None
@@ -215,7 +237,7 @@ def toplam(bilesenler: list[Bilesen]) -> dict:
     if net is not None and al is not None and bo is not None and abs((al - bo) - net) > 0.01:   # QA İ-3: satır alacak/borç ile net çelişirse net esastır
         al, bo = alacak_borc(net)
     return {"tutar_tl": _yuvarla(net), "alacak_tl": _yuvarla(al), "borc_tl": _yuvarla(bo), "nitelik": nit.value, "nitelik_ad": NITELIK_AD[nit],
-            "giren": [b.kod for b in giren], "eksik": eksik, "isaret": ISARET_KURALI}
+            "giren": [b.kod for b in giren], "eksik": eksik, "kismi": kismi, "isaret": ISARET_KURALI}
 
 
 # ---------------- birim ----------------
@@ -268,10 +290,21 @@ def yerel_gun_baslangici_utc(d: date, tz: str = IST_AD) -> datetime:
     return datetime.combine(d, datetime.min.time(), tzinfo=ZoneInfo(tz)).astimezone(timezone.utc)
 
 
+# T4.5-C (F-02): donem_cozumle'nin eklediği TAKVİM alanları. Kayıtlı hesapların girdi parmak izi (finansal_etki_service: ref["sha16"]) dönem
+# sözlüğünü içerir; bu alanlar o özetin DIŞINDA tutulur ki geçmiş dönemlerin kayıtlı özeti değişmesin (geçmiş tutar yeniden yazılmaz).
+DONEM_EK_ALANLAR = ("suruyor", "takvim_bit", "takvim_gun", "takvim_saat")
+
+
 def donem_cozumle(s: str | None, bugun: date | None = None, tz: str = IST_AD) -> dict:
-    """Dönem kodu → {tur, kod, bas, bit (hariç), bas_utc, bit_utc, etiket, kirpildi, gun, saat}.
+    """Dönem kodu → {tur, kod, bas, bit (hariç), bas_utc, bit_utc, etiket, kirpildi, gun, saat, tz, suruyor, takvim_bit, takvim_gun, takvim_saat}.
     Verilmezse son tam ay. Gelecek dönem ValueError; süren dönem bugüne (bugün dâhil) kırpılır. Saat sayısı yerel dilimden hesaplanır
-    (yaz saati geçişli dilimde 23/25 saatlik gün). Tutarsız tarih (30 Şubat) ValueError."""
+    (yaz saati geçişli dilimde 23/25 saatlik gün). Tutarsız tarih (30 Şubat) ValueError.
+
+    T4.5-C (F-02): üç olgu ayrıdır —
+      • TAKVİM: dönemin tam aralığı [bas, takvim_bit); `takvim_gun`, `takvim_saat` (Aralık = 744 saat; tek başına hata değildir).
+      • SÜRÜYOR MU: `suruyor` = bas ≤ bugün < takvim_bit. Dönemin SON GÜNÜNDE de doğrudur (gün bitmeden dönem kapanmaz); «süren» etiketi buna
+        bağlıdır. `kirpildi` eski anlamını korur: pencere bitişi takvim bitişinden önce mi (son günde pencere takvim sonudur → False).
+      • HESAP ANI ve TAMAMLANAN SAAT bu sözlükte YOKTUR (her çağrıda değişir): `tamamlanan_saat(donem, simdi)` ayrı saf işlevdir."""
     b = bugun or datetime.now(ZoneInfo(tz)).date()
     if not s:
         ilk = b.replace(day=1)
@@ -302,13 +335,27 @@ def donem_cozumle(s: str | None, bugun: date | None = None, tz: str = IST_AD) ->
         raise ValueError("donem YYYY-MM-DD, YYYY-Wnn, YYYY-MM, YYYY-QN ya da YYYY olmalı")
     if bas > b:
         raise ValueError("gelecek dönem için finansal etki hesaplanmaz")
+    takvim_bit = bit
+    suruyor = b < takvim_bit   # T4.5-C (F-02): bugün dönemin içinde (bas ≤ b yukarıda sağlandı) — son gün dâhil
     kirpildi = bit > b + timedelta(days=1)
     if kirpildi:
         bit = b + timedelta(days=1)
     bas_utc, bit_utc = yerel_gun_baslangici_utc(bas, tz), yerel_gun_baslangici_utc(bit, tz)
     return {"tur": tur, "kod": s, "bas": bas, "bit": bit, "bas_utc": bas_utc, "bit_utc": bit_utc,
-            "etiket": etiket + (" (süren dönem, bugüne kadar)" if kirpildi else ""), "kirpildi": kirpildi,
-            "gun": (bit - bas).days, "saat": round((bit_utc - bas_utc).total_seconds() / 3600), "tz": tz}
+            "etiket": etiket + ((" (süren gün)" if tur == "gun" else " (süren dönem, bugüne kadar)") if suruyor else ""), "kirpildi": kirpildi,
+            "gun": (bit - bas).days, "saat": round((bit_utc - bas_utc).total_seconds() / 3600), "tz": tz,
+            "suruyor": suruyor, "takvim_bit": takvim_bit, "takvim_gun": (takvim_bit - bas).days,
+            "takvim_saat": round((yerel_gun_baslangici_utc(takvim_bit, tz) - bas_utc).total_seconds() / 3600)}
+
+
+def tamamlanan_saat(donem: dict, simdi: datetime | None = None) -> int:
+    """T4.5-C (F-12). SAF: dönem penceresinin [bas_utc, bit_utc) `simdi` anına kadar TAMAMLANMIŞ saat sayısı (saat damgası aralık başıdır: H saati
+    H+1 olunca tamamlanır). Henüz yaşanmamış saat eksik ölçüm değildir: bekleyen = donem["saat"] − tamamlanan. `simdi` verilmezse şimdiki an;
+    naif an UTC sayılır. Kapanmış dönemde donem["saat"] döner."""
+    an = simdi or datetime.now(timezone.utc)
+    an = an.replace(tzinfo=timezone.utc) if an.tzinfo is None else an.astimezone(timezone.utc)
+    gecen = (min(donem["bit_utc"], an) - donem["bas_utc"]).total_seconds() // 3600
+    return int(max(0, min(int(donem["saat"]), gecen)))
 
 
 def saat_kumesi(donem: dict) -> pd.DatetimeIndex:

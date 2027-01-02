@@ -1,0 +1,14 @@
+rol,kapsam,islem,beklenen
+toplayici,talep_bekliyor,sahip_verisi,ret
+sahip_yonetici,kendi_santrali,erisim_onayi,izin
+toplayici,yalniz_olcum,sozlesme_indir,ret
+sahip_uye,kendi_belgesi_izinli,kendi_belgesi_indir,izin
+sahip_uye,kendi_belgesi_izinli,diger_uye_belgesi_indir,ret
+viewer,kurulus_ici,sozlesme_detayi,ret
+editor,kurulus_ici,uyelik_dogrula,ret
+admin_1,kendi_actigi,uyelik_dogrula,ret
+admin_2,ayni_kurulus_uygun_belgeli,uyelik_dogrula,izin
+dis_api,kismi,grup_toplami,ret_403
+toplayici,iptal,onceki_dosya_indir,ret
+toplayici,suresi_dolmus,onbellekten_olcum,ret
+webhook,iptal,kuyruktan_teslim,gonderme

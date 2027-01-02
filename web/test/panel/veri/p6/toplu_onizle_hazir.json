@@ -1,0 +1,188 @@
+{
+ "_http": 200,
+ "govde": {
+  "alanlar": [
+   {
+    "ad": "Kuruluş kodu",
+    "kod": "kurulus",
+    "zorunlu": true
+   },
+   {
+    "ad": "Portföy",
+    "kod": "portfoy",
+    "zorunlu": true
+   },
+   {
+    "ad": "Piyasa katılımcısı kodu",
+    "kod": "katilimci",
+    "zorunlu": true
+   },
+   {
+    "ad": "Santral kodu ya da PVQuant kimliği",
+    "kod": "santral",
+    "zorunlu": true
+   },
+   {
+    "ad": "UEVÇB kodu",
+    "kod": "uevcb",
+    "zorunlu": true
+   },
+   {
+    "ad": "Kurulu güç (MW, AC)",
+    "kod": "ac_mw",
+    "zorunlu": true
+   },
+   {
+    "ad": "Üyelik başlangıcı (YYYY-AA-GG)",
+    "kod": "baslangic",
+    "zorunlu": true
+   },
+   {
+    "ad": "Üyelik bitişi (YYYY-AA-GG, bu gün dâhil değil)",
+    "kod": "bitis_haric",
+    "zorunlu": true
+   },
+   {
+    "ad": "Enlem (yalnız yeni santral kaydı için)",
+    "kod": "enlem",
+    "zorunlu": false
+   },
+   {
+    "ad": "Boylam (yalnız yeni santral kaydı için)",
+    "kod": "boylam",
+    "zorunlu": false
+   },
+   {
+    "ad": "Santral adı (yalnız yeni santral kaydı için)",
+    "kod": "santral_adi",
+    "zorunlu": false
+   },
+   {
+    "ad": "Kurulu güç (kWp, DC; yalnız yeni santral kaydı için)",
+    "kod": "dc_kwp",
+    "zorunlu": false
+   }
+  ],
+  "basliklar": [
+   "kurulus",
+   "portfoy",
+   "katilimci",
+   "santral",
+   "uevcb",
+   "ac_mw",
+   "baslangic",
+   "bitis_haric"
+  ],
+  "bicim": "csv",
+  "dosya_adi": "duzeltilmis.csv",
+  "dosya_sha256": "a97a52b539df2fea0cc9d51ff1199928cfee70162c172a62255952dfe52706b9",
+  "durum": "hazir",
+  "esleme": {
+   "ac_mw": "ac_mw",
+   "baslangic": "baslangic",
+   "bitis_haric": "bitis_haric",
+   "katilimci": "katilimci",
+   "kurulus": "kurulus",
+   "portfoy": "portfoy",
+   "santral": "santral",
+   "uevcb": "uevcb"
+  },
+  "kapsam_ozeti": "31c0deeb3197edacd75f3d4eac78074c31c1145fe77895fdd12b579ed0a2ed0c",
+  "not": "Önizleme hiçbir kayıt yazmadı. Onaylarsanız bütün satırlar tek işlemde yazılır; üyelikler «onay bekliyor» açılır ve ikinci yöneticinin doğrulamasını bekler.",
+  "ozet": {
+   "gecerli": 2,
+   "hata_satirlari": [],
+   "hatali": 0,
+   "satir": 2,
+   "uyari": 2,
+   "yazilabilir": true,
+   "yeni_santral": 0
+  },
+  "portfoy": "P-WEB",
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+  "portfoy_turu": "toplayici",
+  "santraller": [
+   {
+    "ad": "DSG Üye İki",
+    "id": "2486d6b8-b66d-4dc6-92dd-4c2d97d72494",
+    "uevcb": null
+   },
+   {
+    "ad": "Üye kaydı A",
+    "id": "2922410b-7b6f-43e7-9a62-b7d1a796485a",
+    "uevcb": "001"
+   },
+   {
+    "ad": "Üye kaydı B",
+    "id": "37a217e3-8d5b-4616-8d52-683a6bdbc0da",
+    "uevcb": "002"
+   },
+   {
+    "ad": "DSG Üye Üç",
+    "id": "52acd3d4-2680-4e87-9bc5-8ff2871cfdae",
+    "uevcb": null
+   },
+   {
+    "ad": "DSG Üye Bir",
+    "id": "86de1ac0-1316-4321-a75d-349e00dd45e0",
+    "uevcb": null
+   }
+  ],
+  "satirlar": [
+   {
+    "degerler": {
+     "ac_mw": "1.00",
+     "baslangic": "2026-12-01",
+     "bitis_haric": "2027-03-01",
+     "boylam": null,
+     "dc_kwp": null,
+     "enlem": null,
+     "katilimci": "KA",
+     "kurulus": "K01",
+     "santral": "S01",
+     "santral_adi": null,
+     "uevcb": "001"
+    },
+    "durum": "gecerli",
+    "eslesme": "uevcb",
+    "hatalar": [],
+    "islem": "uyelik",
+    "kurulus_id": "c3decaa6-a80c-4b19-bcd1-9e5832983ae6",
+    "no": 1,
+    "plant_id": "2922410b-7b6f-43e7-9a62-b7d1a796485a",
+    "uyarilar": [
+     "«Üye kaydı A»: işletmede olduğu doğrulanamadı — kabul ya da işletmeye giriş tarihi girilmedi (TFY m.8(2); Santral tarihleri formu)"
+    ]
+   },
+   {
+    "degerler": {
+     "ac_mw": "0.80",
+     "baslangic": "2026-12-01",
+     "bitis_haric": "2027-03-01",
+     "boylam": null,
+     "dc_kwp": null,
+     "enlem": null,
+     "katilimci": "KB",
+     "kurulus": "K01",
+     "santral": "S02",
+     "santral_adi": null,
+     "uevcb": "002"
+    },
+    "durum": "gecerli",
+    "eslesme": "uevcb",
+    "hatalar": [],
+    "islem": "uyelik",
+    "kurulus_id": "c3decaa6-a80c-4b19-bcd1-9e5832983ae6",
+    "no": 2,
+    "plant_id": "37a217e3-8d5b-4616-8d52-683a6bdbc0da",
+    "uyarilar": [
+     "«Üye kaydı B»: işletmede olduğu doğrulanamadı — kabul ya da işletmeye giriş tarihi girilmedi (TFY m.8(2); Santral tarihleri formu)"
+    ]
+   }
+  ],
+  "taninmayan_sutunlar": [],
+  "uyarilar": [],
+  "veri_surumu": "9c500c91301618c7bdba11ad",
+  "yazildi": 0
+ }
+}

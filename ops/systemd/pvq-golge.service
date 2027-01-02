@@ -1,0 +1,16 @@
+[Unit]
+Description=PVQuant Operasyon Ajanı — gölge A/B/C ve 30 g kanıt takibi
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pvquant-ops/kontrol/golge.sh
+EnvironmentFile=-/etc/pvquant-ops/ops.env
+TimeoutStartSec=600
+Nice=10
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/var/lib/pvquant-ops
+NoNewPrivileges=yes

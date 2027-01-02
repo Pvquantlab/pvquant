@@ -1,0 +1,123 @@
+{
+ "_http": 200,
+ "govde": {
+  "basliklar": [
+   "grup",
+   "donem",
+   "revizyon",
+   "kalem",
+   "yon",
+   "tutar_tl"
+  ],
+  "dosya": {
+   "ad": "belge.csv",
+   "bicim": "csv",
+   "sha256": "3b624f7ccfb80e1fee6fd6264e14c10c47ebd0dad8372aa906ea66b1ae78160c"
+  },
+  "durum": "gecerli",
+  "esleme": {
+   "donem": "donem",
+   "grup": "grup",
+   "kalem": "kalem",
+   "revizyon": "revizyon",
+   "tutar": "tutar_tl",
+   "yon": "yon"
+  },
+  "etiket": "Yüklenen belgedeki tutar",
+  "hatalar": [],
+  "icerik": {
+   "belge_turu": "grup_toplami",
+   "bilinmeyen_kalemler": [
+    "EK_BILINMEYEN"
+   ],
+   "bilinmeyen_sutunlar": [],
+   "birim": "TL",
+   "fatura_donemi": "2026-11",
+   "grup": "D-WEB",
+   "inceleme_listesi": [
+    {
+     "kalem_ham": "EK_BILINMEYEN",
+     "neden": "bilinmeyen kalem",
+     "no": 2,
+     "tutar": "7.50",
+     "yon": "alacak"
+    }
+   ],
+   "isaret": "borç −, alacak +",
+   "kaynak_turu": "elle_hazirlanan",
+   "kural_donemi": "2026-11",
+   "nakit_donemi": "2026-11",
+   "revizyon": "1",
+   "satirlar": [
+    {
+     "bilinen": true,
+     "cati": false,
+     "diger": {},
+     "isaretli": "-1005.01",
+     "kalem": "GRUP_EDT",
+     "kalem_ham": "GRUP_EDT",
+     "no": 1,
+     "tutar": "1005.01",
+     "uye_adi": null,
+     "uye_kodu": null,
+     "uye_plant_id": null,
+     "yon": "borc"
+    },
+    {
+     "bilinen": false,
+     "cati": false,
+     "diger": {},
+     "isaretli": "7.50",
+     "kalem": null,
+     "kalem_ham": "EK_BILINMEYEN",
+     "no": 2,
+     "tutar": "7.50",
+     "uye_adi": null,
+     "uye_kodu": null,
+     "uye_plant_id": null,
+     "yon": "alacak"
+    }
+   ],
+   "surum": "p6-belge-1",
+   "toplamlar": {
+    "belge_toplam_satiri_tl": null,
+    "bilinen_net_tl": "-1005.01",
+    "bilinmeyen_tl": "7.50",
+    "grup_edt_tl": "-1005.01",
+    "kalemler": {
+     "GRUP_EDT": "-1005.01"
+    },
+    "tum_kalemler_net_tl": "-997.51"
+   },
+   "uye_kirilimi": false,
+   "uye_tutarlari": [],
+   "versiyon_donemi": "2026-11"
+  },
+  "kalem_esleme": {},
+  "kapsam_ozeti": "6ff01c35b63e8bd6430890de61578dd769511155520e03862301fb00d295757a",
+  "kaynak_notu": "Kaynak türü kullanıcı beyanıdır; belgenin kurumca doğrulandığı anlamına gelmez.",
+  "onay_gerekli": [
+   "bilinmeyen_kalem"
+  ],
+  "portfoy": {
+   "ad": "Örnek DSG",
+   "dsg_kodu": "D-WEB",
+   "id": "3c9f39f4-3c03-4045-944d-2a593ede71aa",
+   "tur": "dsg"
+  },
+  "sablon_notu": "Sütun eşleme bir adaydır; resmî biçimle uyumu gerçek örnekle sınanmadı.",
+  "satir_sayisi": 2,
+  "takvim": {
+   "donem": "2026-11",
+   "nihai": "2026-12-15",
+   "nihai_kaydi": false,
+   "nihai_notu": null,
+   "on_bildirim": "2026-12-11",
+   "on_bildirim_notu": "Ön bildirim günü için metinde tatil kayması yok."
+  },
+  "uyarilar": [
+   "1 bilinmeyen kalem saklandı ve inceleme listesine alındı; kıyasa katılmaz, onayınız gerekir.",
+   "Belge üye kırılımı içermiyor; grup toplamından üye payı üretilmez."
+  ]
+ }
+}

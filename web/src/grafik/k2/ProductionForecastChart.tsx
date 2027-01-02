@@ -14,7 +14,7 @@ import { pencereKur } from "./saf/pencere";
 import { gunleriKur, type Gun } from "./saf/gunModeli";
 import { bugunAyrimi } from "./saf/bugunAyrimi";
 import { kapsamaHesapla } from "./saf/kapsama";
-import { eksenAdimlari, xOlcek, yerlesim, type Yerlesim } from "./saf/olcek";
+import { eksenAdimlari, eksenTepesi, xOlcek, yerlesim, type Yerlesim } from "./saf/olcek";
 import { gunlukSerit } from "./saf/gunluk";
 import { bugunVaryantlari, gunIcerik, saatIcerik, simdiVaryantlari, type Baglam, type Icerik } from "./saf/okuma";
 import { fontlarKur, genKur } from "./olcum";
@@ -102,7 +102,7 @@ export function K2Grafik(props: TahminGrafigiProps) {
   const L: Yerlesim = useMemo(() => yerlesim(W || 1160, tip === "gunici" ? "gunici" : "paneller", pencere.n), [W, tip, pencere.n]);
   const katli = useMemo(() => (tip === "paneller" && L.dar && !gecmisAcik ? tum.filter((d) => d.tamamenGecmis) : []), [tip, L.dar, gecmisAcik, tum]);
   const liste = useMemo(() => tum.filter((d) => !katli.includes(d)), [tum, katli]);
-  const olcek = useMemo(() => eksenAdimlari(Math.max(plant.acCapacityKw ?? 0, ...tum.flatMap((d) => d.satirlar.map((s) => Math.max(s.p90 ?? 0, s.olculen ?? 0, s.p50 ?? 0))), 1)), [tum, plant.acCapacityKw]);
+  const olcek = useMemo(() => eksenAdimlari(eksenTepesi(plant.acCapacityKw, Math.max(0, ...tum.flatMap((d) => d.satirlar.map((s) => Math.max(s.p90 ?? 0, s.olculen ?? 0, s.p50 ?? 0)))))), [tum, plant.acCapacityKw]);
   const artikOlcek = useMemo(() => {
     const gec = tum.flatMap((d) => d.pen).filter((s) => s.gecmis && s.p50 != null);
     const am = Math.max(1, ...gec.map((s) => Math.max(Math.abs((s.p90 ?? s.p50 as number) - (s.p50 as number)), Math.abs((s.p50 as number) - (s.p10 ?? s.p50 as number)), s.olculen != null ? Math.abs(s.olculen - (s.p50 as number)) : 0)));

@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import { yonetim, zamanTr, type KullanimOzet, type KullanimKiraci, type KullanimToplam, type KullanimGunler, type Plan } from "../../api/yonetim";
 import { Kart, Sayfa, SayfaIskeleti, sayiTr } from "../sayfalar/parcalar";
 import { Meta } from "../../lib/Meta";
-import { KotaRozet, LimitRozet } from "./ortak";   // v2.609 (F6-B): kota rozeti uçtan
+import { Secici } from "../../ui/Secici";   // 26.12.2026: platformda yerel select kalmadı (aynı onChange sözleşmesi)
+import { ParametreTablosu } from "../../ui/ParametreTablosu";
+import { Bos, GeriBag, Hata, KotaRozet, LimitRozet } from "./ortak";   // v2.609 (F6-B): kota rozeti uçtan
+import { mesajCikar } from "./yardimci";
 
 /** 25.10 Faz 4 — KULLANIM: müşteri başına aylık sayımlar. dis_api / webhook sayaçtan (kullanim_sayac), rapor / koşu / SCADA saati /
- *  yükleme mevcut tablolardan türetilir; hepsi uçtan, arayüz toplar ve gösterir. Plan limiti yok (Faz 5): yalnız ölçüm. */
+ *  yükleme mevcut tablolardan türetilir; hepsi uçtan, arayüz toplar ve gösterir. Plan limiti yok (Faz 5): yalnız ölçüm.
+ *  26.12.2026 (Solargis PDF standardı): ay seçimi ui/Secici; sayım sütunları sağa hizalı, toplam satırı dolgulu, uzun tablo sabit başlıklı;
+ *  müşteri detayındaki özet Ek I parametre tablosu. Sayfada grafik yoktur (yalnız sayım tabloları). */
 
-const mesajCikar = (e: unknown) => String((e as Error).message ?? e);
-function Hata({ m }: { m: string | null }) { return m ? <p role="alert" className="giris-hata" style={{ marginTop: 10 }}>{m}</p> : null; }
-function Bos({ bas, alt }: { bas: string; alt?: string }) { return <div className="bos-durum"><div className="bos-bas">{bas}</div>{alt && <p>{alt}</p>}</div>; }
 const KULLANIM_SUTUNLAR: { k: keyof KullanimToplam; ad: string; birim?: string }[] = [
   { k: "dis_api", ad: "Dış API", birim: "istek" }, { k: "webhook", ad: "Webhook", birim: "teslim" }, { k: "rapor", ad: "Rapor" },
   { k: "kosu", ad: "Tahmin koşusu" }, { k: "scada_saat", ad: "SCADA", birim: "saat" }, { k: "yukleme", ad: "Yükleme" },
@@ -54,12 +56,12 @@ export function Kullanim() {
   return (
     <Sayfa baslik="Kullanım" alt="Müşteri başına aylık sayımlar; dış API ve webhook sayaçtan; rapor, koşu, SCADA, yükleme ve KGÜP sürümleri kayıtlardan. Kotalar uyarı kipinde: rozet plan ya da sözleşme limitine göre, kısıt yok."
       sag={<label className="girdi-etiket" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>Ay
-        <select className="girdi kucuk" value={ay} onChange={(e) => setAy(e.target.value)}>{aylar().map((a) => <option key={a} value={a}>{ayAdi(a)}</option>)}</select></label>}>
+        <Secici className="girdi kucuk" value={ay} onChange={(e) => setAy(e.target.value)}>{aylar().map((a) => <option key={a} value={a}>{ayAdi(a)}</option>)}</Secici></label>}>
       <Hata m={hata} />
       <Kart baslik={ayAdi(ay)} alt={o ? `${sayiTr(o.kiracilar.length)} müşteri; satır günlük kırılımı açar; parantez içi önceki ay (${ayAdi(o.onceki_ay)}); etkin anahtar, webhook ve son API kullanımı müşteri adının altında` : undefined}>
         {!o ? <SayfaIskeleti kpi={0} kart={1} /> : o.kiracilar.length === 0 ? <Bos bas="Müşteri yok." /> : (
-          <div className="grafik-kaydir"><table className="veri sayisal santral">
-            <thead><tr><th>Müşteri</th><th>Plan</th>{KULLANIM_SUTUNLAR.map((c) => <th key={c.k}>{c.ad}{c.birim && <span className="birim">{c.birim}</span>}</th>)}<th aria-hidden="true"></th></tr></thead>
+          <div className="grafik-kaydir tablo-sabit"><table className="veri sayisal santral plat-birim-alt">
+            <thead><tr><th scope="col">Müşteri</th><th scope="col">Plan</th>{KULLANIM_SUTUNLAR.map((c) => <th key={c.k} scope="col" className="sayi">{c.ad}{c.birim && <span className="birim">{c.birim}</span>}</th>)}<th aria-hidden="true"></th></tr></thead>
             <tbody>
               {o.kiracilar.map((k) => (
                 <tr key={k.id} className="satir-tikla" tabIndex={0} onClick={() => setSecili(k)} onKeyDown={(e) => { if (e.key === "Enter") setSecili(k); }}>
@@ -68,14 +70,14 @@ export function Kullanim() {
                     <div className="kunye-not" style={{ fontWeight: 400 }}>{sayiTr(k.etkin_anahtar)} anahtar{k.etkin_webhook > 0 ? ` · ${sayiTr(k.etkin_webhook)} webhook` : ""}</div>
                     <div className="kunye-not" style={{ fontWeight: 400 }}>son API {k.son_api_kullanim ? zamanTr(k.son_api_kullanim) : "yok"}</div></td>
                   {/* v2.609 (F6-B): plan hücresi = plan + abonelik durumu + anlık kotalar (santral, kullanıcı, portföy, güç) — hükümler uçtan */}
-                  <td style={{ textAlign: "left", whiteSpace: "normal", minWidth: 150 }}>{k.plan}{k.abonelik_durum && k.abonelik_durum !== "aktif" && k.abonelik_durum !== k.plan && <span className="soluk"> · {k.abonelik_etiketi.toLocaleLowerCase("tr")}</span>}   {/* «pilot · pilot» yinelenmez */}
+                  <td style={{ whiteSpace: "normal", minWidth: 150 }}>{k.plan}{k.abonelik_durum && k.abonelik_durum !== "aktif" && k.abonelik_durum !== k.plan && <span className="soluk"> · {k.abonelik_etiketi.toLocaleLowerCase("tr")}</span>}   {/* «pilot · pilot» yinelenmez */}
                     {k.kotalar && <div className="kunye-not" style={{ fontWeight: 400, display: "grid", gap: 2 }}>
                       <span>santral <KotaRozet k={k.kotalar.santral} /></span><span>kullanıcı <KotaRozet k={k.kotalar.kullanici} /></span>
                       <span>portföy <KotaRozet k={k.kotalar.portfoy} /></span><span>güç MW <KotaRozet k={k.kotalar.ac_mw} /></span></div>}</td>
-                  {KULLANIM_SUTUNLAR.map((c) => <td key={c.k}><Hucre k={c.k} t={k.bu_ay} plan={planlar[k.plan]} kotalar={k.kotalar} /><span className="hucre-alt soluk t-kucuk" style={{ display: "block" }}>({sayiTr(k.onceki_ay[c.k])})</span></td>)}
-                  <td><svg className="satir-ok" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></td>
+                  {KULLANIM_SUTUNLAR.map((c) => <td key={c.k} className="sayi"><Hucre k={c.k} t={k.bu_ay} plan={planlar[k.plan]} kotalar={k.kotalar} /><span className="hucre-alt soluk t-kucuk" style={{ display: "block" }}>({sayiTr(k.onceki_ay[c.k])})</span></td>)}
+                  <td className="sayi"><svg className="satir-ok" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></td>
                 </tr>))}
-              <tr><td className="ad">Toplam</td><td></td>{KULLANIM_SUTUNLAR.map((c) => <td key={c.k} style={{ fontWeight: 600 }}><Hucre k={c.k} t={toplam} /><span className="hucre-alt soluk t-kucuk" style={{ display: "block", fontWeight: 400 }}>({sayiTr(onceki[c.k])})</span></td>)}<td></td></tr>
+              <tr className="toplam"><td className="ad">Toplam</td><td></td>{KULLANIM_SUTUNLAR.map((c) => <td key={c.k} className="sayi"><Hucre k={c.k} t={toplam} /><span className="hucre-alt soluk t-kucuk" style={{ display: "block", fontWeight: 400 }}>({sayiTr(onceki[c.k])})</span></td>)}<td></td></tr>
             </tbody>
           </table></div>)}
       </Kart>
@@ -88,14 +90,14 @@ function KullanimDetay({ kiraci, ay, geri }: { kiraci: KullanimKiraci; ay: strin
   useEffect(() => { yonetim.kullanimGunler(kiraci.id, ay).then(setG).catch((e) => setHata(mesajCikar(e))); }, [kiraci.id, ay]);
   return (
     <Sayfa baslik={kiraci.ad} alt={`${ayAdi(ay)} günlük kullanım; ${kiraci.plan} planı`} sag={<span className="cip"><Meta items={[`${sayiTr(kiraci.etkin_anahtar)} etkin anahtar`, `${sayiTr(kiraci.etkin_webhook)} webhook`]} /></span>}>
-      <button className="giris-bag" onClick={geri}>← Kullanım</button>
+      <GeriBag ad="Kullanım" onClick={geri} />
       <Hata m={hata} />
       <Kart baslik="Günlük kırılım" alt="yalnız kaydı olan günler; SCADA saati veri gününe göre, diğerleri işlem gününe göre (UTC)">
         {!g ? <SayfaIskeleti kpi={0} kart={1} /> : g.gunler.length === 0 ? <Bos bas="Bu ay kayıt yok." /> : (
-          <div className="grafik-kaydir"><table className="veri sayisal santral">
-            <thead><tr><th>Gün</th>{KULLANIM_SUTUNLAR.map((c) => <th key={c.k}>{c.ad}{c.birim && <span className="birim">{c.birim}</span>}</th>)}</tr></thead>
+          <div className="grafik-kaydir tablo-sabit"><table className="veri sayisal santral plat-birim-alt">
+            <thead><tr><th scope="col">Gün</th>{KULLANIM_SUTUNLAR.map((c) => <th key={c.k} scope="col" className="sayi">{c.ad}{c.birim && <span className="birim">{c.birim}</span>}</th>)}</tr></thead>
             <tbody>{g.gunler.map((d) => (<tr key={d.gun}><td className="ad">{new Date(d.gun + "T00:00:00Z").toLocaleDateString("tr-TR", { timeZone: "UTC" })}</td>
-              {KULLANIM_SUTUNLAR.map((c) => <td key={c.k}><Hucre k={c.k} t={d} /></td>)}</tr>))}</tbody>
+              {KULLANIM_SUTUNLAR.map((c) => <td key={c.k} className="sayi"><Hucre k={c.k} t={d} /></td>)}</tr>))}</tbody>
           </table></div>)}
       </Kart>
     </Sayfa>
@@ -110,7 +112,7 @@ export function KullanimKarti({ tenantId }: { tenantId: string }) {
   return (
     <Kart baslik="Bu ay kullanım" alt={g && g !== "hata" ? `${ayAdi(g.ay)}; ayrıntı Kullanım sayfasında` : undefined}>
       {g === null ? <SayfaIskeleti kpi={0} kart={1} /> : g === "hata" ? <Bos bas="Kullanım verisi alınamadı." /> : (
-        <dl className="kunye">{KULLANIM_SUTUNLAR.map((c) => (<div key={c.k}><dt>{c.ad}{c.birim ? ` (${c.birim})` : ""}</dt><dd><Hucre k={c.k} t={t} /></dd></div>))}</dl>)}
+        <div className="ui"><ParametreTablosu aria-label="Bu ayın kullanım sayımları" satirlar={KULLANIM_SUTUNLAR.map((c) => ({ kod: c.k, ad: `${c.ad}${c.birim ? ` (${c.birim})` : ""}`, deger: <Hucre k={c.k} t={t} /> }))} /></div>)}
     </Kart>
   );
 }

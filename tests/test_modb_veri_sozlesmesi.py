@@ -60,8 +60,13 @@ def test_open_meteo_utc_yanit_davranisi_pinli_ghi_aralik_basi():
     m = OpenMeteoClient()._parse_response(_yanit("UTC"))
     assert str(m.ghi.index.tz) == "UTC"
     assert m.ghi.index[0] == pd.Timestamp("2024-10-27 00:00", tz="UTC")
-    # v2.382 sözleşmesi: Open-Meteo «önceki saat ortalaması» t damgası → aralık başı: değer bir saat geri alınır, son saat 0.
-    assert m.ghi.iloc[-2] == pytest.approx(100.0) and m.ghi.iloc[-1] == 0.0
+    # v2.382 sözleşmesi: Open-Meteo «önceki saat ortalaması» t damgası → aralık başı: değer bir saat geri alınır.
+    # Paket 7 (T-01) — DEĞİŞEN BEKLENTİ. Eski beklenti `m.ghi.iloc[-1] == 0.0` idi («son saat 0»). Bu sentetik yanıt 07:00 UTC'de biter;
+    # Berlin'de 27 Ekim 07:00–08:00 UTC gündüzdür (güneş doğmuş). Kaydırmanın açtığı son saatin ışınımı bilinmez: gündüzse 0 W/m² yazmak
+    # «gerçek sıfır üretim» demektir. Yeni kural: son saat güneş ufkun altındaysa 0, üstündeyse boş. Gece biten ufukta (aşağıdaki ek kontrol) 0 korunur.
+    assert m.ghi.iloc[-2] == pytest.approx(100.0) and pd.isna(m.ghi.iloc[-1])
+    gece = OpenMeteoClient()._parse_response(_yanit("UTC", bas="2024-10-26 16:00"))      # 23:00 UTC'de biter: Berlin'de gece
+    assert gece.ghi.iloc[-1] == 0.0 and int(gece.ghi.isna().sum()) == 0
     assert m.temp_air.iloc[0] == 1.0 and m.wind_speed_10m.iloc[0] == 1.0
 
 

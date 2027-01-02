@@ -5,13 +5,19 @@
  *  «Disiplin, tarihli rakamla.»), iç jargon («mühür») vitrinden indi. Sayılar statiktir ve tarih
  *  künyesi taşır; bayatlarsa sürümle güncellenir (dal defteri kuralı). Kaynaklar: test takımı
  *  koşusu (python+web; "her sürümde tamamı koşar" sözünü ci.yml'deki iki iş birlikte tutar),
- *  forecast_horizon_days, alarm_service kuralları, BULGU_DEFTERI kayıtları. */
+ *  forecast_horizon_days, alarm_service kuralları, mevzuat kural sicili.
+ *  MKT01 (24.12.2026): rakamlar depodan yeniden sayıldı. «Kapatılmış bulgu kaydı» kalemi kalktı — dayandığı defter depoda değil,
+ *  sayı buradan doğrulanamıyordu; yerine depodan sayılabilen mevzuat kural sicili kaydı geldi. Sayılar rakamlar.ts'te (tek kaynak);
+ *  başlıktaki test sayısı iki sabitten HESAPLANIR (yüzlüğe aşağı), dipnotla çelişemez. */
 import { Meta } from "../../lib/Meta";
+import { TAHMIN_UFKU_GUN, UFUK_TAHMIN, UFUK_BANT } from "./ufuk";
+import { SAYIM_TARIHI, TEST_MOTOR, TEST_ARAYUZ, ALARM_VARSAYILAN, ALARM_SECILEBILIR, KURAL_SICILI_KAYDI } from "./rakamlar";
+const TEST_YUVARLAK = (Math.floor((TEST_MOTOR + TEST_ARAYUZ) / 100) * 100).toLocaleString("tr-TR");
 const RAKAMLAR = [
-  ["900", "otomatik test", "testlerin tamamı her sürümde koşar", "#vt-dipnot-1", "sayım kuralı"],
-  ["15 gün", "tahmin ufku", "15 güne dek her saat için iyimser–kötümser aralık", "/yontem#yt-tanimlar", "aralığın tanımı"],
-  ["2 + 13", "alarm kuralı", "ikisi varsayılan izler; on üçü santrale göre açılır", "#isler", "operasyon nöbeti"]   /* 04.11 K-11: kural sayısı alarm_service.KURAL_ETIKET ile (2 varsayılan + 13 ek) */,
-  ["32", "kapatılmış bulgu kaydı", "bulundu, düzeltildi, kayda geçti", "", ""],
+  [TEST_YUVARLAK, "otomatik test", "testlerin tamamı her sürümde koşar", "#vt-dipnot-1", "sayım kuralı"],
+  [`${TAHMIN_UFKU_GUN} gün`, "tahmin ufku", `saatlik tahmin ${UFUK_TAHMIN}; iyimser–kötümser aralık ${UFUK_BANT} için`, "/yontem#yt-tanimlar", "aralığın tanımı"],
+  [`${ALARM_VARSAYILAN} + ${ALARM_SECILEBILIR}`, "alarm kuralı", "ikisi varsayılan izler; on dördü santrale göre açılır", "#isler", "operasyon nöbeti"],
+  [String(KURAL_SICILI_KAYDI), "tarihli mevzuat kuralı", "her biri yürürlük tarihi ve dayanağıyla kural sicilinde; 1 Ocak 2027 kuralları dâhil", "/yontem#para", "kural motoru"],
 ] as const;
 
 export function DisiplinBandi() {
@@ -29,8 +35,8 @@ export function DisiplinBandi() {
             </div>
           ))}
         </div>
-        <p className="vt-kunye vt-disiplin__kunye"><Meta items={["04.11.2026 itibarıyla", "kaynak: yazılım deposu, otomatik test takımı ve bulgu kayıt defteri (29.10.2026)"]} /></p>
-        <p className="vt-kunye vt-disiplin__dipnot" id="vt-dipnot-1">Sayım kuralı: 04.11.2026 sürümündeki iki test takımının (hesaplama motoru 892 + arayüz 103) toplamı, yüzlüğe aşağı yuvarlanmış; her sürümde iki takım da baştan sona koşar.</p>
+        <p className="vt-kunye vt-disiplin__kunye"><Meta items={[`${SAYIM_TARIHI} itibarıyla`, "kaynak: yazılım deposu, otomatik test takımı ve mevzuat kural sicili"]} /></p>
+        <p className="vt-kunye vt-disiplin__dipnot" id="vt-dipnot-1">Sayım kuralı: {SAYIM_TARIHI} sürümündeki iki test takımının (hesaplama motoru {TEST_MOTOR.toLocaleString("tr-TR")} + arayüz {TEST_ARAYUZ.toLocaleString("tr-TR")}) toplamı, yüzlüğe aşağı yuvarlanmış; her sürümde iki takım da baştan sona koşar.</p>
       </div>
     </section>
   );

@@ -1,0 +1,20 @@
+{
+ "_http": 200,
+ "govde": {
+  "durum": "tamam",
+  "gun": "2026-12-15",
+  "kayit_id": "beaba419-59d3-4fc6-a2a5-8f4f96bdf63c",
+  "ozet": {
+   "birim_sayisi": 2,
+   "durum": "tamam",
+   "eksik_sayisi": 0,
+   "gun": "2026-12-15",
+   "kapsam": "2/2",
+   "kismi_toplam_mwh": null,
+   "portfoy_toplami_mwh": 11.622,
+   "tamam_birim": 2
+  },
+  "surum": 1,
+  "tekrar": false
+ }
+}

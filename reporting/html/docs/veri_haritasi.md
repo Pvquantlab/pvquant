@@ -64,7 +64,7 @@ Veri içermez. `TOC` listesi sayfa planı değişirse elle güncellenir.
 | — olasılık bandı | `totals.p10_mwh` / `p90_mwh` |
 | — kapasite faktörü | `totals.capacity_factor` |
 | — gün-öncesi hata | `accuracy.wmape_0_24` |
-| — basit referansa üstünlük | `accuracy.skill` |
+| — basit referansa üstünlük | `accuracy.skill` (dönem becerisi: 1 − ort. günlük model WMAPE / ort. günlük referans WMAPE, ortak saatlerde; günlük oranların ortalaması DEĞİL) |
 | — bağımsız testte hata | `calibration.holdout_mape` |
 | — kesintisiz doğrulama | `accuracy.uninterrupted_days` |
 | — santral verisi kapsaması | `scada.coverage_pct` |

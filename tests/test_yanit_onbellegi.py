@@ -116,9 +116,9 @@ def test_sarilan_uclar_kaynakta():
                "sayac",   # operasyon: sayac 0,3 s (pandas), TTL 5 dk
                "kayma", "kalibrasyon"]:   # 18.11 gezinme Parti B #5: Kalibrasyon — kayma 460–600 ms (Open-Meteo), kalibrasyon 404 önbelleğe girmez
         assert (f'plant_id, f"{uc}' in kaynak or f'plant_id, "{uc}"' in kaynak) and f'@app.get("/v1/plants/{{plant_id}}/{uc}")' in kaynak, uc
-    assert kaynak.count("yanit_onbellegi.getir(") == 31   # 17.11 Santralim: + forecast, pr, runs, kirlenme; 18.11 Parti B: + kayma, kalibrasyon
-    assert kaynak.count("ttl_sn=300") == 10   # 18.11 Parti B: + portfoy, portfoy/tahmin (kiraci); sayac («bugün» geri sayımı) + 17.11 Santralim: forecast, pr, runs (koşu damgasına bağlı, 5 dk) + 17.11 KGUP: revizyon girdisi + 18.11 portfoy: tahmin, risk, revizyon-hazir
-    assert kaynak.count("yanit_onbellegi.getir_portfoy(") == 6   # 18.11 DSG/portfoy: tahmin, sapma, risk, dsg, revizyon-hazir, finansal-etki (portfoy damgasi)
+    assert kaynak.count("yanit_onbellegi.getir(") == 32   # F2 (02.12): + finans/risk (damga + 30 dk);  17.11 Santralim: + forecast, pr, runs, kirlenme; 18.11 Parti B: + kayma, kalibrasyon
+    assert kaynak.count("ttl_sn=300") == 11   # Faz 3 tur 2 (04.12): + portfoy/program (kesim saate bağlı);   # 18.11 Parti B: + portfoy, portfoy/tahmin (kiraci); sayac («bugün» geri sayımı) + 17.11 Santralim: forecast, pr, runs (koşu damgasına bağlı, 5 dk) + 17.11 KGUP: revizyon girdisi + 18.11 portfoy: tahmin, risk, revizyon-hazir
+    assert kaynak.count("yanit_onbellegi.getir_portfoy(") == 11   # Faz 3 tur 2 (04.12): + genel, program, netlesme, uyelik, dis/portfoy/finansal-etki (görünürlük sınıfı anahtarda);   # 18.11 DSG/portfoy: tahmin, sapma, risk, dsg, revizyon-hazir, finansal-etki (portfoy damgasi)
     # 18.11 gezinme Parti B #3: Portföy (GENEL BAKIŞ) beş ucu kiracı damgasıyla; gün anahtarda (bugün/yarın beklenen, pencere, varsayılan ay)
     assert kaynak.count("yanit_onbellegi.getir_kiraci(") == 5
     for uc in ('f"portfoy?bugun={_pf_gun(None)}"', 'f"portfoy/tahmin?gun={gun}&bugun={_pf_gun(None)}"', 'f"portfoy/dsg?gun={gun}&anahtar={anahtar}&grup={grup}&bugun={_pf_gun(None)}"',
@@ -129,7 +129,7 @@ def test_sarilan_uclar_kaynakta():
                "portfoy/dsg?donem={donem}&uretim={ur}&anahtar={anahtar}&bugun={_pf_gun(bugun)}", "portfoy/revizyon-hazir?hedef={hedef}&bugun=", "portfoy/finansal-etki?donem={donem}&uretim={ur}&bugun={_pf_gun(bugun)}"):
         assert f'f"{uc}' in kaynak, uc
     assert 'return {k: v for k, v in d.items() if k != "saatlik"} if ozet else d' in kaynak   # ozet=1: 744 satirlik saatlik liste yanita girmez
-    assert kaynak.count("if taze:") == 3   # bağımsız doğrulama ve finansal etki + 18.11 portfoy finansal etkisi: taze=1 önbelleğe girmez
+    assert kaynak.count("if taze:") == 4   # F2 (02.12): + finans/risk taze yolu;   # bağımsız doğrulama ve finansal etki + 18.11 portfoy finansal etkisi: taze=1 önbelleğe girmez
     assert kaynak.count('if fmt != "json":') == 2   # kgup CSV eki (arşive yazar) ve mutabakat/saatlik CSV indirme önbelleğe girmez
     assert kaynak.count("ttl_sn=60)") == 0   # 17.11 KGUP hiz turu: zamana bagli alanlar sarmaldan ayrildi (kgup: teslim her istekte; revizyon: girdi onbellekte, pencere her istekte) -> kisa TTL kalmadi
     assert kaynak.count("ttl_sn=600)") == 4   # hakkinda ve kurallar (genel 10 dk) + 17.11 kirlenme (ölçüm damgasına bağlı) + 17.11 kgup govdesi (cozulmus gun anahtarda)

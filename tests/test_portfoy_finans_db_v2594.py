@@ -41,7 +41,7 @@ def test_db_portfoy_finans_dsg_api_gece(dsg):
     o2 = pfs.donem(tid, pid, "2026-09-10", bugun=BUGUN)
     assert o2["kaynaklar"]["GES A"] == "kayıtlı" and o2["kayitli_santral"] == 1 and pfs.donem(tid, pid, "2026-09-10", bugun=BUGUN, taze=True)["kayitli_santral"] == 0
     # API
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": str(uuid.uuid4()), "tenant_id": tid, "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": str(uuid.uuid4()), "tenant_id": tid, "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): tutar uçları Editör / Yönetici ister
     try:
         c = TestClient(api_main.app)
         r = c.get(f"/v1/portfoyler/{pid}/finansal-etki?donem=2026-09-10&bugun=2026-09-11"); assert r.status_code == 200 and r.json()["toplam_dsg"] is not None

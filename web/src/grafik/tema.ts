@@ -56,8 +56,8 @@ export function tabanCizgisi(t: GrafikTema) { return { lineStyle: { color: t.ren
 /** Tek tooltip kutusu: yüzey jetonu, kenar jetonu, gölge yok, gövde ailesi — varsayılan beyaz kutu ASLA. */
 export function tooltipKutusu(t: GrafikTema, dar: boolean) {
   return {
-    backgroundColor: t.renk.yuzey, borderColor: t.renk.kenar, borderWidth: 1, padding: [8, 10],
-    extraCssText: "box-shadow:none;border-radius:8px;",
+    backgroundColor: t.renk.yuzey, borderColor: t.renk.kenarKontrol, borderWidth: 1, padding: [8, 10],
+    extraCssText: "box-shadow:none;border-radius:0;",   // Solargis PDF standardı: köşesiz, gölgesiz ipucu kutusu
     textStyle: { color: t.renk.metin, fontFamily: t.font, fontSize: t.punto.tooltip },
     ...(dar ? { triggerOn: "click" as const, confine: true } : { confine: true }),
   };

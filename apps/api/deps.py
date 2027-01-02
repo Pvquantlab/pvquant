@@ -8,9 +8,15 @@ from pvquant.services.auth_service import token_coz
 
 
 # 26.10 denetim-2: GET olduğu hâlde yazan/sayan uçlar — kimliğe bürünme bunları da açamaz
-TEMSIL_YASAK_GET_SONEKLERI = ("/report", "/scada/disa")   # 26.10 denetim-3: ham SCADA dışa aktarımı görüntüleme değildir
+TEMSIL_YASAK_GET_SONEKLERI = ("/report", "/scada/disa",   # 26.10 denetim-3: ham SCADA dışa aktarımı görüntüleme değildir
+                              "/kvkk/disa-aktar")   # Sıra 06 (01.01.2027): kişisel veri paketi bir KULLANICIYA aittir; görüntüleme oturumu kullanıcı değildir
 # 26.10 Faz 6: 2FA kurulmadan açık kalan müşteri uçları (kurulum, oturum tazeleme, kim olduğunu görme)
-MUSTERI_KURULUM_YOLLARI = frozenset({"/v1/iki-adim", "/v1/iki-adim/baslat", "/v1/iki-adim/dogrula", "/v1/oturum/yenile", "/v1/hakkinda"})
+MUSTERI_KURULUM_YOLLARI = frozenset({"/v1/iki-adim", "/v1/iki-adim/baslat", "/v1/iki-adim/dogrula", "/v1/oturum/yenile", "/v1/hakkinda",
+                                     "/v1/kvkk/onay", "/v1/kvkk/onay-durumu"})   # Sıra 06: aydınlatma onayı 2FA kurulumundan ÖNCE de verilebilir (iki kapı birbirini kilitlemesin)
+# Sıra 06 (01.01.2027): aydınlatma onayı zorunluyken (PVQ_KVKK_ONAY_ZORUNLU açık VE metin yayımlanmış) onaysız kullanıcıya açık kalan uçlar:
+# onayın kendisi, kendi verisini indirme, parola ve 2FA kurulumu, oturum tazeleme, kim olduğunu görme.
+KVKK_ACIK_YOLLAR = MUSTERI_KURULUM_YOLLARI | frozenset({"/v1/kvkk/disa-aktar", "/v1/parola", "/v1/iki-adim/kapat",
+                                                        "/v1/iki-adim/kurtarma-kodlari", "/v1/iki-adim/kurtarma-yenile"})
 
 
 def gecerli_kullanici(request: Request, authorization: str = Header(...)):
@@ -18,7 +24,7 @@ def gecerli_kullanici(request: Request, authorization: str = Header(...)):
         raise HTTPException(401, "Bearer token gerekli")
     c = token_coz(authorization.removeprefix("Bearer ").strip())
     if c is None:
-        raise HTTPException(401, "Gecersiz/suresi dolmus token")
+        raise HTTPException(401, "Geçersiz ya da süresi dolmuş token")
     # 24.10 Faz 1: platform (PVQuant personeli) jetonu müşteri uçlarını AÇAMAZ — iki yüz, iki kapsam.
     if c.get("kapsam") == "platform":
         raise HTTPException(403, "platform jetonu müşteri ucunda geçersiz")
@@ -46,6 +52,14 @@ def gecerli_kullanici(request: Request, authorization: str = Header(...)):
     # 26.10 Faz 6 (O7): kiracı politikası «yöneticiler için 2FA zorunlu» açık ve yönetici 2FA'sız → yalnız kurulum uçları
     if d.get("iki_adim_kurulmali") and request.url.path not in MUSTERI_KURULUM_YOLLARI:
         raise HTTPException(403, "iki adımlı doğrulama zorunlu; önce kurun")
+    # Sıra 06 (01.01.2027): aydınlatma onayı kapısı — VARSAYILAN KAPALI (PVQ_KVKK_ONAY_ZORUNLU). Bayrak açık ve güncel metin yayımlanmışsa
+    # onay kaydı olmayan kullanıcı yalnız KVKK_ACIK_YOLLAR'ı açar. Bayrak kapalıyken bu blok hiçbir sorgu koşturmaz (mevcut akışlar aynen).
+    from pvquant.services import kvkk_metin
+    if kvkk_metin.zorunlu() and request.url.path not in KVKK_ACIK_YOLLAR:
+        from pvquant.services import kvkk_service
+        if not kvkk_service.onayli_mi(c["tenant_id"], c["sub"]):
+            raise HTTPException(403, {"kod": "kvkk_onay_gerekli", "mesaj": "aydınlatma metni onayı gerekli",
+                                      "surum": kvkk_metin.GUNCEL_SURUM})
     return c  # {"sub","tenant_id","role","exp","sv"}
 
 
@@ -66,7 +80,7 @@ def platform_yetkisi(rol: str | None = None):
             raise HTTPException(401, "Bearer token gerekli")
         c = token_coz(authorization.removeprefix("Bearer ").strip())
         if c is None:
-            raise HTTPException(401, "Gecersiz/suresi dolmus token")
+            raise HTTPException(401, "Geçersiz ya da süresi dolmuş token")
         if c.get("kapsam") != "platform":
             raise HTTPException(403, "platform jetonu gerekli")
         if request.url.path in PLATFORM_KURULUM_YOLLARI:   # R2 QA itiraz 2 (21.11): kurulum/sıfırlama uçlarında 60 sn önbellek atlanır —
@@ -94,7 +108,7 @@ def yonetici_yetkisi():
         if claims.get("temsil"):
             raise HTTPException(403, "görüntüleme oturumu salt okunur")   # 26.10 denetim-2: rol viewer olsa da açıkça
         if claims["role"] != "admin":
-            raise HTTPException(403, "admin gerekli")
+            raise HTTPException(403, "bu işlem için Yönetici rolü gerekir")   # YH-012: rol kodu yerine rolün ekrandaki adı
         return claims
     return _ic
 
@@ -109,7 +123,7 @@ def api_anahtari(kapsam: str):
         except PermissionError as e:
             raise HTTPException(403 if "kapsam" in str(e) else 401, str(e)) from None
         except RuntimeError:
-            raise HTTPException(429, "oran siniri: dakikalik istek hakki doldu") from None
+            raise HTTPException(429, "oran sınırı: dakikalık istek hakkı doldu") from None
         abonelik_kapisi_uygula(request, response, anahtar["tenant_id"], _kapi_hukmu(anahtar["tenant_id"], modul="dis_api", alan="aylik_dis_api", artis=1),
                                kapsam="dis_api", nesne="dis_api", aktor_id=None)
         return anahtar
@@ -171,12 +185,33 @@ def kota_kontrol(alan: str, artis: int = 1):
     return _ic
 
 
+# Rapor Faz 0, karar R4 (29.12.2026) — TEK TL KAPISI. Finansal tutarı (TL) yalnız Yönetici ve Editör görür; İzleyici ne ekranda ne indirilen
+# dosyada ne e-postada görür. Platformun görüntüleme (temsil) oturumu izleyici rolündedir: o da görmez. Kural tek yerde: uçlar `tl_yetkisi()`
+# (403) ya da `tl_gorur(claims)` (karma içerikte TL bölümünü düşürmek için) kullanır; servisler kararı `tl=` parametresiyle alır.
+from pvquant.yetki import TL_ROLLERI, tl_rolu  # noqa: E402 — rol listesi tek yerde (servisler de aynı modülü okur)
+
+TL_KAPALI = "finansal tutarlar için Editör ya da Yönetici rolü gerekir"
+
+
+def tl_gorur(claims: dict | None) -> bool:
+    return bool(claims) and tl_rolu(claims.get("role"))
+
+
+def tl_yetkisi():
+    """Tamamı TL olan uçlar için Depends(tl_yetkisi()): İzleyici 403 alır. Okuma ucudur; yazma kapısı (`yazma_yetkisi`) ayrıdır."""
+    def _ic(claims=Depends(gecerli_kullanici)):
+        if not tl_gorur(claims):
+            raise HTTPException(403, TL_KAPALI)
+        return claims
+    return _ic
+
+
 def yazma_yetkisi():
     """editor/admin isteyen endpoint'ler icin Depends(yazma_yetkisi())."""
     def _ic(claims=Depends(gecerli_kullanici)):
         if claims.get("temsil"):
             raise HTTPException(403, "görüntüleme oturumu salt okunur")   # 26.10 Faz 5
         if claims["role"] not in ("editor", "admin"):
-            raise HTTPException(403, "editor/admin gerekli")
+            raise HTTPException(403, "bu işlem için Editör ya da Yönetici rolü gerekir")   # YH-012: rol kodu yerine rolün ekrandaki adı
         return claims
     return _ic

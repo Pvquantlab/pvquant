@@ -1,0 +1,10 @@
+[Unit]
+Description=PVQuant OPS ci — her gün 08:40 Europe/Istanbul
+
+[Timer]
+OnCalendar=*-*-* 08:40:00 Europe/Istanbul
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

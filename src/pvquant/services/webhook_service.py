@@ -133,14 +133,15 @@ def gonder(tenant_id, olay: str, govde: dict, plant_id: str | None = None, webho
 
 
 def tahmin_yeni_govdesi(tenant_id, plant: dict, kosu_id: str | None) -> dict | None:
-    """Son koşunun yerel-gün P50/P10/P90 toplamları (≥20 saat kapsamalı günler) + saatlik ucun adresi."""
+    """Son koşunun yerel-gün P50/P10/P90 toplamları + saatlik ucun adresi. Paket 7 (T-10): gün başına `kapsam` (tam | kismi), `kismi`,
+    `gecerli_gunduz_saat`, `beklenen_gunduz_saat` — gündüz saati eksik gün işaretlidir; gündüz verisi olmayan gün yazılmaz."""
     from pvquant.services import forecast_service
     from pvquant.services.portfoy_service import gunluk_toplamlar
     df = forecast_service.son_kosu(tenant_id, plant["id"])
     if df is None or df.empty:
         return None
     tz = plant.get("tz") or "UTC"
-    g = gunluk_toplamlar(df, tz)
+    g = gunluk_toplamlar(df, tz, lat=plant.get("lat"), lon=plant.get("lon"))
     return {"olay": "tahmin.yeni", "santral_id": str(plant["id"]), "santral": plant.get("name"), "kosu_id": kosu_id,
             "zaman": datetime.now(timezone.utc).isoformat(), "birim": "kWh",
             "gunluk": [{"gun": k, **v} for k, v in g.items()],

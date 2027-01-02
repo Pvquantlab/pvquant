@@ -1,0 +1,188 @@
+{
+ "_http": 200,
+ "govde": {
+  "birim": "MWh",
+  "blok": {
+   "blok": 1,
+   "gerekce": "Ardışık gün çifti yetersiz (8'den az); blok 1 gün alındı, bağımlılık ölçülemedi.",
+   "kullanilan": null,
+   "n_cift": 0,
+   "n_gun": 0,
+   "rho1": null
+  },
+  "bugun": "2026-12-14",
+  "donem": {
+   "bas": "2026-12-21",
+   "bit": "2026-12-28",
+   "gun": 7,
+   "kod": "2026-W52",
+   "saat_dilimi": "Europe/Istanbul"
+  },
+  "durum": "yetersiz_veri",
+  "gerceklesen": null,
+  "k1": null,
+  "kapsam": {
+   "eksik": 2,
+   "eksik_uyeler": [
+    {
+     "ad": "Üye kaydı A",
+     "neden": "santral kaydında ölçüm ya da tahmin yok; başka kuruluşun santraliyse onaylı erişim izni gerekir",
+     "plant_id": "2922410b-7b6f-43e7-9a62-b7d1a796485a"
+    },
+    {
+     "ad": "Üye kaydı B",
+     "neden": "santral kaydında ölçüm ya da tahmin yok; başka kuruluşun santraliyse onaylı erişim izni gerekir",
+     "plant_id": "37a217e3-8d5b-4616-8d52-683a6bdbc0da"
+    }
+   ],
+   "gecmis_gun": 150,
+   "hesaba_giren": 0,
+   "not": "2 üyeden 0 tanesi hesaba girdi; eksik üyenin değeri 0 sayılmadı ve sonuçlar tam portföyü göstermez.",
+   "ortak_gun": 0,
+   "tam": false,
+   "uye": 2
+  },
+  "korelasyon": {
+   "durum": "yetersiz_veri",
+   "en_kucuk_ozdeger": null,
+   "n_ortak_gun": 0,
+   "neden": "üye yok",
+   "psd_izdusum": false,
+   "rho": null,
+   "tekil": false,
+   "uye": 0
+  },
+  "kural_dilimleri": [
+   {
+    "bas": "2026-12-21",
+    "belirsiz_2027": false,
+    "bit": "2026-12-28",
+    "dsg_esik_etiketi": "%5",
+    "sicil_sha16": "5d38266c1be520fa",
+    "surum": "edt-2026-V100-edta_ayrik+kupst-yok",
+    "surum_tam": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5"
+   }
+  ],
+  "merkez": {
+   "gun": 7,
+   "neden": "Dönemin 7 gününden 0 günü için bütün üyelerin tahmini var; merkez beklenti eksik günle toplanmaz.",
+   "p50_mwh": null,
+   "tahminli_gun": 0
+  },
+  "meta": {
+   "kayit_id": null,
+   "reps": 2000,
+   "sicil_sha16": "5d38266c1be520fa",
+   "surum": "p6-risk-1",
+   "surum_tam": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5",
+   "tohum": 0,
+   "uretildi": "2026-12-23T08:22:14+00:00",
+   "veri_surumu": "f25e0e1cac1e81c7961f17a6",
+   "yontem_surumu": "p6-donem-1"
+  },
+  "monte_carlo": {
+   "durum": "yetersiz_veri",
+   "satirlar": []
+  },
+  "not": "Bant, dönemin merkez beklentisi (Σ P50) etrafında günlük sapmaların ardışık gün bloklarıyla yeniden örneklenmesinden gelir. Saatlik, günlük ve dönem sınavları ayrı sonuçlardır.",
+  "onbellek": "iska",
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+  "santral": 2,
+  "sinav": {
+   "atlanan": [],
+   "durum": "yetersiz_veri",
+   "durum_ad": "Yetersiz veri",
+   "esik": {
+    "dogrulama_donem": 12,
+    "min_egitim_gun": 28
+   },
+   "eski": null,
+   "hedef_picp": 80.0,
+   "kabul_araligi": [
+    70.0,
+    90.0
+   ],
+   "kiyas": null,
+   "n_donem": 0,
+   "neden": "günlük geçmiş yok",
+   "not": "Dönem sınavı saatlik ve günlük sınavdan ayrıdır; biri diğerinin yerine sayılmaz.",
+   "satirlar": [],
+   "sinav_turu": "donem_hafta",
+   "tur": "hafta",
+   "yeni": null
+  },
+  "sonuclar": {
+   "bagimsiz": {
+    "ad": "Bağımsız (alt sınır)",
+    "artik_q10_mwh": null,
+    "artik_q90_mwh": null,
+    "bant_mwh": null,
+    "durum": "yetersiz_veri",
+    "neden": "hesaba giren üye yok",
+    "p10_mwh": null,
+    "p50_mwh": null,
+    "p90_mwh": null
+   },
+   "tahmini": {
+    "ad": "Tahmini bağımlılık (geçmiş ortak günlerden)",
+    "artik_q10_mwh": null,
+    "artik_q90_mwh": null,
+    "bant_mwh": null,
+    "durum": "yetersiz_veri",
+    "neden": "hesaba giren üye yok",
+    "p10_mwh": null,
+    "p50_mwh": null,
+    "p90_mwh": null
+   },
+   "tam_bagimli": {
+    "ad": "Tam bağımlı (ihtiyatlı üst sınır)",
+    "artik_q10_mwh": null,
+    "artik_q90_mwh": null,
+    "bant_mwh": null,
+    "durum": "yetersiz_veri",
+    "neden": "hesaba giren üye yok",
+    "p10_mwh": null,
+    "p50_mwh": null,
+    "p90_mwh": null
+   }
+  },
+  "surum": "p6-risk-1",
+  "tl_senaryo": {
+   "acik": false,
+   "esik": {
+    "min_gun": 30,
+    "picp_aralik": [
+     70.0,
+     90.0
+    ]
+   },
+   "kosul": {
+    "gunluk": false,
+    "kural_ufuk": false,
+    "saatlik": false
+   },
+   "kural": "gun_oncesi",
+   "neden": "aynı yayın kuralı ve ufuk: «Gün öncesi tahmin» kuralı için kapsama sınavı yok",
+   "not": "İleri senaryo tutarı (TL) bu ekranda üretilmez; koşul sağlanırsa Risk ve program alanındaki senaryolarda gösterilir. Geçmiş gerçekleşen tutarlar bu koşula bağlı değildir.",
+   "sinav_gunluk": null,
+   "sinav_saatlik": null,
+   "ufuk_gun": 8
+  },
+  "tur": "hafta",
+  "uye_kaynaklari": [
+   {
+    "ad": "Üye kaydı A",
+    "izin_id": null,
+    "neden": "santral kaydında ölçüm ya da tahmin yok; başka kuruluşun santraliyse onaylı erişim izni gerekir",
+    "tur": "yok"
+   },
+   {
+    "ad": "Üye kaydı B",
+    "izin_id": null,
+    "neden": "santral kaydında ölçüm ya da tahmin yok; başka kuruluşun santraliyse onaylı erişim izni gerekir",
+    "tur": "yok"
+   }
+  ],
+  "yontem_etiketi": "Ürün yöntemi (mevzuat kuralı değildir)"
+ }
+}

@@ -45,6 +45,16 @@ def _an(simdi: pd.Timestamp | None) -> pd.Timestamp:
     return t.tz_convert(fn.IST_AD) if t.tz is not None else t.tz_localize(fn.IST_AD)
 
 
+def fiyat_ozeti(f) -> dict:
+    """Faz 3 tur 2 P3 (Y-12, ZR-16): fiyat çerçevesi özeti — EPİAŞ uzlaştırma fiyatı («epias») ve GÖP sonrası gün öncesi PTF («epias_gop») birlikte
+    «fiyat var» sayılır; yalnız senaryo satırı «fiyat yok»tur. Eski sayım epias_gop'u senaryo sayıp yanlış «güncel piyasa fiyatı bulunamadı» üretiyordu."""
+    kaynak = f["kaynak"] if "kaynak" in f else None
+    if kaynak is None:
+        return {"epias_saat": int(len(f)), "gop_saat": 0, "senaryo_saat": 0}
+    gop = int((kaynak == "epias_gop").sum()); ep = int((kaynak == "epias").sum())
+    return {"epias_saat": ep + gop, "gop_saat": gop, "senaryo_saat": int(len(f) - ep - gop)}
+
+
 def hazirla(tenant_id, portfoy_id, hedef: str = "yarin", simdi: pd.Timestamp | None = None, kural: str = "son") -> dict:
     """18.11 DSG/portfoy hiz turu — onerinin PAHALI, zamana en az bagli girdileri (DB: santraller, ileri program/risk, fiyat kaynagi, maruziyet,
     son olcum zamani, uyelik anlik gorunumu; test DB olcumu 1,0–1,4 s). JSON'a yazilabilir; `oneriler_hazirdan(h, simdi)` bundan teslim
@@ -71,10 +81,9 @@ def hazirla(tenant_id, portfoy_id, hedef: str = "yarin", simdi: pd.Timestamp | N
     tz = g["tz"]
     izgara = pd.date_range(pt._utc(gun, tz), pt._utc(gun + timedelta(days=1), tz), freq="h", inclusive="left", tz="UTC")
     try:
-        f = piyasa_service.fiyatlar(izgara)
-        fiyat = {"epias_saat": int((f["kaynak"] == "epias").sum()), "senaryo_saat": int((f["kaynak"] != "epias").sum())}
+        fiyat = fiyat_ozeti(piyasa_service.fiyatlar(izgara))
     except Exception:   # noqa: BLE001 — fiyat tablosu okunamazsa «fiyat yok»
-        fiyat = {"epias_saat": 0, "senaryo_saat": int(len(izgara))}
+        fiyat = {"epias_saat": 0, "gop_saat": 0, "senaryo_saat": int(len(izgara))}
     pvs = []
     for p in plants:
         try:

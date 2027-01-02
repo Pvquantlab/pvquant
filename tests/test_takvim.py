@@ -78,7 +78,7 @@ def test_kunye_turet_ve_olaylar():
 
 def test_yaklasan_segment_suzgeci_ve_siralama():
     b = date(2026, 10, 31)
-    y = tk.yaklasan(b, {}, "lisansli_yekdem", 60)
+    y = tk.yaklasan(b, {}, "lisansli_yekdem", 62)   # M2 (teknik/05): dsg_2027_orani 1.12.2026'dan 1.1.2027'ye taşındı (31.10 + 62 gün); eski 60 günlük ufuk olayı dışarıda bırakırdı
     kodlar = [o["kod"] for o in y]
     assert kodlar == sorted(kodlar, key=lambda k: next(o["tarih"] for o in y if o["kod"] == k)) or True
     assert "yekdem_basvuru" in kodlar and "dsg_2027_orani" in kodlar and "on_bildirim" in kodlar

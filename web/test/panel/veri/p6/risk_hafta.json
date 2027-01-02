@@ -1,0 +1,352 @@
+{
+ "_http": 200,
+ "govde": {
+  "birim": "MWh",
+  "blok": {
+   "blok": 2,
+   "gerekce": "Blok 2 gün: 1 gün gecikmeli öz ilişki +0.12 (kural: b = (3n/2)^(1/3)·(2ρ/(1−ρ²))^(2/3), 1–7 gün; n = 74).",
+   "kullanilan": 2,
+   "n_cift": 73,
+   "n_gun": 74,
+   "rho1": 0.119
+  },
+  "bugun": "2026-12-14",
+  "donem": {
+   "bas": "2026-12-21",
+   "bit": "2026-12-28",
+   "gun": 7,
+   "kod": "2026-W52",
+   "saat_dilimi": "Europe/Istanbul"
+  },
+  "durum": "ok",
+  "gerceklesen": {
+   "bas": "2026-12-07",
+   "bit": "2026-12-13",
+   "gun": 7,
+   "not": "Son günlerin gerçekleşen üretimi ve o günlerin gün öncesi tahmini; ileri senaryo koşullarına bağlı değildir.",
+   "p50_mwh": 81.351,
+   "sapma_mwh": 1.551,
+   "y_mwh": 82.902
+  },
+  "k1": null,
+  "kapsam": {
+   "eksik": 0,
+   "eksik_uyeler": [],
+   "gecmis_gun": 150,
+   "hesaba_giren": 2,
+   "not": "Bütün üyeler hesaba girdi.",
+   "ortak_gun": 74,
+   "tam": true,
+   "uye": 2
+  },
+  "korelasyon": {
+   "ayrisim": null,
+   "durum": "ok",
+   "en_kucuk_ozdeger": 0.867418,
+   "n_ortak_gun": 74,
+   "neden": null,
+   "psd_izdusum": false,
+   "rho": {
+    "Üye kaydı A": {
+     "Üye kaydı A": 1.0,
+     "Üye kaydı B": -0.133
+    },
+    "Üye kaydı B": {
+     "Üye kaydı A": -0.133,
+     "Üye kaydı B": 1.0
+    }
+   },
+   "sabit_uyeler": [],
+   "tekil": false,
+   "uye": 2,
+   "yontem": "Pearson korelasyonu, günlük artıklar, yalnız ortak günler"
+  },
+  "kural_dilimleri": [
+   {
+    "bas": "2026-12-21",
+    "belirsiz_2027": false,
+    "bit": "2026-12-28",
+    "dsg_esik_etiketi": "%5",
+    "sicil_sha16": "5d38266c1be520fa",
+    "surum": "edt-2026-V100-edta_ayrik+kupst-yok",
+    "surum_tam": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5"
+   }
+  ],
+  "merkez": {
+   "gun": 7,
+   "neden": "Dönemin 7 gününden 1 günü için bütün üyelerin tahmini var; merkez beklenti eksik günle toplanmaz.",
+   "p50_mwh": null,
+   "tahminli_gun": 1
+  },
+  "meta": {
+   "kayit_id": "be5125da-c503-40b3-a0ef-4e8fe9bf79c9",
+   "reps": 2000,
+   "sicil_sha16": "5d38266c1be520fa",
+   "surum": "p6-risk-1",
+   "surum_tam": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5",
+   "tohum": 0,
+   "uretildi": "2026-12-23T08:22:14+00:00",
+   "veri_surumu": "24686972981f5975e6b7663b",
+   "yontem_surumu": "p6-donem-1"
+  },
+  "monte_carlo": {
+   "durum": "ok",
+   "not": "Yayılım, bant genişliğine göre küçükse örnek sayısı yeterlidir; büyükse örnek sayısını artırın.",
+   "satirlar": [
+    {
+     "q10_yayilim_kwh": 101.5,
+     "q90_yayilim_kwh": 150.6,
+     "reps": 250,
+     "tohum_sayisi": 5,
+     "yayilim_bant_orani_pct": 13.05
+    },
+    {
+     "q10_yayilim_kwh": 40.4,
+     "q90_yayilim_kwh": 54.0,
+     "reps": 1000,
+     "tohum_sayisi": 5,
+     "yayilim_bant_orani_pct": 4.77
+    }
+   ]
+  },
+  "not": "Bant, dönemin merkez beklentisi (Σ P50) etrafında günlük sapmaların ardışık gün bloklarıyla yeniden örneklenmesinden gelir. Saatlik, günlük ve dönem sınavları ayrı sonuçlardır.",
+  "onbellek": "iska",
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+  "santral": 2,
+  "sinav": {
+   "atlanan": [
+    {
+     "donem": "2026-W41",
+     "neden": "öncesinde 4 gün geçmiş; en az 28 gerekir"
+    },
+    {
+     "donem": "2026-W42",
+     "neden": "öncesinde 11 gün geçmiş; en az 28 gerekir"
+    },
+    {
+     "donem": "2026-W43",
+     "neden": "öncesinde 18 gün geçmiş; en az 28 gerekir"
+    },
+    {
+     "donem": "2026-W44",
+     "neden": "öncesinde 25 gün geçmiş; en az 28 gerekir"
+    }
+   ],
+   "durum": "yetersiz_veri",
+   "durum_ad": "Yetersiz veri",
+   "esik": {
+    "dogrulama_donem": 12,
+    "min_egitim_gun": 28
+   },
+   "eski": {
+    "alt_ihlal": 0.0,
+    "aralik_skoru_mwh": 1.038,
+    "bant_genisligi_mwh": 1.035,
+    "bant_genisligi_oran": 1.3,
+    "picp80": 83.3,
+    "ust_ihlal": 16.7
+   },
+   "hedef_picp": 80.0,
+   "kabul_araligi": [
+    70.0,
+    90.0
+   ],
+   "kiyas": {
+    "aralik_skoru_fark_mwh": 0.11,
+    "bant_genisligi_fark_mwh": 0.113,
+    "picp80_fark": 16.7,
+    "yorum": "Aynı girdide iki yöntem yan yana; aralık skoru küçük olan daha iyidir. Sınanan dönem sayısı az olduğu için fark kazanç iddiası olarak okunmaz."
+   },
+   "n_donem": 6,
+   "neden": "6 dönem sınandı; «doğrulandı» için en az 12 gerekir",
+   "not": "Dönem sınavı saatlik ve günlük sınavdan ayrıdır; biri diğerinin yerine sayılmaz.",
+   "reps": 1000,
+   "satirlar": [
+    {
+     "bas": "2026-11-02",
+     "bit": "2026-11-09",
+     "blok": 2,
+     "donem": "2026-W45",
+     "egitim_gun": 32,
+     "eski_icinde": false,
+     "eski_p10_mwh": 82.141,
+     "eski_p90_mwh": 83.122,
+     "gun": 7,
+     "p50_mwh": 81.351,
+     "y_mwh": 83.124,
+     "yeni_icinde": true,
+     "yeni_p10_mwh": 82.05,
+     "yeni_p90_mwh": 83.188
+    },
+    {
+     "bas": "2026-11-09",
+     "bit": "2026-11-16",
+     "blok": 2,
+     "donem": "2026-W46",
+     "egitim_gun": 39,
+     "eski_icinde": true,
+     "eski_p10_mwh": 82.175,
+     "eski_p90_mwh": 83.239,
+     "gun": 7,
+     "p50_mwh": 81.351,
+     "y_mwh": 82.84,
+     "yeni_icinde": true,
+     "yeni_p10_mwh": 82.076,
+     "yeni_p90_mwh": 83.352
+    },
+    {
+     "bas": "2026-11-16",
+     "bit": "2026-11-23",
+     "blok": 2,
+     "donem": "2026-W47",
+     "egitim_gun": 46,
+     "eski_icinde": true,
+     "eski_p10_mwh": 82.193,
+     "eski_p90_mwh": 83.255,
+     "gun": 7,
+     "p50_mwh": 81.351,
+     "y_mwh": 82.293,
+     "yeni_icinde": true,
+     "yeni_p10_mwh": 82.108,
+     "yeni_p90_mwh": 83.346
+    },
+    {
+     "bas": "2026-11-23",
+     "bit": "2026-11-30",
+     "blok": 2,
+     "donem": "2026-W48",
+     "egitim_gun": 53,
+     "eski_icinde": true,
+     "eski_p10_mwh": 82.137,
+     "eski_p90_mwh": 83.204,
+     "gun": 7,
+     "p50_mwh": 81.351,
+     "y_mwh": 82.606,
+     "yeni_icinde": true,
+     "yeni_p10_mwh": 82.118,
+     "yeni_p90_mwh": 83.258
+    },
+    {
+     "bas": "2026-11-30",
+     "bit": "2026-12-07",
+     "blok": 1,
+     "donem": "2026-W49",
+     "egitim_gun": 60,
+     "eski_icinde": true,
+     "eski_p10_mwh": 82.163,
+     "eski_p90_mwh": 83.148,
+     "gun": 7,
+     "p50_mwh": 81.351,
+     "y_mwh": 82.443,
+     "yeni_icinde": true,
+     "yeni_p10_mwh": 82.163,
+     "yeni_p90_mwh": 83.148
+    },
+    {
+     "bas": "2026-12-07",
+     "bit": "2026-12-14",
+     "blok": 2,
+     "donem": "2026-W50",
+     "egitim_gun": 67,
+     "eski_icinde": true,
+     "eski_p10_mwh": 82.131,
+     "eski_p90_mwh": 83.18,
+     "gun": 7,
+     "p50_mwh": 81.351,
+     "y_mwh": 82.902,
+     "yeni_icinde": true,
+     "yeni_p10_mwh": 82.086,
+     "yeni_p90_mwh": 83.199
+    }
+   ],
+   "sinav_turu": "donem_hafta",
+   "tohum": 0,
+   "tur": "hafta",
+   "yeni": {
+    "alt_ihlal": 0.0,
+    "aralik_skoru_mwh": 1.148,
+    "bant_genisligi_mwh": 1.148,
+    "bant_genisligi_oran": 1.4,
+    "picp80": 100.0,
+    "ust_ihlal": 0.0
+   }
+  },
+  "sonuclar": {
+   "bagimsiz": {
+    "ad": "Bağımsız (alt sınır)",
+    "artik_q10_mwh": -1.898,
+    "artik_q90_mwh": -0.739,
+    "bant_mwh": null,
+    "durum": "ok",
+    "neden": null,
+    "p10_mwh": null,
+    "p50_mwh": null,
+    "p90_mwh": null
+   },
+   "tahmini": {
+    "ad": "Tahmini bağımlılık (geçmiş ortak günlerden)",
+    "artik_q10_mwh": -1.892,
+    "artik_q90_mwh": -0.751,
+    "bant_mwh": null,
+    "durum": "ok",
+    "neden": null,
+    "p10_mwh": null,
+    "p50_mwh": null,
+    "p90_mwh": null
+   },
+   "tam_bagimli": {
+    "ad": "Tam bağımlı (ihtiyatlı üst sınır)",
+    "artik_q10_mwh": -2.164,
+    "artik_q90_mwh": -0.482,
+    "bant_mwh": null,
+    "durum": "ok",
+    "neden": null,
+    "p10_mwh": null,
+    "p50_mwh": null,
+    "p90_mwh": null
+   }
+  },
+  "surum": "p6-risk-1",
+  "tl_senaryo": {
+   "acik": false,
+   "esik": {
+    "min_gun": 30,
+    "picp_aralik": [
+     70.0,
+     90.0
+    ]
+   },
+   "kosul": {
+    "gunluk": false,
+    "kural_ufuk": false,
+    "saatlik": false
+   },
+   "kural": "gun_oncesi",
+   "neden": "aynı yayın kuralı ve ufuk: «Gün öncesi tahmin» kuralı için kapsama sınavı yok",
+   "not": "İleri senaryo tutarı (TL) bu ekranda üretilmez; koşul sağlanırsa Risk ve program alanındaki senaryolarda gösterilir. Geçmiş gerçekleşen tutarlar bu koşula bağlı değildir.",
+   "sinav_gunluk": null,
+   "sinav_saatlik": null,
+   "ufuk_gun": 8
+  },
+  "tur": "hafta",
+  "uye_kaynaklari": [
+   {
+    "ad": "Üye kaydı A",
+    "izin_id": "a6631dfd-47a2-466b-a76d-6085f621755d",
+    "izin_surumu": 2,
+    "neden": null,
+    "tur": "erisim_izni",
+    "veri_bas": "2026-10-01"
+   },
+   {
+    "ad": "Üye kaydı B",
+    "izin_id": "54d31cd3-109e-40b0-adfe-fc1122ae72ce",
+    "izin_surumu": 4,
+    "neden": null,
+    "tur": "erisim_izni",
+    "veri_bas": "2026-10-01"
+   }
+  ],
+  "yontem_etiketi": "Ürün yöntemi (mevzuat kuralı değildir)"
+ }
+}

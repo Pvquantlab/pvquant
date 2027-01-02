@@ -1,0 +1,86 @@
+{
+ "_http": 200,
+ "govde": {
+  "basliklar": [
+   "portfoy",
+   "santral",
+   "uevcb",
+   "baslangic_tsi",
+   "sure_dk",
+   "kgup_mw",
+   "eak_mw"
+  ],
+  "birim_onayi_gerekli": false,
+  "dosya": {
+   "ad": "eksik.csv",
+   "bicim": "csv",
+   "sha256": "a188a8d45762008cb0ba9d9d1cba534c7e603be39f64583a1ccf807f045199f9",
+   "tur": "pvquant",
+   "tur_adi": "PVQuant çalışma biçimi"
+  },
+  "durum": "hatali",
+  "esleme": {
+   "baslangic": "baslangic_tsi",
+   "eak": "eak_mw",
+   "kgup": "kgup_mw",
+   "santral": "santral",
+   "sure_dk": "sure_dk",
+   "uevcb": "uevcb"
+  },
+  "etiket": "Bildirilen (kullanıcının yüklediği dosyadan)",
+  "gecerli_satir": 19,
+  "hatalar": [
+   {
+    "kod": "eksik_donem",
+    "metin": "UEVÇB «001»: 24 dönemden 5 dönem eksik (ilk: 19:00); eksik dönem 0 sayılmaz.",
+    "satir": null
+   }
+  ],
+  "icerik": {
+   "birim": "mw",
+   "birimler": [
+    {
+     "ceyrek": null,
+     "cozunurluk_dk": [
+      60
+     ],
+     "eak_mw_saat_toplami": null,
+     "ic_hazirlik": false,
+     "onerilen_versiyon": "",
+     "saatlik": null,
+     "santral_adlari": [
+      "S01"
+     ],
+     "secilen_versiyon": "",
+     "toplam_mwh": null,
+     "uevcb": "001",
+     "versiyonlar": [
+      {
+       "satir": 19,
+       "versiyon": ""
+      }
+     ]
+    }
+   ],
+   "eak_mw_saat_toplami": null,
+   "eksik_birimler": [
+    "002"
+   ],
+   "gun": "2026-12-15",
+   "tam_kapsam": false,
+   "toplam_mwh": null,
+   "tur": "pvquant"
+  },
+  "kapsam_ozeti": "d688d2cdbda54468cade90809d1a6a2b424f8088d8c858cd18f28307d22dba55",
+  "portfoy": {
+   "ad": "P-WEB",
+   "id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "tur": "toplayici"
+  },
+  "saat_dilimi": "Europe/Istanbul",
+  "satir_sayisi": 19,
+  "uyarilar": [
+   "Portföyün 1 birimi bu dosyada yok (002); bildirilen toplam bu birimler olmadan tamamlanmış sayılmaz."
+  ]
+ }
+}

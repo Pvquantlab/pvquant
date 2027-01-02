@@ -84,7 +84,7 @@ def test_tek_santral_bant_santralin_bandi_ve_katki_toplami_yirmi_santral():
     katki = s[[c for c in s.columns if c.endswith("__p50")]].sum(axis=1)
     assert np.allclose(katki, s["p50"]) and (s["p90"] <= sum(kaps) + 1e-9).all() and not s["eksik"].any()
     o = pb.portfoy_tahmini(tah, dict(zip(tah, kaps, strict=True)), art, TZ, koordinatlar={a: (37.0 + i * 0.01, 32.0) for i, a in enumerate(tah)})
-    assert o["belirsizlik"]["durum"] == "dogrulanmadi" and o["bolge"]["bolge_sayisi"] == 1 and o["kapasite_kwp"] == sum(kaps) and o["gunluk_meta"]["durum"] == "ampirik"
+    assert o["belirsizlik"]["durum"] == "sinanmadi" and o["bolge"]["bolge_sayisi"] == 1   # Faz 3 tur 2 (T-02): sınav yok → «sinanmadi» («doğrulanmadı» değil) and o["kapasite_kwp"] == sum(kaps) and o["gunluk_meta"]["durum"] == "ampirik"
     assert (o["gunluk"]["p10_mwh"] <= o["gunluk"]["p50_mwh"]).all() and (o["gunluk"]["p90_mwh"] >= o["gunluk"]["p50_mwh"]).all() and len(o["gunluk"]) == 30
 
 
@@ -158,3 +158,56 @@ def test_nrel_uc_santral_korelasyon_ve_bant():
     assert o["bolge"]["bolge_sayisi"] == 3 and o["kapasite_kwp"] == 213.0 and o["gunluk_meta"]["durum"] == "ampirik"
     s = o["saatlik"]
     assert (s["p90"] <= 213.0 + 1e-9).all() and (s["p10_naif"] <= s["p10"] + 1e-9).all() and (s["p90"] <= s["p90_naif"] + 1e-9).all()
+
+
+# ---------------------------------------------------------------- Faz 3 tur 2 P4 (ZR-12, ZR-23, T-02/T-03/T-05; AT-14, AT-32)
+def test_etiket_sinanan_banda_ait_ve_kural_uyumu():
+    idx, tah, y, art = _sentetik([1000, 800], 0.5, gun=40, seed=5)
+    m = {"durum": "dogrulandi", "picp80": 80.0}
+    # sınav gün öncesi bandına ait; «son» kuralıyla kurulan bant etiketi almaz (AT-14)
+    o_son = pb.portfoy_tahmini(tah, {"S0": 1000, "S1": 800}, art, TZ, kapsama=m, kural="son", sinav_kurali="gun_oncesi")
+    assert o_son["belirsizlik"]["durum"] == "sinanmadi" and o_son["belirsizlik"]["sinav_uyumlu"] is False and o_son["belirsizlik"]["sinav_kurali"] is None
+    o_go = pb.portfoy_tahmini(tah, {"S0": 1000, "S1": 800}, art, TZ, kapsama=m, kural="gun_oncesi", sinav_kurali="gun_oncesi")
+    assert o_go["belirsizlik"]["durum"] == "dogrulandi" and o_go["belirsizlik"]["sinav_uyumlu"] is True and o_go["belirsizlik"]["etiket_kurali"] == "gun_oncesi"
+    # sınav yok → sinanmadi (ρ yeterli olsa da «doğrulanmadı» denmez); ρ yetersiz → yetersiz_veri; nominal not her yanıtta
+    o_yok = pb.portfoy_tahmini(tah, {"S0": 1000, "S1": 800}, art, TZ, kural="son")
+    assert o_yok["belirsizlik"]["durum"] == "sinanmadi" and "nominal" in o_yok["belirsizlik"]["nominal_not"] and o_yok["yontem"]["marjinal"] == pb.NOMINAL_NOT
+    assert pb.portfoy_tahmini(tah, {"S0": 1000, "S1": 800}, art.iloc[: 5 * 24], TZ, kural="gun_oncesi")["belirsizlik"]["durum"] == "yetersiz_veri"
+    assert pb.DURUM_AD["sinanmadi"] == "Sınanmadı" and "sinanmadi" in pb.DURUM_ACIKLAMA
+
+
+def test_gunluk_artiklar_tam_gun_orani_ve_yerel_gun_sayimi():
+    idx, tah, y, art = _sentetik([1000, 800], 0.5, gun=30, seed=7)
+    tam = pb.gunluk_artiklar(art, TZ)
+    assert len(tam) == 30
+    # bir günde S1'in gündüz artıklarının yarısı eksik → ortak saat / gündüz saat < %90 → gün düşer (T-03); eski kural (1 saat) günü tutardı
+    gun2 = art.index.tz_convert(TZ).date == idx[24 * 3].tz_convert(TZ).date()
+    kes = art.copy(); sutun = kes.columns[1]
+    gunduz_sat = kes.index[gun2 & kes[sutun].notna().values]
+    kes.loc[gunduz_sat[: len(gunduz_sat) // 2], sutun] = np.nan
+    ga = pb.gunluk_artiklar(kes, TZ)
+    assert len(ga) == 29 and idx[24 * 3].tz_convert(TZ).date() not in ga.index
+    assert len(pb.gunluk_artiklar(kes, TZ, tam_gun_oran=0.0)) == 30   # oran kapatılırsa eski davranış
+    # korelasyon gün sayımı yerel güne göre (UTC gün kayması sayımı şişirmez)
+    ko_tz = pb.korelasyon(art, tz=TZ); ko_utc = pb.korelasyon(art, tz="UTC")
+    assert ko_tz["n_gun"] == 30 and ko_utc["n_gun"] >= ko_tz["n_gun"]
+
+
+def test_gunluk_kapsama_sinavi_ve_45_30_gun_kurali():
+    idx, tah, y, art = _sentetik([1000, 800], 0.4, gun=45, seed=3)
+    h = pb.hizala(tah); s = pb.saatlik_bant(h, pb.korelasyon(art, tz=TZ)["rho"], {"S0": 1000, "S1": 800})
+    ga = pb.gunluk_artiklar(art, TZ); g, meta = pb.gunluk(s, TZ, ga)
+    yi = pd.DatetimeIndex(s.index).tz_convert(TZ).date
+    y_gun = (y["S0"] + y["S1"]).groupby(yi).sum() / 1000.0
+    gs = pb.gunluk_kapsama_sinavi(g.assign(y_mwh=y_gun.reindex(g.index)))
+    assert gs["n_gun"] == 45 and gs["durum"] in ("dogrulandi", "dogrulanmadi") and 0 <= gs["picp80"] <= 100 and gs["durum_ad"] == pb.DURUM_AD[gs["durum"]]
+    assert pb.gunluk_kapsama_sinavi(g.assign(y_mwh=y_gun.reindex(g.index)).iloc[:20])["durum"] == "yetersiz_veri"
+    assert pb.gunluk_kapsama_sinavi(pd.DataFrame())["durum"] == "yetersiz_veri"
+    # AT-32: 45 gün penceresinde 3 eksik gün → 42 ≥ 30 → «yetersiz veri» DEĞİL; 29 gün → yetersiz
+    e = pd.DataFrame({"y": y["S0"] + y["S1"], "p50": s["p50"], "p10": s["p10"], "p90": s["p90"]})
+    gunler = sorted(set(yi)); eksik = set(gunler[5:8])
+    e3 = e[[d not in eksik for d in yi]]
+    k = pb.kapsama_sinavi(e3, 1800.0, tz=TZ)
+    assert k["n_gun"] == 42 and k["durum"] != "yetersiz_veri"
+    e29 = e[[d in set(gunler[:29]) for d in yi]]
+    assert pb.kapsama_sinavi(e29, 1800.0, tz=TZ)["durum"] == "yetersiz_veri"

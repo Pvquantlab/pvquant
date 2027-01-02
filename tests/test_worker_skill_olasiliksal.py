@@ -27,6 +27,6 @@ def test_bant_icinde_kalan_gun():
 
 
 def test_bant_yoksa_none_ve_kova_skorlari_tasir():
-    assert olasiliksal_skorlar(_df(bant=False), CAP) == {k: None for k in ("q10", "q50", "q90", "cr", "pc", "k10", "k90", "bn")}
+    assert olasiliksal_skorlar(_df(bant=False), CAP) == {k: None for k in ("q10", "q50", "q90", "cr", "pc", "k10", "k90", "bn", "pc50", "icn")}   # B5: +iç bant
     r = kova_skorlari(_df(), CAP, "t", "p")[0]
     assert {"q10", "q50", "q90", "cr", "pc", "k10", "k90", "bn"} <= set(r) and r["pc"] == 1.0 and r["m"] > 0

@@ -7,7 +7,7 @@ Ters yönde `saatlige_topla`.
 
 15 dk uzlaştırma (F-17 kavram düzeltmesi): yürürlükteki DUY m.110(2)'de EDM SAATLİK kalır; 15 dk DGP uzlaştırması
 (m.91(2), Geçici 40) başlayınca yalnız FİYAT saat içi çeyreklerin en kötüsüne bağlanır: SMF_N = max(SMF_ç), SMF_P = min(SMF_ç).
-15 dk başlamadıysa SMF_N = SMF_P = saatlik SMF. Başlangıç en erken 1.1.2027 (Geçici 40); fiilî tarih EPİAŞ/TEİAŞ duyurusuna bağlı.
+15 dk başlamadıysa SMF_N = SMF_P = saatlik SMF. Başlangıç en erken 1.1.2028 (Geçici 40, RG 05.12.2026-33451 Md.5); fiilî tarih EPİAŞ/TEİAŞ duyurusuna bağlı.
 `uzlastirma_15dk` bu tanıma göre yeniden yazıldı: 15 dk sapmayı 15 dk fiyatla uzlaştırmaz.
 """
 from __future__ import annotations

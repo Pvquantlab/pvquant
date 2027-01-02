@@ -13,6 +13,7 @@ from pvquant.services import kalite_sozlugu as _ks   # v2.598 (F4-C): flag süzg
 from pvquant.services.karne_kurali import yayin_kosu_sql as _yayin_sql   # v2.597 (F4-B): yayımlanmış koşu süzgeci
 from pvquant.reporting import ReportContext, build_excel, build_json
 from pvquant.services.forecast_service import son_kosu
+from pvquant.services import gun_kapsami as _gk   # Paket 7: yerel gün kapsamı tek yardımcıdan
 from pvquant.services.plant_spec_service import egim_azimut
 
 
@@ -23,16 +24,26 @@ def _gun_uzunlugu_saat(gun, tz: str) -> int:
     return int(round((d1 - d0).total_seconds() / 3600))
 
 
-def _tam_yerel_gunler(h: pd.DataFrame, tz: str):
+def _tam_yerel_gunler(h: pd.DataFrame, tz: str, lat=None, lon=None):
     """v2.571 (Faz 0 onay paketi 3, VZ-05): günlük gruplama anahtarı SANTRALIN YEREL GÜNÜ (`plants.tz`), UTC günü değil.
     Eski UTC gruplaması Türkiye'de (+03, yaz saati yok) görünmezdi — üretim saatleri aynı UTC gününe düşer; UTC−7'de ise
     06–19 yerel üretim iki UTC gününe bölünüyor, «24 saati tam gün» süzgeci uç günleri atıyor, günlük toplamlar kayıyordu.
     v2.345 koruması korunur: yalnız o yerel günün TÜM saatlerini taşıyan günler rapora girer (kısmi uç gün bir gün değildir).
+    Paket 7 (T-02): sayım ortak kapsam yardımcısından (`gun_kapsami`) gelir — özet, portföy ve genel bakışla aynı işlev;
+    rapor kuralı değişmez (tam takvim günü: günün bütün saatleri geçerli).
     Döner: (anahtar: her saat için yerel tarih, tam_gunler: Index[date])."""
     gr = h.index.tz_convert(tz).date
-    sayim = pd.Series(1, index=h.index).groupby(gr).size()
-    tam = pd.Index([g for g, n in sayim.items() if int(n) == _gun_uzunlugu_saat(g, tz)])
+    kolon = "p50_kw" if "p50_kw" in h.columns else h.columns[0]
+    kap = _gk.gun_kapsami(h, tz, lat, lon, kolon=kolon)
+    tam = pd.Index([g for g, k in kap.items() if k.tam_takvim_gunu and k.takvim_saat == _gun_uzunlugu_saat(g, tz)])
     return gr, tam
+
+
+def _eksik_gunler(h: pd.DataFrame, tz: str, lat=None, lon=None) -> list[dict]:
+    """Paket 7 (T-02): koşunun KAPSADIĞI aralıkta gündüz saati eksik günler (rapora girmeyen ama öngörü ufkunun içinde olan günler).
+    Uç günler (ufuk kırpığı) burada sayılmaz. Rapor bu günleri sessizce atlamaz; bağlamda taşınır."""
+    kolon = "p50_kw" if "p50_kw" in h.columns else h.columns[0]
+    return [k.sozluk() for k in _gk.gun_kapsami(h, tz, lat, lon, kolon=kolon).values() if k.neden == _gk.NEDEN_EKSIK]
 
 
 def rapor_baglami(tenant_id, plant: dict) -> ReportContext | None:
@@ -54,7 +65,8 @@ def rapor_baglami(tenant_id, plant: dict) -> ReportContext | None:
     # başlığı kalan tam günlerden yazılır.
     # v2.571 (VZ-05): gün = santralın yerel günü (_tam_yerel_gunler); eskiden
     # UTC günüydü ve yabancı santralde üretim günleri bölünüyordu.
-    _gr, _tam = _tam_yerel_gunler(h, tz)
+    _gr, _tam = _tam_yerel_gunler(h, tz, plant.get("lat"), plant.get("lon"))
+    _eksik = _eksik_gunler(h, tz, plant.get("lat"), plant.get("lon"))   # Paket 7: ufkun içinde gündüzü eksik günler (sessizce atlanmaz)
     daily = h["energy_kwh"].groupby(_gr).sum().loc[_tam]
     daily.index = pd.to_datetime(daily.index)
     # v2.351: SAATLİK seri de aynı tam-gün penceresine kırpılır — v2.345 yalnız
@@ -92,6 +104,7 @@ def rapor_baglami(tenant_id, plant: dict) -> ReportContext | None:
                       if kosu else "open-meteo"),
         hourly=h,
         daily_kwh=daily,
+        eksik_gunler=(_eksik or None),
     )
     # v2.96 durusma dersi (Mod C rozet + '—' bant celiskisi): son_kosu
     # p10/p90'i ZATEN tasiyor, baglanmiyordu. Varsa gunluk banda cevir.
@@ -283,6 +296,14 @@ import datetime as _dt
 from pvquant.reporting import build_excel, build_json
 
 
+def varsayim_fiyat_saati(fiyat) -> int:
+    """SAF. Fiyat çerçevesinde (piyasa_service.fiyatlar) kaynağı «senaryo» olan saat sayısı — Finansal etki ile aynı sayım kuralı
+    (finansal_etki_service: `kaynak == "senaryo"`). Çerçeve yoksa (sabit / YEKDEM tarifesi) 0."""
+    if fiyat is None or "kaynak" not in getattr(fiyat, "columns", []):
+        return 0
+    return int((fiyat["kaynak"].astype(str) == "senaryo").sum())
+
+
 def _excel_zenginlestir(tenant_id, plant: dict, ctx) -> None:
     """Excel raporunun rakip-paritesi verileri — HEPSİ mevcut hesap
     makinelerinden, ikinci gerçek yaratılmaz ("üç yüzey aynı sayıyı söyler"):
@@ -338,19 +359,24 @@ def _excel_zenginlestir(tenant_id, plant: dict, ctx) -> None:
             h = ctx.hourly["p50_kw"]
             idx = pd.DatetimeIndex(h.index)
             idx = idx.tz_localize("UTC") if idx.tz is None else idx
-            ptf = piyasa_service.fiyatlar(idx)["ptf"] if t["tip"] == "ptf" else None
+            fy = piyasa_service.fiyatlar(idx) if t["tip"] == "ptf" else None
+            ptf = fy["ptf"] if fy is not None else None
             g = tarife_service.gelir_df(pd.Series(h.values, index=idx), t, ptf=ptf, plant=plant)   # v2.520: YEKDEM gün bazlı fiyat
             ctx.gelir = {"tip": t["tip"],
                          "toplam_tl": round(float(g["gelir_tl"].sum())),
-                         "ort_fiyat_tl_mwh": round(float(g["fiyat_tl_mwh"].mean()))}
+                         "ort_fiyat_tl_mwh": round(float(g["fiyat_tl_mwh"].mean())),
+                         # Rapor Faz 0 (d): EPİAŞ fiyatı olmayan (varsayım / senaryo fiyatlı) saat sayısı — kutuda tutarın yanında yazılır
+                         "varsayim_fiyat_saat": varsayim_fiyat_saati(fy), "saat": int(len(idx))}
     except Exception:   # noqa: BLE001 — fiyat çekilemezse gelir iddia edilmez
         ctx.gelir = None
 
 
-def uret(tenant_id, plant: dict, fmt: str):
+def uret(tenant_id, plant: dict, fmt: str, tl: bool = True):
     """Tek uretim kapisi (KURAL 2 — sayfada build_* cagrisi olmaz).
     Donus: (bytes, dosya_adi, uretim_ts). ctx None ise ValueError —
-    sayfa bos-durum bekcileri bunu zaten engeller."""
+    sayfa bos-durum bekcileri bunu zaten engeller.
+    Rapor Faz 0, karar R4 (29.12.2026): `tl=False` (izleyici) — dosyaya finansal tutar GİRMEZ: beklenen gelir ve tarife kutusu «—»,
+    Financial-Impact sayfası / `financial_impact` bloğu üretilmez (hesaplanmaz da). Öteki içerik aynıdır."""
     ctx = rapor_baglami(tenant_id, plant)
     if ctx is None:
         raise ValueError("rapor baglami kurulamadi — once tahmin uretin")
@@ -378,7 +404,9 @@ def uret(tenant_id, plant: dict, fmt: str):
         ctx.report_id = rapor_id_uret(tenant_id, plant, ctx.mode)
         _excel_zenginlestir(tenant_id, plant, ctx)   # v2.348 + v2.349
         ctx.bagimsiz = _bagimsiz_dogrulama(tenant_id, plant)   # v2.576 (Faz 1 F1-E)
-        ctx.finansal = _finansal_etki(tenant_id, plant)   # v2.585 (Faz 2 F2-G)
+        ctx.finansal = _finansal_etki(tenant_id, plant) if tl else None   # v2.585 (Faz 2 F2-G); R4: izleyicide yok
+        if not tl:   # R4: beklenen gelir (TL) ve tarife (TL/MWh) kutusu boş kalır
+            ctx.gelir = None; ctx.tarife = None
         veri, uzanti = build_excel(ctx), "xlsx"
     elif fmt == "json":
         # v2.350 (şema 1.2.0): JSON da rapor kimliği taşır (report_log izi) ve
@@ -388,7 +416,7 @@ def uret(tenant_id, plant: dict, fmt: str):
         with tenant_baglami(tenant_id) as s:
             ctx.dogrulama = santral_karne_ozeti(s, plant["id"])
         ctx.bagimsiz = _bagimsiz_dogrulama(tenant_id, plant)   # v2.576 (Faz 1 F1-E)
-        ctx.finansal = _finansal_etki(tenant_id, plant)   # v2.585 (Faz 2 F2-G)
+        ctx.finansal = _finansal_etki(tenant_id, plant) if tl else None   # v2.585 (Faz 2 F2-G); R4: izleyicide yok
         j = build_json(ctx)
         veri = j.encode("utf-8") if isinstance(j, str) else j
         uzanti = "json"
@@ -403,7 +431,7 @@ def _finansal_etki(tenant_id, plant: dict, donem: str | None = None) -> dict | N
     try:
         from pvquant.services import finansal_etki_service as fe
         d = fe.donem(plant, donem)
-        s = fe.son(tenant_id, plant["id"], d["kod"], donem_bit=d["bit"], plant=plant) or fe.ozet(tenant_id, plant, d["kod"])   # v2.587
+        s = fe.son_etiketli(tenant_id, plant["id"], d["kod"], donem_bit=d["bit"], plant=plant) or fe.ozet(tenant_id, plant, d["kod"])   # v2.587
         return s if ((s.get("uretim") or {}).get("gerceklesen") or {}).get("saat") else None
     except Exception as e:   # noqa: BLE001
         print("[rapor][finansal_etki] atlandı:", type(e).__name__, e)

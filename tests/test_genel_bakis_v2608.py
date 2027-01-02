@@ -116,7 +116,7 @@ def test_db_dort_kart(santral):
     assert b["durum"] == "saglikli"
     y = o["yarin"]
     assert y["beklenen_kwh"] == 2400.0 and y["program"]["adimlar"]["tahmin"]["durum"] == "saglikli" and y["program"]["adimlar"]["kabul"]["durum"] == "dogrulanamadi"
-    assert y["durum"] == "veri_bekleniyor" and "program dosyasını üretin" in y["eylem"]
+    assert y["durum"] == "veri_bekleniyor" and "program dosyasını indirin" in y["eylem"]   # YH-032: adım «dosya indirildi» demektir; «üretin» yok
     r = o["riskler"]
     kodlar = [x["kod"] for x in r["liste"]]
     assert "alarm" in kodlar and "mutabakat" in kodlar and "olcum" not in kodlar     # ölçüm güncel; alarm okunmamış; Ekim nihai bildirimi yok (20.11 > 16.11)
@@ -136,7 +136,7 @@ def test_uc_404_ve_sozlesme(monkeypatch):
     from apps.api.deps import gecerli_kullanici
     from pvquant.services import plant_service
     monkeypatch.setattr(plant_service, "getir", lambda t, p: {"id": uuid.UUID(p), "name": "X", "tz": "Europe/Istanbul", "capacity_kwp": 1.0, "params_json": {}} if p.startswith("1") else None)
-    monkeypatch.setattr(gb, "ozet", lambda t, plant, simdi=None: {"santral": {"id": plant["id"], "ad": plant["name"]}, "genel": {"durum": "saglikli"}})
+    monkeypatch.setattr(gb, "ozet", lambda t, plant, simdi=None, **_k: {"santral": {"id": plant["id"], "ad": plant["name"]}, "genel": {"durum": "saglikli"}})
     api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": "t", "role": "viewer", "exp": 0}
     try:
         c = TestClient(api_main.app)

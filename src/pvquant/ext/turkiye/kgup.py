@@ -17,7 +17,8 @@ iklim_verim,mucbir,dissal,guvenlik», saat 0–23 tam sayı, boş hücre = yok, 
 varsayıldı). Varsayılan `Sablon` KGUP.csv ile bayt bayt aynı çıktı verir; müşteri şablonu (params_json.kgup_sablon) yine önce gelir.
 TPYS Bildirim Dokümanı (ek 648549, 19.02.2025): KGÜP ve EAK UEVÇB bazında, üretim pozitif; KGÜP 14:00–15:30, EAK 09:00–15:30; kurulu güç ile EAK
 farkı gerekçeyle girilir (kaynak yetersizliği / iklim-verim / mücbir / dışsal / güvenlik); iletime bağlı lisanssız GES için gece saatlerinde KGÜP 0, EAK 0, kurulu gücün
-tamamı «kaynak yetersizliği» (lisanslı GES'te gece EAK değeri ürün tercihidir); iletime bağlı lisanssız bireysel bildirir ve EAK olarak KGÜP değerini girebilir; dağıtıma bağlı lisanssız için GTŞ K3
+tamamı «kaynak yetersizliği» (lisanslı GES'te gece EAK değeri ürün tercihidir; 01.01.2027'den beri ürün bütün segmentlerde gece saatlerine EAK 0 yazar —
+gece_saatleri / program_uret, TEİAŞ teyidi yok: EAK_GECE_NOTU); iletime bağlı lisanssız bireysel bildirir ve EAK olarak KGÜP değerini girebilir; dağıtıma bağlı lisanssız için GTŞ K3
 UEVÇB'sine girer. Web servis: EAK «setEak», KGÜP «DGP Veri Giriş Servisi» (katalog TPYS içinden; TPYS Admin › Web Servis Kullanıcı Talep, ≤20 IP).
 KGÜP/EAK girişi 1.2.2018'den beri TPYS'de (EPİAŞ duyuruları 12.01.2018 ve 31.01.2018); EPYS «DGP İşlemleri › KGÜP» yalnız okuma (fddp/list; ön yüz
 paketine göre çıkarım). Dosya üretimi = bildirim DEĞİLDİR; gönderim
@@ -26,6 +27,7 @@ Teklif: KGÜP olarak P50 yerine kantil (P10/P25/P50/P75/P90) seçilebilir; öner
 """
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -37,7 +39,7 @@ from pvquant.zaman import PIYASA_TZ
 # v2.535 dayanak künyeleri [DUY, KARAR_14907, TPYS, GIP_KAPI] — bu dosyadaki madde atıflarının birincil yayımı (RG tarih-sayı, karar no); metin kunye.py sicilinden üretildi,
 # tests/test_kunye_bekcisi.py sicille eş tutar (kaynak: 03.11.2026 doğrulama arşivi 03_Kaynak_Envanteri).
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'Karar 14907: EPDK Kurul Kararı 14907 (KÜPST, 1.11.2026 çıkarım), RG 19.10.2026-33405; '
     'TPYS Bildirim Dokümanı: EPİAŞ TPYS Bildirim Dokümanı (EAK ve KGÜP), duyuru 19.02.2025 (ek 648549); KGUP.csv / EAK.csv şablonları 28.02.2018; dayanak DUY RG 17.12.2024-32755; '
     "GİP kapı kapanışı: DUY m.66/A(1)(f) yetkisiyle EPİAŞ duyurusu 28.08.2018 (01.10.2018'den teslimattan 60 dk önce); KGÜP revizyonu kapanış + 30 dk DUY m.69(1)"
@@ -88,6 +90,15 @@ class KgupSonucu:
     sicrama_saatleri: list[int]
     uyarilar: list[str] = field(default_factory=list)
     eksik_saatler: list[int] = field(default_factory=list)   # tahmini olmayan saatler (dosya üretilmez)
+    # P6 V2 T1: program_uret'in değeri değiştirdiği her saat — {saat, ham_mw, sinir_mw, neden}; neden KIRPMA_NEDENLERI anahtarı. Tablo ve CSV bundan etkilenmez.
+    kirpmalar: list[dict] = field(default_factory=list)
+    # 01.01.2027: EAK'si gece kuralıyla 0 yazılan saatler (program_uret'e `gece_saatleri` verildiyse; programı 0'dan büyük saat listeye girmez)
+    gece_saatleri: list[int] = field(default_factory=list)
+
+
+# P6 V2 T1: kırpma izi nedenleri (sıra = uygulanma sırası). «ham_mw» her kayıtta tahminin ilk değeridir; aynı saat iki sınıra da takılırsa iki kayıt olur.
+KIRPMA_NEDENLERI = {"negatif": "sıfırın altındaki tahmin", "kurulu_guc": "kurulu güç", "bakim": "bakım saati", "eak": "EAK"}
+_KIRPMA_PAYI = 1e-9
 
 
 def piyasa_gunu(gun: str | pd.Timestamp) -> pd.DatetimeIndex:
@@ -95,9 +106,57 @@ def piyasa_gunu(gun: str | pd.Timestamp) -> pd.DatetimeIndex:
     return pd.date_range(g.normalize(), periods=24, freq="h", tz=IST)
 
 
+# 01.01.2027 — EAK dosyasında gece kuralı. Kaynak: TPYS Bildirim Dokümanı (ek 648549) iletime bağlı lisanssız GES için gece saatlerinde KGÜP 0, EAK 0 ve
+# kurulu gücün tamamını «kaynak yetersizliği» söyler; PVQuant aynı kuralı bütün segmentlerde ÜRÜN VARSAYILANI olarak uygular. TEİAŞ'tan yazılı
+# biçim teyidi ALINMADI: teyit gelene kadar bu not yanıtta (`eak_gece.not`) ve aşağıdaki docstring'lerde durur; kaldırılmaz, «teyitli» diye yazılmaz.
+EAK_GECE_NOTU = ("Gece saatlerinde (güneşin saat boyunca ufkun altında kaldığı saatler) EAK 0 yazılır ve kurulu gücün tamamı «kaynak yetersizliği» "
+                 "sütununa girer; gece saatleri santralin enlem ve boylamından hesaplanır. Bu kural ürün varsayılanıdır: TEİAŞ teyidi yok. "
+                 "Dosyayı TPYS'ye yüklemeden önce gece satırlarını denetleyin.")
+EAK_GECE_KONUM_YOK_NOTU = ("Santral konumu (enlem ve boylam) okunamadığı için gece saatleri ayrılamadı: EAK dosyasında gece saatlerine 0 yazılmadı, "
+                           "24 saatin hepsinde aynı EAK değeri var. Santral bilgilerinden konumu düzeltin ya da gece satırlarını TPYS'ye yüklemeden önce düzeltin.")
+
+
+def gece_saatleri(gun, lat, lon) -> list[int] | None:
+    """01.01.2027 — SAF. Piyasa gününün (Europe/Istanbul; Türkiye UTC+3 sabit, 24 saat) GECE saatleri: güneşin saat BOYUNCA ufkun altında kaldığı
+    saatler — [h:00, h+1:00) aralığı gün doğumunda ya da daha önce biter, ya da gün batımında ya da daha sonra başlar. Gün doğumunu ya da batımını
+    İÇEREN saat gündüzdür (o saatin bir bölümünde üretim olabilir; EAK sıfırlanmaz). Gün doğumu ve batımı santralin enlem ve boylamından astronomik
+    hesaptır (pvlib SPA; gunes_service._dogus_batis_hesapla ile aynı sonuç, test kilitler): tahmine, hava durumuna ve koşuya bağlı değildir → aynı
+    santral ve gün için hep aynı liste (yaz gündönümünde kısa, kış gündönümünde uzun; doğuda erken, batıda geç).
+    Geri düşüm: konum yok / sayı değil / aralık dışı, hesap başarısız ya da o günlerde doğuş-batış tanımsız (kutup günü, kutup gecesi) → None.
+    None «gece saati yok» DEMEK DEĞİLDİR; «bilinmiyor» demektir: çağıran gece ayrımı yapmaz (EAK 24 saate yazılır) ve bunu görünür söyler."""
+    try:
+        la, lo = float(lat), float(lon)
+        if not (np.isfinite(la) and np.isfinite(lo) and -90.0 <= la <= 90.0 and -180.0 <= lo <= 180.0):
+            return None
+        g = pd.Timestamp(gun)
+        gun_iso = (g.tz_localize(IST) if g.tz is None else g.tz_convert(IST)).date().isoformat()
+        gece = _gece_hesap(gun_iso, la, lo)
+        return None if gece is None else list(gece)
+    except Exception:   # konum çözülemezse gece ayrımı yapılmaz (EAK 24 saate yazılır); 0 uydurulmaz
+        return None
+
+
+@functools.lru_cache(maxsize=4096)
+def _gece_hesap(gun_iso: str, la: float, lo: float) -> tuple[int, ...] | None:
+    """Saf ve önbellekli (aynı gün ve konum yeniden hesaplanmaz; portföyde üye başına bir kez). SPA gün doğumu ve batımını UTC gününe göre verir:
+    piyasa gününün kendisi ve iki komşusu alınır ki gün, Türkiye'den uzak boylamlarda bile, kendisiyle kesişen bütün gündüz aralıklarını görsün."""
+    from pvlib import spa
+    bas = pd.Timestamp(gun_iso).tz_localize(IST).value / 1e9           # piyasa günü 00:00 (Türkiye saati), Unix saniyesi
+    utc0 = pd.Timestamp(gun_iso).tz_localize("UTC").value / 1e9        # aynı takvim gününün UTC 00:00'ı (SPA girdisi)
+    _, dogus, batis = spa.transit_sunrise_sunset(np.array([utc0 - 86400.0, utc0, utc0 + 86400.0]), la, lo, 67.0, 1)   # delta_t 67 s: pvlib varsayılanı
+    if np.isnan(dogus).any() or np.isnan(batis).any():
+        return None
+    gunduz = list(zip(dogus, batis, strict=True))
+    # saat hiçbir gündüz aralığıyla kesişmiyorsa gecedir
+    return tuple(h for h in range(24) if not any(bas + 3600.0 * h < b and bas + 3600.0 * (h + 1) > d for d, b in gunduz))
+
+
 def program_uret(tahmin_mw: pd.Series, gun: str, uevcb: str, kurulu_guc_mw: float, eak_mw: pd.Series | float | None = None,
-                 bakim_saatleri: list[int] | None = None, kantil: pd.Series | None = None) -> KgupSonucu:
-    """tahmin_mw: saatlik ortalama güç (UTC ya da IST index) → 24 saatlik KGÜP (MWh = MW × 1 s). kantil verilirse onu kullanır."""
+                 bakim_saatleri: list[int] | None = None, kantil: pd.Series | None = None, gece_saatleri: list[int] | None = None) -> KgupSonucu:
+    """tahmin_mw: saatlik ortalama güç (UTC ya da IST index) → 24 saatlik KGÜP (MWh = MW × 1 s). kantil verilirse onu kullanır.
+    01.01.2027: `gece_saatleri` (bkz. gece_saatleri(); None → gece ayrımı yok, eski davranış) verilirse o saatlerin EAK'si 0 yazılır. Kural KGÜP'ü
+    hiçbir zaman düşürmez: dosyaya yazılacak programı (üç haneye yuvarlanmış) 0'dan büyük olan saat gece SAYILMAZ, EAK'si korunur. Uygulanan
+    saatler `KgupSonucu.gece_saatleri`ndedir; kırpma izi, sıçrama ve uyarılar gece kuralından etkilenmez."""
     idx = piyasa_gunu(gun)
     kaynak = (kantil if kantil is not None else tahmin_mw).copy()
     kaynak.index = kaynak.index.tz_convert(IST) if kaynak.index.tz is not None else kaynak.index.tz_localize("UTC").tz_convert(IST)
@@ -106,6 +165,14 @@ def program_uret(tahmin_mw: pd.Series, gun: str, uevcb: str, kurulu_guc_mw: floa
     eksik = [int(h) for h in np.where(k.isna().values)[0]]
     if eksik:
         uyar.append(f"{len(eksik)} saat tahmin yok (saat {', '.join(map(str, eksik))}) → dosya üretilmez; 0 yazılmaz"); k = k.fillna(0.0)
+    ham = k.copy(); kirp: list[dict] = []   # T1: kırpma izi (değerleri değiştirmez)
+
+    def _iz(h: int, sinir: float, neden: str) -> None:
+        kirp.append({"saat": int(idx.hour[h]), "ham_mw": round(float(ham.iloc[h]), 6), "sinir_mw": round(float(sinir), 6), "neden": neden})
+    for h in np.where(ham.values < -_KIRPMA_PAYI)[0]:
+        _iz(int(h), 0.0, "negatif")
+    for h in np.where(ham.values > float(kurulu_guc_mw) + _KIRPMA_PAYI)[0]:
+        _iz(int(h), float(kurulu_guc_mw), "kurulu_guc")
     k = k.clip(lower=0.0, upper=kurulu_guc_mw)
     if eak_mw is None:
         eak = pd.Series(kurulu_guc_mw, index=idx)
@@ -115,12 +182,23 @@ def program_uret(tahmin_mw: pd.Series, gun: str, uevcb: str, kurulu_guc_mw: floa
         e = eak_mw.copy(); e.index = e.index.tz_convert(IST) if e.index.tz is not None else e.index.tz_localize("UTC").tz_convert(IST)
         eak = e.reindex(idx).fillna(kurulu_guc_mw)
     if bakim_saatleri:
+        for h in bakim_saatleri:
+            if float(k.iloc[h]) > _KIRPMA_PAYI:
+                _iz(int(h), 0.0, "bakim")
         eak.iloc[bakim_saatleri] = 0.0; k.iloc[bakim_saatleri] = 0.0; uyar.append(f"bakım saatleri {bakim_saatleri}: KGÜP ve EAK 0")
+    for h in np.where(k.values > eak.values + _KIRPMA_PAYI)[0]:
+        _iz(int(h), float(eak.iloc[h]), "eak")
+    kirp.sort(key=lambda x: x["saat"])   # kararlı sıralama: aynı saatte uygulanma sırası korunur
     k = pd.concat([k, eak], axis=1).min(axis=1)   # KGÜP ≤ EAK
+    gece: list[int] = []   # 01.01.2027: gece kuralı KGÜP ≤ EAK'den SONRA ve yalnız programı 0 olan saatte → KGÜP değişmez, kırpma izi oluşmaz
+    for h in sorted({int(x) for x in (gece_saatleri or []) if 0 <= int(x) <= 23}):
+        if round(float(k.iloc[h]), 3) <= 0.0:
+            eak.iloc[h] = 0.0
+            gece.append(h)
     fark = k.diff().abs().fillna(0.0)
     sicrama = [int(h) for h in np.where(fark.values >= SICRAMA_ESIK_MWH)[0]]
     tablo = pd.DataFrame({"tarih": idx.date, "saat": idx.hour, "uevcb": uevcb, "kgup_mwh": np.round(k.values, 3), "eak_mw": np.round(eak.values, 3)})
-    return KgupSonucu(tablo, sicrama, uyar, eksik)
+    return KgupSonucu(tablo, sicrama, uyar, eksik, kirp, gece)
 
 
 def ceyrek_dilimle(sonuc: KgupSonucu, tahmin_15dk_mw: pd.Series | None = None) -> pd.DataFrame:
@@ -176,7 +254,12 @@ def eak_csv_metni(tablo: pd.DataFrame, kurulu_guc_mw: float, ic_tuketim_mw: floa
                   gerekce_saat: dict | None = None) -> str:
     """v2.512 — TPYS EAK.csv (146796) biçiminde EAK dosyası: saat 0–23 tam sayı, Miktar = EAK (MW); kurulu güç − EAK − iç tüketim farkı
     `gerekce` sütununa (TPYS Bildirim Dokümanı, iletime bağlı lisanssız için: başka bir neden yoksa «kaynak yetersizliği»; gece kurulu gücün tamamı — ürün varsayılanı, TEİAŞ teyidi yok),
-    öbür gerekçe hücreleri boş (şablondaki gibi). Arıza/bakım TPYS «Arıza ve Bakım bildirimleri» sayfasından ayrıca bildirilir. CRLF, BOM yok."""
+    öbür gerekçe hücreleri boş (şablondaki gibi). Arıza/bakım TPYS «Arıza ve Bakım bildirimleri» sayfasından ayrıca bildirilir. CRLF, BOM yok.
+    01.01.2027 (gece kuralı): gece satırını bu işlev SEÇMEZ — tablodaki saatlik EAK 0 ise Miktar 0 yazılır ve esas gücün tamamı gerekçeye girer. Gece
+    saatlerinin EAK'sini program_uret(gece_saatleri=…) sıfırlar; eskiden gün boyu tek EAK değeri geldiği için gece satırında da o değer yazılıyordu.
+    Gece saatinde olay kaydı varsa payı yine kendi gerekçe sütununda, kalanı «kaynak yetersizliği»ndedir. TEİAŞ'tan yazılı teyit yok (EAK_GECE_NOTU).
+    P6 V2 T3: `kurulu_guc_mw` eksik kapasitenin ESAS aldığı güçtür; çağıran seçer — bugün DC kurulu güç, karar K-5 açılırsa AC/MWe
+    (kgup_service.uret; varsayılan kapalı). Bu işlevin hesabı ve çıktısı değişmedi."""
     if gerekce not in EAK_GEREKCE:
         raise ValueError(f"gerekçe {sorted(EAK_GEREKCE)} içinden olmalı")
     t = tablo.drop_duplicates("saat").sort_values("saat")   # çeyrek satırlarında EAK saatlik ve aynı (bölünmez)

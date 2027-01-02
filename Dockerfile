@@ -24,6 +24,8 @@ ENV PVQ_SURUM=${PVQ_SURUM}
 # v2.113: bagimliliklar KAYNAKTAN ONCE ayri katmanda — src degisince ~2 dk pip
 # tekrari biter (v2.63'un 'ayri katman gereksiz' karari WeasyPrint+lightgbm
 # yigini buyuyunce gecersizlesti). pyproject degismedikce bu katman onbellekten.
+# Rapor Faz 0 (29.12.2026): PDF kitaplığı (WeasyPrint) pyproject.toml'da TEK sürüme sabittir (== requirements-lock.txt); imaj o sürümü kurar.
+# Sürüm yükseltmesi üç dosyada birlikte yapılır (pyproject.toml, requirements-lock.txt, reporting/html/gereksinimler.txt): tests/test_rapor_faz0.py kilitler.
 COPY pyproject.toml README.md ./
 RUN python -c "import tomllib; d=tomllib.load(open('pyproject.toml','rb')); print('\n'.join(d['project']['dependencies']))" > /tmp/reqs.txt \
     && pip install --no-cache-dir -r /tmp/reqs.txt

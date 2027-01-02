@@ -70,7 +70,7 @@ class AccuracyDay(BaseModel):
     wmape_0_24: float | None = None
     wmape_24_72: float | None = None
     naive_wmape: float | None = None
-    skill: float | None = Field(default=None, description="1 − wmape/naif, 0–1 kesir")
+    skill: float | None = Field(default=None, description="1 − model WMAPE / naif WMAPE; ikisi de ölçüm, model ve naifin birlikte geçerli olduğu ortak saatlerde (T-03); 0–1 kesir, tanımsızsa null")
     coverage_pct: int | None = None
 
 
@@ -92,7 +92,7 @@ class IndependentValidationReference(BaseModel):
     hours: int
     wmape_pct: float | None = None
     model_wmape_pct: float | None = Field(default=None, description="PVQuant WMAPE, aynı saat kümesinde")
-    skill_pct: float | None = Field(default=None, description="1 − WMAPE/WMAPE_ref, puan; pozitif = PVQuant daha iyi")
+    skill_pct: float | None = Field(default=None, description="göreli iyileşme (%) = 100·(1 − WMAPE/WMAPE_ref); yüzde puanı DEĞİL; pozitif = PVQuant daha iyi")   # K3: açıklama düzeltildi, alan adı/şekil aynı
     verdict: str | None = None
     note: str | None = None
 
@@ -206,6 +206,10 @@ class FinancialImpactComponent(BaseModel):
     source: str | None = None
     rule_version: str | None = None
     notes: list[str] = []
+    # F-24 (EKLEME): kalem, ölçümü ve programı olan saatlerin yalnız bir bölümünde hesaplandıysa partial = true (tutar dönemin tamamı değildir)
+    required_hours: int | None = Field(default=None, description="ölçümü ve programı birlikte olan saat; kalemin hesaplanması gereken saat")
+    partial: bool = False
+    missing_hours: dict[str, int] | None = Field(default=None, description="nedene göre eksik saat: olcum_yok | program_yok | olcum_ve_program_yok | fiyat_yok | yon_eksik | katsayi_yok")
 
 
 class FinancialImpactRecommendation(BaseModel):
@@ -246,6 +250,9 @@ class FinancialImpact(BaseModel):
     total_quality: str | None = None
     total_included: list[str] = []
     total_missing: list[str] = []
+    total_partial: list[str] = Field(default=[], description="F-24: toplama giren ama kısmi kapsamlı kalem kodları; doluysa toplam kesin değildir")
+    provisional: dict | None = Field(default=None, description="K-1: 2027 teslim saatlerinin enerji dengesizlik tutarı ön hesaptır (kurum teyidi bekliyor) — durum, etiket, "
+                                                               "formül dayanağı, dönem, saat, tutar; `total_*` alanlarına KATILMAZ. Ön hesap yoksa anahtar hiç yazılmaz.")
     official_available: bool = False
     official_differences_tl: dict[str, float] = {}
     official_statuses: dict[str, str] = {}
@@ -277,16 +284,27 @@ def _financial_impact(ctx) -> "FinancialImpact | None":
         program_source=pl.get("kaynak"),
         components=[FinancialImpactComponent(code=b["kod"], name=b["ad"], net_tl=b.get("tutar_tl"), credit_tl=b.get("alacak_tl"), debit_tl=b.get("borc_tl"), quality=str(b.get("nitelik")),
                                              included_in_total=bool(b.get("toplanir")), coverage_hours=b.get("kapsam_saat"), expected_hours=b.get("beklenen_saat"), source=b.get("kaynak"),
-                                             rule_version=b.get("kural_surumu"), notes=list(b.get("notlar") or [])) for b in (s.get("bilesenler") or [])],
+                                             rule_version=b.get("kural_surumu"), notes=list(b.get("notlar") or []), required_hours=b.get("gereken_saat"),
+                                             partial=bool(b.get("kismi")), missing_hours=(b.get("eksik_saat") or None)) for b in (s.get("bilesenler") or [])],
         total_net_tl=top.get("tutar_tl"), total_credit_tl=top.get("alacak_tl"), total_debit_tl=top.get("borc_tl"), total_quality=top.get("nitelik"),
-        total_included=list(top.get("giren") or []), total_missing=list(top.get("eksik") or []),
+        total_included=list(top.get("giren") or []), total_missing=list(top.get("eksik") or []), total_partial=list(top.get("kismi") or []),
         official_available=bool(r.get("bilesenler")), official_differences_tl={k: float(v) for k, v in (r.get("fark") or {}).items() if v is not None},
         official_statuses={k: str(v) for k, v in (r.get("durum") or {}).items() if v is not None},
         price_epias_hours=(uz.get("fiyat") or {}).get("epias_saat"), price_scenario_hours=(uz.get("fiyat") or {}).get("senaryo_saat"),
         tariff_type=(meta.get("tarife") or {}).get("tip"), tariff_sha=(meta.get("tarife") or {}).get("sha"), market_position=(meta.get("pozisyon") or {}).get("kaynak"),
         rule_version=meta.get("kural_surumu"),
+        provisional=({k: _on.get(k) for k in ("durum", "kod", "etiket", "surum", "kesin_kullanim", "formul_dayanagi", "donem", "saat", "hesaplanan_saat", "tutar_tl", "alacak_tl", "borc_tl",
+                                              "toplam_haric_tl", "toplam_dahil_tl")} if (_on := (s.get("on_hesap") or meta.get("on_hesap"))) else None),
         recommendations=[FinancialImpactRecommendation(code=x["kod"], kind=x["tur"], text=x["metin"], page=x.get("sayfa")) for x in (s.get("oneriler") or [])],
         computed_at=str(s.get("hesap_zamani") or meta.get("hesap_zamani")), software_version=meta.get("yazilim_surumu"), record_id=s.get("id"))
+
+
+class MissingDay(BaseModel):
+    """Paket 7 (T-02): koşunun kapsadığı aralıkta gündüz saati eksik olduğu için `daily` dizisine alınmayan gün."""
+    date: str
+    coverage: str = Field(description="partial | no_data")
+    valid_daytime_hours: int
+    expected_daytime_hours: int
 
 
 class ForecastReport(BaseModel):
@@ -303,6 +321,7 @@ class ForecastReport(BaseModel):
     run: RunInfo
     totals: Totals
     daily: list[DailyPoint]
+    missing_days: list[MissingDay] | None = Field(default=None, description="gündüz saati eksik olduğu için daily dizisine alınmayan günler; yoksa anahtar yazılmaz")
     hourly: list[HourlyPoint]
     accuracy: Accuracy | None = Field(default=None, description="Ölçüm yoksa null")
     quality: Quality
@@ -395,6 +414,9 @@ def build_json(ctx) -> str:
                           p10_kwh=_r(ctx.daily_p10.get(g), 1) if db else None,
                           p90_kwh=_r(ctx.daily_p90.get(g), 1) if db else None)
                for g, v in ctx.daily_kwh.items()],
+        missing_days=([MissingDay(date=str(k["gun"]), coverage=("partial" if k["kapsam"] == "kismi" else "no_data"),
+                                  valid_daytime_hours=int(k["gecerli_gunduz_saat"]), expected_daytime_hours=int(k["beklenen_gunduz_saat"]))
+                       for k in ctx.eksik_gunler] if getattr(ctx, "eksik_gunler", None) else None),
         hourly=[HourlyPoint(ts=ts.to_pydatetime(),
                             p50_kw=round(float(r["p50_kw"]), 2),
                             p10_kw=_hv(r, "p10_kw"), p90_kw=_hv(r, "p90_kw"),
@@ -414,8 +436,12 @@ def build_json(ctx) -> str:
     d = rapor.model_dump(mode="json")
     if d["quality"].get("hybrid") is None:      # yok = YOK (null değil)
         d["quality"].pop("hybrid", None)
+    if d.get("missing_days") is None:   # Paket 7: yok = YOK (tam veride çıktı değişmez)
+        d.pop("missing_days", None)
     if d.get("independent_validation") is None:   # v2.576: yok = YOK
         d.pop("independent_validation", None)
     if d.get("financial_impact") is None:   # v2.585: yok = YOK
         d.pop("financial_impact", None)
+    elif d["financial_impact"].get("provisional") is None:   # K-1: ön hesap yok = anahtar YOK (2027 öncesi çıktı değişmez)
+        d["financial_impact"].pop("provisional", None)
     return _json.dumps(d, indent=2, ensure_ascii=False)

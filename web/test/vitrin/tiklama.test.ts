@@ -57,8 +57,8 @@ test("örtüye inen basış paneli belge dinleyicisinde kapatmaz (dokunmatikte t
   assert.match(tik, /closest\("\.vt-mega-ortu"\)\) return;/);
 });
 
-test("çekmece açıkken hap içindeki «Karnenizi başlatın» çekmeceyi kapatır (aynı çapada hashchange gelmez)", () => {
-  const cta = ust.split("\n").find((s) => s.includes("vt-dugme--dolu") && s.includes("Karnenizi başlatın"));
+test("çekmece açıkken hap içindeki birincil çağrı çekmeceyi kapatır (aynı çapada hashchange gelmez)", () => {
+  const cta = ust.split("\n").find((s) => s.includes("vt-dugme--dolu") && s.includes("vt-cagri"));   // MKT01: ad eylem.ts sözlüğünden (CAGRI / CAGRI_KISA)
   assert.ok(cta, "hap CTA'sı bulunamadı");
   assert.match(cta, /onClick=\{\(\) => setAcik\(false\)\}/);
 });

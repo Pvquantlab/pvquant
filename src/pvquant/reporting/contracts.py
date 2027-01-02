@@ -75,6 +75,9 @@ class ReportContext:
     kapsama_p10_p90: Optional[float] = None     # gate_json'dan (Mod C)
     bant_pct: Optional[float] = None            # bant genisligi / p50 (%)
     warnings: list[str] = None
+    # Paket 7 (T-02): koşunun kapsadığı aralıkta gündüz saati eksik olduğu için rapora alınmayan günler
+    # (gun_kapsami sözlükleri); yoksa None/boş → JSON anahtarı hiç yazılmaz.
+    eksik_gunler: Optional[list] = None
     schema_version: str = SCHEMA_VERSION
 
     # ---- türetilmiş KPI'lar (tek yerde yaşar; üç format aynı sayıyı basar) ----
@@ -128,20 +131,24 @@ class ReportContext:
         return self.karne is not None and len(self.karne) > 0
 
     def karne_ozet(self, kova: str) -> Optional[dict]:
-        """Kova bazli donem ozeti: mape.mean(), date.nunique(),
-        skill_vs_naive.dropna().mean(). Veri yoksa None — sifir uydurulmaz."""
+        """Kova bazli donem ozeti: mape.mean(), date.nunique() ve donem becerisi. B03: `skill_ort` artik TEK tanimla
+        (`karne_kurali.donem_becerisi_pct`: donem ortalamalarinin orani — karne ozeti, vitrin, Excel, API ve raporla ayni);
+        gunluk beceri oranlarinin ortalamasi `skill_gun_ort` anahtarinda kalir (eski gosterim). Veri yoksa None — sifir uydurulmaz."""
         if not self.karne_var:
             return None
         k = self.karne[self.karne["horizon_bucket"] == kova]
         if len(k) == 0:
             return None
         sv = k["skill_vs_naive"].dropna()
+        from pvquant.services import karne_kurali as _kk   # SAF kural modulu (veritabani yok); tanim tek yerde dursun diye buradan
+        _nw = k["naive_wmape"] if "naive_wmape" in k.columns else [None] * len(k)
+        _bec = _kk.donem_becerisi_pct((_kk.gunluk_referans_wmape(m, n, b), b) for m, n, b in zip(k["mape"], _nw, k["skill_vs_naive"], strict=True))
         nf = (k["naive_wmape"].dropna()
               if "naive_wmape" in k.columns else pd.Series(dtype=float))
         return {"gun": int(k["date"].nunique()),
                 "wmape_ort": float(k["mape"].mean()),
                 "naif_ort": float(nf.mean()) if len(nf) else None,
-                "skill_ort": float(sv.mean()) if len(sv) else None,
+                "skill_ort": _bec, "skill_gun_ort": float(sv.mean()) if len(sv) else None,
                 "ilk": min(k["date"]), "son": max(k["date"])}
 
     @property

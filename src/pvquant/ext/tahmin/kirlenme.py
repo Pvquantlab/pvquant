@@ -11,12 +11,16 @@ import numpy as np
 import pandas as pd
 import pvlib
 
+UG_M3_TO_G_M3 = 1e-6   # µg/m³ → g/m³ (pvlib.soiling.hsu birimi)
+
 
 def soiling_hsu(yagis_mm: pd.Series, pm2_5: pd.Series, pm10: pd.Series, tilt: float, temizleme_esik_mm: float = 1.0,
                 depo_hizi_pm2_5: float = 0.0009, depo_hizi_pm10: float = 0.004) -> pd.Series:
-    """HSU modeli; girdiler saatlik (yağış mm/saat, PM µg/m³). Döner soiling_ratio (1 = temiz)."""
-    return pvlib.soiling.hsu(yagis_mm, temizleme_esik_mm, tilt, pm2_5.astype(float), pm10.astype(float),
-                             depo_velocity={"2_5": depo_hizi_pm2_5, "10": depo_hizi_pm10})
+    """HSU modeli; girdiler saatlik (yağış mm/saat, PM µg/m³). Döner soiling_ratio (1 = temiz).
+    21.12.2026 (T5-G): pvlib anahtarı `depo_veloc` (eski `depo_velocity` her çağrıda TypeError veriyordu) ve pvlib parçacık yoğunluğunu
+    g/m³ bekler — sözleşmedeki µg/m³ burada 1e-6 ile çevrilir (çevrilmezse oran ilk saatte modelin ~0,656 tabanına iner)."""
+    return pvlib.soiling.hsu(yagis_mm, temizleme_esik_mm, tilt, pm2_5.astype(float) * UG_M3_TO_G_M3, pm10.astype(float) * UG_M3_TO_G_M3,
+                             depo_veloc={"2_5": depo_hizi_pm2_5, "10": depo_hizi_pm10})
 
 
 def soiling_kimber(yagis_mm: pd.Series, gunluk_kayip: float = 0.0015, tavan: float = 0.30, temizleme_esik_mm: float = 6.0,
@@ -28,9 +32,14 @@ def soiling_kimber(yagis_mm: pd.Series, gunluk_kayip: float = 0.0015, tavan: flo
                                 rain_accum_period=24)
 
 
-def kar_ortusu(kar_yagisi_cm_saat: pd.Series, poa: pd.Series, temp_air: pd.Series, tilt: float, hucre_sayisi_yukseklik: int = 12,
-               esik_cm_saat: float = 1.0) -> pd.DataFrame:
-    """NREL kar modeli: örtü oranı (0–1) ve DC kayıp oranı. Kar yağışı ≥ eşik → tam örtü; erime ışınım+sıcaklıkla."""
+TETIK_ESIGI_CM_SAAT = 1.0   # NREL tam örtü tetiği (pvlib threshold_snowfall); 17.12.2026 §48: künyeye yazılır, değer değişmedi
+
+
+def kar_ortusu(kar_yagisi_cm_saat: pd.Series, poa: pd.Series, temp_air: pd.Series, tilt, hucre_sayisi_yukseklik: int = 12,
+               esik_cm_saat: float = TETIK_ESIGI_CM_SAAT) -> pd.DataFrame:
+    """NREL kar modeli: örtü oranı (0–1) ve DC kayıp oranı. Kar yağışı ≥ eşik (1 cm/sa taze kar) → tam örtü; kayma ışınım+sıcaklıkla,
+    miktar ∝ sin(eğim) × Δt. `tilt`: sabit derece ya da zaman serisi (izleyici saatlik yüzey eğimi; 17.12.2026 §46). Kar derinliği girdisi
+    cm/sa taze kar — ERA5-Land su eşdeğerinden yoğunluk varsayımıyla türetilir (era5_land.KAR_YOGUNLUGU_KG_M3=100 ⇒ 1 mm = 1 cm)."""
     tam = pvlib.snow.fully_covered_nrel(kar_yagisi_cm_saat, threshold_snowfall=esik_cm_saat)
     ortu = pvlib.snow.coverage_nrel(kar_yagisi_cm_saat, poa, temp_air, tilt, threshold_snowfall=esik_cm_saat)
     kayip = pvlib.snow.dc_loss_nrel(ortu, num_strings=1) if hasattr(pvlib.snow, "dc_loss_nrel") else ortu

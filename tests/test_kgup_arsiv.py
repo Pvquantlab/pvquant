@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 import apps.api.main as api_main
 from apps.api.deps import gecerli_kullanici
-from pvquant.db import sistem_baglami, tenant_baglami
+from pvquant.db import bakim_baglami, sistem_baglami, tenant_baglami
 from pvquant.services import kgup_arsiv_service as ka
 
 PLANT = "22222222-2222-2222-2222-222222222222"
@@ -32,8 +32,9 @@ def kiraci():
         s.execute(text("INSERT INTO tenants(id, name, status) VALUES(:t, 'arsiv-test', 'active')"), {"t": tid})
         s.execute(text("INSERT INTO plants(id, tenant_id, name, capacity_kwp, lat, lon, tz) VALUES(:p, :t, 'A', 1000, 37.0, 32.0, 'Europe/Istanbul')"), {"p": pid, "t": tid})
     yield tid, pid
-    with sistem_baglami() as s:
+    with bakim_baglami() as s:   # Faz 9 P4 (v2683): kgup_surum yalnız ekleme — temizlik DB sahibiyle
         s.execute(text("DELETE FROM kgup_surum WHERE tenant_id=:t"), {"t": tid})
+    with sistem_baglami() as s:
         s.execute(text("DELETE FROM plants WHERE id=:p"), {"p": pid})
         s.execute(text("DELETE FROM tenants WHERE id=:t"), {"t": tid})
 
@@ -175,7 +176,7 @@ def test_v2517_gop_esas_isareti(kiraci):
     """v2.517 (P2a, IH-001): teslim günü başına GÖP teklif kapanışından (D-1 12:30 İstanbul) önce indirilen son öneri «GÖP'e esas»."""
     tid, pid = kiraci
     r1 = ka.kaydet(tid, pid, _ornek()); r2 = ka.kaydet(tid, pid, _ornek(satir="0,7")); r3 = ka.kaydet(tid, pid, _ornek(satir="0,8"))
-    with sistem_baglami() as s:
+    with bakim_baglami() as s:   # Faz 9 P4 (v2683): test zaman ayarı yalnız DB sahibiyle (pvq_api UPDATE yetkisi yok)
         s.execute(text("UPDATE kgup_surum SET olusturma = '2026-10-24 07:00+00' WHERE id = :i"), {"i": r1["id"]})   # 10:00 TSİ
         s.execute(text("UPDATE kgup_surum SET olusturma = '2026-10-24 09:00+00' WHERE id = :i"), {"i": r2["id"]})   # 12:00 TSİ — kapanıştan önce son
         s.execute(text("UPDATE kgup_surum SET olusturma = '2026-10-24 10:00+00' WHERE id = :i"), {"i": r3["id"]})   # 13:00 TSİ — kapanıştan sonra

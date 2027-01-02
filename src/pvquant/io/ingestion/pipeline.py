@@ -45,7 +45,12 @@ from .contracts import (
 from .detection import DELIMITER_CANDIDATES, _ad_disi_satir_mi, detect_file_format
 from .mapping import suggest_mapping
 from .templates import TemplateStore
-from .transform import transform_to_canonical
+from .transform import (
+    OlcumSatiriYokError,  # Paket 5 (D11-02): boş dosya hatası buradan da dışa açılır
+    ileri_tarihli_metni,
+    parse_timestamps,
+    transform_to_canonical,
+)
 from .validate import validate
 
 
@@ -91,8 +96,23 @@ class IngestionPreview:
     notes: list[str] = field(default_factory=list)
 
 
-_TARIH_YALIN = re.compile(r"^\s*\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}\s*$")
+_TARIH_YALIN = re.compile(r"^\s*(?P<tarih>\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})(?:[ T]00:00(?::00(?:\.0+)?)?)?\s*$")
 _SAAT_ADLARI = {"hour", "saat", "hr", "he", "hour ending", "hour_ending"}
+# Paket 5 (D11-01): saat sütunu «09:00» / «9:00:00» biçiminde de gelir (Türkçe dışa aktarımların yaygın biçimi: Tarih;Saat;Aktif Güç).
+_SAAT_DAKIKA = re.compile(r"^(?P<saat>\d{1,2}):(?P<dakika>\d{2})(?::(?P<saniye>\d{2})(?:\.0+)?)?$")
+_SAAT_METIN_ADLARI = {"time", "zaman", "local time", "yerel saat", "saat dilimi"}   # yalnız SS:DD metniyle kabul (sayıyla değil)
+
+
+def _saat_adi(ad) -> str:
+    """Sütun adının yalın hâli: küçük harf, alt çizgi → boşluk, parantez/köşeli ek atılır («Saat (TSİ)» → «saat»)."""
+    return re.sub(r"\s*[\(\[].*$", "", str(ad).strip().lower().replace("i̇", "i").replace("_", " ")).strip()
+
+
+def _saat_adi_mi(ad) -> bool:
+    """Sütun adı gün içi saati mi anlatıyor? Ad şartı bilerek TAM eşleşmedir: «Saatlik Üretim» gibi adlar ve değerleri 0–24 arası ya da
+    SS:DD olan başka sütunlar (çalışma süresi, cihaz numarası) saat sayılmaz."""
+    a = _saat_adi(ad)
+    return a in {x.replace("_", " ") for x in _SAAT_ADLARI} or a in _SAAT_METIN_ADLARI
 
 
 def _tarih_saat_birlestir(df: pd.DataFrame) -> pd.DataFrame:
@@ -100,46 +120,99 @@ def _tarih_saat_birlestir(df: pd.DataFrame) -> pd.DataFrame:
     Türk santral dosyalarının yaygın biçimi (Kıvanç 2, Edikli). Otomatik
     eşleme yalnız `date`'i alıyor, `hour` eşlenmiyordu → günün 24 saati tek
     damgaya yığılıyor, 'sum' seçilirse saatlik seri GÜNLÜK TOPLAMA dönüşüyordu.
-    Salt-tarih kolonu + 0-24 aralıklı saat kolonu birlikte görülünce burada
+    Salt-tarih kolonu + saat kolonu birlikte görülünce burada
     (tek boğaz: her okuma yolu) `timestamp` olarak birleştirilir; parçalar
     `…__tarih` / `…__saat` diye yeniden adlanır — izleri örnek satırlarda ve
-    eşlenmeyenler listesinde görünür, sessiz değildir."""
+    eşlenmeyenler listesinde görünür, sessiz değildir.
+
+    Paket 5 (D11-01): saat sütunu sayı (0–23, 1–24) ya da SS:DD[:SS] metni olabilir. Kurallar:
+      * 1–24 (ya da 01:00–24:00), 0 yok → saat SONU etiketi: aralık başına çevrilir (saat−1), künyeye yazılır (v2.599 kuralı, iki biçimde aynı).
+      * 24 ile birlikte 0 da varsa 24 = ERTESİ günün 00:00'ı (tek sütunlu «…24:00» kuralıyla aynı; eski `mod(24)` aynı günün başına
+        yığıyordu). O an zaten ayrı bir satırsa gün sonu BELİRSİZDİR: tahmin yürütülmez, yükleme açıklamayla durur.
+      * Saati boş/okunamayan satır 00:00'a yazılmaz (eski `fillna(0)`); zamanı okunamayan satır olarak sayılır ve seriye alınmaz.
+      * Saat sütunu adından belli ama değerleri okunamıyorsa ve aynı tarihte birden çok satır varsa satırlar güne YIĞILMAZ: yükleme durur.
+    Karar `df.attrs` içinde taşınır; hata burada atılmaz (biçim varyantı taraması bu işlevi defalarca çağırır), `ingest_file` ve
+    `preview_file` seçilen varyantta `tarih_saat_denetle` ile aynı kuralı uygular."""
     if "timestamp" in (str(c).strip().lower() for c in df.columns):
         return df
-    tarih_kolonu = saat_kolonu = None
+    tarih_kolonu = saat_kolonu = saat_turu = okunamayan = None
     for c in df.columns:
-        ornek = df[c].dropna().astype(str).head(30)
+        ornek = df[c].dropna().astype(str).str.strip().head(30)
         if len(ornek) < 3:
             continue
         if tarih_kolonu is None and ornek.str.match(_TARIH_YALIN).mean() >= 0.9:
             tarih_kolonu = c
             continue
-        if saat_kolonu is None:
-            ad = str(c).strip().lower().replace("_", " ")
-            if ad in _SAAT_ADLARI:
-                say = pd.to_numeric(ornek, errors="coerce")
-                if say.notna().mean() >= 0.9 and say.between(0, 24).all():
-                    saat_kolonu = c
-    if tarih_kolonu is None or saat_kolonu is None:
+        if saat_kolonu is None and _saat_adi_mi(c):
+            say = pd.to_numeric(ornek, errors="coerce")
+            if _saat_adi(c) not in _SAAT_METIN_ADLARI and say.notna().mean() >= 0.9 and say.between(0, 24).all():
+                saat_kolonu, saat_turu = c, "sayi"
+            elif ornek.str.match(_SAAT_DAKIKA).mean() >= 0.9:
+                saat_kolonu, saat_turu = c, "saat_dakika"
+            elif okunamayan is None:
+                okunamayan = c
+    if tarih_kolonu is None:
         return df
+    if saat_kolonu is None:
+        if okunamayan is not None and df[tarih_kolonu].astype(str).str.strip().duplicated().any():
+            _orn = next((str(v).strip() for v in df[okunamayan].dropna()), "")
+            df.attrs["tarih_saat_hata"] = (tarih_kolonu, (
+                f"Tarih («{tarih_kolonu}») ve saat («{okunamayan}») ayrı sütunlarda, ama saat sütunu okunamadı"
+                + (f" (örnek: «{_orn[:20]}»)" if _orn else "")
+                + ". Satırlar güne yığılmasın diye yükleme durduruldu. Saatleri 0–23, 1–24 ya da 09:00 biçiminde verin "
+                  "ya da tarih ile saati tek sütunda birleştirin."))
+        return df
+    from .transform import _parse_datetime_robust
     df = df.copy()
-    say = pd.to_numeric(df[saat_kolonu], errors="coerce")
+    tarih = _parse_datetime_robust(df[tarih_kolonu].astype(str).str.strip().str.extract(_TARIH_YALIN)["tarih"].fillna("")).dt.normalize()
+    ham = df[saat_kolonu].astype(str).str.strip()
+    if saat_turu == "sayi":
+        say = pd.to_numeric(df[saat_kolonu], errors="coerce")
+        dakika = pd.Series(0.0, index=df.index)
+        saniye = pd.Series(0.0, index=df.index)
+        say = say.where(say == say.round())                       # 9,5 gibi kesirli saat tahminle yuvarlanmaz: okunamayan
+    else:
+        p = ham.str.extract(_SAAT_DAKIKA)
+        say, dakika, saniye = (pd.to_numeric(p[k], errors="coerce") for k in ("saat", "dakika", "saniye"))
+        saniye = saniye.fillna(0.0)
+    gecerli = tarih.notna() & say.between(0, 24) & dakika.between(0, 59) & saniye.between(0, 59) & ~((say == 24) & ((dakika > 0) | (saniye > 0)))
+    tam_saat = bool(gecerli.any() and (dakika[gecerli] == 0).all() and (saniye[gecerli] == 0).all())
     # v2.599 (F4-D): saat kolonu 1–24 ise HOUR-ENDING (aralık sonu) dosyasıdır — 24 aynı günün 00:00'ı değil, 23:00–24:00 aralığıdır.
     # Eski `mod(24)` 24'ü günün başına yığıyordu. Aralık başına çevrilir (saat−1), künyeye 'aralik_sonu' + 'saat-1' yazılır.
-    hour_ending = bool(say.notna().any() and say.min() >= 1 and say.max() == 24)
+    hour_ending = bool(tam_saat and say[gecerli].min() >= 1 and say[gecerli].max() == 24)
     if hour_ending:
         say = say - 1
         df.attrs["kaynak_damga_tipi"] = "aralik_sonu"; df.attrs["damga_duzeltme"] = "saat-1"
-    elif say.notna().any() and say.min() >= 1 and say.max() == 23:
+    elif tam_saat and say[gecerli].min() >= 1 and say[gecerli].max() == 23:
         # v2.607: 0 da 24 de yok — 1–23 hour-ending mi (24 satırı eksik), 0 satırı eksik 0 tabanlı mı belirsiz; kaydırılmaz, raporda söylenir
         df.attrs["saat_kolonu_uyari"] = ("Saat kolonu 1–23 arası: dosyanın saat tabanı belirsiz (0 ve 24 satırı yok). 0 tabanlı sayıldı; "
                                         "kaynak aralık sonu (hour-ending) ise 'aralık sonu' damga tipiyle yeniden yükleyin.")
-    saat = say.fillna(0).astype(int).mod(24).map("{:02d}:00".format)
-    birlesik = df[tarih_kolonu].astype(str).str.strip() + " " + saat
+    elif gecerli.any() and (say[gecerli] == 24).any():
+        # 24 ile 0 aynı dosyada: 24 → ertesi gün 00:00. O an zaten ayrı satırsa hangisinin doğru olduğu dosyadan bilinemez.
+        ertesi = set((tarih[gecerli & (say == 24)] + pd.Timedelta(days=1)).tolist())
+        sifir = set(tarih[gecerli & (say == 0) & (dakika == 0) & (saniye == 0)].tolist())
+        if ertesi & sifir:
+            _g = min(ertesi & sifir) - pd.Timedelta(days=1)
+            df.attrs["tarih_saat_hata"] = ("timestamp", (
+                f"Saat sütununda («{saat_kolonu}») gün sonu belirsiz: {_g:%d.%m.%Y} günü hem 24:00 satırı hem de ertesi günün 00:00 satırı var; "
+                "ikisi aynı ana düşüyor. Dosyayı 00–23 (saat başı) ya da 01–24 (saat sonu) düzeninde verin."))
+    an = tarih + pd.to_timedelta(say.where(gecerli, 0), unit="h") + pd.to_timedelta(dakika.where(gecerli, 0), unit="m") \
+        + pd.to_timedelta(saniye.where(gecerli, 0), unit="s")
+    bicim = "%Y-%m-%d %H:%M" if (saniye.where(gecerli, 0) == 0).all() else "%Y-%m-%d %H:%M:%S"
+    birlesik = an.dt.strftime(bicim).where(gecerli, "")           # saati/tarihi okunamayan satır: zaman yok (00:00 uydurulmaz)
     df = df.rename(columns={tarih_kolonu: f"{tarih_kolonu}__tarih",
                             saat_kolonu: f"{saat_kolonu}__saat"})
     df.insert(0, "timestamp", birlesik)
+    df.attrs["tarih_saat_birlesim"] = (str(tarih_kolonu), str(saat_kolonu))
     return df
+
+
+def tarih_saat_denetle(raw: pd.DataFrame, zaman_kolonu: str | None) -> None:
+    """Paket 5 (D11-01): ayrı tarih/saat sütunları güvenle birleştirilemediyse (belirsiz gün sonu, okunamayan saat sütunu) ve zaman
+    olarak o sütun kullanılacaksa açıklamalı ValueError (API 422, sıfır yazım). Önizleme ve kayıt AYNI denetimi çağırır."""
+    hata = raw.attrs.get("tarih_saat_hata")
+    if hata and (zaman_kolonu is None or str(zaman_kolonu) == str(hata[0])):
+        raise ValueError(hata[1])
 
 
 def _read_raw(path: Path, fmt: FileFormat) -> pd.DataFrame:
@@ -283,9 +356,25 @@ def _try_mapping_variants(
     return fmt, df, mapping, unmapped, notes
 
 
+def _ileri_tarihli_say(raw: pd.DataFrame, zaman_kolonu: str | None, source_timezone: str | None, simdi=None) -> tuple[int, int]:
+    """Paket 6 (F-15): önizleme için (ileri tarihli satır, zamanı okunan satır). Kayıt yolundaki kıyasın aynısı (aralık başı varsayımıyla);
+    dilim bilinmiyorsa ya da zaman çözülemezse (0, 0) — önizleme bu yüzden düşmez, asıl denetim kayıttadır."""
+    if not source_timezone or not zaman_kolonu or zaman_kolonu not in raw.columns or len(raw) == 0:
+        return 0, 0
+    try:
+        idx, _ = parse_timestamps(raw[zaman_kolonu], source_timezone)
+    except Exception:   # noqa: BLE001
+        return 0, 0
+    s = pd.Timestamp(simdi) if simdi is not None else pd.Timestamp.now(tz="UTC")
+    s = s.tz_localize("UTC") if s.tzinfo is None else s.tz_convert("UTC")
+    return int((idx.notna() & (idx > s)).sum()), int(idx.notna().sum())
+
+
 def preview_file(
     path: str | Path,
     template_store: TemplateStore | None = None,
+    source_timezone: str | None = None,
+    simdi=None,
 ) -> IngestionPreview:
     """Faz 1: algıla, eşle, öner — kaydetme.
 
@@ -322,8 +411,23 @@ def preview_file(
 
     # 2) Self-healing eşleme (MappingFailedError yükseltebilir)
     fmt, raw, mapping, unmapped, variant_notes = _try_mapping_variants(path, fmt)
+    # Paket 5 (D11-02, D11-01): önizleme ile kayıt aynı şeyi söyler — yalnız başlık satırı olan dosya ve güvenle birleştirilemeyen
+    # tarih/saat sütunları onay ekranına geçip kayıtta düşmez; burada, aynı açıklamayla durur.
+    if len(raw) == 0:
+        raise OlcumSatiriYokError("bos", "Dosyada ölçüm satırı yok: yalnız başlık satırı var. Ölçüm satırlarını içeren dosyayı yükleyin.")
+    tarih_saat_denetle(raw, mapping.timestamp)
+
+    # Paket 6 (F-15): ileri tarihli satır önizlemede de kayıttaki cümleyle söylenir (dilim verildiyse: API santral dilimini önerir)
+    n_ileri, n_zaman = _ileri_tarihli_say(raw, mapping.timestamp, source_timezone, simdi)
+    if n_ileri and n_ileri == n_zaman:
+        raise OlcumSatiriYokError("gelecek", ileri_tarihli_metni(n_ileri, tumu=True))
 
     notes = list(variant_notes)
+    if n_ileri:
+        notes.append(ileri_tarihli_metni(n_ileri))
+    if raw.attrs.get("tarih_saat_birlesim"):
+        _t, _s = raw.attrs["tarih_saat_birlesim"]
+        notes.append(f"Tarih («{_t}») ve saat («{_s}») sütunları tek zaman damgasında birleştirildi.")
     if fmt.confidence < 0.7 and not variant_notes:
         notes.append(
             "Format algılama güveni düşük — ayraç/başlık satırını kontrol edin."
@@ -351,6 +455,7 @@ def ingest_file(
     duplicate_policy: str = "error",
     ac_limit_kw: float | None = None,
     damga_tipi: str = "aralik_basi",
+    simdi=None,
 ) -> IngestionResult:
     """Faz 2: onaylanmış kararlarla dönüştür + doğrula.
 
@@ -390,6 +495,7 @@ def ingest_file(
         raw = _read_raw(path, fmt)
         raw.columns = [str(c).strip() for c in raw.columns]
 
+    tarih_saat_denetle(raw, mapping.timestamp)   # Paket 5 (D11-01)
     canonical, spec, dst_flags = transform_to_canonical(
         raw, mapping,
         capacity_kwp=capacity_kwp,
@@ -397,6 +503,7 @@ def ingest_file(
         decimal=fmt.decimal,
         duplicate_policy=duplicate_policy,
         damga_tipi=damga_tipi,   # v2.599 (F4-D): kaynak damgası aralık sonu ise aralık başına çevrilir
+        simdi=simdi,             # Paket 6 (F-15): ileri tarihli satır ölçüm değildir (None = şu an)
     )
     flagged, report = validate(
         canonical,
@@ -409,6 +516,15 @@ def ingest_file(
     )
     if raw.attrs.get("saat_kolonu_uyari"):   # v2.607: belirsiz saat tabanı sessiz kalmaz
         report.warnings.append(str(raw.attrs["saat_kolonu_uyari"]))
+    if spec.ileri_tarihli_satir:   # Paket 6 (F-15)
+        report.warnings.append(ileri_tarihli_metni(spec.ileri_tarihli_satir))
+    if spec.zamani_okunamayan_satir:   # Paket 5 (D06-05): zamanı okunamayan satır sayılmadan düşmez
+        report.warnings.append(
+            f"{spec.zamani_okunamayan_satir} satırın zamanı tarih ve saat olarak okunamadı; bu satırlar alınmadı.")
+    if spec.dilim_ekli_satir and spec.dilimsiz_satir:   # Paket 5 (D06-01): karışık dosya sessiz kalmaz
+        report.warnings.append(
+            f"{spec.dilim_ekli_satir} satırın zaman damgası kendi saat dilimini taşıyor (Z ya da +03:00 eki), {spec.dilimsiz_satir} satırınki taşımıyor. "
+            f"Ekli satırlarda damgadaki dilim, diğerlerinde {source_timezone} kullanıldı.")
     if spec.dst_yok_saat_satiri:   # v2.599 (F4-D): yaz saati ileri alınırken var olmayan saat — tek UTC karşılığı yok, sessizce değil raporla düşer
         report.warnings.append(
             f"{spec.dst_yok_saat_satiri} satır yaz saati geçişinde var olmayan yerel saate düşüyor (ileri alma); bu satırların UTC karşılığı yok, "

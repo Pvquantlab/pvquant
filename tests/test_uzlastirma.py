@@ -100,3 +100,23 @@ def test_portfoy_tahmin_eksik_artikli_kiraci_200(eksik_artik_kiraci):
     assert set(j["santral_bugun_mwh"]) == {"A", "B", "C"}                       # tahminli tüm santraller girer
     assert j["gunler"] and abs(j["gunler"][0]["p50_mwh"] - sum(j["santral_bugun_mwh"].values())) < 0.2
     assert "C" in j["not"]                                                         # not, eksik artığı adıyla söyler
+
+
+# ---------------------------------------------------------------- Faz 3 tur 2 P4 (T-01 / ZR-11, AT-15): eski uçta naif bant yok
+def test_at15_bant_bagimlilikli_bagimsiz_ile_naif_arasinda_ve_gun_sayimi():
+    rng = np.random.default_rng(4)
+    ix = pd.date_range("2026-07-01", periods=24 * 30, freq="h", tz="UTC")
+    z = rng.standard_normal((len(ix), 2)) @ np.linalg.cholesky(np.array([[1.0, 0.4], [0.4, 1.0]])).T
+    art = pd.DataFrame({"A": z[:, 0] * 80, "B": z[:, 1] * 50}, index=ix)
+    out, meta = uz.uzlastir_df({"A": _tahmin(0, 1000), "B": _tahmin(1, 600)}, art, {"A": 1000.0, "B": 600.0})
+    assert meta["bant_durumu"] == "yeterli" and meta["artik_gun"] >= 30 and "korelasyon" in meta["bant"]   # UTC 30 gün → yerel günde 31 olabilir
+    g = out.dropna(subset=["p10", "p10_naif", "p10_bagimsiz"])
+    g = g[g["p50"] > 20]
+    assert (g["p10_bagimsiz"] >= g["p10"] - 1e-6).all() and (g["p10"] >= g["p10_naif"] - 1e-6).all()       # bağımsız ≤ bant ≤ naif (alt uç)
+    assert (g["p90_bagimsiz"] <= g["p90"] + 1e-6).all() and (g["p90"] <= g["p90_naif"] + 1e-6).all()       # üst uç
+    assert (g["p10"] > g["p10_naif"] + 1e-6).any() and (g["p90"] < g["p90_naif"] - 1e-6).any()               # ρ < 1 → naiften gerçekten dar
+    # «14 gün» gerçekten gün: 14·8 = 112 saat tek günde toplanmış olsa bile yeterli sayılmaz
+    kisa = art.iloc[:112]
+    out2, meta2 = uz.uzlastir_df({"A": _tahmin(0, 1000), "B": _tahmin(1, 600)}, kisa, {"A": 1000.0, "B": 600.0})
+    assert meta2["yontem"] == "bottom-up" and meta2["artik_gun"] < uz.MIN_GUN and meta2["bant_durumu"] == "yetersiz_veri"
+    assert np.allclose(out2["p10"].dropna(), out2["p10_naif"].dropna())   # ρ yetersiz → ρ = 1 (naif ile aynı, ihtiyatlı) ve durum bunu söyler

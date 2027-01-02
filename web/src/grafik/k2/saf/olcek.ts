@@ -10,6 +10,18 @@ export function eksenAdimlari(maks: number, hedef = 5, tamTik = false): Olcek {
   return { adim, tavan, tik };
 }
 
+/** AC sınırı ve eksen (26.12.2026): sınır, seri tepesi ona YAKLAŞTIĞINDA eksene alınır. Düşük üretimli günlerde (kış, kapalı hava) seri tepesi sınırın
+ *  yarısının altındaysa eksen seriye göre ölçeklenir; sınır çizgisi çizilmez, değeri çizim alanının üst köşesine not olarak yazılır. Böylece sınır,
+ *  ekseni en çok 2 kat büyütür (eskiden 205 MW'lık santralde 8 MW'lık eğri eksenin %4'üne sıkışıyordu). Seri sınırı aşıyorsa ikisi de eksendedir. */
+export const AC_EKSEN_ESIGI = 0.5;
+export function acEksende(acKw: number | null | undefined, seriTepesi: number): boolean {
+  return acKw != null && acKw > 0 && seriTepesi >= acKw * AC_EKSEN_ESIGI;
+}
+/** Eksenin kapsaması gereken en büyük değer (kW): seri tepesi; sınır eksendeyse ikisinin büyüğü. En az 1 (boş seride sıfıra bölünmesin). */
+export function eksenTepesi(acKw: number | null | undefined, seriTepesi: number): number {
+  return Math.max(acEksende(acKw, seriTepesi) ? (acKw as number) : 0, seriTepesi, 1);
+}
+
 export type UfukTipi = "gunici" | "paneller";
 export type Yerlesim = {
   W: number; dar: boolean; cols: number; gap: number; plotW: number; plotH: number;

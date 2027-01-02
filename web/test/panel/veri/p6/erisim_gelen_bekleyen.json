@@ -1,0 +1,45 @@
+{
+ "_http": 200,
+ "govde": {
+  "izinler": [
+   {
+    "alan_adlari": [
+     "Santral bilgileri (kurulu güç, saat dilimi)",
+     "Gerçekleşen üretim (saatlik)",
+     "Üretim tahmini (saatlik)"
+    ],
+    "alanlar": [
+     "kunye",
+     "olcum",
+     "tahmin"
+    ],
+    "amac": "Portföy programı, risk ve aylık rapor",
+    "durum": "bekliyor",
+    "durum_ad": "Onay bekliyor",
+    "etkin_durum": "bekliyor",
+    "gecerli_bas": "2026-12-01",
+    "gecerli_bit": "2027-03-01",
+    "hedef_kurulus_adi": "Örnek Toplayıcı",
+    "hedef_kurulus_kisa_kimlik": "01ed5568",
+    "hedef_portfoy_adi": "P-WEB",
+    "id": "a6631dfd-47a2-466b-a76d-6085f621755d",
+    "kapanma_zamani": null,
+    "karar_notu": null,
+    "karar_zamani": null,
+    "kaynak_plant_id": null,
+    "kurum_kaydi": "gorulmedi",
+    "kurum_kaydi_ad": "Kurum kaydı görülmedi",
+    "kurum_kaydi_notu": null,
+    "not": "PVQuant izni yalnız PVQuant içindeki veri okumayı düzenler; EPYS ya da TPYS'teki yetki kaydının yerini tutmaz ve onu göstermez.",
+    "santral_tanimi": "S01 santrali",
+    "surum": 1,
+    "talep_zamani": "2026-12-23T08:22:14.155274+00:00",
+    "taraf": "kaynak",
+    "veri_bas": null
+   }
+  ],
+  "kuruluslar_arasi": true,
+  "not": "Onay yalnız PVQuant içindeki veri okumayı açar; kurum sistemlerindeki (EPYS, TPYS) yetki kaydı ayrıdır ve burada görülmez.",
+  "yonetici": true
+ }
+}

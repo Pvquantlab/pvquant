@@ -3,7 +3,7 @@ EDT/KÜPST senaryo damgası), kiracı izolasyonu (RLS), portföy, API uçları (
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -75,7 +75,7 @@ def test_db_kaydet_son_gecmis_senaryo_izolasyon_portfoy_api(santral, monkeypatch
     pf2 = fe.portfoy(tid, [plant, {"id": str(uuid.uuid4()), "name": "yok", "tz": "Europe/Istanbul", "params_json": {}}], "2026-09-05", bugun=BUGUN)
     assert len(pf2["santraller"]) == 2 and pf2["toplam"]["toplanan_santral"] >= 1
     # API
-    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "viewer", "exp": 0}
+    api_main.app.dependency_overrides[gecerli_kullanici] = lambda: {"sub": "u", "tenant_id": tid, "role": "editor", "exp": 0}   # Rapor Faz 0 (R4): finansal tutar uçları Editör / Yönetici ister
     try:
         c = TestClient(api_main.app)
         r = c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2026-09-05"); assert r.status_code == 200 and r.json()["kayitli"] is True and r.json()["id"] == kid2   # v2.587: sayaç satırı (daha yeni) değil, santral ayarı SCADA satırı
@@ -85,7 +85,9 @@ def test_db_kaydet_son_gecmis_senaryo_izolasyon_portfoy_api(santral, monkeypatch
             r = c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2026-09-05&taze=1"); assert r.status_code == 200 and r.json()["kayitli"] is False
             r = c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2026-09-06"); assert r.status_code == 200 and r.json()["kayitli"] is False   # kayıt yok → anında
         assert c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2026-13").status_code == 422
-        assert c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2027-01").status_code == 422   # gelecek dönem
+        ileri = datetime.now(timezone.utc) + timedelta(days=2)   # +2 gün: her saat diliminde «bugün»den sonra; sabit ay kodu takvim ilerleyince geçmişe düşer
+        gelecek_ay = f"{ileri.year + (ileri.month == 12)}-{ileri.month % 12 + 1:02d}"   # o günün ayından SONRAKİ ay → başlangıcı her zaman gelecekte
+        assert c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem={gelecek_ay}").status_code == 422   # gelecek dönem
         assert c.get(f"/v1/plants/{plant['id']}/finansal-etki?donem=2026-09-05&uretim=x").status_code == 422
         assert c.get(f"/v1/plants/{uuid.uuid4()}/finansal-etki").status_code == 404
         r = c.get(f"/v1/plants/{plant['id']}/finansal-etki/gecmis?donem=2026-09-05"); assert r.status_code == 200 and len(r.json()["surumler"]) == 3

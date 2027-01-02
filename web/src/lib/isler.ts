@@ -31,3 +31,20 @@ export function grupOzeti(g: GunGrubu): string {
   if (g.basarisiz) p.push(`${g.basarisiz} başarısız`);
   return p.join(" · ");
 }
+
+/** Dalga 2-A (YH-025, 27.12.2026): Veri yükleme sayfasındaki TEK durum satırı — iş günlüğü tablosunun yerine. Saf.
+ *  Öncelik: sunucunun gerçek bayatlık notu (gece işleri çalışmıyor) → pencerede başarısız iş → sunucunun bilgi notu (santral yok / ilk gece)
+ *  → «başarısız işlem yok». «Atlandı» (veri yazılmadı) başarısız DEĞİLDİR ve uyarı üretmez. Sayı uydurulmaz: yalnız verilen kayıtlar sayılır. */
+export interface GeceDurumu { ton: "tamam" | "uyari" | "bilgi"; metin: string; basarisiz: number }
+export function geceDurumu(j: { isler: IsSatiri[]; pencere_saat: number; not?: string | null; seviye?: "uyari" | "bilgi" | null; son_gece_isi?: string | null },
+                           zaman: (iso: string) => string): GeceDurumu {
+  const dusen = j.isler.filter((x) => !x.tamam && x.durum !== "atlandi");
+  if (j.not && j.seviye !== "bilgi") return { ton: "uyari", metin: j.not, basarisiz: dusen.length };
+  if (dusen.length > 0) {
+    const son = dusen[0];   // sıra sunucudan: zamana göre azalan
+    return { ton: "uyari", basarisiz: dusen.length,
+             metin: `Son ${j.pencere_saat} saatte ${dusen.length} otomatik işlem başarısız oldu (son: ${son.is}, ${zaman(son.zaman)}).` };   // «ayrıntısını PVQuant ekibi izler» kartın alt notunda: iki kez yazılmaz
+  }
+  if (j.not) return { ton: "bilgi", metin: j.not, basarisiz: 0 };
+  return { ton: "tamam", basarisiz: 0, metin: `Son ${j.pencere_saat} saatte başarısız otomatik işlem yok${j.son_gece_isi ? ` · son gece işlemi ${zaman(j.son_gece_isi)}` : ""}.` };
+}

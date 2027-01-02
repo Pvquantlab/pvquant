@@ -97,8 +97,10 @@ def test_dk134_kisit_listesi_notu():
 
 def test_olay_ozeti_talimat_ve_yururluk(kiraci):
     tid, plant = kiraci
-    o = os_.ozet(tid, plant, gun=30)
+    # Takvimden bağımsız: `ozet` bugünü (İstanbul) `bugun` ile alır; sabitlenmezse 01.01.2027'den itibaren `basladi` kasıtlı olarak True'dur.
+    o = os_.ozet(tid, plant, gun=30, bugun=date(2026, 12, 31))   # yürürlükten önceki son gün
     assert o["dahili_yururluk"]["tarih"] == "2027-01-01" and o["dahili_yururluk"]["basladi"] is False and "33262" in o["dahili_yururluk"]["not"]
+    assert os_.ozet(tid, plant, gun=30, bugun=os_.DAHILI_YURURLUK)["dahili_yururluk"]["basladi"] is True   # yürürlük günü: başlar (sınır dâhil)
     assert o["aciklama"]["talimat"] == os_.TALIMAT_NOTU_LISANSLI and o["segment"] in (None, "lisansli_serbest", "lisansli_yekdem")
 
 

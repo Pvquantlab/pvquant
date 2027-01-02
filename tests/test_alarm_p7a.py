@@ -21,14 +21,70 @@ def test_yeni_kurallar_secilebilir_ve_esikler():
     assert e["takvim_gun_once"] == 5 and e["ptf_esik_tl_mwh"] == 0.0 and e["ariza_esik"] == 25
 
 
-def test_kgup_teslim_gecikti_bildirildi_beyani():
+def test_kgup_teslim_gecikti_bildirildi_beyani(monkeypatch):
     p = _p(["kgup_teslim_gecikti"])
     kritik = al.ek_alarmlar(p, {"kgup_gecikti": True})
     assert kritik[0][1] == "kritik" and "15:30" in kritik[0][2] and "koşu" not in kritik[0][2]
     uyari = al.ek_alarmlar(p, {"kgup_gecikti": False, "kgup_bildirildi": False})
     assert uyari[0][1] == "uyari" and "PVQuant'a yüklenmedi" in uyari[0][2] and "beyanınız" in uyari[0][2]
     assert al.ek_alarmlar(p, {"kgup_gecikti": False, "kgup_bildirildi": True}) == []
-    assert al.ek_alarmlar(p, {"kgup_gecikti": False}) == []          # beyan bilgisi yoksa (15:30 öncesi) sessiz
+    assert al.ek_alarmlar(p, {"kgup_gecikti": False}) == []          # beyan bilgisi yoksa (kontrol saatinden önce) sessiz
+
+    # ── 01.01.2027: kontrol bildirim saati (15:30 TSİ) kapanmadan ÖNCE koşar — eski 15:35 kontrolü kapanıştan sonraydı ──
+    from pvquant.ext.turkiye import kgup as kg
+    from pvquant.services import kgup_arsiv_service, kgup_service
+    assert al.KGUP_KONTROL_TSI == (15, 0) and al.KGUP_KONTROL_UTC == (12, 0)                       # Türkiye UTC+3 sabit
+    assert kg.TESLIM_BAS <= al.KGUP_KONTROL_TSI < kg.TESLIM_SON == (15, 30)                        # pencere içinde, kapanıştan önce (iletideki «15:30» bu sabittir)
+    # ileti: saat kapanmadıysa «kapandı» değil «kapanıyor (N dk kaldı)»; saat kapandıysa (gecikmiş koşu) eski metin aynen
+    once_k = al.ek_alarmlar(p, {"kgup_gecikti": True, "kgup_kalan_dk": 30})
+    assert once_k[0][1] == "kritik" and "15:30'da kapanıyor (30 dk kaldı)" in once_k[0][2] and "kapandı" not in once_k[0][2] and "koşu" not in once_k[0][2]
+    once_u = al.ek_alarmlar(p, {"kgup_gecikti": False, "kgup_bildirildi": False, "kgup_kalan_dk": 30})
+    assert once_u[0][1] == "uyari" and "15:30'da kapanıyor (30 dk kaldı)" in once_u[0][2] and "15:30'a kadar bildirin" in once_u[0][2]
+    assert "PVQuant'a henüz yüklenmedi" in once_u[0][2] and "beyanınız" in once_u[0][2]
+    assert "1 dakikadan az kaldı" in al.ek_alarmlar(p, {"kgup_gecikti": True, "kgup_kalan_dk": 0})[0][2]
+    assert al.ek_alarmlar(p, {"kgup_gecikti": True, "kgup_kalan_dk": None}) == kritik
+    assert al.ek_alarmlar(p, {"kgup_gecikti": False, "kgup_bildirildi": False, "kgup_kalan_dk": None}) == uyari
+    assert al.ek_alarmlar(p, {"kgup_gecikti": False, "kgup_bildirildi": True, "kgup_kalan_dk": 30}) == []
+    # bağlam: saat kapısı 15:30 değil kontrol saati (15:00) — 15:30'dan ÖNCE tetiklenir; pencere ext.turkiye.kgup.teslim_durumu'ndan
+    sorgu = []
+    kosu = {"var": None}
+    arsiv = {"satir": []}
+    monkeypatch.setattr(kgup_service, "kaynak_kosu_df", lambda tid, pid, gun: (sorgu.append(gun) or None, kosu["var"]))
+    monkeypatch.setattr(kgup_arsiv_service, "listele", lambda tid, pid, gun: arsiv["satir"])
+    yuk = _p(["kgup_teslim_gecikti"], segment="lisansli_serbest")
+
+    def an(saat: str) -> pd.Timestamp:
+        return pd.Timestamp(f"2027-01-04 {saat}", tz="Europe/Istanbul")
+
+    assert al.kgup_teslim_baglam("t", yuk, an("14:59")) == {"kgup_gecikti": False} and sorgu == []          # kontrol saatinden önce sessiz, sorgu yok
+    assert al.kgup_teslim_baglam("t", yuk, an("15:00")) == {"kgup_gecikti": True, "kgup_kalan_dk": 30}       # tahmin yok → kritik, 30 dk var
+    assert sorgu == [date(2027, 1, 5)]                                                                        # yarının programı
+    assert al.kgup_teslim_baglam("t", yuk, pd.Timestamp("2027-01-04 12:00", tz="UTC")) == {"kgup_gecikti": True, "kgup_kalan_dk": 30}   # işçi saati UTC
+    assert al.kgup_teslim_baglam("t", yuk, an("15:29"))["kgup_kalan_dk"] == 1
+    assert al.kgup_teslim_baglam("t", yuk, an("15:35")) == {"kgup_gecikti": True, "kgup_kalan_dk": None}     # gecikmiş koşu: saat kapandı
+    kosu["var"] = {"run_id": "r1"}
+    assert al.kgup_teslim_baglam("t", yuk, an("15:00")) == {"kgup_gecikti": False, "kgup_kalan_dk": 30, "kgup_bildirildi": False}
+    arsiv["satir"] = [{"kaynak": "oneri"}, {"kaynak": "musteri"}]
+    assert al.kgup_teslim_baglam("t", yuk, an("15:00")) == {"kgup_gecikti": False, "kgup_kalan_dk": 30, "kgup_bildirildi": True}
+    n = len(sorgu)
+    for seg in ("lisanssiz_dagitim", None):                                                                  # program yükümlülüğü yok / segment seçilmedi → sessiz
+        assert al.kgup_teslim_baglam("t", _p(["kgup_teslim_gecikti"], segment=seg), an("15:00")) == {"kgup_gecikti": False}
+    assert len(sorgu) == n
+    # uçtan uca: zamanlayıcı işi (kgup_kontrol) 15:00 bağlamıyla «kapanıyor» iletisini yazar; bağlam okunamazsa alarm düşmez
+
+    class _Oturum:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    yazilan = []
+    monkeypatch.setattr(al, "tenant_baglami", lambda tid: _Oturum())
+    monkeypatch.setattr(al, "_kaydet_ve_gonder", lambda s, tid, pid, rule, msg, severity="warning", plant=None: yazilan.append((rule, severity, msg)))
+    arsiv["satir"] = []
+    monkeypatch.setattr(al, "kgup_teslim_baglam", lambda tid, pl, _asil=al.kgup_teslim_baglam: _asil(tid, pl, an("15:00")))
+    assert al.kgup_kontrol(yuk) == {"durum": "ok", "kural": "kgup_teslim_gecikti", "tetiklenen": ["kgup_teslim_gecikti"]}
+    assert yazilan == [("kgup_teslim_gecikti", "warning", once_u[0][2])]
+    monkeypatch.setattr(al, "kgup_teslim_baglam", lambda tid, pl: (_ for _ in ()).throw(RuntimeError("db")))
+    assert al._baglam("t", yuk, ["kgup_teslim_gecikti"]) == {"kgup_gecikti": False} and al.kgup_kontrol(yuk)["tetiklenen"] == []
 
 
 def test_ptf_dusuk_saat_mesaj_ve_baglam():
@@ -127,6 +183,31 @@ def test_isci_isleri_kayitli():
     for ad in ("iletisim_kontrol", "teminat_hatirlatma", "ptf_kontrol", "avans_hatirlatma"):
         assert ad in isler_service.ISIM_TR and any(x[0] == ad for x in sistem_service.IZLENEN_ISLER), ad
     assert not hasattr(al, "_mail")
+    # 01.01.2027 — program bildirimi kontrolü 15:30 TSİ'den ÖNCE: cron saati sabitten türetilir (eski sabit 12:35 UTC satırı yok); zamanlayıcının
+    # gerçek tetik anı yaz-kış 15:00 TSİ; iş etiketi ve arayüzdeki kural açıklaması aynı saati söyler
+    import datetime as dt
+    from pathlib import Path
+
+    from apscheduler.triggers.cron import CronTrigger
+
+    from pvquant.ext.turkiye import kgup as kg
+    kok = Path(__file__).resolve().parents[1]
+    isci = (kok / "apps" / "worker" / "main.py").read_text(encoding="utf-8")
+    assert 'sch.add_job(_logla("kgup_teslim_kontrol", alarm_kgup_kontrol), "cron", hour=KGUP_KONTROL_UTC[0], minute=KGUP_KONTROL_UTC[1])' in isci
+    assert "hour=12, minute=35" not in isci and 'sch = BlockingScheduler(timezone="UTC"' in isci
+    tetik = CronTrigger(hour=al.KGUP_KONTROL_UTC[0], minute=al.KGUP_KONTROL_UTC[1], timezone="UTC")
+    for gun in (dt.datetime(2027, 1, 4, tzinfo=dt.timezone.utc), dt.datetime(2027, 7, 5, tzinfo=dt.timezone.utc)):
+        yerel = tetik.get_next_fire_time(None, gun).astimezone(al.IST)
+        assert (yerel.hour, yerel.minute) == al.KGUP_KONTROL_TSI and (yerel.hour, yerel.minute) < kg.TESLIM_SON
+        pencere = kg.teslim_durumu(pd.Timestamp(yerel))
+        assert pencere["durum"] == "pencere_acik" and pencere["dakika_kaldi"] == 30   # tetik anında bildirim saati açık, 30 dk var
+    saat = f"{al.KGUP_KONTROL_TSI[0]:02d}:{al.KGUP_KONTROL_TSI[1]:02d}"
+    assert isler_service.ISIM_TR["kgup_teslim_kontrol"] == f"Program bildirimi kontrolü ({saat})"
+    assert any(x[0] == "kgup_teslim_kontrol" for x in sistem_service.IZLENEN_ISLER)
+    tsx = kok / "web" / "src" / "features" / "santralim" / "Santralim.tsx"
+    if tsx.is_file():   # yalnız arka uç kopyasında arayüz kaynağı yoktur
+        satir = next(x for x in tsx.read_text(encoding="utf-8").splitlines() if x.lstrip().startswith("kgup_teslim_gecikti: () =>"))
+        assert f"Kontrol: her gün {saat}" in satir and "15:35" not in satir and "15:30'da kapanmadan önce" in satir
 
 
 def test_kural_ayarla_dogrulama_db_dokunmadan():

@@ -43,6 +43,11 @@ ESIK_VARSAYILAN = {"pr_esik": 0.70, "clipping_esik": 0.15, "iletisim_esik_saat":
                    "takvim_gun_once": 3, "ptf_esik_tl_mwh": 0.0, "ariza_esik": 25,   # v2.519: gün, TL/MWh (0 → PTF ≤ 0; YEKDEM'de V), adet
                    "sayac_eksik_esik_saat": 24}   # v2.526 (P7b): vadesi gelip yüklenmemiş sayaç saati (adet) — ürün parametresi, mevzuat eşiği değil
 IST = ZoneInfo(PIYASA_TZ)
+# 01.01.2027 — program bildirimi kontrolünün («kgup_teslim_gecikti») saati, TEK kaynak: bildirim saati (14:00–15:30 TSİ) kapanmadan 30 dk ÖNCE.
+# Uyarı geldiğinde müşteri hâlâ bildirebilir (eski 15:35 TSİ kontrolü kapanıştan 5 dk sonraydı). Worker cron'u KGUP_KONTROL_UTC'yi,
+# kgup_teslim_baglam kapısı KGUP_KONTROL_TSI'yi okur; ikisi ayrı yazılmaz (Türkiye UTC+3 sabit).
+KGUP_KONTROL_TSI = (15, 0)
+KGUP_KONTROL_UTC = ((KGUP_KONTROL_TSI[0] - 3) % 24, KGUP_KONTROL_TSI[1])
 AYLAR = ("Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara")
 GUNLER = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
 KURAL_ETIKET = {"veri_gelmedi": "Veri gelmedi", "skill_dustu": "Tahmin doğruluğu düştü", "pr_dustu": "Performans oranı düştü",   # 29.10: «isabet» iç terim (panel dili)
@@ -97,10 +102,14 @@ def ek_alarmlar(plant: dict, baglam: dict) -> list[tuple[str, str, str]]:
                             f" (toplam {float(b.get('revizyon_toplam_fark_mwh') or 0):+.1f} MWh); ilk saat için revizyon son anı {son} (GİP kapısı + 30 dk)"))
             continue
         if ad == "kgup_teslim_gecikti":   # v2.519 (P7a, A7): tahmin yoksa kritik; tahmin var ama bildirilen dosya beyanı yoksa uyarı
+            kalan = _kgup_kalan(b)   # 01.01.2027: kontrol bildirim saati kapanmadan koşar → «kapanıyor»; saat kapandıysa (gecikmiş koşu) None → «kapandı»
             if b.get("kgup_gecikti"):
-                out.append((ad, "kritik", f"{plant.get('name', '')}: yarın için teslim penceresi (14:00–15:30) kapandı ve pencere öncesinde verilmiş tahmin yok — program dosyası üretilemedi"))
+                out.append((ad, "kritik", f"{plant.get('name', '')}: yarın için bildirim saati 15:30'da kapanıyor ({kalan}) ve şu ana kadar verilmiş tahmin yok — program önerisi hazırlanamadı" if kalan else
+                            f"{plant.get('name', '')}: yarın için teslim penceresi (14:00–15:30) kapandı ve pencere öncesinde verilmiş tahmin yok — program dosyası üretilemedi"))
             elif b.get("kgup_bildirildi") is False:
-                out.append((ad, "uyari", f"{plant.get('name', '')}: yarının program önerisi hazır ama TPYS'ye bildirdiğiniz dosya PVQuant'a yüklenmedi — bildirdiyseniz dosyayı KGÜP sayfasından yükleyin; yüklenen dosya beyanınız sayılır"))
+                out.append((ad, "uyari", f"{plant.get('name', '')}: yarının program önerisi hazır; bildirim saati 15:30'da kapanıyor ({kalan}) ve TPYS'ye bildirdiğiniz dosya PVQuant'a henüz yüklenmedi — "
+                            "henüz bildirmediyseniz 15:30'a kadar bildirin; bildirdiyseniz dosyayı KGÜP sayfasından yükleyin (yüklenen dosya beyanınız sayılır)" if kalan else
+                            f"{plant.get('name', '')}: yarının program önerisi hazır ama TPYS'ye bildirdiğiniz dosya PVQuant'a yüklenmedi — bildirdiyseniz dosyayı KGÜP sayfasından yükleyin; yüklenen dosya beyanınız sayılır"))
             continue
         if ad == "ptf_dusuk_saat":   # v2.519 (P7a, IH-011)
             saatler = b.get("ptf_dusuk_saatler") or []
@@ -169,17 +178,7 @@ def _baglam(tenant_id, plant: dict, secili: list[str]) -> dict:
     if "kgup_teslim_gecikti" in secili:
         b["kgup_gecikti"] = False
         try:
-            import pandas as _pd
-            from pvquant.services import kgup_service, dengesizlik_service
-            simdi = _pd.Timestamp.now(tz=PIYASA_TZ)
-            seg = dengesizlik_service.segment_bilgisi(plant.get("params_json"))
-            if seg.get("kgup_yukumlu") and simdi.hour * 60 + simdi.minute >= 15 * 60 + 30:
-                yarin = (simdi + _pd.Timedelta(days=1)).date()
-                _, kosu = kgup_service.kaynak_kosu_df(tenant_id, plant["id"], yarin)
-                b["kgup_gecikti"] = kosu is None
-                if kosu is not None:   # v2.519 (A7): bildirilen dosya beyanı (kgup_surum kaynak='musteri') var mı
-                    from pvquant.services import kgup_arsiv_service
-                    b["kgup_bildirildi"] = any(r.get("kaynak") == "musteri" for r in kgup_arsiv_service.listele(tenant_id, plant["id"], yarin))
+            b.update(kgup_teslim_baglam(tenant_id, plant))
         except Exception:   # noqa: BLE001
             b["kgup_gecikti"] = False
     if "dengesizlik_asimi" in secili:
@@ -187,12 +186,14 @@ def _baglam(tenant_id, plant: dict, secili: list[str]) -> dict:
             from pvquant.services import dengesizlik_service
             sim = dengesizlik_service.simulasyon(tenant_id, {"id": pid, "params_json": plant.get("params_json")}, gun=30)
             oran = (sim.get("toplam") or {}).get("gelir_oran_pct")
+            if sim.get("on_hesap"):   # K-1 (M4b, ON-03): teyitsiz 2027 tutarı uyarı eşiğine girmez — oran yalnız teyitli saatlerden; teyitli saat yoksa uyarı üretilmez
+                oran = ((sim["on_hesap"].get("kesin") or {}).get("gelir_oran_pct"))
             b["dengesizlik_gelir_orani_ay"] = (float(oran) / 100.0) if oran is not None else None
         except Exception:   # noqa: BLE001
             b["dengesizlik_gelir_orani_ay"] = None
     if "iletisim_kesintisi" in secili:
         with tenant_baglami(tenant_id) as s:
-            saat = s.execute(text("SELECT EXTRACT(EPOCH FROM (now() - max(ts_utc)))/3600 FROM scada_hourly WHERE plant_id=:p"), {"p": pid}).scalar()
+            saat = s.execute(text("SELECT EXTRACT(EPOCH FROM (now() - max(ts_utc) FILTER (WHERE ts_utc <= now())))/3600 FROM scada_hourly WHERE plant_id=:p"), {"p": pid}).scalar()
         b["son_scada_saat_once"] = round(float(saat), 1) if saat is not None else None
     if "ptf_dusuk_saat" in secili:   # v2.519 (P7a)
         try:
@@ -235,6 +236,40 @@ def _baglam(tenant_id, plant: dict, secili: list[str]) -> dict:
             b["revizyon_toplam_fark_mwh"] = r.get("toplam_fark_mwh"); b["revizyon_ilk_son"] = r.get("ilk_revizyon_son")
         except Exception:   # noqa: BLE001 — öneri hesaplanamazsa alarm düşmez
             b["revizyon_oneri_saatleri"] = []
+    return b
+
+
+def _kgup_kalan(b: dict) -> str | None:
+    """SAF: bildirim saati kapanmadıysa kalan süre metni («30 dk kaldı»; son dakikada «1 dakikadan az kaldı»); kapandıysa ya da bilgi yoksa None."""
+    k = b.get("kgup_kalan_dk")
+    if k is None:
+        return None
+    return f"{int(k)} dk kaldı" if int(k) >= 1 else "1 dakikadan az kaldı"
+
+
+def kgup_teslim_baglam(tenant_id, plant: dict, simdi=None) -> dict:
+    """«kgup_teslim_gecikti» bağlamı (01.01.2027: saat kapısı 15:30 → KGUP_KONTROL_TSI). Program yükümlülüğü olmayan santralde ve kontrol
+    saatinden önce sessizdir (yalnız `kgup_gecikti` False). Kontrol saatinden itibaren: yarın için şu ana kadar verilmiş tahmin var mı
+    (kgup_service.kaynak_kosu_df: kesim öncesi son koşu; kesim gelmediyse şu ana kadarki), bildirilen dosya beyanı var mı ve bildirim
+    saatinin kapanmasına kaç dakika kaldı. `kgup_kalan_dk` None → saat kapandı (iş gecikmeli koştu; zamanlayıcı en çok 1 saat telafi eder).
+    Pencere yeniden yazılmaz: Genel bakış ve KGÜP sayfasının okuduğu ext.turkiye.kgup.teslim_durumu."""
+    import pandas as pd
+
+    from pvquant.ext.turkiye import kgup as _kgup
+    from pvquant.services import dengesizlik_service, kgup_service
+    b: dict = {"kgup_gecikti": False}
+    t = simdi if simdi is not None else pd.Timestamp.now(tz=PIYASA_TZ)
+    t = t.tz_convert(PIYASA_TZ) if t.tz is not None else t.tz_localize(PIYASA_TZ)
+    if not dengesizlik_service.segment_bilgisi(plant.get("params_json")).get("kgup_yukumlu") or (t.hour, t.minute) < KGUP_KONTROL_TSI:
+        return b
+    pencere = _kgup.teslim_durumu(t)
+    yarin = (t + pd.Timedelta(days=1)).date()
+    _, kosu = kgup_service.kaynak_kosu_df(tenant_id, plant["id"], yarin)
+    b["kgup_gecikti"] = kosu is None
+    b["kgup_kalan_dk"] = None if pencere["durum"] == "gecikti" else int(pencere["dakika_kaldi"])
+    if kosu is not None:   # v2.519 (A7): bildirilen dosya beyanı (kgup_surum kaynak='musteri') var mı
+        from pvquant.services import kgup_arsiv_service
+        b["kgup_bildirildi"] = any(r.get("kaynak") == "musteri" for r in kgup_arsiv_service.listele(tenant_id, plant["id"], yarin))
     return b
 
 
@@ -348,17 +383,20 @@ def _kaydet_tekil(s, tid, pid, rule: str, msg: str, severity: str, plant: dict |
 SIDDET = {"bilgi": "info", "uyari": "warning", "kritik": "critical"}
 
 
-def tara(plant: dict) -> None:
-    """Worker 4. işin gövdesi — santral başına tek tarama."""
+def tara(plant: dict) -> dict:
+    """Worker 4. işin gövdesi — santral başına tek tarama. Faz 9 P9 (13.12.2026): sonuç sözlüğü döner (jobs_log boş «ok» yazmaz);
+    `tetiklenen` = bu turda değerlendirilip kayıt yoluna giden kurallar (günlük spam kilidi _kaydet_ve_gonder içinde)."""
+    tetik: list[str] = []
     tid, pid = plant["tenant_id"], plant["id"]
     with tenant_baglami(tid) as s:
         son = s.execute(text(
-            "SELECT max(ts_utc) FROM scada_hourly WHERE plant_id=:p"),
+            "SELECT max(ts_utc) FILTER (WHERE ts_utc <= now()) FROM scada_hourly WHERE plant_id=:p"),   # Paket 6 (F-15): ileri tarihli satır duran akışı gizlemez
             {"p": pid}).scalar()
         from pvquant.services.durum_sozlugu import santral_sinifi as _santral_sinifi
         if son is not None and _santral_sinifi(plant.get("params_json"))["tazelik_izlenir"]:   # Faz 0 P0-01/P0-06 (21.11): tarihsel/demo santralda veri gecikmesi üretim arızası değildir
             esik = s.execute(text("SELECT now()-interval '48 hours'")).scalar()
             if son < esik:
+                tetik.append("veri_gelmedi")
                 _kaydet_ve_gonder(s, tid, pid, "veri_gelmedi",
                     f"{plant['name']}: son SCADA verisi {son:%d.%m %H:%M} — "
                     "48 saati aştı, yükleme aksadı.", plant=plant)
@@ -370,6 +408,7 @@ def tara(plant: dict) -> None:
             ort = sum(r.mape for r in rows) / len(rows)
             son7 = [r.mape for r in rows[:7]]
             if all(m > 1.5 * ort for m in son7):
+                tetik.append("skill_dustu")
                 _kaydet_ve_gonder(s, tid, pid, "skill_dustu",
                     f"{plant['name']}: 0-24s MAPE 7 gündür 30 günlük "
                     f"ortalamanın (%{ort:.0f}) 1.5 katının üzerinde — "
@@ -382,81 +421,95 @@ def tara(plant: dict) -> None:
         baglam = _baglam(tid, plant, secili)
         with tenant_baglami(tid) as s:
             for rule, siddet, msg in ek_alarmlar(plant, baglam):
+                tetik.append(rule)
                 _kaydet_ve_gonder(s, tid, pid, rule, msg, SIDDET[siddet], plant=plant)
             if "takvim_son_tarih" in secili:   # v2.519 (P7a): olay başına tek alarm
                 for rule, siddet, msg in takvim_alarmlari(plant):
+                    tetik.append(rule)
                     _kaydet_tekil(s, tid, pid, rule, msg, SIDDET[siddet], plant=plant)
+    return {"durum": "ok", "tetiklenen": tetik, "ek_kurallar": secili, "son_scada": son.isoformat() if son is not None else None}
 
 
-def kgup_kontrol(plant: dict) -> None:
-    """29.10.2026 (F-11 N2 / 08 #7): «kgup_teslim_gecikti» kuralı yalnız 15:30 TSİ SONRASINDA anlamlıdır; gece alarm taraması
-    (04:00 UTC) bu koşulu hiç göremiyordu → kural seçili olsa da tetiklenemiyordu. Worker bu işi 12:35 UTC'de (15:35 TSİ) koşar."""
+def kgup_kontrol(plant: dict) -> dict:
+    """29.10.2026 (F-11 N2 / 08 #7): «kgup_teslim_gecikti» gece alarm taramasında (04:00 UTC) hiç tetiklenemiyordu → ayrı zamanlayıcı işi.
+    01.01.2027: iş 12:35 UTC'de (15:35 TSİ), bildirim saati kapandıktan 5 dk SONRA koşuyordu; uyarı geldiğinde müşterinin yapabileceği bir şey
+    kalmıyordu. Artık KGUP_KONTROL_UTC'de (12:00 UTC = 15:00 TSİ), kapanıştan 30 dk ÖNCE koşar. İş gecikir de kapanıştan sonraya düşerse ileti
+    «kapandı» der (kgup_teslim_baglam: `kgup_kalan_dk` None). Günde 1 spam kilidi _kaydet_ve_gonder'de."""
     if "kgup_teslim_gecikti" not in secili_kurallar(plant):
-        return
+        return {"durum": "atlandi", "neden": "kural seçili değil", "kural": "kgup_teslim_gecikti"}   # Faz 9 P9: boş «ok» yok
     tid, pid = plant["tenant_id"], plant["id"]
     baglam = _baglam(tid, plant, ["kgup_teslim_gecikti"])
+    tetik: list[str] = []
     with tenant_baglami(tid) as s:
         for rule, siddet, msg in ek_alarmlar(plant, baglam):
             if rule == "kgup_teslim_gecikti":
+                tetik.append(rule)
                 _kaydet_ve_gonder(s, tid, pid, rule, msg, SIDDET[siddet], plant=plant)
+    return {"durum": "ok", "kural": "kgup_teslim_gecikti", "tetiklenen": tetik}
 
 
-def kgup_revizyon_kontrol(plant: dict) -> None:
+def kgup_revizyon_kontrol(plant: dict) -> dict:
     """v2.507 (F-10): gün içi saatlik kontrol — «kgup_revizyon_onerisi» seçiliyse bugünün programı ile güncel beklenti kıyaslanır;
     eşik üstü ve revize edilebilir saat varsa alarm (günde 1 spam kilidi _kaydet_ve_gonder'de)."""
     if "kgup_revizyon_onerisi" not in secili_kurallar(plant):
-        return
+        return {"durum": "atlandi", "neden": "kural seçili değil", "kural": "kgup_revizyon_onerisi"}   # Faz 9 P9
     tid, pid = plant["tenant_id"], plant["id"]
     baglam = _baglam(tid, plant, ["kgup_revizyon_onerisi"])
+    tetik: list[str] = []
     with tenant_baglami(tid) as s:
         for rule, siddet, msg in ek_alarmlar(plant, baglam):
             if rule == "kgup_revizyon_onerisi":
+                tetik.append(rule)
                 _kaydet_ve_gonder(s, tid, pid, rule, msg, siddet, plant=plant)
+    return {"durum": "ok", "kural": "kgup_revizyon_onerisi", "tetiklenen": tetik}
 
 
-def _tek_kural(plant: dict, kural: str, baglam_ek: dict | None = None) -> None:
+def _tek_kural(plant: dict, kural: str, baglam_ek: dict | None = None) -> dict:
     """v2.519: tek kuralın zamanlayıcı tetiklemesi — kural seçili değilse hiç dokunmaz; spam kilidi günde 1."""
     if kural not in secili_kurallar(plant):
-        return
+        return {"durum": "atlandi", "neden": "kural seçili değil", "kural": kural}   # Faz 9 P9: boş «ok» yok
     tid, pid = plant["tenant_id"], plant["id"]
     baglam = {**_baglam(tid, plant, [kural]), **(baglam_ek or {})}
+    tetik: list[str] = []
     with tenant_baglami(tid) as s:
         for rule, siddet, msg in ek_alarmlar(plant, baglam):
             if rule == kural:
+                tetik.append(rule)
                 _kaydet_ve_gonder(s, tid, pid, rule, msg, SIDDET[siddet], plant=plant)
+    return {"durum": "ok", "kural": kural, "tetiklenen": tetik}
 
 
-def iletisim_kontrol(plant: dict) -> None:
+def iletisim_kontrol(plant: dict) -> dict:
     """v2.519 (P7a, ENV-F03): «iletişim kesintisi» kritikken günde bir taranıyordu; worker bunu her saat koşar."""
-    _tek_kural(plant, "iletisim_kesintisi")
+    return _tek_kural(plant, "iletisim_kesintisi")
 
 
-def ptf_kontrol(plant: dict) -> None:
+def ptf_kontrol(plant: dict) -> dict:
     """v2.519 (P7a, IH-011): gün öncesi PTF işi (14:35 TSİ) bittikten sonra 14:40'ta — yarının düşük fiyat saatleri."""
-    _tek_kural(plant, "ptf_dusuk_saat")
+    return _tek_kural(plant, "ptf_dusuk_saat")
 
 
-def hatirlatma(plant: dict, tur: str, bugun: date | None = None) -> None:
+def hatirlatma(plant: dict, tur: str, bugun: date | None = None) -> dict:
     """v2.519 (P7a, IH-031/IH-032): iş günü hatırlatması — teminat 10:15 TSİ, avans 14:45 TSİ; yalnız lisanslı segment."""
     from pvquant.ext.turkiye import takvim as tk
     from pvquant.services import dengesizlik_service
     kural = f"{tur}_hatirlatma"
     if kural not in secili_kurallar(plant):
-        return
+        return {"durum": "atlandi", "neden": "kural seçili değil", "kural": kural}   # Faz 9 P9: boş «ok» yok
     g = bugun or datetime.now(IST).date()
     if not tk.is_gunu(g):
-        return
+        return {"durum": "atlandi", "neden": "iş günü değil", "kural": kural, "gun": g.isoformat()}
     if dengesizlik_service.segment_bilgisi(plant.get("params_json")).get("segment") not in tk.LISANSLI:
-        return
-    _tek_kural(plant, kural, {"hatirlatma": kural})
+        return {"durum": "atlandi", "neden": "lisanssız segment", "kural": kural}
+    return _tek_kural(plant, kural, {"hatirlatma": kural})
 
 
-def hatirlatma_teminat(plant: dict) -> None:
-    hatirlatma(plant, "teminat")
+def hatirlatma_teminat(plant: dict) -> dict:
+    return hatirlatma(plant, "teminat")
 
 
-def hatirlatma_avans(plant: dict) -> None:
-    hatirlatma(plant, "avans")
+def hatirlatma_avans(plant: dict) -> dict:
+    return hatirlatma(plant, "avans")
 
 
 def listele(tenant_id, plant_id, n: int = 20):
@@ -496,11 +549,40 @@ def ata(tenant_id, plant_id, alarm_id, kime) -> bool:
     return n > 0
 
 
-def kullanicilar(tenant_id) -> list[dict]:
-    """v2.265: atama listesi — kiracının kullanıcıları (users tablosu RLS dışı; tenant süzgeci açıkça)."""
+# YH-033 (28.12.2026; sahip kararı: ekip listesi izleyiciye kapalı, KVKK): izleyici rolü ekip üyelerinin e-postasını hiçbir yoldan görmez.
+EKIP_UYESI = "ekip üyesi"
+EKIP_ROLLERI = ("editor", "admin")   # ekip listesini ve alarm kayıtlarındaki kişileri gören roller
+
+
+def ekibi_gorur(rol) -> bool:
+    return rol in EKIP_ROLLERI
+
+
+def kisileri_gizle(alarmlar: list[dict]) -> list[dict]:
+    """Alarm kayıtlarındaki okuyan / atanan kişiyi gizler: e-posta yerine «ekip üyesi», kullanıcı kimliği boş. Okundu ve atandı bilgisi
+    (olgu) kalır; kimin yaptığı kalkar. Girdi değiştirilmez."""
+    return [{**a, "okuyan": EKIP_UYESI if a.get("okuyan") else a.get("okuyan"),
+             "atanan": EKIP_UYESI if (a.get("atanan") or a.get("atanan_id")) else a.get("atanan"), "atanan_id": None} for a in alarmlar]
+
+
+def alicilari_gizle(ayar: dict) -> dict:
+    """Ayar yanıtındaki alıcı ADRESLERİNİ gizler (izleyici rolü): `alicilar` / `varsayilan_alicilar` listeleri boş döner, yerine yalnız
+    SAYILAR (`alici_sayisi`, `varsayilan_alici_sayisi`) ve `alicilar_gizli` işareti gelir. Alan adları ve türleri aynıdır (geriye uyum:
+    listeler yine liste); yanıtta olmayan alan eklenmez. Zamanlanmış rapor gönderimi ve alarm kuralları ayarında kullanılır."""
+    out = {**ayar, "alicilar_gizli": True}
+    for alan, sayi in (("alicilar", "alici_sayisi"), ("varsayilan_alicilar", "varsayilan_alici_sayisi")):
+        if alan in ayar:
+            out[sayi] = len(ayar.get(alan) or [])
+            out[alan] = []
+    return out
+
+
+def kullanicilar(tenant_id, yalniz_aktif: bool = False) -> list[dict]:
+    """v2.265: atama listesi — kiracının kullanıcıları (users tablosu RLS dışı; tenant süzgeci açıkça). `yalniz_aktif` (Duet R4-2, 29.12.2026):
+    pasife alınmış (ve durumu boş) kullanıcıları dışarıda bırakır; zamanlanmış raporun TL alıcı ayrımı bununla çağırır. Yanıt alanları aynıdır."""
     with tenant_baglami(tenant_id) as s:
-        rows = s.execute(text("SELECT id, email, role FROM users WHERE tenant_id=:t ORDER BY email"), {"t": tenant_id}).fetchall()
-    return [{"id": str(r.id), "email": r.email, "rol": r.role} for r in rows]
+        rows = s.execute(text("SELECT id, email, role, aktif FROM users WHERE tenant_id=:t ORDER BY email"), {"t": tenant_id}).fetchall()
+    return [{"id": str(r.id), "email": r.email, "rol": r.role} for r in rows if r.aktif or not yalniz_aktif]
 
 
 def deneme_alicilari(plant: dict, alicilar: list[str] | None) -> list[str]:

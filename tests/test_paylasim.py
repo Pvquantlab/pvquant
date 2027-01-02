@@ -13,11 +13,12 @@ def test_paylas_dogrulama(monkeypatch):
         ps.paylas("t1", "u1", {"id": "p"}, "a@b.c", ["scada:yaz"], None, None)   # kapsam dışı izin
     with pytest.raises(ValueError, match="izinler"):
         ps.paylas("t1", "u1", {"id": "p"}, "a@b.c", [], None, None)              # boş izin
+    # Sıra 06 (01.01.2027): «adres kayıtlı değil» ile «adres kendi kuruluşunuzda» AYRIŞMAZ — tek jenerik ret (ayrıntı: test_kvkk_sira06.py)
     monkeypatch.setattr(ps, "hedef_bul", lambda e: None)
-    with pytest.raises(ValueError, match="bulunamadı"):
+    with pytest.raises(ValueError, match="paylaşım kurulamadı"):
         ps.paylas("t1", "u1", {"id": "p"}, "yok@b.c", ["tahmin:oku"], None, None)
-    monkeypatch.setattr(ps, "hedef_bul", lambda e: {"tenant_id": "t1", "kurulus": "Kendi"})
-    with pytest.raises(ValueError, match="kendi"):
+    monkeypatch.setattr(ps, "hedef_bul", lambda e: {"tenant_id": "t1"})
+    with pytest.raises(ValueError, match="paylaşım kurulamadı"):
         ps.paylas("t1", "u1", {"id": "p"}, "ben@b.c", ["tahmin:oku"], None, None)
 
 

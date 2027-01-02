@@ -47,15 +47,28 @@ http.createServer((req, res) => {
   if (yol === "/v1/yonetim/iki-adim/baslat") return yanit(200, { secret: "JBSWY3DPEHPK3PXP7F2A6RT4Q5XZ", otpauth_uri: "otpauth://totp/PVQuant%20Platform:sahip%40pvquant.com?secret=JBSWY3DPEHPK3PXP3PXP&issuer=PVQuant%20Platform" });
   if (yol === "/v1/yonetim/iki-adim/dogrula") return yanit(200, { tamam: true });
   const KIRACILAR = [
-    { id: "19bf0a66-39dc-42e5-a9bb-269466de3f7a", ad: "Meridyen Enerji", plan: "pilot", durum: "active", olusturma: "2026-07-12T09:00:00Z", guncelleme: null, notlar: "Referans kiracı.", santral: 1, kurulu_guc_kwp: 4514, kullanici: 2, son_giris: "2026-10-24T18:10:00Z" },
-    { id: "e190f269-637e-4459-af54-27a7e08095c7", ad: "Deneme Lab", plan: "pilot", durum: "active", olusturma: "2026-09-02T14:20:00Z", guncelleme: "2026-10-24T20:00:00Z", notlar: null, santral: 5, kurulu_guc_kwp: 328732, kullanici: 1, son_giris: "2026-10-24T20:15:00Z" },
-    { id: "7c1d2e3f-0000-4000-8000-000000000003", ad: "Askıdaki Enerji", plan: "standart", durum: "suspended", olusturma: "2026-08-15T10:00:00Z", guncelleme: "2026-10-20T09:00:00Z", notlar: "Ödeme bekleniyor.", santral: 2, kurulu_guc_kwp: 12000, kullanici: 0, son_giris: "2026-10-01T07:30:00Z" }];
+    { id: "19bf0a66-39dc-42e5-a9bb-269466de3f7a", ad: "Meridyen Enerji", plan: "pilot", durum: "active", olusturma: "2026-07-12T09:00:00Z", guncelleme: null, notlar: "Referans kiracı.", santral: 1, kurulu_guc_kwp: 4514, kullanici: 2, son_giris: "2026-10-24T18:10:00Z", abonelik_durum: "sona_erdi", abonelik_etiketi: "Sona erdi", abonelik_bitis: "2026-11-21" },
+    { id: "e190f269-637e-4459-af54-27a7e08095c7", ad: "Deneme Lab", plan: "pilot", durum: "active", olusturma: "2026-09-02T14:20:00Z", guncelleme: "2026-10-24T20:00:00Z", notlar: null, santral: 5, kurulu_guc_kwp: 328732, kullanici: 1, son_giris: "2026-10-24T20:15:00Z", abonelik_durum: "pilot", abonelik_etiketi: "Pilot", abonelik_bitis: "2026-12-25" },
+    { id: "7c1d2e3f-0000-4000-8000-000000000003", ad: "Askıdaki Enerji", plan: "standart", durum: "suspended", olusturma: "2026-08-15T10:00:00Z", guncelleme: "2026-10-20T09:00:00Z", notlar: "Ödeme bekleniyor.", santral: 2, kurulu_guc_kwp: 12000, kullanici: 0, son_giris: "2026-10-01T07:30:00Z", abonelik_durum: "askida", abonelik_etiketi: "Askıda", abonelik_bitis: null }];
+  // PR #152 (P0 26.12.2026): kiracı detayında santral türü / veri türü, künye özeti ve AC sınırı. Beş satır beş ayrı durumu gösterir: belgeli künye +
+  // AC sınırı · AC sınırı künyeden (plants.ac_limit_kw boş) · EPİAŞ doğrulamalı kamu referansı · beyansız tür + künye yok · muaf, yalnız beyan.
+  // Etiketler durum_sozlugu.SANTRAL_TURLERI / VERI_TURLERI, kodlar santral_kunye_service (LISANS_DURUMLARI, KAYNAKLAR, DOGRULAMALAR).
+  const sinif = (st, vt, beyan = true) => { const ek = beyan ? "" : " (tür beyan edilmedi — varsayılan)";
+    const ST = { operasyonel: "operasyonel santral", sanal_test: "sanal test santralı (geliştirme)", kamu_referans: "kamu referans kaydı (kamuya açık gerçek santral verisi; müşteri santrali değil)" };
+    const VT = { canli: "canlı ölçüm", tarihsel_arsiv: "tarihsel arşiv verisi", sentetik: "sentetik veri", yok: "ölçüm verisi yok" };
+    return { santral_turu: st, veri_turu: vt, santral_turu_etiketi: ST[st] + ek, veri_turu_etiketi: VT[vt] + ek, tazelik_izlenir: st !== "sanal_test", beyan_edildi: beyan }; };
+  const SANTRAL_EK = {
+    a1: { ac_limit_kw: 12500, sinif: sinif("operasyonel", "canli"), kunye: { ac_kw: 12500, dc_kwp: 15230, lisans_durumu: "lisansli", devreye_alma_tarihi: "2021-06-30", dogrulama: "belgeli", kaynak: "belge", gecerli_bas: "2021-06-30" } },
+    a2: { ac_limit_kw: null, sinif: sinif("sanal_test", "yok"), kunye: { ac_kw: 800, dc_kwp: 1000, lisans_durumu: null, devreye_alma_tarihi: null, dogrulama: "beyan", kaynak: "goc", gecerli_bas: "2000-01-01" } },
+    a3: { ac_limit_kw: 200000, sinif: sinif("kamu_referans", "canli"), kunye: { ac_kw: 200000, dc_kwp: 260000, lisans_durumu: "lisansli", devreye_alma_tarihi: "2020-09-18", dogrulama: "dogrulandi", kaynak: "epias", gecerli_bas: "2020-09-18" } },
+    a4: { ac_limit_kw: null, sinif: sinif("operasyonel", "canli", false), kunye: null },
+    a5: { ac_limit_kw: 2, sinif: sinif("sanal_test", "tarihsel_arsiv"), kunye: { ac_kw: null, dc_kwp: 2, lisans_durumu: "muaf", devreye_alma_tarihi: null, dogrulama: "beyan", kaynak: "beyan", gecerli_bas: "2026-09-02" } } };
   if (yol === "/v1/yonetim/kiracilar" && req.method === "GET") return yanit(200, { kiracilar: KIRACILAR });
   if (yol === "/v1/yonetim/kiracilar" && req.method === "POST") return yanit(201, { tenant_id: "yeni-1", user_id: "u-yeni", davet_gonderildi: false, davet_baglantisi: "https://pvquant.com/parola-yenile?jeton=ORNEK-JETON-DEGERI-UZUN-UZUN" });
   if (/^\/v1\/yonetim\/kiracilar\/[^/]+$/.test(yol) && req.method === "GET") { const k = KIRACILAR[1]; return yanit(200, { ...k, kullanicilar: [
       { id: "u1", email: "deneme@example.com", rol: "admin", aktif: true, totp_aktif: true, son_giris: "2026-10-24T20:15:00Z", olusturma: "2026-09-02T14:20:00Z" },
       { id: "u2", email: "izleyici@example.com", rol: "viewer", aktif: false, totp_aktif: false, son_giris: null, olusturma: "2026-09-10T10:00:00Z" }],
-    santraller: PORTFOY.santraller.map((s, i) => ({ id: s.id, ad: s.ad, kapasite_kwp: s.kapasite_kwp, tz: s.tz, arsivli: false, olusturma: "2026-09-02T14:30:00Z", son_scada: s.son_olcum, son_kosu: s.son_kosu, segment: i === 0 ? "lisansli_serbest" : null, uevcb: i === 0 ? "40X000000000123A" : null, kgup_yukumlu: i === 0 ? true : null })) }); }
+    santraller: PORTFOY.santraller.map((s, i) => ({ id: s.id, ad: s.ad, kapasite_kwp: s.kapasite_kwp, tz: s.tz, arsivli: false, olusturma: "2026-09-02T14:30:00Z", son_scada: s.son_olcum, son_kosu: s.son_kosu, segment: i === 0 ? "lisansli_serbest" : null, uevcb: i === 0 ? "40X000000000123A" : null, kgup_yukumlu: i === 0 ? true : null, ...SANTRAL_EK[s.id] })) }); }
   if (/^\/v1\/yonetim\/kiracilar\/[^/]+$/.test(yol) && req.method === "PUT") return yanit(200, { tamam: true, eski: {}, yeni: {} });
   if (yol === "/v1/yonetim/kullanicilar" && req.method === "GET") return yanit(200, { kullanicilar: [
       { id: "u1", email: "deneme@example.com", rol: "admin", aktif: true, totp_aktif: true, son_giris: "2026-10-24T20:15:00Z", olusturma: "2026-09-02T14:20:00Z", tenant_id: KIRACILAR[1].id, firma: "Deneme Lab" },

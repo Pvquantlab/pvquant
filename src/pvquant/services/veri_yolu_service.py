@@ -71,7 +71,7 @@ BAGLANTI_DURUM_ETIKET = {"yapilandirilmadi": "bağlantı yapılandırılmadı", 
                          "sinanmadi": "yapılandırıldı, bağlantı sınanmadı", "sinama_ok": "bağlantı sınaması başarılı, veri çekişi yok",
                          "tcp_ok": "TCP bağlantısı açıldı; IEC 104 sınanmadı, veri çekişi yok", "cekis_acik": "düzenli veri çekişi açık, ilk veri bekleniyor",
                          "sinama_basarisiz": "bağlantı sınaması başarısız", "kimlik_hatasi": "kimlik doğrulanamadı", "desteklenmiyor": "bu sağlayıcı/protokol için bağlantı yok", "veri_akisi": "veri alınıyor",
-                         "veri_akisi_toplayici": "veri saha toplayıcısından alınıyor (sunucu çekişi değil)"}   # v2.640
+                         "veri_akisi_toplayici": "veri, saha veri toplayıcısından alınıyor (sunucu çekişi değil)"}   # v2.640
 TAZELIK_ETIKET = {"guncel": "güncel", "gecikmis": "gecikmiş", "yok": "veri gelmedi", "dosya": "dosya yüklemesi", "dosya_eski": "yükleme 30 günden eski"}
 ASAMA_ETIKET = {"secildi": "hedef seçildi", "ayar": "bağlantı ayarı girildi", "sinama": "bağlantı sınaması başarılı", "cekis": "düzenli veri çekişi açık", "akis": "veri alınıyor"}
 NOT = ("Dosya kaynakları (SCADA, sayaç) geçmişe dönük çalışır: veri, yüklediğiniz güne kadar gelir; sürekli bağlantı değildir. EPİAŞ Şeffaflık bağlantısı "

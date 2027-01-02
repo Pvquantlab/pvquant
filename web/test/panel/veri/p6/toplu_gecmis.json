@@ -1,0 +1,85 @@
+{
+ "_http": 200,
+ "govde": {
+  "alanlar": [
+   {
+    "ad": "Kuruluş kodu",
+    "kod": "kurulus",
+    "zorunlu": true
+   },
+   {
+    "ad": "Portföy",
+    "kod": "portfoy",
+    "zorunlu": true
+   },
+   {
+    "ad": "Piyasa katılımcısı kodu",
+    "kod": "katilimci",
+    "zorunlu": true
+   },
+   {
+    "ad": "Santral kodu ya da PVQuant kimliği",
+    "kod": "santral",
+    "zorunlu": true
+   },
+   {
+    "ad": "UEVÇB kodu",
+    "kod": "uevcb",
+    "zorunlu": true
+   },
+   {
+    "ad": "Kurulu güç (MW, AC)",
+    "kod": "ac_mw",
+    "zorunlu": true
+   },
+   {
+    "ad": "Üyelik başlangıcı (YYYY-AA-GG)",
+    "kod": "baslangic",
+    "zorunlu": true
+   },
+   {
+    "ad": "Üyelik bitişi (YYYY-AA-GG, bu gün dâhil değil)",
+    "kod": "bitis_haric",
+    "zorunlu": true
+   },
+   {
+    "ad": "Enlem (yalnız yeni santral kaydı için)",
+    "kod": "enlem",
+    "zorunlu": false
+   },
+   {
+    "ad": "Boylam (yalnız yeni santral kaydı için)",
+    "kod": "boylam",
+    "zorunlu": false
+   },
+   {
+    "ad": "Santral adı (yalnız yeni santral kaydı için)",
+    "kod": "santral_adi",
+    "zorunlu": false
+   },
+   {
+    "ad": "Kurulu güç (kWp, DC; yalnız yeni santral kaydı için)",
+    "kod": "dc_kwp",
+    "zorunlu": false
+   }
+  ],
+  "gecmis": [
+   {
+    "dosya_adi": "duzeltilmis.csv",
+    "dosya_sha256": "a97a52b539df2fea0cc9d51ff1199928cfee70162c172a62255952dfe52706b9",
+    "durum": "onaylandi",
+    "id": "086f0a7d-fe73-4b0d-b07e-dcd0b77ae961",
+    "onay_zamani": "2026-12-23T08:22:13.693607+00:00",
+    "satir": 2,
+    "yazilan_uyelik": 2
+   }
+  ],
+  "not": "Kodlar metindir; baştaki sıfırlar korunur. Santral ad ile eşlenmez: açık eşleme, PVQuant kimliği ya da birebir UEVÇB kodu gerekir.",
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+  "sinirlar": {
+   "dosya_mb": 2,
+   "satir": 5000,
+   "sutun": 40
+  }
+ }
+}

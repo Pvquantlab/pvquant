@@ -2362,3 +2362,15 @@ pilot bitişleri 21–23.11, aylık iklim/kalibrasyon işlerinin 1.11 hataları)
 **Geri dönüş:** dağıtım öncesi koşan v2.671 web imajı `pvquant-web:v2671` (3841f0e4027b) etiketiyle sabitlendi → `docker tag pvquant-web:v2671 pvquant-web:latest && docker compose up -d --no-build web`.
 
 **Durum: CANLI web v2.672 (b86d106), api/worker v2.669 (ee126c5).** Mod C servis edilmedi (forecast_runs mode C = 0). Gözlem (web dışı, ayrı inceleme): 01.12 03:00 UTC aylık kalibrasyon Karapınar RT-2579 için `calibrations.mode = C` kaydı üretti (worker: «Hibrit eğitim başarısız — fiziğe düşülüyor»); servis edilen koşular A, bekçi fail-closed. Aralık protokolü yeniden yürürlükte.
+
+## v2.673 (01.12.2026): üst şerit — kalibrasyon uygunluğu ≠ servis edilen tahmin modu — CANLI yalnız web
+
+**Ne:** PR #56 (`3f22911`, `hotfix-v2673-etiket 8837aeb`) → `dagitim.yml` run 46680712382 (`onayli_sha`, `imajlar=web`) 01.12 18:34–18:36 TSİ. `web/src/lib/modEtiketi.ts` (saf): kalibrasyon ifadesi özet `mode`'dan («kalibrasyon C'ye uygun (hibrit)» / «B (kalibre fizik)» / «yok»); servis ifadesi yalnız aynı santralın (`plant_id` eşleşen) geçerli/taze tahmin yanıtından («servis edilen tahmin: Mod B · kalibre fizik»; > 36 sa «eski»; mod null «bilinmiyor»; yanıt yoksa satır yok); kalibrasyon C ∧ servis ≠ C → «Mod C servis edilmiyor». `client.ts` `bellekten.servisModu` + `tahminDinle` (yeni istek yok); `Kabuk.tsx` «model Hibrit, Mod C» kaldırıldı. Yalnız web konteyneri yeniden yaratıldı (359f3f3c010f → 03484f411940); api/worker ee126c5 değişmedi.
+
+**Neden:** 01.12 incelemesi — `summary.mode` aktif kalibrasyon kaydının modu (Karapınar C) iken servis edilen tahmin B (`geri_dusus=mod_c_kapali`); üst şerit «model Hibrit, Mod C» ↔ dipnot «Son tahmin Mod B» çelişiyordu. API sözleşmesi değişmedi; api tarafı (`servis_mod`/`geri_dusus`/`mod_c_aktif`, tahmin serisine `hours_gecmis`) Ocak notunda.
+
+**Kanıt:** 6 yeni test (A/B/C, yanıt yok, bayat, geçersiz damga, bilinmeyen, santral geçişi); web 241/241; tsc ✓; build ✓; oxlint 26 (değişmedi; dil bekçisi ✓). QA: C/B, C/C, B/B, yok/A, C/yok × açık/koyu; santral geçişi 3 s gecikmeli yanıtla sızıntısız. CI PR run 46676293643 ve main 46678571543 yeşil. Canlı 18:47: Karapınar (summary C, forecast B 15:45 UTC) → «kalibrasyon C'ye uygun (hibrit) · servis edilen tahmin: Mod B · kalibre fizik · Mod C servis edilmiyor», dipnot «Mod B»; Format Lab (summary null, forecast A) → «kalibrasyon yok · servis edilen tahmin: Mod A · fiziksel model (kalibrasyonsuz)»; iki tema; konsol temiz. `~/Desktop/PVQuant-P0-Gorsel-Denetim/03_Fable_Denetim_Raporu/HOTFIX_v2673_2026-12-01.md` + `10_Canli_v2673/`.
+
+**Geri dönüş:** `pvquant-web:v2672` (359f3f3c010f) → `docker tag pvquant-web:v2672 pvquant-web:latest && docker compose up -d --no-build web`.
+
+**Durum: CANLI web v2.673 (3f22911), api/worker v2.669 (ee126c5).** Mod C servis edilmedi (`forecast_runs` C = 0). Aralık protokolü yeniden yürürlükte; api/worker dağıtımı (Mod C gölge commit'leri dahil) ayrı kapı.

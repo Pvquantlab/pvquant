@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { TAHMIN_UFKU_GUN, UFUK_BANT } from "./ufuk";
 import { Meta } from "../../lib/Meta";
+import { CAGRI } from "./eylem";
 import { hatiYenidenOlc, heroBekle, heroHazirOldu, levhalarBittiAbone, posterYavasMi, yavasKararKayittan } from "./heroHazir";
 import { keskinGLGerekli, keskinGLKur, keskinYazilimKayitli } from "./keskinGL";
 import santral1440 from "./varlik/santral-1440.mp4";
@@ -169,14 +171,14 @@ export function Hero({ kabuk = false }: { kabuk?: boolean } = {}) {
       </div>
       <div className="vt-kap vt-hero__ic">
         <div className="vt-hero__sol">
-          <h1 className="vt-h1 vt-hero__baslik" id="vt-hero-baslik"><span className="vt-h1__vurgu">Güneş santraliniz için</span> saatlik üretim tahmini ve günlük doğruluk karnesi.</h1>
-          <p className="vt-giris vt-hero__giris">PVQuant, santralinizin saat saat ne üreteceğini 15 gün öncesinden söyler ve her saate bir iyimser–kötümser aralık ekler. Üretim programınız (KGÜP) teslim saatinden önce hazır olur; uzlaştırma kalemlerini (dengesizlik tutarı ve KGÜP sapması) yürürlükteki kuralla ayrı ayrı izlersiniz. Her tahmin, <a className="vt-bag vt-bag--metin" href="#karne">ertesi gün gerçekleşen üretimle karşılaştırılır</a>.</p>
+          <h1 className="vt-h1 vt-hero__baslik" id="vt-hero-baslik"><span className="vt-h1__vurgu">Tek santralden DSG ve toplayıcı portföyüne</span> saatlik üretim tahmini ve doğruluk karnesi.</h1>
+          <p className="vt-giris vt-hero__giris">PVQuant, her güneş santralinin saat saat ne üreteceğini {TAHMIN_UFKU_GUN} güne dek önceden söyler ve {UFUK_BANT} için her saate bir iyimser–kötümser aralık ekler. Aynı tahmin DSG ve toplayıcı portföyünde toplu üretim programına (KGÜP), üye dağılımına ve yürürlükteki kuralla hesaplanan uzlaştırma kalemlerine dönüşür; 2027 kuralları tarihiyle işler. Her tahmin, <a className="vt-bag vt-bag--metin" href="#karne">ertesi gün gerçekleşen üretimle karşılaştırılır</a>.</p>
           <div className="vt-eylemler vt-hero__eylem">
-            <a className="vt-dugme vt-dugme--dolu vt-dugme--ok vt-dugme--buyuk" href="#basla">Karnenizi başlatın</a>
+            <a className="vt-dugme vt-dugme--dolu vt-dugme--ok vt-dugme--buyuk" href="#basla">{CAGRI}</a>
             <a className="vt-dugme vt-dugme--gece-cizgi vt-dugme--buyuk" href="/yontem#para">Uzlaştırma kalemleri nasıl hesaplanır</a>
             {/* 29.10 (04 §2): dürüst daraltma — «Kimin için» künyesi; 09.11 (P6 kararı (i), K-02): tek tesisli lisanssız sahibi ayrıca adreslenmez, lisanssız santraller yalnız toplayıcı portföyü üzerinden kapsanır */}
-            <p className="vt-hero__kimin"><span className="vt-hero__kimin-et">Kimin için</span><Meta items={["lisanslı GES sahipleri", "DSG ve enerji ticareti masaları", "toplayıcı ve görevli tedarik portföyleri", "lisanssız santraller toplayıcı portföyü üzerinden"]} /></p>
-            <p className="vt-hero__mikro"><Meta items={["başvuru", "kurulumu biz yaparız", "piyasa kimliği olan lisanslı santralde veri yüklemeniz gerekmez", "doğruluk karneniz ilk günden birikmeye başlar"]} /></p>
+            <p className="vt-hero__kimin"><span className="vt-hero__kimin-et">Kimin için</span><Meta items={["toplayıcılar ve DSG'ler", "enerji ticareti masaları", "lisanslı GES sahipleri", "lisanssız santraller toplayıcı portföyü üzerinden"]} /></p>
+            <p className="vt-hero__mikro"><Meta items={["pilot ve demo başvurusu", "kurulumu biz yaparız", "piyasa kurum şifreniz istenmez", "doğruluk karnesi ilk günden birikmeye başlar"]} /></p>
           </div>
         </div>
       </div>

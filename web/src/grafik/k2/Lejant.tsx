@@ -3,7 +3,7 @@
 import { NBSP, yuzde } from "./saf/bicim";
 import type { Kapsama } from "./saf/kapsama";
 
-export type LejantOgesi = { k: "p50" | "p50g" | "olc" | "bant" | "bantDis" | "bantIc" | "bos" | "art" | "p50k" | "nok" | "bantK" | "p50s" | "olcs" | "nokta" | "p50gs" | "icTek" | "sutunP50" | "sutunOlc" | "sutunKalan" | "biyik" | "gecmisP50" | "kismiOlc" | "sifir"; uzun: string; kisa: string };
+export type LejantOgesi = { k: "gecmisOlcumsuz" | "p50" | "p50g" | "olc" | "bant" | "bantDis" | "bantIc" | "bos" | "art" | "p50k" | "nok" | "bantK" | "p50s" | "olcs" | "nokta" | "p50gs" | "icTek" | "sutunP50" | "sutunOlc" | "sutunKalan" | "biyik" | "gecmisP50" | "kismiOlc" | "sifir"; uzun: string; kisa: string };
 
 const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
   switch (k) {
@@ -24,6 +24,7 @@ const Ornek = ({ k }: { k: LejantOgesi["k"] }) => {
     case "icTek": return <svg width={22} height={12}><rect className="b-ic" x={0} y={0} width={22} height={12} /></svg>;
     case "sutunP50": return <svg width={12} height={12}><rect className="s-sutun-p50" x={1} y={0} width={10} height={12} /></svg>;
     case "sutunOlc": return <svg width={12} height={12}><rect className="s-sutun-olc" x={1} y={0} width={10} height={12} /></svg>;
+    case "gecmisOlcumsuz": return <svg width={12} height={12}><defs><pattern id="k2s-go-desen-l" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect className="s-go-zemin" width={6} height={6} /><line className="s-go-cizgi" x1={0} y1={0} x2={0} y2={6} strokeWidth={1.5} /></pattern></defs><rect className="s-gecmis-olcumsuz" x={1.5} y={0.5} width={9} height={11} /></svg>;
     case "sutunKalan": return <svg width={12} height={12}><rect className="s-sutun-kalan" x={1.5} y={0.5} width={9} height={11} /></svg>;
     case "biyik": return <svg width={12} height={12}><line className="s-biyik" x1={6.5} x2={6.5} y1={0} y2={12} /><line className="s-biyik" x1={2} x2={11} y1={0.5} y2={0.5} /><line className="s-biyik" x1={2} x2={11} y1={11.5} y2={11.5} /><line className="s-biyik-ic" x1={6.5} x2={6.5} y1={3} y2={9} /></svg>;
     case "gecmisP50": return <svg width={16} height={10}><line className="s-gecmis-p50" x1={0} x2={16} y1={5.5} y2={5.5} /></svg>;

@@ -1,0 +1,6 @@
+{
+ "_http": 422,
+ "govde": {
+  "detail": "Topluluk kodu kendi alt birimi olamaz."
+ }
+}

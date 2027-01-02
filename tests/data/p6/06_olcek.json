@@ -1,0 +1,34 @@
+{
+  "tur": "sentetik_deney_tasarimi",
+  "tohum": 6221226,
+  "santral_sayilari": [
+    1,
+    10,
+    50,
+    100,
+    250,
+    500
+  ],
+  "gecmis_gun": 60,
+  "ileri_saat": 24,
+  "sure_dk": 60,
+  "ornekler": [
+    "tam",
+    "kismi",
+    "yetki_iptali",
+    "revizyon",
+    "portfoysuz_kontrol"
+  ],
+  "olcumler": [
+    "soguk_ms",
+    "sicak_ms",
+    "sql_adedi",
+    "tepe_bellek_mib",
+    "yanit_bayt",
+    "n",
+    "p50_ms",
+    "p95_ms",
+    "hata_adedi",
+    "sayisal_fark"
+  ]
+}

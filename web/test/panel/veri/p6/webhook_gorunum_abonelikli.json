@@ -1,0 +1,48 @@
+{
+ "_http": 200,
+ "govde": {
+  "abonelikler": [
+   {
+    "aktif": true,
+    "hedef_aktif": true,
+    "id": "df6345f9-cb99-41ec-bb52-642c4ff4939f",
+    "kapanma_zamani": null,
+    "olaylar": [
+     "portfoy.uyari"
+    ],
+    "olusturma_zamani": "2026-12-23T08:22:18.262254+00:00",
+    "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+    "url": "https://ornek-sentetik.invalid/kanca",
+    "webhook_id": "87fc776f-a080-484c-a464-1fc9c5645d84"
+   }
+  ],
+  "azami_deneme": 4,
+  "bekleme_dk": [
+   1,
+   5,
+   30
+  ],
+  "govde_ornegi": {
+   "baglanti": "/portfoyler?portfoy=30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "olay_kimligi": "00000000-0000-0000-0000-000000000000",
+   "portfoy_kimligi": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "surum": 1,
+   "tur": "portfoy.uyari",
+   "zaman": "2027-01-01T00:00:00+00:00"
+  },
+  "govde_surumu": 1,
+  "not": "Gövdede güç (MW), santral adı, üye, sözleşme ve tutar yoktur; bağlantı oturum açmayı gerektirir ve anahtar taşımaz. Teslimde abonelik ve erişim izni yeniden denetlenir. Eski santral ve genel abonelikler portföy olayı almaz.",
+  "olaylar": [
+   {
+    "ad": "Portföy uyarısı",
+    "kod": "portfoy.uyari"
+   },
+   {
+    "ad": "Portföy sonucu",
+    "kod": "portfoy.sonuc"
+   }
+  ],
+  "tasiyici_acik": false,
+  "teslimler": []
+ }
+}

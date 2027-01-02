@@ -917,7 +917,7 @@
 }
 /* gece bölümünün dibinde ilkeler satırı (altbilgiden öne taşındı; Ö8) */
 .vt-karne__ilkeler { margin-top: 18px; color: var(--vt-gece-ikincil); }
-/* 320px: «Karnenizi başlatın» düğmesi üst çubuğu 4px taşırıyordu; dar ekranda dolgu kısılır */
+/* 320px: birincil çağrı düğmesi üst çubuğu 4px taşırıyordu; dar ekranda dolgu kısılır */
 @media (max-width: 359px) {
   .vt-ust .vt-dugme { padding-inline: 8px; font-size: 13px; }
   .vt-ust__ic { gap: 2px; }
@@ -2045,4 +2045,142 @@
   .vt-hero--video .vt-hero__kimin, .vt-hero--video .vt-hero__mikro { max-width: none; border-radius: 14px; padding: 10px 14px; text-align: center; background: rgba(11, 14, 21, .8); }
   .vt-hero--video .vt-hero__kimin { justify-content: center; }
   .vt-hero--video .vt-hero__mikro .meta { justify-content: center; }
+}
+
+/* ═══ MKT01 KATMANI (24.12.2026) — tasarım birliği: üç renk, düz düğme, 2×2 form ═══
+   Ürün sahibi kararı (24.12.2026, toplayıcı ve DSG pilot lansmanı öncesi). Bu blok dosyanın SONUNDA kalır ve üstteki her
+   katmanı ezer; 13.10 «Jua katmanı»ndan üç kalıbı BİLEREK geri alır:
+     1) birincil düğmenin bulanık gradyan halesi (::before) kalktı — düğme sistemi tek: açık zeminde düz lacivert, koyu zeminde
+        düz beyaz; hover yalnız zemin tonu değiştirir, bulanık gölge yok;
+     2) lavanta ve camgöbeği ışıkları ile ahududu eylem rengi kalktı — palet üç renk: koyu lacivert + gök mavisi + amber;
+        amber sözleşmesi DEĞİŞMEDİ (yalnız gerçekleşen üretim), bu yüzden vurgu rengi olarak kullanılmaz;
+     3) krem bant (#FEF0E6) nötr buza döndü (15.10'dan beri «Dört adım»ın zemini olan #EEF3FA).
+   Yeni renk icat edilmedi: lacivert = --vt-ust-murekkep, gök = --vt-jua-gok, açık zeminde vurgu mavisi = panelin
+   --chart-p50-strong değeri (#1B4F8F). Bu katman amber KULLANMAZ.
+   MKT01 v2 (ürün sahibi kararı): koyu lacivert teknik şema levhaları (Sema.tsx) geri alındı — on dört Storyset PNG levhası ve
+   Levha yükleme sıralaması korunur; «Toplayıcı ve DSG» bölümü görselsiz, rozetli üç sütundur. */
+.vt {
+  --vt-lacivert: #0B1B3C; --vt-lacivert-acik: #12305F;
+  --vt-gok: #8FD3FF; --vt-gok-koyu: #1B4F8F;
+  --vt-buz: #EEF3FA;
+  --vt-bant: var(--vt-buz); --vt-bant-2: #E3EAF4; --vt-kenar: #D9DDE4; --vt-kenar-guclu: #C3CAD6;
+  --vt-eylem: var(--vt-lacivert); --vt-eylem-koyu: var(--vt-lacivert-acik);
+  --vt-gece-eylem: var(--vt-gok);
+  --vt-jua-lavanta: var(--vt-gok); --vt-jua-camgobegi: var(--vt-gok);
+  --vt-jua-metin: none; --vt-jua-hale: none;
+  --vt-jua-isik: radial-gradient(900px 500px at 20% 20%, rgba(143, 211, 255, .13), transparent 60%),
+                 radial-gradient(900px 500px at 90% 80%, rgba(143, 211, 255, .09), transparent 60%);
+  --vt-jua-isik-alt: radial-gradient(1100px 500px at 85% 0%, rgba(143, 211, 255, .13), transparent 60%),
+                     radial-gradient(900px 500px at 10% 100%, rgba(143, 211, 255, .09), transparent 60%);
+}
+
+/* ── düğme: tek sistem, hale yok ── */
+.vt .vt-dugme { transition: background-color var(--vt-sure-hizli) ease, border-color var(--vt-sure-hizli) ease, color var(--vt-sure-hizli) ease; }
+.vt .vt-dugme--dolu::before, .vt .vt-dugme--gece::before { content: none; }
+.vt .vt-dugme--dolu { background: var(--vt-lacivert); color: #FFFFFF; border-color: var(--vt-lacivert); box-shadow: none; }
+.vt .vt-dugme--dolu:hover { background: var(--vt-lacivert-acik); border-color: var(--vt-lacivert-acik); }
+.vt .vt-dugme--gece { background: #FFFFFF; color: var(--vt-lacivert); border-color: #FFFFFF; box-shadow: none; }
+.vt .vt-dugme--gece:hover { background: #E6EEF9; border-color: #E6EEF9; }
+.vt .vt-dugme--cizgi { color: var(--vt-lacivert); border-color: var(--vt-lacivert); }
+.vt .vt-dugme--cizgi:hover { background: rgba(11, 27, 60, .06); }
+/* üst çubuk çağrısı: geniş ekranda tam ad, dar alanda kısa ad (ekran okuyucu görünen adı okur: gizlenen span display: none) */
+.vt .vt-cagri__kisa { display: none; }
+@media (max-width: 1240px) {
+  .vt .vt-ust__eylem .vt-cagri__uzun { display: none; }
+  .vt .vt-ust__eylem .vt-cagri__kisa { display: inline; }
+}
+
+/* ── vurgu: h1 vurgusu ahududu yerine vurgu mavisi (açık gök videosu üstünde 3:1 üstü; büyük başlık) ── */
+.vt .vt-h1__vurgu, .vt .vt-hero--video .vt-h1__vurgu { color: var(--vt-gok-koyu); }
+@media (forced-colors: active) { .vt .vt-h1__vurgu, .vt .vt-hero--video .vt-h1__vurgu { color: CanvasText; } }
+
+/* ── açılır menü: iki sütunlu paneller içeriği kadar geniş, hapın ortasında (sağdaki boş koyu alan kalktı);
+      «Ürün» dört sütunlu yapısını ve tam genişliğini korur. Konum tam CSS pikselinde (17.10 kuralı). ── */
+.vt .vt-mega--dar { right: auto; width: min(100%, 800px); left: max(0px, calc((100% - 800px) / 2)); left: max(0px, round(down, calc((100% - 800px) / 2), 1px)); }
+.vt .vt-mega--dar .vt-mega__govde { max-width: none; }
+.vt .vt-mega--dar .vt-mega__metin > span:not(.vt-kunye) { max-width: 38ch; }
+
+/* ── açık karne: yayın koşulu kutusu (boş kilit simgesi kalktı) ── */
+.vt .vt-kilitli__ust { font: 600 13px/18px var(--vt-sans); letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+.vt .vt-kilitli__ust + .vt-kilitli__baslik { margin-top: 12px; }
+.vt .vt-kilitli__cumle { max-width: 52ch; }
+
+/* ── toplayıcı ve DSG bölümü: görselsiz, rozetli üç sütun (MKT01 v2). Hücre ritmi: rozet + üst etiket → başlık → gövde →
+      tabana yaslı çipler; çizim yuvası yoktur, dikey boşluk hücre dolgusu ve üç sabit aralıkla kurulur. ── */
+.vt .vt-portfoy__hucre { padding: 30px 30px 28px; }
+.vt .vt-portfoy__ust { display: flex; align-items: center; gap: 12px; }
+.vt .vt-portfoy__etiket { font: 600 14px/20px var(--vt-sans); letter-spacing: .14em; text-transform: uppercase; color: #3B4658; }
+.vt .vt-portfoy__hucre .vt-h3 { margin-top: 20px; font-size: 21px; line-height: 28px; }
+.vt .vt-portfoy__hucre .vt-kart__metin { margin-top: 10px; }
+.vt .vt-portfoy__hucre .vt-kesit__kunye { padding-top: 22px; }
+@media (max-width: 720px) {
+  .vt .vt-portfoy__hucre { padding: 24px 18px 22px; }
+  .vt .vt-portfoy__hucre .vt-h3 { margin-top: 16px; font-size: 20px; line-height: 27px; }
+  .vt .vt-portfoy__hucre .vt-kesit__kunye { padding-top: 18px; }
+}
+.vt .vt-portfoy__son { margin-top: 28px; }
+
+/* ── başvuru formu: dört alan 2×2, altında ilk sütunla hizalı tek birincil düğme; mobilde tek sütun ── */
+.vt .vt-form__alanlar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+.vt .vt-form__gonder { margin-top: 22px; width: calc(50% - 8px); min-height: 48px; }
+.vt .vt-girdi--secim {
+  -webkit-appearance: none; appearance: none; padding-right: 38px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1B3C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 18px 18px;
+}
+.vt .vt-form__not .vt-bag--metin { min-height: 0; }
+@media (max-width: 767px) {
+  .vt .vt-form__alanlar { grid-template-columns: 1fr; gap: 14px; }
+  .vt .vt-form__gonder { width: 100%; }
+}
+
+/* ── okunabilirlik: karşılaştırma tablosu, açıklayıcı notlar ve kesit etiket–künye çipleri en az 14–15 px, yüksek kontrast ── */
+.vt .vt-ayna__bas { font-size: 14px; color: #3B4658; }
+.vt .vt-ayna__soru { font-size: max(16px, 1em); color: #1F2633; }
+.vt .vt-ayna__cevap { font-size: max(16px, 1em); color: #0B0E15; }
+.vt .vt-not { font-size: 15.5px; line-height: 1.6; color: #1F2633; }
+.vt .vt-kesit__etiket { font-size: 14px; line-height: 20px; color: #3B4658; }
+.vt .vt-kesit__hucre .vt-kart__metin { font-size: 16px; line-height: 1.55; color: #1F2633; }
+.vt .vt-kesit__kunye { gap: 8px; }
+.vt .vt-kesit__kunye li { font-size: 14.5px; line-height: 1.25; font-weight: 500; padding: 7px 10px; color: var(--vt-lacivert); background: #F4F7FB; border-color: #C3CAD6; border-radius: 6px; }
+.vt .vt-is__kunye dt, .vt .vt-is__kunye dd { font-size: 15px; }
+
+/* ── MKT01 v3 (24.12.2026, ürün sahibi kararı): sakin ölçek. Sayfa «afiş» gibi değil «belge» gibi okunsun diye dört dokunuş;
+      içerik, renk ve bileşen yapısı aynı. Bu alt blok MKT01 katmanının parçasıdır (ayrı katman değil).
+      A1 ölçek: bölüm başlığı tavanı 54 px (13.10 Jua katmanında 80–88 px idi), hero başlığı geniş ekranda dört satır,
+         bölüm dolgusu 160 → 108 px. ≤ 767 px'te dolgu ve hero başlığı eski mobil kurallarında kalır (ortam sorgusu bilerek).
+      A2 geometri: içerik kartları 14 px yarıçap (24–28 px idi); «Dört adım» kartında yayvan gölge yerine 1 px kenar.
+      A3 levha tepsileri: 10/8 → 16/9; /yontem#para çizim yüksekliği 300 → 220 px. PNG dosyalarına ve tabandaki levha
+         kurallarına (ölçekler, WebKit calc genişliği) dokunulmaz; aşağıdakiler yalnız bölüme özgü ezmelerdir.
+      A4 «Toplayıcı ve DSG» bölüm başı iki sütun: solda başlık ve giriş, sağda onay imli çıktı listesi. ── */
+.vt .vt-h2, .vt .vt-bolum--bant .vt-h2, .vt .vt-bolum--gece .vt-h2 { font-size: clamp(34px, 3.4vw, 54px); line-height: 1.08; letter-spacing: -.024em; }
+.vt .vt-eyebrow + .vt-h2 { margin-top: 16px; }
+.vt .vt-bolum-bas { margin-bottom: 48px; }
+.vt .vt-bolum-bas .vt-giris { margin-top: 20px; }
+@media (min-width: 768px) {
+  .vt .vt-bolum { padding-block: 108px 96px; }
+  .vt .vt-bolum--bant, .vt .vt-bolum--gece { padding-block: 108px; }
+  .vt .vt-hero--video .vt-hero__sol .vt-h1 { font-size: clamp(40px, 3.75vw, 62px); line-height: 1.04; max-width: 760px; }
+}
+
+.vt .vt-kart, .vt .vt-form-kart, .vt .vt-kesit, .vt .vt-sahne, .vt .vt-karne, .vt .vt-karne-pencere .vt-pencere { border-radius: 14px; }
+.vt #katmanlar .vt-adim { box-shadow: none; border: 1px solid var(--vt-kenar); }
+
+.vt #katmanlar .vt-levha--resim { aspect-ratio: 16 / 9; }
+.vt #isler .vt-is .vt-levha--resim { aspect-ratio: 16 / 9; border-radius: 8px; }
+.vt .vt-kesit__hucre:not(.vt-kesit__hucre--genis) .vt-kesit__cizim--resim { height: 220px; }
+@media (max-width: 1080px) { .vt .vt-kesit__hucre--genis .vt-kesit__cizim--resim { height: 220px; } }
+
+.vt .vt-portfoy-ust { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 72px; align-items: end; margin-bottom: 48px; }
+.vt .vt-portfoy-ust .vt-bolum-bas { margin-bottom: 0; }
+.vt .vt-portfoy-cikti__bas { font: 600 14px/20px var(--vt-sans); letter-spacing: .14em; text-transform: uppercase; color: #3B4658; }
+.vt .vt-portfoy-cikti__liste { margin: 14px 0 0; padding: 0; list-style: none; }
+.vt .vt-portfoy-cikti__liste li { display: flex; gap: 12px; padding: 13px 0; border-top: 1px solid var(--vt-kenar-guclu); font-size: 17px; line-height: 25px; font-weight: 500; color: var(--vt-lacivert); }
+.vt .vt-portfoy-cikti__liste li:last-child { border-bottom: 1px solid var(--vt-kenar-guclu); }
+.vt .vt-portfoy-cikti__liste li::before { content: "✓" / ""; flex: none; font-weight: 600; }
+@media (max-width: 1080px) {
+  .vt .vt-portfoy-ust { grid-template-columns: 1fr; row-gap: 32px; align-items: start; margin-bottom: 40px; }
+}
+@media (max-width: 767px) {
+  .vt .vt-portfoy-cikti__liste li { font-size: 16px; line-height: 24px; padding: 12px 0; }
 }

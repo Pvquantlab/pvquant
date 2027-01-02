@@ -24,20 +24,36 @@ KAPSAMA_ESIK = 0.90
 KONUM = {"ustu": "P50 üstü", "arasi": "P50–P90 arası", "alti": "P90 altı"}
 
 
+# YH-007 (27.12.2026; kapsamlı ürün denetimi G4-B01): ekrandaki BÜTÜN P-değerleri bu iki saf işlevden. Bankable kaydı (`bankable_service.butce_uygula`:
+# `bir_yil`, `n_yil`) ve yıl yıl seri aynı formülü ve aynı (saklanan, 4 ondalıklı) σ'yı kullanır; eskiden bankable yuvarlanmamış σ ile kendi
+# formülünü işletiyor, kart ile tablo ayrışıyordu.
+def p_degerleri(p50: float, sigma: float) -> dict:
+    """SAF. P50 ve göreli σ'dan P50 / P75 / P90 / P95 / P99 (normal yaklaşım; kWh, tam sayıya yuvarlı)."""
+    return {f"p{q}": round(float(p50) * (1 - z * float(sigma)), 0) for q, z in Z.items()}
+
+
+def sigma_n(sigma1: float, sigma_yillar_arasi: float, n_yil: int) -> float:
+    """SAF. N yıl ortalamasının göreli σ'sı: yıllar arası bileşen √N ile küçülür, öteki bileşenler sabit → σ_N = √(σ₁² − σ_ya² + σ_ya² / N).
+    Yuvarlamadan doğan eksi fark 0 sayılır."""
+    return float(np.sqrt(max(float(sigma1) ** 2 - float(sigma_yillar_arasi) ** 2, 0.0) + (float(sigma_yillar_arasi) ** 2) / max(int(n_yil), 1)))
+
+
 def yil_yil_seri(p50_kwh: float, sigma1: float, bozunma_yuzde_yil: float, n_yil: int, ilk_yil: int | None, sigma_yillar_arasi: float = 0.0) -> dict:
-    """SAF. n. yıl P-değerleri + ömür ortalaması ve toplamı."""
+    """SAF. n. yıl P-değerleri + ömür ortalaması ve toplamı.
+    YH-007: `tek_yil` (bozunma hariç tek yıl; 1. yıl satırıyla aynı sayı) ve `omur_ortalamasi_bozunmasiz` (aynı N, bozunma 0; bankable `n_yil`
+    ile aynı formül) da döner. «Güvenli (P90), N yıl ortalaması» kartı `omur_ortalamasi`nı okur: tablonun aynı satırı."""
     d = max(float(bozunma_yuzde_yil), 0.0) / 100.0
     satirlar = []
     for n in range(1, int(n_yil) + 1):
         p50 = float(p50_kwh) * (1 - d) ** (n - 1)
-        satirlar.append({"n": n, "takvim_yili": (int(ilk_yil) + n - 1) if ilk_yil else None, "bicim": "yıl n",
-                         **{f"p{q}": round(p50 * (1 - z * sigma1), 0) for q, z in Z.items()}})
-    # ömür ortalaması: yıllar arası bileşen √N ile küçülür; diğer bileşenler sabit → σ_N = √(σ₁² − σ_ya² + σ_ya²/N)
-    s_n = float(np.sqrt(max(sigma1 ** 2 - sigma_yillar_arasi ** 2, 0.0) + (sigma_yillar_arasi ** 2) / max(n_yil, 1)))
+        satirlar.append({"n": n, "takvim_yili": (int(ilk_yil) + n - 1) if ilk_yil else None, "bicim": "yıl n", **p_degerleri(p50, sigma1)})
+    s_n = sigma_n(sigma1, sigma_yillar_arasi, n_yil)
     ort_p50 = float(np.mean([s["p50"] for s in satirlar]))
-    omur_ort = {"bicim": "ömür ortalaması", "n_yil": int(n_yil), **{f"p{q}": round(ort_p50 * (1 - z * s_n), 0) for q, z in Z.items()}}
+    omur_ort = {"bicim": "ömür ortalaması", "n_yil": int(n_yil), **p_degerleri(ort_p50, s_n)}
     omur_top = {"bicim": "ömür toplamı", "n_yil": int(n_yil), **{f"p{q}": round(ort_p50 * (1 - z * s_n) * n_yil, 0) for q, z in Z.items()}}
     return {"satirlar": satirlar, "omur_ortalamasi": omur_ort, "omur_toplami": omur_top, "sigma_1yil": round(float(sigma1), 4), "sigma_nyil": round(s_n, 4),
+            "tek_yil": {"bicim": "tek yıl (bozunma hariç)", **p_degerleri(p50_kwh, sigma1)},
+            "omur_ortalamasi_bozunmasiz": {"bicim": "ömür ortalaması (bozunma hariç)", "n_yil": int(n_yil), **p_degerleri(round(float(p50_kwh), 0), s_n)},
             "bozunma_yuzde_yil": round(float(bozunma_yuzde_yil), 2)}
 
 
@@ -134,7 +150,17 @@ def hesapla(tenant_id, plant: dict, bugun: date | None = None) -> dict:
     butce = pj.get("butce_kwh_yil")
     butce = float(butce) if butce not in (None, "") else None
     kiyas = gerceklesen_kiyas(yillik, seri, bugun, _aylik_pay(tenant_id, plant["id"]), butce)
-    return {"durum": "ok", "bugun": bugun.isoformat(), "p50_kwh": float(bk["p50_kwh"]), "bankable_hesap_zamani": bk.get("hesap_zamani"), "bankable_donem": bk.get("donem"),
+    # YH-007: gelir cümlesi de aynı P-değerlerinden — tarife fiyatı bankable kaydındaki fiyattır (yeniden hesaplanmaz); P90 ömür ortalaması bozunma dâhil
+    gelir = {}
+    try:
+        f = float((bk.get("gelir") or {}).get("fiyat_tl_mwh") or 0.0)
+        if f > 0:
+            gelir = {"gelir": {"tip": (bk.get("gelir") or {}).get("tip"), "fiyat_tl_mwh": f, "n_yil": n_yil, "not": (bk.get("gelir") or {}).get("not"),
+                               "p50_tl": round(seri["tek_yil"]["p50"] / 1000 * f, 0), "p90_1yil_tl": round(seri["tek_yil"]["p90"] / 1000 * f, 0),
+                               "p90_omur_ortalamasi_tl": round(seri["omur_ortalamasi"]["p90"] / 1000 * f, 0)}}
+    except (TypeError, ValueError):
+        gelir = {}
+    return {"durum": "ok", **gelir, "bugun": bugun.isoformat(), "p50_kwh": float(bk["p50_kwh"]), "bankable_hesap_zamani": bk.get("hesap_zamani"), "bankable_donem": bk.get("donem"),
             "ilk_yil": ilk_yil, "ilk_yil_kaynak": "işletmeye giriş tarihi" if giris else ("ilk ölçüm yılı" if ilk_yil else None), "n_yil": n_yil,
             "bozunma_kaynak": boz_kaynak, "butce_kwh_yil": butce, **seri, "kiyas": kiyas,
             "not": ("P-değerleri bankable yıllık beklentinin (uydu türevli ışınım arşivi, fizik modeli) 1 yıllık belirsizliğiyle; n. yıl bozunmayla düşer. Gerçekleşen kıyası "

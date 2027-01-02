@@ -34,7 +34,7 @@
 | **Bant kalibrasyonu** | PICP80, P(y<P10), P(y>P90), Winkler — portföy toplamı, son 30+ gün; naif (ρ=1) ve bağımsız (ρ=0) sınırlar yanında | **birincil** |
 | **Korelasyon güvenilirliği** | korelasyon durumu (hesaplandı / «yetersiz veri» → ρ = 1 varsayımı; portföy düzeyinde, motor), ortak gün sayısı; ρ örneklem içi uyarısı | birincil (veri) |
 | **Üye karnesi tutarlılığı** | üye bazında WMAPE/nMBE/PICP (06 ölçütleri) ve portföy katkı ayrışımı (hangi üye ne kadar katkı) toplamı portföy sapmasına eşit | birincil |
-| **Net sapma (DSG)** | Σ bağımsız dengesizlik − DSG içi dengesizlik = netleşme farkı; %5 üye eşiği uygulaması; aylık | **birincil (DSG pilotunda)** |
+| **Net sapma (DSG)** | Σ bağımsız dengesizlik − DSG içi dengesizlik = netleşme farkı; üye eşiği uygulaması (2026: %5; 1.1.2027'den %4,9, Karar 15046); aylık | **birincil (DSG pilotunda)** |
 | **Risk göstergesi** | portföy belirsizliği (P90−P10)/Σ kapasite; yüksek belirsizlik saatleri; revizyon önerisi sayısı | ikincil |
 | **Finansal dağılım güvenilirliği** | «Sözleşmeye dayalı dağılım» etiketli dönem/üye oranı vs «Varsayımsal»; resmî EPİAŞ bildirimiyle mutabakat farkı (nitelik: resmî › hesaplanan) | **birincil** |
 | **Kullanılabilirlik** | portföy koşusu teslim günü KGÜP kesimi öncesi hazır mı; eksik üye/saat listesi (0 sayılmaz) | birincil |

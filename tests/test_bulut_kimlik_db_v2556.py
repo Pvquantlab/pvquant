@@ -9,7 +9,7 @@ from datetime import date, datetime, timezone
 import pytest
 from sqlalchemy import text
 
-from pvquant.db import sistem_baglami, tenant_baglami
+from pvquant.db import bakim_baglami, sistem_baglami, tenant_baglami
 from pvquant.guvenlik import kasa
 from pvquant.services import bulut_cekis_service as bc
 from pvquant.services import bulut_kimlik_service as bk
@@ -31,7 +31,7 @@ def santral():
     with tenant_baglami(t) as s:
         s.execute(text("INSERT INTO plants(id, tenant_id, name, lat, lon, tz, capacity_kwp) VALUES(:p, :t, 'P', 38.4, 34.6, 'Europe/Istanbul', 1000)"), {"p": p, "t": t})
     yield {"id": p, "tenant_id": t}
-    with sistem_baglami() as s:
+    with bakim_baglami() as s:   # Faz 9 P4 (v2683): yalnız-ekleme tablolar — temizlik DB sahibiyle (bakim_baglami)
         for tbl in ("kaynak_saatlik", "bulut_saatlik_ham", "bulut_kimlik"):
             s.execute(text(f"DELETE FROM {tbl} WHERE plant_id=:p"), {"p": p})
         s.execute(text("DELETE FROM plants WHERE id=:p"), {"p": p}); s.execute(text("DELETE FROM tenants WHERE id=:t"), {"t": t})

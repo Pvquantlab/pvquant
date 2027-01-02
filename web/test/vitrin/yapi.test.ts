@@ -46,7 +46,7 @@ test("vitrin bileşenlerinde satır içi stil yok (Rozet.tsx hariç: <use> gölg
 
 test("ana sayfa yeni bileşenlerden kurulur; eski süsler kalktı", () => {
   const vitrin = oku("../../src/features/vitrin/Vitrin.tsx");
-  for (const parca of ["<UstCubuk", "<Hero", "<BolumCubugu", "<KanitSeridi", "<DortAdim", "<IsIzgarasi", "<AcikKarne durum={durum}", "<Sss", "<Basvuru", "<Altbilgi", "useDogrulama"]) {
+  for (const parca of ["<UstCubuk", "<Hero", "<BolumCubugu", "<KanitSeridi", "<DortAdim", "<IsIzgarasi", "<ToplayiciDsg", "<AcikKarne durum={durum}", "<Sss", "<Basvuru", "<Altbilgi", "useDogrulama"]) {
     assert.ok(vitrin.includes(parca), parca);
   }
   assert.doesNotMatch(vitrin, /YildizAlani|Dalga|KatmanIkon|export const/);
@@ -58,10 +58,10 @@ test("ana sayfa yeni bileşenlerden kurulur; eski süsler kalktı", () => {
 test("bölüm çubuğu çapaları gerçek bölümlere, sayfadaki sırayla işaret eder (R30)", () => {
   // Kaynak-metin regex'i yerine modül içe aktarımı: biçim değişse de çapalar sessizce kaçamaz.
   const dosyaE: Record<string, string> = {
-    katmanlar: "DortAdim.tsx", isler: "IsIzgarasi.tsx",
+    katmanlar: "DortAdim.tsx", isler: "IsIzgarasi.tsx", portfoy: "ToplayiciDsg.tsx",
     karne: "AcikKarne.tsx", rakamlar: "DisiplinBandi.tsx", sss: "Sss.tsx", basla: "Basvuru.tsx",
   };
-  assert.equal(BOLUMLER.length, 6);   // 13.10: "para" çapası bölümle birlikte /yontem'e gitti
+  assert.equal(BOLUMLER.length, 7);   // 13.10: "para" çapası bölümle birlikte /yontem'e gitti; MKT01 (24.12): «Toplayıcı ve DSG» eklendi
   const vitrin = oku("../../src/features/vitrin/Vitrin.tsx");
   let son = -1;
   for (const [id] of BOLUMLER) {
@@ -111,14 +111,14 @@ test("Açık karne: yöntem kutusu tek kaynaktan; yinelenen KPI kutusu yok", () 
   assert.doesNotMatch(karne, /\?\? 80/);
 });
 
-test("başvuru: hitap 'siz', bal küpü yerinde, uç aynı; SSS altı soru (Ö13 güven sorusu dahil)", () => {
+test("başvuru: hitap 'siz', bal küpü yerinde, uç aynı; SSS on bir soru (Ö13 güven sorusu dahil)", () => {
   const basvuru = oku("../../src/features/vitrin/Basvuru.tsx");
-  assert.match(basvuru, /Karnenizi başlatın\./);       // eylem sözlüğü (Ö2): her yüzeyde tek ad
+  assert.match(basvuru, /Pilot ve demo talep edin\./);  // eylem sözlüğü (Ö2): her yüzeyde tek ad — MKT01 (24.12.2026): ad «Karnenizi başlatın»dan değişti
   // eski eylem adı hiçbir vitrin yüzeyine geri dönmesin (inceleme: /yontem'de atlanmıştı)
   for (const d of readdirSync(new URL("../../src/features/vitrin", import.meta.url)))
     if (/\.(tsx?|css)$/.test(d))
-      assert.doesNotMatch(oku(`../../src/features/vitrin/${d}`), /Kendi karnenizi/, d);
-  assert.match(basvuru, /Karnemi başlat/);
+      assert.doesNotMatch(oku(`../../src/features/vitrin/${d}`), /Kendi karnenizi|Karnenizi başlatın|Karnemi başlat/, d);
+  assert.match(basvuru, /\{durum === "gidiyor" \? "Gönderiliyor…" : CAGRI\}/);   // gönder düğmesi sözlükteki adı taşır
   assert.match(basvuru, /className="vt-bal" tabIndex=\{-1\} aria-hidden="true"/);
   assert.match(basvuru, /api\.vitrinBasvuru\(/);
   assert.match(basvuru, /id="basla"/);
@@ -127,7 +127,7 @@ test("başvuru: hitap 'siz', bal küpü yerinde, uç aynı; SSS altı soru (Ö13
     .filter((g) => g.isFile())
     .map((g) => readFileSync(new URL(g.name, vitrinKok), "utf8")).join("\n");
   assert.doesNotMatch(tum, /Kendi karneni başlat/);
-  assert.equal((oku("../../src/features/vitrin/Sss.tsx").match(/^\s*\["/gm) ?? []).length, 7);   // 29.10: lisanssız sorusu eklendi
+  assert.equal((oku("../../src/features/vitrin/Sss.tsx").match(/^\s*\["/gm) ?? []).length, 11);   // 29.10: lisanssız sorusu eklendi; MKT01 (24.12.2026): dört kurumsal soru
   assert.match(oku("../../src/features/vitrin/Sss.tsx"), /Tahminlerinize neden güvenelim\?/);
 });
 

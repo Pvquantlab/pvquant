@@ -1,0 +1,208 @@
+{
+ "bakislar": {
+  "h_disi_tek_basina_tl": 0.0,
+  "kural_H_tl": 726.0,
+  "netlesme_farki_H_tl": 53.0,
+  "not": "Tek başına ve DSG içi tutarlar aynı saat kümesinde (H); H dışı saatlerde ölçümü olan üye tek başına sayılır, netleşme varsayılmaz; ölçümü olmayan üye o saatte hesaba girmez (sıfır uydurulmaz). Netleşme farkı yalnız H'de ve bilgi satırıdır.",
+  "portfoy_dengesizlik_tl": 726.0,
+  "tek_basina_H_tl": 673.0
+ },
+ "belirsiz_gerekce": null,
+ "dagilim": {
+  "anahtar": "sapma",
+  "anahtar_ad": "sapma payına göre",
+  "dagitilamayan_tl": 0.0,
+  "durum": "ok",
+  "etiket": "Varsayımsal maliyet dağılımı",
+  "kontrol": true,
+  "nedenler": [
+   "Dağılım anahtarı doğrulanmış bir sözleşme belgesine dayanmıyor; gösterilen paylar varsayımsal bir hesaptır, DSG iç faturası değildir.",
+   "KÜPST santral (UEVÇB) başına hesaplanır, DSG içinde netleşmez ve dağılıma girmez; ayrı satırda gösterilir."
+  ],
+  "nitelik": "senaryo",
+  "sozlesme_anahtari": null,
+  "uyeler": [
+   {
+    "dagitilan_tl": 286.67,
+    "durum": "ok",
+    "fark_tl": -595.33,
+    "kupst_tl": -33.0,
+    "pay_pct": 66.7,
+    "plant_id": "dab96518-9fd0-42e6-880b-1ec97503e784",
+    "santral": "Sentetik A",
+    "tek_basina_tl": 1837.0,
+    "ucret_tl": -0.0
+   },
+   {
+    "dagitilan_tl": 143.33,
+    "durum": "ok",
+    "fark_tl": 648.33,
+    "kupst_tl": -19.0,
+    "pay_pct": 33.3,
+    "plant_id": "bfd00092-c0b7-4afa-9989-48ff605a1871",
+    "santral": "Sentetik B",
+    "tek_basina_tl": -1164.0,
+    "ucret_tl": -0.0
+   }
+  ]
+ },
+ "donem": {
+  "bas": "2026-12-30",
+  "bas_utc": "2026-12-29T21:00:00+00:00",
+  "bit": "2026-12-31",
+  "bit_utc": "2026-12-30T21:00:00+00:00",
+  "etiket": "30 Aralık 2026",
+  "gun": 1,
+  "kirpildi": false,
+  "kod": "2026-12-30",
+  "saat": 24,
+  "suruyor": false,
+  "takvim_bit": "2026-12-31",
+  "takvim_gun": 1,
+  "takvim_saat": 24,
+  "tur": "gun",
+  "tz": "Europe/Istanbul"
+ },
+ "durum": "ok",
+ "fiyat": {
+  "epias_saat": 0,
+  "senaryo_saat": 24
+ },
+ "katilimci_gruplari": {},
+ "kaynak": {
+  "asim_tl": 296.0,
+  "dagitilamayan_tl": 0.0,
+  "esik": 0.05,
+  "esik_dilimleri": [
+   {
+    "bas": "2026-12-30",
+    "bit": "2026-12-30",
+    "esik": 0.05,
+    "kaynak": "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)",
+    "saat": 24
+   }
+  ],
+  "esik_kaynak": "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)",
+  "grup_tl": 430.0,
+  "karsit_mwh": 1.0,
+  "kupst_tl": 51.0,
+  "uyarilar": [
+   "İç tüketim (UEÇM) verisi yok; PH = max(A, F) varsayıldı: Sentetik A, Sentetik B"
+  ]
+ },
+ "kural_durumu": "gecerli",
+ "kurallar": [
+  {
+   "ad": "DSG üye eşiği",
+   "belirsiz_2027": false,
+   "belirsiz_gerekce": null,
+   "dsg_dayanak": "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)",
+   "esik": 0.05,
+   "esik_dilimleri": [
+    {
+     "bas": "2026-12-30",
+     "bit": "2026-12-30",
+     "esik": 0.05,
+     "kaynak": "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)",
+     "saat": 24
+    }
+   ],
+   "esik_kaynak": "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)",
+   "etiket": "%5",
+   "formul_belirsiz_2027": false,
+   "gecici_m39": "DUY Geçici m.39: dağıtım şirketi ile bölgesindeki görevli tedarik şirketinin birlikte kurduğu DSG'lerde üye eşiği 1.1.2029'a kadar %100 (RG 17.12.2024-32755 Md.29; süre RG 05.12.2026-33451 Md.4 ile uzatıldı); DSG'niz bu türdeyse burada gösterilen genel oran yerine %100 uygulanır",
+   "kaynak": "Karar 13869 (RG 18.10.2025-33051), 1.1.2026'dan %5 (grupta sayılan payın %5 alınması yorum)",
+   "kod": "dsg.esik"
+  }
+ ],
+ "meta": {
+  "cekirdek": "dengesizlik_service.dsg_hesapla_df (dsg_saatlik); formül değişmedi",
+  "cikti_surumu": "1.1",
+  "fiyat": {
+   "epias_saat": 0,
+   "itibariyle": null,
+   "senaryo_saat": 24,
+   "sha16": "b147b8f163ea53f3"
+  },
+  "gorunurluk": "s1:f1",
+  "hesap_durumu": "senaryo",
+  "isaret": "artı = santral lehine (alacak), eksi = santral aleyhine (borç)",
+  "kural_sicili_sha": "d00970ac9a65fe11",
+  "kural_sicili_surumu": "2026-12-22-M3",
+  "kural_surumu": "edt-2026-V100-edta_ayrik+kupst-yok",
+  "kural_surumu_tam": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5",
+  "sozlesme_anlik": [],
+  "surum": "2026-12-04",
+  "uretim_girdisi": "santral ayarı",
+  "uyelik_anlik": [
+   {
+    "dogrulama": "dogrulandi",
+    "dogrulama_etkin": "dogrulandi",
+    "gecerli_bas": "2025-01-01",
+    "gecerli_bit": null,
+    "karar_veren_id": "00000000-0000-4000-8000-0000000000b1",
+    "karar_zamani": "2026-12-22T12:18:25.113978+00:00",
+    "kaynak": "beyan",
+    "olusturan_id": "00000000-0000-4000-8000-00000000a680",
+    "onay_durumu": "onaylandi",
+    "plant_id": "dab96518-9fd0-42e6-880b-1ec97503e784",
+    "santral": "Sentetik A"
+   },
+   {
+    "dogrulama": "dogrulandi",
+    "dogrulama_etkin": "dogrulandi",
+    "gecerli_bas": "2025-01-01",
+    "gecerli_bit": null,
+    "karar_veren_id": "00000000-0000-4000-8000-0000000000b1",
+    "karar_zamani": "2026-12-22T12:18:25.113978+00:00",
+    "kaynak": "beyan",
+    "olusturan_id": "00000000-0000-4000-8000-00000000a680",
+    "onay_durumu": "onaylandi",
+    "plant_id": "bfd00092-c0b7-4afa-9989-48ff605a1871",
+    "santral": "Sentetik B"
+   }
+  ],
+  "uyelik_pencerede_degisti": false
+ },
+ "mutabakat": {
+  "durum": "yok",
+  "not": "EPİAŞ uzlaştırma bildirimiyle mutabakat ayrı adım (resmî belge yüklenince)."
+ },
+ "notlar": [
+  "Tutarlar PVQuant'ın yürürlükteki kuralla yeniden hesabıdır; EPİAŞ uzlaştırma sonucu ya da DSG faturası değildir.",
+  "Dağılım anahtarı doğrulanmış bir sözleşme belgesine dayanmıyor; gösterilen paylar varsayımsal bir hesaptır, DSG iç faturası değildir.",
+  "24 saatte EPİAŞ fiyatı yok; senaryo fiyatı kullanıldı, sonuç senaryo niteliğindedir."
+ ],
+ "portfoy_id": "00000000-0000-4000-8000-00000000m201",
+ "saat_kumesi": {
+  "beklenen_saat": 24,
+  "eksik_saat": {
+   "Sentetik A": 0,
+   "Sentetik B": 0
+  },
+  "h_disi_saat": 0,
+  "h_disi_uye": {
+   "Sentetik A": 0.0,
+   "Sentetik B": 0.0
+  },
+  "h_saat": 24
+ },
+ "sozlesme": null,
+ "tur": "dsg",
+ "uye_detay": {
+  "Sentetik A": {
+   "dagitim_durumu": "ok",
+   "kupst_uevcb": null,
+   "pay_pct": 67.4,
+   "ph_kaynak": "max(A, F) (iç tüketim verisi yok)",
+   "santraller": null
+  },
+  "Sentetik B": {
+   "dagitim_durumu": "ok",
+   "kupst_uevcb": null,
+   "pay_pct": 32.6,
+   "ph_kaynak": "max(A, F) (iç tüketim verisi yok)",
+   "santraller": null
+  }
+ }
+}

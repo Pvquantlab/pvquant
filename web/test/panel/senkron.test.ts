@@ -26,7 +26,7 @@ test("platform Sistem ve müşteri gece işleri kartı aynı sözcükleri sözl�
   for (const [ad, d] of [["Sistem", sistem], ["sayfalar", oku("features/yonetim/sayfalar.tsx")], ["Kullanim", oku("features/yonetim/Kullanim.tsx")], ["Planlar", oku("features/yonetim/Planlar.tsx")]] as const)
     assert.doesNotMatch(metinler(d), /\b(taze|bayat|düştü)\b|Gece turu|Son koşu|Son SCADA|Piyasa fiyatı\b|kiracı/, ad);
   assert.match(sistem, /<th>Son veri<span className="birim">SCADA<\/span><\/th><th>Son tahmin<\/th>/);
-  assert.match(dig, /\{isDurumu\(x\.tamam, x\.durum\)\}/); assert.doesNotMatch(dig, /"düştü"/);
+  assert.doesNotMatch(dig, /isDurumu\(/); assert.doesNotMatch(dig, /"düştü"/);   // Dalga 2-A (YH-025): müşteri panelinde iş satırı yok (tek durum satırı); iş durumu sözlüğü platform Sistem'de
   assert.match(kabuk, /\{SOZLUK\.sonVeri\}/); assert.match(kabuk, /\$\{SOZLUK\.sonTahmin\}/); assert.match(kabuk, /\$\{SOZLUK\.sonKontrol\}/);
 });
 

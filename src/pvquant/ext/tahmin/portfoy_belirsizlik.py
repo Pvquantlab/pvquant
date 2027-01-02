@@ -1,8 +1,10 @@
 """v2.589 (Faz 3 F3-B) — PORTFÖY TAHMİNİ VE BELİRSİZLİĞİ (saf; DB yok).
 
 Neden: portföy P10/P90'ı santral P10/P90'larını toplayarak kurulamaz — santral hataları tam bağımlı değildir; naif toplam bandı şişirir,
-bağımsız varsayım daraltır. Santral marjinalleri (konformal kalibre bant) KORUNUR; santraller arası bağımlılık geçmiş artıklardan büzülmüş
-korelasyon matrisiyle (Schäfer–Strimmer, `ext/tahmin/portfoy._buzulmus_kov`) alınır.
+bağımsız varsayım daraltır. Santral marjinalleri KORUNUR — canlı Mod B'de bunlar modelin NOMİNAL bantlarıdır (konformal kalibrasyon yalnız Mod C'de;
+Faz 3 tur 2 T-06 düzeltmesi): portföy sınavı marjinal hatayı ρ hatasından ayıramaz, bu yüzden sınav sonucu «Mod B bantları nominal» notuyla yayımlanır.
+Santraller arası bağımlılık geçmiş artıklardan büzülmüş korelasyon matrisiyle (Schäfer–Strimmer, `ext/tahmin/portfoy._buzulmus_kov`) alınır.
+Etiket–kural (T-02, FD-12): «doğrulandı» yalnız SINANAN yayın kuralının bandına ait; sınavı olmayan kural için durum «sinanmadi».
 
 Saatlik: her santral için iki yönlü yarı genişlik σᵢ⁻ = P50−P10, σᵢ⁺ = P90−P50; portföy σₚ² = Σᵢⱼ ρᵢⱼ σᵢ σⱼ (her yön ayrı);
 P10 = ΣP50 − σₚ⁻, P90 = ΣP50 + σₚ⁺; [0, Σ kapasite] kırpma. Yanında iki sınır: tam bağımlı (naif toplam, ρ=1) ve bağımsız (ρ=I).
@@ -28,13 +30,16 @@ DOGRULAMA_GUN = 30      # «doğrulandı» için en az gün
 PICP_ARALIK = (70.0, 90.0)
 GUNDUZ_ORAN = 0.02
 TAM_GUN_SAAT = 20
+TAM_GUN_ORAN = 0.90     # günlük artık için ortak (bütün santraller dolu) saat / o günün gündüz saati ≥ %90 (ZR-23, T-03)
+NOMINAL_NOT = "Santral bantları Mod B kalibrasyonunun nominal bantlarıdır (konformal kalibrasyon yalnız Mod C'de); portföy sınavı marjinal hatayı bağımlılık (ρ) hatasından ayıramaz."
 BOOT_REPS = 2000
 BOLGE_ESIK_KM = 50.0
-DURUM_AD = {"dogrulandi": "Doğrulandı", "dogrulanmadi": "Doğrulanmadı", "yetersiz_veri": "Yetersiz veri"}
+DURUM_AD = {"dogrulandi": "Doğrulandı", "dogrulanmadi": "Doğrulanmadı", "yetersiz_veri": "Yetersiz veri", "sinanmadi": "Sınanmadı"}
 DURUM_ACIKLAMA = {
     "dogrulandi": "Belirsizlik aralığı son dönem gerçekleşmeleriyle sınandı; 10 günden 8'inde gerçekleşen üretim aralığın içinde kaldı.",
     "dogrulanmadi": "Belirsizlik aralığı istatistiksel olarak doğrulanmadı; karar verirken aralığı yaklaşık kabul edin.",
     "yetersiz_veri": "Santraller arası bağımlılık için yeterli ortak geçmiş yok; aralık ihtiyatlı (tam bağımlı) varsayımla verildi ve doğrulanmadı.",
+    "sinanmadi": "Bu yayın kuralının bandı için kapsama sınavı yok; «doğrulandı» etiketi yalnız sınanan kuralın bandına verilir.",
 }
 KORELASYON_YONTEMI = "Schäfer–Strimmer büzülmüş korelasyon (geçmiş saatlik artıklar, gündüz)"
 
@@ -68,13 +73,15 @@ def hizala(tahminler: dict[str, pd.DataFrame]) -> dict:
             s = s[~s.index.duplicated(keep="last")]
             cols[ad] = s.reindex(idx)
         out[kol] = pd.DataFrame(cols, index=idx)
-    for ad in adlar:
-        out["eksik_saat"][ad] = int(len(pd.DatetimeIndex(tahminler[ad].index)) - len(idx))
+    for ad in adlar:   # F0 (K4): kesişim dışı saat = santralın (tekil, UTC) saatleri − ortak küme; eski sayım yinelenen damgaları da sayıyordu
+        i = pd.DatetimeIndex(tahminler[ad].index)
+        i = (i.tz_localize("UTC") if i.tz is None else i.tz_convert("UTC")).unique()
+        out["eksik_saat"][ad] = int(len(i) - len(idx))
     return out
 
 
 # ---------------------------------------------------------------- korelasyon
-def korelasyon(artiklar: pd.DataFrame | None, min_gun: int = MIN_GUN) -> dict:
+def korelasyon(artiklar: pd.DataFrame | None, min_gun: int = MIN_GUN, tz: str = "UTC") -> dict:
     """artiklar: ts_utc × ad, saatlik artık (tahmin − gerçek, kW; gece/eksik NaN). Yalnız bütün santrallerin dolu olduğu saatler kullanılır.
     En az `min_gun` ortak gün ve ≥ 2 santral yoksa ρ = 1 (tam bağımlı, ihtiyatlı) ve durum «yetersiz_veri»."""
     if artiklar is None or artiklar.empty or artiklar.shape[1] == 0:
@@ -82,7 +89,7 @@ def korelasyon(artiklar: pd.DataFrame | None, min_gun: int = MIN_GUN) -> dict:
     adlar = list(artiklar.columns)
     E = artiklar.dropna()
     idx = pd.DatetimeIndex(E.index)
-    n_gun = int(pd.Series(idx.tz_convert("UTC").date if idx.tz is not None else idx.date).nunique()) if len(E) else 0
+    n_gun = int(pd.Series(idx.tz_convert(tz).date if idx.tz is not None else idx.date).nunique()) if len(E) else 0   # yerel gün (ZR-12 temizlik)
     if len(adlar) < 2:
         return {"rho": pd.DataFrame(np.eye(1), index=adlar, columns=adlar), "n_gun": n_gun, "n_saat": int(len(E)), "durum": "tek_santral", "yontem": KORELASYON_YONTEMI, "lam": None}
     if n_gun < min_gun or len(E) < 3 * len(adlar):
@@ -137,18 +144,23 @@ def saatlik_bant(h: dict, rho: pd.DataFrame | None, kapasiteler: dict[str, float
 
 
 # ---------------------------------------------------------------- gün ve dönem
-def gunluk_artiklar(artiklar: pd.DataFrame, tz: str, tam_gun_saat: int = 1) -> pd.Series:
+def gunluk_artiklar(artiklar: pd.DataFrame, tz: str, tam_gun_saat: int = 1, tam_gun_oran: float = TAM_GUN_ORAN) -> pd.Series:
     """Günlük portföy artığı (kWh): bütün santrallerin dolu olduğu saatlerde Σ santral artığı, yerel güne göre toplanır.
-    Gündüz artıkları zaten NaN'siz; bir günde en az `tam_gun_saat` ortak saat yoksa gün düşer."""
+    Faz 3 tur 2 (T-03 / ZR-23): bir gün yalnız ortak saat sayısı o günün GÜNDÜZ saatinin (en az bir santralde artığı olan saat) ≥ `tam_gun_oran`'ı
+    ve ≥ `tam_gun_saat` ise sayılır — tek ortak saatli kısmi günlerin q10/q90'ı tam güne uygulanmaz (sistematik dar bant)."""
     if artiklar is None or artiklar.empty:
         return pd.Series(dtype=float)
+    idx_all = pd.DatetimeIndex(artiklar.index); idx_all = idx_all.tz_localize("UTC") if idx_all.tz is None else idx_all
+    gunduz = artiklar.notna().any(axis=1)
+    gunduz_say = gunduz.groupby(idx_all.tz_convert(tz).date).sum()
     E = artiklar.dropna()
     if E.empty:
         return pd.Series(dtype=float)
     idx = pd.DatetimeIndex(E.index); idx = idx.tz_localize("UTC") if idx.tz is None else idx
     g = E.sum(axis=1).groupby(idx.tz_convert(tz).date)
     say = g.size()
-    return g.sum()[say >= tam_gun_saat].astype(float)
+    esik = np.maximum(gunduz_say.reindex(say.index).fillna(0).values * float(tam_gun_oran), float(tam_gun_saat))
+    return g.sum()[say.values >= esik].astype(float)
 
 
 def gunluk(saatlik: pd.DataFrame, tz: str, gunluk_artik: pd.Series | None, min_gun: int = MIN_GUN, tam_gun_saat: int = TAM_GUN_SAAT) -> tuple[pd.DataFrame, dict]:
@@ -184,6 +196,25 @@ def donem_bandi(gunluk_artik: pd.Series | None, n_gun: int, reps: int = BOOT_REP
     top = rng.choice(ga.values, size=(reps, n_gun), replace=True).sum(axis=1)
     return {"n_gun": int(n_gun), "ornek_gun": int(len(ga)), "reps": int(reps), "q10_kwh": float(np.quantile(top, 0.10)), "q90_kwh": float(np.quantile(top, 0.90)),
             "yontem": "gün bloğu bootstrap (günlük portföy artıkları)"}
+
+
+def gunluk_kapsama_sinavi(g: pd.DataFrame, min_gun: int = DOGRULAMA_GUN) -> dict:
+    """ZR-23 günlük toplam sınavı: g kolonları y_mwh, p10_mwh, p90_mwh (günlük portföy toplamı). PICP80 (%), P(y<P10), P(y>P90); durum
+    yetersiz_veri (< min_gun gün) | dogrulandi (PICP ∈ PICP_ARALIK) | dogrulanmadi. Saatlik sınavdan AYRI; günlük TL koşulu (FD-13) ikisini de ister."""
+    if g is None or g.empty:
+        return {"n_gun": 0, "picp80": None, "p10_alti": None, "p90_ustu": None, "durum": "yetersiz_veri", "durum_ad": DURUM_AD["yetersiz_veri"], "hedef_picp": 80.0, "kabul_araligi": list(PICP_ARALIK)}
+    d = g.dropna(subset=["y_mwh", "p10_mwh", "p90_mwh"])
+    n = int(len(d))
+    out = {"n_gun": n, "hedef_picp": 80.0, "kabul_araligi": list(PICP_ARALIK)}
+    if n < 3:
+        out.update({"picp80": None, "p10_alti": None, "p90_ustu": None, "durum": "yetersiz_veri"})
+    else:
+        y, lo, hi = d["y_mwh"].astype(float), d["p10_mwh"].astype(float), d["p90_mwh"].astype(float)
+        out["picp80"] = round(float(((y >= lo) & (y <= hi)).mean()) * 100, 1)
+        out["p10_alti"] = round(float((y < lo).mean()) * 100, 1); out["p90_ustu"] = round(float((y > hi).mean()) * 100, 1)
+        out["durum"] = "yetersiz_veri" if n < min_gun else ("dogrulandi" if PICP_ARALIK[0] <= out["picp80"] <= PICP_ARALIK[1] else "dogrulanmadi")
+    out["durum_ad"] = DURUM_AD[out["durum"]]
+    return out
 
 
 # ---------------------------------------------------------------- kapsama sınavı
@@ -246,23 +277,28 @@ def bolge_gostergesi(koordinatlar: dict[str, tuple[float, float]], esik_km: floa
 
 # ---------------------------------------------------------------- birleşik özet (saf)
 def portfoy_tahmini(tahminler: dict[str, pd.DataFrame], kapasiteler: dict[str, float], artiklar: pd.DataFrame | None, tz: str = PIYASA_TZ,
-                    koordinatlar: dict[str, tuple[float, float]] | None = None, kapsama: dict | None = None) -> dict:
-    """Saf uçtan uca: hizala → ρ → saatlik bant → günlük → durum. `kapsama` (önceki sınav sonucu) verilirse belirsizlik durumu ondan alınır;
-    verilmezse ρ yeterliyse «dogrulanmadi», değilse «yetersiz_veri»."""
+                    koordinatlar: dict[str, tuple[float, float]] | None = None, kapsama: dict | None = None, kural: str | None = None,
+                    sinav_kurali: str | None = None) -> dict:
+    """Saf uçtan uca: hizala → ρ → saatlik bant → günlük → durum. `kapsama` (önceki sınav sonucu) verilirse VE sınavın yayın kuralı (`sinav_kurali`)
+    bandın kuralıyla (`kural`) aynıysa belirsizlik durumu ondan alınır (T-02 / AT-14: sınanmamış bant «doğrulandı» taşımaz). Sınav yok ya da kural
+    uyuşmuyor → «sinanmadi»; ρ yetersizse «yetersiz_veri»."""
     h = hizala(tahminler)
-    ko = korelasyon(artiklar)
+    ko = korelasyon(artiklar, tz=tz)
     saatlik = saatlik_bant(h, ko["rho"], kapasiteler)
     ga = gunluk_artiklar(artiklar, tz) if artiklar is not None else pd.Series(dtype=float)
     g, g_meta = gunluk(saatlik, tz, ga)
-    if kapsama and kapsama.get("durum"):
+    uyumlu = bool(kapsama and kapsama.get("durum")) and (kural is None or sinav_kurali is None or sinav_kurali == kural)
+    if uyumlu:
         durum = kapsama["durum"]
     else:
-        durum = "yetersiz_veri" if ko["durum"] in ("yetersiz_veri",) else "dogrulanmadi"
-    if len(h["santral"]) == 1:
-        durum = kapsama["durum"] if kapsama and kapsama.get("durum") else "dogrulanmadi"
+        durum = "yetersiz_veri" if ko["durum"] in ("yetersiz_veri",) and len(h["santral"]) > 1 else "sinanmadi"
+    if len(h["santral"]) == 1 and not uyumlu:
+        durum = "sinanmadi"
     return {"saatlik": saatlik, "gunluk": g, "gunluk_meta": g_meta, "korelasyon": ko, "hizalama": {"santral": h["santral"], "tahmin_yok": h["tahmin_yok"], "eksik_saat": h["eksik_saat"], "n_saat": int(len(h["idx"]))},
             "bolge": bolge_gostergesi(koordinatlar) if koordinatlar and len(koordinatlar) > 1 else None,
             "kapasite_kwp": float(sum(float(kapasiteler.get(a, 0.0) or 0.0) for a in h["santral"])),
-            "belirsizlik": {"durum": durum, "durum_ad": DURUM_AD[durum], "aciklama": DURUM_ACIKLAMA[durum], "rho_durum": ko["durum"], "rho_n_gun": ko["n_gun"]},
+            "belirsizlik": {"durum": durum, "durum_ad": DURUM_AD[durum], "aciklama": DURUM_ACIKLAMA[durum], "rho_durum": ko["durum"], "rho_n_gun": ko["n_gun"],
+                            "etiket_kurali": kural, "sinav_kurali": (sinav_kurali if uyumlu else None), "sinav_uyumlu": uyumlu, "nominal_not": NOMINAL_NOT},
             "yontem": {"surum": YONTEM_SURUMU, "merkez": "bottom-up Σ P50 (santral tahminleri değişmez)",
-                       "bant": "santral yarı genişlikleri × büzülmüş korelasyon; yanında tam bağımlı (naif) ve bağımsız sınırlar", "gun": g_meta.get("yontem")}}
+                       "bant": "santral yarı genişlikleri × büzülmüş korelasyon; yanında tam bağımlı (naif) ve bağımsız sınırlar", "gun": g_meta.get("yontem"),
+                       "marjinal": NOMINAL_NOT}}

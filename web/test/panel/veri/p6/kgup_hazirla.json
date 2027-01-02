@@ -1,0 +1,834 @@
+{
+ "_http": 200,
+ "govde": {
+  "baglam": {
+   "hesap_zamani": "2026-12-23T08:22:15+00:00",
+   "kayit_surumu": "kaydedilmedi",
+   "kural": {
+    "sicil_sha16": "5d38266c1be520fa",
+    "surum": "edt-2026-V100-edta_ayrik+kupst-yok",
+    "surum_tam": "edt-2026-V100-edta_ayrik+kupst-yok+afl4500+dsg5"
+   },
+   "saatler": {
+    "ayarlar": {
+     "bitis_uyari_gun": {
+      "ad": "bitis_uyari_gun",
+      "deger": "30",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı",
+      "varsayilan": true
+     },
+     "byt_son_saat": {
+      "ad": "byt_son_saat",
+      "deger": "14:30",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı (DUY m.69; BYTM'ye bildirim)",
+      "varsayilan": true
+     },
+     "fark_esigi_pct": {
+      "ad": "fark_esigi_pct",
+      "deger": "5",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı",
+      "varsayilan": true
+     },
+     "gop_oteleme_dk": {
+      "ad": "gop_oteleme_dk",
+      "deger": "0",
+      "gecerli_bas": null,
+      "kaynak": "öteleme duyurusu girilmedi",
+      "varsayilan": true
+     },
+     "gun_ici_kapanis_dk": {
+      "ad": "gun_ici_kapanis_dk",
+      "deger": "30",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı (teslimden 30 dakika önce)",
+      "varsayilan": true
+     },
+     "kgup_son_saat": {
+      "ad": "kgup_son_saat",
+      "deger": "15:30",
+      "gecerli_bas": null,
+      "gerekce": "DUY m.69(1) (RG 17.12.2024-32755 Md.17): 1.1.2025'ten D-1 15:30",
+      "kaynak": "kural sicili",
+      "varsayilan": true
+     },
+     "profil": {
+      "ad": "profil",
+      "deger": "tpys",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı",
+      "varsayilan": true
+     }
+    },
+    "gop_oteleme": {
+     "azami_dk": 105,
+     "dakika": 0,
+     "islem_gunu": "2026-12-14",
+     "kaynak": "öteleme duyurusu girilmedi",
+     "not": null
+    },
+    "gun_ici_ornek": {
+     "dakika": 30,
+     "gecerli_bas": null,
+     "kaynak": "ürün varsayılanı (teslimden 30 dakika önce)",
+     "saat": "11:30",
+     "son_an_tsi": "2026-12-15T11:30+03:00",
+     "teslim_tsi": "2026-12-15T12:00+03:00",
+     "varsayilan": true
+    },
+    "kayit_sayisi": 0,
+    "not": "Saatler geçerlilik tarihli ayardan okunur; ayar kaydı yoksa kural sicili ve ürün varsayılanı geçerlidir.",
+    "profiller": {
+     "bytm": {
+      "an_tsi": "2026-12-14T14:30+03:00",
+      "an_utc": "2026-12-14T11:30+00:00",
+      "gecerli_bas": null,
+      "kaynak": "ürün varsayılanı (DUY m.69; BYTM'ye bildirim)",
+      "profil": "bytm",
+      "profil_adi": "BYTM'ye bildiren (PYS erişimi yok)",
+      "saat": "14:30",
+      "saat_dilimi": "Europe/Istanbul",
+      "teslim_gunu": "2026-12-15",
+      "varsayilan": true
+     },
+     "tpys": {
+      "an_tsi": "2026-12-14T15:30+03:00",
+      "an_utc": "2026-12-14T12:30+00:00",
+      "gecerli_bas": null,
+      "kaynak": "kural sicili",
+      "profil": "tpys",
+      "profil_adi": "TPYS'ye kendisi bildiren",
+      "saat": "15:30",
+      "saat_dilimi": "Europe/Istanbul",
+      "teslim_gunu": "2026-12-15",
+      "varsayilan": true
+     }
+    },
+    "secili": {
+     "an_tsi": "2026-12-14T15:30+03:00",
+     "an_utc": "2026-12-14T12:30+00:00",
+     "gecerli_bas": null,
+     "kaynak": "kural sicili",
+     "profil": "tpys",
+     "profil_adi": "TPYS'ye kendisi bildiren",
+     "saat": "15:30",
+     "saat_dilimi": "Europe/Istanbul",
+     "teslim_gunu": "2026-12-15",
+     "varsayilan": true
+    },
+    "simdi_tsi": "2026-12-23T11:22+03:00",
+    "son_saat_gecti": true,
+    "teslim_gunu": "2026-12-15",
+    "uyari": "Gün öncesi son saat geçti; dosya yine üretilebilir, bildirimin kabulü sizin sisteminizdedir."
+   }
+  },
+  "bildirilenler": [],
+  "birim": "MW (saatlik ortalama güç); saatlik dilimde MWh ile aynı sayı",
+  "birimler": [
+   {
+    "dizin": "UEVCB_001",
+    "dosyalar": {
+     "eak": {
+      "ad": "EAK.csv",
+      "bayt": 357,
+      "etiket": "Resmî şablona uygun, TPYS kabulü denenmedi",
+      "sha256": "16b93d8d07366cf18383083a8893093d5f32b54600c6f66f3c373d39282ba055",
+      "yol": "UEVCB_001/EAK.csv"
+     },
+     "kgup": {
+      "ad": "KGUP.csv",
+      "bayt": 245,
+      "etiket": "Resmî şablona uygun, TPYS kabulü denenmedi",
+      "sha256": "90a7e14d1cafe0a827c13bdd4b4b074f9b6ae4304d9a7b280cc5c68bb4cd511d",
+      "yol": "UEVCB_001/KGUP.csv"
+     }
+    },
+    "durum": "tamam",
+    "eak_mw_saat_toplami": 24.0,
+    "engeller": [],
+    "esleme": "tek santral",
+    "kurulu_guc_mw": 1.0,
+    "saatler": [
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 0
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 1
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 2
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 3
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 4
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 5
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 6
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.22,
+      "saat": 7
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.425,
+      "saat": 8
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.601,
+      "saat": 9
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.736,
+      "saat": 10
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.821,
+      "saat": 11
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.85,
+      "saat": 12
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.821,
+      "saat": 13
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.736,
+      "saat": 14
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.601,
+      "saat": 15
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.425,
+      "saat": 16
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.22,
+      "saat": 17
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 18
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 19
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 20
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 21
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 22
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 23
+     }
+    ],
+    "sicrama_saatleri": [],
+    "toplam_mwh": 6.456,
+    "tur": "birim",
+    "uevcb": "001",
+    "uyarilar": [],
+    "uye_adlari": [
+     "Üye kaydı A"
+    ],
+    "uyeler": [
+     "2922410b-7b6f-43e7-9a62-b7d1a796485a"
+    ]
+   },
+   {
+    "dizin": "UEVCB_002",
+    "dosyalar": {
+     "eak": {
+      "ad": "EAK.csv",
+      "bayt": 405,
+      "etiket": "Resmî şablona uygun, TPYS kabulü denenmedi",
+      "sha256": "39e681accef5e0422f1746b9d74a2ca8aea7c18b764b2cf0e834b28d15385dc0",
+      "yol": "UEVCB_002/EAK.csv"
+     },
+     "kgup": {
+      "ad": "KGUP.csv",
+      "bayt": 245,
+      "etiket": "Resmî şablona uygun, TPYS kabulü denenmedi",
+      "sha256": "7e28d393aa1bd90bcecc4c9ce45b1a26a2f30ba9aa1925d0c166ef36edb98918",
+      "yol": "UEVCB_002/KGUP.csv"
+     }
+    },
+    "durum": "tamam",
+    "eak_mw_saat_toplami": 19.2,
+    "engeller": [],
+    "esleme": "tek santral",
+    "kurulu_guc_mw": 0.8,
+    "saatler": [
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 0
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 1
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 2
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 3
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 4
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 5
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 6
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.176,
+      "saat": 7
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.34,
+      "saat": 8
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.481,
+      "saat": 9
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.589,
+      "saat": 10
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.657,
+      "saat": 11
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.68,
+      "saat": 12
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.657,
+      "saat": 13
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.589,
+      "saat": 14
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.481,
+      "saat": 15
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.34,
+      "saat": 16
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.176,
+      "saat": 17
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 18
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 19
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 20
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 21
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 22
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 23
+     }
+    ],
+    "sicrama_saatleri": [],
+    "toplam_mwh": 5.166,
+    "tur": "birim",
+    "uevcb": "002",
+    "uyarilar": [],
+    "uye_adlari": [
+     "Üye kaydı B"
+    ],
+    "uyeler": [
+     "37a217e3-8d5b-4616-8d52-683a6bdbc0da"
+    ]
+   }
+  ],
+  "durum": "tamam",
+  "eksikler": [],
+  "etiket": "Taslak (hesaplanan); bildirilen program değildir",
+  "etiketler": {
+   "calisma": "PVQuant çalışma dosyası, TPYS'ye yüklenmez",
+   "ceyrek": "15 dakikalık iç hazırlık verisi; TPYS dosyası değildir",
+   "kurum": "Resmî şablona uygun, TPYS kabulü denenmedi"
+  },
+  "gun": "2026-12-15",
+  "icerik_ozeti": "7fcf2ae5246bba677d8b6c38ab9f0a71e9ef861def65bbed8b64379ce0b56afd",
+  "iletim": "PVQuant piyasa sistemine dosya iletmez. Dosyayı kullanıcı kendi sisteminden yükler; durum en çok «indirildi» olur.",
+  "k3": {
+   "durum": "beklemede",
+   "not": "KGÜP, EAK'yi aşıyorsa çıktı yalnız engellenir. Değer kendiliğinden ya da düğmeyle düşürülmez; yeni revizyon oluşturulmaz."
+  },
+  "karsilastirma": {
+   "bildirilen": null,
+   "birimler": [],
+   "calisma": null,
+   "durum": "eksik",
+   "gun": "2026-12-15",
+   "neden": "Karşılaştırma için hem hesaplanan çalışma kaydı hem onaylanmış bildirilen program gerekir."
+  },
+  "kayitlar": [],
+  "portfoy": {
+   "ad": "P-WEB",
+   "id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+   "tur": "toplayici"
+  },
+  "saat_dilimi": "Europe/Istanbul",
+  "surum": "p6-program-1",
+  "topluluk": null,
+  "uyeler": [
+   {
+    "ad": "Üye kaydı A",
+    "durum": "tamam",
+    "eak": {
+     "bitis": null,
+     "gecerli": true,
+     "kaynak": "ac_tavani",
+     "kok": "ac_tavani",
+     "kok_adi": "AC sınırı",
+     "olayli": false,
+     "taban_mw": 1.0
+    },
+    "eksik_eak_saatleri": [],
+    "eksik_program_saatleri": [],
+    "engeller": [],
+    "gerekce": {},
+    "ihlaller": [],
+    "kapasite": {
+     "ac_mw": 1.0,
+     "kaynak": "AC sınırı",
+     "kurulu_guc_mw": 1.0
+    },
+    "kismi_toplam_mwh": 6.456,
+    "kosu": {
+     "kaynak": "santral sahibinin tahmini (erişim izniyle)",
+     "kesim": null,
+     "mod": null,
+     "yayin_zamani": "2026-12-13T10:00+00:00"
+    },
+    "plant_id": "2922410b-7b6f-43e7-9a62-b7d1a796485a",
+    "saatler": [
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 0
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 1
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 2
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 3
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 4
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 5
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 6
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.22,
+      "saat": 7
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.425,
+      "saat": 8
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.601,
+      "saat": 9
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.736,
+      "saat": 10
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.821,
+      "saat": 11
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.85,
+      "saat": 12
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.821,
+      "saat": 13
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.736,
+      "saat": 14
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.601,
+      "saat": 15
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.425,
+      "saat": 16
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.22,
+      "saat": 17
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 18
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 19
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 20
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 21
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 22
+     },
+     {
+      "eak_mw": 1.0,
+      "kgup_mw": 0.0,
+      "saat": 23
+     }
+    ],
+    "segment": "lisansli_serbest",
+    "sorumlu": null,
+    "toplam_mwh": 6.456,
+    "tpys": true,
+    "uevcb": "001",
+    "uevcb_dogrulama": "beyan",
+    "uyarilar": [
+     "UEVÇB kodu beyana dayanıyor; santral bilgilerinde belgeyle doğrulanmadı."
+    ],
+    "uyelik_onay": "onaylandi",
+    "veri": {
+     "izin_id": "a6631dfd-47a2-466b-a76d-6085f621755d",
+     "izin_surumu": 2,
+     "neden": null,
+     "tur": "erisim_izni"
+    }
+   },
+   {
+    "ad": "Üye kaydı B",
+    "durum": "tamam",
+    "eak": {
+     "bitis": null,
+     "gecerli": true,
+     "kaynak": "ac_tavani",
+     "kok": "ac_tavani",
+     "kok_adi": "AC sınırı",
+     "olayli": false,
+     "taban_mw": 0.8
+    },
+    "eksik_eak_saatleri": [],
+    "eksik_program_saatleri": [],
+    "engeller": [],
+    "gerekce": {},
+    "ihlaller": [],
+    "kapasite": {
+     "ac_mw": 0.8,
+     "kaynak": "AC sınırı",
+     "kurulu_guc_mw": 0.8
+    },
+    "kismi_toplam_mwh": 5.166,
+    "kosu": {
+     "kaynak": "santral sahibinin tahmini (erişim izniyle)",
+     "kesim": null,
+     "mod": null,
+     "yayin_zamani": "2026-12-13T10:00+00:00"
+    },
+    "plant_id": "37a217e3-8d5b-4616-8d52-683a6bdbc0da",
+    "saatler": [
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 0
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 1
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 2
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 3
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 4
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 5
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 6
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.176,
+      "saat": 7
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.34,
+      "saat": 8
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.481,
+      "saat": 9
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.589,
+      "saat": 10
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.657,
+      "saat": 11
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.68,
+      "saat": 12
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.657,
+      "saat": 13
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.589,
+      "saat": 14
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.481,
+      "saat": 15
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.34,
+      "saat": 16
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.176,
+      "saat": 17
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 18
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 19
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 20
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 21
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 22
+     },
+     {
+      "eak_mw": 0.8,
+      "kgup_mw": 0.0,
+      "saat": 23
+     }
+    ],
+    "segment": "lisansli_serbest",
+    "sorumlu": null,
+    "toplam_mwh": 5.166,
+    "tpys": true,
+    "uevcb": "002",
+    "uevcb_dogrulama": "beyan",
+    "uyarilar": [
+     "UEVÇB kodu beyana dayanıyor; santral bilgilerinde belgeyle doğrulanmadı."
+    ],
+    "uyelik_onay": "onaylandi",
+    "veri": {
+     "izin_id": "54d31cd3-109e-40b0-adfe-fc1122ae72ce",
+     "izin_surumu": 4,
+     "neden": null,
+     "tur": "erisim_izni"
+    }
+   }
+  ],
+  "uzlasma": {
+   "birim_eksi_uye_mwh": 0.0,
+   "birim_sayisi": 2,
+   "birim_toplami_mwh": 11.622,
+   "kapsam": "2/2",
+   "kapsam_disi_uye": 0,
+   "kismi_not": null,
+   "kismi_toplam_mwh": null,
+   "portfoy_toplami_mwh": 11.622,
+   "tamam_birim": 2,
+   "tamam_uye": 2,
+   "tutarli": true,
+   "uye_sayisi": 2,
+   "uye_toplami_mwh": 11.622
+  },
+  "yukleme_adimi": "TPYS'de önce UEVÇB'yi ve geçerlilik tarihini seçin, sonra o birimin CSV dosyasını yükleyin. Dosyanın hangi birime ve güne ait olduğu dosyadan okunamaz."
+ }
+}

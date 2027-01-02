@@ -12,6 +12,8 @@ from enum import Enum
 
 import pandas as pd
 
+from pvquant.zaman import PIYASA_TZ
+
 SOZLUK_SURUMU = "2026-11-12"
 
 
@@ -146,6 +148,10 @@ def uygunluk_nitelik(neden: str | None) -> Nitelik:
         return Nitelik.EKSIK
     if n == "kismi_saat":
         return Nitelik.KISMI
+    if n == "bekleniyor":   # Paket 6 (F-12): saat henüz tamamlanmadı — veri beklenir, eksik değildir
+        return Nitelik.GECIKMIS
+    if n == "olcum_zamani_gelecekte":   # Paket 6 (F-15): ileri tarihli satır ölçüm değildir
+        return Nitelik.SUPHELI
     if n.startswith("bayrak:"):
         return flag_nitelik(n.split(":", 1)[1])
     if n.startswith("sayac:"):
@@ -159,20 +165,62 @@ def uygunluk_nitelik(neden: str | None) -> Nitelik:
 TAZELIK_ESIK_SAAT = 48.0   # son geçerli ölçümden bu kadar saat geçtiyse «gecikmiş» (Portföy satırındaki 2 gün eşiğiyle aynı)
 
 
-def tazelik_durumu(son_olcum, simdi=None, esik_saat: float = TAZELIK_ESIK_SAAT) -> dict:
-    """Son geçerli ölçüm zamanından tazelik: {kod: taze|gecikmis|eksik, nitelik, etiket, yas_saat}."""
-    if son_olcum is None or (isinstance(son_olcum, float) and pd.isna(son_olcum)):
+# Paket 6 (F-14/F-15): tazelik kodlarının TEK sözlüğü — sunucu, web ve örnek kip aynı kodları kullanır. `saglikli` yalnız «taze» içindir;
+# «guncel» eski örnek kip yazımıdır (istemci ikisini de tanır, sunucu yalnız «taze» üretir). Bilinmeyen kod hiçbir yerde sağlıklı sayılmaz.
+TAZELIK_KODLARI: dict[str, dict] = {
+    "taze": {"etiket": "veri güncel", "saglikli": True},
+    "gecikmis": {"etiket": "veri gecikmiş", "saglikli": False},
+    "gelecek": {"etiket": "ölçüm zamanı gelecekte", "saglikli": False},
+    "eksik": {"etiket": "ölçüm yok", "saglikli": False},
+}
+GELECEK_ETIKET = TAZELIK_KODLARI["gelecek"]["etiket"]
+
+
+def son_olcum_sql(alias: str = "") -> str:
+    """Paket 6 (F-15): «son geçerli ölçüm» = zamanı ŞİMDİDEN ileride olmayan en yeni satır. İleri tarihli tek satır duran veri akışını
+    taze göstermesin diye tazelik okuyan sorgular `max(ts_utc)` yerine bunu kullanır."""
+    a = f"{alias}." if alias else ""
+    return f"max({a}ts_utc) FILTER (WHERE {a}ts_utc <= now())"
+
+
+def ileri_tarihli_sql(alias: str = "") -> str:
+    """Zamanı şimdiden ileride olan satır sayısı (ölçüm olamaz; ayrı bildirilir)."""
+    a = f"{alias}." if alias else ""
+    return f"count(*) FILTER (WHERE {a}ts_utc > now())"
+
+
+GUN_TZ = PIYASA_TZ   # `bugun_olcum` için gün sınırı: piyasa günü (TSİ). Saat dilimi adı tek tanımdan (pvquant.zaman; bekçi: tests/test_zaman_v2599.py)
+
+
+def tazelik_durumu(son_olcum, simdi=None, esik_saat: float = TAZELIK_ESIK_SAAT, ileri_tarihli: int | None = None) -> dict:
+    """Son geçerli ölçüm zamanından tazelik: {kod: taze|gecikmis|gelecek|eksik, nitelik, etiket, yas_saat}.
+
+    YH-011 asgari (27.12.2026): «taze» ve «gecikmis» sonuçlarına EK alan `bugun_olcum` — son geçerli ölçüm piyasa gününde (TSİ) bugüne mi ait.
+    Eşik, kod ve etiket DEĞİŞMEZ (alarm, hizmet sağlığı ve portföy aynı kodu okur); bu yalnız bir olgudur. Ekran, 48 saat içinde olup bugün
+    ölçümü olmayan santrali «sağlıklı» diye değil nötr gösterir (web `lib/durum.ts`). «eksik» ve «gelecek» sonuçlarında alan yoktur.
+
+    Paket 6 (F-15): karar YUVARLAMADAN ÖNCE gerçek zamanlarla verilir. Ölçüm zamanı şimdiden ilerideyse (bir saniye bile) kod «gelecek»tir;
+    eskiden negatif yaş «taze» sayılıyor, −2 dakika 0,0'a yuvarlanıp sağlıklı görünüyordu. Eşik de yuvarlanmamış yaşla kıyaslanır (48 saat 1
+    saniye gecikmiştir; tam 48 saat tazedir). `ileri_tarihli` (çağıranın saydığı ileri tarihli satır) verilirse sonuca `ileri_tarihli_saat`
+    olarak eklenir; geçmişte hiç ölçüm yok ama ileri tarihli satır varsa kod «gelecek» olur («ölçüm yok» değil, «taze» hiç değil)."""
+    ek = {"ileri_tarihli_saat": int(ileri_tarihli)} if ileri_tarihli else {}
+    yok = son_olcum is None or (isinstance(son_olcum, float) and pd.isna(son_olcum))
+    s = None if yok else pd.Timestamp(son_olcum)
+    if s is None or pd.isna(s):   # v2.607: NaT (çerçeveden gelen boş max) ölçüm yok demektir; «taze» sanılmaz
+        if ek:
+            return {"kod": "gelecek", "nitelik": Nitelik.SUPHELI.value, "etiket": GELECEK_ETIKET, "yas_saat": None, **ek}
         return {"kod": "eksik", "nitelik": Nitelik.EKSIK.value, "etiket": "ölçüm yok", "yas_saat": None}
     simdi = pd.Timestamp(simdi) if simdi is not None else pd.Timestamp.now(tz="UTC")
     simdi = simdi.tz_localize("UTC") if simdi.tzinfo is None else simdi.tz_convert("UTC")
-    s = pd.Timestamp(son_olcum)
-    if pd.isna(s):   # v2.607: NaT (çerçeveden gelen boş max) ölçüm yok demektir; «taze» sanılmaz
-        return {"kod": "eksik", "nitelik": Nitelik.EKSIK.value, "etiket": "ölçüm yok", "yas_saat": None}
     s = s.tz_localize("UTC") if s.tzinfo is None else s.tz_convert("UTC")
-    yas = round(float((simdi - s).total_seconds() / 3600.0), 1)
-    if yas > esik_saat:
-        return {"kod": "gecikmis", "nitelik": Nitelik.GECIKMIS.value, "etiket": f"son ölçüm {int(yas // 24)} gün önce", "yas_saat": yas}
-    return {"kod": "taze", "nitelik": Nitelik.OLCULMUS.value, "etiket": "veri güncel", "yas_saat": yas}
+    ham = float((simdi - s).total_seconds() / 3600.0)
+    yas = round(ham, 1) + 0.0   # −0.0 yazılmaz
+    if s > simdi:
+        return {"kod": "gelecek", "nitelik": Nitelik.SUPHELI.value, "etiket": GELECEK_ETIKET, "yas_saat": yas, **ek}
+    ek["bugun_olcum"] = bool(s.tz_convert(GUN_TZ).date() == simdi.tz_convert(GUN_TZ).date())
+    if ham > esik_saat:
+        return {"kod": "gecikmis", "nitelik": Nitelik.GECIKMIS.value, "etiket": f"son ölçüm {int(ham // 24)} gün önce", "yas_saat": yas, **ek}
+    return {"kod": "taze", "nitelik": Nitelik.OLCULMUS.value, "etiket": "veri güncel", "yas_saat": yas, **ek}
 
 
 def sozluk() -> dict:
@@ -186,4 +234,5 @@ def sozluk() -> dict:
         "tamlik": {k: v.value for k, v in TAMLIK_NITELIK.items()},
         "sayac": {k: v.value for k, v in SAYAC_NITELIK.items()},
         "tazelik_esik_saat": TAZELIK_ESIK_SAAT,
+        "tazelik_kodlari": TAZELIK_KODLARI,
     }

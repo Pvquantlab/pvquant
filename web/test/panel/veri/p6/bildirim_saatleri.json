@@ -1,0 +1,128 @@
+{
+ "_http": 200,
+ "govde": {
+  "adlar": [
+   "kgup_son_saat",
+   "byt_son_saat",
+   "gun_ici_kapanis_dk",
+   "gop_oteleme_dk",
+   "fark_esigi_pct",
+   "bitis_uyari_gun",
+   "profil"
+  ],
+  "ayarlar": {
+   "bitis_uyari_gun": {
+    "ad": "bitis_uyari_gun",
+    "deger": "30",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı",
+    "varsayilan": true
+   },
+   "byt_son_saat": {
+    "ad": "byt_son_saat",
+    "deger": "14:30",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı (DUY m.69; BYTM'ye bildirim)",
+    "varsayilan": true
+   },
+   "fark_esigi_pct": {
+    "ad": "fark_esigi_pct",
+    "deger": "5",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı",
+    "varsayilan": true
+   },
+   "gop_oteleme_dk": {
+    "ad": "gop_oteleme_dk",
+    "deger": "0",
+    "gecerli_bas": null,
+    "kaynak": "öteleme duyurusu girilmedi",
+    "varsayilan": true
+   },
+   "gun_ici_kapanis_dk": {
+    "ad": "gun_ici_kapanis_dk",
+    "deger": "30",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı (teslimden 30 dakika önce)",
+    "varsayilan": true
+   },
+   "kgup_son_saat": {
+    "ad": "kgup_son_saat",
+    "deger": "15:30",
+    "gecerli_bas": null,
+    "gerekce": "DUY m.69(1) (RG 17.12.2024-32755 Md.17): 1.1.2025'ten D-1 15:30",
+    "kaynak": "kural sicili",
+    "varsayilan": true
+   },
+   "profil": {
+    "ad": "profil",
+    "deger": "tpys",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı",
+    "varsayilan": true
+   }
+  },
+  "gop_oteleme": {
+   "azami_dk": 105,
+   "dakika": 0,
+   "islem_gunu": "2026-12-14",
+   "kaynak": "öteleme duyurusu girilmedi",
+   "not": null
+  },
+  "gun_ici_ornek": {
+   "dakika": 30,
+   "gecerli_bas": null,
+   "kaynak": "ürün varsayılanı (teslimden 30 dakika önce)",
+   "saat": "11:30",
+   "son_an_tsi": "2026-12-15T11:30+03:00",
+   "teslim_tsi": "2026-12-15T12:00+03:00",
+   "varsayilan": true
+  },
+  "kayit_sayisi": 0,
+  "kayitlar": [],
+  "not": "Saatler geçerlilik tarihli ayardan okunur; ayar kaydı yoksa kural sicili ve ürün varsayılanı geçerlidir.",
+  "profil_adlari": {
+   "bytm": "BYTM'ye bildiren (PYS erişimi yok)",
+   "tpys": "TPYS'ye kendisi bildiren"
+  },
+  "profiller": {
+   "bytm": {
+    "an_tsi": "2026-12-14T14:30+03:00",
+    "an_utc": "2026-12-14T11:30+00:00",
+    "gecerli_bas": null,
+    "kaynak": "ürün varsayılanı (DUY m.69; BYTM'ye bildirim)",
+    "profil": "bytm",
+    "profil_adi": "BYTM'ye bildiren (PYS erişimi yok)",
+    "saat": "14:30",
+    "saat_dilimi": "Europe/Istanbul",
+    "teslim_gunu": "2026-12-15",
+    "varsayilan": true
+   },
+   "tpys": {
+    "an_tsi": "2026-12-14T15:30+03:00",
+    "an_utc": "2026-12-14T12:30+00:00",
+    "gecerli_bas": null,
+    "kaynak": "kural sicili",
+    "profil": "tpys",
+    "profil_adi": "TPYS'ye kendisi bildiren",
+    "saat": "15:30",
+    "saat_dilimi": "Europe/Istanbul",
+    "teslim_gunu": "2026-12-15",
+    "varsayilan": true
+   }
+  },
+  "secili": {
+   "an_tsi": "2026-12-14T15:30+03:00",
+   "an_utc": "2026-12-14T12:30+00:00",
+   "gecerli_bas": null,
+   "kaynak": "kural sicili",
+   "profil": "tpys",
+   "profil_adi": "TPYS'ye kendisi bildiren",
+   "saat": "15:30",
+   "saat_dilimi": "Europe/Istanbul",
+   "teslim_gunu": "2026-12-15",
+   "varsayilan": true
+  },
+  "teslim_gunu": "2026-12-15"
+ }
+}

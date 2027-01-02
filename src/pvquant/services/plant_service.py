@@ -12,6 +12,19 @@ def listele(tenant_id):
             " FROM plants WHERE NOT archived ORDER BY name"))]  # v2.54
 
 
+def listele_sinifli(tenant_id):
+    """YH-013 (27.12.2026): panel santral listesi — `listele` ile aynı alanlar + `sinif` (durum_sozlugu.sinif_ozeti: rozet, işaret cümlesi,
+    beyan durumu). `params_json` istemciye GÖNDERİLMEZ (bağlantı kimlikleri vb. içerir); yalnız sınıf özeti çıkarılır. Dış API ve işler `listele`'yi kullanır."""
+    from pvquant.services import durum_sozlugu as _ds
+    with tenant_baglami(tenant_id) as s:
+        satirlar = [dict(r._mapping) for r in s.execute(text(
+            "SELECT id,name,capacity_kwp,lat,lon,tz,tilt,azimuth,panel_tech,params_json"
+            " FROM plants WHERE NOT archived ORDER BY name"))]
+    for d in satirlar:
+        d["sinif"] = _ds.sinif_ozeti(d.pop("params_json", None))
+    return satirlar
+
+
 def olustur(tenant_id, *, name, lat, lon, tz, capacity_kwp,
             tilt=None, azimuth=None, panel_tech="monofacial",
             ac_limit_kw=None):

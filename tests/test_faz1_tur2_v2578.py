@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError, ProgrammingError
 
 import apps.api.main as api_main
 from apps.api.deps import gecerli_kullanici
-from pvquant.db import sistem_baglami, tenant_baglami
+from pvquant.db import bakim_baglami, sistem_baglami, tenant_baglami
 from pvquant.services import bagimsiz_dogrulama_service as bd
 from pvquant.services import olcum_uygunluk_service as ou
 
@@ -37,9 +37,12 @@ def iki_kiraci():
                       {"p": pid, "t": tid, "n": f"Tur2 {ad.upper()} GES"})
             ids[ad] = (tid, {"id": pid, "tenant_id": tid, "name": f"Tur2 {ad.upper()} GES", "capacity_kwp": 1000.0, "lat": 37.0, "lon": 32.0, "tz": "Europe/Istanbul", "params_json": {}, "archived": False})
     yield ids
+    with bakim_baglami() as s:   # Faz 9 P4 (v2683): dogrulama_sonuc yalnız ekleme — temizlik DB sahibiyle
+        for tid, p in ids.values():
+            s.execute(text("DELETE FROM dogrulama_sonuc WHERE tenant_id=:t"), {"t": tid})
     with sistem_baglami() as s:
         for tid, p in ids.values():
-            s.execute(text("DELETE FROM dogrulama_sonuc WHERE tenant_id=:t"), {"t": tid}); s.execute(text("DELETE FROM plants WHERE id=:p"), {"p": p["id"]}); s.execute(text("DELETE FROM tenants WHERE id=:t"), {"t": tid})
+            s.execute(text("DELETE FROM plants WHERE id=:p"), {"p": p["id"]}); s.execute(text("DELETE FROM tenants WHERE id=:t"), {"t": tid})
 
 
 def test_dogrulama_sonuc_rls_okuma_ve_capraz_yazma(iki_kiraci):

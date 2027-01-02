@@ -12,6 +12,11 @@ docs/guvenlik/KEK-ANAHTARI.md). Danışman görüşü gelene kadar yol haritası
 | Sağlayıcıdan çekilen saatlik üretim verisi | Tesis verisi (kişisel veri değil; tüzel kişiye ait) | `bulut_saatlik_ham`, `kaynak_saatlik` | Düz; RLS ile kiracıya kapalı |
 | Onay kaydı (iki onay metni, zaman, onaylayan kullanıcı kimliği) | İşlem kaydı; kullanıcı kimliği kişisel veri olabilir | `bulut_kimlik.onay_json`, denetim izi | Düz |
 
+**Sunucu konumu notu (01.01.2027, Sıra 06).** Mevcut üretim sunucusu Türkiye'dedir: `EclitGO KVM, Türkiye`. Yukarıdaki «Türkiye'de barındırılan
+VPS» ifadesi bugünkü sunucu için de geçerlidir. Kaynak: ürün sahibi beyanı (01.01.2027); barındırıcı adı `docs/sunucu-kurulum.md` kaydıyla
+(ilk kurulum 22.09.2026, EclitGO VPS) uyumludur. Veri merkezi adresi ve barındırma sözleşmesi bu depoda yoktur; danışmana giden dosyaya ayrıca
+eklenmelidir. Kişisel veri envanteri, dışa aktarma, anonimleştirme ve aydınlatma onayı için: `docs/guvenlik/KVKK-SIRA06-TEKNIK-NOT.md`.
+
 ## 2. Veri akışı
 
 Müşteri kullanıcısı (tüzel kişi adına) kimliği girer → PVQuant sağlayıcıya giriş ve santral listesi sorgusu yapar (sınama) → kimlik şifrelenerek saklanır →

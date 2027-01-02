@@ -82,7 +82,7 @@ export function IkiAdimKurulum({ email, onTamam }: { email: string; onTamam: () 
           <p className="giris-aciklama">{email} için doğrulayıcı uygulama kurulmadan platform açılmaz.</p>
           {kurtarma ? (<>
             <p className="giris-yardim"><b>Kurtarma kodlarınız</b> — doğrulayıcıya erişemezseniz giriş için her biri bir kez kullanılır. Parola yöneticisine ya da güvenli bir yere kaydedin; bu ekran kapanınca bir daha gösterilmez.</p>
-            <ul className="not-listesi" style={{ fontFamily: "var(--font-mono, monospace)", columns: 2 }}>{kurtarma.map((k) => <li key={k}>{k}</li>)}</ul>
+            <ul className="not-listesi" style={{ fontFamily: "var(--mono)", columns: 2 }}>{kurtarma.map((k) => <li key={k}>{k}</li>)}</ul>
             <button className="dugme dugme-ana giris-dugme" onClick={() => { setKurtarma(null); onTamam(); }}>Kodları kaydettim, devam et</button>
           </>) : !kurulum ? (
             <button className="dugme dugme-ana giris-dugme" onClick={baslat} disabled={bekliyor}>{bekliyor ? "Hazırlanıyor…" : "Kurulumu başlat"}</button>

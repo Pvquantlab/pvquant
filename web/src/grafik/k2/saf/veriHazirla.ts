@@ -27,6 +27,8 @@ export type Veri = {
   sorun: { bozukSira: number; bantsiz: number; icBantsiz: number; disBantsiz: number; duzenli: boolean };
   sonOlcumMs: number | null;
   enBuyukKw: number;
+  /** yalnız serinin (P90, P50, ölçülen) en büyük değeri; AC sınırı dahil değil */
+  seriTepesiKw: number;
 };
 
 const sayiMi = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -83,8 +85,11 @@ export function veriHazirla(g: { forecast: TahminNoktasi[]; actual?: GercekNokta
     else if (acik) { bosluk.push(acik); acik = null; }
   }
   if (acik) bosluk.push(acik);
-  const enBuyukKw = Math.max(g.acKw ?? 0, ...satir.map((s) => Math.max(s.p90 ?? 0, s.olculen ?? 0, s.p50 ?? 0)));
-  return { satir, simdi, adim, tz, acKw: g.acKw, gunes, gunesGun, bosluk, sorun, sonOlcumMs, enBuyukKw };
+  // 26.12.2026: seri tepesi AC sınırından AYRI tutulur: eksen, sınırı yalnız seri ona yaklaştığında kapsar (saf/olcek.ts eksenTepesi). enBuyukKw (sınır dahil)
+  // birim seçimi içindir ve değişmedi.
+  const seriTepesiKw = Math.max(0, ...satir.map((s) => Math.max(s.p90 ?? 0, s.olculen ?? 0, s.p50 ?? 0)));
+  const enBuyukKw = Math.max(g.acKw ?? 0, seriTepesiKw);
+  return { satir, simdi, adim, tz, acKw: g.acKw, gunes, gunesGun, bosluk, sorun, sonOlcumMs, enBuyukKw, seriTepesiKw };
 }
 
 /** Saat gündüzde mi (astronomik; çift yoksa bilinmiyor → false). */

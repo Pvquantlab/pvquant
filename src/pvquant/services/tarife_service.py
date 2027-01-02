@@ -38,6 +38,49 @@ def _sayi(t: dict, ad: str, alt: float, ust: float, zorunlu: bool = False, alt_d
     return x
 
 
+# T4.6 (B6): sözleşme baz yılı — yıllık artışın (eskalasyon_yillik) sayılmaya başladığı İstanbul takvim yılı; o yıl ve öncesinde çarpan 1'dir.
+# Alan isteğe bağlıdır: kayıtta yoksa eski hesabın bazı (2026) aynen sürer; eski kayıtlara yıl yazılmaz, bugünün yılı seçilmez.
+# Aralık teknik geçerlilik sınırıdır (ticari kural değil): sistemin tarih aralığının içinde kalır ve izinli en yüksek oranla (1,0) çarpan taşmaz.
+VARSAYILAN_BAZ_YILI = 2026
+BAZ_YILI_ALT, BAZ_YILI_UST = 2000, 2100
+
+
+def _baz_yili(t: dict) -> int | None:
+    """Gönderilmiş/kayıtlı baz yılı (doğrulanmış) ya da alan yoksa None. Yalnız tam sayı: mantıksal, metin, kesir, boş ve sonlu olmayan değer hatadır."""
+    if "baz_yili" not in t:
+        return None
+    v = t["baz_yili"]
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise ValueError("baz_yili tam sayı bir yıl olmalı (ör. 2027); metin, kesirli sayı, boş değer ya da doğru/yanlış kabul edilmez")
+    if not (BAZ_YILI_ALT <= v <= BAZ_YILI_UST):
+        raise ValueError(f"baz_yili {BAZ_YILI_ALT}–{BAZ_YILI_UST} aralığında bir takvim yılı olmalı")
+    return v
+
+
+def baz_yili_koru(yeni: dict | None, kayitli: dict | None) -> None:
+    """RC8 ek düzeltme 1 (21.12.2026, sahip kararı): PUT tam değiştirmedir; kayıtlı baz yılı VARKEN yılı taşımayan bir gövde (eski API istemcisi,
+    boş nesne) yılı sessizce silip hesabı 2026 bazına çevirirdi (1.000 TL/MWh, %10: 2028 fiyatı 1.100 → 1.210). Böyle bir gövde reddedilir;
+    istemci kayıtlı yılı gönderir ya da bilerek 2026 seçer. Kaldırma (None) ve kayıtlı yıl yokken yılsız gövde serbesttir; kısmi güncelleme yapılmaz."""
+    if yeni is None or not isinstance(kayitli, dict) or kayitli.get("baz_yili") is None:
+        return
+    if isinstance(yeni, dict) and "baz_yili" in yeni:   # değerin kendisi dogrula() ile denetlenir (null / metin → hata)
+        return
+    k = kayitli["baz_yili"]
+    raise ValueError(f"Kayıtlı tarifede baz_yili {k} var; yılı taşımayan gövde bu yılı sessizce silerdi. baz_yili alanını gönderin: "
+                     f"kayıtlı yılı korumak için {k}, eski hesaba dönmek için bilerek {VARSAYILAN_BAZ_YILI}. Tarifeyi kaldırmak için tarife=null gönderin.")
+
+
+def artis_ozeti(t: dict | None) -> dict | None:
+    """Yıllık fiyat artışı uygulanıyorsa oran, baz yılı ve bazın nereden geldiği (kayit | varsayim); artış yoksa None. Varsayım kullanıcıya açık yazılır."""
+    if not t or not t.get("eskalasyon_yillik"):
+        return None
+    oran = float(t["eskalasyon_yillik"]); kayitli = _baz_yili(t)
+    yuzde = f"{oran * 100:g}".replace(".", ",")
+    return {"yillik_oran": oran, "baz_yili": kayitli if kayitli is not None else VARSAYILAN_BAZ_YILI, "baz_yili_kaynak": "kayit" if kayitli is not None else "varsayim",
+            "etiket": (f"Tarife fiyatına her yıl %{yuzde} artış uygulanır; baz yılı {kayitli} (bu yıl ve öncesinde artış yok)." if kayitli is not None
+                       else f"Tarife fiyatına her yıl %{yuzde} artış uygulanır; baz yılı kayıtlı değil, {VARSAYILAN_BAZ_YILI} kabul edildi.")}
+
+
 def dogrula(t: dict) -> dict:
     tip = t.get("tip")
     if tip not in TIPLER:
@@ -78,6 +121,9 @@ def dogrula(t: dict) -> dict:
     e = float(t.get("eskalasyon_yillik") or 0.0)
     if not (0 <= e <= 1):
         raise ValueError("eskalasyon_yillik 0–1")
+    baz = _baz_yili(t)   # T4.6 (B6): gönderildiyse doğrulanır ve korunur; gönderilmediyse eklenmez
+    if baz is not None:
+        out["baz_yili"] = baz
     out["eskalasyon_yillik"] = e
     return out
 
@@ -111,7 +157,8 @@ def yapi(t: dict, plant: dict | None = None, bas=None, bit=None) -> tf.TarifeYap
         tar = tf.PtfEndeksli(float(t.get("prim_oran", 0.0)), float(t.get("sabit_ek_tl_mwh", 0.0)))
     else:
         tar = _yekdem_tarife(t, plant, bas, bit)
-    esk = tf.Eskalasyon(float(t.get("eskalasyon_yillik", 0.0)), 2026) if t.get("eskalasyon_yillik") else None
+    baz = (_baz_yili(t) or VARSAYILAN_BAZ_YILI) if t.get("eskalasyon_yillik") else None   # T4.6 (B6): kayıtlı baz yılı; alan yoksa eski baz (2026)
+    esk = tf.Eskalasyon(float(t.get("eskalasyon_yillik", 0.0)), baz) if t.get("eskalasyon_yillik") else None
     return tf.TarifeYapisi(tip, tar, pd.Timestamp("2000-01-01", tz="UTC"), None, esk)
 
 

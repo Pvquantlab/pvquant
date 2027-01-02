@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, bellektenOku, ayniysaEskisi } from "../../api/client";
 import type { Hakkinda as HakkindaT, KuralTablosu } from "../../api/types";
 import { Kart, Sayfa, sayiTr, YerTutucu } from "./parcalar";
+import { oranTr } from "../../lib/bicim";
 
 /** v2.270 (Dalga 0) — Hakkında › Veri kaynakları ve lisanslar.
  *  Gizlilik Anayasası v2.245 istisnası: kaynak adı + lisans bağlantısı YALNIZ burada (ve rapor künyesi, README).
@@ -34,23 +35,29 @@ export function Hakkinda() {
          : !h ? <p className="soluk" style={{ margin: 0 }}>{ALINAMADI}</p> : (
           <>
             {h.uyarilar.length > 0 && <ul className="not-listesi uyari" style={{ margin: "0 0 10px" }}>{h.uyarilar.map((u) => <li key={u}>{u}</li>)}</ul>}
-            <div className="grafik-kaydir">
+            <div className="hakkinda-tablo yigin">
               <table className="veri">
                 <thead><tr><th style={sol}>Kaynak</th><th style={sol}>Kurum</th><th style={sol}>Lisans</th><th style={sol}>Ne için</th></tr></thead>
                 <tbody>
                   {h.kaynaklar.map((k) => (
                     <tr key={k.kimlik}>
-                      <td style={{ ...sol, fontWeight: 600 }}><a href={k.veri_url} target="_blank" rel="noreferrer" style={bag}>{k.ad}</a></td>
-                      <td style={sol}>{k.kurum}</td>
-                      <td style={sol}><a href={k.lisans_url} target="_blank" rel="noreferrer" style={bag}>{k.lisans}</a>
+                      <td data-etiket="Kaynak" style={{ ...sol, fontWeight: 600 }}><a href={k.veri_url} target="_blank" rel="noreferrer" style={bag}>{k.ad}</a></td>
+                      <td data-etiket="Kurum" style={sol}>{k.kurum}</td>
+                      <td data-etiket="Lisans" style={sol}><a href={k.lisans_url} target="_blank" rel="noreferrer" style={bag}>{k.lisans}</a>
                         {/* v2.535: lisans sayfası son ne zaman okundu — kayıt yoksa açıkça «doğrulama kaydı yok» */}
                         <div className="soluk t-kucuk" style={{ marginTop: 2 }} title={k.lisans_notu ?? undefined}>{k.lisans_dogrulama ? `lisans sayfası doğrulandı ${gunTr(k.lisans_dogrulama)}` : "lisans sayfası doğrulama kaydı yok"}</div></td>
-                      <td className="soluk" style={sol}>{k.not}</td>
+                      <td data-etiket="Ne için" className="soluk" style={sol}>{k.not}
+                        {/* 16.12.2026 lisans turu: erişim yolu ve ham seri kuralı yalnız burada (Anayasa istisnası) */}
+                        {k.erisim && <div className="soluk t-kucuk" style={{ marginTop: 2 }}>erişim: {k.erisim}</div>}
+                        {k.ham_seri_disa_verilmez && <div className="t-kucuk" style={{ marginTop: 2 }}>Ham seri müşteri yüzeyine verilmez; yalnız kalibrasyonda kullanılır.</div>}
+                      </td>
                     </tr>))}
                 </tbody>
               </table>
             </div>
             <p className="t-ikincil" style={{ margin: "12px 0 0", lineHeight: 1.55 }}>{h.yontem}</p>
+            {/* 16.12.2026: sağlayıcı lisanslarının istediği bildirim cümleleri — metin sunucudan, yalnız kullanılan kaynaklar için */}
+            {(h.bildirimler?.length ?? 0) > 0 && <ul className="not-listesi" style={{ margin: "8px 0 0" }}>{h.bildirimler!.map((b) => <li key={b} className="soluk t-ikincil">{b}</li>)}</ul>}
             {/* v2.569 (Faz 0 karne paketi): karne tanımı değişikliği tarihli ve açık — «geçmiş değişmez» ilkesinin tek istisnası burada yazılı */}
             <p className="soluk t-ikincil" style={{ margin: "8px 0 0", lineHeight: 1.55, maxWidth: "90ch" }}>
               Karne tanımı 10 Kasım 2026'da düzeltildi: her saat için yalnızca en erken yayımlanan tahmin sınava girer; gün içi güncellemeler ve
@@ -61,17 +68,17 @@ export function Hakkinda() {
       </Kart>
         <Kart baslik="Mevzuat ve standart dayanağı" sag={<span className="cip" title="k/l, V, B, AFL ve DSG eşiği kural tablosundan gelir; yalnız KÜPST n ve tolerans santral ayarından geçersiz kılınabilir">yalnız KÜPST n/tolerans ayardan değişir</span>}>
           {h === undefined ? <YerTutucu yukseklik={680} /> : !h || !h.mevzuat?.length ? <p className="soluk" style={{ margin: 0 }}>{!h ? ALINAMADI : "Kayıt yok."}</p> : (<>
-          <div className="grafik-kaydir">
+          <div className="hakkinda-tablo yigin">
             <table className="veri">
               <thead><tr><th style={sol}>Dayanak</th><th style={sol}>Kapsam</th><th style={sol}>Yayım (Resmî Gazete tarih-sayı, karar)</th><th style={sol}>Not</th></tr></thead>
               <tbody>
                 {h.mevzuat!.map((m) => (
                   <tr key={m.ad}>
-                    <td style={{ ...sol, fontWeight: 600, minWidth: 180, maxWidth: 250, whiteSpace: "normal" }}>{m.ad}</td>
-                    <td style={{ ...sol, minWidth: 180, maxWidth: 260, whiteSpace: "normal" }}>{m.kapsam}</td>
+                    <td data-etiket="Dayanak" style={{ ...sol, fontWeight: 600, whiteSpace: "normal" }}>{m.ad}</td>
+                    <td data-etiket="Kapsam" style={{ ...sol, whiteSpace: "normal" }}>{m.kapsam}</td>
                     {/* v2.535: birincil yayım bilgisi — doğrulama arşivinin kaynak envanteriyle aynı */}
-                    <td className="t-etiket" style={{ ...sol, whiteSpace: "normal", minWidth: 320 }}>{m.kunye ?? "—"}</td>
-                    <td className="soluk" style={{ ...sol, minWidth: 240, whiteSpace: "normal" }}>{m.not}</td>
+                    <td data-etiket="Yayım" className="t-etiket" style={{ ...sol, whiteSpace: "normal" }}>{m.kunye ?? "—"}</td>
+                    <td data-etiket="Not" className="soluk" style={{ ...sol, whiteSpace: "normal" }}>{m.not}</td>
                   </tr>))}
               </tbody>
             </table>
@@ -90,23 +97,23 @@ export function Hakkinda() {
             {kurallar?.satirlar.some((r) => r.dogrulama === "dogrulama_gerekli") && <span className="rozet rozet-uyari rozet-kucuk" title="Dayanağın bir parçası birincil kaynakta bulunamadı; ayrıntı satırın Dayanak alanında">{sayiTr(kurallar.satirlar.filter((r) => r.dogrulama === "dogrulama_gerekli").length)} satır doğrulama gerekli</span>}
           </>}>
           {kurallar === undefined ? <YerTutucu yukseklik={560} /> : !kurallar || kurallar.satirlar.length === 0 ? <p className="soluk" style={{ margin: 0 }}>{!kurallar ? ALINAMADI : "Kayıt yok."}</p> : (<>
-          <div className="grafik-kaydir">
+          <div className="hakkinda-tablo kaydir">
             <table className="veri dar">
               <thead><tr><th style={sol}>Geçerlilik</th><th style={sol}>Kural sürümü</th><th style={sol}>Rejim</th><th title="Dengesizlik katsayıları sistem yönüne göre (Karar 14030): sistem açığı / sistem fazlası; dengede ipucunda">k (açık / fazla)</th><th title="Sistem açığı / sistem fazlası">l (açık / fazla)</th><th title="Düşük fiyat eşiği (TL/MWh)">V</th><th title="KÜPST tolerans oranı (m) ve fiyat katsayısı (n; arıza eşiğinde n arıza)">KÜPST m / n</th><th title="DSG netleşme eşiği">DSG eşiği</th><th style={sol} title="doğrulandı: birincil kaynak belirli · çıkarım: yürürlük tarihi metinden çıkarım · doğrulama gerekli: dayanağın bir parçası bulunamadı · belirsiz: 2027 sonrası">Durum</th><th style={sol}>Dayanak</th></tr></thead>
               <tbody>
                 {kurallar.satirlar.map((r) => (
                   <tr key={r.gecerlilik_bas}>
-                    <td style={{ ...sol, whiteSpace: "nowrap" }}>{gunTr(r.gecerlilik_bas)} – {r.gecerlilik_bitis ? gunTr(r.gecerlilik_bitis) : "…"}</td>
+                    <td style={{ ...sol, whiteSpace: "normal", minWidth: 96 }}>{gunTr(r.gecerlilik_bas)} – {r.gecerlilik_bitis ? gunTr(r.gecerlilik_bitis) : "…"}</td>
                     <td style={sol}>{r.kural_surumu}</td>
                     <td style={sol}>{r.rejim}</td>
                     <td className="mono" title={r.k ? `dengede ${sayiMi(r.k.dengede)}` : undefined}>{yonlu(r.k)}</td>
                     <td className="mono" title={r.l ? `dengede ${sayiMi(r.l.dengede)}` : undefined}>{yonlu(r.l)}</td>
                     <td className="mono">{sayiMi(r.V, 0)}</td>
                     <td className="mono">{sayiMi(r.kupst.m, 2)} / {sayiMi(r.kupst.n, 2)}{r.kupst.n_ariza != null ? ` (${sayiTr(r.kupst.n_ariza, 2)})` : ""}</td>
-                    <td className="mono" title={r.dsg_dayanak ?? undefined}>{sayiMi(r.dsg_esik, 2)}</td>   {/* 04.11 v2.529: 1.1.2025 öncesi eşik yok → «—», dayanak ipucunda */}
+                    <td className="mono" title={r.dsg_dayanak ?? undefined}>{/* 04.11 v2.529: 1.1.2025 öncesi eşik yok → «—», dayanak ipucunda */}{oranTr(r.dsg_esik)}</td>
                     <td style={{ ...sol, whiteSpace: "nowrap" }}>{durumRozeti(r.dogrulama)}</td>
                     {/* v2.535: dayanak açılır metinde — satır sığar, tam metin ve eksik parça notu tıklayınca */}
-                    <td className="soluk" style={{ ...sol, minWidth: 220, maxWidth: 420, whiteSpace: "normal" }}>
+                    <td className="soluk" style={{ ...sol, minWidth: 140, whiteSpace: "normal" }}>
                       <details><summary style={{ cursor: "pointer" }}>dayanak ve durum notu</summary>
                         <div className="t-etiket" style={{ marginTop: 6, lineHeight: 1.5 }}>
                           <div><b>EDT:</b> {r.edt_dayanak}</div>
@@ -118,18 +125,18 @@ export function Hakkinda() {
               </tbody>
             </table>
           </div>
-          <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{kurallar.satirlar.some((r) => r.dsg_esik == null) && <>DSG eşiği «—»: 1.1.2025 öncesinde üye eşiği yoktu, sapmalar DSG içinde tamamen netleşir (DUY m.111(3)-(5) 1.1.2025'ten). </>}Durum sütunu: «doğrulandı» birincil kaynak (Resmî Gazete yayımı / Kurul kararı) belirli; «çıkarım» yürürlük tarihi «yayımı takip eden fatura dönemi» ifadesinden çıkarım; «doğrulama gerekli» dayanağın bir parçası birincil kaynakta bulunamadı (hangi parça olduğu Dayanak altında). k/l, V, B, AFL ve DSG eşiği bu tablodan gelir ve ayarlardan değişmez; yalnız KÜPST n ve tolerans santral ayarından geçersiz kılınabilir (Doğruluk sayfasında etiketlenir). Dış API: GET /v1/kurallar.</p>
+          <p className="soluk t-ikincil" style={{ margin: "10px 0 0" }}>{kurallar.satirlar.some((r) => r.dsg_esik == null) && <>DSG eşiği «—»: 1.1.2025 öncesinde üye eşiği yoktu, sapmalar DSG içinde tamamen netleşir (DUY m.111(3)-(5) 1.1.2025'ten). </>}Durum sütunu: «doğrulandı» birincil kaynak (Resmî Gazete yayımı / Kurul kararı) belirli; «çıkarım» yürürlük tarihi «yayımı takip eden fatura dönemi» ifadesinden çıkarım; «doğrulama gerekli» dayanağın bir parçası birincil kaynakta bulunamadı (hangi parça olduğu Dayanak altında). k/l, V, B, AFL ve DSG eşiği bu tablodan gelir ve ayarlardan değişmez; yalnız KÜPST n ve tolerans santral ayarından geçersiz kılınabilir (Doğruluk sayfasında etiketlenir).</p>
           </>)}
         </Kart>
         <Kart baslik="Meteoroloji arşivi" sag={<span className="cip">tahmin başına nokta serileri</span>}>
           {h === undefined ? <YerTutucu yukseklik={180} /> : !h || Object.keys(h.arsiv).length === 0 ? <p className="soluk" style={{ margin: 0 }}>{!h ? ALINAMADI : "Arşiv boş."}</p> : (<>
-          <div className="grafik-kaydir">
+          <div className="hakkinda-tablo yigin">
             <table className="veri">
               <thead><tr><th style={sol}>Kaynak</th><th style={sol} title="Arşivdeki en yeni model tahmininin başlangıç saati; indirmenin yapıldığı saat değil (o aşağıda, iş günlüğünden)">Son model tahmini</th><th>Nokta</th><th>Satır</th><th style={sol}>Kapsam</th></tr></thead>
               <tbody>
                 {Object.entries(h.arsiv).map(([k, v]) => (
-                  <tr key={k}><td style={sol}>{k}</td><td className="mono" style={sol}>{tarih(v.son)}</td><td className="mono">{sayiTr(v.nokta)}</td><td className="mono">{sayiTr(v.satir)}</td>
-                    <td className="mono" style={sol}>{tarih(v.ilk)} → {tarih(v.son_ts)}</td></tr>))}
+                  <tr key={k}><td data-etiket="Kaynak" style={sol}>{k}</td><td data-etiket="Son model tahmini" className="mono" style={sol}>{tarih(v.son)}</td><td data-etiket="Nokta" className="mono">{sayiTr(v.nokta)}</td><td data-etiket="Satır" className="mono">{sayiTr(v.satir)}</td>
+                    <td data-etiket="Kapsam" className="mono" style={sol}>{tarih(v.ilk)} → {tarih(v.son_ts)}</td></tr>))}
               </tbody>
             </table>
           </div>

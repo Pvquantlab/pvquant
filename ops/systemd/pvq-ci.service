@@ -1,0 +1,16 @@
+[Unit]
+Description=PVQuant Operasyon Ajanı — GitHub CI/Dağıtım izleme
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pvquant-ops/kontrol/ci.sh
+EnvironmentFile=-/etc/pvquant-ops/ops.env
+TimeoutStartSec=300
+Nice=10
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/var/lib/pvquant-ops
+NoNewPrivileges=yes

@@ -13,6 +13,7 @@ import {
   GUNLUK_MOD,
   dilimle,
   gunlukToplamlar,
+  mwhOndalik,
   simdiDegeri,
   type Ufuk,
 } from "./tahminPencere";
@@ -61,7 +62,10 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
       const s = k[0]?.sapma;
       const sy = s?.aktif ? `; son ${sayiTr(s.n_gun ?? 0)} günün ölçümüyle ${yuzdeTr(((s.oran_genel ?? 1) - 1) * 100, 1)} düzeltildi` : "";
       const gi = k[0]?.etiket === "gun_ici" ? "; gün içi güncelleme (güncel bölgesel hava tahmini)" : "";
-      setBantYazisi((!b ? "" : b.kaynak === "gefs" ? `${sayiTr(b.uye ?? 0)} üyeli hava tahmini topluluğundan türetilen aralık` : "model aralığı") + sy + gi || null);
+      // G2-08: aralığın gerçek ufku künyeden (iddia değil, ölçüm); P50 daha ileri gidiyorsa açıkça söylenir
+      const bu = k[0]?.bant_ufuk_saat; const tu = k[0]?.tahmin_ufuk_saat;
+      const uf = bu != null ? `; aralık ilk ${sayiTr(Math.floor(bu / 24))} gün için${tu != null && tu > bu ? `, sonrasında yalnız beklenen üretim (bant yok)` : ""}` : "";
+      setBantYazisi((!b ? "" : b.kaynak === "gefs" ? `${sayiTr(b.uye ?? 0)} üyeli hava tahmini topluluğundan türetilen aralık` : "model aralığı") + sy + gi + uf || null);
     }, () => { if (acik) setBantYazisi(null); });
     return () => { acik = false; };
   }, [plantId, ds]);   // 26.10 eşzamanlama: damga değişince yeniden çekilir
@@ -80,8 +84,8 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
   );
   const gunlukVeri = useMemo(
     () =>
-      dilim && ozet ? gunlukToplamlar(dilim.saatlik, ozet.tz) : [],
-    [dilim, ozet],
+      dilim && ozet ? gunlukToplamlar(dilim.saatlik, ozet.tz, seri?.gun_kapsami ?? []) : [],   // Paket 7 (T-02): gün kapsamı sunucudan
+    [dilim, ozet, seri],
   );
   const bantVar = gunlukVeri.some((g) => g.p10Kwh !== null);
   // 24.10: grafik girdileri dilim/seri/özet değişmeden aynı referans kalır — KGÜP, nowcast, koşu yanıtları ya da
@@ -189,20 +193,21 @@ export function Tahminler({ plantId, kgupGit }: { plantId: string; kgupGit?: () 
               <thead>
                 <tr>
                   <th>Tarih</th>
-                  <th>Beklenen (P50) kWh</th>
-                  {bantVar && <th>P10–P90 kWh</th>}
+                  <th>Beklenen (P50) MWh</th>
+                  {bantVar && <th title="Senaryolarda günün toplam üretiminin %10–%90 aralığı. Saatlik aralıkların toplamı değildir; Finansal etki › Yarının riski ile aynı sayıdır.">Günlük olası aralık (MWh)</th>}   {/* YH-006 */}
                 </tr>
               </thead>
               <tbody>
                 {gunlukVeri.map((g) => (
                   <tr key={g.etiket}>
                     <td>{g.etiket}{g.kismi ? " *" : ""}</td>
-                    <td>{sayiTr(g.p50Kwh)}</td>
+                    <td>{g.p50Kwh == null ? "—" : sayiTr(g.p50Kwh / 1000, mwhOndalik(g.p50Kwh))}
+                      {g.kapsamNotu && <span className="hucre-alt soluk t-kucuk" style={{ display: "block" }}>{g.kapsamNotu}</span>}</td>
                     {bantVar && (
                       <td style={{ color: "var(--ikincil)" }}>
                         {g.p10Kwh !== null && g.p90Kwh !== null
-                          ? `${sayiTr(g.p10Kwh)} – ${sayiTr(g.p90Kwh)}`
-                          : "—"}
+                          ? `${sayiTr(g.p10Kwh / 1000, mwhOndalik(g.p50Kwh ?? g.p90Kwh))} – ${sayiTr(g.p90Kwh / 1000, mwhOndalik(g.p50Kwh ?? g.p90Kwh))}`
+                          : <span className="soluk" title="Bu gün için günlük olası aralık yok: günün yalnız bir bölümü gösteriliyor ya da tahminin alt / üst sınırı eksik (hava tahmini topluluğunun ufku aşılmış olabilir)">Bant yok</span>}   {/* G2-08; YH-006 */}
                       </td>
                     )}
                   </tr>

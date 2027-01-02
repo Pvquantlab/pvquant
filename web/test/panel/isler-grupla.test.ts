@@ -26,13 +26,11 @@ test("gruplama: TSİ gün sınırı, sayımlar ve sıra korunur", () => {
   assert.deepEqual(gunlereGrupla([]), []);
 });
 
-test("kart: gruplama + tümünü göster geçişi + atlandı etiketi kaynakta", () => {
+test("kart: Dalga 2-A (YH-025) — müşteri panelinde tablo yok, tek durum satırı; gruplama yardımcısı ve uç yerinde", () => {
   const d = oku("features/sayfalar/Digerleri.tsx");
-  assert.match(d, /gunlereGrupla\(/);
-  assert.match(d, /api\.isler\(tumu \? 300 : undefined\)/);
-  assert.match(d, /slice\(0, 14\)/);                       // varsayılan görünüm eski davranış
-  assert.match(d, /Tümünü göster/);
-  assert.match(d, /isDurumu\(x\.tamam, x\.durum\)/);       // «atlandı (veri yazılmadı)» sözlükten
+  assert.doesNotMatch(d, /gunlereGrupla\(|Tümünü göster|slice\(0, 14\)/);   // iş günlüğü tablosu ve «tümünü göster» müşteri panelinden kalktı
+  assert.match(d, /api\.isler\(300\)/);                    // pencerenin tamamı sayılır
+  assert.match(d, /geceDurumu\(j, zamanTr\)/);             // «atlandı» arıza değil: kural lib/isler
   const c = oku("api/client.ts");
   assert.match(c, /isler: async \(n\?: number\)/);
 });

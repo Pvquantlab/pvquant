@@ -1,0 +1,16 @@
+{
+ "_http": 200,
+ "govde": {
+  "aktif": true,
+  "hedef_aktif": true,
+  "id": "df6345f9-cb99-41ec-bb52-642c4ff4939f",
+  "kapanma_zamani": null,
+  "olaylar": [
+   "portfoy.uyari"
+  ],
+  "olusturma_zamani": "2026-12-23T08:22:18.262254+00:00",
+  "portfoy_id": "30b2eb5b-3f4c-448c-94d1-5c4951491029",
+  "url": "https://ornek-sentetik.invalid/kanca",
+  "webhook_id": "87fc776f-a080-484c-a464-1fc9c5645d84"
+ }
+}

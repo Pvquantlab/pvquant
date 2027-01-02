@@ -1,0 +1,21 @@
+{
+ "_http": 200,
+ "govde": {
+  "birim": "MWh",
+  "bugun": "2026-12-14",
+  "donem": {
+   "bas": "2026-12-21",
+   "bit": "2026-12-28",
+   "gun": 7,
+   "kod": "2026-W52",
+   "saat_dilimi": "Europe/Istanbul"
+  },
+  "durum": "uye_yok",
+  "not": "Bu tarihte portföyün geçerli üyesi yok; risk hesabı yapılmadı.",
+  "portfoy_id": "3f0d00d3-b324-4d33-8246-42fceaf96548",
+  "santral": 0,
+  "surum": "p6-risk-1",
+  "tur": "hafta",
+  "yontem_etiketi": "Ürün yöntemi (mevzuat kuralı değildir)"
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "bekci_on_hukmu": {
+  "geri_donus": null,
+  "mod": "C",
+  "not": "Ön hükümdür: model dosyasının yüklenmesi ve yazılımla uyumu yalnız tahmin anında denetlenir."
+ },
+ "donus_provasi": {
+  "b_hazir": {
+   "aciklama": "Dönülecek kalibre model hazır: etkin kalibrasyon var.",
+   "durum": true,
+   "etkin_kalibrasyon_var": true
+  },
+  "hepsi_b_ye_doner": true,
+  "not": "Provadır: hiçbir kayıt yazılmadı, hiçbir anahtar değişmedi. Gerçek geri dönüş sahibin ayrı adımıdır ve bir sonraki tahminde etkili olur.",
+  "prova": true,
+  "simdi_sunulan": "B",
+  "simdiki_on_hukum": "C",
+  "yazma": "yok",
+  "yollar": [
+   {
+    "aciklama": "Santral için «kapalı» onay kaydı eklenirse (yalnız ekleme; eski kayıtlar durur).",
+    "ad": "Santral onayını kapatma",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "mod_c_santral_onaysiz",
+     "metin": "Bu santral için açık onay kaydı yok"
+    },
+    "kod": "santral_onayi_kapat",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Mod C genel anahtarı kapatılırsa (bütün santraller).",
+    "ad": "Genel anahtarı kapatma",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "mod_c_kapali",
+     "metin": "Mod C genel anahtarı kapalı"
+    },
+    "kod": "genel_anahtar_kapat",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Etkin kalibrasyon değişir ve hibrit model eskisine bağlı kalırsa.",
+    "ad": "Kalibrasyon değişirse",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "hibrit_kalibrasyon_uyumsuz",
+     "metin": "Hibrit model etkin kalibrasyona bağlı değil"
+    },
+    "kod": "kalibrasyon_degisirse",
+    "sonuc_modu": "B"
+   },
+   {
+    "aciklama": "Etkin hibrit model kaydı yoksa ya da okunamazsa.",
+    "ad": "Model kaydı kullanılamazsa",
+    "b_ye_doner": true,
+    "geri_donus": {
+     "kod": "hibrit_artefakt_yok",
+     "metin": "Kullanılabilir hibrit model kaydı yok"
+    },
+    "kod": "model_kaydi_yoksa",
+    "sonuc_modu": "B"
+   }
+  ]
+ },
+ "salt_okunur": true,
+ "santral": {
+  "ad": "T5 K1 GES",
+  "id": "11111111-1111-4111-8111-111111111111",
+  "kurulu_guc_kwp": 1000.0,
+  "saat_dilimi": "Europe/Istanbul"
+ },
+ "sunulan": {
+  "durum": "var",
+  "geri_donus": {
+   "kod": "mod_c_kapali",
+   "metin": "Mod C genel anahtarı kapalı"
+  },
+  "kosu_zamani": "2026-12-21T13:00:00+00:00",
+  "mod": "B",
+  "yas_saat": 2.4
+ },
+ "surum": "t5-i-1",
+ "zaman": "2026-12-21T15:21:10.112372+00:00"
+}

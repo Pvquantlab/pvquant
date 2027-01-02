@@ -34,6 +34,26 @@
       ],
       "port": 4373,
       "autoPort": false
+    },
+    {
+      "name": "sahte-api-panel",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        ".claude/skills/pvquant-tasarim/betikler/sahte-api-panel.mjs",
+        "4807"
+      ],
+      "port": 4807,
+      "autoPort": false
+    },
+    {
+      "name": "web-sahte",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd web && VITE_API_URL=http://127.0.0.1:4807 npx vite --port 5184 --strictPort"
+      ],
+      "port": 5184,
+      "autoPort": false
     }
   ]
 }

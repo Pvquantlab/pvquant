@@ -14,7 +14,7 @@ ayrımı) ilk depolamalı müşteriyle gelir. Her parametre kaynağı ve kesinli
 - Konfigürasyon: Depolama Yön. EK-1a/1b/1c/1ç ve EK-2 (RG 29.12.2025-33122, 1.1.2026); m.4(4) emre amade = EK-1 şekline uygun çalışabilir olma.
 - YEKDEM: 7189 sayılı CK Ek-1 (e) rüzgâr/güneşle bütünleşik depolama 125,00 kr/kWh, yerli katkı 38,45 kr/kWh 10 yıl — dipnot (***): yalnız
   bütünleşik depolama ünitesinde depolandıktan sonra sisteme verilen enerjiye; akış ayrımı sayaçla (hibrit akış ayrımı PVQuant'ta yok).
-- 15 dakikalık uzlaştırma: DUY Geçici m.40 altyapı en geç 1.1.2027; fiilî başlangıç ilanı bulunamadı (TEİAŞ duyuruları 31.10.2026) →
+- 15 dakikalık uzlaştırma: DUY Geçici m.40 — 15 dakikalık DGP 1.1.2028'den önce başlatılmaz (RG 05.12.2026-33451 Md.5); fiilî başlangıç ilanı yok (22.12.2026) →
   SMF/uzlaştırma çözünürlüğü «saatlik», geçiş tarihi parametre, kesinlik belirsiz.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from datetime import date, datetime, timezone
 
 # v2.535 dayanak künyeleri [DUY, DEPOLAMA_YON, CK7189, LISANS] — bu dosyadaki madde atıflarının birincil yayımı; tests/test_kunye_bekcisi.py sicille eş tutar.
 DAYANAK_KUNYELERI = (
-    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407; '
+    'DUY: Elektrik Piyasası Dengeleme ve Uzlaştırma Yönetmeliği, RG 14.04.2009-27200; değişiklikler RG 28.03.2015-29309, 30.10.2016-29873, 18.01.2018-30305, 09.08.2019-30857, 02.02.2020-31027, 19.11.2022-32018, 19.12.2023-32404, 17.12.2024-32755, 21.01.2025-32789, 29.12.2025-33122, 19.10.2026-33405, 21.10.2026-33407, 05.12.2026-33451; '
     'Depolama Yön.: Elektrik Piyasasında Depolama Faaliyetleri Yönetmeliği, RG 09.05.2021-31479; değişiklikler RG 29.12.2025-33122 (m.4(4) emre amade tanımı, m.5(7), EK-1a/1b/1c/1ç ve EK-2; 1.1.2026), 19.10.2026-33405 (m.6(1)); '
     '7189 sayılı CK: 7189 sayılı Cumhurbaşkanı Kararı (1.7.2021–31.12.2030 işletmeye girecek YEK belgeli tesisler), RG 01.05.2023-32177; düzeltme RG 04.05.2023-32180; '
     'Lisans Yön.: Elektrik Piyasası Lisans Yönetmeliği, RG 02.11.2013-28809; değişiklikler RG 24.02.2017-29989, 10.03.2022-31774, 17.12.2024-32755, 21.01.2025-32789, 29.04.2026-33238, 19.10.2026-33405'
@@ -35,7 +35,7 @@ DAYANAKLAR = (   # madde bazında dayanaklar ve bulunamayanlar (API `dayanaklar`
     "Depolama Faaliyetleri Yönetmeliği, RG 09.05.2021-31479; m.4(4), m.5(7), EK-1a/1b/1c/1ç, EK-2 RG 29.12.2025-33122 (1.1.2026); m.6(1) RG 19.10.2026-33405",
     "7189 sayılı CK Ek-1 (e) bütünleşik depolamalı tesis fiyatı ve dipnot (***), RG 01.05.2023-32177",
     "Lisans Yön. m.18(5), m.45(7): depolama ünitesi gücü ayrı sayılır, teminat iadesi, RG 19.10.2026-33405",
-    "DUY Geçici m.40: 15 dakikalık uzlaştırma altyapısı en geç 1.1.2027; fiilî başlangıç ilanı bulunamadı (31.10.2026)",
+    "DUY Geçici m.40: 15 dakikalık DGP en erken 1.1.2028 (RG 05.12.2026-33451 Md.5); bu tarih başlangıç ilanı değildir, fiilî başlangıç ilan edilmedi (22.12.2026)",
 )
 
 DENGELEME_ESIK_MW = 30.0
@@ -52,9 +52,9 @@ KONFIGURASYONLAR = {
 OLCUM_YONTEMI_NOTU = ("Emre amadelik oranının (%85/%80) hangi veriyle (depolama kolundaki Ölçü 2 sayacı, SCADA ya da bildirim) ve hangi paydayla "
                       "hesaplandığı Depolama Yönetmeliği, EK'leri ve DUY'da yazmıyor — bulunamadı (31.10.2026). PVQuant oranı hesaplamaz; eşiği, "
                       "geçerli dönemi ve sonucu (m.81/A(3): o dönemin tüm verişi uzlaştırma dışı) gösterir.")
-SMF_COZUNURLUK = {"deger": "saatlik", "kesinlik": "belirsiz", "gecis_hukuki": "2027-01-01",
-                  "etiket": "Uzlaştırma dönemi ve SMF saatlik. 15 dakikalık uzlaştırma hukuken 1.1.2027 varsayılan (DUY Geçici m.40 altyapı), fiilî "
-                            "başlangıç ilanı bulunamadı (31.10.2026); 15 dk gelince saatlik ortalamayla yaklaşık hesaplanır ve ayrıca etiketlenir."}
+SMF_COZUNURLUK = {"deger": "saatlik", "kesinlik": "belirsiz", "gecis_hukuki": "2028-01-01",   # M3: «en erken» sınırı (RG 05.12.2026-33451 Md.5); hiçbir hesap bu tarihe bakarak adım değiştirmez
+                  "etiket": "Uzlaştırma dönemi ve SMF saatlik. 15 dakikalık DGP en erken 1.1.2028'de başlatılabilir (DUY Geçici m.40); bu tarih başlangıç "
+                            "ilanı değildir, fiilî başlangıç ilan edilmedi (22.12.2026). 15 dk gelince saatlik ortalamayla yaklaşık hesaplanır ve ayrıca etiketlenir."}
 YEKDEM_NOTU = ("7189 sayılı CK Ek-1 (e): rüzgâr ya da güneşle bütünleşik depolama tesisi 125,00 kr/kWh (taban 5,85 – tavan 7,15 cent), yerli katkı "
                "38,45 kr/kWh 10 yıl — yalnız bütünleşik depolama ünitesinde depolandıktan sonra sisteme verilen enerjiye (dipnot ***). Depolanan ve "
                "doğrudan verilen enerjinin ayrımı sayaç akışıyla yapılır; hibrit akış ayrımı PVQuant'ta henüz yok (ilk depolamalı müşteriyle).")

@@ -58,7 +58,7 @@ def portfoy():
                        for t, a, b in zip(idx[m], p50[m], sig[m], strict=True)])
     pid = pv.portfoy_ekle(tid, "Toplayıcı T", "toplayici", "2026-01-01")
     pv.uyelik_ekle(tid, pid, pl["A"], "2026-01-01"); pv.uyelik_ekle(tid, pid, pl["B"], "2026-01-01")
-    pv.uyelik_ekle(tid, pid, pl["C"], "2026-09-05"); pv.uyelik_ekle(tid, pid, pl["D"], "2026-01-01")   # C sonradan katılır; D'nin tahmini yok
+    pv.uyelik_ekle(tid, pid, pl["C"], "2026-09-01"); pv.uyelik_ekle(tid, pid, pl["D"], "2026-01-01")   # C sonradan katılır (Faz 3 tur 2 D-2: toplayıcı üyeliği ay başı); D'nin tahmini yok
     yield tid, tid2, pid, pl
     with bakim_baglami() as s:
         for t in ("dogrulama_sonuc", "portfoy_sonuc", "portfoy_uyelik", "toplayici_kapsami", "portfoy", "denetim_izi", "forecast_values", "forecast_runs", "scada_hourly", "plants"):
@@ -69,14 +69,14 @@ def portfoy():
 def test_db_saatlik_kapsama_kayit_izolasyon(portfoy):
     tid, tid2, pid, pl = portfoy
     # zamanlı üyelik: 1 Eylül'de C yok
-    assert [p["name"] for p in pt.santraller(tid, pid, date(2026, 9, 1))] == ["GES A", "GES B", "GES D"]
+    assert [p["name"] for p in pt.santraller(tid, pid, date(2026, 8, 31))] == ["GES A", "GES B", "GES D"]   # C 1 Eylül'de katılır (ay başı)
     o = pt.saatlik(tid, pid, kural="son", bugun=BUGUN)
     assert o["durum"] == "ok" and o["santral"] == 4 and o["tahmin_yok"] == ["GES D"] and sorted(o["katkilar"]) == ["GES A", "GES B", "GES C"]
     assert o["pencere"]["n_saat"] == 48 and o["kapasite_kwp"] == 3000.0 and o["tazelik"]["fark_saat"] == 0.0 and o["tazelik"]["farkli_yayin"] is False
-    assert o["korelasyon"]["durum"] == "yeterli" and o["korelasyon"]["n_gun"] >= 30 and o["belirsizlik"]["durum"] == "dogrulanmadi" and o["belirsizlik"]["kapsama"] is None
+    assert o["korelasyon"]["durum"] == "yeterli" and o["korelasyon"]["n_gun"] >= 30 and o["belirsizlik"]["durum"] == "sinanmadi" and o["belirsizlik"]["kapsama"] is None   # Faz 3 tur 2 (T-02): sınav yok
     r = o["korelasyon"]["rho"]; off = [r[a][b] for a in r for b in r if a != b]
     assert 0.25 < float(np.mean(off)) < 0.75
-    assert abs(sum(k["pay_pct"] for k in o["katkilar"].values()) - 100) < 0.2 and o["katkilar"]["GES C"]["uyelik"]["gecerli_bas"] == "2026-09-05"
+    assert abs(sum(k["pay_pct"] for k in o["katkilar"].values()) - 100) < 0.2 and o["katkilar"]["GES C"]["uyelik"]["gecerli_bas"] == "2026-09-01"
     s = pd.DataFrame(o["saatlik"]); g = s[s["p50_kw"] > 0]
     assert (g["p10_kw"] <= g["p50_kw"]).all() and (g["p50_kw"] <= g["p90_kw"]).all() and (g["p10_naif_kw"] <= g["p10_kw"]).all() and not s["eksik"].any()
     assert len(o["gunluk"]) == 2 and o["gunluk_meta"]["durum"] == "ampirik" and o["gunluk"][0]["gun"] == "2026-09-11"
@@ -96,8 +96,15 @@ def test_db_saatlik_kapsama_kayit_izolasyon(portfoy):
     assert son and son["id"] == kid and son["meta"]["portfoy_id"] == pid and son["metrik"]["picp80"] == m["picp80"] and son["kayitli"]
     with tenant_baglami(tid) as s_:
         assert s_.execute(text("SELECT count(*) FROM dogrulama_sonuc WHERE plant_id IS NULL AND kural = 'portfoy_gun_oncesi'")).scalar() == 1
+    # Faz 3 tur 2 (T-02 / AT-14): sınav gün öncesi bandına ait — «son» kuralıyla kurulan bant etiket almaz, gün öncesi bandı alır
     o3 = pt.saatlik(tid, pid, kural="son", bugun=BUGUN)
-    assert o3["belirsizlik"]["durum"] == "dogrulandi" and o3["belirsizlik"]["kapsama"]["picp80"] == m["picp80"] and o3["belirsizlik"]["durum_ad"] == "Doğrulandı"
+    assert o3["belirsizlik"]["durum"] == "sinanmadi" and o3["belirsizlik"]["kapsama"] is None and o3["belirsizlik"]["durum_ad"] == "Sınanmadı"
+    o4 = pt.saatlik(tid, pid, kural="gun_oncesi", bugun=BUGUN)
+    assert o4["belirsizlik"]["durum"] == "dogrulandi" and o4["belirsizlik"]["kapsama"]["picp80"] == m["picp80"] and o4["belirsizlik"]["durum_ad"] == "Doğrulandı"
+    assert o4["belirsizlik"]["sinav_kurali"] == "gun_oncesi" and o4["belirsizlik"]["ufuk_gun"] == 1 and "gunluk_kapsama" in o4["belirsizlik"]
+    assert k["secim_kurali"] == "gun_oncesi" and k["gunluk_sinav"]["n_gun"] >= 0 and pt.son_kapsama(tid, pid, kural="program") is None   # program sınavı yazılmadı
+    with pytest.raises(ValueError):
+        pt.kapsama(tid, pid, bugun=BUGUN, kural="son")
     # izolasyon
     assert pt.son_kapsama(tid2, pid) is None and pt.saatlik(tid2, pid, bugun=BUGUN)["durum"] == "uye_yok" and pt.kapsama(tid2, pid, bugun=BUGUN)["durum"] == "uye_yok"
     with pytest.raises(ValueError):

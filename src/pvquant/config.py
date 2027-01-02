@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     nwp_dizin: str = "var/nwp"              # GRIB önbelleği (worker ./var bağlı hacmi); arşiv DB'de
     nwp_kosu_tut: int = 2                   # kaynak başına diskte tutulan koşu sayısı
     cams_email: str | None = None           # v2.269: CAMS Radiation (SoDa) kayıtlı e-posta — kalibrasyon geçmişi için
+    # 08.12.2026 (tarihsel kalibrasyon): CAMS ışınımına sıcaklık/rüzgar tamamlama yedeği — kendi NWP arşivi (kesim sonrası) ve PVGIS (≤2023)
+    # kapsamıyorsa: 'otomatik' = ERA5 (Copernicus CDS; cds_key tanımlıysa) → NASA POWER (hesap istemez; MERRA-2 0,5°); 'era5' | 'nasa_power' tek
+    # kaynak; 'kapali' = eski davranış (NaN kalır). Her ikisi ücretsiz ve ticari kullanıma açık (atif.py); Open-Meteo ücretsiz katmanı KULLANILMAZ.
+    tarihsel_sicaklik_yedegi: Literal["otomatik", "era5", "era5_land", "nasa_power", "kapali"] = "otomatik"   # 08.12 M0: era5_land yalnız elle (otomatikte yok)
+    cds_url: str = "https://cds.climate.copernicus.eu/api"   # Copernicus CDS API (ücretsiz hesap)
+    cds_key: str | None = None                               # CDS API anahtarı (sır; yanıta/günlüğe yazılmaz) — yoksa ERA5 yolu atlanır
     # v2.273 (Dalga 2, ★): P10–P90 bandının kaynağı — 'otomatik': taze GEFS üyeleri (≥ensemble_min_uye) varsa üye başına
     # fizik koşusundan ampirik kantil, yoksa model bandı; 'model': eski yol; 'ensemble': üye yoksa bant yok (None).
     bant_kaynagi: Literal["otomatik", "model", "ensemble"] = "otomatik"
@@ -90,6 +96,9 @@ class Settings(BaseSettings):
     gate_wmape_ceiling: float = 25.0        # hibrit mutlak taban (birincil, WMAPE)
     gate_mape_ceiling: float = 35.0         # eski MAPE tavani — yedek yol
     gate_min_improvement_pct: float = 3.0   # goreli kapi esigi
+    # 26.11.2026 (MODEL_BC_KIYAS): Mod C kapısının holdout kümesi — "son20" = eğitim penceresinin son %20'si (eski, mevsim yanlı),
+    # "mevsim_bloklu" = zaman sıralı 4 mevsim bloğu, havuzlanmış (secim_dogrulama). Eşikler aynı; yalnız holdout kümesi değişir.
+    secim_dogrulama: Literal["son20", "mevsim_bloklu"] = "son20"
     guard_capacity_tolerance: float = 0.20  # v2.41 kapasite-celiski bekcisi
     min_valid_hours_calibration: int = 1500 # Mod B icin asgari saglam saat
     skill_naive_ratio_clip: float = 4.0     # v2.55: berrak-gok orani kelepcesi
@@ -117,7 +126,8 @@ class Settings(BaseSettings):
     yedek_saat: int = 1                     # v2.337: gece veritabani yedegi (UTC)
     yedek_sayisi: int = 14                  # v2.337: saklanan yedek adedi (host betigiyle ayni)
     yedek_dizin: str = "/app/yedekler"      # v2.337: worker'a bagli ana makine klasoru
-    denetim_saklama_ay: int = 0             # 26.10 denetim D6: 0 = silme YOK; >0 → giris/giris_basarisiz/kiraci_goruntule N aydan eskisi aylık silinir
+    denetim_saklama_ay: int = 24            # 26.10 denetim D6: 0 = silme YOK; >0 → giris/giris_basarisiz/kiraci_goruntule N aydan eskisi aylık silinir. Sıra 06 (01.01.2027): varsayılan 0 → 24 (süresiz saklama kalktı)
+    basvuru_saklama_ay: int = 12            # Sıra 06 (01.01.2027): vitrin başvuruları N aydan eskiyse aylık silinir; 0 = silme YOK
     kgup_saklama_ay: int = 24               # 29.10 F-06: KGÜP sürüm arşivi saklama (ay); 0 = silme YOK; 1–14 → 15'e çekilir (itiraz 12 ay + fatura itirazı + pay, m.133(5))
     forecast_horizon_days: int = 15         # v2.156 (kullanıcı kararı 18 Ağu):
                                             # open-meteo RADYASYON ufku ~15 gündür;

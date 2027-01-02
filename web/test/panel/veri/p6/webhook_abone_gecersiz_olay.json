@@ -1,0 +1,6 @@
+{
+ "_http": 422,
+ "govde": {
+  "detail": "olaylar portfoy.uyari ve portfoy.sonuc içinden en az biri olmalı"
+ }
+}
